@@ -73,6 +73,7 @@ const SLOTS = [
   "writeDeskBranch",
   "currentCatalog",
   "storedCatalog",
+  "catalogHeld",
   "saveOwnWork",
   "betweenConversations",
   "unsavedEditors",

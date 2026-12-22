@@ -7,10 +7,10 @@ import { closeFactsPanel, factsPanelOpen } from "./facts.js";
 import { openMaintenance } from "./maintenance.js";
 import { openSettings, shortcutSaved } from "./settings.js";
 import { SC_DEFS, chordFromEvent, chordsEqual, cloneChord, eventMatchesAction,
-  fieldKeyRefusal, formatChord, isRefusedChord, saveShortcuts, scTake } from "./shortcuts.js";
+  fieldKeyRefusal, formatChord, isRefusedChord, saveShortcuts, scChord, scGive, scTake } from "./shortcuts.js";
 import { scCaptureId, scRepaint, scStopCapture, scListShown } from "./shortcuts-list.js";
 import { activateTourFocus, endTour, moveTourFocus, tourActive, tourHasFocus } from "./tour.js";
-import { noteUndoTyping, t, takeStandingUndo, toast, toastRefusal } from "./ui-lang.js";
+import { dismissStandingUndo, hideToast, noteUndoTyping, offerUndo, t, takeStandingUndo, toast, toastRefusal } from "./ui-lang.js";
 import { pageKeyScroll } from "./page-scroll.js";
 import { lanesKeyFree, lanesPageScroller } from "./lanes.js";
 import { $, focusRingOn, intentEl } from "./dom.js";
@@ -48,6 +48,25 @@ function typingInField(){
   if(a.isContentEditable) return true;
   const tag=(a.tagName||"").toLowerCase();
   return tag==="input"||tag==="textarea"||tag==="select";
+}
+
+/* A saved recording: a key taken from another command names that command, with the way back to both. An offer still standing
+   from an earlier recording is withdrawn, since the rows it remembers have changed. */
+let scOffer=null;
+function sayShortcutSaved(id,chord,taken,said){
+  if(scOffer && document.getElementById("eUndo")===scOffer) dismissStandingUndo();
+  scOffer=null;
+  if(!taken){ toast(said); return; }
+  const left=scChord(taken.from), command=t(SC_DEFS.find(d=>d.id===taken.from).label);
+  const words=(left.code||left.key) ? "Saved {KEYS}. {COMMAND} has {KEY} now." : "Saved {KEYS}. {COMMAND} has no shortcut now.";
+  hideToast();
+  offerUndo(t(words).split("{KEYS}").join(formatChord(chord)).split("{KEY}").join(formatChord(left)).split("{COMMAND}").join(command), ()=>{
+    scGive(taken.was);
+    const held=saveShortcuts();
+    if(scRepaint) scRepaint();
+    shortcutSaved(id,held);
+  });
+  scOffer=document.getElementById("eUndo");
 }
 
 // Capture rebinds while the shortcuts list is on screen (capture phase)
@@ -100,10 +119,10 @@ function wireCaptureKeydown(){
     if(e.key==="Backspace"||e.key==="Delete"){
       e.preventDefault(); e.stopPropagation();
       const d=SC_DEFS.find(x=>x.id===id);
-      scTake(id,cloneChord(d.def));
+      const taken=scTake(id,cloneChord(d.def));
       scStopCapture();
       const back=saveShortcuts(); if(scRepaint) scRepaint();
-      if(shortcutSaved(id,back)) toast("Back to the default");
+      if(shortcutSaved(id,back)) sayShortcutSaved(id,d.def,taken,"Back to the default");
       return;
     }
     /* THE FIXED KEYS ARE NOT ON OFFER: the list says they keep their own meanings, and the sweep
@@ -114,11 +133,11 @@ function wireCaptureKeydown(){
       toast(t("{KEY} is fixed and keeps its own meaning").replace("{KEY}",formatChord(chord)));
       return;
     }
-    scTake(id,chord);
+    const taken=scTake(id,chord);
     scStopCapture();
     const held=saveShortcuts();
     if(scRepaint) scRepaint();
-    if(shortcutSaved(id,held)) toast(t("Saved {KEY}").replace("{KEY}",formatChord(chord)));
+    if(shortcutSaved(id,held)) sayShortcutSaved(id,chord,taken,t("Saved {KEY}").replace("{KEY}",formatChord(chord)));
   }, true);
 }
 

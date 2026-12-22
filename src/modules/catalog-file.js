@@ -648,6 +648,8 @@ function sampleUntouched(){
  *  file this catalog came out of? It reads the personal layer alone and never the sample, so one
  *  predicate serves the watermark, the Library's Export button and the desk's own file. */
 function catalogEdited(){ return deskPackHolds(); }
+/* Whether a reply has anywhere to be kept: a catalog in use or stored, or work of the desk's own. */
+function catalogHeld(){ return catalogLoaded() || !!storedCatalog() || catalogEdited(); }
 /* WHETHER THE LAYER HOLDS ANYTHING AN EXPORT WOULD CARRY: the fields are LOOSE_FIELDS, read directly,
    and presence counts for all but three. The category editor writes the icon and the colour on every
    save, so those and the Polish name count only where they differ from what the category would show with
@@ -1168,6 +1170,7 @@ export {
   dropKept,
   putKept,
   catalogEdited,
+  catalogHeld,
   sampleUntouched,
   syncSampleMark,
   importCatalogHere,

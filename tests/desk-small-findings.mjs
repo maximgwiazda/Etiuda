@@ -27,7 +27,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SF11_SETTINGS_GAP = 28, SF11_LIBRARY_GAP = 28;
-const EXPECTED = 69;   /* All sections' columns and the found block's name: 64 before; the shield: fh42e retired, 65 before;  before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
+const EXPECTED = 70;   /* All sections' columns and the found block's name: 64 before; the shield: fh42e retired, 65 before;  before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -798,8 +798,7 @@ try {
   const fhNavOk = r => r.nav.join() === "all,data" && r.allNav.length === 5 && r.on === "all"
     && r.allNav.slice(0, 2).every(x => !x.off) && r.allNav[0].lm === "all" && r.allNav[1].lm === "data"
     && r.allNav.slice(2).every(x => x.off && x.dis === "true" && x.tab === "-1" && x.lm === null && x.title);
-  const fhBodyOk = r => r.secs.join() === "data,catmac,intents,who" && r.offSecs.join() === "catmac,intents,who" && r.load && !r.addCat && r.shownSec
-    && r.title === r.onName && r.offTitles.length === 3 && r.offTitles.every(Boolean);
+  const fhBodyOk = r => r.secs.join() === "data" && !r.offSecs.length && r.load && !r.addCat && r.shownSec && r.title === r.onName;
   /* A catalog put down while the Library stood on Intents: the desk starts again in place, and the Library must open on what is left. */
   const fhEjected = async url => {
     const { ctx, page } = await sampleDeskPage(browser, { url, width: 1280, height: 800 });
@@ -826,8 +825,27 @@ try {
     check(seen.every(([, r]) => fhNavOk(r)), "fh23a with no catalog in use the Library's left panel keeps All sections first and Catalog & data second, both active, opens on All sections, and greys out the other sections, inaccessible, in English and Polish, dark and light",
       seen.map(([k, r]) => [k, r.on, r.allNav]));
     check(seen.every(([, r]) => fhBodyOk(r)),
-      "fh23b with no catalog in use the Library's All sections holds Catalog & data active with Load catalog file and no New category button, and the other sections' titles greyed",
-      seen.map(([k, r]) => [k, r.title, r.onName, r.secs, r.offSecs, r.offTitles, r.load, r.addCat]));
+      "fh23b with no catalog in use the Library's All sections holds Catalog & data alone, with Load catalog file and no New category button, and no heading of another section",
+      seen.map(([k, r]) => [k, r.title, r.onName, r.secs, r.offSecs, r.load, r.addCat]));
+    /* Nowhere to hold a reply, no door to write one: neither the button nor its key, on a chat tab or in the Library. A category of
+       the desk's own brings both back. */
+    {
+      const { ctx, page } = await launchDeskPage(browser, { width: 1280, height: 800 });
+      const probe = async () => {
+        const shown = await page.evaluate(() => document.getElementById("addCardFab").getClientRects().length > 0);
+        await page.keyboard.down("Alt"); await page.keyboard.press("KeyN"); await page.keyboard.up("Alt");
+        await sleep(400);
+        const opened = await page.evaluate(() => !!document.getElementById("meSave"));
+        if (opened) { await page.keyboard.press("Escape"); await sleep(400); }
+        return { shown, opened };
+      };
+      const chat = await probe();
+      await page.evaluate(() => { openManage(); });
+      await sleep(500);
+      const lib = await probe();
+      await ctx.close();
+      check(!chat.shown && !chat.opened && !lib.shown && !lib.opened, "fh23j with no catalog in use and nothing of one's own, no + stands and its key opens no editor, on a chat tab or in the Library", { chat, lib });
+    }
     const ejected = await fhEjected("");
     check(fhOpenOk(ejected), "fh23c a catalog put down while the Library stood on Intents leaves the Library open on All sections, Catalog & data shown", ejected);
   }
@@ -870,7 +888,7 @@ try {
       const g = document.querySelector(gridSel);
       return { gap: g ? parseFloat(getComputedStyle(g).rowGap) : -1,
         blocks: [...document.querySelectorAll(sel)].filter(b => !b.hidden && b.getClientRects().length).map(b => {
-          const r = b.getBoundingClientRect(); return { name: b.getAttribute("data-mg") || b.getAttribute("data-sec"), left: r.left, top: r.top, bottom: r.bottom };
+          const r = b.getBoundingClientRect(); return { name: b.getAttribute("data-mg") || b.getAttribute("data-sec"), left: r.left, top: r.top, bottom: r.bottom, width: Math.round(r.width) };
         }) };
     }, sel, gridSel);
     const seen = [];
@@ -884,10 +902,12 @@ try {
       const set = await read(page, "#setBody .sx-block", "#setBody .sx-all");
       await ctx.close();
       seen.push({ desk, w, libCols: edges(lib.blocks).length, setCols: edges(set.blocks).length, gap: lib.gap, first: (lib.blocks[0] || {}).name,
-        faults: faults(lib.blocks, lib.gap).slice(0, 3), n: lib.blocks.length });
+        faults: faults(lib.blocks, lib.gap).slice(0, 3), n: lib.blocks.length,
+        wide: (lib.blocks[0] || {}).width, setWide: (set.blocks[0] || {}).width });
     }
-    check(seen.every(r => r.n === 4 && r.first === "data" && r.libCols >= 2 && r.libCols === r.setCols && r.gap === 26 && !r.faults.length),
-      "fh23h the Library's All sections lays its sections out as All settings does, at 1600 and 2400 px with the sample catalog and at 1600 with none: as many columns, read left to right, each in the column standing shortest right under the one above", seen);
+    check(seen.every(r => r.first === "data" && r.gap === 26 && !r.faults.length
+      && (r.desk === "sample" ? r.n === 4 && r.libCols >= 2 && r.libCols === r.setCols : r.n === 1 && Math.abs(r.wide - r.setWide) <= 2)),
+      "fh23h the Library's All sections lays its sections out as All settings does, at 1600 and 2400 px with the sample catalog: as many columns, read left to right, each in the column standing shortest right under the one above; with none its one section is a column wide", seen);
   }
   /* fh23i: words typed in the bar over the Library after All sections was drawn: the found block's heading is painted, its
      words standing out from the ground behind them, the panel's or, where the found page has none, the page's, read off the

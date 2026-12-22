@@ -256,12 +256,13 @@ function loadShortcuts(){
   syncShortcutTitles();
 }
 /* A CHORD HAS ONE OWNER. It leaves any other action that held it; a binding it leaves returns to its default,
-   and goes empty where that default is itself taken, since a key on two actions only ever fires the first. */
+   and goes empty where that default is itself taken, since a key on two actions only ever fires the first.
+   Answers the action it was taken from and what each row held before (scGive), null where no other had it. */
 function scTake(id,chord){
-  const back=[];
+  const back=[], was={[id]:cloneChord(scMap[id])};
   SC_DEFS.forEach(d=>{
     if(d.fixed || d.id===id) return;
-    if(chordsEqual(scMap[d.id],chord)){ scMap[d.id]=cloneChord(d.def); back.push(d.id); }
+    if(chordsEqual(scMap[d.id],chord)){ was[d.id]=cloneChord(scMap[d.id]); scMap[d.id]=cloneChord(d.def); back.push(d.id); }
   });
   scMap[id]=cloneChord(chord);
   back.forEach(b=>{
@@ -269,7 +270,9 @@ function scTake(id,chord){
     if(SC_DEFS.some(d=>!d.fixed && d.id!==b && chordsEqual(scMap[d.id],c)))
       scMap[b]=emptyChord();
   });
+  return back.length ? {from:back[0], was:was} : null;
 }
+function scGive(was){ Object.keys(was).forEach(id=>{ scMap[id]=cloneChord(was[id]); }); }
 function saveShortcuts(){
   const out={};
   SC_DEFS.forEach(d=>{
@@ -367,6 +370,7 @@ export {
   tabAddTitle,
   loadShortcuts,
   scTake,
+  scGive,
   saveShortcuts,
   scChord,
   eventMatchesAction,

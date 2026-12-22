@@ -282,6 +282,7 @@ UI_STRINGS.pl={
   "{FILE} is not a catalog file Etiuda can read.":"{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać.",
   "It holds no list of replies.":"Nie zawiera listy odpowiedzi.",
   "It holds no replies.":"Nie zawiera żadnej odpowiedzi.",
+  "No replies in it":"Nie zawiera odpowiedzi",
   "Reply {N} cannot be read.":"Nie da się odczytać odpowiedzi {N}.",
   "Reply {N} has no title.":"Odpowiedź {N} nie ma tytułu.",
   "Reply {N} (\"{TITLE}\") has no text in {LANG}, the primary language.":"Odpowiedź {N} (\"{TITLE}\") nie ma treści w języku głównym ({LANG}).",
@@ -1091,7 +1092,7 @@ UI_STRINGS.pl={
   "What was done, for an internal comment. It fills {ACTION}.":"Co zrobiono, do komentarza wewnętrznego. Wypełnia {ACTION}.",
   "Offered when this scenario is chosen. A press opens the reply's editor.":"Podpowiadane po wybraniu tej sytuacji. Naciśnięcie otwiera edytor odpowiedzi.",
   "No reply is linked yet. A reply is linked in its own editor, under Scenarios.":"Jeszcze żadna. Odpowiedź łączy się w jej edytorze, w części Sytuacje.",
-  "A scenario needs a name.":"Sytuacja musi mieć nazwę.",
+  "Fill in the nominative or the instrumental.":"Należy wypełnić mianownik albo narzędnik.",
   "Search scenarios":"Szukaj sytuacji",
   "No scenario has that name.":"Żadna sytuacja nie ma takiej nazwy.",
   "Add a reply: search by its title":"Dodaj odpowiedź: szukaj po tytule",
@@ -1114,6 +1115,8 @@ UI_STRINGS.pl={
   "Restore built-in quick facts":"Przywróć wbudowane szybkie fakty",
   "{KEY} is fixed and keeps its own meaning":"{KEY} to klawisz stały i zachowuje swoje znaczenie",
   "Saved {KEY}":"Zapisano {KEY}",
+  "Saved {KEYS}. {COMMAND} has no shortcut now.":"Zapisano {KEYS}. Polecenie „{COMMAND}” nie ma teraz skrótu.",
+  "Saved {KEYS}. {COMMAND} has {KEY} now.":"Zapisano {KEYS}. Polecenie „{COMMAND}” ma teraz skrót {KEY}.", /* words: placeholder */
   "{KEY} is needed for typing, so it cannot be a shortcut, and nothing was changed. An F key, or a combination with Ctrl or Alt, will do.":"{KEY} jest potrzebny do pisania, więc nie może być skrótem, i nic nie zmieniono. Można wybrać klawisz F albo połączenie z Ctrl lub Alt.",
   "This key is needed for typing, so it cannot be a shortcut, and nothing was changed. An F key, or a combination with Ctrl or Alt, will do.":"Ten klawisz jest potrzebny do pisania, więc nie może być skrótem, i nic nie zmieniono. Można wybrać klawisz F albo połączenie z Ctrl lub Alt.",
   "{N} reply":"{N} odpowiedź",
@@ -2359,6 +2362,12 @@ function toast(m, ms, refusal, stamped){
   else put();
   tt=setTimeout(()=>el.classList.remove("show"),toastDurationMs(m,ms,stamped)+(dip?M_MS.dismiss:0));
 }
+/* A message another surface is about to replace: an Undo offer does not take the toast's place by itself. */
+function hideToast(){
+  clearTimeout(tt); clearTimeout(toastSwap);
+  const el=$("#toast");
+  if(el) el.classList.remove("show","swap");
+}
 /* Said once the desk has started again, after any toast already up: the load's and the boot's speak at the same moment. */
 function sayAfterLoad(words){
   const speak=()=>{
@@ -2767,6 +2776,7 @@ export {
   hugDottedGround,
   setGroundText,
   toast,
+  hideToast,
   toastHtml,
   toastRefusal,
   unsavedWords,
