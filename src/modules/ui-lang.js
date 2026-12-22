@@ -968,7 +968,7 @@ UI_STRINGS.pl={
   "Delete this category":"Usuń tę kategorię",
   "Names":"Nazwy",
   "Names the scenario in the list. It fills {SCENARIO_NOMINATIVE}.":"Nazwa sytuacji na liście. Wypełnia {SCENARIO_NOMINATIVE}.",
-  "Reads after “help with”. It fills {SCENARIO_INSTRUMENTAL}.":"Czyta się po słowach „pomoc z”. Wypełnia {SCENARIO_INSTRUMENTAL}.",
+  "Reads after \"help with\". It fills {SCENARIO_INSTRUMENTAL}.":"Czyta się po słowach \"pomoc z\". Wypełnia {SCENARIO_INSTRUMENTAL}.",
   "What was done, for an internal comment. It fills {ACTION}.":"Co zrobiono, do komentarza wewnętrznego. Wypełnia {ACTION}.",
   "Offered when this scenario is chosen. A press opens the reply's editor.":"Podpowiadane po wybraniu tej sytuacji. Naciśnięcie otwiera edytor odpowiedzi.",
   "No reply is linked yet. A reply is linked in its own editor, under Scenarios.":"Jeszcze żadna. Odpowiedź łączy się w jej edytorze, w części Sytuacje.",
