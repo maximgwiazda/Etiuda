@@ -28,7 +28,7 @@
  *   ep01 to ep06   the empty place a copy refuses: where a missing name falls out and where it is a hole, the scenario, the agent's
  *                  name, the role, an open gender, and a team's variable
  *   sn01           the surname a team's title goes before: several words kept, Jr, an initial and a second given name left out
- *   mx, gv, em, tt, pt, gr, vd, tg, st   names as pasted (mixed case, titles, SURNAME, FIRST, particles), a team's greeting, emoji, a
+ *   mx, gv, em, tt, pt, gr, vd, tg, bl, st   names as pasted (mixed case, titles, SURNAME, FIRST, particles), a team's greeting, emoji, a
  *                  title's full stop, and the marks kept off the clipboard
  *   fc38           a z stopping at a line or block tag, before it and after it, as zForm stops
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
@@ -136,7 +136,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 88;
+const EXPECTED = 89;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -535,6 +535,10 @@ eq("vd01", [nameIn("van der Berg"), nameIn("VAN DER BERG"), nameIn("Van Morrison
 eq("tg01", ["Hi <b>{NAME_VOCATIVE}</b>,", "<b>{NAME_VOCATIVE}</b>, thank you.", "Thank you, <b>{NAME_VOCATIVE}</b>.", "👋 Hi {NAME_VOCATIVE},"]
   .map(t => copyOf(t, "en", nameless)), ["Hi<b></b>,", "<b></b>Thank you.", "Thank you<b></b>.", "👋 Hi,"],
   "the comma goes with the name across inline marks, and an emoji before a hello changes nothing");
+eq("bl01", ["- {NAME_VOCATIVE}, check this.", "• {NAME_VOCATIVE}, check this.", "– {NAME_VOCATIVE}, sprawdź to.", "* {NAME_VOCATIVE}, check this.",
+  "Note:\n- {NAME_VOCATIVE}, check.", "- Hi {NAME_VOCATIVE},", "Thanks - {NAME_VOCATIVE}, check this."].map(t => copyOf(t, "en", nameless)),
+  ["- Check this.", "• Check this.", "– Sprawdź to.", "* Check this.", "Note:\n- Check.", "- Hi,", "!name"],
+  "a bullet or a dash at a line's start opens a sentence, and a dash inside a line does not");
 eq("st01", [copyOf("a\u0003b\u0004c", "en"), say("a\u0001b\u0002", "en")], ["abc", "ab"], "the clipboard takes none of the marks a card holds");
 
 /* ---- the DESK is unchanged -------------------------------------------------------------------------------------------------------------- */

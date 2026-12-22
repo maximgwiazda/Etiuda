@@ -261,6 +261,9 @@ function noteBlankWords(token,words,F,X){
    sentence's end; or opening a sentence, before a comma. The full name falls out after a greeting alone, and the
    genitive never. Anywhere else its place is a hole. */
 const HELLOS=["Hello","Hi","Hey","Hi there","Hello there","Hello again","Hi again","Welcome","Cześć","Hej","Witam","Witaj","Witamy"];
+/* A sentence's start: a line's, past a bullet or a dash, or what follows a full stop. */
+const BULLET="(?:[-*\\u2013\\u2014\\u2022\\u00B7\\u25AA\\u25E6\\u2023]\\s+)?";
+const OPENS_SENTENCE=new RegExp("(?:^\\s*"+BULLET+"|[.!?…][\"\\u201D\\u2019)]*\\s+)[\"\\u201C\\u201E\\u2018\\u00AB(]*$","u");
 const BLOCK_END=new RegExp("<\\/?(?:"+BLOCK_TAGS+")\\b[^<>]*>","gi");
 const plainLines=s=>s.replace(BLOCK_END,"\n").replace(/<[^<>]*>/g,"");
 /* A team's own GREET words greet too. A title's or an abbreviation's full stop ends no sentence; an emoji or a smiley
@@ -274,7 +277,7 @@ function greetedBy(before,X){
   const own=((team&&team.rules)||[]).flatMap(r=>Object.values((r&&r.write)||{})).map(w=>String(w).trim()).filter(w=>!w.includes("{"));
   const words=HELLOS.concat(own, ...Object.values(X.greet||{})).filter(Boolean)
     .map(w=>String(w).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).sort((a,b)=>b.length-a.length);
-  return new RegExp("(?:^|[.!?…]\\s)\\s*(?:[\"\\u201C\\u201E\\u2018\\u00AB(]|\\p{Extended_Pictographic}\\uFE0F?\\s*)*(?:"+words.join("|")+")\\s*,?\\s*$","iu").test(before);
+  return new RegExp("(?:^\\s*"+BULLET+"|[.!?…]\\s\\s*)(?:[\"\\u201C\\u201E\\u2018\\u00AB(]|\\p{Extended_Pictographic}\\uFE0F?\\s*)*(?:"+words.join("|")+")\\s*,?\\s*$","iu").test(before);
 }
 function dropName(s,token,X){
   const tok="{"+token+"}";
@@ -285,7 +288,7 @@ function dropName(s,token,X){
     const address=token!=="NAME" && token!=="NAME_GENITIVE";
     const greeted=token!=="NAME_GENITIVE" && !ABBREVIATED.test(before) && greetedBy(before,X) && GREETED_END.test(after);
     const closing=address && /[^\s,]\s*,\s*$/.test(before) && CLOSING_END.test(after);
-    const opening=address && !ABBREVIATED.test(before) && /(?:^|[.!?…]["”’)]*\s)\s*["“„‘«(]*$/.test(before) && /^\s*[,!]/.test(after);
+    const opening=address && !ABBREVIATED.test(before) && OPENS_SENTENCE.test(before) && /^\s*[,!]/.test(after);
     if(opening && !greeted){
       tail=tail.replace(/^((?:<[^<>]*>)*)\s*[,!]\s*/,"$1").replace(/^((?:<[^<>]*>|["'“„(])*)(\p{Ll})/u, (_,lead,c)=>lead+c.toLocaleUpperCase());
     } else {
