@@ -28,7 +28,7 @@
  *   ep01 to ep06   the empty place a copy refuses: where a missing name falls out and where it is a hole, the scenario, the agent's
  *                  name, the role, an open gender, and a team's variable
  *   sn01           the surname a team's title goes before: several words kept, Jr, an initial and a second given name left out
- *   mx, gv, em, tt, pt, gr, vd, st   names as pasted (mixed case, titles, SURNAME, FIRST, particles), a team's greeting, emoji, a
+ *   mx, gv, em, tt, pt, gr, vd, tg, st   names as pasted (mixed case, titles, SURNAME, FIRST, particles), a team's greeting, emoji, a
  *                  title's full stop, and the marks kept off the clipboard
  *   fc38           a z stopping at a line or block tag, before it and after it, as zForm stops
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
@@ -136,7 +136,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 87;
+const EXPECTED = 88;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -532,6 +532,9 @@ eq("gr01", ["Hi there {NAME_VOCATIVE},", "Hello again {NAME_VOCATIVE},", "“{NA
   "a longer hello is a greeting, and an opening mark before the name is read through");
 eq("vd01", [nameIn("van der Berg"), nameIn("VAN DER BERG"), nameIn("Van Morrison"), say("{NAME_VOCATIVE}", "en", { pax: "van der Berg", vars: titled })],
   ["Hi van der Berg,", "Hi Van Der Berg,", "Hi Van,", "Mx van der Berg"], "a surname opening with a particle is not cut to the particle");
+eq("tg01", ["Hi <b>{NAME_VOCATIVE}</b>,", "<b>{NAME_VOCATIVE}</b>, thank you.", "Thank you, <b>{NAME_VOCATIVE}</b>.", "👋 Hi {NAME_VOCATIVE},"]
+  .map(t => copyOf(t, "en", nameless)), ["Hi<b></b>,", "<b></b>Thank you.", "Thank you<b></b>.", "👋 Hi,"],
+  "the comma goes with the name across inline marks, and an emoji before a hello changes nothing");
 eq("st01", [copyOf("a\u0003b\u0004c", "en"), say("a\u0001b\u0002", "en")], ["abc", "ab"], "the clipboard takes none of the marks a card holds");
 
 /* ---- the DESK is unchanged -------------------------------------------------------------------------------------------------------------- */

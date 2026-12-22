@@ -274,7 +274,7 @@ function greetedBy(before,X){
   const own=((team&&team.rules)||[]).flatMap(r=>Object.values((r&&r.write)||{})).map(w=>String(w).trim()).filter(w=>!w.includes("{"));
   const words=HELLOS.concat(own, ...Object.values(X.greet||{})).filter(Boolean)
     .map(w=>String(w).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).sort((a,b)=>b.length-a.length);
-  return new RegExp("(?:^|[.!?…]\\s)\\s*[\"“„‘«(]*(?:"+words.join("|")+")\\s*,?\\s*$","iu").test(before);
+  return new RegExp("(?:^|[.!?…]\\s)\\s*(?:[\"“„‘«(]|\\p{Extended_Pictographic}\\uFE0F?\\s*)*(?:"+words.join("|")+")\\s*,?\\s*$","iu").test(before);
 }
 function dropName(s,token,X){
   const tok="{"+token+"}";
@@ -287,11 +287,11 @@ function dropName(s,token,X){
     const closing=address && /[^\s,]\s*,\s*$/.test(before) && CLOSING_END.test(after);
     const opening=address && !ABBREVIATED.test(before) && /(?:^|[.!?…]["”’)]*\s)\s*["“„‘«(]*$/.test(before) && /^\s*[,!]/.test(after);
     if(opening && !greeted){
-      tail=tail.replace(/^\s*[,!]\s*/,"").replace(/^((?:<[^<>]*>|["'“„(])*)(\p{Ll})/u, (_,lead,c)=>lead+c.toLocaleUpperCase());
+      tail=tail.replace(/^((?:<[^<>]*>)*)\s*[,!]\s*/,"$1").replace(/^((?:<[^<>]*>|["'“„(])*)(\p{Ll})/u, (_,lead,c)=>lead+c.toLocaleUpperCase());
     } else {
       if(!greeted && !closing) hole=true;
       /* A full name's hole keeps its comma, the name being what the sentence is about. */
-      if(token!=="NAME" || greeted) head=head.replace(/,?[ \t]*$/,"");
+      if(token!=="NAME" || greeted) head=head.replace(/,?[ \t]*((?:<[^<>]*>)*)$/,"$1");
       /* A greeting that ends its own sentence takes no comma after it. */
       if(greeted && /[.!?…]$/.test(head)) tail=tail.replace(/^\s*,/,"");
     }
