@@ -15498,6 +15498,8 @@ What is typed here stays in this browser.`;
     const tb = screenOn && tabs.find((x) => x.id === activeTabId);
     if (!tb || !pax) return go();
     const find = intentEl ? intentEl.value : "", scroll = tb.scrollY, was = String(tb.pax || "").trim();
+    const before = lang, own = CONTENT_LANGS.indexOf(tb.lang) > -1 ? tb.lang : before;
+    putLang(own);
     pax.value = tb.pax || "";
     putHandGender(tb.gender);
     if (intentEl) intentEl.value = tb.intentBox || "";
@@ -15508,6 +15510,7 @@ What is typed here stays in this browser.`;
       tb.scrollY = scroll;
       if (String(tb.pax || "").trim()) tb.paxNamed = true;
       else if (was) endPaxConversation(tb);
+      if (lang === own) putLang(before);
       pax.value = "";
       if (intentEl) {
         intentEl.value = find;
@@ -49508,10 +49511,7 @@ What is typed here stays in this browser.`;
         if (d) d.focus();
         return true;
       }
-      if (id === "langToggle") {
-        if (CONTENT_LANGS.length > 1) setLang(nextContentLang(lang));
-        return true;
-      }
+      if (id === "langToggle") return true;
       if (id === "quickFacts") {
         toggleFactsPanel();
         return true;
@@ -50598,7 +50598,7 @@ What is typed here stays in this browser.`;
       return withIndex(Object.assign({ who: activeTabName(), name: paxVal, last: pickLastRow(), lang, langs: CONTENT_LANGS.length }, pickFound(a.q)), a.q);
     }
     if (op === "lang") {
-      runShortcut("langToggle");
+      if (CONTENT_LANGS.length > 1) setLang(nextContentLang(lang));
       const paxVal = pickDeskPax();
       return withIndex(Object.assign({ words: pickWords(), who: activeTabName(), name: paxVal, last: pickLastRow(), lang, langs: CONTENT_LANGS.length }, pickFound("")), "");
     }

@@ -72,10 +72,8 @@ function runShortcut(id){
       if(d) d.focus();
       return true;
     }
-    if (id === "langToggle") {
-      if(CONTENT_LANGS.length>1) setLang(nextContentLang(lang));
-      return true;
-    }
+    // The language is the conversation's: with a screen in front its control is inert, and so is its key.
+    if (id === "langToggle") return true;
     if(id==="quickFacts"){
       toggleFactsPanel();
       return true;

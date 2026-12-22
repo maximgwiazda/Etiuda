@@ -26,6 +26,7 @@ import { activeTabName, frontConversation, stepConversation, withConversation } 
 import { tourHeardPick, tourPickBubble, tourPickGo } from "./tour.js";
 import { hooks } from "./hooks.js";
 import { dockNow } from "./next-dock.js";
+import { setLang } from "./lang-seg.js";
 import { scChord, scChord2 } from "./shortcuts.js";
 import { runShortcut } from "./run-shortcut.js";
 import { deskWorks } from "./signin.js";
@@ -471,7 +472,7 @@ function pickOp(op,a){
     return withIndex(Object.assign({who:activeTabName(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound(a.q)), a.q);
   }
   if(op==="lang"){
-    runShortcut("langToggle");
+    if(CONTENT_LANGS.length>1) setLang(nextContentLang(lang));
     const paxVal=pickDeskPax();
     return withIndex(Object.assign({words:pickWords(), who:activeTabName(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound("")), "");
   }

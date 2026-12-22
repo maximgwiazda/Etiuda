@@ -19,7 +19,7 @@ import { syncRoleDrum, soleRole } from "./role-drum.js";
 import { getHandGender, putHandGender, syncGenderGlyph } from "./gender-drum.js";
 import { pax, intentEl, roleSel, modalEl, $, focusRingOn } from "./dom.js";
 import { hangBubble } from "./bubble.js";
-import { lang, intentIdxs, intentText, cats, entrySel, setIntentIdxs, setIntentText, setCats, putEntrySel, setPickRun } from "./app-state.js";
+import { lang, intentIdxs, intentText, cats, entrySel, putLang, setIntentIdxs, setIntentText, setCats, putEntrySel, setPickRun } from "./app-state.js";
 import { hooks } from "./hooks.js";
 import { screens, screenOn, frontScreenTab, closeScreenTab, clearScreenOn, setPrevTabId, wireScreenTabsChange, wireScreenTabsReturn, getScreenDef, screenFind } from "./screen-tabs.js";
 
@@ -268,11 +268,13 @@ function activeTabName(){
   return tabLabel(Object.assign({}, tabs[i], {pax:pax ? pax.value : tabs[i].pax}), i);
 }
 /* A SCREEN TAB IN FRONT IS NOT A CONVERSATION: it empties the name box and holds its own words in the search box. What acts for the
-   conversation from elsewhere runs in here, with the boxes filled from its record and what it changed kept there. */
+   conversation from elsewhere runs in here, with the boxes filled and the reply language set from its record, and what it changed kept there. */
 function withConversation(go){
   const tb=screenOn && tabs.find(x=>x.id===activeTabId);
   if(!tb || !pax) return go();
   const find=intentEl ? intentEl.value : "", scroll=tb.scrollY, was=String(tb.pax||"").trim();
+  const before=lang, own=CONTENT_LANGS.indexOf(tb.lang)>-1 ? tb.lang : before;
+  putLang(own);
   pax.value=tb.pax||"";
   putHandGender(tb.gender);
   if(intentEl) intentEl.value=tb.intentBox||"";
@@ -281,6 +283,8 @@ function withConversation(go){
     snapshotActiveTab(true);
     tb.scrollY=scroll;
     if(String(tb.pax||"").trim()) tb.paxNamed=true; else if(was) endPaxConversation(tb);
+    // A language chosen inside stays on: it is the conversation's now.
+    if(lang===own) putLang(before);
     pax.value="";
     if(intentEl){ intentEl.value=find; intentEl.classList.toggle("set", !!find.trim()); syncIntentClearBtns(); }
     drawTabs();

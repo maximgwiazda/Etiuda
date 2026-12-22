@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 217 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 218 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -3057,6 +3057,24 @@ try {
     SCR.closeScreenTab("settings");
     AS.setIntentIdxs([]); AS.setCards(cardsWere);
     CM.SW_STORE.en.length = 0; had.forEach(w => CM.SW_STORE.en.push(w)); CM.setIntentIds(hadIds);
+  }
+
+  /* The reply language is the conversation's: a screen in front neither changes it nor lends the picker another. */
+  {
+    const SCR = await import(MOD("screen-tabs.js")), RS = await import(MOD("run-shortcut.js")), cardsWere = AS.cards.slice();
+    AS.setCards([{ id: "c-two", c: "orders", t: "Two", en: "English words.", pl: "Polish words." }]);
+    TB.tabs.splice(0, TB.tabs.length); ST.ssSet(TB.TAB_KEY, "null"); TB.initTabs();
+    SCR.openScreenTab("settings");
+    RS.runShortcut("langToggle");
+    const keyed = AS.lang;
+    AS.putLang("pl"); // any other change of the language under the screen
+    const got = pickAnswer("copy", { id: "c-two", vi: 0 }), kept = TB.tabs[0].lang;
+    AS.putLang("en");
+    SCR.closeScreenTab("settings");
+    check(keyed === "en" && !!got && got.text === "English words." && kept === "en",
+      "cv4 with a screen tab in front the language key does nothing and the picker copies in the conversation's own language, which stays its own: "
+      + JSON.stringify([keyed, got && got.text, kept]));
+    AS.setCards(cardsWere);
   }
 
   const SEQ = { id: "c-seq", c: "orders", t: "Sequence", alt: 1, seq: 1, en: "Step 1\n\nStep 2\n\nStep 3", next: [{ to: "c-b" }] };
