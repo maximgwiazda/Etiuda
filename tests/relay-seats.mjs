@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 376; /* a desk holding a certificate naming the code, refused and renewed to the mark: + 1 leg (d4b); sign out everywhere, live: + 1 leg (d34a) + 4 plants; the press of Ask again went with its path: - 1 plant; a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
+const EXPECTED = 367; /* the member mark went: - 5 legs, - 4 plants; a desk holding a certificate naming the code, refused and renewed to the mark: + 1 leg (d4b); sign out everywhere, live: + 1 leg (d34a) + 4 plants; the press of Ask again went with its path: - 1 plant; a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -720,36 +720,8 @@ async function main() {
     return { ok, detail: brief({ none: said(none), ownSeat: said(own), anotherKeysSeat: said(otherKey), formerAuthor: said(former), runOut: four(ran), provedAgain: four(back),
       newLead: said(newLead) }) };
   }
-  /* A lead's second computer following its own team as a teammate (its member key enrolled as a desk) keeps its session for days while
-     its person proves, each renewal a new certificate for that member key; once the person's role is gone it is refused within the
-     window and M, as a leaver's desk is. On an ordinary team the lead's Studio is asked for nothing, and a member Studio is a desk: its
-     member certificate of any licence opens it, and none is refused. */
-  async function studioFollowScene(span) {
-    const w = await team({ seats: true, desks: ["a", "m"] });
-    const kept = [];
-    prove(w, "a", span);
-    prove(w, "m", span);
-    for (let d = 1; d <= 3; d++) {
-      w.R.clock.now = T0 + d * span;
-      prove(w, "a", span);
-      prove(w, "m", span);
-      kept.push(await sessionAs(w, "m"));
-    }
-    const lost = w.desks.m.cert.until;
-    w.R.clock.now = lost + M;
-    prove(w, "a", span);
-    await sessionAs(w, "a");
-    const former = await sessionAs(w, "m");
-    const o = await team({ desks: ["m"] });
-    const plainLead = await session(o, o.lead), plainMember = await session(o, o.desks.m);
-    const certMember = await session(o, o.desks.m, certFor(o.desks.m.pub, hex(16), o.R.clock.now, span));
-    const ok = kept.length === 3 && kept.every(opened) && refused(former, "seat-lapsed") && opened(plainLead) && refused(plainMember, "seat-lapsed") && opened(certMember);
-    return { ok, detail: brief({ secondComputer: kept.map(said), formerAuthor: said(former), ordinaryLead: said(plainLead), ordinaryMemberNone: said(plainMember),
-      ordinaryMemberCert: said(certMember) }) };
-  }
   for (const [name, span] of WINDOWS) {
     await leg("s19a " + name, () => studioLeadScene(span), "a lead's own Studio on an Entra team opens with its person's lead-seat certificate for its own key, none or another key's is refused, a former author is refused past its end and M, and on its run-out certificate a desk taken off, an invitation dropped, the door closed and the team handed over are each refused seat-lapsed on a working team, and each goes once its person proves again");
-    await leg("s19b " + name, () => studioFollowScene(span), "a lead's second computer following as a teammate keeps its session while its person proves, a former author's is refused past its end and M, and on an ordinary team the lead's Studio is asked for nothing and a member Studio opens on its member certificate and not without one");
   }
   /* A POOLED DESK'S GRACE: its certificate runs a day, signed "pooled". A colleague proved past
      its end and the margin, and then the service went quiet for everyone: the pooled desk is refused while that evidence is fresh, opens
@@ -2239,54 +2211,6 @@ async function main() {
     return { ok, detail: brief({ working: working.status, keptRows: rowsAfter, readOnlyLead: said(lro), moveToFolder: said(toFolder), plainWrite: said(plainWrite) }) };
   }
   await leg("s24j", folderGoneScene, "the folder arm is gone: a working team's lead file naming a channel keeps no team file or move row, and a read-only team's lead moving its team file to a folder is refused team-lapsed, as its plain write is");
-  /* THE MEMBER MARK: a following Studio's certificate for its member key, signed "member" after "pooled" and "desk-only". The relay
-     cannot tell that key from a desk's at a hello, so there it is taken as a desk's would be, on both arms, at a key hello,
-     and the session's seat records the mark; this leg says so, so that a later rule changes it on purpose. */
-  async function memberTakenScene() {
-    const o = await team({}), st = await team({ seats: true }), got = {};
-    const marked = (k, lic, w) => certFor(k.pub, lic, w.R.clock.now, 7 * DAY, { member: true });
-    got.ordinaryHello = await session(o, o.desks.a, marked(o.desks.a, hex(16), o));
-    got.strictHello = await session(st, st.desks.a, marked(st.desks.a, st.licence, st));
-    got.strictOtherLicence = await session(st, st.desks.b, marked(st.desks.b, hex(16), st));
-    const kept = [[o, got.ordinaryHello], [st, got.strictHello]].every(([w, r]) => (rowOf(w, r) || {}).seat && rowOf(w, r).seat.member === true);
-    const plainRow = rowOf(o, await session(o, o.desks.b, certFor(o.desks.b.pub, hex(16), o.R.clock.now, 7 * DAY)));
-    const ok = opened(got.ordinaryHello) && opened(got.strictHello) && refused(got.strictOtherLicence, "seat-lapsed")
-      && kept && !!plainRow && plainRow.seat && plainRow.seat.member === undefined;
-    return { ok, detail: brief(Object.assign({}, ...Object.entries(got).map(([n, r]) => ({ [n]: said(r) })), { markKept: kept, unmarkedSeat: plainRow ? Object.keys(plainRow.seat || {}) : null })) };
-  }
-  /* At the door, where only a desk knocks, a marked certificate is refused: a stranger's new request and an enrolled desk's knock alike,
-     on an ordinary and an Entra team, while the same desks' unmarked certificates still ask and open. */
-  async function memberDoorScene() {
-    const rows = {};
-    for (const [kind, o] of [["ordinary", {}], ["entra", { seats: true }]]) {
-      const w = await team(o), L = w.licence, now = w.R.clock.now, k = keyPair(true);
-      await doorOf(w, [L]);
-      const strangerMarked = await knockWith(w, k, certFor(k.pub, L, now, 7 * DAY, { member: true }));
-      const enrolledMarked = await knockWith(w, w.desks.a, certFor(w.desks.a.pub, L, now, 7 * DAY, { member: true }));
-      const stranger = await knockWith(w, k, certFor(k.pub, L, now, 7 * DAY));
-      const enrolled = await knockWith(w, w.desks.a, certFor(w.desks.a.pub, L, now, 7 * DAY));
-      rows[kind] = { strangerMarked: said(strangerMarked), enrolledMarked: said(enrolledMarked), stranger: said(stranger), enrolled: said(enrolled),
-        ok: said(strangerMarked) === "not-enrolled" && said(enrolledMarked) === "not-enrolled" && stranger.status === 200 && stranger.json.invite === true && opened(enrolled) };
-    }
-    return { ok: rows.ordinary.ok && rows.entra.ok, detail: brief(rows) };
-  }
-  /* The mark is inside the signed bytes: a marked certificate stripped of the field, and an unmarked one given it after its signing, are
-     refused on both arms; the marked one as signed opens. */
-  async function memberBytesScene() {
-    const rows = {};
-    for (const [kind, o] of [["ordinary", {}], ["entra", { seats: true }]]) {
-      const w = await team(o), a = w.desks.a, now = w.R.clock.now;
-      const stripped = certFor(a.pub, w.licence, now, 7 * DAY, { member: true });
-      delete stripped.member;
-      const added = Object.assign(certFor(a.pub, w.licence, now, 7 * DAY), { member: true });
-      const r = { stripped: await session(w, a, stripped), added: await session(w, a, added), signed: await session(w, a, certFor(a.pub, w.licence, now, 7 * DAY, { member: true })) };
-      rows[kind] = { stripped: said(r.stripped), added: said(r.added), signed: said(r.signed), ok: refused(r.stripped, "seat-lapsed") && refused(r.added, "seat-lapsed") && opened(r.signed) };
-    }
-    return { ok: rows.ordinary.ok && rows.entra.ok, detail: brief(rows) };
-  }
-  await leg("s25a", memberTakenScene, "a following Studio's marked certificate is taken at a key hello on both arms as a desk's would be (any licence on the ordinary arm, the team's on the strict arm), and the session's seat records the mark, an unmarked one's not");
-  await leg("s25b", memberDoorScene, "at the door a marked certificate is refused not-enrolled, a stranger's new request and an enrolled desk's knock alike, on an ordinary and an Entra team, while the same desks' unmarked certificates ask and open");
-  await leg("s25c", memberBytesScene, "the member mark is signed: a marked certificate stripped of the field, and an unmarked one given it after its signing, are refused on both arms, and the marked one as signed opens");
   /* A DESK ALWAYS TAKES BACK ITS OWN REQUEST: a stranger's door request up, its certificate then run out, its key's hello opens a session
      that withdraws the request and does nothing else: it lists nothing, reads neither the lead's answer nor a wrap, opens no socket,
      sends no other request, and after the withdrawal the desk can neither knock, ask again, nor resume; one holding a current certificate
@@ -3079,7 +3003,6 @@ async function main() {
     doorAnyLicence: { name: "the door given the ordinary arm's any-licence entry", edits: [["const why = certWhy(b.door, b.pub, refs, clock(), roots, revokedNow());",
       "const why = seatCertWhy(b.door, b.pub, clock(), roots, revokedNow());"]] },
     doorDeskOnly: { name: "the door taking a desk-only certificate", edits: [["licence => refs.indexOf(licence) > -1, m => m.strict,", "licence => refs.indexOf(licence) > -1, () => true,"]] },
-    memberOutside: { name: "the member mark signed as no line", edits: [[MARK_LOOP, MARK_LOOP.replace("=== true)", "=== true && m.field !== \"member\")")]] },
     trialEndedHeld: { name: "a trial's grant refused over any paid end", edits: [["return p !== null && p > clock(); /* plant:trial-paid-running */", "return p !== null; /* plant:trial-paid-running */"]] },
     leadAsked: { name: "the lead's key asked a seat on an ordinary team", edits: [["      if (plain(store.get(\"seats\"))) seat = seatGate(b.seat, b.pub); /* plant:seat-lead */",
       "      seat = seatGate(b.seat, b.pub);"]] },
@@ -3137,12 +3060,8 @@ async function main() {
     ["resume-seat", "s24g", inviteStageScene, "a bound invitation's resume asks no seat"],
     ["lapse-first", "s24h", lapseFirstScene, "a lapsed team's desk is told its seat"],
     [PLANTED.folderBack, "s24j", folderGoneScene, "a read-only team's lead moves its team file to a folder"],
-    ["seat-member", "s25a", memberTakenScene, "the mark is dropped from the session's seat"],
     ["seat-signer", "s28a", revokedSignerSessionScene, "a session keeps no record of the delegated key that signed its certificate"],
     ["session-seat-revoked", "s28a", revokedSignerSessionScene, "a session whose certificate's signing key is revoked stays open"],
-    [PLANTED.memberOutside, "s25a", memberTakenScene, "a marked certificate signed with its line is refused"],
-    ["door-member", "s25b", memberDoorScene, "the door takes a marked certificate"],
-    [PLANTED.memberOutside, "s25c", memberBytesScene, "a certificate given the mark after its signing is taken"],
     ["withdraw-exempt", "s26a", withdrawScene, "a desk whose certificate ran out cannot take back its request"],
     ["withdraw-asked", "s26a", withdrawScene, "a resume asking no withdrawal opens the withdrawal's session, so the desk is never told its seat ran out"],
     ["withdraw-reads", "s26a", withdrawScene, "a withdrawal's session reads the team"],

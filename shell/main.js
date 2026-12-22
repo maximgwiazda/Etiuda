@@ -10779,10 +10779,10 @@ async function signoutAsk(io, deskKey, now) {
    A FURTHER FIELD, one this desk does not know, is ignored, and the signature still covers it: each is signed after the marks as its
    name, "=" and its value's canonJson, one a line in name order. The trap: a field that RESTRICTS what the holder may do must never be
    ignored by an older build, so the service names any such field in `must`, signed like any other, and a certificate whose `must`
-   names a field this desk does not understand is no seat. No `must` requires nothing. `member` and `lead` mark a Studio's
-   certificates, never a desk's, and stay refused here. */
+   names a field this desk does not understand is no seat. No `must` requires nothing. `lead` marks a Studio's
+   certificate, never a desk's, and is refused here. */
 /* deskOnly remains accepted in signed certificates from earlier services, but is no longer read for behaviour. */
-const SIGNIN_CERT_MARKS = ["pooled", "deskOnly", "member", "lead"];
+const SIGNIN_CERT_MARKS = ["pooled", "deskOnly", "lead"];
 const SIGNIN_CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig"];
 /* The person is named by `mark` (64 hex, the service's keyed hash of their code), never the code; a certificate carrying `code` is refused. */
 const SIGNIN_CERT_UNDERSTOOD = SIGNIN_CERT_FIELDS.concat(SIGNIN_CERT_MARKS, ["must"]);
@@ -10830,7 +10830,7 @@ function signinCertJudged(c, deskKey) {
       && SIGNIN_CERT_FIELDS.every(has)
       && (!has("pooled") || c.pooled === true) /* plant:cert-pooled-field */
       && (!has("deskOnly") || c.deskOnly === true) /* plant:cert-desk-only-field */
-      && !has("member") && !has("lead")
+      && !has("lead")
       && more.every(k => SIGNIN_MORE_NAME.test(k)) /* plant:cert-more-ignored */
       && Array.isArray(must) && must.length <= 16 && must.every(k => typeof k === "string") && new Set(must).size === must.length
     && c.kind === "etiuda-seat-certificate" && c.format === 1 && /^[0-9a-f]{32}$/.test(String(c.licence))
@@ -11125,19 +11125,19 @@ function signinLeads(held, team) { return Array.isArray(held.own) && held.own.so
 /* The door a Join left waiting is owed, once the seat it waited for hands it: its place among the doors `shown`, and `held` without the
    debt, so it is knocked once; -1 and `held` as it was where no door of that team under the inviting lead's key is shown. Two leads'
    doors may name one team id, so the team alone picks none. Where the Join moved the person, the order that names the team brings this
-   desk there (signinMoveNow, signinOrderNow), so the debt goes without a knock; but at the door shown of a team this account leads, which no
-   order joins, the knock is the person's press. */
+   desk there (signinMoveNow, signinOrderNow), so at the door shown the debt goes without a knock; but at that of a team this account leads,
+   which no order joins, the knock is the person's press. An order that came before the door pays nothing. */
 function signinJoinKnockOf(held, shown) {
   const k = held && held.joinKnock && typeof held.joinKnock === "object" ? held.joinKnock : {};
   const team = typeof k.team === "string" ? k.team : "", lead = typeof k.lead === "string" ? k.lead : "";
   const want = held && held.orders && held.orders.joining;
   const d = team && lead ? (shown || []).find(x => held.doors[x.n] && held.doors[x.n].team === team && held.doors[x.n].lead === lead) : null; /* plant:knock-team */
-  if (team && want && want.team === team && !(d && signinLeads(held, team))) {
+  if (!d) return { n: -1, held: held };
+  if (want && want.team === team && !signinLeads(held, team)) {
     const paid = Object.assign({}, held);
     delete paid.joinKnock;
     return { n: -1, held: paid };
   }
-  if (!d) return { n: -1, held: held };
   const out = Object.assign({}, held);
   delete out.joinKnock; /* plant:knock-once */
   return { n: d.n, held: out };
