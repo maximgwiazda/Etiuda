@@ -28,7 +28,7 @@ const UI_LANG = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"),
 const SETTINGS_SRC = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 53; /* 48, an5k with its three plants (an5l to an5n), the account's address, and an5q */
+const EXPECTED = 54; /* 48, an5k with its three plants (an5l to an5n), the account's address, and an5q */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -479,6 +479,24 @@ try {
     await sleep(250);
     const reopened = await page.evaluate(() => !!document.getElementById("eAgentNote"));
     check(wasOpen && gone && !reopened, "an3c Done closes bubble and reopening Settings Account never shows it again", { wasOpen, gone, reopened });
+    await ctx.close();
+  }
+
+  /* an6a: the signing question fills the reply, once answered, for the conversation it was asked in */
+  {
+    const { ctx, page } = await launchDeskPage(browser, { desk: { eUiLang: "en" } });
+    const got = await page.evaluate(async () => {
+      const name = v => { const p = document.getElementById("pax"); p.value = v; p.oninput(); };
+      const out = [], front = () => tabs.findIndex(x => x.id === getActiveTabId());
+      const ask = () => withAgentName("{AGENT}", () => out.push(fill("{NAME}, {AGENT}", { en: "x" }, 0, "en") + " @" + front()), null);
+      const answer = async () => { document.getElementById("eAgentInp").value = "Kate"; document.getElementById("eAgentYes").click();
+        await new Promise(r => setTimeout(r, 400)); lsDel("eNameAsked"); lsDel("eAgent"); };
+      name("Anna"); ask(); addTab(); name("Piotr"); await answer();
+      switchTab(tabs[1].id); ask(); closeTabById(tabs[1].id); await answer();
+      return out;
+    });
+    check(got.join("|") === "Anna, Kate @0",
+      "an6a the signing question answered with another conversation in front copies for the one it was asked in, and copies nothing once that one is closed", got);
     await ctx.close();
   }
 

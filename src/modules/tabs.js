@@ -292,6 +292,19 @@ function withConversation(go){
     saveTabSession();
   }
 }
+/* `go` held for the conversation in hand now: run later, it brings that conversation back in front first, and does nothing once it has gone. */
+function forThisConversation(go){
+  const asked=tabs.find(x=>x.id===activeTabId);
+  if(!asked) return go;
+  endPaxConversation(asked); // as a copy would, so a name already gone does not end it under the question
+  const conv=asked.conv;
+  return ()=>{
+    const tb=tabs.find(x=>x.conv===conv);
+    if(!tb) return;
+    if(screenOn || tb.id!==activeTabId) switchTab(tb.id, true);
+    go();
+  };
+}
 /* The conversation in hand brought in front of the desk, where a screen tab is. */
 function frontConversation(){ if(screenOn) switchTab(activeTabId, true); }
 /* The tab keys of Quick replies walk the conversations alone, from the one in hand. */
@@ -2027,7 +2040,7 @@ export {
   getActiveTabId,
   tabSaveTimer,
   tabInsertAnimating,
-  tabLabel, TAB_FLOOR_W, reopenClosedTab, closeAllTabs, dropConversations, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, betweenConversations, closeTabById, closeOtherTabs, closedTabCount, activeTabName, withConversation, frontConversation, stepConversation,
+  tabLabel, TAB_FLOOR_W, reopenClosedTab, closeAllTabs, dropConversations, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, betweenConversations, closeTabById, closeOtherTabs, closedTabCount, activeTabName, withConversation, forThisConversation, frontConversation, stepConversation,
   beginTabRename, finishTabRename, cancelTabRename, clearTabRename, moveTab, getTabOrder, tabOrder,
   drawTabList, syncTabList, openTabList, closeTabList, wireTabListBeforeOpen
 };

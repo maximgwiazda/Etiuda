@@ -14150,6 +14150,7 @@ What is typed here stays in this browser.`;
     escapeLadderStep: () => escapeLadderStep,
     finishTabRename: () => finishTabRename,
     fitTabLabels: () => fitTabLabels,
+    forThisConversation: () => forThisConversation,
     frontConversation: () => frontConversation,
     getActiveTabId: () => getActiveTabId,
     getTabOrder: () => getTabOrder,
@@ -15523,6 +15524,18 @@ What is typed here stays in this browser.`;
       drawTabs();
       saveTabSession();
     }
+  }
+  function forThisConversation(go) {
+    const asked = tabs.find((x) => x.id === activeTabId);
+    if (!asked) return go;
+    endPaxConversation(asked);
+    const conv = asked.conv;
+    return () => {
+      const tb = tabs.find((x) => x.conv === conv);
+      if (!tb) return;
+      if (screenOn || tb.id !== activeTabId) switchTab(tb.id, true);
+      go();
+    };
   }
   function frontConversation() {
     if (screenOn) switchTab(activeTabId, true);
@@ -17132,7 +17145,7 @@ What is typed here stays in this browser.`;
       go();
       return;
     }
-    askAgentName(raw, go, anchor);
+    askAgentName(raw, forThisConversation(go), anchor);
   }
   function syncRoleWheel() {
     document.body.classList.toggle("role-waits", nsGet("Sample") === "1" && lsGet("eRoleSeen") !== "1");
