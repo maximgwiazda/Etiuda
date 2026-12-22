@@ -159,8 +159,8 @@ function plDeclinable(typed,gender){
 }
 function plVocative(name,gender){
   const typed=String(name||"").trim();
-  /* A title before a surname, or a surname with its particle: only Pan changes. */
-  if(/\s/.test(typed)) return typed.replace(/^Pan /,"Panie ");
+  /* A title before a surname, or a surname with its particle: only Pan changes, and not one joined to another. */
+  if(/\s/.test(typed)) return typed.replace(/^Pan (?!(?:i|oraz) |[&+\/])/,"Panie ");
   if(typed.indexOf("-")>-1) return plEachPart(typed,p=>plVocative(p,gender)); /* plant:pl-hyphen-voc */
   const n=typed ? plDeclinable(typed,gender) : null;
   if(n==null) return typed;

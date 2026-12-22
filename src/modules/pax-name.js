@@ -9,6 +9,8 @@ const PAX_TITLE=/^(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|pane
 const PAX_FEMALE=/^(?:mrs|ms|miss|madam|pani|panią|panna|panny|pannie|pannę|panną|panno)\.?$/i;
 const PAX_MALE=/^(?:mr|mstr|sir|pan|pana|panu|panem|panie)\.?$/i;
 const PAX_PARTICLE=/^(?:de|del|della|da|di|du|van|von|der|den|ten|ter|la|le)$/i;
+/* Two titles joined, or the word for a couple: such a name is kept whole, its second title and all. */
+const PAX_PAIR=/^(?:(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna)\.?(?: (?:and|i|oraz) | ?[&+\/] ?)(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna)\.?|państwo|państwa|państwu|państwem)(?= |$)/i;
 /* A name typed in one case is set right whole; in a mixed one only its shouted or uncapitalised words are, so McDonald
    and van der Berg stay as typed. SURNAME/FIRST TITLE and SURNAME, FIRST read first name first, unless both sides of
    the comma are several words, which may be two people. A leading title is dropped where two words follow it. */
@@ -16,7 +18,8 @@ function formatPaxName(raw){
   let s=String(raw||"").trim().replace(/\s+/g," ").replace(/ ?,$/,"");
   const title=w=>w==="p." || PAX_TITLE.test(w);
   const suffix=/^(?:jr|sr|jnr|snr|ii|iii|iv|md|phd)\.?$/i;
-  const booked=/^([^\/\d]+?) ?\/ ?([^\/\d]+)$/.exec(s), listed=/^([^,\/\d]+?) ?, ?([^,\/\d]+)$/.exec(s);
+  const pair=PAX_PAIR.test(s);
+  const booked=!pair && /^([^\/\d]+?) ?\/ ?([^\/\d]+)$/.exec(s), listed=!pair && /^([^,\/\d]+?) ?, ?([^,\/\d]+)$/.exec(s);
   if(booked){
     const given=booked[2].split(" ");
     const titled=given.length>1 && title(given[given.length-1]);
@@ -28,16 +31,17 @@ function formatPaxName(raw){
     s=suffix.test(listed[2]) ? listed[1]+" "+listed[2] : given.join(" ")+" "+listed[1];
   }
   const words=s.split(" ").filter(Boolean);
-  while(words.length>2 && title(words[0])) words.shift();
+  while(!pair && words.length>2 && title(words[0])) words.shift();
   const oneCase=w=>w===w.toUpperCase() || w===w.toLowerCase();
   const whole=oneCase(words.join(" "));
   return words.map(w=>{
+    if(pair && /^(?:and|i|oraz)$/i.test(w)) return w.toLowerCase();
     if(/^(ii|iii|iv)$/i.test(w)) return w.toUpperCase();
     if(!whole && (!oneCase(w) || (w===w.toLowerCase() && (PAX_PARTICLE.test(w) || w==="y")))) return w;
-    return w.split("-").map(p=>
+    return w.split(pair ? /([-\/])/ : /(-)/).map(p=>
       (p.charAt(0).toUpperCase()+p.slice(1).toLowerCase())
         .replace(/(^\p{L}['’]|\.)(\p{L})/gu, (_,lead,c)=>lead+c.toUpperCase())
-    ).join("-");
+    ).join("");
   }).join(" ");
 }
 /* EVERYTHING AFTER THE FIRST NAME, less Jr and its like, an initial and a known second given name. Where this cannot
@@ -46,6 +50,12 @@ const SECOND_GIVEN=new Set(("maria marie mary anna ann anne jane elizabeth louis
   +"michael lee jan piotr paweł andrzej józef jose josé juan luis jean pierre").split(" "));
 function paxSurname(full){
   const first=paxFirstName(full);
+  if(PAX_PAIR.test(first)){
+    const said=first.split(" ");
+    let at=said.length;
+    while(at && !PAX_TITLE.test(said[at-1]) && !PAX_PAIR.test(said[at-1])) at--;
+    return said.slice(at).join(" ");
+  }
   if(first.includes(" ") && PAX_PARTICLE.test(first.split(" ")[0])) return first;
   const words=String(full||"").split(" ").slice(1).map(w=>w.replace(/,+$/,"")).filter(Boolean);
   while(words.length && /^(jr|sr|jnr|snr|ii|iii|iv)\.?$/i.test(words[words.length-1])) words.pop();
@@ -53,16 +63,17 @@ function paxSurname(full){
   return words.join(" ");
 }
 /* What a reply calls the customer, "" for no name: the first word, or the whole name where it opens with a surname's
-   particle or is a title before one word. */
+   particle, is a title before one word, or names a couple. */
 function paxFirstName(raw){
   const words=formatPaxName(raw).split(" ");
   const surnameAlone=words.length>1 && PAX_PARTICLE.test(words[0]) && (words[0]===words[0].toLowerCase() || PAX_PARTICLE.test(words[1]));
   const titled=words.length===2 && (words[0]==="p." || PAX_TITLE.test(words[0]));
-  return surnameAlone || titled ? words.join(" ") : (words[0]||"").replace(/[,;]+$/,"");
+  return surnameAlone || titled || PAX_PAIR.test(words.join(" ")) ? words.join(" ") : (words[0]||"").replace(/[,;]+$/,"");
 }
 /* The gender a title says, "" where none does: a leading title, or the one after a booking's or a listed given name.
-   After a comma that may part two people, the second is not read. */
+   A couple is "n", which no name is then read over. After a comma that may part two people, the second is not read. */
 function paxTitleGender(raw){
+  if(PAX_PAIR.test(String(raw||"").trim().replace(/\s+/g," "))) return "n";
   const parts=String(raw||"").trim().split(/[\/,]/).map(p=>p.trim().split(/\s+/));
   const one=parts.length===2 && (String(raw).includes("/") || parts[0].length===1 || parts[1].length===1 || PAX_PARTICLE.test(parts[0][0]));
   const read=one ? parts : parts.slice(0,1), titles=[];

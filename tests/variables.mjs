@@ -82,7 +82,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 103;
+const EXPECTED = 105;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -597,6 +597,20 @@ try {
   world({ name: "Mrs Jordan Smith" }); G.syncGenderGlyph();
   check(said()[0] === "f" && said()[2] === "Gender, read from the name. A click or the wheel changes it.",
     "18d the glyph says female, read from the name: " + JSON.stringify(said()));
+  const coupleNames = ["Mr and Mrs Smith", "Mr & Mrs Smith", "Mr. and Mrs. Smith", "Mr/Mrs Smith", "Pan i Pani Kowalscy", "Państwo Kowalscy",
+    "MR AND MRS SMITH", "pan i pani kowalscy"];
+  const PN = await import(MOD("pax-name.js"));
+  const joined = coupleNames.map(n => { world({ name: n }); return I.fill("{NAME_VOCATIVE}", card("x"), false, "en") + "=" + G.custGender().v
+    + "/" + PN.paxSurname(PN.formatPaxName(n)); }).join(", ");
+  check(joined === "Mr and Mrs Smith=n/Smith, Mr & Mrs Smith=n/Smith, Mr. and Mrs. Smith=n/Smith, Mr/Mrs Smith=n/Smith, "
+    + "Pan i Pani Kowalscy=n/Kowalscy, Państwo Kowalscy=n/Kowalscy, Mr and Mrs Smith=n/Smith, Pan i Pani Kowalscy=n/Kowalscy",
+    "18e a title joined to another, or one for a couple, keeps the whole name, tells no gender and leaves the surname: " + joined);
+  const couples = ["Pan i Pani Kowalscy", "Państwo Kowalscy"].map(n => { world({ name: n }); return I.fill(gendered + " {NAME}.", card("x"), false, "pl"); });
+  world({ name: "Pan i Pani Kowalscy" }); G.setHandGender("f");
+  const byHand = G.custGender().v; G.putHandGender(null);
+  check(JSON.stringify(couples) === JSON.stringify(["Pan i Pani Kowalscy; Pan i Pani Kowalscy; Państwo. Pan i Pani Kowalscy.",
+    "Państwo Kowalscy; Państwo Kowalscy; Państwo. Państwo Kowalscy."]) && byHand === "f",
+    "18f a couple stays as typed in the Polish vocative and genitive, and a gender set by hand still stands: " + JSON.stringify([couples, byHand]));
   world({ name: "" });
 } catch (e) {
   failed++;
