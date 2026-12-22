@@ -101,13 +101,15 @@ function decode(text) {
    ustawiona obok"), so it fails the rule above as "wersje" does. */
 /* "kopie" left the list on 2026-11-08: it is a word in its own right, the plural ("Zapisane kopie"),
    so it fails the rule above as "wersje" does. */
+/* "kolejna" is off the list: it is a word in its own right, the nominative ("Kolejna odpowiedź"),
+   so it fails the rule above as "wersje" does. */
 const REFUSED = new Set([
   "agentow angielska bedzie bezplatnie blekitu blokuja byc cala calkowicie calosc chipow chowac",
   "chowal czolo czynnosc czysci dokladnie dol domyslne domyslny dostepnych dowolna duzo",
   "dwoch dziala dziela edytowac etiude faktow filtrowac filtruja glowne glownych gora gore",
   "gorze grupe gwiazdke ida ikone imie inicjalami inicjaly inna jednoczesnie jesli",
   "jezyk jezykach jezyki jezyku juz karte katalogow kazda kazde kazdej kazdy klikniecie",
-  "kliknieciu kogos kolejna kolejnosc kolko kombinacje kompilacje koncu kontynuowac",
+  "kliknieciu kogos kolejnosc kolko kombinacje kompilacje koncu kontynuowac",
   "kopiuja krawedz krotka krotki ktora ktore ktorego ktorej ktory ktorym laduje lewa lezacy",
   "lezy liste maja miedzy miesci moga mogla mowi mowia moze mozesz mozna nacisniecie nacisnij",
   "naglowek naglowkiem naglowku najedz najwezsza nakladka nakladke naleza nalezy narzedzi",
@@ -153,17 +155,10 @@ const ALLOWED_IN = [
     within: "Wszystko działa jak zwykle; lider zespołu może ją zastąpić wydaniem opublikowanym na licencji." },
   { fold: "zwykle", since: "2026-10-26",
     within: "Wszystko działa jak zwykle; lider zespołu może je zastąpić wydaniem objętym licencją." },
-  /* The copywriter's empty desk says "każda kolejna aktualizacja", the nominative, not "kolejną". */
-  { fold: "kolejna", since: "2026-11-22", within: "a z nim każda kolejna aktualizacja" },
   /* The copywriter's Quick replies lines say "zaznaczona wiadomość", the nominative ("the selected message is"), not "zaznaczoną". */
   { fold: "zaznaczona", since: "2026-11-22", within: "zaznaczona wiadomość" },
   /* The same words begin the organisation's model line in Settings: "Zaznaczona wiadomość i najwyżej 12". */
   { fold: "zaznaczona", since: "2026-12-06", within: "Zaznaczona wiadomość" },
-  /* Sync's reason for a provider's refusal says "kolejna próba", the nominative, not "kolejną". The
-     copywriter changed how that sentence ends ("tries again each day" was untrue of a desk closed overnight) and the
-     allowance did not follow it; it names the sentence as it now stands, the one before being nowhere in the tree. */
-  { fold: "kolejna", since: "2026-11-17",
-    within: "dostawca konta odrzucił prośbę Etiudy; kolejna próba nastąpi przy każdym uruchomieniu Etiudy Desk i mniej więcej raz na dobę, gdy pozostaje otwarta" },
   /* 2026-11-13. A managed computer's shared line (decision 49) says "inna osoba", the nominative, not "inną". */
   { fold: "inna", since: "2026-11-13",
     within: "Wspólny komputer: może się tu zalogować inna osoba, kontem organizacji." },
@@ -174,14 +169,6 @@ const ALLOWED_IN = [
     within: "Prośba o dołączenie zadziała, gdy bezpieczny magazyn tego komputera będzie mógł przechować własny klucz stanowiska, czego teraz nie może; w systemie macOS zwykle pomaga zezwolenie Etiudzie na dostęp do pęku kluczy, gdy system o to zapyta. Potem wystarczy ponownie nacisnąć Poproś o dołączenie." },
   { fold: "zwykle", since: "2026-10-30",
     within: "Prośba o dołączenie zadziała, gdy bezpieczny magazyn tego komputera będzie mógł przechować własny klucz stanowiska, czego teraz nie może; w systemie Linux zwykle pomaga odblokowanie systemowego magazynu haseł. Potem wystarczy ponownie nacisnąć Poproś o dołączenie." },
-  /* The copywriter's refusal of a reworded card says "kolejna próba", "another try", the feminine of "kolejny", not "Kolejną". */
-  { fold: "kolejna", since: "2026-11-16",
-    within: "W wyniku zabrakło nazwy, którą odpowiedź wypełnia, albo jednego z jej kroków, więc nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może je zachować." },
-  /* The copywriter's two further card refusals say "kolejna próba", "another try", as the first does. */
-  { fold: "kolejna", since: "2026-11-16",
-    within: "Wynik nadszedł pusty, więc nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może się udać." },
-  { fold: "kolejna", since: "2026-11-16",
-    within: "Jeden z wariantów odpowiedzi wrócił bez treści, więc wynik nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może się udać." },
 ];
 function allowedAt(line, k, at) {
   return ALLOWED_IN.some(a => {

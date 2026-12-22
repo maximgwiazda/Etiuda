@@ -315,7 +315,7 @@ CASES.paysPage = async () => {
     && paddle.indexOf("Paddle has not yet confirmed") >= 0 && quiet === "" && managedHeld !== ""
     && /data-e-open="buy">Dodaj miejsca…</.test(plYes) && words(plYes).indexOf("To konto już płaci za licencję, więc ten przycisk otwiera jej subskrypcję w serwisie Stripe, gdzie dodaje się miejsca dla członków zespołu.") >= 0
     && !/<button/.test(plNo) && words(plNo).indexOf("To konto już płaci za licencję, więc nie można kupić drugiej.") >= 0
-    && plHeld.indexOf("Płatność z tego konta, z " + day("pl-PL") + ", czeka na ręczne sprawdzenie. Zostanie zwrócona albo przypisana do licencji.") >= 0;
+    && plHeld.indexOf("Płatność z tego konta z " + day("pl-PL") + " czeka na ręczne sprawdzenie. Zostanie zwrócona albo przypisana do licencji.") >= 0;
 };
 
 /* The service told an owner who is not the subscription's payer (`previousOwner`, `until`): Account's Buy row is the one line saying the licence is

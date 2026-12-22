@@ -66,7 +66,7 @@ const ROWS = {
       ["Nowe wersje katalogu.", "Gdy lider zespołu opublikuje nową wersję, wczytuje się ona między rozmowami, nigdy w trakcie rozmowy, a stanowisko pokazuje potem, co się zmieniło."],
       ["Podpis lidera zespołu.", "Etiuda Desk sprawdza podpis lidera zespołu na każdej wersji i oznacza plik zmieniony po podpisaniu."],
       ["Kolejne odpowiedzi.", "Spacja pokazuje kolejne odpowiedzi w bieżącej rozmowie: ostatnią wysłaną odpowiedź w całości i to, co może po niej nastąpić. Ponowna spacja przywraca listę odpowiedzi."],
-      ["Kolejne odpowiedzi pod {KEY1} do {KEY4}.", "Po każdej wysłanej odpowiedzi czekają do czterech następnych, każda pod własnym klawiszem: najpierw te z katalogu, potem te z praktyki tego stanowiska."],
+      ["Kolejne odpowiedzi pod {KEY1} do {KEY4}.", "Po każdej wysłanej odpowiedzi czekają do czterech kolejnych, każda pod własnym klawiszem: najpierw te z katalogu, potem te z praktyki tego stanowiska."],
     ],
     licTitle: "Umowa licencyjna Etiudy",
     terms: ["Do własnych spraw bezpłatnie; w pracy każda osoba ma własną subskrypcję.",
