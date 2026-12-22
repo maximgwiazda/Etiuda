@@ -11,6 +11,11 @@ function edLangTab(root, l){
   const b=root.querySelector('.lang-tabs button[data-l="'+l+'"]');
   if(b) b.click();
 }
+/* The tab an editor opens on, brought forward without the sweep a press draws. */
+function edOpenLang(root, l){
+  edLangTab(root, l);
+  root.querySelectorAll(".lang-pane").forEach(p=>p.classList.remove("lang-in-next","lang-in-prev"));
+}
 function edMarkTabs(root, written){
   const some=CONTENT_LANGS.some(written);
   root.querySelectorAll(".lang-tabs button[data-l]").forEach(b=>{
@@ -25,4 +30,4 @@ function edMarkTabs(root, written){
   });
 }
 
-export { edLangName, edLangTab, edMarkTabs };
+export { edLangName, edLangTab, edOpenLang, edMarkTabs };

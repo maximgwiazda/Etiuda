@@ -26924,6 +26924,7 @@ What is typed here stays in this browser.`;
       edEntry = entry;
       edRefresh = typeof cfg.refresh === "function" ? cfg.refresh : null;
       edMulti();
+      mountModalBody();
     }
     if (!edStepping) edRestEnd();
     placeDialog(cfg.place);
@@ -42645,6 +42646,10 @@ What is typed here stays in this browser.`;
     const b = root.querySelector('.lang-tabs button[data-l="' + l + '"]');
     if (b) b.click();
   }
+  function edOpenLang(root, l) {
+    edLangTab(root, l);
+    root.querySelectorAll(".lang-pane").forEach((p) => p.classList.remove("lang-in-next", "lang-in-prev"));
+  }
   function edMarkTabs(root, written) {
     const some = CONTENT_LANGS.some(written);
     root.querySelectorAll(".lang-tabs button[data-l]").forEach((b) => {
@@ -43537,8 +43542,10 @@ What is typed here stays in this browser.`;
       (nid) => openCardEditor(nid, null, fromManage)
     );
     if (panel) edPanelDraw(panel);
+    const openLang = isNew ? CONTENT_LANGS[0] : cardLang(m);
+    if (panel) edOpenLang(panel, openLang);
     const focusTitle = () => {
-      const el = $("#" + meFieldId("t", CONTENT_LANGS[0]));
+      const el = $("#" + meFieldId("t", openLang));
       if (el) {
         el.focus();
         try {
@@ -43916,7 +43923,7 @@ What is typed here stays in this browser.`;
     );
     drawPrev();
     if (panel) edPanelDraw(panel);
-    const firstEl = nameEls[primary];
+    const firstEl = nameEls[!isNew && origFor(lang) ? lang : primary];
     if (firstEl && firstEl.focus) {
       firstEl.focus();
       try {
@@ -43970,7 +43977,7 @@ What is typed here stays in this browser.`;
     });
     if (!isNew) {
       if (!Number.isInteger(i) || i < 0 || i >= intentCount()) {
-        toast("Scenario not found");
+        toastRefusal(t("Scenario not found"));
         return;
       }
       intentStoreKeys().forEach((k) => {
@@ -44078,12 +44085,12 @@ What is typed here stays in this browser.`;
         const k = intentFieldKey(f, l), typed2 = ieVal(f, l);
         next[k] = typed2 != null ? typed2 : f === "clause" ? "" : val[k];
       }));
-      const primary = CONTENT_LANGS[0], clause = langFieldId("ie", "clause", primary);
+      const primary = CONTENT_LANGS[0], topic = langFieldId("ie", "topic", primary);
       const hasForm = next[intentFieldKey("clause", primary)] || next[intentFieldKey("topic", primary)];
       if (!hasForm) {
         const land = () => {
           edLangTab(modalCard, primary);
-          const el = $("#" + clause);
+          const el = $("#" + topic);
           if (el) el.focus();
         };
         edPanelMiss(modalCard, ["topic", "clause"].map((f, k) => {
@@ -44098,7 +44105,7 @@ What is typed here stays in this browser.`;
       } else if (isCustom) {
         const ix = (pack.intentCustom || []).findIndex((x) => x.id === id);
         if (ix < 0) {
-          toast("Scenario not found");
+          toastRefusal(t("Scenario not found"));
           return;
         }
         pack.intentCustom[ix] = Object.assign({ id }, next);
@@ -44135,8 +44142,10 @@ What is typed here stays in this browser.`;
     };
     edWireNav(displayIntentRows().map((r) => r.idx), idx, (i2) => openIntentEditor(i2));
     if (panel) edPanelDraw(panel);
+    const openLang = !isNew && ["topic", "clause"].some((f) => val[intentFieldKey(f, lang)]) ? lang : CONTENT_LANGS[0];
+    if (panel) edOpenLang(panel, openLang);
     const focusClause = () => {
-      const el = $("#" + langFieldId("ie", "clause", CONTENT_LANGS[0]));
+      const el = $("#" + langFieldId("ie", "clause", openLang));
       if (el && el.focus) {
         el.focus();
         try {
