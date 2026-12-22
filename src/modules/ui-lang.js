@@ -1142,6 +1142,8 @@ UI_STRINGS.pl={
   "Dragging waits for the catalog's order: a third click on the sorted heading brings it back.":"Przeciąganie wraca razem z kolejnością z katalogu, którą przywraca trzecie kliknięcie posortowanego nagłówka.",
   "Click to copy":"Kliknij, aby skopiować",
   "Click to copy full URL":"Kliknij, aby skopiować pełny adres",
+  // placeholder: the line below, for an e-mail address
+  "Click to copy the address":"Kliknij, aby skopiować adres",
   "Click to copy, or drag to reorder these":"Kliknij, aby skopiować, lub przeciągnij, aby zmienić kolejność",
 
   "Show this reply again":"Pokaż tę odpowiedź ponownie",

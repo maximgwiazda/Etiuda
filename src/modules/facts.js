@@ -28,30 +28,43 @@ function getFactsText(){
 function factsIsCustom(){
   return !!(pack && typeof pack.facts==="string" && pack.facts!==defaultFacts());
 }
+/* The text as HTML with its addresses marked for one-click copy: as written, a scheme kept and the sentence's closing
+   punctuation left out, https:// given only where none was written, and an e-mail address copying as itself. */
+const FACT_ADDRESS=/(?<![\p{L}\p{N}])(?:[a-z0-9._%+-]+@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}|(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?(?:[\/?#]\S*)?)/giu;
+function factAddressEnd(raw){
+  for(;;){
+    const c=raw.slice(-1);
+    if(".,;:!?'\"’”»>]}…".includes(c) || (c===")" && raw.split("(").length<raw.split(")").length)) raw=raw.slice(0,-1);
+    else return raw;
+  }
+}
+function factsHtml(s){
+  let html="", last=0;
+  for(const m of s.matchAll(FACT_ADDRESS)){
+    const raw=factAddressEnd(m[0]);
+    const mail=/^[^/]+@/.test(raw);
+    if(!mail){
+      // Skip "fee-like" leftovers if any; require a real TLD segment of letters only
+      if(!/\.[a-z]{2,}(?:[/?#:]|$)/i.test(raw)) continue;
+      /* Filenames are not links: "notes.js" parses as host + TLD and rendered as a copyable
+         https:// phantom. A known file extension with no path after it is a file somebody
+         typed, not a site. */
+      if(!/\//.test(raw) &&
+         /\.(?:m?jsx?|json|html?|css|txt|md|pdf|docx?|xlsx?|pptx?|csv|xml|ya?ml|ini|log|zip|rar|7z|exe|msi|bat|cmd|ps1|png|jpe?g|gif|svg|webp|ico|mp[34]|wav)$/i.test(raw)) continue;
+    }
+    const full=mail || /^https?:\/\//i.test(raw) ? raw : "https://"+raw;
+    const title=mail ? t("Click to copy the address") : t("Click to copy full URL");
+    html+=esc(s.slice(last,m.index));
+    html+='<span class="fact-link" role="button" tabindex="0" data-copy="'+esc(full)+'" title="'+esc(title)+'">'+esc(raw)+'</span>';
+    last=m.index+raw.length;
+  }
+  return html+esc(s.slice(last));
+}
 function renderFacts(){
   leaveFactsEdit();
   const el=$("#facts");
   if(!el) return;
-  const s=getFactsText();
-  // Host + optional path (no scheme). Avoid short false positives like "e.g."
-  const re=/(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:[a-z]{2,})(?:\/[^\s]*)?/gi;
-  let html="", last=0, m;
-  while((m=re.exec(s))){
-    const raw=m[0];
-    // Skip "fee-like" leftovers if any; require a real TLD segment of letters only
-    if(!/\.[a-z]{2,}(?:\/|$)/i.test(raw)) continue;
-    /* Filenames are not links: "notes.js" parses as host + TLD and rendered as a copyable
-       https:// phantom. A known file extension with no path after it is a file somebody
-       typed, not a site. */
-    if(!/\//.test(raw) &&
-       /\.(?:m?jsx?|json|html?|css|txt|md|pdf|docx?|xlsx?|pptx?|csv|xml|ya?ml|ini|log|zip|rar|7z|exe|msi|bat|cmd|ps1|png|jpe?g|gif|svg|webp|ico|mp[34]|wav)$/i.test(raw)) continue;
-    const full=/^https?:\/\//i.test(raw) ? raw : "https://"+raw;
-    html+=esc(s.slice(last,m.index));
-    html+='<span class="fact-link" role="button" tabindex="0" data-copy="'+esc(full)+'" title="'+esc(t("Click to copy full URL"))+'">'+esc(raw)+'</span>';
-    last=m.index+raw.length;
-  }
-  html+=esc(s.slice(last));
-  el.innerHTML=html;
+  el.innerHTML=factsHtml(getFactsText());
 }
 function setFactsEditMode(on){
   const panel=$("#factsPanel");
@@ -302,6 +315,7 @@ export {
   cancelFactsEdit,
   closeFactsPanel,
   factsUnsaved,
+  factsHtml,
   factsTypingNow,
   factsTypingBack,
   toggleFactsPanel,

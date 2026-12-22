@@ -657,6 +657,10 @@ const eq = (got, want) => got === want ? true
       seen.push(FA.factsUnsaved());
       return eq(seen.join(",") + "|" + resumed, "0,1,1,0,0|true");
     });
+  await check("facts.js", "6b a Quick facts link copies the address as written: no closing punctuation, the scheme kept, an e-mail address as itself",
+    () => eq([...String(typeof FA.factsHtml === "function" && FA.factsHtml("Fees (example.com/fees), bags: example.com/bags. Old http://example.org/a_(b) and help@firm.example."))
+      .matchAll(/data-copy="([^"]*)"/g)].map(x => x[1]).join(" "),
+      "https://example.com/fees https://example.com/bags http://example.org/a_(b) help@firm.example"));
   if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
   const mainSrc = (await import("node:fs")).readFileSync(join(MODDIR, "..", "main.js"), "utf8");
   const asideSrc = (await import("node:fs")).readFileSync(join(MODDIR, "typing-aside.js"), "utf8");
