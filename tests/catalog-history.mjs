@@ -452,7 +452,8 @@ try {
   const g = H.historyGroups([{ sha: "1", path: "/x", first: 5 }, { sha: "2", path: "/y", first: 9 }, { sha: "3", path: "/x", first: 7 }, { path: "/z" }]);
   check(g.map(x => x.map(v => v.sha).join("")).join("|") === "2|31",
     "6a the view groups by file, the file seen most recently first, and each file's versions newest first");
-  const acts = [{ put: true }, { put: true, current: true }, { put: false }, { put: "yes" }].map(v => H.historyActs(v).join("+"));
+  const acts = [{ put: true }, { put: true, current: true }, { put: false }, { put: "yes" }]
+    .map(v => H.historyActs(Object.assign({ mine: true }, v), { historyPut: noop }).join("+"));
   check(acts.join(",") === "open+put,open,open,open",
     "6b every row opens, and only a version the host may put back, and not the one its file holds now, offers Put back (" + acts.join(", ") + ")");
   const bare = H.eHasHistory();
@@ -461,16 +462,16 @@ try {
   delete window.E_HOST;
   check(bare === false && hosted === true,
     "6c the Library's door is there only under a host that keeps a history; a browser has none (" + bare + ", " + hosted + ")");
-  /* nsfe9: the door needs no put-back verb of the host: a version is put back on this desk by the page, so a host with a list and a read has it. */
+  /* nsfe9: the door needs no put-back verb of the host: every version opens on this desk, so a host with a list and a read has it. */
   window.E_HOST = { historyList: noop, historyRead: noop };
   const noPutVerb = H.eHasHistory();
   delete window.E_HOST;
   check(noPutVerb === true, "nsfe9 the Library's door is there under a host that lists and reads versions and offers no put-back verb (" + noPutVerb + ")");
-  /* nsfe10: which way a Put back goes is told by the row, which the shell marks mine where the bytes in the file are ones this desk wrote: in place, with
-     an Undo, only for such a row and only under a host that offers the verb; any other row, and any host without it, takes the version as the catalog in use. */
-  const route = typeof H.historyPutRoute === "function" ? H.historyPutRoute : () => "absent";
-  const routes = [route({ mine: true }, { historyPut: noop }), route({ mine: false }, { historyPut: noop }), route({ mine: true }, {}), route({}, { historyPut: noop })];
-  check(routes.join() === "place,desk,desk,desk", "nsfe10 a Put back goes in place only for a row this desk's own, under a host with the verb, and on this desk as the catalog in use otherwise (" + routes.join() + ")");
+  /* nsfe10: Put back is offered only where it returns a file to the catalog folder: a row the shell marks mine, under a host with the verb.
+     Any other version opens, which asks before it takes the catalog's place. */
+  const offered = [[{ mine: true }, { historyPut: noop }], [{ mine: false }, { historyPut: noop }], [{ mine: true }, {}], [{}, { historyPut: noop }]]
+    .map(([row, h]) => H.historyActs(Object.assign({ put: true }, row), h).join("+"));
+  check(offered.join() === "open+put,open,open,open", "nsfe10 Put back is offered only where it returns a file to the catalog folder, and no other version takes the catalog's place unasked (" + offered.join() + ")");
 } catch (e) {
   failed++;
   console.log("  FAIL the run stopped: " + (e && e.stack || e));

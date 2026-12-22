@@ -1471,8 +1471,6 @@ UI_STRINGS.pl={
   "Put back":"Przywróć",
   "Put this version back in the catalog folder, in place of the file there now":"Przywraca tę wersję do folderu z plikami katalogów w miejsce obecnego pliku",
   /* words: placeholder */
-  "{FILE} could not be put back on this desk. The version stays here, ready to try again.":"Nie udało się przywrócić pliku {FILE} na tym stanowisku. Ta wersja zostaje tutaj i można spróbować ponownie.",
-  "Use this version on this desk, in place of the catalog in use":"Używa tej wersji na tym stanowisku, w miejsce katalogu w użyciu",
   "{FILE} as it was on {WHEN}, kept on this desk.":"{FILE} w stanie z {WHEN}, zachowany na tym stanowisku.",
   "{FILE} could not be put back in the catalog folder. The version stays here, ready to try again.":"Nie udało się przywrócić pliku {FILE} do folderu katalogów. Ta wersja zostaje tutaj i można spróbować ponownie.",
   "Version put back":"Przywrócono wersję",

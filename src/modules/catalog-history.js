@@ -1,13 +1,12 @@
 /* THE DESK'S EARLIER VERSIONS OF ITS CATALOGS, which the host keeps and this lists in a bubble, one file at a time. Every version
-   opens on this desk through the offer every route ends in; one the host says may go back is put back in the catalog folder,
-   in place with an Undo, where the file is this desk's own, and otherwise on this desk as the catalog in use, never over a
-   file this desk did not write. */
+   opens on this desk through the offer every route ends in, which asks first; a file this desk wrote may also be put back in
+   the catalog folder, in place with an Undo, and no other file is written over. */
 import { eHost, eCatalogFolderShort } from "./host.js";
 import { t, toastRefusal, offerUndo, dateWords, catalogCountsLine } from "./ui-lang.js";
 import { esc } from "./esc.js";
 import { originOf } from "./dom.js";
 import { hooks } from "./hooks.js";
-import { parseCatalogFile, eUnreadableLine, fileReadCode, fileReadLine, editionNameOf, editionLabel, eCatalogSignature } from "./catalog.js";
+import { parseCatalogFile, eUnreadableLine, fileReadCode, fileReadLine, editionNameOf, editionLabel } from "./catalog.js";
 import { activateCatalog, exportCatalogCopy } from "./catalog-file.js";
 import { eOfferCatalogDialog, toastIfSameCatalog } from "./catalog-offer.js";
 import { hangBubble } from "./bubble.js";
@@ -32,12 +31,11 @@ function historyGroups(list){
   const groups=Array.from(by.values()).map(vs=>vs.sort(newest));
   return groups.sort((a,b)=>newest(a[0],b[0]) || (a[0].path<b[0].path?-1:1));
 }
-/* What a row offers: every version opens, and only one the host may put back, never the one its file holds now. */
-function historyActs(v){ return v && v.put===true && !v.current ? ["open","put"] : ["open"]; }
-/* Which way a Put back goes: in place, with an Undo, only for a row the shell marks mine (the bytes in the folder's file are ones this
-   desk wrote) under a host that offers the verb; a file this desk only read is no place for it to write, so the version is taken on this
-   desk as the catalog in use. */
-function historyPutRoute(v,h){ return v && v.mine===true && h && typeof h.historyPut==="function" ? "place" : "desk"; }
+/* What a row offers: every version opens. Put back is offered only where it returns a file to the catalog folder: a row the host may
+   put back, not the one its file holds now, marked mine (the bytes in the folder's file are ones this desk wrote), under a host with the verb. */
+function historyActs(v,h){
+  return v && v.put===true && v.mine===true && !v.current && h && typeof h.historyPut==="function" ? ["open","put"] : ["open"];
+}
 /* This desk's own file is named for the catalog it grew from, without the id's tail the file name carries. */
 function historyFileName(g){
   const v=g[0], name=String(v.name||"");
@@ -55,15 +53,13 @@ function historyRowHtml(v,key){
   const meta=[(ed.r!=null || ed.e) ? editionLabel(ed) : "",
     +v.cards>=0 ? catalogCountsLine("{CARDS} · {MACROS} · {INTENTS} · {CATEGORIES}",+v.cards,+v.macros,+v.intents,+v.cats) : ""]
     .filter(Boolean).map(esc).join(" · ");
-  const acts=historyActs(v);
-  let putTitle=t("Use this version on this desk, in place of the catalog in use"); /* words: placeholder */
-  if(historyPutRoute(v,eHost())==="place") putTitle=t("Put this version back in the catalog folder, in place of the file there now");
+  const acts=historyActs(v,eHost());
   return '<div class="eh-row'+(v.current?" is-current":"")+'" data-eh-row="'+key+'" tabindex="-1">'
     +'<span class="ec-name"><b>'+esc(dateWords(v.first,{time:true}))+'</b>'+(meta?'<small class="ec-meta">'+meta+'</small>':'')+'</span>'
     +(v.current?'<span class="eh-tag eh-cur">'+esc(t("Current"))+'</span>':'')
     +(v.wrote && v.place!=="own"?'<span class="eh-tag">'+esc(t("Saved on this desk"))+'</span>':'')
     +(acts.indexOf("put")>-1?'<button type="button" class="btn" data-eh-put="'+key+'" title="'
-      +esc(putTitle)+'">'+esc(t("Put back"))+'</button>':'')
+      +esc(t("Put this version back in the catalog folder, in place of the file there now"))+'">'+esc(t("Put back"))+'</button>':'')
     +'<button type="button" class="btn" data-eh-open="'+key+'" title="'+esc(t("Open this copy"))+'">'+esc(t("Open"))+'</button>'
     +'</div>';
 }
@@ -105,26 +101,15 @@ function historyExport(v,g){
   }).catch(()=>{});
 }
 function historyPutBack(v, from){
-  const h=historyHost(); if(!h) return;
-  if(historyPutRoute(v,h)==="place"){
-    const refuse=()=>toastRefusal(t("{FILE} could not be put back in the catalog folder. The version stays here, ready to try again.").split("{FILE}").join(String(v.name||"")));
-    Promise.resolve(h.historyPut(v.sha,v.path)).then(r=>{
-      if(!r || !r.ok){ refuse(); return; }
-      historyRepaint();
-      if(r.replaced) offerUndo("Version put back",()=>Promise.resolve(h.historyPut(r.replaced,v.path)).then(u=>{
-        if(!u || !u.ok) refuse();
-        else historyRepaint();
-      }), null, from);
-    }).catch(refuse);
-    return;
-  }
-  const refuse=()=>toastRefusal(t("{FILE} could not be put back on this desk. The version stays here, ready to try again.").split("{FILE}").join(String(v.name||""))); /* words: placeholder */
-  Promise.resolve(h.historyRead(v.sha,v.path)).then(got=>{
-    let c=null;
-    try{ c=parseCatalogFile(String(got&&got.text||"")); }catch(e){ refuse(); return; }
-    hooks.openManage(true);
-    if(activateCatalog(c,{sig:eCatalogSignature(c), from:String(got.name||v.name||"")})===false) refuse();
-    else historyRepaint();
+  const h=historyHost(); if(!h || typeof h.historyPut!=="function") return;
+  const refuse=()=>toastRefusal(t("{FILE} could not be put back in the catalog folder. The version stays here, ready to try again.").split("{FILE}").join(String(v.name||"")));
+  Promise.resolve(h.historyPut(v.sha,v.path)).then(r=>{
+    if(!r || !r.ok){ refuse(); return; }
+    historyRepaint();
+    if(r.replaced) offerUndo("Version put back",()=>Promise.resolve(h.historyPut(r.replaced,v.path)).then(u=>{
+      if(!u || !u.ok) refuse();
+      else historyRepaint();
+    }), null, from);
   }).catch(refuse);
 }
 
@@ -326,7 +311,6 @@ export {
   eHasHistory,
   historyGroups,
   historyActs,
-  historyPutRoute,
   openHistory,
   closeHistory,
   toggleHistory
