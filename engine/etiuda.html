@@ -42428,7 +42428,7 @@ What is typed here stays in this browser.`;
       const ownEntry = ownOf(heldId);
       const ownReached = !!(ownEntry && ownEntry.reached);
       const holdsEdits = deskBranchHolds();
-      const inTeam = !!(content && content.team) || teamLeads().some((l) => l && !l.removed);
+      const inTeam = !heldOff() && (!!(content && content.team) || teamLeads().some((l) => l && !l.removed) || onAt >= 0 && files[onAt].leadSigned === true);
       const keptLine = !inTeam ? t("Your edits are saved on this computer.") : t("Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.");
       const mineLine = ownEntry || holdsEdits ? ecMineHtml(ownReached ? t("Your edits are with the team") : keptLine, true) : "";
       const extraFor = (id, on) => on ? mineLine : id && id !== heldId && ownOf(id) ? ecMineHtml(t("Your edits to it come back when it is loaded again"), false) : "";
