@@ -3977,7 +3977,7 @@ body.screen-on #seg button.on,body.screen-on #seg button[data-alt].on{color:var(
    the faded colour and not an opacity, which would let the dots through the letters. */
 .sx-sec.team-off{opacity:var(--off);cursor:default}
 .sx-sec.team-off:hover,.sx-sec.team-off:focus-visible{background:transparent;outline:0}
-.sx-page h2.team-off,.sx:not(.lm) .sx-block.team-off>h3,.sx.lm-lib details.manage-sec.team-off>summary h3{color:color-mix(in srgb,var(--ink) 45%,var(--bg))}
+.sx-page h2.team-off,.sx:not(.lm) .sx-block.team-off>h3{color:color-mix(in srgb,var(--ink) 45%,var(--bg))}
 .sx-page .lede.team-off{color:color-mix(in srgb,var(--dim) 45%,var(--bg))}
 /* A Settings row with a switch: icon, label and control fade together, not the tile, which would let the dots through it. The stored value
    stays, but the thumb loses the accent, as a disabled danger button loses its red: a blue On that cannot act would read as live. */
@@ -7812,6 +7812,7 @@ What is typed here stays in this browser.`;
     "writeDeskBranch",
     "currentCatalog",
     "storedCatalog",
+    "catalogHeld",
     "saveOwnWork",
     "betweenConversations",
     "unsavedEditors",
@@ -35425,7 +35426,7 @@ What is typed here stays in this browser.`;
     sayFound(terms, mixed ? wordN : shown.length);
     if (!shown.length) {
       const oneCat = cats.length === 1 ? cats[0] : null;
-      list.innerHTML = terms.length ? searchMissHtml() : wholeThingEmpty() && teamJoinShown() ? teamJoinEmptyHtml() : wholeThingEmpty() ? '<div class="empty empty-desk"><h2>' + esc(t("Etiuda Desk is ready for its first replies.")) + "</h2>" + (teamCanJoin() ? '<p class="e-lede">' + esc(t("Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.")) + '</p><div class="e-joinp" id="emptyJoinPanel"><div class="e-join-t">' + ICON_TEAM + esc(t("Join your team")) + "</div><p>" + esc(t("The team leader invites this account by its email address. The invitation appears here.")) + '</p><div class="e-joinp-slot" id="emptyInvite"></div><div class="e-joinp-hint">' + esc(t("No invitation yet? The team leader sends one.")) + '</div></div><div class="mid-or">' + esc(t("Working on your own?")) + ' <button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + "</button></div>" : '<button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + "</button>") + "</div>" : oneCat ? cardCounts[oneCat] ? "" : '<div class="empty empty-cat">' + catIconSvg(oneCat, "cat-ic empty-ic") + esc(t("This category is empty.")) + "<br><br>" + esc(t("Press")) + " " + chordChips("newCard") + " " + esc(t("to create a reply here.")) + "</div>" : '<div class="empty">' + esc(t("Nothing here yet.")) + "</div>";
+      list.innerHTML = terms.length ? searchMissHtml() : wholeThingEmpty() && teamJoinShown() ? teamJoinEmptyHtml() : wholeThingEmpty() ? '<div class="empty empty-desk"><h2>' + esc(t("Etiuda Desk is ready for its first replies.")) + "</h2>" + (teamCanJoin() ? '<p class="e-lede">' + esc(t("Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.")) + '</p><div class="e-joinp" id="emptyJoinPanel"><div class="e-join-t">' + ICON_TEAM + esc(t("Join your team")) + "</div><p>" + esc(t("The team leader invites this account by its email address. The invitation appears here.")) + '</p><div class="e-joinp-slot" id="emptyInvite"></div><div class="e-joinp-hint">' + esc(t("No invitation yet? The team leader sends one.")) + '</div></div><div class="mid-or">' + esc(t("Working on your own?")) + ' <button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + "</button></div>" : '<button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + "</button>") + "</div>" : oneCat ? cardCounts[oneCat] ? "" : '<div class="empty empty-cat">' + catIconSvg(oneCat, "cat-ic empty-ic") + esc(t("This category is empty.")) + (hooks.catalogHeld() ? "<br><br>" + esc(t("Press")) + " " + chordChips("newCard") + " " + esc(t("to create a reply here.")) : "") + "</div>" : '<div class="empty">' + esc(t("Nothing here yet.")) + "</div>";
       wireTeamJoinEmpty(list.querySelector(".e-join"));
       const ei = $("#emptyLoad");
       if (ei) ei.onclick = hooks.importCatalogHere;
@@ -39814,6 +39815,7 @@ What is typed here stays in this browser.`;
     catalogEdited: () => catalogEdited,
     catalogEditionOlder: () => catalogEditionOlder,
     catalogFileName: () => catalogFileName,
+    catalogHeld: () => catalogHeld,
     catalogIntentCount: () => catalogIntentCount,
     catalogMacroCount: () => catalogMacroCount,
     catalogNameOfFile: () => catalogNameOfFile,
@@ -41165,6 +41167,9 @@ What is typed here stays in this browser.`;
   }
   function catalogEdited() {
     return deskPackHolds();
+  }
+  function catalogHeld() {
+    return catalogLoaded() || !!storedCatalog() || catalogEdited();
   }
   function deskPackHolds() {
     const p = pack || {};
@@ -43192,7 +43197,7 @@ What is typed here stays in this browser.`;
     if (!b) return;
     const inLib = screenOn === "library";
     const one = inLib ? libraryOpenCat() : cats.length === 1 && CATS[cats[0]] ? cats[0] : null;
-    b.hidden = !Object.keys(CATS).length || !!screenOn && !inLib;
+    b.hidden = !catalogHeld() || !Object.keys(CATS).length || !!screenOn && !inLib;
     syncCornerClass();
     const ask2 = !inLib && !!one && !cardCounts[one];
     if (ask2 && b.dataset.nudged !== one) {
@@ -46574,9 +46579,6 @@ What is typed here stays in this browser.`;
   function mgSec(key, title, body, count) {
     return '<details class="manage-sec" data-mg="' + esc(key) + '"' + (mgOpen.has(key) ? " open" : "") + '><summary><span class="acc-tw" aria-hidden="true">' + ICON_CHEVRON_R + "</span><h3>" + esc(title) + "</h3>" + (count != null ? '<span class="mg-count">' + esc(String(count)) + "</span>" : "") + '</summary><div class="manage-secbody">' + body + "</div></details>";
   }
-  function mgOffSec(key, title) {
-    return '<details class="manage-sec team-off" data-mg="' + esc(key) + '"><summary aria-disabled="true" tabindex="-1"' + libOffTitle() + "><h3>" + esc(title) + "</h3></summary></details>";
-  }
   function mgCardBand(m) {
     return String(m && m.c || "") + "|" + (isFavourite(m && m.id) ? "1" : "0") + "|" + (m && m._hidden ? "1" : "0");
   }
@@ -47338,7 +47340,7 @@ What is typed here stays in this browser.`;
   var libOn = "all";
   var libQuery = "";
   var libFind = () => t("Search the library");
-  var libHasCatalog = () => catalogLoaded() || !!storedCatalog() || catalogEdited();
+  var libHasCatalog = () => catalogHeld();
   function libOffTitle() {
     return ' title="' + esc(t("Needs a catalog")) + '"';
   }
@@ -47387,19 +47389,18 @@ What is typed here stays in this browser.`;
     });
     page.querySelectorAll("details.manage-sec").forEach((d) => {
       const key = d.getAttribute("data-mg");
-      const whole = !!q && !(d.classList && d.classList.contains("team-off")) && libFold(names[key]).indexOf(q) >= 0;
+      const whole = !!q && libFold(names[key]).indexOf(q) >= 0;
       if (whole) totalHits++;
       if (!q || whole) {
         const show2 = whole || isAll || key === libOn;
-        const off = d.classList && d.classList.contains("team-off");
         if (show2) d.removeAttribute("hidden");
         else d.setAttribute("hidden", "");
-        d.open = show2 && !off;
+        d.open = show2;
         if (!q && key === libOn) {
           const c = d.querySelector(".mg-count");
           if (c) countEl = c;
         }
-        if (show2 && !off && key === "catmac") {
+        if (show2 && key === "catmac") {
           d.querySelectorAll(".mg-cat").forEach((cat) => {
             const k = cat.getAttribute("data-cat");
             const op = mgOpen.has("cat:" + k);
@@ -47412,17 +47413,15 @@ What is typed here stays in this browser.`;
             }
             cat.querySelectorAll(".mg-card-row").forEach((r) => r.removeAttribute("hidden"));
           });
-        } else if (show2 && !off && key === "intents") {
+        } else if (show2 && key === "intents") {
           d.querySelectorAll(".manage-row[data-introw]").forEach((r) => r.removeAttribute("hidden"));
-        } else if (show2 && !off && key === "who") {
+        } else if (show2 && key === "who") {
           d.querySelectorAll(".lw-name[data-wrow]").forEach((r) => r.removeAttribute("hidden"));
         }
         if (key === "data") ecFind(d, null);
       } else {
         let hit = false;
-        if (d.classList && d.classList.contains("team-off")) {
-          hit = false;
-        } else if (key === "catmac") {
+        if (key === "catmac") {
           d.querySelectorAll(".mg-cat").forEach((cat) => {
             const lab = cat.querySelector(".mg-cat-lab2");
             const fixed = cat.querySelector(".mg-cat-fixed");
@@ -47851,7 +47850,7 @@ What is typed here stays in this browser.`;
       "ROLE suggestions",
       mgWhoSectionHtml(),
       whoOptions().length
-    ) : mgOffSec("catmac", "Categories & replies") + mgOffSec("intents", "Scenarios") + mgOffSec("who", "ROLE suggestions");
+    ) : "";
     const mgBody = (
       /* Everything here acts on the whole library rather than on one entry - what is loaded,
          taking a copy out, bringing one in - which is exactly the line that separates it from
@@ -48171,7 +48170,7 @@ What is typed here stays in this browser.`;
         if (libOn !== "all") return;
         e.preventDefault();
         const d = sum.parentElement;
-        if (!d || d.classList && d.classList.contains("team-off")) return;
+        if (!d) return;
         const k = d.getAttribute("data-mg");
         const btn = k && page.querySelector('.sx-sec[data-lm="' + k + '"]');
         if (btn) btn.click();
@@ -53466,6 +53465,7 @@ What is typed here stays in this browser.`;
       writeDeskBranch,
       currentCatalog,
       storedCatalog,
+      catalogHeld,
       syncSaveNotice,
       importCatalogHere,
       loadCatalogFromFolder,

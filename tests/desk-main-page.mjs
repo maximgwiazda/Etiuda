@@ -30,7 +30,7 @@ const check = (ok, what, seen) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 9;
+const EXPECTED = 10;
 const argv = process.argv.slice(2);
 const at = argv.indexOf("--engine");
 const ENGINE = at >= 0 ? path.resolve(argv[at + 1]) : E.ENGINE_PATH;
@@ -241,6 +241,25 @@ try {
   const after = await seen();
   check(none.lines.join("|") === "No reply for qqzxw|Esc clears the search." && !none.said && none.add && after.cards === TOTAL && after.said === null,
     "mp9 nothing found: one sentence, the way out and the add button; Escape brings the replies back", { none, after: after.cards });
+
+  /* mp10: a desk with no catalog keeps a General category but offers no way to write into it, so it names no key for one. */
+  {
+    const ctx = await browser.createBrowserContext();
+    const q = await ctx.newPage();
+    await q.setViewport({ width: 1500, height: 950 });
+    await q.evaluateOnNewDocument(() => {
+      try { for (const k of ["eTourDone_v3", "eTourInvite_v3", "eFirstSigninSeen", "eNameAsked"]) localStorage.setItem(k, "1"); } catch (e) {}
+    });
+    await seatPage(q);
+    await q.goto(url, { waitUntil: "load", timeout: 60000 });
+    await q.waitForSelector("#pills .pill[data-k=\"gen\"]", { timeout: 30000 });
+    await sleep(SETTLE);
+    await q.evaluate(() => document.querySelector("#pills .pill[data-k=\"gen\"]").click());
+    await sleep(SETTLE);
+    const bare = await q.evaluate(() => ({ text: document.querySelector("#list").textContent.replace(/\s+/g, " ").trim(), keys: document.querySelectorAll("#list kbd").length }));
+    await ctx.close();
+    check(bare.text === "This category is empty." && bare.keys === 0, "mp10 with no catalog the empty General category says it is empty and names no key", bare);
+  }
 
   done = true;
 } catch (e) {
