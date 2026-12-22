@@ -11,6 +11,7 @@
  *   r5  a withdrawn reply is asked about again once it is back
  *   r6  an answer given in the panel before the load is not asked again, after a restart too
  *   r7  words written back to the team's, and new words after, raise no old question
+ *   r8  with two languages reworded, an answer is for the one on screen
  *   b1  one bubble at the catalog's name speaks of a load, by itself between conversations, the leader's note in it
  *   b2  a key typed elsewhere folds it into the dot, and the name brings it back
  *   b3  it comes back after a restart until it has been read
@@ -35,7 +36,7 @@ const check = (ok, what, detail) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 30;
+const EXPECTED = 31;
 
 const reply = (id, en, pl) => ({ id, shelf: "t-a", title: { en: "Reply " + id, pl: "Odpowiedź " + id }, body: { en, pl }, bodyShape: "plain" });
 const BASE = {
@@ -45,13 +46,14 @@ const BASE = {
   "c-k": ["The glass is hand blown.", "Szkło jest dmuchane ręcznie."],
   "c-n": ["The base is solid oak.", "Podstawa jest z litego dębu."]
 };
-/* `change` maps an id to its two texts; `gone` lists the ids this revision has withdrawn. */
+/* `change` maps an id to its two texts, and a shape where it is not one text; `gone` lists the ids this revision has withdrawn. */
 const catalog = (rev, change = {}, gone = []) => ({
   format: 2, kind: "etiuda-catalog", id: "harbour-test", rev, date: "2026-12-" + String(rev).padStart(2, "0"),
   langs: [{ code: "en", label: "EN" }, { code: "pl", label: "PL" }], commentLang: "en",
   tags: [{ id: "t-a", kind: "shelf", label: { en: "Orders", pl: "Zamówienia" }, icon: "parcel", hue: 3 }],
   cards: Object.keys(BASE).map(id => {
     const t = change[id] || BASE[id], c = reply(id, t[0], t[1]);
+    if (t[2]) c.bodyShape = t[2];
     if (gone.indexOf(id) > -1) c.retired = true;
     return c;
   })
@@ -174,6 +176,30 @@ async function bubbleRuns() {
   check((await nameAt(page)).chip === "update needed" && (await bubbles(page)).length === 0, "b5 closed, the word stays", await nameAt(page));
 }
 
+/* Two languages reworded and both changed by the revision: an answer is for the one on screen, and the other is asked about there. */
+async function languageRuns() {
+  const page = await desk(), MY = ["My own words.", "Moja własna treść."], PL45 = "Zwroty są bezpłatne przez 45 dni.";
+  await page.evaluate(my => {
+    ["c-a", "c-b"].forEach(id => { const b = baseCard(id); putOverride(id, overrideAgainstBase(b, Object.assign({}, b, { en: my[0], pl: my[1] }))); });
+    savePack(); rebuildCards();
+  }, MY);
+  await load(page, catalog(13, { "c-a": ["[alt]\nIt comes today.\n[alt]\nIt comes tomorrow.", "[alt]\nDotrze dziś.\n[alt]\nDotrze jutro.", "alts"], "c-b": [B13, PL45] }));
+  await press(page, "c-a", "take");
+  await press(page, "c-b", "keep");
+  const en = await card(page, "c-a"), kept = await card(page, "c-b"), s = await stored(page, "c-a");
+  const blocks = await page.$$eval('#list .card[data-id="c-a"] .txt', n => n.length);
+  await page.click('#seg button[data-l="pl"]'); await sleep(400);
+  const pl = await card(page, "c-a"), plKept = await card(page, "c-b");
+  // No button here is the fault the check below reports, not a run that stopped.
+  await page.evaluate(() => { const b = document.querySelector('#list .card[data-id="c-b"] button[data-choice="keep"]'); if (b) b.click(); });
+  await sleep(300);
+  const done = await card(page, "c-b");
+  check(en.offered === "" && blocks === 2 && s.o && s.o.en === undefined && s.o.pl === MY[1] && s.q && Object.keys(s.q.was).join() === "pl"
+    && pl.text === MY[1] && pl.offered.indexOf("Dotrze jutro.") > -1
+    && kept.offered === "" && kept.badge && plKept.offered === PL45 && done.offered === "" && !done.badge,
+    "r8 an answer is for the language on screen: the other keeps its words, its question and the mark, and taken alternatives copy one at a time", { en, blocks, s, pl, kept, plKept, done });
+}
+
 try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   const page = await desk();
@@ -249,6 +275,7 @@ try {
   const n = await card(page, "c-n");
   check(n.text === "Ash now, all of it." && n.offered === "", "r7 new words after the team's own raise no old question", n);
   await bubbleRuns();
+  await languageRuns();
 } catch (e) {
   check(false, "the run finished", String(e && e.stack || e).slice(0, 600));
 } finally {

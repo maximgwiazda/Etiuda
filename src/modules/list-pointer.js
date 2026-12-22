@@ -434,7 +434,7 @@ function wireListPointer(){
       return;
     }
     const choice=e.target.closest("button[data-choice]");
-    if(choice){ answerChoice(choice.closest(".e-own").dataset.id, choice.dataset.choice==="take"); return; }
+    if(choice){ const own=choice.closest(".e-own"); answerChoice(own.dataset.id, own.dataset.key, choice.dataset.choice==="take"); return; }
     const rwBtn=e.target.closest(".rw-ans button[data-rw]");
     if(rwBtn){
       e.preventDefault(); e.stopPropagation();
