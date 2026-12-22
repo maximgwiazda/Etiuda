@@ -18,7 +18,7 @@ const SETTINGS_PATH = path.join(ROOT, "src", "modules", "settings.js");
 const TEMPLATE_PATH = path.join(ROOT, "src", "template.html");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
-const CHECKS = 55, PLANTS = 70; /* - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
+const CHECKS = 56, PLANTS = 70; /* - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -1001,8 +1001,8 @@ CASES.noAskPanel = (pg = P) => {
    Buy, in any state and either language, and the copywriter's one sentence stands in its place where the person has no seat (the door's
    states and the ended panel); where one is set Buy draws as before and the sentence is not there. */
 /* Board 1017 moved this: it once said an invitation from the lead brings the seat and Check now looks again. */
-const NOBUY = { en: "Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here.",
-  pl: "W tej wersji Etiudy Desk zakup jest niedostępny. Miejsce w licencji daje zaproszenie od lidera zespołu, które pojawi się tutaj." };
+const NOBUY = { en: "A team leader's invitation gives a seat and appears here.",
+  pl: "Miejsce w licencji daje zaproszenie od lidera zespołu, które pojawi się tutaj." };
 const buyIn = (html) => /data-e-open="buy"/.test(html) || />(Buy|Kup)</.test(html);
 const buyHolds = (pg, render, later) => {
   for (const lang of ["en", "pl"]) for (const noTeam of [false, true]) for (const v of ASK_VIEWS()) {
@@ -1032,6 +1032,26 @@ CASES.unchecked = (pg = P) => {
     for (const other of [{ ended: T_ENDED }, { holding: { on, ends: T_UNTIL } }, { refused: "removed" }]) {
       if (textOf(doorHtml(pg, VIEWS.unchecked(on, other), lang)).includes(w[1])) return false;
     }
+  }
+  return true;
+};
+
+/* A seat refused with no request sent waits on nobody, and no sentence is drawn around a date that is not there. */
+const UNASKED = { en: { full: "Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.", none: "No Etiuda licence has a seat for this account.", bad: /request to join|Trial ended|stopped on|stopped:? \./ },
+  pl: { full: "Zalogowano. Licencja organizacji nie ma wolnego miejsca. Dostęp włączy się automatycznie, gdy miejsce się zwolni.", none: "Żadna licencja Etiudy nie ma miejsca dla tego konta.", bad: /o dołączenie|zakończył się|zatrzymała się/ } };
+CASES.undated = (pg = P) => {
+  const base = { offered: ["microsoft", "google"], signedIn: "microsoft", code: CODE, works: false, now: T_NOW };
+  for (const lang of ["en", "pl"]) {
+    const w = UNASKED[lang], text = v => textOf(doorHtml(pg, Object.assign({}, base, v), lang));
+    for (const refused of ["waiting", "full"]) {
+      const t = text({ refused });
+      if (!t.includes(w.full) || w.bad.test(t)) return false;
+    }
+    const none = text({ refused: "" });
+    if (!none.includes(w.none) || w.bad.test(none)) return false;
+    /* A request with no trial behind it is said without the trial, and a stop with no date without one. */
+    const asked = text({ askLead: true }), team = text({ holding: { on: "team", ends: T_ENDS, lead: LEAD } });
+    if (/Trial ended|zakończył się/.test(asked) || !team.includes(LEAD) || /stopped on|zatrzymała się :|\bon :/.test(team)) return false;
   }
   return true;
 };
@@ -1087,6 +1107,7 @@ const RUN_LIST = [
   ["dd78", "trialFullDoor", "door and panel (EN & PL): the refusal trial-full is the waiting state with the designer's sentence in place of the request to join, deskDoorState marks it, and a refusal this build does not know is told as before"],
   ["dd79", "trialFullAccount", "Account (EN & PL): the Etiuda Desk on this computer tile says the designer's sentence for trial-full, the wait's own words for waiting, and nothing new for an unknown refusal"],
   ["dd80", "unchecked", "door (EN & PL): a certificate that ran out while the seat's own end is later says since when the sign-in was not checked, with Sign in again and Check now, never ended and never a purchase"],
+  ["dd81", "undated", "door (EN & PL): a seat refused with no request sent is said as no free seat, a company with no running licence as no seat for the account, and no sentence stands around a trial or a stop that has no date"],
   ["dd34", "doorNotNoneWhenDue", "review 51 B2: deskDoorState never answers none while signed in and due (waiting, full, no licence, team seat marked by another key), and paintFirstSignin never draws the retired fallback (its old left column and Signing in; was: the Sign in to Etiuda heading, which every door now carries)"],
 ];
 
@@ -1209,13 +1230,13 @@ if (!PLANTS_OFF) {
     ["    if(buyOffered()) acts+=doorPress(t(\"Buy a licence\"), !checkFilled, \"buy\"); /* plant:door-buy-order */", "    if(true) acts+=doorPress(t(\"Buy a licence\"), !checkFilled, \"buy\");"],
     "noBuyDoor");
   await plant("ddp63", SIGNIN_PATH,
-    ["  const note=buyOffered() || managedFull || freed || replaced ? \"\" : '<p class=\"sgn-cap door-nobuy\">'", "  const note=true ? \"\" : '<p class=\"sgn-cap door-nobuy\">'"],
+    ["  const note=buyOffered() || managedFull || freed || replaced || unchecked ? \"\" : '<p class=\"sgn-cap door-nobuy\">'", "  const note=true ? \"\" : '<p class=\"sgn-cap door-nobuy\">'"],
     "noBuyDoor");
   await plant("ddp64", SIGNIN_PATH,
     ["const acts=[{act:\"check\", label:t(\"Check now\"), solid:true}].concat(buyOffered() ? [{act:\"buy\", label:t(\"Buy\")}] : [], [acct]); /* plant:panel-buy-order */", "const acts=[{act:\"check\", label:t(\"Check now\"), solid:true}, {act:\"buy\", label:t(\"Buy\")}, acct];"],
     "noBuyPanel");
   await plant("ddp65", SIGNIN_PATH,
-    ["nobuy:buyOffered() ? \"\" : t(\"Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here.\"), /* plant:panel-nobuy-line */", "nobuy:\"\","],
+    ["nobuy:buyOffered() ? \"\" : t(\"A team leader's invitation gives a seat and appears here.\"), /* plant:panel-nobuy-line */", "nobuy:\"\","],
     "noBuyPanel");
   await plant("ddp61", SIGNIN_PATH,
     ["const acts=[{act:\"check\", label:t(\"Check now\"), solid:true}].concat(buyOffered() ? [{act:\"buy\", label:t(\"Buy\")}] : [], [acct]); /* plant:panel-buy-order */", "const acts=[{act:\"ask\", label:t(\"Ask a team's lead…\"), solid:true}, {act:\"check\", label:t(\"Check now\")}, acct];"],
@@ -1229,7 +1250,7 @@ if (!PLANTS_OFF) {
     ["if(on===\"team\") return lead ? named(", "if(on===\"team\") return true ? named("],
     "noName");
   await plant("ddp21n", SIGNIN_PATH,
-    ["    lead ? fill(t(\"Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}", "    true ? fill(t(\"Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}"],
+    ["    lead ? fill(trial ? t(\"Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}", "    true ? fill(trial ? t(\"Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}"],
     "noName");
   await plant("ddp22n", SIGNIN_PATH,
     ["return [\"\", teamName ? fill(t(\"A seat on the team {TEAM}; it renews by itself.\")", "return [\"\", true ? fill(t(\"A seat on the team {TEAM}; it renews by itself.\")"],

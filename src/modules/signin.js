@@ -598,11 +598,15 @@ function deskDoorLines(ds){
   if(ds.state==="first" || ds.state==="first-offline") return [t("Etiuda Desk starts with a sign-in."),
     t("Sign in with Microsoft or Google to use the team's seat, if this account is already accepted, or to start a 14-day trial. A team leader's invitation appears here.")];
   if(ds.state==="waiting" && ds.trialFull) return signinTrialFullWords(); /* plant:door-lines-trial-full */
+  /* With no trial behind it, a request is said with no trial and no date. */
   if(ds.state==="waiting" && ds.askedMany) return [t("The requests to join are waiting."), /* plant:door-asked-head */
-    fill(t("Trial ended on {DESK_END}. Catalogs open again once one of these team leaders accepts a request: {LEADS}."), {"{LEADS}":ds.askedMany, "{DESK_END}":trial})];
+    fill(trial ? t("Trial ended on {DESK_END}. Catalogs open again once one of these team leaders accepts a request: {LEADS}.")
+      : t("Catalogs open once one of these team leaders accepts a request: {LEADS}."), {"{LEADS}":ds.askedMany, "{DESK_END}":trial})];
   if(ds.state==="waiting") return [t("The request to join is waiting."),
-    lead ? fill(t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}."), {"{LEAD}":lead, "{DESK_END}":trial})
-      : fill(t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request."), {"{DESK_END}":trial})];
+    lead ? fill(trial ? t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}.")
+        : t("Catalogs open once the team leader accepts the request: {LEAD}."), {"{LEAD}":lead, "{DESK_END}":trial})
+      : fill(trial ? t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request.")
+        : t("Catalogs open once the team leader accepts the request."), {"{DESK_END}":trial})];
   if(ds.state==="trial-over-org") return [t("This account's trial has ended."),
     fill(t("The trial ended on {DESK_END}. This account's organisation has an Etiuda licence, so a team leader can add this account. Buying a licence also opens the catalogs."), {"{DESK_END}":trial})];
   if(ds.state==="trial-over") return [t("This account's trial has ended."),
@@ -800,6 +804,13 @@ function doorLaterLine(v, ds){
   const day=at=>at ? doorDay(at, ds.now) : "";
   if(signinNoSeat(v) && (signinManaged(v) || v.licenceManaged)) /* plant:door-managed-full */
     return t("Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.");
+  /* A seat refused with no request sent waits on no leader, so only the seat is spoken of. */
+  if(signinNoSeat(v) && v.refused!=="trial-full" && !v.askLead && !v.joinWait && !(v.asked&&v.asked.length)) /* plant:door-noseat-unasked */
+    return t("Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.");
+  /* A stop with no date is said without one, and with no reason either as no seat for the account. */
+  if(ds.state==="stopped" && !ds.stoppedAt) /* plant:door-stopped-undated */
+    return deskWhySentence(ds.why, ds.lead) ? named(t("Etiuda Desk stopped: {WHY}. A licence, a purchase or a team leader's invitation restores it."),"{WHY}",deskWhySentence(ds.why, ds.lead))
+      : signinSay("nolicence", v).join(" ");
   if(ds.state==="stopped" && ds.why==="own") return named(t("The licence for this account ended on {DATE}. A purchase or a team leader's invitation restores Etiuda Desk."),"{DATE}",day(ds.stoppedAt)); /* plant:door-licence-ended */
   if(ds.state==="stopped") return named(named(t("Etiuda Desk stopped on {DATE}: {WHY}. A licence, a purchase or a team leader's invitation restores it."),"{DATE}",day(ds.stoppedAt)),"{WHY}",deskWhySentence(ds.why, ds.lead)); /* plant:door-stopped-line */
   const pair=deskDoorLines(ds);
@@ -822,7 +833,7 @@ function doorLaterHtml(v, ds){
     if(!checkFilled && !freed) acts+=doorPress(t("Check now"), !buyOffered(), "check"); /* plant:door-freed-nocheck */
   }
   /* Where no order page is set the person with no seat is told what brings one. */
-  const note=buyOffered() || managedFull || freed || replaced || unchecked ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
+  const note=buyOffered() || managedFull || freed || replaced || unchecked ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
   /* A computer that keeps its account refuses a Sign out, so none is offered. */
   const leave=signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out")];
   const quiet=managedFull ? [] : replaced || unchecked ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave); /* plant:door-freed-again */
@@ -937,7 +948,7 @@ function signinDoorOf(v){
        the pseudonyms the route names them by, so the press would do nothing (22 November 2026). */
     const acts=[{act:"check", label:t("Check now"), solid:true}].concat(buyOffered() ? [{act:"buy", label:t("Buy")}] : [], [acct]); /* plant:panel-buy-order */
     return {moment:"ended", ident, heading:endedPair[0], line:endedPair[1], acts:acts,
-      nobuy:buyOffered() ? "" : t("Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here."), /* plant:panel-nobuy-line */
+      nobuy:buyOffered() ? "" : t("A team leader's invitation gives a seat and appears here."), /* plant:panel-nobuy-line */
     };
   }
   /* A Join waiting for the lead's confirm, said until the seat comes, whatever the trial does meanwhile. */
