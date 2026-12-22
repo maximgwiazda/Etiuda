@@ -510,9 +510,18 @@ function eHotkey(){
 }
 // A combination in the host's spelling as the desk names keys: Control reads Ctrl.
 function eHotkeyLabel(accel){ return String(accel||"").split("+").map(k=>k==="Control"?"Ctrl":k).join("+"); }
-/* THE EMBEDDED MODEL'S SWITCH, on unless the person turned it off; the shell loads the model only while it is on. */
+/* THE ONE SWITCH for suggestions and search by meaning, on unless the person turned it off; the shell loads the model and sends
+   to the organisation's only while it is on. An off whose write did not land still holds until the program closes. */
 const E_AI_OFF_KEY="eAiOff";
-function eAiOn(){ return lsGet(E_AI_OFF_KEY)!=="1"; }
+let aiOffHere=false;
+function eAiOn(){ return !aiOffHere && lsGet(E_AI_OFF_KEY)!=="1"; }
+// False where the choice was not written.
+function eAiSet(on){
+  const held=lsSet(E_AI_OFF_KEY, on?"0":"1", true);
+  aiOffHere=!on && !held; /* plant:ai-off-holds */
+  eTellAi();
+  return held;
+}
 // Whether this desk carries the model at all: false in a browser, and where the package holds none.
 function eAiModel(){
   const st=eAsk("aiState");
@@ -531,13 +540,7 @@ function eAiBroken(){
 function eTellAi(){
   const h=eHost();
   try{ if(h && typeof h.setAi==="function") h.setAi(eAiOn()); }catch(e){}
-}
-/* THE MAIN SEARCH'S OWN SWITCH, on unless the person turned it off. It does not move the picker's switch. */
-const E_SEARCH_AI_OFF_KEY="eSearchAiOff";
-function eSearchOn(){ return lsGet(E_SEARCH_AI_OFF_KEY)!=="1"; }
-function eTellSearch(){
-  const h=eHost();
-  try{ if(h && typeof h.setSearchAi==="function") h.setSearchAi(eSearchOn()); }catch(e){}
+  try{ if(h && typeof h.setSearchAi==="function") h.setSearchAi(eAiOn()); }catch(e){}
 }
 // The picker brought forward from the desk itself, by the pointer: false where the host has none.
 function eOpenPicker(){
@@ -734,15 +737,13 @@ export {
   eHotkeyLabel,
   E_AI_OFF_KEY,
   eAiOn,
+  eAiSet,
   eAsk,
   eAskOnce,
   eAiModel,
   eAiFacts,
   eAiBroken,
   eTellAi,
-  E_SEARCH_AI_OFF_KEY,
-  eSearchOn,
-  eTellSearch,
   eOpenPicker,
   eOpenCatalogFolder,
   wireFolderLink,

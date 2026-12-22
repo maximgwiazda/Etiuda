@@ -1566,12 +1566,12 @@ body.role-waits #roleDrum{display:none}
    selector was `.fill select` alone until Settings needed a language list; widened rather than
    copied, for the reason the rest of this release keeps repeating. A text field on that screen
    joins them: one dressing for anything in a settings row that takes a value. */
-.fill select,.set-row select,.set-row input[type=text],.om-fields select,.om-fields input{padding:7px 9px;border:1px solid var(--edge);border-radius:var(--radius-sm);
+.fill select,.set-row select,.set-row input[type=text]{padding:7px 9px;border:1px solid var(--edge);border-radius:var(--radius-sm);
   background:var(--field);color:var(--ink);font:13px var(--sans);cursor:default;
   box-shadow:inset 0 -1px 0 0 var(--field-edge)}
-.set-row input[type=text],.om-fields input{outline:none}
-.set-row input[type=text]:focus,.om-fields input:focus,
-.set-row input[type=text]:focus-visible,.om-fields input:focus-visible{
+.set-row input[type=text]{outline:none}
+.set-row input[type=text]:focus,
+.set-row input[type=text]:focus-visible{
   outline:none;border-color:var(--edge);box-shadow:inset 0 -2px 0 0 var(--accent)}
 .set-row input[type=text]{width:var(--name-field);max-width:100%;cursor:text}
 /* {INTENT} combobox - a real dropdown that still accepts free text */
@@ -4273,14 +4273,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx-keys kbd{font:600 12px var(--sans);padding:3px 8px;border-bottom-width:2px;border-radius:5px;background:var(--panel);color:var(--ink)}
 .sx-none{margin:12px 0;color:var(--dim)}
 .sx-page h2.sx-found{margin-bottom:18px}
-/* The organisation's model's fields, inside its row on the AI page while it is chosen, on a line of their own under
-   the words (settings.js); the values out-specify the settings row's one-field width. */
-.om-fields{flex:1 1 100%;margin-left:42px;display:grid;grid-template-columns:max-content minmax(0,440px);gap:8px 12px;align-items:center;padding:2px 0}
-.om-fields label{font:12.5px var(--sans);color:var(--dim)}
-.set-row .om-fields input[type=text],.set-row .om-fields input[type=password],.set-row .om-fields select{width:100%;max-width:none;min-width:0}
-.om-fields input{cursor:text}
-.om-test{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px;font:12.5px var(--sans);color:var(--dim)}
-/* THE AI PAGE'S MODEL CARD: the model's name, maker and state over its facts, the choice of which model ranks beneath, in one card of ruled
+/* THE AI PAGE'S MODEL CARD: the model's name, maker and state over its facts, in one card of ruled
    parts. The page is plain groups, not tiles, so the card keeps its one border. */
 .sx:not(.lm) .sx-card.ai-card,.sx:not(.lm) .sx-block .sx-card.ai-card{display:block;background:var(--panel);border-radius:var(--radius-sm);overflow:hidden;container:aicard/inline-size}
 .ai-model{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 18px;align-items:center;padding:20px 22px 16px}
@@ -4292,15 +4285,13 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .ai-state{grid-column:3;grid-row:1 / 3;justify-self:end;display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;
   font:600 12.5px var(--sans);color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
 .ai-state::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.ai-state[hidden]{display:none}
 .ai-state.off{color:var(--dim);background:color-mix(in srgb,var(--dim) 12%,transparent)}
 .ai-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:0 -1px -1px 0;border-top:1px solid var(--line)}
 .ai-facts>div{padding:12px 22px;min-width:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .ai-facts dt{font:600 11px/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:0 0 5px}
 .ai-facts dd{margin:0;font-size:13.5px;color:var(--ink);line-height:1.4}
 .ai-gone{padding-top:16px;padding-bottom:16px}
-.ai-card>.set-row{padding-left:22px;padding-right:22px}
-.ai-card>.set-row>.sx-ic{display:none}
-.ai-card .om-fields{margin-left:0}
 @container aicard (max-width:600px){
   .ai-model{grid-template-columns:auto minmax(0,1fr)}
   .ai-state{grid-column:1 / -1;grid-row:auto;justify-self:start}

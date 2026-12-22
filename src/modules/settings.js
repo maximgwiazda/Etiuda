@@ -16,7 +16,7 @@ import { syncLayoutPrefs } from "./pills-box.js";
 import { rereadCollapsed } from "./collapse.js";
 import { applyStoredFactsSize } from "./facts.js";
 import { agentName, accountAddress, typeAgentName, agentNameNote, markAgentNameNoteSeen } from "./agent.js";
-import { eHost, eAskOnce, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiModel, eAiFacts, eAiBroken, eTellAi, E_SEARCH_AI_OFF_KEY, eSearchOn, eTellSearch } from "./host.js";
+import { eHost, eAskOnce, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiSet, eAiModel, eAiFacts, eAiBroken, eTellAi } from "./host.js";
 import { armSearch, clearSearchMeaning } from "./search-meaning.js";
 import { hooks } from "./hooks.js";
 import { lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, heldOffTeam, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, forgetTeamLead, onJoinPainted } from "./team-join.js";
@@ -28,7 +28,7 @@ import { accOpen } from "./dialog.js";
 import { E_VERSION } from "./env.js";
 import { sxIcon } from "./sx-icons.js";
 import { flowColumns, focusKey, focusSame, originOf } from "./dom.js";
-import { orgModel, orgRanks, orgSaid, rewordSent, syncOrgMark } from "./org-model.js";
+import { orgModel, orgRanks, orgWhy, syncOrgMark } from "./org-model.js";
 import { rewordState, rewordSwitchSet } from "./card-reword.js";
 import { SIGNIN_NAMES, signinCheckWords, signinNow, signinShown, signinParts, signinSay, signinNoSeat, signinTold, signinActsHtml, signinWhen, signinProvidersHtml, signinIdentHtml, signinInvitedLine, signinLeavesSaid, signinInviteJoinHtml, signinOwnHeading, signinOwnLine, signinOwnJoinHtml, signinOwnHtml, signinInviteHeading, signinJoinRefusedNow, signinJoinRefusedHtml, signinJoinWaitWords, signinChoosingNow, signinDoorsHtml, signinDoorRefusedNow,
   signinAct, signinStart, signinOnChange, signinPreviewHtml, signinLinkHtml, signinLinkSelect, signinManaged, signinKeepsAccount, signoutTabsWords,
@@ -647,30 +647,40 @@ function teamsGroups(){
     +policySaid.map(l=>'<small>'+esc(l)+'</small>').join("")+'</div></div>'});
   return rows.length ? [{rows}] : [];
 }
-/* THE AI SECTION'S WORDS, the built-in model's while it ranks and the organisation's while that one does, so the lines that say
-   nothing leaves this computer are drawn only while it is true; {HOST} in the second is filled from `st`, the shell's answer. */
-function aiWords(st, builtin, organisation){
-  return orgRanks(st) ? organisation.split("{HOST}").join(String(st.host||"")) : builtin;
+/* THE ONE LINE UNDER THE SWITCH: where the text goes, or why the organisation's model is not the one ranking. */
+function aiUseLine(st){
+  if(!eAiOn()) return t("Off, it matches words only.");
+  const built=aiBuiltinWorks();
+  if(orgRanks(st)){
+    const why=orgWhy(), host=String(st.host||"");
+    const said=why==="unreached" ? (built ? t("placeholder: {HOST} cannot be reached, so the built-in model ranks on this computer.") : t("placeholder: {HOST} cannot be reached, so search and suggestions match words only."))
+      : why==="refused" ? (built ? t("placeholder: {HOST} is refusing the requests, so the built-in model ranks on this computer.") : t("placeholder: {HOST} is refusing the requests, so search and suggestions match words only."))
+      : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.");
+    return said.split("{HOST}").join(host);
+  }
+  /* What the organisation's policy set and this desk cannot use. */
+  const ignored=(st && st.ignored) || [];
+  if(st && ignored.length && (st.on || ignored.indexOf("DeskOrganisationModel")>-1))
+    return t("Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: {NAME}").split("{NAME}").join(ignored.join(", "));
+  if(st && st.on && st.keyNoService) return t("The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it.");
+  if(st && st.on) return t("Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer.");
+  return t("The built-in model works on this computer only.");
 }
-/* The AI section's lede: the built-in model's, or while the organisation's ranks, the mark's sentence by the two switches. */
+/* The AI section's lede. */
 function aiLede(){
-  const st=orgModel();
-  if(orgRanks(st)) return orgSaid(eSearchOn(), eAiOn()).split("{HOST}").join(String(st.host||""));
-  return eAiModel() ? t("The model that suggests scenarios and searches by meaning, and what it does on this computer.") : t("The model that ranks search and suggestions");
+  return eAiModel() && !orgRanks(orgModel()) ? t("The model that suggests scenarios and searches by meaning, and what it does on this computer.") : t("The model that ranks search and suggestions");
 }
-/* After either switch moves: the lede, the model row and its note on the selected text, on the page already drawn, say what is sent now. */
+/* After the switch moves, or an ask is answered: the lede, the switch's line and the card's pill, on the page already drawn, say
+   what is sent now. */
 function syncAiWords(){
   const box=settingsHost();
   if(!box) return;
   const lede=sxOn==="ai" && !sxQuery ? box.querySelector("p.lede") : null;
   if(lede) lede.textContent=aiLede();
-  /* The model row's line says what is sent, with or without the Rewording sentence, so it follows the same switches. */
-  const st=orgModel(), rowLine=orgRanks(st) ? box.querySelector('[data-row="orgmodel"] .set-label small') : null;
-  if(rowLine) rowLine.textContent=orgModelSentLine(st);
-  const note=box.querySelector("#setSuggestNote");
-  if(note) note.textContent=suggestNoteText(st);
+  const st=orgModel(), line=box.querySelector('[data-row="aiuse"] .set-label small:not(.set-unsaved)');
+  if(line) line.textContent=aiUseLine(st);
   const pill=box.querySelector(".ai-state");
-  if(pill){ pill.textContent=aiStateText(st); pill.classList.toggle("off", aiSwitchedOff(st)); }
+  if(pill){ pill.textContent=aiStateText(st); pill.classList.toggle("off", !eAiOn()); pill.hidden=aiStateUnknown(st); }
   hugDottedGround(box);
 }
 /* THE MODEL'S CARD: what the desk carries, as the shell's facts give it, or while the organisation's model ranks, that service and its model
@@ -679,11 +689,13 @@ function orgServiceName(id){
   const name={openai:"OpenAI", anthropic:"Anthropic", google:"Google Gemini", azure:"Azure OpenAI", compatible:t("Another OpenAI-compatible service")};
   return name[id]||String(id||"");
 }
-function aiSwitchedOff(st){ return !orgRanks(st) && !eAiOn() && !eSearchOn(); }
 function aiStateText(st){
+  if(!eAiOn()) return t("Switched off");
   if(orgRanks(st)) return t("Ready, at {HOST}").split("{HOST}").join(String(st.host||""));
-  return aiSwitchedOff(st) ? t("Switched off") : t("Ready, on this computer");
+  return t("Ready, on this computer");
 }
+/* No pill while the last ask to the organisation's model failed: neither Ready nor off would be true. */
+function aiStateUnknown(st){ return eAiOn() && orgRanks(st) && !!orgWhy(); }
 /* The built-in model works only where the shell says it is there and has not failed; a card with a size and a Ready for a model that is not there would lie. */
 function aiBuiltinWorks(){ return eAiModel() && !eAiBroken(); }
 function aiCardHtml(st){
@@ -697,7 +709,7 @@ function aiCardHtml(st){
     name=String(st.model||"");
     small=t("{SERVICE}, the organisation's own service").split("{SERVICE}").join(orgServiceName(st.provider));
     state=aiStateText(st);
-    facts=part(t("Runs"), t("At {HOST}, not on this computer.").split("{HOST}").join(host)); /* what is sent is said once, on the model row beneath */
+    facts=part(t("Runs"), t("At {HOST}, not on this computer.").split("{HOST}").join(host)); /* what is sent is said once, under the switch */
   }
   else {
     const n=parseInt(f.parameters, 10), at=String(f.converted||"").split("-").map(Number);
@@ -714,29 +726,18 @@ function aiCardHtml(st){
       +part(t("Does"), t("Ranks by meaning. Writes no text."));
   }
   return '<div class="ai-model" data-row="aimodel"><span class="ai-mark">'+sxIcon("ai")+'</span><div class="ai-name">'+esc(name)+'<small>'+esc(small)+'</small></div>'
-    +'<span class="ai-state'+(aiSwitchedOff(st)?' off':'')+'">'+esc(state)+'</span>'+(by?'<div class="ai-by">'+esc(by)+'</div>':'')+'</div>'
+    +'<span class="ai-state'+(eAiOn()?'':' off')+'"'+(aiStateUnknown(st)?' hidden':'')+'>'+esc(state)+'</span>'+(by?'<div class="ai-by">'+esc(by)+'</div>':'')+'</div>'
     +'<dl class="ai-facts">'+facts+'</dl>';
 }
-/* The AI page: the model's card with the choice of which model ranks inside it, then what the model is used for. The card is drawn wherever a model
-   can rank or the shell offers the choice; the uses where one can rank: the built-in model this desk carries, or the organisation's while it is on and ready. */
+/* The AI page: the model's card, then what the model is used for. The uses are drawn where one can rank: the built-in model
+   this desk carries, or the organisation's while machine policy has it on and ready. */
 function aiGroups(){
   const st=orgModel(), rw=rewordState(), groups=[];
-  const card=aiCardHtml(st), choice=orgModelRows();
-  if(card || choice.length) groups.push({head:t("Model"), cls:"ai-card", rows:(card ? [{key:"aimodel", html:card}] : []).concat(choice)});
+  const card=aiCardHtml(st);
+  if(card) groups.push({head:t("Model"), cls:"ai-card", rows:[{key:"aimodel", html:card}]});
   if(!eAiModel() && !orgRanks(st)) return groups;
   return groups.concat([{head:t("Uses"), rows:[
-    row("aisuggest","ai",t("Suggest scenarios"),
-      aiWords(st,t("Reads the selected message on this computer and suggests the scenarios it is closest to. Off, suggestions come from matching words."),
-        t("Sends the selected message, with up to 12 short pieces of the replies being ranked, to the organisation's model at {HOST} and suggests the scenarios it is closest to. Off, suggestions come from matching words.")),
-      onoff("aisuggest", eAiOn(),
-        aiWords(st,t("The model ranks the suggestions on this computer"),t("The organisation's model ranks the suggestions. The selected message and up to 12 short pieces of the replies are sent to {HOST}.")),
-        t("Suggestions come from matching words, without the model"))),
-    row("aisearch","ai",t("Search by meaning"),
-      aiWords(st,t("From the third letter typed, the main search adds the replies and scenarios closest in meaning after those that match the words, ranked by the model on this computer. Off, it matches words only."),
-        t("From the third letter typed, the main search adds the replies and scenarios closest in meaning after those that match the words, ranked by the organisation's model at {HOST}, to which the search text is sent with up to 12 short pieces of the replies being ranked. Off, it matches words only.")),
-      onoff("aisearch", eSearchOn(),
-        aiSearchOnLine(st),
-        t("Off, it matches words only.")))
+    row("aiuse","ai",t("Suggestions and search by meaning"), aiUseLine(st), onoff("aiuse", eAiOn(), "", ""))
   ].concat(rw.at ? [
     /* The person's own switch for rewording: a row only where the organisation's model is in force, since it would turn nothing on or off
        elsewhere; its sentence names the address a reword goes to, the shell's one reading of it. */
@@ -744,131 +745,6 @@ function aiGroups(){
       t("Paraphrase on a reply and Your own words? in Quick replies send the text and the instruction to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.").split("{ADDRESS}").join(rw.at),
       onoff("aireword", rw.on))
   ] : [])}]);
-}
-function aiSearchOnLine(st){
-  return aiWords(st, t("The model ranks the search beside word matches, on this computer"),
-    t("The organisation's model ranks the search beside word matches. The search text and up to 12 short pieces of the replies are sent to {HOST}."));
-}
-/* THE MODEL THAT RANKS SEARCH AND SUGGESTIONS, where the host can say: built-in, or the organisation's own service, whose
-   fields open under the row. What machine policy set is shown as set and takes no change. The key is never drawn back. */
-function orgModelSentLine(st){
-  return (rewordSent() ? t("The search text, the selected message the suggestions come from, and up to 12 short pieces of the replies being ranked are sent to {HOST} and nowhere else. So are the text to paraphrase, correct or translate and the instruction, when pressed.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host||""));
-}
-/* What becomes of the text selected for Quick replies, said beside the model it may go to, where the host holds the hotkey:
-   while the organisation's model ranks the suggestions, it goes to that model at {HOST}. */
-function suggestNoteText(st){
-  return orgRanks(st) && eAiOn()
-    ? t("Suggests up to five scenarios from text selected in another program. Its first 1,500 characters are sent to {HOST} for this, with up to 12 short pieces of the replies, and not kept here.").split("{HOST}").join(String(st.host||""))
-    : t("Suggests up to five scenarios from text selected in another program. The text is not kept or sent.");
-}
-function orgModelRows(){
-  const st=orgModel();
-  if(!st) return [];
-  const m=st.managed||{}, org=st.choice==="organisation", set=t("Set by the organisation");
-  const lines=[];
-  if(!org) lines.push(t("The built-in model works on this computer only."));
-  else if(orgRanks(st)) lines.push(orgModelSentLine(st));
-  else if(!st.keyNoService) lines.push(t("Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer."));
-  if(st.keyNoService) lines.push(t("The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it."));
-  if(m.choice) lines.push(set, t("Whoever manages Etiuda for the organisation can change this."));
-  (st.ignored||[]).forEach(n=>lines.push(t("Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: {NAME}").split("{NAME}").join(String(n))));
-  const choice=seg("orgmodel",[{v:"builtin",t:t("Built-in, on this computer")},{v:"organisation",t:t("The organisation's")}], org?"organisation":"builtin", !!m.choice);
-  const html='<div class="set-row" data-row="orgmodel">'+sxIcon("ai")+'<div class="set-label">'+esc(t("The model that ranks search and suggestions"))
-    +lines.map(l=>'<small>'+esc(l)+'</small>').join("")
-    +(hotkeyHost()?'<small id="setSuggestNote">'+esc(suggestNoteText(st))+'</small>':'')+'</div><div class="set-ctl">'+choice+'</div>'
-    +(org?orgModelFieldsHtml(st, set):"")+'</div>';
-  return [{key:"orgmodel", html}];
-}
-function orgModelFieldsHtml(st, set){
-  const m=st.managed||{};
-  const services=Array.isArray(st.services) ? st.services : [];
-  const own=(services.filter(s=>s.id===st.provider)[0]||{}).endpoint||"";
-  const opts=(st.provider?"":'<option value="" selected></option>')
-    +services.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===st.provider?" selected":"")+'>'+esc(orgServiceName(s.id))+'</option>').join("");
-  const tip=(fixed,words)=>' title="'+esc(fixed?set:words)+'"'+(fixed?" disabled":"");
-  const field=(id,label,ctl)=>'<label for="'+id+'">'+esc(label)+'</label>'+ctl;
-  let h='<div class="om-fields" data-row="orgmodel-fields">'
-    +field("omService",t("Service"),'<select id="omService"'+(m.provider?tip(true,""):"")+'>'+opts+'</select>');
-  /* The address only where the service has none of its own, or one was given in its place. */
-  if(st.provider && (!own || st.endpoint)) h+=field("omAddress",t("Address"),'<input type="text" id="omAddress" autocomplete="off" spellcheck="false"'
-    +' placeholder="'+esc(own||"https://")+'" value="'+esc(st.endpoint||"")+'"'
-    +tip(m.endpoint, own ? t("Left empty, the service's own address is used: {URL}").split("{URL}").join(own)
-      : t("Needed for this service: the full https address the organisation gives for it."))+'>');
-  h+=field("omModel",t("Model"),'<input type="text" id="omModel" autocomplete="off" spellcheck="false" value="'+esc(st.model||"")+'"'
-    +tip(m.model, t("The model's name exactly as the service lists it."))+'>');
-  h+=field("omKey",t("Key"),'<input type="password" id="omKey" autocomplete="off" spellcheck="false" value=""'
-    +tip(m.key, t("Kept on this computer, sealed by the system for this account, and never written to a log."))
-    +(m.key ? ' placeholder="'+esc(set)+'"' : st.keyKept ? ' placeholder="'+esc(t("A key is saved. A new one replaces it."))+'"' : "")+'>');
-  h+='<div class="om-test"><button type="button" class="btn" id="omTest" title="'+esc(t("Asks the model for a one-word answer. Nothing from the catalog or a conversation is sent."))+'">'
-    +esc(t("Test the connection"))+'</button><span id="omTestLine" role="status"></span></div></div>';
-  return h;
-}
-/* A refusal from the shell, in words; `fields` is what the save tried, for the frames that name it. */
-function orgModelWhy(why, fields){
-  const f=fields||{};
-  return why==="managed" ? t("The AI service is set by the organisation's Group Policy, so this setting cannot be changed here.")
-    : why==="provider" ? t("Not sent. Etiuda Desk does not know the AI service named in the settings: {NAME}").split("{NAME}").join(String(f.provider||""))
-    : why==="endpoint" ? t("Not sent. The AI service's address must be a full https address with no user name, query or fragment: {URL}").split("{URL}").join(String(f.endpoint||""))
-    : why==="unsealed" ? t("The key was not saved. This computer has no open keyring to store it for this account.")
-    : why==="keyring" ? t("The AI service's key needs a keyring to be kept, and none is open on this computer, so it was not saved.")+" "+t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, makes it available.") /* plant:ai-keyring */
-    : why==="model" ? t("That model name could not be kept, so the one before stands.")
-    : why==="key" ? t("The new key could not be saved. The previous key is still in use.")
-    : t("The setting could not be saved.");
-}
-/* What the connection test came back with, in words: what is missing before anything was sent, or what the service said. */
-function orgTestLine(r){
-  const host=String(r && r.host || ""), model=String(r && r.model || ""), why=r && r.why;
-  const at=s=>s.split("{HOST}").join(host).split("{MODEL}").join(model);
-  /* The wait to one decimal place, with the decimal sign of the interface's language. */
-  if(r && r.ok && Number.isFinite(r.ms)) return at(t("Connected: {HOST} answered in {SECONDS} s, model {MODEL}."))
-    .split("{SECONDS}").join((r.ms/1000).toFixed(1).replace(".", uiLang()==="pl" ? "," : "."));
-  if(r && r.ok) return at(t("Connected: {HOST} answered, model {MODEL}."));
-  return why==="provider" ? t("No AI service is set up yet. One is chosen from the Menu, under Settings, then AI.")
-    : why==="endpoint" ? t("Needed for this service: the full https address the organisation gives for it.")
-    : why==="model" ? t("Not sent. No model is named for the AI service. Name it in Settings, under AI.")
-    : why==="key" ? t("Not sent. No key is saved for this address.")
-    : why==="keyNoService" ? t("Not sent: the organisation set a key without naming its service.")
-    : why==="waiting" ? t("Not sent: Etiuda Desk could not yet read what the organisation's IT set for this computer.")
-    : why==="keyAway" ? t("Not sent. The key set in Group Policy is used only with the address the policy sets or the service's own, not an address typed here.")
-    : why==="late" ? t("The AI service did not answer in time, so the request was given up.")
-    : why==="busy" ? t("The AI service is busy. Try again later.")
-    : why==="unreached" ? at(t("{HOST} could not be reached, so the connection is not confirmed."))
-    : at(t("{HOST} answered with an error, so the connection is not confirmed."));
-}
-function orgModelHostCall(){
-  const h=eHost();
-  return h && typeof h.deskAiSave==="function" ? h : null;
-}
-/* One field saved as it changes, as every row here is, then the screen and the mark drawn again from what the shell keeps. */
-function orgModelSave(fields){
-  const h=orgModelHostCall();
-  if(!h) return;
-  const was=document.activeElement && document.activeElement.id;
-  Promise.resolve().then(()=>h.deskAiSave(fields)).then(r=>{
-    if(!r || r.ok!==true) toastRefusal(orgModelWhy(r && r.why, fields));
-    /* A key never follows a changed address: the shell forgot the one kept for the old one, so the key is asked for again. */
-    else if(r.keyDropped===true) toast(t("The saved key belonged to the previous service or address and was removed. Enter a key for this one in the Key field."));
-    paintSettings();
-    syncOrgMark();
-    const host=settingsHost(), back=was && host && host.querySelector("#"+was);
-    if(back) try{ back.focus({preventScroll:true}); }catch(e){ back.focus(); }
-  }, ()=>toastRefusal(orgModelWhy("")));
-}
-function wireOrgModelRow(box){
-  const on=(id,ev,fn)=>{ const el=box.querySelector(id); if(el) el["on"+ev]=fn; };
-  on("#omService","change",e=>orgModelSave({provider:String(e.target.value||"")}));
-  on("#omAddress","change",e=>orgModelSave({endpoint:String(e.target.value||"")}));
-  on("#omModel","change",e=>orgModelSave({model:String(e.target.value||"")}));
-  on("#omKey","change",e=>{ const v=String(e.target.value||""); e.target.value=""; if(v.trim()) orgModelSave({key:v}); });
-  const test=box.querySelector("#omTest"), line=box.querySelector("#omTestLine"), h=eHost();
-  if(test && h && typeof h.deskAiTest==="function") test.onclick=()=>{
-    if(line) line.textContent=t("Testing…");
-    test.disabled=true;
-    Promise.resolve().then(()=>h.deskAiTest()).then(r=>{
-      test.disabled=false;
-      if(line) line.textContent=orgTestLine(r);
-    }, ()=>{ test.disabled=false; if(line) line.textContent=orgTestLine({}); });
-  };
 }
 function resetGroups(){
   return [{rows:[
@@ -1200,7 +1076,6 @@ function wirePage(box){
     b.onclick=()=>showSection(b.getAttribute("data-open"));
   });
   wireTeamRows(box);
-  wireOrgModelRow(box);
   wireAccountRows(box);
   /* Stored on the keystroke, like every other row here: there is no Save on this screen. */
   const nameBox=box.querySelector("#setAgentName");
@@ -1248,12 +1123,15 @@ function wirePage(box){
         }
         /* The lock calls the app's own toggler rather than writing its key, so the panel and the pin button follow
            exactly as they do from the Menu. */
-        else if(seg==="aisuggest"){
-          if(on) lsDel(E_AI_OFF_KEY); else lsSet(E_AI_OFF_KEY,"1");
-          eTellAi();
+        else if(seg==="aiuse"){
+          const held=eAiSet(on);
+          segStored(sbox, eAiOn()?"on":"off", v, held);
           syncOrgMark();
           syncAiWords();
-          toast(on?aiWords(orgModel(),t("Suggestions from the built-in model"),t("Suggestions from the organisation's model")):t("Suggestions from matching words"));
+          if(eAiOn()) armSearch(); else clearSearchMeaning();
+          try{ render(); }catch(e){}
+          try{ hooks.drawIntentRail(); }catch(e){}
+          if(held) toast(aiUseLine(orgModel()));
         }
         else if(seg==="aireword"){
           const held=rewordSwitchSet(on);
@@ -1262,17 +1140,6 @@ function wirePage(box){
           syncAiWords();
           try{ render(); }catch(e){}
         }
-        else if(seg==="aisearch"){
-          if(on) lsDel(E_SEARCH_AI_OFF_KEY); else lsSet(E_SEARCH_AI_OFF_KEY,"1");
-          eTellSearch();
-          syncOrgMark();
-          syncAiWords();
-          if(on) armSearch(); else clearSearchMeaning();
-          try{ render(); }catch(e){}
-          try{ hooks.drawIntentRail(); }catch(e){}
-          toast(on?aiSearchOnLine(orgModel()):t("Off, it matches words only."));
-        }
-        else if(seg==="orgmodel") orgModelSave({choice:v==="organisation"?"organisation":"builtin"});
         else if(seg==="raillock"){ if(railLocked()!==on) toggleRailLock(); }
         else if(seg==="startwin"){
           const host=closeHost();
@@ -1344,7 +1211,7 @@ function resetAllSettings(){
   const was={};
   ["eTheme","eMotionOff","eUiLang","eRailLock","ePills","eRail",
    "eShortcuts","eHdrPills","eRailW","eFactsW","eFactsH","eEdPlace","eCollapsed",E_HOTKEY_KEY,"eQuitOnClose",
-   "eNotifyCatalogOff",E_AI_OFF_KEY,E_SEARCH_AI_OFF_KEY]
+   "eNotifyCatalogOff",E_AI_OFF_KEY]
     .forEach(k=>{ was[k]=lsGet(k); try{ lsDel(k); }catch(e){} });
   was[nsKey("Cols")]=nsGet("Cols");
   nsDel("Cols");
@@ -1363,15 +1230,9 @@ function resetAllSettings(){
   if(host && typeof host.setLoginItem==="function"){ try{ host.setLoginItem(false); }catch(e){} }
   if(host && typeof host.setTrayBubble==="function"){ try{ host.setTrayBubble(true); }catch(e){} }
   if(host && typeof host.setTrayNotes==="function"){ try{ host.setTrayNotes(true); }catch(e){} }
-  /* The AI page's two choices live in the shell: rewording on, and the built-in model ranking. A choice the organisation's policy holds stays. */
-  const rewordWas=rewordState().on, ai=orgModel();
-  const choiceWas=ai && ai.choice==="organisation" && !(ai.managed && ai.managed.choice) ? "organisation" : "";
+  /* Rewording lives in the shell. */
+  const rewordWas=rewordState().on;
   if(!rewordWas) rewordSwitchSet(true); /* plant:reset-reword */
-  const setChoice=c=>{
-    if(!host || typeof host.deskAiSave!=="function") return;
-    Promise.resolve().then(()=>host.deskAiSave({choice:c})).then(()=>{ repaintScreen(); syncOrgMark(); }, ()=>{});
-  };
-  if(choiceWas) setChoice("builtin"); /* plant:reset-choice */
   /* The size of everything goes back to 100 in every open window at once, and Undo gives it back. */
   const sizeWas=eSizeState();
   eSizeShow((eSizeSet(100) || { percent:100 }).percent); /* plant:size-reset */
@@ -1384,7 +1245,6 @@ function resetAllSettings(){
     if(host && typeof host.setTrayBubble==="function"){ try{ host.setTrayBubble(bubbleWas); }catch(e){} }
     if(sizeWas){ const z=eSizeSet(sizeWas.percent); if(z) eSizeShow(z.percent); }
     if(!rewordWas) rewordSwitchSet(false);
-    if(choiceWas) setChoice(choiceWas);
     applyPrefs();
     repaintScreen();
   }, null, from);
@@ -1413,7 +1273,6 @@ function applyPrefs(){
   try{ syncLayoutPrefs(); }catch(e){}
   try{ syncRailLayout(); }catch(e){}
   try{ drawPills(); }catch(e){}
-  eTellSearch();
   try{ render(); }catch(e){}
   try{
     const host=eHost();
@@ -1462,7 +1321,7 @@ onJoinPainted(()=>{
 
 export {
   openSettings,
-  orgModelWhy,
+  syncAiWords,
   applyPrefs,
   repaintScreen,
   hotkeyFromEvent,

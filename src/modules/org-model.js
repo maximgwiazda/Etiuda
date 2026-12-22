@@ -1,15 +1,16 @@
 /* THE ORGANISATION'S MODEL ON THE PAGE (board 992): what the shell says is in force, the mark beside the search box while
-   that model ranks, and the sentences that change with it. The shell holds the fields, the key and the requests; the page
-   is told whether the option is on and ready, the host, and each re-order's outcome, and shows nothing in a browser. */
+   that model ranks, and the sentences that change with it. Machine policy holds the service and the key, the shell makes the
+   requests; the page is told whether the option is on and ready, the host, and each re-order's outcome, and shows nothing in a browser. */
 import { $ } from "./dom.js";
-import { eHost, eAsk, eAiModel, eAiOn, eSearchOn } from "./host.js";
+import { eHost, eAsk, eAiModel, eAiOn } from "./host.js";
 import { t } from "./ui-lang.js";
+import { hooks } from "./hooks.js";
 
 function orgModelHost(){
   const h=eHost();
   return h && typeof h.deskAiSettings==="function" ? h : null;
 }
-/* The shell's answer as Settings draws it, or null where the host has none. Read afresh at each ask, since a save moves it. */
+/* The shell's answer as Settings draws it, or null where the host has none. Read afresh at each ask, since policy moves it. */
 function orgModel(){
   const s=eAsk("deskAiSettings");
   return s && typeof s==="object" ? s : null;
@@ -27,23 +28,19 @@ function rewordSent(){
   const s=eAsk("aiState");
   return !!(s && s.rewordOn===true && typeof s.rewordAt==="string" && s.rewordAt!=="");
 }
-/* What leaves, in one sentence, while the organisation's model ranks: by the two switches and by the Rewording switch. The AI section's
-   lede and the mark's title are this one string, with {HOST} for the address, so the two cannot drift apart. */
-function orgSaid(search, suggest){
-  const line=search && suggest ? t("The organisation's model at {HOST} ranks the search and the suggestions. The search text, the selected message the suggestions are made from, and up to 12 short pieces of the replies being ranked are sent there.")
-    : search ? t("The organisation's model at {HOST} ranks the search. The search text is sent there, with up to 12 short pieces of the replies being ranked.")
-    : suggest ? t("The organisation's model at {HOST} ranks the suggestions. The selected message they are made from is sent there, with up to 12 short pieces of the replies being ranked.")
-    : "";
-  const rewords=rewordSent();
-  if(line) return rewords ? line+" "+t("At your press, the text to paraphrase, correct or translate and the instruction go there too.") : line;
-  return rewords ? t("The organisation's model at {HOST} is set. With both switches off, only the text to paraphrase, correct or translate and the instruction are sent to it, at your press.")
-    : t("The organisation's model at {HOST} is set, and with both switches and Paraphrasing and translation off, nothing is sent to it.");
+/* What leaves, in one sentence, while the organisation's model ranks and the switch is on: the mark's title, with {HOST} for the
+   address, and with what a press of Rewording sends where that is on. */
+function orgSaid(){
+  const line=t("The organisation's model at {HOST} ranks the search and the suggestions. The search text, the selected message the suggestions are made from, and up to 12 short pieces of the replies being ranked are sent there.");
+  return rewordSent() ? line+" "+t("At your press, the text to paraphrase, correct or translate and the instruction go there too.") : line;
 }
 /* The last re-order's outcome as the shell sent it on etiuda:ai-ranking. `slow` is the shell's: the median of the service's
    last answer times over the 4 seconds the mark's words name (shell/desk-ai.cjs WINDOW_CEILING_MS). */
-let orgOutcome={ranking:"organisation", failures:0, pausedUntil:0, slow:false};
+let orgOutcome={ranking:"organisation", failures:0, pausedUntil:0, slow:false, why:""};
 let orgPauseT=0;
-/* The mark's words at `now`: {label, title, paused}. Its sentence follows the two switches, so it never says text goes where it
+// "", "unreached" or "refused": what became of the last ask.
+function orgWhy(){ return orgOutcome.why||""; }
+/* The mark's words at `now`: {label, title, paused}. It stands only while the switch is on, so it never says text goes where it
    does not. Paused is the shell's pause after three failures in a row, while the built-in model, or the word matches where
    the desk carries none, rank meanwhile. */
 function orgMarkWords(st, outcome, now){
@@ -61,16 +58,15 @@ function orgMarkWords(st, outcome, now){
       title:at(t("{HOST} usually takes more than 4 seconds to answer, too long to reorder a list already being read, so the built-in model's order stands, and the desk still sends one query a minute to {HOST}."))}
     : {paused:false, label:t("organisation's model too slow to reorder"),
       title:at(t("{HOST} usually takes more than 4 seconds to answer, too long to reorder a list already being read, so the word matches' order stands, and the desk still sends one query a minute to {HOST}."))};
-  const search=eSearchOn(), suggest=eAiOn();
-  const title=orgSaid(search, suggest);
+  const title=orgSaid();
   return {paused:false, label:t("organisation's model"), title:at(title)};
 }
-/* The mark: there while the organisation's model ranks for either switch, on every screen, and absent otherwise. */
+/* The mark: there while the organisation's model ranks and the switch is on, on every screen, and absent otherwise. */
 function syncOrgMark(st){
   const mark=$("#orgMark");
   if(!mark) return;
   const s=st===undefined ? orgModel() : st;
-  const on=orgRanks(s) && (eAiOn() || eSearchOn());
+  const on=orgRanks(s) && eAiOn();
   mark.hidden=!on;
   clearTimeout(orgPauseT); orgPauseT=0;
   if(!on) return;
@@ -87,7 +83,7 @@ function syncOrgMark(st){
 function wireOrgModel(){
   const h=orgModelHost();
   if(h && typeof h.onAiRanking==="function"){
-    try{ h.onAiRanking(v=>{ orgOutcome=v && typeof v==="object" ? v : orgOutcome; syncOrgMark(); }); }catch(e){}
+    try{ h.onAiRanking(v=>{ orgOutcome=v && typeof v==="object" ? v : orgOutcome; syncOrgMark(); try{ hooks.syncAiWords(); }catch(e){} }); }catch(e){}
   }
   syncOrgMark();
 }
@@ -95,8 +91,7 @@ function wireOrgModel(){
 export {
   orgModel,
   orgRanks,
-  orgSaid,
-  rewordSent,
+  orgWhy,
   orgMarkWords,
   syncOrgMark,
   wireOrgModel
