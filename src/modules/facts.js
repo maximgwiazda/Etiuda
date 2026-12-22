@@ -34,7 +34,7 @@ const FACT_ADDRESS=/(?<![\p{L}\p{N}])(?:[a-z0-9._%+-]+@(?:[a-z0-9](?:[a-z0-9-]*[
 function factAddressEnd(raw){
   for(;;){
     const c=raw.slice(-1);
-    if(".,;:!?'\"’”»>]}…".includes(c) || (c===")" && raw.split("(").length<raw.split(")").length)) raw=raw.slice(0,-1);
+    if(".,;:!?'\"\u2019\u201d\u00bb>]}\u2026".includes(c) || (c===")" && raw.split("(").length<raw.split(")").length)) raw=raw.slice(0,-1);
     else return raw;
   }
 }
