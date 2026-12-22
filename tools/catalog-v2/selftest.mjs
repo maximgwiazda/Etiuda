@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { runInNewContext } from 'node:vm';
 import { toV2 } from './v1-to-v2.mjs';
 import { toV1, markersToBody } from './v2-to-v1.mjs';
-import { roundTrip, walk, classify as classifyOf, scenarioRoundTripChecks } from './roundtrip.mjs';
+import { roundTrip, walk, classify as classifyOf, scenarioRoundTripChecks, MARK_LOSS } from './roundtrip.mjs';
 import { idOk, contentHash } from './format.mjs';
 import { inside as isInside } from './inside.mjs';
 import { win32, posix } from 'node:path';
@@ -100,8 +100,9 @@ const SHOP = () => ({
     && (v2.cards[1].body.en.match(/^\[step\]$/gm) || []).length === 2
     && (v2.cards[2].body.en.match(/^\[alt\]$/gm) || []).length === 2,
     JSON.stringify(v2.cards[1].body.en.split(NL)[0]));
-  check('15 the language pin travels, and a mark format 2 no longer has does not',
-    v2.cards[2].lockLang === 'en' && v2.cards[2].allIntents === undefined && v2.cards[0].lockLang === undefined);
+  check('15 the language pin travels, and a mark format 2 no longer has does not, its loss declared',
+    v2.cards[2].lockLang === 'en' && v2.cards[2].allIntents === undefined && v2.cards[0].lockLang === undefined
+    && roundTrip(SHOP()).declared[MARK_LOSS] === 1 && roundTrip(SHOP()).unexpected.length === 0);
   check('16 who becomes role, and facts is carried',
     JSON.stringify(v2.role) === '["customer"]' && v2.facts.length > 0);
   check('16b the sample marks itself in both directions, because the engine reads that mark',
