@@ -178,7 +178,7 @@ function scenarioPreposition(prep,words){
 /* EVERYTHING A RULE CAN ASK AND EVERY WORD IT CAN WRITE, read once per fill and only when a token
    needs it. The time is the copy's, and the gender the glyph's. */
 function paxNameFacts(full,L,gender){
-  const typed=full?full.split(" ")[0]:"", surname=paxSurname(full);
+  const typed=paxFirstName(full), surname=paxSurname(full);
   const first=(L==="pl"&&typed)?plFirstName(typed,gender):typed; /* plant:fc-facts-letters */
   const firstVoc=(L==="pl"&&first)?plVocative(first,gender):first; /* plant:fc-facts-gender */
   const firstGen=(L==="pl"&&first)?plGenitive(first,gender):first;
@@ -404,7 +404,7 @@ function fill(s,m,mark,inL,X){
     if(!n || !m || !s.includes("{"+primaryVar+"}")) return n;
     const def=catalogVariable(primaryVar,X.vars||null) || catalogVariable(fallbackVar,X.vars||null);
     if(def) return varWritten(def,m,L,facts(),X); /* plant:fc-address */
-    const first=n.split(" ")[0];
+    const first=paxFirstName(n);
     return L==="pl" ? plVocative(first,X.gender) : first; /* plant:fc-voc-gender */
   };
   const nPax=address("PAX","NAME_VOCATIVE"); /* plant:fc-legacy */

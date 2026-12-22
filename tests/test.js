@@ -181,6 +181,8 @@ function pureFns() {
     "const VAR_NAMES_F=",
     "const VAR_NAMES_N=",
     "function agentParts(",
+    "const PAX_TITLE=",
+    "const PAX_PARTICLE=",
     "function formatPaxName(",
     "function catalogFileStem(",
     "function catalogNameOfFile(",

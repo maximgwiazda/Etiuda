@@ -134,7 +134,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 78;
+const EXPECTED = 82;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -500,6 +500,21 @@ eq("sn01", ["Ludwig van der Berg", "Maria Garcia Lopez", "John Smith Jr", "Anna 
   ["Mx van der Berg", "Mx Garcia Lopez", "Mx Smith", "Mx Nowak", "Mx Kennedy", "Mx Smith", "Mx Nowak"],
   "a surname is every word after the first name, less Jr, an initial and a second given name");
 
+/* ---- names as they are pasted, and what else ends a place ------------------------------------------------------------------------- */
+const nameIn = (pax, L, over) => copyOf(L === "pl" ? "{GREET} {NAME_VOCATIVE}," : "Hi {NAME_VOCATIVE},", L || "en", Object.assign({ pax, gender: "f" }, over || {}));
+eq("mx01", [nameIn("anna Kowalska"), nameIn("ANNA Kowalska", "pl"), nameIn("JOHN smith")], ["Hi Anna,", "Dzień dobry Anno,", "Hi John,"],
+  "a shouted or uncapitalised first name in a mixed name is set right");
+eq("mx02", ["ANNA Kowalska", "Anna KOWALSKA", "Ronald McDonald", "Sinéad O'Neil", "Ludwig van der Berg", "Maria de la Cruz", "Otto VON Braun", "J.K. Rowling", "P. J. Smith"]
+  .map(pax => copyOf("{NAME}", "en", { pax })),
+  ["Anna Kowalska", "Anna Kowalska", "Ronald McDonald", "Sinéad O'Neil", "Ludwig van der Berg", "Maria de la Cruz", "Otto Von Braun", "J.K. Rowling", "P. J. Smith"],
+  "word by word: mixed words and uncapitalised particles stay, shouted words are set right");
+eq("pt01", [nameIn("Mr David Smith"), nameIn("Pani Anna Kowalska", "pl"), nameIn("SMITH, JOHN"), nameIn("Smith, John"), nameIn("Prof. dr Jane Doe"),
+  nameIn("John Smith, Jr."), nameIn("Mr Smith"), nameIn("Pan Kowalski", "pl", { gender: "m" }),
+  nameIn("Anna Kowalska, Jan Kowalski"), nameIn("van der Berg, Anna"), nameIn("SMITH, JOHN PAUL MR")],
+  ["Hi David,", "Dzień dobry Anno,", "Hi John,", "Hi John,", "Hi Jane,", "Hi John,", "Hi Mr Smith,", "Dzień dobry Panie Kowalski,", "Hi Anna,", "Hi Anna,", "Hi John,"],
+  "a leading title is dropped and SURNAME, FIRST is read first name first; a title before one word stays with it");
+eq("vd01", [nameIn("van der Berg"), nameIn("VAN DER BERG"), nameIn("Van Morrison"), say("{NAME_VOCATIVE}", "en", { pax: "van der Berg", vars: titled })],
+  ["Hi van der Berg,", "Hi Van Der Berg,", "Hi Van,", "Mx van der Berg"], "a surname opening with a particle is not cut to the particle");
 /* ---- the DESK is unchanged -------------------------------------------------------------------------------------------------------------- */
 {
   const git = args => spawnSync("git", ["-C", ROOT, ...args], { maxBuffer: 1 << 28 });

@@ -6387,6 +6387,7 @@ What is typed here stays in this browser.`;
   }
   function plVocative(name, gender) {
     const typed2 = String(name || "").trim();
+    if (/\s/.test(typed2)) return typed2.replace(/^Pan /, "Panie ");
     if (typed2.indexOf("-") > -1) return plEachPart(typed2, (p) => plVocative(p, gender));
     const n = typed2 ? plDeclinable(typed2, gender) : null;
     if (n == null) return typed2;
@@ -6422,6 +6423,7 @@ What is typed here stays in this browser.`;
   }
   function plGenitive(name, gender) {
     const typed2 = String(name || "").trim();
+    if (/\s/.test(typed2)) return typed2;
     if (typed2.indexOf("-") > -1) return plEachPart(typed2, (p) => plGenitive(p, gender));
     const n = typed2 ? plDeclinable(typed2, gender) : null;
     if (n == null) return typed2;
@@ -13797,31 +13799,49 @@ What is typed here stays in this browser.`;
   });
 
   // src/modules/pax-name.js
+  var PAX_TITLE = /^(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pani|mgr|inż)\.?$/i;
+  var PAX_PARTICLE = /^(?:de|del|della|da|di|du|van|von|der|den|ten|ter|la|le)$/i;
   function formatPaxName(raw) {
-    let s = String(raw || "").trim().replace(/\s+/g, " ");
-    const booked = /^([^\/\d]+?) ?\/ ?([^\/\d]+)$/.exec(s);
+    let s = String(raw || "").trim().replace(/\s+/g, " ").replace(/ ?,$/, "");
+    const title = (w) => w === "p." || PAX_TITLE.test(w);
+    const suffix = /^(?:jr|sr|jnr|snr|ii|iii|iv|md|phd)\.?$/i;
+    const booked = /^([^\/\d]+?) ?\/ ?([^\/\d]+)$/.exec(s), listed = /^([^,\/\d]+?) ?, ?([^,\/\d]+)$/.exec(s);
     if (booked) {
       const given = booked[2].split(" ");
-      const titled = given.length > 1 && /^(mr|mrs|ms|miss|mstr|mx|dr)\.?$/i.test(given[given.length - 1]);
+      const titled = given.length > 1 && title(given[given.length - 1]);
       if (titled) given.pop();
       if (titled || s === s.toUpperCase()) s = given.join(" ") + " " + booked[1];
+    } else if (listed && (/^\S+$|^(?:van|von|de|del|da|di) /i.test(listed[1]) || !listed[2].includes(" "))) {
+      const given = listed[2].split(" ");
+      if (given.length > 1 && title(given[given.length - 1])) given.pop();
+      s = suffix.test(listed[2]) ? listed[1] + " " + listed[2] : given.join(" ") + " " + listed[1];
     }
-    if (s !== s.toUpperCase() && s !== s.toLowerCase()) return s;
-    return s.split(" ").filter(Boolean).map(
-      (w) => /^(ii|iii|iv)$/i.test(w) ? w.toUpperCase() : w.split("-").map(
-        (p) => (p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).replace(/^(\p{L}['’])(\p{L})/u, (_, lead, c) => lead + c.toUpperCase())
-      ).join("-")
-    ).join(" ");
+    const words = s.split(" ").filter(Boolean);
+    while (words.length > 2 && title(words[0])) words.shift();
+    const oneCase = (w) => w === w.toUpperCase() || w === w.toLowerCase();
+    const whole = oneCase(words.join(" "));
+    return words.map((w) => {
+      if (/^(ii|iii|iv)$/i.test(w)) return w.toUpperCase();
+      if (!whole && (!oneCase(w) || w === w.toLowerCase() && (PAX_PARTICLE.test(w) || w === "y"))) return w;
+      return w.split("-").map(
+        (p) => (p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).replace(/(^\p{L}['’]|\.)(\p{L})/gu, (_, lead, c) => lead + c.toUpperCase())
+      ).join("-");
+    }).join(" ");
   }
   var SECOND_GIVEN = new Set("maria marie mary anna ann anne jane elizabeth louise rose grace ewa zofia john paul peter james michael lee jan piotr paweł andrzej józef jose josé juan luis jean pierre".split(" "));
   function paxSurname(full) {
+    const first = paxFirstName(full);
+    if (first.includes(" ") && PAX_PARTICLE.test(first.split(" ")[0])) return first;
     const words = String(full || "").split(" ").slice(1).map((w) => w.replace(/,+$/, "")).filter(Boolean);
     while (words.length && /^(jr|sr|jnr|snr|ii|iii|iv)\.?$/i.test(words[words.length - 1])) words.pop();
     while (words.length > 1 && (/^\p{L}\.?$/u.test(words[0]) || SECOND_GIVEN.has(words[0].toLowerCase()))) words.shift();
     return words.join(" ");
   }
   function paxFirstName(raw) {
-    return formatPaxName(raw).split(" ")[0] || "";
+    const words = formatPaxName(raw).split(" ");
+    const surnameAlone = words.length > 1 && PAX_PARTICLE.test(words[0]) && (words[0] === words[0].toLowerCase() || PAX_PARTICLE.test(words[1]));
+    const titled = words.length === 2 && (words[0] === "p." || PAX_TITLE.test(words[0]));
+    return surnameAlone || titled ? words.join(" ") : (words[0] || "").replace(/[,;]+$/, "");
   }
 
   // src/modules/card-intent.js
@@ -17305,7 +17325,7 @@ What is typed here stays in this browser.`;
     return prep[0] + form.slice(1);
   }
   function paxNameFacts(full, L, gender) {
-    const typed2 = full ? full.split(" ")[0] : "", surname = paxSurname(full);
+    const typed2 = paxFirstName(full), surname = paxSurname(full);
     const first = L === "pl" && typed2 ? plFirstName(typed2, gender) : typed2;
     const firstVoc = L === "pl" && first ? plVocative(first, gender) : first;
     const firstGen = L === "pl" && first ? plGenitive(first, gender) : first;
@@ -17535,7 +17555,7 @@ What is typed here stays in this browser.`;
       if (!n || !m || !s.includes("{" + primaryVar + "}")) return n;
       const def = catalogVariable(primaryVar, X.vars || null) || catalogVariable(fallbackVar, X.vars || null);
       if (def) return varWritten(def, m, L, facts(), X);
-      const first = n.split(" ")[0];
+      const first = paxFirstName(n);
       return L === "pl" ? plVocative(first, X.gender) : first;
     };
     const nPax = address("PAX", "NAME_VOCATIVE");

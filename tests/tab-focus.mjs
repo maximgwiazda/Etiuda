@@ -132,7 +132,7 @@ const eq = (got, want) => got === want ? true : "got " + JSON.stringify(got) + "
    through tabCustomerName (was: tabLabel alone, when it read the raw name). */
 function paxDecls() {
   const pax = readFileSync(join(ROOT, "src", "modules", "pax-name.js"), "utf8");
-  return extractDecl(pax, "function formatPaxName(") + "\n" + extractDecl(pax, "function paxFirstName(") + "\n";
+  return pax.match(/^const PAX_.*$/gm).join("\n") + "\n" + extractDecl(pax, "function formatPaxName(") + "\n" + extractDecl(pax, "function paxFirstName(") + "\n";
 }
 function extractDecl(src, marker) {
   /* In the shell's code (tests/shell-code.cjs) a declaration is cut from the one file holding it. */
