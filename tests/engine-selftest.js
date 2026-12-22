@@ -871,12 +871,12 @@ try {
     const planted = path.join(ud, "desk.json");
     const PLANTED = JSON.stringify({ kind: "etiuda-desk", schema: 1, app: "planted",
       saved: "2026-09-24T10:00:00.000Z", desk: "d-lab", answered: [],
-      keys: { eCatalog: "SECRET-CARD-TEXT", eGlassOff: "1" } });
+      keys: { eCatalog: "SECRET-CARD-TEXT", eMotionOff: "1" } });
     fs.writeFileSync(planted, PLANTED);
     const env = E.deskEnvelope(planted);
     const line = E.envelopeLine(env);
     ok(env.app === "planted" && env.saved === "2026-09-24T10:00:00.000Z" && env.desk === "d-lab"
-       && env.bytes === PLANTED.length && JSON.stringify(env.keys) === '["eCatalog","eGlassOff"]'
+       && env.bytes === PLANTED.length && JSON.stringify(env.keys) === '["eCatalog","eMotionOff"]'
        && /app "planted"/.test(line) && line.indexOf("SECRET") < 0,
        "24f the envelope of a planted desk names its writer and its keys and never a value: "
        + line.replace(tmp, "<lab>"));

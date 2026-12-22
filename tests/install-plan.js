@@ -213,15 +213,15 @@ function judgeUpdatedRun(f) {
   row("U10", f.booted && f.cards === f.wantCards && f.wantCards > 0,
     "the updated app shows the catalog the person had: " + f.cards + " cards against " + f.wantCards
     + " (booted " + f.booted + ")");
-  row("U10b", f.glassOff === true && f.keyGlass === "1",
-    "and the setting they made is in effect: body.glass-off " + f.glassOff + ", eGlassOff " + JSON.stringify(f.keyGlass));
+  row("U10b", f.still === true && f.keyStill === "1",
+    "and the setting they made is in effect: html.e-still " + f.still + ", eMotionOff " + JSON.stringify(f.keyStill));
   const changed = Object.keys(f.keysBefore || {}).filter(k => (f.keysAfter || {})[k] !== f.keysBefore[k]);
   row("U10c", Object.keys(f.keysBefore || {}).length > 0 && changed.length === 0,
     "every key the older copy left is still there and equal: " + Object.keys(f.keysBefore || {}).length
     + " compared, " + changed.length + " changed" + (changed.length ? ": " + changed.join(", ") : ""));
-  row("U11", f.controlBooted && f.controlCards === 0 && f.controlGlassOff === false,
-    "control: the same updated app with the desk moved away shows " + f.controlCards + " cards and glass-off "
-    + f.controlGlassOff + ", so U10 read the desk and not an app that looks like that whatever it is given");
+  row("U11", f.controlBooted && f.controlCards === 0 && f.controlStill === false,
+    "control: the same updated app with the desk moved away shows " + f.controlCards + " cards and e-still "
+    + f.controlStill + ", so U10 read the desk and not an app that looks like that whatever it is given");
   return rows;
 }
 

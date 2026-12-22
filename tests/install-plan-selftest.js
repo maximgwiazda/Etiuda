@@ -260,19 +260,19 @@ holdJudge("judgeUpdate", P.judgeUpdate, updateFacts, [
 ]);
 
 const runFacts = {
-  booted: true, cards: 12, wantCards: 12, glassOff: true, keyGlass: "1",
-  keysBefore: { eGlassOff: "1", eCatalog: "{}" }, keysAfter: { eGlassOff: "1", eCatalog: "{}", eNew: "x" },
-  controlBooted: true, controlCards: 0, controlGlassOff: false,
+  booted: true, cards: 12, wantCards: 12, still: true, keyStill: "1",
+  keysBefore: { eMotionOff: "1", eCatalog: "{}" }, keysAfter: { eMotionOff: "1", eCatalog: "{}", eNew: "x" },
+  controlBooted: true, controlCards: 0, controlStill: false,
 };
 holdJudge("judgeUpdatedRun", P.judgeUpdatedRun, runFacts, [
   ["no cards", f => { f.cards = 0; }, "U10"],
   ["the app did not boot", f => { f.booted = false; }, "U10"],
-  ["the setting not in effect", f => { f.glassOff = false; }, "U10b"],
-  ["the setting gone from the desk", f => { f.keyGlass = undefined; }, "U10b"],
+  ["the setting not in effect", f => { f.still = false; }, "U10b"],
+  ["the setting gone from the desk", f => { f.keyStill = undefined; }, "U10b"],
   ["a key the older copy left changed", f => { f.keysAfter.eCatalog = "{\"x\":1}"; }, "U10c"],
   ["a key the older copy left dropped", f => { delete f.keysAfter.eCatalog; }, "U10c"],
   ["the control shows cards", f => { f.controlCards = 12; }, "U11"],
-  ["the control keeps the setting", f => { f.controlGlassOff = true; }, "U11"],
+  ["the control keeps the setting", f => { f.controlStill = true; }, "U11"],
 ]);
 
 const PM = "C:\\lab\\pm";

@@ -461,7 +461,7 @@ try {
      person presses it, and the Undo gives both back, on screen as well as in storage. */
   try {
     const q = await page();
-    await q.evaluate(() => { lsSet("eTheme", "light"); lsSet("eNoteHover", "0"); applyPrefs(); });
+    await q.evaluate(() => { lsSet("eTheme", "light"); lsSet("eMotionOff", "1"); applyPrefs(); });
     await sleep(400);
     const had = await q.evaluate(() => document.documentElement.dataset.theme || "");
     await q.evaluate(() => openSettings("data")); await sleep(600);
@@ -474,14 +474,14 @@ try {
       return { tab, over };
     });
     await q.evaluate(() => document.getElementById("setReset").click()); await sleep(600);
-    const reset = await q.evaluate(() => ({ theme: lsGet("eTheme"), hover: document.body.classList.contains("note-hover"),
+    const reset = await q.evaluate(() => ({ theme: lsGet("eTheme"), still: document.documentElement.classList.contains("e-still"),
       undo: !!document.getElementById("eUndoBtn") }));
     const settingsAfter = await q.evaluate(STANDING);
     reset.asked = !settingsUp.tab || settingsAfter !== settingsUp.over;
     await q.evaluate(() => { const b = document.getElementById("eUndoBtn"); if (b) b.click(); }); await sleep(600);
-    const back = await q.evaluate(() => ({ theme: lsGet("eTheme"), hover: document.body.classList.contains("note-hover"),
+    const back = await q.evaluate(() => ({ theme: lsGet("eTheme"), still: document.documentElement.classList.contains("e-still"),
       shown: document.documentElement.dataset.theme || "" }));
-    check(reset.theme === null && reset.hover && reset.undo && !reset.asked && back.theme === "light" && !back.hover && back.shown === had,
+    check(reset.theme === null && !reset.still && reset.undo && !reset.asked && back.theme === "light" && back.still && back.shown === had,
       "5 resetting the settings happens at once with no window and offers Undo, which gives both preferences back on screen ("
       + JSON.stringify({ had, reset, back, settingsUp }) + ")");
     await q.close();

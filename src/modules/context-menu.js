@@ -188,7 +188,7 @@ function replyRows(id, target, o){
   rows.push({ label:label(edit, t("Edit this reply")), act:pressOr(edit, null, ()=>hooks.openCardEditor(id)), key:"F2" });
   if(shareOfferedNow() && cardIsShareable(m)) rows.push({ label:t("Share with…"), act:()=>sharePressed(id, o.anchor || anchor) });
   rows.push({ label:label(fav, t(isFavourite(id) ? "Remove from Favourites" : "Add to Favourites")), act:pressOr(fav, null, ()=>toggleFavourite(id)) });
-  /* While notes show on hover the pointer already shows this one, so the row is offered only with that turned off. */
+  /* Where there is a hover the pointer already shows the note, so the row is offered only where there is none. */
   if(note && o.note!==false && !noteHoverOn()) rows.push({ label:t("Show the note"), act:()=>press(note) });
   if(fold) rows.push({ label:t(fold.getAttribute("aria-expanded")==="false" ? "Unfold this reply" : "Fold this reply"), act:()=>press(fold) });
   if(m._hidden) rows.push({ label:t("Show this reply again"), act:()=>hooks.hideCard(id) });

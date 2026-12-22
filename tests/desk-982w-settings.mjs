@@ -12,7 +12,7 @@
  *   s3 on the one page every row is as wide as its column, within 2 px
  *   s4 Appearance opened alone keeps its rows on the left, between 440 px and half the page,
  *      with As the desk will look on the right; Notifications' rows sit side by side at 2000
- *   s5 the picture's ground follows Dark, its blur follows Blur effects, its cards follow
+ *   s5 the picture's ground follows Dark, its blur follows the system's transparency setting, its cards follow
  *      Columns, and it takes no click and no Tab stop
  *   s6 a section heading opens that section, its title the page's first line with no crumb above it (none on the one page
  *      either); All settings and Escape return
@@ -106,7 +106,7 @@ async function readPage(page) {
       bottom: h.parentElement.getBoundingClientRect().bottom,
       width: h.parentElement.getBoundingClientRect().width,
     })).filter(h => h.name && h.name === h.name.replace(/\s+/g, " ")) : [];
-    const sectionNames = ["Account", "General", "Appearance", "Layout", "Keyboard shortcuts", "Notifications",
+    const sectionNames = ["Account", "General", "Appearance", "Keyboard shortcuts", "Notifications",
       "Teams" /* was "Teams and keys" */, "Reset defaults" /* was "Data and defaults", before AI and Reset defaults became sections of their own */, "About", "AI"];
     const blocks = heads.filter(h => sectionNames.indexOf(h.name) >= 0);
     const h2 = box && box.querySelector("h2");
@@ -170,7 +170,7 @@ try {
         const box = document.getElementById("setBody");
         if (!box) return { ok: false, why: "no page" };
         const pageScroll = box.scrollWidth <= box.clientWidth + 1 && document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1;
-        const names = ["General", "Appearance", "Layout", "Keyboard shortcuts", "Notifications", "Teams" /* was "Teams and keys" */, "Reset defaults", "About", "AI"];
+        const names = ["General", "Appearance", "Keyboard shortcuts", "Notifications", "Teams" /* was "Teams and keys" */, "Reset defaults", "About", "AI"];
         const blocks = [...box.querySelectorAll("h3")].filter(h => names.indexOf(h.textContent.trim()) >= 0);
         const h2 = box.querySelector("h2");
         const onePage = blocks.length >= 3 && !!h2 && h2.textContent.trim() === "Settings";
@@ -219,7 +219,7 @@ try {
   await page.evaluate(() => openSettings("all"));
   const s3res = await page.evaluate(() => {
     const box = document.getElementById("setBody");
-    const names = ["General", "Appearance", "Layout", "Keyboard shortcuts", "Notifications", "Reset defaults", "About"];
+    const names = ["General", "Appearance", "Keyboard shortcuts", "Notifications", "Reset defaults", "About"];
     const blocks = [...box.querySelectorAll("h3")].filter(h => names.indexOf(h.textContent.trim()) >= 0);
     if (blocks.length < 3) return { ok: false, why: "not the one page", n: blocks.length };
     const bad = [];
@@ -294,10 +294,9 @@ try {
     const host = getComputedStyle(document.getElementById("screenHost")).backgroundColor;
     return { ground, host, same: ground === host };
   });
-  await page.evaluate(() => {
-    const b = [...document.querySelectorAll('#setBody [data-seg="glass"] button')].find(x => x.textContent.trim() === "Off");
-    if (b) b.click();
-  });
+  const cdp = await page.createCDPSession();
+  const transparency = v => cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: v }] });
+  await transparency("reduce");
   await sleep(80);
   const s5blur = await page.evaluate(() => {
     const box = document.getElementById("setBody");
@@ -309,8 +308,6 @@ try {
     }).length : -1;
     return { blurs };
   });
-  await page.evaluate(() => openSettings("layout"));
-  await sleep(80);
   async function cardCols() {
     return page.evaluate(() => {
       const box = document.getElementById("setBody");
@@ -363,16 +360,15 @@ try {
     && s5blur && s5blur.blurs === 0 && cols2.n === 2 && cols1.n === 1
     && s5hand && !s5hand.inside && s5hand.stops === 0 && !tabHit
     && s5hand.note === "A drawing that follows these settings as they change." /* was "... It is only for looking at." */;
-  check(s5ok, "s5 the picture follows Dark, Blur effects and Columns, and it takes no click and no Tab stop",
+  check(s5ok, "s5 the picture follows Dark, the system's transparency setting and Columns, and it takes no click and no Tab stop",
     { before: s5before, dark: s5dark, blur: s5blur, cols2, cols1, hand: s5hand, tabHit });
   await page.evaluate(() => {
     const light = [...document.querySelectorAll('#setBody [data-seg="theme"] button')].find(x => x.textContent.trim() === "Light");
     if (light) light.click();
-    const on = [...document.querySelectorAll('#setBody [data-seg="glass"] button')].find(x => x.textContent.trim() === "On");
-    if (on) on.click();
     const auto = [...document.querySelectorAll('#setBody [data-seg="cols"] button')].find(x => x.getAttribute("data-val") === "auto");
     if (auto) auto.click();
   });
+  await transparency("no-preference");
 
   /* s6. Heading, no crumb, All settings, Escape. */
   await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
@@ -424,10 +420,10 @@ try {
     { open: s6open, crumb: s6crumb, all: s6all, esc: { h2: s6esc.h2, chosen: s6esc.chosen } });
   /* s9: "A row's words wrap before its control, never under it, at every column
      width." Every line of a row's words ends left of its control wherever the two share a band, on the one page and
-     on Appearance, Layout and General opened alone. s10: categories flow row by row, left to right, across however
-     many columns the width allows (3 columns: Account, General, Appearance on row 1, Layout under Account). */
+     on Appearance and General opened alone. s10: categories flow row by row, left to right, across however
+     many columns the width allows (3 columns: Account, General, Appearance on row 1). */
   const s9bad = [];
-  for (const sec of ["", "appearance", "layout", "general"]) {
+  for (const sec of ["", "appearance", "general"]) {
     for (const w of [1100, 1280, 1440, 1700, 2000, 2560]) {
       await page.setViewport({ width: w, height: 1000, deviceScaleFactor: 1 });
       await page.evaluate(x => (x ? openSettings(x) : openSettings("all")), sec);
@@ -445,7 +441,7 @@ try {
       if (bad.length) s9bad.push({ sec: sec || "all", w, rows: bad });
     }
   }
-  check(!s9bad.length, "s9 on the one page and on Appearance, Layout and General opened alone, from 1100 to 2560 px, no row's words run under its control", s9bad.slice(0, 4));
+  check(!s9bad.length, "s9 on the one page and on Appearance and General opened alone, from 1100 to 2560 px, no row's words run under its control", s9bad.slice(0, 4));
   const s10 = [];
   for (const w of [900, 1280, 2000, 2560]) {
     await page.setViewport({ width: w, height: 900, deviceScaleFactor: 1 });
@@ -477,23 +473,23 @@ try {
   await sleep(40);
   const s7before = await readPage(page);
   await page.click("#intent");
-  await page.keyboard.type("blur");
+  await page.keyboard.type("animations");
   await sleep(80);
   const s7res = await page.evaluate(() => {
     const box = document.getElementById("setBody");
     const heads = [...box.querySelectorAll("h3")].map(h => h.textContent.trim());
     const rows = [...box.querySelectorAll(".set-row")].map(r => (r.innerText || "").split("\n")[0].trim());
-    const blur = rows.filter(t => t.indexOf("Blur effects") >= 0);
+    const hit = rows.filter(t => t.indexOf("Animations") >= 0);
     const theme = rows.filter(t => t === "Theme" || t.indexOf("Theme") === 0);
     const under = (() => {
       const h = [...box.querySelectorAll("h3")].find(x => x.textContent.trim() === "Appearance");
       if (!h) return false;
-      return [...h.parentElement.querySelectorAll(".set-row")].some(r => (r.innerText || "").indexOf("Blur effects") >= 0);
+      return [...h.parentElement.querySelectorAll(".set-row")].some(r => (r.innerText || "").indexOf("Animations") >= 0);
     })();
-    return { heads, rows, blur: blur.length, theme: theme.length, under };
+    return { heads, rows, hit: hit.length, theme: theme.length, under };
   });
   const s7ok = s7before.h2 === "Settings" && s7before.chosen[0] === "All settings" && s7before.blocks.length >= 3
-    && s7res.blur >= 1 && s7res.theme === 0 && s7res.under && s7res.heads.indexOf("Appearance") >= 0
+    && s7res.hit >= 1 && s7res.theme === 0 && s7res.under && s7res.heads.indexOf("Appearance") >= 0
     && s7res.heads.indexOf("General") < 0;
   check(s7ok, "s7 typing in the header's bar on the one page leaves only the matching rows, each under its section heading",
     { before: { h2: s7before.h2, chosen: s7before.chosen, n: s7before.blocks.length }, after: s7res });
@@ -533,7 +529,7 @@ try {
   const s11bad = [];
   for (const w of [546, 900, 1100, 1280, 1440, 2000, 2560]) {
     await pl.setViewport({ width: w, height: 1000, deviceScaleFactor: 1 });
-    for (const sec of ["", "general", "appearance", "layout", "notifications", "teams", "reset", "about", "ai"]) {
+    for (const sec of ["", "general", "appearance", "notifications", "teams", "reset", "about", "ai"]) {
       await pl.evaluate(x => (x ? openSettings(x) : openSettings("all")), sec);
       await sleep(60);
       const bad = await pl.evaluate(() => {
@@ -570,18 +566,18 @@ try {
       if (bad.length) s11bad.push({ w, sec: sec || "all", bad: bad.slice(0, 3) });
     }
   }
-  /* her instance of it: on the one page at 1280 Theme, Blur effects and Animations stand under their words, and the
+  /* her instance of it: on the one page at 1280 Theme and Animations stand under their words, and the
      interface language, short words beside a short list, stays beside them */
   await pl.setViewport({ width: 1280, height: 1000, deviceScaleFactor: 1 });
   await pl.evaluate(() => openSettings("all"));
   await sleep(60);
-  const at1280 = await pl.evaluate(() => Object.fromEntries(["theme", "glass", "motion", "uilang"].map(k => {
+  const at1280 = await pl.evaluate(() => Object.fromEntries(["theme", "motion", "uilang"].map(k => {
     const row = document.querySelector('#setBody .set-row[data-row="' + k + '"]');
     if (!row) return [k, "missing"];
     const l = row.querySelector(".set-label").getBoundingClientRect(), c = row.querySelector(".set-ctl").getBoundingClientRect();
     return [k, c.top >= l.bottom - 1 ? "under" : "beside"];
   })));
-  if (!(at1280.theme === "under" && at1280.glass === "under" && at1280.motion === "under" && at1280.uilang === "beside")) s11bad.push({ w: 1280, sec: "all", rows: at1280 });
+  if (!(at1280.theme === "under" && at1280.motion === "under" && at1280.uilang === "beside")) s11bad.push({ w: 1280, sec: "all", rows: at1280 });
   await pl.close();
   check(!s11bad.length, "s11 in Polish, 546 to 2560 px, every row's words keep 260 px beside their control or stand over it at the row's width, options one line in equal shares, no sideways scroll", s11bad.slice(0, 5));
 
@@ -703,8 +699,8 @@ try {
     s13narrow.push(...res.out);
   }
   await s13pl.close();
-  /* MOVED: at least five wide choices, which counted the edition's switch; the four that remain are the glass and motion choices and the two notification switches. */
-  check(s13wide.wide.length >= 4 && !s13wide.bad.length && !s13narrow.length,
+  /* MOVED: at least five wide choices, which counted the edition's switch; the three that remain are the motion choice and the two notification switches. */
+  check(s13wide.wide.length >= 3 && !s13wide.bad.length && !s13narrow.length,
     "s13 at 1440 px in English each wide-enough choice in Appearance and Notifications stands at the row's right aligned with the words' first line, and at 546 px in Polish stands under them",
     { wide: s13wide.wide, wideBad: s13wide.bad, narrowBad: s13narrow });
 

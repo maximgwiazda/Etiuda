@@ -5990,17 +5990,17 @@ function pillsWidthWatchTests() {
   const build = () => {
     const decls = ["let pillsWidthSeen=", "function pillsTwoLines(", "function pillsWrapHeight(", "function syncPillsCollapse(",
       "function pillsClipDue(", "function wirePillsWidthWatch("].map(m => extractDecl(src, m)).join("\n");
-    return new Function("pills", "ResizeObserver", "$", "pillsSlot", "pillsWanted", "pillsLocked", "document",
+    return new Function("pills", "ResizeObserver", "$", "pillsSlot", "pillsWanted", "document",
       "getComputedStyle", "ePillsSettled", "counted",
       decls + "\nconst sync=syncPillsCollapse;\nsyncPillsCollapse=function(){ counted(); sync(); };" +
-      "\nreturn { wire: wirePillsWidthWatch, sync };")(bar, RO, () => probe, () => slot, () => true, () => st.locked, doc,
+      "\nreturn { wire: wirePillsWidthWatch, sync };")(bar, RO, () => probe, () => slot, () => true, doc,
       x => x === slot ? { getPropertyValue: k => pillsSlotComputed(tpl, k, st.vw) } : { rowGap: GAP + "px" }, true, () => { calls++; });
   };
   /* Boot at `from` with its clip decided, the observer's first delivery, then one frame at `to`:
      [clips in the observer, loop errors, the slot's height as painted]. */
   const frame = (from, to) => {
     cls.clear(); for (const k in vars) delete vars[k];
-    Object.assign(st, { locked: false }, from);
+    Object.assign(st, from);
     const m = build();
     m.wire(); m.sync();
     heard([{ contentRect: { width: st.probe, height: 0 } }]);
@@ -6015,7 +6015,6 @@ function pillsWidthWatchTests() {
     ["a narrower window keeps two lines", rest, { vw: 1190, probe: 1162, lines: 2 }, [0, 0, 69]],
     ["one device pixel narrower at 125 per cent wraps a third line", rest, { vw: 1199.2, probe: 1171.2, lines: 3 }, [1, 0, 69]],
     ["a clipped bar widens to fit in two", { vw: 1180, probe: 1152, lines: 3 }, { vw: 1300, probe: 1272, lines: 2 }, [0, 0, 69]],
-    ["a locked bar wraps a third line and grows", Object.assign({ locked: true }, rest), { vw: 1180, probe: 1152, lines: 3 }, [0, 0, 106.5]],
     ["at rest, the window a sixty-fourth under its measure, the cap is off", rest, { vw: 1200 - 1 / 64, probe: 1172, lines: 3 }, [0, 0, 106.5]],
   ];
   for (const [what, from, to, want] of cases) {
@@ -6086,9 +6085,9 @@ function pillsResizeCostTests() {
   try {
     const decls = ["let ePillsSettled=", "function pillsTwoLines(", "function pillsWrapHeight(", "function syncPillsCollapse(",
       "function schedulePillsCollapse(", "let pillsShapeT=", "function rememberPillsShape("].map(m => extractDecl(src, m)).join("\n");
-    const pass = new Function("pills", "pillsSlot", "pillsWanted", "pillsLocked", "document", "getComputedStyle",
+    const pass = new Function("pills", "pillsSlot", "pillsWanted", "document", "getComputedStyle",
       "requestAnimationFrame", "hooks", "lsSet", "lsDel", "window", decls + "\nreturn schedulePillsCollapse;")(
-      bar, () => slot, () => true, () => false, doc, computed, fn => fn(), { scheduleRailGeometry() {} }, () => {}, () => {},
+      bar, () => slot, () => true, doc, computed, fn => fn(), { scheduleRailGeometry() {} }, () => {}, () => {},
       { innerWidth: 1200 });
     const step = lines => {
       cls.clear(); for (const k in vars) delete vars[k];

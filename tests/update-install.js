@@ -242,7 +242,7 @@ async function launch(exeDir) {
 const SEEN = () => ({
   booted: typeof window.E_VERSION === "string",
   eHost: document.body.classList.contains("e-host"),
-  glassOff: document.body.classList.contains("glass-off"),
+  still: document.documentElement.classList.contains("e-still"),
   cards: document.querySelectorAll("#list .card").length,
   catalogThere: typeof window.E_CATALOG !== "undefined",
   offer: !!document.querySelector("#ecYes"),
@@ -270,10 +270,10 @@ const DRIVE_BLUR_OFF = async () => {
   if (!sec && !fold) return { step: "no appearance section or fold" };
   if (sec) sec.click(); else if (!fold.open) fold.querySelector("summary").click();
   await wait(500);
-  const off = document.querySelector((sec ? "#screenHost" : "#modalCard") + ' [data-seg="glass"] button[data-val="off"]');
-  if (!off) return { step: "no Off in the blur segment" };
+  const off = document.querySelector((sec ? "#screenHost" : "#modalCard") + ' [data-seg="motion"] button[data-val="off"]');
+  if (!off) return { step: "no Off in the animations segment" };
   off.click(); await wait(700);
-  return { step: "clicked", glass: document.body.classList.contains("glass-off") };
+  return { step: "clicked", still: document.documentElement.classList.contains("e-still") };
 };
 
 const deskFile = () => path.join(UD, "desk.json");
@@ -399,9 +399,9 @@ async function updateLeg(newer) {
   await sleep(900);
   await s.stop();
   const keysBefore = deskKeys();
-  check(land.cards === 12 && drove.glass === true && cardsInDesk() === 12 && keysBefore.eGlassOff === "1",
+  check(land.cards === 12 && drove.still === true && cardsInDesk() === 12 && keysBefore.eMotionOff === "1",
     "U0e the older copy shows the catalog its desk holds and took a setting through its menu: " + land.cards
-    + " cards on screen, " + cardsInDesk() + " in the desk, eGlassOff " + JSON.stringify(keysBefore.eGlassOff) + " (" + JSON.stringify(drove)
+    + " cards on screen, " + cardsInDesk() + " in the desk, eMotionOff " + JSON.stringify(keysBefore.eMotionOff) + " (" + JSON.stringify(drove)
     + "; sign-in door " + (door ? "standing" : "down") + ")");
   /* A red U0e leaves the desk without the catalog, so U10's 12 is a count the person never had: say so. */
   if (!(land.cards === 12 && cardsInDesk() === 12)) note("U10 below follows from U0e: the desk the update keeps holds no catalog of 12 cards");
@@ -446,9 +446,9 @@ async function updateLeg(newer) {
   s = await launch(PROG);
   const bare = await s.p.evaluate(SEEN);
   await s.stop();
-  rows(P.judgeUpdatedRun({ booted: back.booted, cards: back.cards, wantCards: 12, glassOff: back.glassOff,
-    keyGlass: keysAfter.eGlassOff, keysBefore, keysAfter,
-    controlBooted: bare.booted, controlCards: bare.cards, controlGlassOff: bare.glassOff }));
+  rows(P.judgeUpdatedRun({ booted: back.booted, cards: back.cards, wantCards: 12, still: back.still,
+    keyStill: keysAfter.eMotionOff, keysBefore, keysAfter,
+    controlBooted: bare.booted, controlCards: bare.cards, controlStill: bare.still }));
   const gone = await uninstall(PROG, "user");
   /* The extension's own key goes too where nothing else claimed it, which on this lab account nothing did:
      the uninstaller deletes .<ext> while its default still names our class. */
@@ -489,7 +489,7 @@ async function allUsersLeg(newer) {
   const drove = await (await s.page()).evaluate(DRIVE_BLUR_OFF);
   await sleep(900);
   await s.stop();
-  af.booted = seen.booted && drove.glass === true;
+  af.booted = seen.booted && drove.still === true;
   af.userDataInHome = fs.existsSync(deskFile()) && !fs.existsSync(path.join(PM, "desk.json"))
     && !fs.existsSync(path.join(COMMON.CommonApplicationData || "C:\\ProgramData", T.packageName));
   const deskSha = shaFile(deskFile());

@@ -1591,16 +1591,16 @@ const t0 = Date.now();
     await __smokeSettle(10000, "i30 document.querySelector('#screenHost [data-sx='appearance'...");
     const appOn = !!document.querySelector('#screenHost [data-sx="appearance"].on');
     const nameGone = !document.getElementById("setAgentName");
-    const glass = !!document.querySelector('#setBody [data-seg="glass"]');
+    const motion = !!document.querySelector('#setBody [data-seg="motion"]');
     const back = document.querySelector('#screenHost [data-sx="general"]');
     if (back) back.click();
     await __smokeSettle(10000, "i31 if (back) back.click()");
-    return { n: nav.length, hadName, appOn, nameGone, glass,
+    return { n: nav.length, hadName, appOn, nameGone, motion,
       genOn: !!document.querySelector('#screenHost [data-sx="general"].on'),
       nameOnlyInAccount: !document.getElementById("setAgentName") };
   });
-  check(acc.n >= 2 && acc.hadName && acc.appOn && acc.nameGone && acc.glass && acc.genOn && acc.nameOnlyInAccount,
-    "Settings shows one section at a time: the name in Account and not in General, and Appearance is the one that holds Blur ("
+  check(acc.n >= 2 && acc.hadName && acc.appOn && acc.nameGone && acc.motion && acc.genOn && acc.nameOnlyInAccount,
+    "Settings shows one section at a time: the name in Account and not in General, and Appearance is the one that holds Animations ("
     + acc.n + " sections)");
   /* WHAT THE SCREEN IS MADE OF, board 452: the sections it holds, in order, and the two rows the
      first of them holds. Read as a list rather than asserted one at a time, so a section
@@ -1614,9 +1614,9 @@ const t0 = Date.now();
              title: h2 ? h2.textContent : "",
              rows: rows.map(r => (r.querySelector("input,select") || {}).id || "").filter(Boolean) };
   });
-  check(setSecs.ids.join(",") === "all,account,general,appearance,layout,keys,notifications,reset,about" /* was ...,notifications,data,about: Data and defaults became Reset defaults */ && setSecs.title === "General"
+  check(setSecs.ids.join(",") === "all,account,general,appearance,keys,notifications,reset,about" /* was ...,notifications,data,about: Data and defaults became Reset defaults */ && setSecs.title === "General"
         && setSecs.rows.join(",") === "setUiLang" && setSecs.ids.indexOf("catalog") < 0,
-    "Settings holds All settings, then Account, General, Appearance, Layout, Keyboard shortcuts, Notifications, Reset defaults and About (was Data and defaults),"
+    "Settings holds All settings, then Account, General, Appearance, Keyboard shortcuts, Notifications, Reset defaults and About (was Data and defaults),"
     + " General holding the language (the name moved to Account) and nothing about catalogs: " + JSON.stringify(setSecs));
   await p.evaluate(() => closeScreenTab("settings")); await settle(p, "s66 evaluate(() => closeScreenTab('settings'))");
   /* THE LIBRARY'S PAGES. Each section is a page, its fold's summary hidden, so a page whose fold is shut shows its
@@ -2270,10 +2270,10 @@ const t0 = Date.now();
     await settle(p, "s82 if (done) break");
   }
   await settle(p, "s83 the scroll onto the noted card");
-  /* Hover first, the default: the pointer rests on a noted card and the note opens by itself; the
+  /* Where the device has a hover: the pointer rests on a noted card and the note opens by itself; the
      i is not shown; leaving the card closes it. */
-  const hoverOn = await p.evaluate(() => document.body.classList.contains("note-hover") && matchMedia("(hover:hover)").matches);
-  await settle(p, "s84 const hoverOn = evaluate(() => document.body.classList.contains('note...");   // the scroll above is smooth; a rectangle read before it settles points at the wrong card
+  const hoverOn = await p.evaluate(() => matchMedia("(hover:hover)").matches);
+  await settle(p, "s84 const hoverOn = evaluate(() => matchMedia('(hover:hover)')...");   // the scroll above is smooth; a rectangle read before it settles points at the wrong card
   /* LOOK FOR THE CARD, do not assume where it is: the column count follows the window and the
      floor, so a fixed offset from the top can land on the sticky separator above it. */
   const hc = await p.evaluate(() => { const c = document.querySelector('#list .card [data-act="note"]').closest(".card"), r = c.getBoundingClientRect();
@@ -2289,9 +2289,7 @@ const t0 = Date.now();
   await p.mouse.move(5, 5); await settle(p, "s86 mouse.move(5, 5)");
   const left = await p.evaluate(() => !document.getElementById("notePane"));
   check(hoverOn && hc.onCard && !hc.btnShown && hovered && left, "with notes on hover the pointer opens the note, the i is hidden, leaving closes it (" + JSON.stringify({ hoverOn, onCard: hc.onCard, hovered, left }) + ")");
-  /* Then the switch off: the i returns and opens the note on a click. */
-  await p.evaluate(() => { document.body.classList.remove("note-hover"); }); await settle(p, "s87 evaluate(() => { document.body.classList.remove('note-hover'); })");
-  check(await p.evaluate(() => document.querySelector('#list .card [data-act="note"]').offsetWidth > 0), "with the switch off the i is back");
+  /* The click that opens it where there is no hover, run by the button itself. */
   await p.evaluate(() => document.querySelector('#list .card [data-act="note"]').click()); await settle(p, "s88 evaluate(() => document.querySelector('#list .card [data-act='note']'...");
   /* THE POINTER IS THE CLAIM, not the arrow: the bubble names the side it hangs from, and the
      pointer has to sit ON that edge. Measured off the two rects rather than read off the style,
@@ -2389,17 +2387,13 @@ const t0 = Date.now();
   const l2 = await p.evaluate(() => lang);
   check(typed.l === l0 && typed.v === "probe/" && l1.l !== l0 && l2 === l0 && l1.v === "probe",
     "slash types itself inside the box (" + JSON.stringify(typed.v) + ") and toggles the language outside it (" + l0 + " > " + l1.l + " > " + l2 + ")");
-  await p.keyboard.press("Backquote"); await settle(p, "s102 keyboard.press('Backquote')");
-  const l3 = await p.evaluate(() => ({ l: lang, v: document.querySelector("#intent").value }));
-  await p.keyboard.press("Backquote"); await settle(p, "s103 keyboard.press('Backquote')");
-  const l4 = await p.evaluate(() => lang);
-  const keyRows = await p.evaluate(() => { openSettings("keys"); return __smokeSettle(10000, "i97 the shortcuts list opened").then(() => { const altN =document.querySelectorAll("#setBody .sc-row .sc-bind.sc-alt").length, fixedN = document.querySelectorAll("#setBody .sc-row .sc-bind.fixed").length, tilde = [...document.querySelectorAll('#setBody .sc-row[data-sc="langToggle"] .sc-bind')].map(b => b.textContent.trim()); closeScreenTab("settings"); return { alt: altN, fixed: fixedN, tilde }; }); });
-  check(l3.l !== l0 && l4 === l0 && l3.v === "probe" && keyRows.alt > 10 && keyRows.tilde.join(" ") === "/ ~", "the tilde is the language toggle's alternative, every rebindable row has an alternative slot (" + keyRows.alt + "), fixed rows none (" + keyRows.fixed + " fixed, " + JSON.stringify(keyRows.tilde) + ")");
+  const keyRows = await p.evaluate(() => { openSettings("keys"); return __smokeSettle(10000, "i97 the shortcuts list opened").then(() => { const rows = [...document.querySelectorAll("#setBody .sc-row")], lang = [...document.querySelectorAll('#setBody .sc-row[data-sc="langToggle"] .sc-bind')].map(b => b.textContent.trim()); closeScreenTab("settings"); return { rows: rows.length, odd: rows.filter(r => r.querySelectorAll(".sc-bind").length !== 1).length, lang }; }); });
+  check(keyRows.rows > 10 && keyRows.odd === 0 && keyRows.lang.join(" ") === "/", "every shortcut row has one combination (" + keyRows.rows + " rows, " + JSON.stringify(keyRows.lang) + " for the language)");
   await chord("KeyT", "t", false); await settle(p, "s104 chord('KeyT', 't', false)");
   const n2 = await p.evaluate(() => document.querySelectorAll(".tab").length);
   await p.evaluate(() => openSettings("keys")); await settle(p, "s105 evaluate(() => openSettings('keys'))");
   const grab = await p.evaluate(() => {
-    const b = document.querySelector('[data-bind="focusPax"][data-slot="1"]');
+    const b = document.querySelector('[data-bind="focusPax"]');
     if (!b || b.disabled) return null;
     b.click();
     return { armed: !!scCaptureId, before: JSON.stringify(scMap.focusPax) };
@@ -2419,10 +2413,10 @@ const t0 = Date.now();
     /* ArrowUp is fixed. Enter has ended the recording, so the row is armed again. The line
        names the key, the same row stays open, and nothing is rebound or stored. */
     const up = await p.evaluate(() => {
-      const b = document.querySelector('[data-bind="focusPax"][data-slot="1"]');
+      const b = document.querySelector('[data-bind="focusPax"]');
       if (!b || b.disabled) return null;
       b.click();
-      return { armed: scCaptureId === "focusPax" && scCaptureSlot === 1,
+      return { armed: scCaptureId === "focusPax",
         before: JSON.stringify(scMap.focusPax), store: localStorage.getItem("eShortcuts") };
     });
     if (up && up.armed) {
@@ -2431,11 +2425,10 @@ const t0 = Date.now();
         after: JSON.stringify(scMap.focusPax),
         still: !!scCaptureId,
         row: scCaptureId,
-        slot: scCaptureSlot,
         store: localStorage.getItem("eShortcuts"),
         said: (document.getElementById("toast") || {}).textContent || ""
       }));
-      check(up.before === held.after && held.still && held.row === "focusPax" && held.slot === 1
+      check(up.before === held.after && held.still && held.row === "focusPax"
         && held.store === up.store
         && held.said.indexOf("↑ is fixed and keeps its own meaning") === 0,
         "a capture names ArrowUp as fixed, keeps the same row open and stores nothing ("
@@ -2868,19 +2861,19 @@ const t0 = Date.now();
     const again = document.querySelector('#modalCard input[id^="me_t_"]');
     const retyped = !!again && again.value === typed;
     closeModal(); await __smokeSettle(10000, "i70 closeModal()");
-    const hoverWas = lsGet("eNoteHover");
-    lsSet("eNoteHover", "0");
-    const had = { hover: lsGet("eNoteHover"), cards: list().length };
+    const hoverWas = lsGet("eMotionOff");
+    lsSet("eMotionOff", "1");
+    const had = { hover: lsGet("eMotionOff"), cards: list().length };
     /* A window or question standing, by what can put one up: a window not hidden, a bubble that
        asks, an alert; the Undo bubble is the act's receipt and a leaving copy is on its way out. */
     const standing = () => [...document.querySelectorAll(".modal:not([hidden]), .bub-ask, [role=alertdialog]")].filter(n => n.id !== "eUndo" && !n.closest(".e-gone")).map(n => n.id || n.className).sort().join("|");
     const was = standing();
     clearLocalMemory(); await __smokeSettle(10000, "i71 clearLocalMemory()");
     const cleared = { window: standing() !== was, standing: standing(),
-      undo: !!document.getElementById("eUndoBtn"), hover: lsGet("eNoteHover"), cards: list().length };
+      undo: !!document.getElementById("eUndoBtn"), hover: lsGet("eMotionOff"), cards: list().length };
     const u3 = document.getElementById("eUndoBtn"); if (u3) u3.click(); await __smokeSettle(10000, "i72 const u3 = document.getElementById('eUndoBtn'); if (u3) u...");
-    const after = { hover: lsGet("eNoteHover") === had.hover, cards: list().length === had.cards };
-    if (hoverWas === null) lsDel("eNoteHover"); else lsSet("eNoteHover", hoverWas);
+    const after = { hover: lsGet("eMotionOff") === had.hover, cards: list().length === had.cards };
+    if (hoverWas === null) lsDel("eMotionOff"); else lsSet("eMotionOff", hoverWas);
     window.confirm = real;
     return { asked, n0, n1, n2, bubble, back, moved, retyped, cleared, after };
   });
@@ -2888,7 +2881,7 @@ const t0 = Date.now();
         && undoLeg.moved && undoLeg.retyped,
     "a card deleted from its editor goes at once with no box and Undo brings the same one back, and an entry left"
     + " unsaved is left at once and Undo returns to it with the typing in place: " + JSON.stringify(undoLeg));
-  check(undoLeg.asked === 0 && !undoLeg.cleared.window && undoLeg.cleared.undo && undoLeg.cleared.hover === "0"
+  check(undoLeg.asked === 0 && !undoLeg.cleared.window && undoLeg.cleared.undo && undoLeg.cleared.hover === "1"
         && undoLeg.cleared.cards > 0 && undoLeg.after.hover && undoLeg.after.cards,
     "and the clear itself, once asked, happens at once with no window, keeps the catalog and the settings, and its Undo gives back what it cleared: "
     + JSON.stringify({ asked: undoLeg.asked, cleared: undoLeg.cleared, after: undoLeg.after }));

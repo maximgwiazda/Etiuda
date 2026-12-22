@@ -592,7 +592,7 @@ const SEEN = () => ({
   booted: typeof window.E_VERSION === "string",
   eHost: document.body.classList.contains("e-host"),
   eBackdrop: document.body.classList.contains("e-backdrop"),
-  glassOff: document.body.classList.contains("glass-off"),
+  still: document.documentElement.classList.contains("e-still"),
   theme: document.documentElement.dataset.theme || null,
   lang: document.documentElement.getAttribute("lang") || null,
   cards: document.querySelectorAll("#list .card").length,
@@ -807,9 +807,9 @@ const placeEc = (dir, from, as, minutesOld) => {
     "2b the shell read it from the user-data folder and said so, with the same count");
 
   before = deskKeys(udA);
-  check(before.eGlassOff === undefined && !seen.glassOff,
-    "3a before the drive the key is in neither the desk file nor the body's classes (eGlassOff "
-    + JSON.stringify(before.eGlassOff) + ", body.glass-off " + seen.glassOff + ")");
+  check(before.eMotionOff === undefined && !seen.still,
+    "3a before the drive the key is in neither the desk file nor the page's classes (eMotionOff "
+    + JSON.stringify(before.eMotionOff) + ", html.e-still " + seen.still + ")");
 
   drive = await s.p.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -822,30 +822,30 @@ const placeEc = (dir, from, as, minutesOld) => {
     const sec = document.querySelector('#screenHost [data-sx="appearance"]');
     if (!sec) return { step: "no appearance section" };
     sec.click(); await wait(500);
-    const off = document.querySelector('#screenHost [data-seg="glass"] button[data-val="off"]');
-    if (!off) return { step: "no Off in the blur segment" };
+    const off = document.querySelector('#screenHost [data-seg="motion"] button[data-val="off"]');
+    if (!off) return { step: "no Off in the animations segment" };
     const r = off.getBoundingClientRect();
     if (!(r.width > 0 && r.height > 0)) return { step: "the Off button has no box", r: [r.width, r.height] };
     off.click(); await wait(700);
     return { step: "clicked", box: [Math.round(r.width), Math.round(r.height)],
-             glass: document.body.classList.contains("glass-off") };
+             still: document.documentElement.classList.contains("e-still") };
   });
   await sleep(700);
   after = deskKeys(udA);
-  check(drive.step === "clicked" && drive.glass === true,
-    "3b the drive went through the menu, the section and the segment, and the body changed: "
+  check(drive.step === "clicked" && drive.still === true,
+    "3b the drive went through the menu, the section and the segment, and the page changed: "
     + JSON.stringify(drive));
-  check(after.eGlassOff === "1",
-    "3c the key is in desk.json on disk, read by this process: eGlassOff " + JSON.stringify(after.eGlassOff)
+  check(after.eMotionOff === "1",
+    "3c the key is in desk.json on disk, read by this process: eMotionOff " + JSON.stringify(after.eMotionOff)
     + " among " + Object.keys(after).length + " keys");
   await s.stop();
 
   s = await launch(udA);
   seen = await s.p.evaluate(SEEN);
   kept = deskKeys(udA);
-  check(kept.eGlassOff === "1" && seen.glassOff === true,
-    "3d and it survives a relaunch: eGlassOff " + JSON.stringify(kept.eGlassOff)
-    + " on disk and body.glass-off " + seen.glassOff + " on a fresh boot");
+  check(kept.eMotionOff === "1" && seen.still === true,
+    "3d and it survives a relaunch: eMotionOff " + JSON.stringify(kept.eMotionOff)
+    + " on disk and html.e-still " + seen.still + " on a fresh boot");
   await s.stop();
 
   /* ---- 1g to 1g3: the harness's own window, board items 385 and 537 -------------------------
@@ -2525,14 +2525,14 @@ const placeEc = (dir, from, as, minutesOld) => {
   let wp = (await s.b.pages())[0];
   /* A star, the kind of change the clear is FOR, so the leg can tell a clear from a button that did
      nothing; and two settings, which a clear leaves to Reset defaults. */
-  await wp.evaluate(() => { window.lsSet("eTheme", "light"); window.lsSet("eNoteHover", "0");
+  await wp.evaluate(() => { window.lsSet("eTheme", "light"); window.lsSet("eMotionOff", "1");
     const c = document.querySelector(".card[data-id]"); window.__starred = c ? c.getAttribute("data-id") : "";
     if (window.__starred && !window.isFavourite(window.__starred)) window.toggleFavourite(window.__starred); });
   await sleep(1200);
   const beforeWipe = await wp.evaluate(() => ({
     folder: window.lsGet("eCatalogFolder"), theme: window.lsGet("eTheme"), starred: window.__starred,
     star: !!window.__starred && window.isFavourite(window.__starred),
-    hover: window.lsGet("eNoteHover"), cards: document.querySelectorAll(".card").length }));
+    hover: window.lsGet("eMotionOff"), cards: document.querySelectorAll(".card").length }));
   /* Clear happens at once with its Undo standing (2026-09-28 20:06); the Undo is READ BACK, since a
      press that did nothing looks exactly like a dead button. It is left unanswered. */
   const stubbed = await wp.evaluate(() => { clearLocalMemory(); return !!document.getElementById("eUndoBtn"); });
@@ -2540,14 +2540,14 @@ const placeEc = (dir, from, as, minutesOld) => {
   wp = (await s.b.pages())[0];
   const afterWipe = await wp.evaluate(id => ({
     folder: window.lsGet("eCatalogFolder"), theme: window.lsGet("eTheme"), star: !!id && window.isFavourite(id),
-    hover: window.lsGet("eNoteHover"), cards: document.querySelectorAll(".card").length }), beforeWipe.starred);
+    hover: window.lsGet("eMotionOff"), cards: document.querySelectorAll(".card").length }), beforeWipe.starred);
   check(stubbed && beforeWipe.folder === catFolder("wipe") && afterWipe.folder === catFolder("wipe"),
     "2w Clear local changes leaves eCatalogFolder where it was: " + JSON.stringify(beforeWipe.folder)
     + " before, " + JSON.stringify(afterWipe.folder) + " after");
-  check(beforeWipe.star && !afterWipe.star && afterWipe.theme === "light" && afterWipe.hover === "0",
+  check(beforeWipe.star && !afterWipe.star && afterWipe.theme === "light" && afterWipe.hover === "1",
     "2w2 control: the same press did take the star, so 2w is a key kept rather than a clear that never ran, and it"
     + " left the two settings to Reset defaults - star " + beforeWipe.star + " to " + afterWipe.star + ", theme "
-    + JSON.stringify(afterWipe.theme) + ", note-hover " + JSON.stringify(afterWipe.hover));
+    + JSON.stringify(afterWipe.theme) + ", motion-off " + JSON.stringify(afterWipe.hover));
   await s.stop();
   s = await seatedLaunch(udW);
   const wipedSaid = s.said.some(l => l.indexOf("catalog folder " + catFolder("wipe")) > -1);
