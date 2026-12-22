@@ -77,6 +77,7 @@ const SLOTS = [
   "heldTyping",
   "typingBack",
   "saveSession",
+  "accountPainted",
   "syncAiWords",
 ];
 

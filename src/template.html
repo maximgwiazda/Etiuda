@@ -2926,42 +2926,43 @@ input.is-cut{-webkit-mask-origin:content-box;mask-origin:content-box;
 .chead .cacts button.flag-btn.on .ic-flag path:last-child{fill:var(--flag)}
 .chead .cacts button.flag-btn.on:focus-visible{box-shadow:inset 0 0 0 2px var(--flag)}
 /* The mark beside the card's name: whole however short the row, the name giving way. */
-.chead .cflag{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;height:22px;margin:0 0 0 calc(10px - var(--chead-gap));
-  padding:0 9px;border:0;border-radius:7px;background:color-mix(in srgb,var(--flag) 16%,var(--bg));color:var(--flag-ink);
-  font:600 12px var(--sans);white-space:nowrap;user-select:none;-webkit-user-select:none;cursor:default}
-.chead .cflag .ic{width:13px;height:13px}
-.chead .cflag.answered{background:color-mix(in srgb,var(--accent) 13%,var(--bg));color:var(--accent)}
-.chead .cflag.answered:hover,.chead .cflag.answered:focus-visible{box-shadow:inset 0 0 0 1px var(--accent);outline:none}
 .e-flag-bub .e-flag-note{display:block;box-sizing:border-box;width:100%;height:34px;margin:2px 0 10px;padding:0 10px;border:0;
   border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans);outline:none}
 .e-flag-bub .e-flag-note:focus{box-shadow:inset 0 -2px 0 0 var(--accent-fill)}
-.e-flag-bub .e-flag-note[aria-invalid=true]{box-shadow:inset 0 0 0 2px #ffb066}
-.bub-ask.e-flag-bub .e-flag-why{margin:-4px 0 10px;font-size:12.5px;color:var(--bub-ink)}
 .cbadge{font:600 11px var(--sans);letter-spacing:0;padding:1px 7px;border-radius:6px;
   background:var(--accent-soft);color:var(--accent);text-transform:none}
 .cbadge.ed{background-color:var(--bg);background-image:linear-gradient(var(--ed-soft),var(--ed-soft));color:var(--ed)}
 .cbadge.from,.cbadge.kept{background:var(--bg);color:var(--muted);border:1px solid var(--edge)}
-.e-share-bub .e-share-sub,.e-share-in-bub .e-share-in-sub{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--bub-dim)}
+.e-share-bub .e-share-sub{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--bub-dim)}
 .e-share-bub .e-share-find,.e-share-bub .e-share-note{display:block;box-sizing:border-box;width:100%;height:34px;margin:2px 0 8px;padding:0 10px;border:0;border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans);outline:none}
 .e-share-bub .e-share-find:focus,.e-share-bub .e-share-note:focus{box-shadow:inset 0 -2px 0 0 var(--accent-fill)}
-.e-share-list{display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;margin:2px 0 8px}
-.e-share-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;color:var(--bub-ink);font-size:13.5px}
-.e-share-row:hover,.e-share-row.on{background:rgba(0,0,0,.16)}
-.e-share-row.dim{opacity:.72}
+.e-share-list{display:flex;flex-direction:column;gap:2px;max-height:min(188px,30vh);overflow:auto;margin:2px 0 10px}
+.e-share-list>p{margin:0;padding:6px 8px}
+.e-share-row{display:flex;flex:0 0 auto;align-items:center;gap:10px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:none;color:var(--bub-ink);font:13.5px/1.3 var(--sans);text-align:left;cursor:default}
+.e-share-row:not(:disabled):hover,.e-share-row[aria-checked=true]{background:rgba(0,0,0,.16)}
+.e-share-row:focus-visible{outline:2px solid var(--bub-ink);outline-offset:-2px}
+.e-share-row i{width:17px;height:17px;border:1.5px solid rgba(255,255,255,.75);border-radius:5px;flex:none;position:relative}
+.e-share-row[aria-checked=true] i{background:#fff}
+.e-share-row[aria-checked=true] i::after{content:"";position:absolute;left:4.5px;top:1px;width:5px;height:9px;border:solid var(--accent-fill);border-width:0 2px 2px 0;transform:rotate(42deg)}
+.e-share-row:disabled i{visibility:hidden}
+.e-share-who{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.e-share-who small{font-size:12.5px;color:var(--bub-dim)}
 .e-share-av{width:24px;height:24px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.18);font:600 11px var(--sans);flex:0 0 auto}
-.e-share-name{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap}
-.e-share-tag{font:600 11px var(--sans);padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.22);color:#fff;white-space:nowrap}
-.e-share-rline,.e-share-in-note{margin:0 0 8px;font-size:13px;line-height:1.45;color:var(--bub-ink)}
+.e-share-name{min-width:0;overflow:hidden;white-space:nowrap}
 .bub-ask.e-share-bub .e-share-why,.bub-ask.e-share-in-bub .e-share-in-why{margin:0 0 10px;font-size:12.5px;color:var(--bub-ink)}
-.e-share-in-row{display:flex;align-items:center;gap:8px;padding:8px 12px;margin:0 0 10px;border-radius:10px;background:var(--panel);border:1px solid var(--edge);font:13px var(--sans);color:var(--ink)}
-.e-share-dot{width:8px;height:8px;border-radius:999px;background:var(--accent);flex:0 0 auto}
-.e-share-row-t{flex:1 1 auto;min-width:0}
-.e-share-show{flex:0 0 auto;height:26px;padding:0 10px;font-size:12.5px}
-.e-share-preview{margin:0 0 10px;padding:10px;border-radius:8px;background:rgba(0,0,0,.16);color:var(--bub-ink)}
-.e-share-phead{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:600 13.5px var(--sans)}
-.e-share-pshelf{margin-left:auto;font:500 11px var(--sans);opacity:.85}
-.e-share-pbody{font:13px/1.45 var(--sans);color:var(--bub-ink);white-space:pre-wrap}
-.e-share-pbody .tag{display:inline-block;margin-right:6px;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,.18);font:600 10px var(--mono)}
+.signin-wrap .sgn-btn .share-dot{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--accent-fill);box-shadow:0 0 0 2px var(--panel)}
+.bub-ask .e-share-in-note{margin:-2px 0 10px;font-size:13.5px;line-height:1.45;color:var(--bub-dim)}
+.e-share-preview{margin:0 0 12px;padding:11px 13px 12px;border-radius:10px;background:rgba(0,0,0,.16);color:var(--bub-ink);max-height:240px;overflow-y:auto}
+.e-share-ptitle{display:flex;align-items:center;gap:7px;margin-bottom:5px;font:600 13.5px/1.35 var(--sans)}
+.e-share-ptitle *{color:inherit!important}
+.bub-ask .e-share-pbody{margin:0;font-size:14.5px;line-height:1.5;color:var(--bub-ink);white-space:pre-wrap}
+.e-share-pbody .fillx{border-bottom:1px dotted currentColor}
+.bub-ask.e-share-in-bub .e-share-in-why{display:flex;gap:7px;line-height:1.45}
+.e-share-in-why[hidden]{display:none!important}
+.e-share-in-why .ic{flex:0 0 16px;width:16px;height:16px;margin-top:1px;color:inherit}
+.e-share-in-bub .tour-actions{align-items:center;flex-wrap:nowrap;gap:7px}
+.e-share-in-bub .tour-actions .btn{padding-left:10px;padding-right:10px;white-space:nowrap}
+.e-share-in-n{margin-right:auto;font-size:13px;color:var(--bub-dim)}
 .modal{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px}
 /* A keyframe, not a transition - the element returns from display:none with no previous
    value. The way out is a copy on the dismiss tier (.e-gone), which the next surface to open
@@ -5151,17 +5152,22 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .bub .e-name-inp,.bub .e-proxy-inp,.bub .e-reset-inp,.bub .rw-how{display:block;width:100%;box-sizing:border-box;margin:4px 0 0;padding:7px 9px;
   border:1px solid transparent;border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans)}
 .bub .e-name-inp:focus-visible,.bub .e-proxy-inp:focus-visible,.bub .e-reset-inp:focus-visible,.bub .rw-how:focus-visible{outline:2px solid var(--bub-ink);outline-offset:2px}
-/* REWORD ON A CARD (card-reword.js): the menu's acts on the fill, its line under the field; and the card while a rewording
-   stands, its slabs' own line dashed, the chip over its words and Approve and Revert at its lower right. */
-.rw-bub .rw-bacts{display:grid;grid-template-columns:repeat(2,minmax(max-content,1fr));justify-content:stretch;margin:0 0 8px;padding:0;border:0}
-.rw-bub .rw-bacts>button:last-child:nth-child(odd){grid-column:1/-1}
-.rw-bub .rw-bline{margin:8px 0 0;font-size:12.5px}
+/* REWORD ON A CARD (card-reword.js): the menu's ways on the fill, in the bubble's own ink, and the card while a rewording stands or is
+   waited for, its slabs' own line dashed, the new words tinted and a bar running at the foot of the words being reworded. */
+.rw-ways{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 10px}
+.rw-ways .btn{flex:1 1 auto}
+.rw-bub .rw-ways .btn,.rw-bub .rw-own .btn{background:rgba(0,0,0,.18);border-color:transparent;color:var(--bub-ink)}
+.rw-bub .rw-ways .btn:not([disabled]):hover,.rw-bub .rw-own .btn:not([disabled]):hover{background:rgba(0,0,0,.32);color:var(--bub-ink)}
+.rw-bub .rw-ways .btn:focus-visible,.rw-bub .rw-own .btn:focus-visible{background:rgba(0,0,0,.18);color:var(--bub-ink);outline:2px solid var(--bub-ink);outline-offset:1px}
+.rw-own{display:flex;gap:7px;margin-bottom:12px}
+.bub .rw-own .rw-how{flex:1;margin:0;min-width:0;width:auto}
+.rw-bub .rw-own .btn:disabled{opacity:.55}
+#list .card.rw-busy .txt{overflow:hidden}
+.rw-run{position:absolute;left:0;bottom:0;height:2px;width:34%;background:var(--accent);animation:sgnRun var(--m-nudge) ease-in-out 150}
+html.e-still .rw-run{animation:none;width:100%}
+.card.rw-on .e-ins{padding:0;margin:0;background:color-mix(in srgb,var(--ok) 20%,transparent);color:inherit;text-decoration:none;border-radius:3px}
 .card.rw-on>.txt{border-style:dashed;border-color:var(--accent)}
 :root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}
-.rw-chip{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:12px;color:var(--dim)}
-.rw-badge{padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}
-.rw-no{margin:-4px 0 10px;font-size:12.5px;line-height:1.45;color:var(--ink)}
-.rw-no+.rw-ans{margin-top:0}
 /* The team's new text under the agent's own wording, until they answer. */
 .e-own{margin:0 0 12px 14px;padding:9px 14px 10px;border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;background:var(--bg)}
 #list .card .txt:has(+ .e-own){margin-bottom:0}
@@ -5171,6 +5177,29 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .e-own .btn{border:1px solid var(--line-strong)}
 .e-own-t .fillmiss{color:var(--dim);text-decoration:underline dotted;text-underline-offset:3px}
 .e-own-t .fillx{text-decoration:underline dotted;text-underline-offset:3px}
+/* What happened to a reply, on the dots under it (reply-line.js). */
+#list .card .txt:has(+ .e-line),#list .card .e-own:has(+ .e-line){margin-bottom:6px}
+.e-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0 0 14px;padding:0 4px 0 6px;font:13.5px/1.45 var(--sans);color:var(--dim)}
+.e-line-say{background:var(--bg);border-radius:4px;color:var(--ink)}
+.e-line-say b{font-weight:600}
+.e-line-say .ic{display:inline-block;width:15px;height:15px;margin-right:6px;vertical-align:-3px}
+.e-line-say q{color:var(--ink)}
+.e-line-acts{display:flex;align-items:center;gap:4px;margin-left:auto}
+.e-line-acts .btn{margin-left:4px}
+.e-line-acts .btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff;font-weight:600}
+.e-line-acts .btn.primary:not([disabled]):hover,.e-line-acts .btn.primary:not([disabled]):focus-visible{filter:brightness(.92);color:#fff;background:var(--accent-fill)}
+.e-line-t{border:0;background:var(--bg);padding:4px 7px;border-radius:7px;font:600 13px/1.35 var(--sans);color:var(--accent);cursor:default}
+.e-line-t:hover{background:var(--accent-soft)}
+.e-line-x{display:grid;place-items:center;width:26px;height:26px;border:0;border-radius:7px;background:var(--bg);color:var(--dim);cursor:default}
+.e-line-x .ic{width:16px;height:16px}
+.e-line-x:hover{background:var(--accent-soft);color:var(--accent)}
+.e-line-t:focus-visible,.e-line-x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.e-line-flag .ic-flag{color:var(--flag)}
+.e-line-ans .ic-flag{color:var(--accent)}
+.e-line-done .e-line-say{color:var(--dim)}
+.e-line-done .e-line-say b{color:var(--ink);margin-right:8px}
+.e-line-fail .e-line-say{color:#b4400c}
+:root:not([data-theme=light]) .e-line-fail .e-line-say{color:#ffab78}
 /* Under the larger replies of a short list the team's text is set as large as theirs. */
 #list.e-few .e-own{padding-left:20px}
 #list.e-few .e-own-h{font-size:13.5px}

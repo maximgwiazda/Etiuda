@@ -1636,6 +1636,7 @@ function wireHostCatalogWatch(){
   });
 }
 export {
+  atGap,
   paintCatalogList,
   eOfferCatalog,
   eOfferCatalogAtBoot,

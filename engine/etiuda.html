@@ -2926,42 +2926,43 @@ input.is-cut{-webkit-mask-origin:content-box;mask-origin:content-box;
 .chead .cacts button.flag-btn.on .ic-flag path:last-child{fill:var(--flag)}
 .chead .cacts button.flag-btn.on:focus-visible{box-shadow:inset 0 0 0 2px var(--flag)}
 /* The mark beside the card's name: whole however short the row, the name giving way. */
-.chead .cflag{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;height:22px;margin:0 0 0 calc(10px - var(--chead-gap));
-  padding:0 9px;border:0;border-radius:7px;background:color-mix(in srgb,var(--flag) 16%,var(--bg));color:var(--flag-ink);
-  font:600 12px var(--sans);white-space:nowrap;user-select:none;-webkit-user-select:none;cursor:default}
-.chead .cflag .ic{width:13px;height:13px}
-.chead .cflag.answered{background:color-mix(in srgb,var(--accent) 13%,var(--bg));color:var(--accent)}
-.chead .cflag.answered:hover,.chead .cflag.answered:focus-visible{box-shadow:inset 0 0 0 1px var(--accent);outline:none}
 .e-flag-bub .e-flag-note{display:block;box-sizing:border-box;width:100%;height:34px;margin:2px 0 10px;padding:0 10px;border:0;
   border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans);outline:none}
 .e-flag-bub .e-flag-note:focus{box-shadow:inset 0 -2px 0 0 var(--accent-fill)}
-.e-flag-bub .e-flag-note[aria-invalid=true]{box-shadow:inset 0 0 0 2px #ffb066}
-.bub-ask.e-flag-bub .e-flag-why{margin:-4px 0 10px;font-size:12.5px;color:var(--bub-ink)}
 .cbadge{font:600 11px var(--sans);letter-spacing:0;padding:1px 7px;border-radius:6px;
   background:var(--accent-soft);color:var(--accent);text-transform:none}
 .cbadge.ed{background-color:var(--bg);background-image:linear-gradient(var(--ed-soft),var(--ed-soft));color:var(--ed)}
 .cbadge.from,.cbadge.kept{background:var(--bg);color:var(--muted);border:1px solid var(--edge)}
-.e-share-bub .e-share-sub,.e-share-in-bub .e-share-in-sub{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--bub-dim)}
+.e-share-bub .e-share-sub{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--bub-dim)}
 .e-share-bub .e-share-find,.e-share-bub .e-share-note{display:block;box-sizing:border-box;width:100%;height:34px;margin:2px 0 8px;padding:0 10px;border:0;border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans);outline:none}
 .e-share-bub .e-share-find:focus,.e-share-bub .e-share-note:focus{box-shadow:inset 0 -2px 0 0 var(--accent-fill)}
-.e-share-list{display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;margin:2px 0 8px}
-.e-share-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;color:var(--bub-ink);font-size:13.5px}
-.e-share-row:hover,.e-share-row.on{background:rgba(0,0,0,.16)}
-.e-share-row.dim{opacity:.72}
+.e-share-list{display:flex;flex-direction:column;gap:2px;max-height:min(188px,30vh);overflow:auto;margin:2px 0 10px}
+.e-share-list>p{margin:0;padding:6px 8px}
+.e-share-row{display:flex;flex:0 0 auto;align-items:center;gap:10px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:none;color:var(--bub-ink);font:13.5px/1.3 var(--sans);text-align:left;cursor:default}
+.e-share-row:not(:disabled):hover,.e-share-row[aria-checked=true]{background:rgba(0,0,0,.16)}
+.e-share-row:focus-visible{outline:2px solid var(--bub-ink);outline-offset:-2px}
+.e-share-row i{width:17px;height:17px;border:1.5px solid rgba(255,255,255,.75);border-radius:5px;flex:none;position:relative}
+.e-share-row[aria-checked=true] i{background:#fff}
+.e-share-row[aria-checked=true] i::after{content:"";position:absolute;left:4.5px;top:1px;width:5px;height:9px;border:solid var(--accent-fill);border-width:0 2px 2px 0;transform:rotate(42deg)}
+.e-share-row:disabled i{visibility:hidden}
+.e-share-who{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.e-share-who small{font-size:12.5px;color:var(--bub-dim)}
 .e-share-av{width:24px;height:24px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.18);font:600 11px var(--sans);flex:0 0 auto}
-.e-share-name{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap}
-.e-share-tag{font:600 11px var(--sans);padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.22);color:#fff;white-space:nowrap}
-.e-share-rline,.e-share-in-note{margin:0 0 8px;font-size:13px;line-height:1.45;color:var(--bub-ink)}
+.e-share-name{min-width:0;overflow:hidden;white-space:nowrap}
 .bub-ask.e-share-bub .e-share-why,.bub-ask.e-share-in-bub .e-share-in-why{margin:0 0 10px;font-size:12.5px;color:var(--bub-ink)}
-.e-share-in-row{display:flex;align-items:center;gap:8px;padding:8px 12px;margin:0 0 10px;border-radius:10px;background:var(--panel);border:1px solid var(--edge);font:13px var(--sans);color:var(--ink)}
-.e-share-dot{width:8px;height:8px;border-radius:999px;background:var(--accent);flex:0 0 auto}
-.e-share-row-t{flex:1 1 auto;min-width:0}
-.e-share-show{flex:0 0 auto;height:26px;padding:0 10px;font-size:12.5px}
-.e-share-preview{margin:0 0 10px;padding:10px;border-radius:8px;background:rgba(0,0,0,.16);color:var(--bub-ink)}
-.e-share-phead{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:600 13.5px var(--sans)}
-.e-share-pshelf{margin-left:auto;font:500 11px var(--sans);opacity:.85}
-.e-share-pbody{font:13px/1.45 var(--sans);color:var(--bub-ink);white-space:pre-wrap}
-.e-share-pbody .tag{display:inline-block;margin-right:6px;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,.18);font:600 10px var(--mono)}
+.signin-wrap .sgn-btn .share-dot{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--accent-fill);box-shadow:0 0 0 2px var(--panel)}
+.bub-ask .e-share-in-note{margin:-2px 0 10px;font-size:13.5px;line-height:1.45;color:var(--bub-dim)}
+.e-share-preview{margin:0 0 12px;padding:11px 13px 12px;border-radius:10px;background:rgba(0,0,0,.16);color:var(--bub-ink);max-height:240px;overflow-y:auto}
+.e-share-ptitle{display:flex;align-items:center;gap:7px;margin-bottom:5px;font:600 13.5px/1.35 var(--sans)}
+.e-share-ptitle *{color:inherit!important}
+.bub-ask .e-share-pbody{margin:0;font-size:14.5px;line-height:1.5;color:var(--bub-ink);white-space:pre-wrap}
+.e-share-pbody .fillx{border-bottom:1px dotted currentColor}
+.bub-ask.e-share-in-bub .e-share-in-why{display:flex;gap:7px;line-height:1.45}
+.e-share-in-why[hidden]{display:none!important}
+.e-share-in-why .ic{flex:0 0 16px;width:16px;height:16px;margin-top:1px;color:inherit}
+.e-share-in-bub .tour-actions{align-items:center;flex-wrap:nowrap;gap:7px}
+.e-share-in-bub .tour-actions .btn{padding-left:10px;padding-right:10px;white-space:nowrap}
+.e-share-in-n{margin-right:auto;font-size:13px;color:var(--bub-dim)}
 .modal{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px}
 /* A keyframe, not a transition - the element returns from display:none with no previous
    value. The way out is a copy on the dismiss tier (.e-gone), which the next surface to open
@@ -5151,17 +5152,22 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .bub .e-name-inp,.bub .e-proxy-inp,.bub .e-reset-inp,.bub .rw-how{display:block;width:100%;box-sizing:border-box;margin:4px 0 0;padding:7px 9px;
   border:1px solid transparent;border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans)}
 .bub .e-name-inp:focus-visible,.bub .e-proxy-inp:focus-visible,.bub .e-reset-inp:focus-visible,.bub .rw-how:focus-visible{outline:2px solid var(--bub-ink);outline-offset:2px}
-/* REWORD ON A CARD (card-reword.js): the menu's acts on the fill, its line under the field; and the card while a rewording
-   stands, its slabs' own line dashed, the chip over its words and Approve and Revert at its lower right. */
-.rw-bub .rw-bacts{display:grid;grid-template-columns:repeat(2,minmax(max-content,1fr));justify-content:stretch;margin:0 0 8px;padding:0;border:0}
-.rw-bub .rw-bacts>button:last-child:nth-child(odd){grid-column:1/-1}
-.rw-bub .rw-bline{margin:8px 0 0;font-size:12.5px}
+/* REWORD ON A CARD (card-reword.js): the menu's ways on the fill, in the bubble's own ink, and the card while a rewording stands or is
+   waited for, its slabs' own line dashed, the new words tinted and a bar running at the foot of the words being reworded. */
+.rw-ways{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 10px}
+.rw-ways .btn{flex:1 1 auto}
+.rw-bub .rw-ways .btn,.rw-bub .rw-own .btn{background:rgba(0,0,0,.18);border-color:transparent;color:var(--bub-ink)}
+.rw-bub .rw-ways .btn:not([disabled]):hover,.rw-bub .rw-own .btn:not([disabled]):hover{background:rgba(0,0,0,.32);color:var(--bub-ink)}
+.rw-bub .rw-ways .btn:focus-visible,.rw-bub .rw-own .btn:focus-visible{background:rgba(0,0,0,.18);color:var(--bub-ink);outline:2px solid var(--bub-ink);outline-offset:1px}
+.rw-own{display:flex;gap:7px;margin-bottom:12px}
+.bub .rw-own .rw-how{flex:1;margin:0;min-width:0;width:auto}
+.rw-bub .rw-own .btn:disabled{opacity:.55}
+#list .card.rw-busy .txt{overflow:hidden}
+.rw-run{position:absolute;left:0;bottom:0;height:2px;width:34%;background:var(--accent);animation:sgnRun var(--m-nudge) ease-in-out 150}
+html.e-still .rw-run{animation:none;width:100%}
+.card.rw-on .e-ins{padding:0;margin:0;background:color-mix(in srgb,var(--ok) 20%,transparent);color:inherit;text-decoration:none;border-radius:3px}
 .card.rw-on>.txt{border-style:dashed;border-color:var(--accent)}
 :root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}
-.rw-chip{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:12px;color:var(--dim)}
-.rw-badge{padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}
-.rw-no{margin:-4px 0 10px;font-size:12.5px;line-height:1.45;color:var(--ink)}
-.rw-no+.rw-ans{margin-top:0}
 /* The team's new text under the agent's own wording, until they answer. */
 .e-own{margin:0 0 12px 14px;padding:9px 14px 10px;border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;background:var(--bg)}
 #list .card .txt:has(+ .e-own){margin-bottom:0}
@@ -5171,6 +5177,29 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .e-own .btn{border:1px solid var(--line-strong)}
 .e-own-t .fillmiss{color:var(--dim);text-decoration:underline dotted;text-underline-offset:3px}
 .e-own-t .fillx{text-decoration:underline dotted;text-underline-offset:3px}
+/* What happened to a reply, on the dots under it (reply-line.js). */
+#list .card .txt:has(+ .e-line),#list .card .e-own:has(+ .e-line){margin-bottom:6px}
+.e-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0 0 14px;padding:0 4px 0 6px;font:13.5px/1.45 var(--sans);color:var(--dim)}
+.e-line-say{background:var(--bg);border-radius:4px;color:var(--ink)}
+.e-line-say b{font-weight:600}
+.e-line-say .ic{display:inline-block;width:15px;height:15px;margin-right:6px;vertical-align:-3px}
+.e-line-say q{color:var(--ink)}
+.e-line-acts{display:flex;align-items:center;gap:4px;margin-left:auto}
+.e-line-acts .btn{margin-left:4px}
+.e-line-acts .btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff;font-weight:600}
+.e-line-acts .btn.primary:not([disabled]):hover,.e-line-acts .btn.primary:not([disabled]):focus-visible{filter:brightness(.92);color:#fff;background:var(--accent-fill)}
+.e-line-t{border:0;background:var(--bg);padding:4px 7px;border-radius:7px;font:600 13px/1.35 var(--sans);color:var(--accent);cursor:default}
+.e-line-t:hover{background:var(--accent-soft)}
+.e-line-x{display:grid;place-items:center;width:26px;height:26px;border:0;border-radius:7px;background:var(--bg);color:var(--dim);cursor:default}
+.e-line-x .ic{width:16px;height:16px}
+.e-line-x:hover{background:var(--accent-soft);color:var(--accent)}
+.e-line-t:focus-visible,.e-line-x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.e-line-flag .ic-flag{color:var(--flag)}
+.e-line-ans .ic-flag{color:var(--accent)}
+.e-line-done .e-line-say{color:var(--dim)}
+.e-line-done .e-line-say b{color:var(--ink);margin-right:8px}
+.e-line-fail .e-line-say{color:#b4400c}
+:root:not([data-theme=light]) .e-line-fail .e-line-say{color:#ffab78}
 /* Under the larger replies of a short list the team's text is set as large as theirs. */
 #list.e-few .e-own{padding-left:20px}
 #list.e-few .e-own-h{font-size:13.5px}
@@ -7649,6 +7678,7 @@ What is typed here stays in this browser.`;
     "heldTyping",
     "typingBack",
     "saveSession",
+    "accountPainted",
     "syncAiWords"
   ];
   var hooks = /* @__PURE__ */ Object.create(null);
@@ -8194,6 +8224,7 @@ What is typed here stays in this browser.`;
     findCard: () => findCard,
     noteFor: () => noteFor,
     overrideAgainstBase: () => overrideAgainstBase,
+    ownParts: () => ownParts,
     parts: () => parts,
     putOverride: () => putOverride,
     reorderMacroBlocks: () => reorderMacroBlocks,
@@ -8202,6 +8233,10 @@ What is typed here stays in this browser.`;
     rewordHand: () => rewordHand,
     rewordHeld: () => rewordHeld,
     rewordKeep: () => rewordKeep,
+    rewordRun: () => rewordRun,
+    rewordRunDrop: () => rewordRunDrop,
+    rewordRunKeep: () => rewordRunKeep,
+    rewordRunsStop: () => rewordRunsStop,
     rewordShown: () => rewordShown,
     rewordSig: () => rewordSig,
     splitPartsRaw: () => splitPartsRaw,
@@ -9023,17 +9058,6 @@ What is typed here stays in this browser.`;
     "Waiting for the service at {ADDRESS}…": "Oczekiwanie na usługę pod adresem {ADDRESS}…",
     "Paraphrase": "Sparafrazuj",
     "Or say how, then Enter": "Albo opis zmiany, potem Enter",
-    "The reply itself changes only if you approve the result.": "Odpowiedź zmieni się tylko po zatwierdzeniu wyniku.",
-    "Paraphrased: {ACT}": "Sparafrazowano: {ACT}",
-    "Paraphrased as described": "Sparafrazowano według opisu",
-    "Spelling fixed": "Poprawiono pisownię",
-    "Translated: {LANGUAGE}": "Przetłumaczono: {LANGUAGE}",
-    "Not saved.": "Niezapisane.",
-    "Shown until Etiuda Desk is next opened, unless you approve it.": "Widoczne do ponownego uruchomienia Etiudy Desk, chyba że zostanie zatwierdzone.",
-    "Approve": "Zatwierdź",
-    "Keep these words as your own edit of the reply": "Zachowaj tę treść jako własną zmianę odpowiedzi",
-    "Revert": "Przywróć",
-    "Show the reply as it was": "Pokaż odpowiedź w pierwotnej postaci",
     "The result lost a name this reply fills in, or one of its steps, so it is not shown. The reply is as it was; another try may keep them.": "W wyniku zabrakło nazwy, którą odpowiedź wypełnia, albo jednego z jej kroków, więc nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może je zachować.",
     "The service at {ADDRESS} did not answer in time. Your words are as you wrote them.": "Usługa pod adresem {ADDRESS} nie odpowiedziała na czas. Zaznaczony tekst pozostał bez zmian.",
     "The service at {ADDRESS} did not answer in time. The reply is as it was.": "Usługa pod adresem {ADDRESS} nie przysłała wyniku na czas. Ta odpowiedź pozostała bez zmian.",
@@ -10144,21 +10168,56 @@ What is typed here stays in this browser.`;
     "Done": "Gotowe",
     "This looks wrong": "Coś się nie zgadza",
     "Sent to the team leader": "Przekazano liderowi zespołu",
-    "The team leader sees this in Studio. The answer comes in the team's next revision. Details of what needs correcting can be added here.": "Lider zespołu zobaczy to zgłoszenie w Studiu. Decyzja lidera przyjdzie z następnym wydaniem zespołu. Tu można opisać, co wymaga poprawy.",
-    "What looks wrong (optional)": "Co się nie zgadza (nieobowiązkowo)",
     "Take it back": "Wycofaj",
     "With the team leader": "U lidera zespołu",
-    "Answered": "Jest decyzja",
-    "The team leader has answered": "Jest decyzja lidera zespołu",
-    "Left as it is.": "Bez zmian.",
-    "The reply has been corrected.": "Odpowiedź poprawiono.",
-    "The flag could not be saved on this computer, so it was not sent.": "Nie udało się zapisać zgłoszenia na tym komputerze, więc go nie wysłano.",
-    "The note could not be saved on this computer, so it was not sent. The flag itself stands.": "Nie udało się zapisać notatki na tym komputerze, więc jej nie wysłano. Samo zgłoszenie pozostaje.",
+    "Add a note": "Dodaj notatkę",
+    "{NAME} shared a reply with you": "{NAME} udostępnia odpowiedź",
+    "1 of {N}": "1 z {N}",
+    "Shared with you: {N}": "Udostępnione: {N}",
+    "Keep as my own": "Zachowaj jako własną",
+    "Not kept: it could not be saved on this computer.": "Nie zachowano: nie udało się zapisać na tym komputerze.",
+    "Kept as your own: {TITLE}": "Zachowano jako własną: {TITLE}",
+    "Declined: {TITLE}": "Odrzucono: {TITLE}",
+    "Each person gets a copy to keep or decline.": "Każda osoba dostaje kopię, którą zachowa albo odrzuci.",
+    "Nobody by this name": "Nie ma takiej osoby",
+    "Add a line (optional)": "Dodaj wiadomość (nieobowiązkowo)",
+    "Send to {N}": "Wyślij do {N}",
+    "Sending…": "Wysyłanie…",
+    "Send": "Wyślij",
+    "Sent": "Wysłano",
+    "Has too many shared replies waiting": "Ma za dużo oczekujących odpowiedzi",
+    "No longer on the team": "Nie jest już w zespole",
+    "Not sent: no connection": "Nie wysłano: brak połączenia",
+    "Paraphrase this reply": "Sparafrazuj tę odpowiedź",
+    "Or say how": "Albo własnymi słowami",
+    "Go": "Dalej",
+    "As described": "Zgodnie z opisem",
+    "Making it shorter…": "Skracanie…",
+    "Making it friendlier…": "Dodawanie życzliwości…",
+    "Making it more natural…": "Szukanie naturalnych słów…",
+    "Making it more compassionate…": "Dodawanie empatii…",
+    "Making it more formal…": "Szukanie oficjalnych słów…",
+    "Rewriting it as described…": "Zmiana zgodnie z opisem…",
+    "not saved": "niezapisane",
+    "Another try": "Jeszcze raz",
+    "Saved as your wording: {TITLE}": "Zapisano własną treść: {TITLE}",
+    "Too long to paraphrase: the limit is 4000 characters.": "Tekst jest za długi do sparafrazowania. Limit to 4000 znaków.",
+    "The paraphrasing service is busy. Try again in a moment.": "Usługa parafrazowania jest zajęta. Można spróbować za chwilę.",
+    "The result lost a name or a part of the reply, so it is not shown.": "Wynik zgubił imię albo część odpowiedzi, więc nie jest pokazany.",
+    "Paraphrasing is not available now.": "Parafrazowanie jest teraz niedostępne.",
+    "The paraphrasing service did not answer.": "Usługa parafrazowania nie odpowiedziała.",
+    "Note to the team leader": "Notatka do lidera zespołu",
+    "The answer comes with the team's next revision.": "Odpowiedź przyjdzie z następną wersją katalogu.",
+    "What looks wrong? (optional)": "Co się nie zgadza? (nieobowiązkowo)",
+    "Taken back from the team leader": "Wycofano od lidera zespołu",
+    "Not sent: 100 of your flags still wait for an answer.": "Nie wysłano: 100 zgłoszeń czeka jeszcze na odpowiedź.",
+    "Not sent: the flag could not be saved on this computer.": "Nie wysłano: nie udało się zapisać zgłoszenia na tym komputerze.",
+    "The note was not saved: this computer refused it. The flag itself was sent.": "Nie zapisano notatki na tym komputerze. Samo zgłoszenie zostało wysłane.",
+    "The note was not sent: the team leader has already answered.": "Nie wysłano notatki: lider zespołu już odpowiedział.",
+    "Change the note": "Zmień notatkę",
+    "The team leader has corrected this reply.": "Lider zespołu poprawił tę odpowiedź.",
+    "The team leader has looked and left it as it is.": "Lider zespołu sprawdził i zostawił bez zmian.",
     "The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it.": "Nie udało się zapisać zmiany na tym komputerze, więc zgłoszenia nie wycofano. Jeśli zostało już wysłane, lider zespołu nadal je widzi.",
-    "The note can be up to 500 characters long.": "Notatka może mieć najwyżej 500 znaków.",
-    "The note holds a character it cannot keep, such as a line break or a tab.": "Notatka zawiera znak, którego nie może zachować, na przykład podział wiersza lub tabulator.",
-    "This desk has already sent as many flags on this catalog as it can, so this one was not sent.": "To stanowisko wysłało już tyle zgłoszeń do tego katalogu, ile może, więc tego nie wysłano.",
-    "The limit eases as the team leader answers.": "Limit odnawia się w miarę odpowiedzi lidera zespołu.",
     "Save": "Zapisz",
     "Cancel": "Anuluj",
     "Delete": "Usuń",
@@ -10970,28 +11029,15 @@ What is typed here stays in this browser.`;
     "Share with a team member…": "Udostępnij osobie z zespołu…",
     "Share with…": "Udostępnij…",
     "Share this reply": "Udostępnij tę odpowiedź",
-    "Each person chosen gets a copy to keep or decline; this reply stays as it is.": "Każda wybrana osoba dostaje kopię do zachowania albo odrzucenia; ta odpowiedź zostaje bez zmian.",
     "Find a team member": "Znajdź osobę z zespołu",
-    "Add a line for them (optional)": "Dodaj krótką wiadomość (opcjonalnie)",
-    "Send ({N})": "Wyślij ({N})",
     "Shared with {NAMES}.": "Udostępniono: {NAMES}.",
-    "Shared with you": "Udostępnione",
-    "replies: {N}, from {NAMES}": "odpowiedzi: {N}, nadawcy: {NAMES}",
-    "Show": "Pokaż",
-    "{NAME} shared a reply with you": "{NAME} udostępnia odpowiedź",
-    "Keep adds it to this desk as a reply of its own: a copy that stays as it is, whatever happens to the original.": "Zachowaj dodaje ją do tego stanowiska jako własną odpowiedź: kopię, która zostaje bez zmian, cokolwiek stanie się z oryginałem.",
     "Decline": "Odrzuć",
-    "Keep": "Zachowaj",
     "from {NAME}": "nadawca: {NAME}",
     "kept · {NAME}": "zachowana · {NAME}",
     "kept · {N}": "zachowana · {N}",
     "Kept: {NAME}, {DATE}": "Zachowano: {NAME}, {DATE}",
     "Shared by {NAME} on {DATE}. This copy belongs to this desk, and changes to it stay here.": "Udostępnienie: {NAME}, {DATE}. Ta kopia należy do tego stanowiska, a zmiany w niej zostają tutaj.",
     "Sent to {NAMES}": "Wysłano: {NAMES}",
-    "{NAME} is no longer on the team, so the reply was not shared with them.": "{NAME} nie jest już w zespole, więc tej odpowiedzi nie udostępniono.",
-    "not on the team": "poza zespołem",
-    "{NAME} already has too many shared replies waiting, so this one was not sent; it can be sent again once some of them are kept or declined.": "{NAME} ma już za dużo udostępnionych odpowiedzi czekających na decyzję, więc tej nie wysłano; można ją wysłać ponownie, gdy część z nich zostanie zachowana albo odrzucona.",
-    "too many waiting": "za dużo oczekujących",
     "This reply is too large to share, so nothing was sent.": "Ta odpowiedź jest za duża, by ją udostępnić, więc nic nie wysłano.",
     "This desk has no current seat, so nothing was sent; sharing works again once it has one.": "To stanowisko nie ma teraz ważnego miejsca w licencji, więc nic nie wysłano; udostępnianie zadziała ponownie, gdy je odzyska.",
     "This reply could not be shared just now.": "Nie udało się teraz udostępnić tej odpowiedzi.",
@@ -13623,6 +13669,7 @@ What is typed here stays in this browser.`;
     return cardText(m, "body", want) ? want : ls[0];
   }
   var rwKept = /* @__PURE__ */ new Map();
+  var rwRuns = /* @__PURE__ */ new Map();
   var rwHand = "";
   function rewordHand(conv) {
     rwHand = String(conv || "");
@@ -13633,15 +13680,31 @@ What is typed here stays in this browser.`;
   var rwAt = (id, conv) => (conv === void 0 ? rwHand : conv) + "\n" + id;
   var REWORDED = { get: (id) => rwKept.get(rwAt(id)), delete: (id) => rwKept.delete(rwAt(id)) };
   function rewordHeld(conv) {
-    return [...rwKept.keys()].some((k) => k.startsWith(conv + "\n"));
+    return [...rwKept.keys(), ...rwRuns.keys()].some((k) => k.startsWith(conv + "\n"));
   }
   var rewordN = 0;
   function rewordKeep(id, r, conv) {
     rwKept.set(rwAt(id, conv), Object.assign({}, r, { n: ++rewordN }));
   }
+  function rewordRun(id, conv) {
+    return rwRuns.get(rwAt(id, conv));
+  }
+  function rewordRunKeep(id, run, conv) {
+    const kept = Object.assign({ n: ++rewordN }, run);
+    rwRuns.set(rwAt(id, conv), kept);
+    return kept.n;
+  }
+  function rewordRunDrop(id, conv) {
+    rwRuns.delete(rwAt(id, conv));
+  }
+  function rewordRunsStop() {
+    [...rwRuns.keys()].forEach((k) => {
+      if (rwRuns.get(k).state === "wait") rwRuns.delete(k);
+    });
+  }
   function rewordSig(id) {
-    const r = REWORDED.get(id);
-    return r ? "rw" + r.n : "";
+    const r = REWORDED.get(id), run = rewordRun(id);
+    return (r ? "rw" + r.n + (r.no ? "!" : "") : "") + (run ? "|" + run.n + run.state : "");
   }
   function rewordShown(m) {
     const r = m && REWORDED.get(m.id), L = r ? cardLang(m) : "";
@@ -13649,7 +13712,12 @@ What is typed here stays in this browser.`;
   }
   function parts(m, l) {
     const rw = m && REWORDED.get(m.id);
-    const raw = rw && rw.at === eLayer() && rw.L === l && cardText(m, "body", l) === rw.from ? rw.text : cardText(m, "body", l);
+    return partsOfRaw(m, rw && rw.at === eLayer() && rw.L === l && cardText(m, "body", l) === rw.from ? rw.text : cardText(m, "body", l));
+  }
+  function ownParts(m, l) {
+    return partsOfRaw(m, cardText(m, "body", l));
+  }
+  function partsOfRaw(m, raw) {
     if (!raw) return [];
     if (!m.alt) return [raw];
     return raw.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean).map(v2PartText);
@@ -15890,7 +15958,8 @@ What is typed here stays in this browser.`;
     }
     const due = typingDue || {}, eds = (now && Array.isArray(now.editors) ? now.editors : []).concat(Array.isArray(due.editors) ? due.editors : []);
     const facts = Object.assign({}, due.facts && typeof due.facts === "object" ? due.facts : {}, now && now.facts && typeof now.facts === "object" ? now.facts : {});
-    return eds.length || Object.keys(facts).length ? { editors: eds, facts } : null;
+    const flag = now && now.flag || due.flag;
+    return eds.length || Object.keys(facts).length || flag ? Object.assign({ editors: eds, facts }, flag ? { flag } : {}) : null;
   }
   function giveTypingDue(back) {
     const t2 = typingDue;
@@ -15909,7 +15978,7 @@ What is typed here stays in this browser.`;
     typingWired = true;
     const soon = (e) => {
       const tg = e.target;
-      if (!tg || typeof tg.closest !== "function" || !tg.closest("#modal, #factsPanel")) return;
+      if (!tg || typeof tg.closest !== "function" || !tg.closest("#modal, #factsPanel, .e-flag-bub")) return;
       clearTimeout(tabSaveTimer);
       tabSaveTimer = setTimeout(saveTabSession, 250);
     };
@@ -17515,7 +17584,7 @@ What is typed here stays in this browser.`;
   function nameAnswered() {
     return lsGet(E_NAME_ASKED) === "1";
   }
-  function keepTypedName(v, answered) {
+  function keepTypedName(v, answered2) {
     const s = String(v || "").trim();
     if (s) {
       typeAgentName(s);
@@ -17523,7 +17592,7 @@ What is typed here stays in this browser.`;
       return;
     }
     typeAgentName("");
-    if (!answered) lsDel(E_NAME_ASKED);
+    if (!answered2) lsDel(E_NAME_ASKED);
   }
   function askAgentName(raw, then, anchor) {
     if (document.getElementById("eAgentAsk")) return;
@@ -18576,8 +18645,8 @@ What is typed here stays in this browser.`;
     if (notes) cat.notes = notes;
     const grew = table(data && data.grew);
     if (grew) cat.grew = grew;
-    const desk = table(data && data.desk);
-    if (desk) cat.desk = desk;
+    const desk2 = table(data && data.desk);
+    if (desk2) cat.desk = desk2;
     const ext = table(data && data.ext);
     if (ext) cat.ext = ext;
     if (data && Array.isArray(data.intentIds) && data.intentIds.length) cat.intentIds = data.intentIds.map(String);
@@ -19077,11 +19146,11 @@ What is typed here stays in this browser.`;
       return dir;
     });
   }
-  function eReadCatalogFile(name, desk, asked, offer) {
+  function eReadCatalogFile(name, desk2, asked, offer) {
     const h = eHost();
     if (!h || typeof h.readCatalogFile !== "function") return Promise.resolve(null);
     try {
-      return Promise.resolve(h.readCatalogFile(String(name || ""), desk ? String(desk) : "", !!asked, !!offer)).then((v) => {
+      return Promise.resolve(h.readCatalogFile(String(name || ""), desk2 ? String(desk2) : "", !!asked, !!offer)).then((v) => {
         if (!v || typeof v !== "object") return null;
         const got = { name: String(v.name || ""), text: String(v.text || "") };
         if (typeof v.notOnTeam === "string" && v.notOnTeam) got.notOnTeam = v.notOnTeam;
@@ -19844,7 +19913,7 @@ What is typed here stays in this browser.`;
     cards2.forEach((m) => {
       if (m && m.id != null) byId[String(m.id)] = m;
     });
-    const answered = answeredMap(doc && doc.answered);
+    const answered2 = answeredMap(doc && doc.answered);
     const ends = readEnds(ns);
     let moved = false;
     const keep = [];
@@ -19853,7 +19922,7 @@ What is typed here stays in this browser.`;
       let outcome = "";
       if (!card) outcome = "gone";
       else if (flagWordsHash(card, rec.lang) !== rec.seen) outcome = "changed";
-      else if (answered && Object.prototype.hasOwnProperty.call(answered, flagDigest(rec.r))) outcome = answered[flagDigest(rec.r)];
+      else if (answered2 && Object.prototype.hasOwnProperty.call(answered2, flagDigest(rec.r))) outcome = answered2[flagDigest(rec.r)];
       if (!outcome) {
         keep.push(rec);
         return;
@@ -19873,13 +19942,37 @@ What is typed here stays in this browser.`;
     closeFlagBubbles: () => closeFlagBubbles,
     flagButtonHtml: () => flagButtonHtml,
     flagFrame: () => flagFrame,
-    flagMarkHtml: () => flagMarkHtml,
+    flagLineAct: () => flagLineAct,
+    flagLineHtml: () => flagLineHtml,
     flagOfferedNow: () => flagOfferedNow,
     flagPressed: () => flagPressed,
     flagSig: () => flagSig,
-    forgetFlagOffered: () => forgetFlagOffered,
-    showFlagAnswer: () => showFlagAnswer
+    flagTypingBack: () => flagTypingBack,
+    flagTypingNow: () => flagTypingNow,
+    forgetFlagOffered: () => forgetFlagOffered
   });
+
+  // src/modules/reply-line.js
+  var reply_line_exports = {};
+  __export(reply_line_exports, {
+    lineAct: () => lineAct,
+    lineShut: () => lineShut,
+    replyLine: () => replyLine,
+    replyText: () => replyText
+  });
+  var lineAct = (act, word, main) => '<button type="button" class="' + (main ? "btn primary" : "e-line-t") + '" data-line="' + act + '">' + esc(word) + "</button>";
+  var lineShut = (act) => '<button type="button" class="e-line-x" data-line="' + act + '" title="' + esc(t("Close")) + '" aria-label="' + esc(t("Close")) + '">' + ICON_X + "</button>";
+  function replyLine(kind2, said2, acts) {
+    return '<div class="e-line ' + kind2 + '" role="status" data-i18n-skip><span class="e-line-say">' + said2 + "</span>" + (acts ? '<span class="e-line-acts">' + acts + "</span>" : "") + "</div>";
+  }
+  function replyText(id) {
+    const c = document.querySelector('#list .card[data-id="' + cssEsc(id) + '"]');
+    if (!c) return null;
+    const txt = c.querySelectorAll(":scope > .txt");
+    return txt.length ? txt[txt.length - 1] : c;
+  }
+
+  // src/modules/card-flag-desk.js
   var offered = null;
   var focusWired = false;
   function flagOfferedNow() {
@@ -19900,11 +19993,8 @@ What is typed here stays in this browser.`;
     offered = null;
   }
   var sentOpen = "";
-  var answerOpen = null;
-  var fullOpen = "";
   var flagged = null;
   function flagState(id) {
-    if (answerOpen && answerOpen.id === id) return { state: "answered", outcome: answerOpen.outcome };
     if (flagged && !flagged.has(id)) return null;
     const f = cardFlag(id);
     if (!f || f.state === "answered" && f.outcome === "gone") return null;
@@ -19912,7 +20002,7 @@ What is typed here stays in this browser.`;
   }
   function flagSig(id) {
     const f = flagState(id);
-    return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") : "") + (sentOpen === id ? "+" : "");
+    return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
   }
   function flagButtonHtml(id) {
     if (!flagOfferedNow()) return "";
@@ -19920,24 +20010,46 @@ What is typed here stays in this browser.`;
     const w = esc(t("This looks wrong"));
     return '<button type="button" class="flag-btn' + (lit ? " on" : "") + '" data-act="flag" title="' + w + '" aria-label="' + w + '" aria-pressed="' + (lit ? "true" : "false") + '" aria-expanded="' + (sentOpen === id ? "true" : "false") + '">' + ICON_FLAG + "</button>";
   }
-  function flagMarkHtml(id) {
+  function flagLineHtml(id) {
     const f = flagState(id);
     if (!f) return "";
-    if (f.state === "sent") return '<span class="cflag">' + ICON_FLAG + esc(t("With the team leader")) + "</span>";
-    return '<button type="button" class="cflag answered" data-act="flag-answer" aria-haspopup="dialog">' + ICON_FLAG + esc(t("Answered")) + "</button>";
+    if (f.state === "sent") return replyLine(
+      "e-line-flag",
+      ICON_FLAG + esc(t("With the team leader")) + (f.note ? ": <q>" + esc(f.note) + "</q>" : ""),
+      lineAct("note", f.note ? t("Change the note") : t("Add a note")) + lineAct("unflag", t("Take it back"))
+    );
+    return replyLine("e-line-ans", ICON_FLAG + esc(f.outcome === "changed" ? t("The team leader has corrected this reply.") : t("The team leader has looked and left it as it is.")), lineShut("seen"));
   }
-  var cardSel = (id) => '#list .card[data-id="' + cssEsc(id) + '"]';
-  var markOf = (id) => document.querySelector(cardSel(id) + " > .chead .cflag");
-  var buttonOf = (id) => document.querySelector(cardSel(id) + ' > .chead .cacts [data-act="flag"]');
+  function flagLineAct(id, act) {
+    if (act === "note") {
+      sentOpen = id;
+      showFlagNote(id, true);
+    } else if (act === "unflag") withdrawFlag(id);
+    else if (act === "seen") {
+      flagSeen(id);
+      hooks.render();
+    } else return false;
+    return true;
+  }
+  var buttonOf = (id) => document.querySelector('#list .card[data-id="' + cssEsc(id) + '"] > .chead .cacts [data-act="flag"]');
   var closeOpen = null;
   function closeFlagBubbles(back) {
-    if (closeOpen) closeOpen(back ? "back" : void 0, true);
+    if (closeOpen) closeOpen(back ? "back" : void 0);
   }
   function pressOnOwn(id, target) {
-    const b = buttonOf(id), m = markOf(id);
-    return !!(b && b.contains(target) || m && m.contains(target));
+    const b = buttonOf(id);
+    return !!(b && b.contains(target));
   }
-  function flagBubble(id, html, origin, width, after, keep) {
+  function drawAfterPress() {
+    const up3 = () => {
+      document.removeEventListener("pointerup", up3, true);
+      document.removeEventListener("pointercancel", up3, true);
+      setTimeout(() => hooks.render(), 0);
+    };
+    document.addEventListener("pointerup", up3, true);
+    document.addEventListener("pointercancel", up3, true);
+  }
+  function flagBubble(id, html, origin, width, after) {
     closeFlagBubbles();
     const el = document.createElement("div");
     el.className = "bub bub-ask e-flag-bub";
@@ -19947,19 +20059,19 @@ What is typed here stays in this browser.`;
     el.innerHTML = html;
     cutLeaves();
     document.body.appendChild(el);
-    hangBubble(el, origin, { width, leave: () => close(void 0, true) });
+    hangBubble(el, origin, { width, leave: () => close() });
     const outside = (e) => {
-      if (!el.contains(e.target) && !pressOnOwn(id, e.target)) close(true);
+      if (!el.contains(e.target) && !pressOnOwn(id, e.target)) close("outside");
     };
-    const close = (how, now) => {
+    const close = (how) => {
       if (closeOpen !== close) return;
-      if (keep && !keep(now) && !now) return;
       closeOpen = null;
       const back = how === "back" || !how && el.contains(document.activeElement);
       document.removeEventListener("pointerdown", outside, true);
       dismissNode(el);
       after();
-      hooks.render();
+      if (how === "outside") drawAfterPress();
+      else hooks.render();
       const to = back && buttonOf(id);
       if (to) try {
         to.focus({ preventScroll: true });
@@ -19972,64 +20084,70 @@ What is typed here stays in this browser.`;
       if (e.key !== "Escape") return;
       e.preventDefault();
       e.stopPropagation();
-      close(void 0, "esc");
+      close();
     });
     const done = el.querySelector('[data-flag="done"]');
     if (done) done.onclick = () => close();
     return { el, close };
   }
-  function takeFlagBack(id) {
-    if (unflagCard(id)) return;
-    const f = cardFlag(id);
-    if (f && f.state === "sent") toastRefusal(t("The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it."));
+  function withdrawFlag(id, typed2) {
+    const had = cardFlag(id), note = typed2 === void 0 ? had && had.note : typed2;
+    if (!unflagCard(id)) {
+      const f = cardFlag(id);
+      if (f && f.state === "sent") toastRefusal(t("The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it."));
+      return;
+    }
+    offerUndo(t("Taken back from the team leader"), () => {
+      const got = flagCard(id);
+      if (got && !got.refused && note) saveFlagNote(id, note);
+      hooks.render();
+    });
   }
-  var waiting = /* @__PURE__ */ new Map();
-  var waitingKey = (id) => eLayer() + id;
-  function showFlagSent(id) {
-    const at = waitingKey(id);
-    const hint = t("What looks wrong (optional)");
-    let note = null, why = null;
-    const send = (now) => {
-      const got = flagNote(id, note.value);
-      if (!got || !got.refused) return true;
-      const line = got.refused === "not-written" ? t("The note could not be saved on this computer, so it was not sent. The flag itself stands.") : got.refused === "too-long" ? t("The note can be up to 500 characters long.") : t("The note holds a character it cannot keep, such as a line break or a tab.");
-      note.setAttribute("aria-invalid", "true");
-      why.textContent = line;
-      why.hidden = false;
-      if (now) toastRefusal(line);
-      return false;
-    };
+  function saveFlagNote(id, typed2, was) {
+    const f = cardFlag(id);
+    if (!f) return;
+    const v = String(typed2).replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 500);
+    if (v === ((f.state === "sent" ? f.note : was) || "")) return;
+    if (f.state !== "sent") {
+      toastRefusal(t("The note was not sent: the team leader has already answered."));
+      return;
+    }
+    const got = flagNote(id, v);
+    if (got && got.refused) toastRefusal(t("The note was not saved: this computer refused it. The flag itself was sent."));
+  }
+  var noteBox = null;
+  function flagTypingNow() {
+    if (!noteBox || !noteBox.el.isConnected) return null;
+    const f = cardFlag(noteBox.id), v = noteBox.el.value;
+    return f && v.trim() !== ((f.state === "sent" ? f.note : noteBox.was) || "") ? { card: noteBox.id, note: v, at: noteBox.at } : null;
+  }
+  function flagTypingBack(typed2) {
+    if (typed2 && typed2.at === eLayer() && typeof typed2.card === "string" && typeof typed2.note === "string") saveFlagNote(typed2.card, typed2.note);
+  }
+  function showFlagNote(id, again) {
+    const f = cardFlag(id) || {}, hint = t("What looks wrong? (optional)");
+    let back = false, note = null;
     const b = flagBubble(
       id,
-      '<h3 id="eFlagT">' + esc(t("Sent to the team leader")) + "</h3><p>" + esc(t("The team leader sees this in Studio. The answer comes in the team's next revision. Details of what needs correcting can be added here.")) + '</p><input type="text" class="e-flag-note" placeholder="' + esc(hint) + '" aria-label="' + esc(hint) + '" spellcheck="false" autocomplete="off"><p class="e-flag-why" role="alert" hidden></p><div class="tour-actions"><button type="button" class="btn" data-flag="back">' + esc(t("Take it back")) + '</button><button type="button" class="btn primary" data-flag="done">' + esc(t("Done")) + "</button></div>",
-      () => buttonOf(id) || markOf(id),
-      360,
+      '<h3 id="eFlagT">' + esc(again ? t("Note to the team leader") : t("Sent to the team leader")) + "</h3><p>" + esc(t("The answer comes with the team's next revision.")) + '</p><input type="text" class="e-flag-note" maxlength="500" value="' + esc(f.note || "") + '" placeholder="' + esc(hint) + '" aria-label="' + esc(hint) + '" spellcheck="false" autocomplete="off"><div class="tour-actions"><button type="button" class="btn" data-flag="back">' + esc(t("Take it back")) + '</button><button type="button" class="btn primary" data-flag="done">' + esc(t("Done")) + "</button></div>",
+      () => replyText(id) || buttonOf(id),
+      372,
       () => {
         if (sentOpen === id) sentOpen = "";
-      },
-      (now) => {
-        const sent = now !== "esc" && (!note.value || send(now));
-        if (sent || !note.value) waiting.delete(at);
-        else if (now) waiting.set(at, note.value);
-        return sent || now === "esc";
+        if (!back) saveFlagNote(id, note.value, f.note);
+        noteBox = null;
       }
     );
     note = b.el.querySelector(".e-flag-note");
-    why = b.el.querySelector(".e-flag-why");
-    note.value = waiting.get(at) || "";
+    noteBox = { id, el: note, was: f.note || "", at: eLayer() };
     note.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" || e.isComposing) return;
       e.preventDefault();
       b.close();
     });
-    note.addEventListener("input", () => {
-      note.removeAttribute("aria-invalid");
-      why.hidden = true;
-      why.textContent = "";
-    });
     b.el.querySelector('[data-flag="back"]').onclick = () => {
-      note.value = "";
-      takeFlagBack(id);
+      back = true;
+      withdrawFlag(id, note.value);
       b.close();
     };
     try {
@@ -20037,82 +20155,34 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
-  function showFlagAnswer(id) {
-    if (closeOpen && answerOpen && answerOpen.id === id) {
-      closeFlagBubbles(true);
-      return;
-    }
-    const f = cardFlag(id);
-    if (!f || f.state !== "answered") return;
-    if (f.outcome === "gone") {
-      flagSeen(id);
-      return;
-    }
-    answerOpen = { id, outcome: f.outcome };
-    const b = flagBubble(
-      id,
-      '<h3 id="eFlagT">' + esc(t("The team leader has answered")) + "</h3><p>" + esc(f.outcome === "changed" ? t("The reply has been corrected.") : t("Left as it is.")) + '</p><div class="tour-actions"><button type="button" class="btn primary" data-flag="done">' + esc(t("Done")) + "</button></div>",
-      () => markOf(id),
-      300,
-      () => {
-        if (answerOpen && answerOpen.id === id) answerOpen = null;
-      }
-    );
-    const seen = flagSeen(id);
-    try {
-      b.el.querySelector('[data-flag="done"]').focus({ preventScroll: true });
-    } catch (e) {
-    }
-    return seen;
-  }
-  function showFlagFull(id) {
-    fullOpen = id;
-    const b = flagBubble(
-      id,
-      '<p id="eFlagT">' + esc(t("This desk has already sent as many flags on this catalog as it can, so this one was not sent.")) + " " + esc(t("The limit eases as the team leader answers.")) + '</p><div class="tour-actions"><button type="button" class="btn primary" data-flag="done">' + esc(t("Done")) + "</button></div>",
-      () => buttonOf(id),
-      300,
-      () => {
-        if (fullOpen === id) fullOpen = "";
-      }
-    );
-    try {
-      b.el.querySelector('[data-flag="done"]').focus({ preventScroll: true });
-    } catch (e) {
-    }
-  }
   function flagPressed(id) {
-    if (closeOpen && (sentOpen === id || fullOpen === id || answerOpen && answerOpen.id === id)) {
+    if (closeOpen && sentOpen === id) {
       closeFlagBubbles(true);
       return;
     }
-    const f = flagState(id);
+    let f = flagState(id);
     if (f && f.state === "answered") {
-      showFlagAnswer(id);
-      return;
-    }
-    if (f && waiting.has(waitingKey(id))) {
-      closeFlagBubbles();
-      sentOpen = id;
-      showFlagSent(id);
-      return;
+      flagSeen(id);
+      f = null;
     }
     if (f) {
       closeFlagBubbles();
-      takeFlagBack(id);
+      sentOpen = id;
+      showFlagNote(id, true);
       return;
     }
+    closeFlagBubbles();
     sentOpen = id;
     const got = flagCard(id);
     if (!got || got.refused) {
       sentOpen = "";
       if (got && got.refused === "not-offered") offered = null;
       hooks.render();
-      if (got && got.refused === "full") showFlagFull(id);
-      else if (got && got.refused === "not-written") toastRefusal(t("The flag could not be saved on this computer, so it was not sent."));
+      if (got && got.refused === "full") toastRefusal(t("Not sent: 100 of your flags still wait for an answer."));
+      else if (got && got.refused === "not-written") toastRefusal(t("Not sent: the flag could not be saved on this computer."));
       return;
     }
-    showFlagSent(id);
+    showFlagNote(id);
   }
   var goneAsked = false;
   function flagFrame() {
@@ -20140,13 +20210,14 @@ What is typed here stays in this browser.`;
   var card_share_exports = {};
   __export(card_share_exports, {
     cardIsShareable: () => cardIsShareable,
+    forgetAnswers: () => forgetAnswers,
     openInboxBubble: () => openInboxBubble,
+    paintShareMark: () => paintShareMark,
     shareButtonHtml: () => shareButtonHtml,
     shareFromBadgeHtml: () => shareFromBadgeHtml,
     shareKeptBadgeHtml: () => shareKeptBadgeHtml,
     shareOfferedNow: () => shareOfferedNow,
     sharePressed: () => sharePressed,
-    shareRowHtml: () => shareRowHtml,
     shareSig: () => shareSig,
     wireCardShare: () => wireCardShare
   });
@@ -20221,6 +20292,7 @@ What is typed here stays in this browser.`;
     refreshEditionBar: () => refreshEditionBar,
     revisionBlocked: () => revisionBlocked,
     revisionBubbleUp: () => revisionBubbleUp,
+    revisionDue: () => revisionDue,
     revisionLanded: () => revisionLanded,
     showWaiting: () => showWaiting,
     wireRevision: () => wireRevision
@@ -21162,9 +21234,9 @@ What is typed here stays in this browser.`;
     }
     return JSON.stringify(o) !== was;
   }
-  function noteChoice(c, id, o, b, m, bodyKeys, same, answered) {
+  function noteChoice(c, id, o, b, m, bodyKeys, same, answered2) {
     const q = pack.unanswered || (pack.unanswered = {}), rec = q[id];
-    if (answered) {
+    if (answered2) {
       delete q[id];
       return false;
     }
@@ -21592,6 +21664,10 @@ What is typed here stays in this browser.`;
       timer = setTimeout(tick, TICK_MS);
       if (timer && timer.unref) timer.unref();
     }
+  }
+  function revisionDue() {
+    const news2 = newsNow(), block = blockNow();
+    return up() || !shut && (!!news2 && news2.unread && worth(news2) || !!block && !block.read);
   }
   function fold(e) {
     if (!up() || pressed || !e.isTrusted) return;
@@ -23417,14 +23493,17 @@ What is typed here stays in this browser.`;
   var shareOpenId = "";
   var closeShareOut = null;
   var closeShareIn = null;
+  var redrawShareIn = () => {
+  };
   var inboxItems = [];
   var inboxLoadedKey = "";
   var inboxLoading = false;
-  var inboxBubOpen = false;
   var inboxWaitTimer = 0;
-  var lastCopyAt = 0;
-  var deferredIds = /* @__PURE__ */ new Set();
+  var answeredIds = /* @__PURE__ */ new Set();
   var seenInboxIds = /* @__PURE__ */ new Set();
+  var pendingDrops = /* @__PURE__ */ new Set();
+  var desk = { atGap: () => false, revisionDue: () => false, signinOpen: () => false, closeAccount: () => {
+  } };
   function shareOfferedNow() {
     return !!teamShareState() && !teamShareState().off;
   }
@@ -23487,13 +23566,19 @@ What is typed here stays in this browser.`;
     if (parts2.length === 1) return parts2[0].slice(0, 2).toUpperCase();
     return (parts2[0][0] + parts2[parts2.length - 1][0]).toUpperCase();
   }
-  var cardSel2 = (id) => '#list .card[data-id="' + cssEsc(id) + '"]';
-  var shareBtnOf = (id) => document.querySelector(cardSel2(id) + ' > .chead .cacts [data-act="share"]');
+  var cardSel = (id) => '#list .card[data-id="' + cssEsc(id) + '"]';
+  var shareBtnOf = (id) => document.querySelector(cardSel(id) + ' > .chead .cacts [data-act="share"]');
   function wholeRefusalLine(reason) {
     if (reason === "too-large") return t("This reply is too large to share, so nothing was sent.");
     if (reason === "seat-lapsed") return t("This desk has no current seat, so nothing was sent; sharing works again once it has one.");
     if (reason === "private") return t("This catalog is private, so this reply stays on this desk.");
     return t("This reply could not be shared just now.");
+  }
+  var SHARE_WHOLE = ["private", "too-large", "seat-lapsed", "sharing-off", "bad-card"];
+  var SHARE_SAID = { sent: "Sent", "recipient-full": "Has too many shared replies waiting", "not-on-team": "No longer on the team", failed: "Not sent: no connection" };
+  function shareNames(names) {
+    if (names.length < 8) return joinNames(names);
+    return names.slice(0, 6).join(", ") + " " + t("and {N} more").split("{N}").join(String(names.length - 6));
   }
   function sharePrivateNow() {
     const cur = hooks.storedCatalog();
@@ -23516,47 +23601,92 @@ What is typed here stays in this browser.`;
     const st = teamShareState(), m = findCard(id);
     if (!st || st.off || !m || !cardIsShareable(m)) return;
     if (sharePrivateNow()) {
-      toast(sharePrivateLine());
+      toastRefusal(sharePrivateLine());
       return;
     }
     const mates = (st.teammates || []).slice();
-    const selected = /* @__PURE__ */ new Set();
-    let query = "", noteText = "", sending2 = false;
+    const selected = /* @__PURE__ */ new Set(), out = /* @__PURE__ */ new Map();
+    let query = "", noteText = "", sending2 = false, whole = "";
     shareOpenId = id;
     const el = document.createElement("div");
     el.className = "bub bub-ask e-share-bub";
     el.setAttribute("role", "dialog");
     el.setAttribute("data-side", "none");
     el.setAttribute("aria-labelledby", "eShareT");
-    const renderPicker = () => {
+    const rowsHtml2 = () => {
       const q = query.trim().toLowerCase();
-      const shown2 = q ? mates.filter((x) => x.name.toLowerCase().indexOf(q) >= 0) : mates;
-      const rowsHtml2 = shown2.map((mate) => {
-        const on = selected.has(mate.id);
-        return '<label class="e-share-row' + (on ? " on" : "") + '" data-mate="' + esc(mate.id) + '"><input type="checkbox"' + (on ? " checked" : "") + '><span class="e-share-av" aria-hidden="true">' + esc(initialsOf(mate.name)) + '</span><span class="e-share-name">' + esc(mate.name) + "</span></label>";
-      }).join("");
-      el.innerHTML = '<h3 id="eShareT">' + esc(t("Share this reply")) + '</h3><p class="e-share-sub">' + esc(t("Each person chosen gets a copy to keep or decline; this reply stays as it is.")) + '</p><input type="text" class="e-share-find" value="' + esc(query) + '" placeholder="' + esc(t("Find a team member")) + '" aria-label="' + esc(t("Find a team member")) + '" spellcheck="false" autocomplete="off"><div class="e-share-list" role="group" aria-label="' + esc(t("Find a team member")) + '">' + rowsHtml2 + '</div><input type="text" class="e-share-note" value="' + esc(noteText) + '" placeholder="' + esc(t("Add a line for them (optional)")) + '" aria-label="' + esc(t("Add a line for them (optional)")) + '" spellcheck="false" autocomplete="off"><p class="e-share-why" role="alert" hidden></p><div class="tour-actions"><button type="button" class="btn" data-share="cancel">' + esc(t("Cancel")) + '</button><button type="button" class="btn primary" data-share="send"' + (selected.size === 0 || sending2 ? " disabled" : "") + ">" + esc(t("Send ({N})").replace("{N}", String(selected.size))) + "</button></div>";
-      wirePickerEvents();
+      const listed = out.size ? mates.filter((x) => out.has(x.id) || selected.has(x.id)) : mates;
+      return listed.filter((x) => !q || x.name.toLowerCase().indexOf(q) >= 0).map((mate) => {
+        const came = out.get(mate.id), on = selected.has(mate.id);
+        return '<button type="button" role="checkbox" class="e-share-row" aria-checked="' + on + '" data-mate="' + esc(mate.id) + '"' + (sending2 || came && came !== "failed" ? " disabled" : "") + '><i aria-hidden="true"></i><span class="e-share-av" aria-hidden="true">' + esc(initialsOf(mate.name)) + '</span><span class="e-share-who"><span class="e-share-name" data-i18n-skip>' + esc(mate.name) + "</span>" + (came ? "<small>" + esc(t(SHARE_SAID[came])) + "</small>" : "") + "</span></button>";
+      }).join("") || "<p>" + esc(t("Nobody by this name")) + "</p>";
     };
-    const renderRefusals = (sentNames, refusedList) => {
-      const head = sentNames.length ? t("Sent to {NAMES}").replace("{NAMES}", joinNames(sentNames)) : t("Share this reply");
-      const body = refusedList.map((r) => {
-        const line = r.reason === "recipient-full" ? t("{NAME} already has too many shared replies waiting, so this one was not sent; it can be sent again once some of them are kept or declined.").replace("{NAME}", r.name) : t("{NAME} is no longer on the team, so the reply was not shared with them.").replace("{NAME}", r.name);
-        const tag = r.reason === "recipient-full" ? t("too many waiting") : t("not on the team");
-        return '<p class="e-share-rline">' + esc(line) + '</p><div class="e-share-row dim"><span class="e-share-av" aria-hidden="true">' + esc(initialsOf(r.name)) + '</span><span class="e-share-name">' + esc(r.name) + '</span><span class="e-share-tag">' + esc(tag) + "</span></div>";
-      }).join("");
-      el.innerHTML = '<h3 id="eShareT">' + esc(head) + "</h3>" + body + '<div class="tour-actions"><button type="button" class="btn primary" data-share="done">' + esc(t("Done")) + "</button></div>";
-      const done = el.querySelector('[data-share="done"]');
-      if (done) {
-        done.onclick = () => close("back");
-        try {
-          done.focus({ preventScroll: true });
-        } catch (e) {
+    const sentNames = () => mates.filter((x) => out.get(x.id) === "sent").map((x) => x.name);
+    const foot = () => {
+      const s = el.querySelector('[data-share="send"]'), n = selected.size;
+      s.disabled = !n || sending2;
+      s.textContent = sending2 ? t("Sending…") : out.size ? t("Try again") : n > 1 ? t("Send to {N}").split("{N}").join(String(n)) : t("Send");
+    };
+    const paint = () => {
+      const who = sentNames(), said2 = out.size > 0, note = t("Add a line (optional)"), find = t("Find a team member");
+      el.innerHTML = '<h3 id="eShareT">' + esc(who.length ? t("Sent to {NAMES}").split("{NAMES}").join(shareNames(who)) : t("Share this reply")) + "</h3>" + (said2 ? "" : '<p class="e-share-sub">' + esc(t("Each person gets a copy to keep or decline.")) + "</p>") + (!said2 && mates.length > 7 ? '<input type="text" class="e-share-find" value="' + esc(query) + '" placeholder="' + esc(find) + '" aria-label="' + esc(find) + '" spellcheck="false" autocomplete="off">' : "") + '<div class="e-share-list" role="group" aria-label="' + esc(find) + '">' + rowsHtml2() + "</div>" + (said2 ? "" : '<input type="text" class="e-share-note" maxlength="200" value="' + esc(noteText) + '" placeholder="' + esc(note) + '" aria-label="' + esc(note) + '" spellcheck="false" autocomplete="off">') + '<p class="e-share-why" role="alert"' + (whole ? "" : " hidden") + ">" + (whole ? esc(wholeRefusalLine(whole)) : "") + '</p><div class="tour-actions"><button type="button" class="btn" data-share="cancel">' + esc(said2 ? t("Close") : t("Cancel")) + '</button><button type="button" class="btn primary" data-share="send"></button></div>';
+      const findEl = el.querySelector(".e-share-find"), noteEl = el.querySelector(".e-share-note");
+      if (findEl) findEl.oninput = () => {
+        query = findEl.value;
+        el.querySelector(".e-share-list").innerHTML = rowsHtml2();
+      };
+      if (noteEl) noteEl.oninput = () => {
+        noteText = noteEl.value;
+        whole = "";
+        el.querySelector(".e-share-why").hidden = true;
+      };
+      el.querySelector('[data-share="cancel"]').onclick = () => close("back");
+      el.querySelector('[data-share="send"]').onclick = send;
+      foot();
+    };
+    const send = async () => {
+      if (sending2 || !selected.size) return;
+      const cur = hooks.currentCatalog({ asIs: true });
+      const v2Cur = catalogToV2(cur);
+      const v2Card = v2Cur && Array.isArray(v2Cur.cards) ? v2Cur.cards.find((c) => c.id === id) : null;
+      if (!v2Card) return;
+      const cardJson = JSON.stringify(v2Card);
+      sending2 = true;
+      whole = "";
+      query = "";
+      paint();
+      for (const mate of mates.filter((x) => selected.has(x.id))) {
+        if (sharePrivateNow()) {
+          whole = "private";
+          break;
         }
+        const r = await shareToTeammate(mate.id, cardJson, noteText);
+        const why = r && r.ok ? "sent" : r && r.reason || "failed";
+        if (SHARE_WHOLE.indexOf(why) >= 0) {
+          whole = why;
+          break;
+        }
+        const came = why === "sent" || why === "recipient-full" || why === "not-on-team" ? why : "failed";
+        out.set(mate.id, came);
+        if (came !== "failed") selected.delete(mate.id);
       }
-      hangBubble(el, originFn, { width: 360, leave: () => close() });
+      sending2 = false;
+      if (closeShareOut !== close) return;
+      if (!whole && [...out.values()].every((v) => v === "sent")) {
+        const who = sentNames();
+        close("back");
+        toast(t("Shared with {NAMES}.").split("{NAMES}").join(shareNames(who)));
+        return;
+      }
+      paint();
+      hang();
+      try {
+        (el.querySelector('[data-share="send"]:not([disabled])') || el.querySelector('[data-share="cancel"]')).focus({ preventScroll: true });
+      } catch (e) {
+      }
     };
-    const originFn = () => shareBtnOf(id) || fallbackOrigin || document.querySelector(cardSel2(id));
+    const originFn = () => replyText(id) || shareBtnOf(id) || fallbackOrigin;
+    const hang = () => hangBubble(el, originFn, { width: 372, leave: () => close() });
     const outside = (e) => {
       const b = shareBtnOf(id);
       if (!el.contains(e.target) && !(b && b.contains(e.target))) close();
@@ -23575,335 +23705,330 @@ What is typed here stays in this browser.`;
       } catch (e) {
       }
     };
-    const wirePickerEvents = () => {
-      const findEl = el.querySelector(".e-share-find");
-      const noteEl = el.querySelector(".e-share-note");
-      const listEl = el.querySelector(".e-share-list");
-      const whyEl = el.querySelector(".e-share-why");
-      const sendBtn = el.querySelector('[data-share="send"]');
-      const cancelBtn = el.querySelector('[data-share="cancel"]');
-      const syncSend = () => {
-        if (!sendBtn) return;
-        sendBtn.disabled = selected.size === 0 || sending2;
-        sendBtn.textContent = t("Send ({N})").replace("{N}", String(selected.size));
-      };
-      if (findEl) {
-        findEl.oninput = () => {
-          query = findEl.value;
-          const pos = findEl.selectionStart;
-          renderPicker();
-          const f2 = el.querySelector(".e-share-find");
-          if (f2) {
-            try {
-              f2.focus({ preventScroll: true });
-              f2.setSelectionRange(pos, pos);
-            } catch (e) {
-            }
-          }
-        };
-      }
-      if (noteEl) {
-        noteEl.oninput = () => {
-          noteText = noteEl.value;
-          if (whyEl) {
-            whyEl.hidden = true;
-            whyEl.textContent = "";
-          }
-        };
-      }
-      if (listEl) {
-        listEl.querySelectorAll(".e-share-row").forEach((row2) => {
-          const cb = row2.querySelector('input[type="checkbox"]');
-          const mid = row2.getAttribute("data-mate") || "";
-          if (!cb) return;
-          cb.onchange = () => {
-            if (cb.checked) selected.add(mid);
-            else selected.delete(mid);
-            row2.classList.toggle("on", cb.checked);
-            syncSend();
-          };
-        });
-      }
-      if (cancelBtn) cancelBtn.onclick = () => close("back");
-      if (sendBtn) sendBtn.onclick = async () => {
-        if (sending2 || selected.size === 0) return;
-        const cur = hooks.currentCatalog({ asIs: true });
-        const v2Cur = catalogToV2(cur);
-        const v2Card = v2Cur && Array.isArray(v2Cur.cards) ? v2Cur.cards.find((c) => c.id === id) : null;
-        if (!v2Card) return;
-        const cardJson = JSON.stringify(v2Card);
-        const chosen = mates.filter((x) => selected.has(x.id));
-        sending2 = true;
-        syncSend();
-        const sentNames = [], refusedList = [];
-        let wholeWhy = "";
-        for (const mate of chosen) {
-          if (sharePrivateNow()) {
-            wholeWhy = "private";
-            break;
-          }
-          const r = await shareToTeammate(mate.id, cardJson, noteText);
-          if (r && r.ok) {
-            sentNames.push(mate.name);
-            continue;
-          }
-          const why = r && r.reason || "failed";
-          if ((why === "too-large" || why === "seat-lapsed" || why === "private") && sentNames.length === 0 && refusedList.length === 0) {
-            wholeWhy = why;
-            break;
-          }
-          if (why === "not-on-team" || why === "recipient-full") {
-            refusedList.push({ id: mate.id, name: mate.name, reason: why });
-          } else {
-            wholeWhy = why;
-            break;
-          }
-        }
-        sending2 = false;
-        if (closeShareOut !== close) return;
-        if (wholeWhy) {
-          syncSend();
-          if (whyEl) {
-            whyEl.textContent = wholeRefusalLine(wholeWhy);
-            whyEl.hidden = false;
-          }
-          return;
-        }
-        if (refusedList.length === 0) {
-          close("back");
-          toast(t("Shared with {NAMES}.").replace("{NAMES}", joinNames(sentNames)));
-          return;
-        }
-        renderRefusals(sentNames, refusedList);
-      };
-    };
     closeShareOut = close;
     cutLeaves();
     document.body.appendChild(el);
-    renderPicker();
-    hangBubble(el, originFn, { width: 360, leave: () => close() });
+    paint();
+    hang();
     document.addEventListener("pointerdown", outside, true);
+    el.addEventListener("click", (e) => {
+      const row2 = e.target.closest && e.target.closest("button.e-share-row");
+      if (!row2 || row2.disabled) return;
+      const mate = row2.getAttribute("data-mate");
+      if (selected.has(mate)) selected.delete(mate);
+      else selected.add(mate);
+      row2.setAttribute("aria-checked", String(selected.has(mate)));
+      whole = "";
+      el.querySelector(".e-share-why").hidden = true;
+      foot();
+    });
     el.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      close("back");
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        close("back");
+        return;
+      }
+      const rows = [...el.querySelectorAll("button.e-share-row:not(:disabled)")], at = rows.indexOf(document.activeElement);
+      if (at >= 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+        e.preventDefault();
+        e.stopPropagation();
+        (rows[at + (e.key === "ArrowDown" ? 1 : -1)] || rows[at]).focus();
+      }
     });
     hooks.render();
-    const f0 = el.querySelector(".e-share-find");
-    if (f0) try {
-      f0.focus({ preventScroll: true });
+    const first = el.querySelector(".e-share-find") || el.querySelector("button.e-share-row");
+    if (first) try {
+      first.focus({ preventScroll: true });
     } catch (e) {
     }
   }
-  function shareRowHtml() {
-    if (!teamShareState() || !inboxItems.length) return "";
-    const senders = [];
-    inboxItems.forEach((it) => {
-      if (it.fromName && senders.indexOf(it.fromName) < 0) senders.push(it.fromName);
-    });
-    const sub = t("replies: {N}, from {NAMES}").replace("{N}", String(inboxItems.length)).replace("{NAMES}", joinNames(senders));
-    return '<div class="e-share-in-row" id="eShareRow"><span class="e-share-dot" aria-hidden="true"></span><span class="e-share-row-t"><b>' + esc(t("Shared with you")) + "</b> " + esc(sub) + "</span>" + (inboxBubOpen ? "" : '<button type="button" class="btn e-share-show" id="eShareShow">' + esc(t("Show")) + "</button>") + "</div>";
+  var waitingItems = () => teamShareState() ? inboxItems.filter((x) => !answeredIds.has(x.id)) : [];
+  var replyTitle = (c) => {
+    const at = c.title || {};
+    return at[lang] || at[CONTENT_LANGS[0]] || "";
+  };
+  function paintShareMark() {
+    const btn = $("#signinBtn");
+    if (!btn || typeof btn.querySelector !== "function") return;
+    const warned = !!btn.querySelector(".door-btn-dot"), n = waitingItems().length, say = n && !warned;
+    let dot = btn.querySelector(".share-dot");
+    if (say) {
+      if (!dot) btn.insertAdjacentHTML("beforeend", '<span class="share-dot" aria-hidden="true"></span>');
+      if (btn.dataset.shareWas === void 0) btn.dataset.shareWas = btn.title;
+      btn.title = t("Shared with you: {N}").split("{N}").join(String(n));
+    } else if (dot || btn.dataset.shareWas !== void 0) {
+      if (dot) dot.remove();
+      if (!warned && btn.dataset.shareWas !== void 0) btn.title = btn.dataset.shareWas;
+      delete btn.dataset.shareWas;
+    }
   }
   function previewCardHtml(v2Card) {
     const primary = CONTENT_LANGS[0] || "en";
-    const pickLang = (L2) => v2Card.body && v2Card.body[L2] ? L2 : primary;
-    const L = pickLang(CONTENT_LANGS.find((x) => v2Card.body && v2Card.body[x]) || primary);
+    const held2 = (L2) => !!(v2Card.body && v2Card.body[L2]);
+    const L = held2(lang) ? lang : CONTENT_LANGS.find(held2) || primary;
     const title = v2Card.title && (v2Card.title[L] || v2Card.title[primary]) || "";
     const body = v2Card.body && (v2Card.body[L] || v2Card.body[primary]) || "";
-    const shelf = v2Card.shelf && CATS[v2Card.shelf] ? CATS[v2Card.shelf] : "";
-    return '<div class="e-share-preview"><div class="e-share-phead"><span class="e-share-ptitle" data-i18n-skip>' + esc(title) + "</span>" + (shelf ? '<span class="e-share-pshelf">' + esc(shelf) + "</span>" : "") + '</div><div class="e-share-pbody" data-i18n-skip><span class="tag">' + esc(L.toUpperCase()) + "</span> " + esc(body) + "</div></div>";
+    const mark = v2Card.shelf && CATS[v2Card.shelf] ? catMarkHtml(v2Card.shelf) : "";
+    return '<div class="e-share-preview" data-i18n-skip><b class="e-share-ptitle">' + mark + "<span>" + esc(title) + '</span></b><p class="e-share-pbody">' + escFilled(fill(body, { id: "" }, true)) + "</p></div>";
+  }
+  async function keepShared(cur, say) {
+    if ((pack.custom || []).some((c) => c && c.from && c.from.desk === cur.from && c.from.card === (cur.card && cur.card.id))) return "had";
+    const refused = sharedReplyRefusal(cur.card, cur.fromName);
+    if (refused) {
+      say(refused);
+      return null;
+    }
+    const sc = hooks.storedCatalog();
+    const catalogId = sc && sc.id || "";
+    const opened = JSON.stringify({ from: cur.from, team: cur.team, card: JSON.stringify(cur.card) });
+    const res = await shareKeepCard(opened, catalogId);
+    if (res && res.already) return "had";
+    if (!res || res.ok !== true || !res.card) {
+      say(res && res.reason ? String(res.reason) : t("This reply could not be kept just now."));
+      return null;
+    }
+    const catalogNow = hooks.currentCatalog({ asIs: true });
+    const v2Cur = catalogToV2(catalogNow);
+    const here = new Set((v2Cur.cards || []).map((x) => x.id));
+    const sentNext = Array.isArray(res.card.next) ? res.card.next : [];
+    const carried = sentNext.filter((e) => e && typeof e.to === "string" && here.has(e.to) && e.to !== res.card.id);
+    const plain = Object.assign({}, res.card);
+    delete plain.next;
+    const parsed = catalogFromV2({
+      format: V2_FORMAT,
+      kind: V2_KIND,
+      id: catalogId || v2Cur.id || "etiuda-catalog",
+      rev: 1,
+      langs: v2Cur.langs,
+      tags: v2Cur.tags,
+      cards: [plain]
+    });
+    const kept = parsed && Array.isArray(parsed.cards) ? parsed.cards[0] : null;
+    if (!kept) {
+      say(t("This reply could not be kept just now."));
+      return null;
+    }
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const entry = Object.assign({}, kept, {
+      from: res.card.from || { desk: cur.from, card: cur.card && cur.card.id },
+      fromName: cur.fromName || cur.from,
+      fromAt: nowIso,
+      changedAt: nowIso
+    });
+    delete entry._base;
+    delete entry._overridden;
+    if (carried.length) entry.next = JSON.parse(JSON.stringify(carried));
+    else delete entry.next;
+    if (!Array.isArray(pack.custom)) pack.custom = [];
+    const before = packSnapshot();
+    pack.custom.push(entry);
+    const back = packUndoFor(before);
+    const saved = savePack([entry.id]);
+    eDeskFlush();
+    if (saved === false || eSaveTrouble()) {
+      back();
+      savePack([entry.id]);
+      hooks.rebuildCards();
+      say(t("Not kept: it could not be saved on this computer."));
+      return null;
+    }
+    try {
+      hooks.rebuildCards();
+      await hooks.writeDeskBranch();
+    } catch (_) {
+    }
+    return () => {
+      back();
+      savePack([entry.id]);
+      hooks.rebuildCards();
+      try {
+        hooks.writeDeskBranch();
+      } catch (_) {
+      }
+    };
+  }
+  function answered(cur, said2, takeBack, gone) {
+    answeredIds.add(cur.id);
+    const lapse = async () => {
+      if (!pendingDrops.delete(lapse)) return;
+      try {
+        await gone();
+      } catch (_) {
+      }
+    };
+    pendingDrops.add(lapse);
+    paintShareMark();
+    offerUndo(t(said2).split("{TITLE}").join(replyTitle(cur.card || {})), () => {
+      pendingDrops.delete(lapse);
+      takeBack();
+      answeredIds.delete(cur.id);
+      inboxItems = [cur].concat(inboxItems.filter((x) => x.id !== cur.id));
+      paintShareMark();
+      if (closeShareIn) redrawShareIn();
+      else if (!desk.signinOpen()) openInboxBubble();
+    }, lapse);
+  }
+  function forgetAnswers() {
+    pendingDrops.clear();
   }
   function openInboxBubble() {
     if (closeShareIn) closeShareIn();
     if (closeShareOut) closeShareOut();
-    if (!inboxItems.length) return;
-    const item = inboxItems[0];
-    inboxBubOpen = true;
-    hooks.render();
+    if (!waitingItems().length) return;
     const el = document.createElement("div");
     el.className = "bub bub-ask e-share-in-bub";
     el.setAttribute("role", "dialog");
     el.setAttribute("data-side", "none");
     el.setAttribute("aria-labelledby", "eShareInT");
+    let why = "", busy = false;
+    const originFn = () => $("#signinBtn");
     const renderItem = () => {
-      const cur = inboxItems[0];
+      const list2 = waitingItems(), cur = list2[0];
       if (!cur) {
         close();
         return;
       }
       seenInboxIds.add(cur.id);
-      const noteHtml2 = cur.note ? '<p class="e-share-in-note" data-i18n-skip>' + esc(cur.note) + "</p>" : "";
-      el.innerHTML = '<h3 id="eShareInT">' + esc(t("{NAME} shared a reply with you").replace("{NAME}", cur.fromName || cur.from)) + "</h3>" + noteHtml2 + previewCardHtml(cur.card || {}) + '<p class="e-share-in-sub">' + esc(t("Keep adds it to this desk as a reply of its own: a copy that stays as it is, whatever happens to the original.")) + '</p><p class="e-share-in-why" role="alert" hidden></p><div class="tour-actions"><button type="button" class="btn" data-share-in="later">' + esc(t("Later")) + '</button><button type="button" class="btn" data-share-in="decline">' + esc(t("Decline")) + '</button><button type="button" class="btn primary" data-share-in="keep">' + esc(t("Keep")) + "</button></div>";
+      const note = cur.note ? '<p class="e-share-in-note" data-i18n-skip>' + esc(cur.note) + "</p>" : "";
+      el.innerHTML = '<h3 id="eShareInT">' + esc(t("{NAME} shared a reply with you").split("{NAME}").join(cur.fromName || cur.from)) + "</h3>" + note + previewCardHtml(cur.card || {}) + '<p class="e-share-in-why" role="alert"' + (why ? "" : " hidden") + ">" + (why ? ICON_LINT_WARNING + esc(why) : "") + '</p><div class="tour-actions">' + (list2.length > 1 ? '<span class="e-share-in-n">' + esc(t("1 of {N}").split("{N}").join(String(list2.length))) + "</span>" : "") + '<button type="button" class="btn" data-share-in="later">' + esc(t("Later")) + '</button><button type="button" class="btn" data-share-in="decline">' + esc(t("Decline")) + '</button><button type="button" class="btn primary" data-share-in="keep">' + esc(t("Keep as my own")) + "</button></div>";
       wireItemEvents(cur);
       hangBubble(el, originFn, { width: 380, leave: () => close() });
     };
-    const originFn = () => document.getElementById("eShareShow") || document.getElementById("eShareRow");
     const outside = (e) => {
-      const row2 = document.getElementById("eShareRow");
-      if (!el.contains(e.target) && !(row2 && row2.contains(e.target))) deferClose();
+      if (!el.contains(e.target) && !(e.target.closest && e.target.closest("#signinBtn, #eUndo"))) close();
     };
-    const deferClose = () => {
-      if (inboxItems[0]) deferredIds.add(inboxItems[0].id);
+    const typed2 = (e) => {
+      if (e.isTrusted && !el.contains(e.target)) close();
+    };
+    const escape = (e) => {
+      if (e.key !== "Escape") return;
+      const inside = el.contains(document.activeElement);
+      e.preventDefault();
+      e.stopImmediatePropagation();
       close();
+      if (inside) {
+        const b = originFn();
+        if (b) try {
+          b.focus({ preventScroll: true });
+        } catch (_) {
+        }
+      }
     };
     const close = () => {
       if (closeShareIn !== close) return;
       closeShareIn = null;
-      inboxBubOpen = false;
       document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("input", typed2, true);
+      document.removeEventListener("keydown", escape, true);
       dismissNode(el);
-      hooks.render();
+      paintShareMark();
     };
     const wireItemEvents = (cur) => {
-      const laterBtn = el.querySelector('[data-share-in="later"]');
-      const decBtn = el.querySelector('[data-share-in="decline"]');
-      const keepBtn = el.querySelector('[data-share-in="keep"]');
-      const whyEl = el.querySelector(".e-share-in-why");
-      const busy = (on) => [laterBtn, decBtn, keepBtn].forEach((b) => {
-        if (b) b.disabled = on;
-      });
-      if (laterBtn) laterBtn.onclick = () => deferClose();
-      if (decBtn) decBtn.onclick = async () => {
-        busy(true);
-        await shareDropItem(cur.id);
-        inboxItems = inboxItems.filter((x) => x.id !== cur.id);
-        deferredIds.delete(cur.id);
-        if (!inboxItems.length) close();
-        else renderItem();
+      const buttons = [...el.querySelectorAll("[data-share-in]")];
+      const [later, decline, keep] = ["later", "decline", "keep"].map((k) => el.querySelector('[data-share-in="' + k + '"]'));
+      const hold = (on) => {
+        busy = on;
+        buttons.forEach((b) => {
+          b.disabled = on;
+        });
       };
-      const keepIt = async () => {
-        busy(true);
-        if (whyEl) {
-          whyEl.hidden = true;
-          whyEl.textContent = "";
-        }
-        const refused = sharedReplyRefusal(cur.card, cur.fromName);
-        if (refused) {
-          busy(false);
-          if (whyEl) {
-            whyEl.textContent = refused;
-            whyEl.hidden = false;
-          }
-          return;
-        }
-        const sc = hooks.storedCatalog();
-        const catalogId = sc && sc.id || "";
-        const opened = JSON.stringify({ from: cur.from, team: cur.team, card: JSON.stringify(cur.card) });
-        const res = await shareKeepCard(opened, catalogId);
-        if (!res || res.ok !== true || !res.card) {
-          busy(false);
-          if (whyEl) {
-            whyEl.textContent = res && res.reason ? String(res.reason) : t("This reply could not be kept just now.");
-            whyEl.hidden = false;
-          }
-          return;
-        }
-        const catalogNow = hooks.currentCatalog({ asIs: true });
-        const v2Cur = catalogToV2(catalogNow);
-        const here = new Set((v2Cur.cards || []).map((x) => x.id));
-        const sentNext = Array.isArray(res.card.next) ? res.card.next : [];
-        const carried = sentNext.filter((e) => e && typeof e.to === "string" && here.has(e.to) && e.to !== res.card.id);
-        const plain = Object.assign({}, res.card);
-        delete plain.next;
-        const parsed = catalogFromV2({
-          format: V2_FORMAT,
-          kind: V2_KIND,
-          id: catalogId || v2Cur.id || "etiuda-catalog",
-          rev: 1,
-          langs: v2Cur.langs,
-          tags: v2Cur.tags,
-          cards: [plain]
-        });
-        const kept = parsed && Array.isArray(parsed.cards) ? parsed.cards[0] : null;
-        if (!kept) {
-          busy(false);
-          if (whyEl) {
-            whyEl.textContent = t("This reply could not be kept just now.");
-            whyEl.hidden = false;
-          }
-          return;
-        }
-        const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-        const entry = Object.assign({}, kept, {
-          from: res.card.from || { desk: cur.from, card: cur.card && cur.card.id },
-          fromName: cur.fromName || cur.from,
-          fromAt: nowIso,
-          changedAt: nowIso
-        });
-        delete entry._base;
-        delete entry._overridden;
-        if (carried.length) entry.next = JSON.parse(JSON.stringify(carried));
-        else delete entry.next;
-        if (!Array.isArray(pack.custom)) pack.custom = [];
-        pack.custom.push(entry);
-        const saved = savePack([entry.id]);
-        eDeskFlush();
-        if (saved === false || eSaveTrouble()) {
-          pack.custom = pack.custom.filter((x) => x !== entry);
-          savePack([entry.id]);
-          hooks.rebuildCards();
-          busy(false);
-          if (whyEl) {
-            whyEl.textContent = t("This reply could not be kept just now.");
-            whyEl.hidden = false;
-          }
-          return;
-        }
-        try {
-          hooks.rebuildCards();
-          await hooks.writeDeskBranch();
-          await shareKeptNote(cur.from, cur.card && cur.card.id);
-        } catch (_) {
-        }
-        try {
+      const say = (line) => {
+        why = line;
+        hold(false);
+        if (closeShareIn === close) renderItem();
+      };
+      later.onclick = () => close();
+      decline.onclick = () => {
+        why = "";
+        answered(cur, "Declined: {TITLE}", () => {
+        }, async () => {
+          inboxItems = inboxItems.filter((x) => x.id !== cur.id);
           await shareDropItem(cur.id);
-        } catch (_) {
-        }
-        inboxItems = inboxItems.filter((x) => x.id !== cur.id);
-        deferredIds.delete(cur.id);
-        if (!inboxItems.length) close();
-        else renderItem();
+        });
+        renderItem();
       };
-      if (keepBtn) keepBtn.onclick = async () => {
+      keep.onclick = async () => {
+        if (busy) return;
+        why = "";
+        el.querySelector(".e-share-in-why").hidden = true;
+        hold(true);
+        let back = null;
         try {
-          await keepIt();
+          back = await keepShared(cur, say);
         } catch (_) {
-          busy(false);
-          if (whyEl) {
-            whyEl.textContent = t("This reply could not be kept just now.");
-            whyEl.hidden = false;
-          }
+          say(t("This reply could not be kept just now."));
         }
+        if (!back) return;
+        busy = false;
+        const tell2 = async () => {
+          inboxItems = inboxItems.filter((x) => x.id !== cur.id);
+          try {
+            await shareKeptNote(cur.from, cur.card && cur.card.id);
+          } catch (_) {
+          }
+          await shareDropItem(cur.id);
+        };
+        if (back === "had") {
+          answeredIds.add(cur.id);
+          toast(t("Kept as your own: {TITLE}").split("{TITLE}").join(replyTitle(cur.card || {})));
+          paintShareMark();
+          tell2().catch(() => {
+          });
+        } else answered(cur, "Kept as your own: {TITLE}", back, tell2);
+        if (closeShareIn === close) renderItem();
       };
     };
     closeShareIn = close;
+    redrawShareIn = () => {
+      why = "";
+      renderItem();
+    };
     cutLeaves();
     document.body.appendChild(el);
     document.addEventListener("pointerdown", outside, true);
-    el.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      deferClose();
-    });
+    document.addEventListener("input", typed2, true);
+    document.addEventListener("keydown", escape, true);
     renderItem();
+    paintShareMark();
   }
-  function isBusyTypingOrCopied() {
-    const a = typeof document !== "undefined" ? document.activeElement : null;
-    if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable)) return true;
-    if (typeof document !== "undefined" && document.querySelector("#ecYes, .e-offer, .e-launch-veil")) return true;
-    return Date.now() - lastCopyAt < 2e3;
+  function clearForInbox() {
+    const btn = $("#signinBtn");
+    return desk.atGap() && !desk.revisionDue() && !desk.signinOpen() && !!btn && btn.getClientRects().length > 0 && ![...document.querySelectorAll(".bub:not(.e-gone), .e-offer, #eUndo, .e-launch-veil")].some((x) => x.getClientRects().length);
   }
   function scheduleInboxOpen() {
     clearTimeout(inboxWaitTimer);
-    const first = inboxItems[0];
-    if (!first || inboxBubOpen || closeShareOut || deferredIds.has(first.id) || seenInboxIds.has(first.id)) return;
-    if (isBusyTypingOrCopied()) {
-      inboxWaitTimer = setTimeout(scheduleInboxOpen, 300);
+    inboxWaitTimer = 0;
+    const first = waitingItems()[0];
+    if (!first || closeShareIn || closeShareOut || seenInboxIds.has(first.id)) return;
+    if (clearForInbox()) {
+      openInboxBubble();
       return;
     }
+    inboxWaitTimer = setTimeout(scheduleInboxOpen, 400);
+  }
+  var pastWarning = false;
+  function accountPressed(e) {
+    const btn = e.target && e.target.closest ? e.target.closest("#signinBtn") : null;
+    if (!btn) return;
+    if (closeShareIn) {
+      closeShareIn();
+      return;
+    }
+    if (!waitingItems().length) return;
+    const warned = !!btn.querySelector(".door-btn-dot");
+    if (warned && !pastWarning) {
+      pastWarning = true;
+      return;
+    }
+    if (!warned && desk.signinOpen()) return;
+    pastWarning = false;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    desk.closeAccount();
     openInboxBubble();
+    const keep = e.detail === 0 && document.querySelector('.e-share-in-bub [data-share-in="keep"]');
+    if (keep) keep.focus({ preventScroll: true });
   }
   function refreshShareInbox() {
     if (inboxLoading || !teamShareState()) return;
@@ -23912,6 +24037,7 @@ What is typed here stays in this browser.`;
       inboxLoading = false;
       if (!r || !r.ok || !Array.isArray(r.items)) return;
       inboxItems = r.items.slice();
+      paintShareMark();
       hooks.render();
       scheduleInboxOpen();
     }, () => {
@@ -23924,6 +24050,8 @@ What is typed here stays in this browser.`;
       const had = inboxItems.length > 0;
       inboxItems = [];
       inboxLoadedKey = "";
+      if (closeShareIn) closeShareIn();
+      paintShareMark();
       if (had) hooks.render();
       return;
     }
@@ -23935,13 +24063,13 @@ What is typed here stays in this browser.`;
       hooks.render();
     }
   }
-  function wireCardShare() {
+  function wireCardShare(with_) {
+    desk = Object.assign(desk, with_);
     onJoinPainted(syncShareState);
-    if (typeof addEventListener === "function") {
-      addEventListener("copy", () => {
-        lastCopyAt = Date.now();
-      });
-    }
+    if (typeof document !== "undefined") document.addEventListener("click", accountPressed, true);
+    if (typeof addEventListener === "function") addEventListener("pagehide", () => {
+      [...pendingDrops].forEach((f) => f());
+    });
     syncShareState();
   }
 
@@ -23954,8 +24082,8 @@ What is typed here stays in this browser.`;
     if (!list || mgReduceMotion()) {
       return reorderMacroBlocks(mid, fromVi, toVi);
     }
-    const cardSel3 = '.card[data-id="' + cssEsc(mid) + '"]';
-    const card = list.querySelector(cardSel3);
+    const cardSel2 = '.card[data-id="' + cssEsc(mid) + '"]';
+    const card = list.querySelector(cardSel2);
     if (!card) {
       return reorderMacroBlocks(mid, fromVi, toVi);
     }
@@ -23965,10 +24093,10 @@ What is typed here stays in this browser.`;
     });
     if (!reorderMacroBlocks(mid, fromVi, toVi)) return false;
     if (dragging) {
-      const el = list.querySelector(cardSel3 + ' .txt[data-v="' + toVi + '"]');
+      const el = list.querySelector(cardSel2 + ' .txt[data-v="' + toVi + '"]');
       if (el) el.classList.add("dragging");
     }
-    const card2 = list.querySelector(cardSel3);
+    const card2 = list.querySelector(cardSel2);
     if (!card2) return true;
     const moved = [];
     card2.querySelectorAll(".txt[data-v]").forEach((p) => {
@@ -28938,6 +29066,11 @@ What is typed here stays in this browser.`;
         applyRailPeek();
       }, 80);
     }
+    const searchMoved = (e) => {
+      if (e.target === $("#intent")) setTimeout(applyRailPeek, 0);
+    };
+    addEventListener("focusin", searchMoved);
+    addEventListener("focusout", searchMoved);
     hit.addEventListener("pointerenter", enterRailZone);
     hit.addEventListener("pointerleave", leaveRailZone);
     if (rail) {
@@ -28994,13 +29127,15 @@ What is typed here stays in this browser.`;
       return;
     }
     const suppressed = railSuppressed();
-    const searching = !!railQuery() && markSurface() === "intent";
+    const rail = $("#intentRail");
+    const worked = document.activeElement === $("#intent") || !!(rail && (rail.matches(":hover") || rail.contains(document.activeElement)));
+    const searching = worked && !!railQuery() && markSurface() === "intent";
     const show2 = !!(modifierHeld || railTouchOpen || searching || railEdgeHover && !suppressed);
     if (show2) {
       clearTimeout(railReachT);
       railReachT = 0;
       railSearchPeek = searching;
-    } else if (railSearchPeek && document.body.classList.contains("rail-peek")) {
+    } else if (railSearchPeek && worked && document.body.classList.contains("rail-peek")) {
       if (!railReachT) railReachT = setTimeout(() => {
         railReachT = 0;
         railSearchPeek = false;
@@ -31291,11 +31426,12 @@ What is typed here stays in this browser.`;
     closeRewordMenu: () => closeRewordMenu,
     openRewordMenu: () => openRewordMenu,
     revertReword: () => revertReword,
-    rewordAnswersHtml: () => rewordAnswersHtml,
     rewordButtonHtml: () => rewordButtonHtml,
-    rewordChipHtml: () => rewordChipHtml,
+    rewordDiffParts: () => rewordDiffParts,
     rewordHostNow: () => rewordHostNow,
     rewordKeepsShape: () => rewordKeepsShape,
+    rewordLineAct: () => rewordLineAct,
+    rewordLineHtml: () => rewordLineHtml,
     rewordState: () => rewordState,
     rewordSwitchSet: () => rewordSwitchSet
   });
@@ -32216,7 +32352,15 @@ What is typed here stays in this browser.`;
 
   // src/modules/card-reword.js
   var ICON_REWORD = '<svg class="ic ic-24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.2 9.6h8.4"/><path d="M4.2 14.4h15.6"/><path d="M4.2 19.2h10.8"/><path class="tt-a" fill="currentColor" stroke="none" d="M18 3.12c.36 2.28 1.2 3.12 3.48 3.48-2.28.36-3.12 1.2-3.48 3.48-.36-2.28-1.2-3.12-3.48-3.48 2.28-.36 3.12-1.2 3.48-3.48z"/></svg>';
-  var RW_ACTS = [["shorter", "Shorter"], ["friendlier", "Friendlier"], ["natural", "More natural"], ["compassionate", "More compassionate"], ["formal", "More formal"]];
+  var RW_ACTS = [
+    ["shorter", "Shorter", "Making it shorter…"],
+    ["friendlier", "Friendlier", "Making it friendlier…"],
+    ["natural", "More natural", "Making it more natural…"],
+    ["compassionate", "More compassionate", "Making it more compassionate…"],
+    ["formal", "More formal", "Making it more formal…"]
+  ];
+  var RW_OWN = ["own", "As described", "Rewriting it as described…"];
+  var rwAct = (a) => RW_ACTS.find((x) => x[0] === a) || RW_OWN;
   var rwHostAt = 0;
   var rwHostWas = "";
   function rewordHostNow() {
@@ -32245,7 +32389,10 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
     rwHostAt = 0;
-    if (!on) closeRewordMenu();
+    if (!on) {
+      closeRewordMenu();
+      rewordRunsStop();
+    }
     return held2;
   }
   function rewordButtonHtml() {
@@ -32253,13 +32400,74 @@ What is typed here stays in this browser.`;
     const w = t("Paraphrase");
     return '<button type="button" data-act="reword" title="' + esc(w) + '" aria-label="' + esc(w) + '" aria-haspopup="dialog" aria-expanded="false">' + ICON_REWORD + "</button>";
   }
-  function rewordChipHtml(r) {
-    const act = RW_ACTS.filter((a) => a[0] === r.act)[0];
-    const chip = act ? t("Paraphrased: {ACT}").split("{ACT}").join(t(act[1])) : r.act === "spelling" ? t("Spelling fixed") : r.act === "translate" && r.to ? t("Translated: {LANGUAGE}").split("{LANGUAGE}").join(langName(r.to)) : t("Paraphrased as described");
-    return '<div class="rw-chip"><span class="rw-badge">' + esc(chip) + '</span><span class="rw-unsaved" title="' + esc(t("Shown until Etiuda Desk is next opened, unless you approve it.")) + '">' + esc(t("Not saved.")) + "</span></div>";
+  function rewordWhy(r) {
+    const w = r && r.why;
+    return w === "toolong" ? ["Too long to paraphrase: the limit is 4000 characters.", false] : w === "paused" || w === "busy" ? ["The paraphrasing service is busy. Try again in a moment.", true] : w === "lost" ? ["The result lost a name or a part of the reply, so it is not shown.", true] : w === "switch" || w === "model" || w === "unavailable" || w === "refused" || w === "off" ? ["Paraphrasing is not available now.", false] : ["The paraphrasing service did not answer.", true];
   }
-  function rewordAnswersHtml(r) {
-    return (r && r.no ? '<p class="rw-no" role="alert">' + esc(marginMarkWords(r.no)) + "</p>" : "") + '<div class="rw-ans"><button type="button" class="btn" data-rw="approve" title="' + esc(t("Keep these words as your own edit of the reply")) + '">' + esc(t("Approve")) + '</button><button type="button" class="btn" data-rw="revert" title="' + esc(t("Show the reply as it was")) + '">' + esc(t("Revert")) + "</button></div>";
+  function rewordLineHtml(m) {
+    const id = String(m.id || ""), run = rewordRun(id), rw = rewordShown(m);
+    if (run && run.state === "wait") return replyLine("e-line-wait", esc(t(rwAct(run.act)[2])), lineAct("stop", t("Cancel")));
+    if (run && run.state === "fail") return replyLine(
+      "e-line-fail",
+      ICON_LINT_WARNING + esc(t(run.why[0])),
+      (run.why[1] ? lineAct("again", t("Try again")) : "") + lineShut("stop")
+    );
+    if (!rw) return "";
+    return replyLine(
+      "e-line-done",
+      "<b>" + esc(t(rwAct(rw.act)[1])) + "</b>" + esc(t("not saved")),
+      lineAct("back", t("Put back")) + lineAct("again", t("Another try")) + lineAct("keep-rw", t("Save"), true)
+    ) + (rw.no ? replyLine("e-line-fail", ICON_LINT_WARNING + esc(marginMarkWords(rw.no)), "") : "");
+  }
+  var FILL_SPANS = [[FILL_A, '<span class="fillx">'], [FILL_B, "</span>"], [FILL_M_A, '<span class="fillmiss">'], [FILL_M_B, "</span>"]];
+  function rewordDiffParts(m, L, ps, rw) {
+    const old = m.alt ? splitPartsRaw(rw.from).map(v2PartText) : [rw.from];
+    if (old.length !== ps.length) return null;
+    return ps.map((p, i) => {
+      const h = editionDiffHtml(fill(old[i], m, true), fill(p, m, true), FILL_SPANS, { del: "", ins: "" });
+      return h && h.replace(/<del class="e-del">[\s\S]*?<\/del>/g, "");
+    });
+  }
+  function rewordLineAct(id, act) {
+    if (act === "stop") {
+      rewordRunDrop(id);
+      hooks.rebuildCards();
+    } else if (act === "again") {
+      const x = rewordRun(id) || REWORDED.get(id);
+      if (x) rewordStart(id, x.act, x.how);
+    } else if (act === "back") {
+      rewordRunDrop(id);
+      revertReword(id);
+    } else if (act === "keep-rw") approveReword(id);
+    else return false;
+    return true;
+  }
+  function rewordStart(id, act, how) {
+    const m = findCard(id), h = eHost();
+    if (!m || !h || typeof h.reword !== "function") return;
+    const L = cardLang(m), from = cardText(m, "body", L);
+    if (!from) return;
+    const conv = rewordConv();
+    const n = rewordRunKeep(id, { act, how: how || "", state: "wait" }, conv);
+    const mine = () => {
+      const x = rewordRun(id, conv);
+      return !!x && x.n === n;
+    };
+    const fail = (r) => {
+      if (!mine()) return;
+      rewordRunKeep(id, { act, how: how || "", state: "fail", why: rewordWhy(r) }, conv);
+      hooks.rebuildCards();
+    };
+    hooks.rebuildCards();
+    Promise.resolve(h.reword({ act, words: from, how: act === "own" ? String(how || "") : "", to: "" })).then((r) => {
+      if (!mine()) return;
+      if (!r || r.ok !== true || typeof r.text !== "string") return fail(r);
+      if (!rewordKeepsShape(from, r.text, !!m.alt)) return fail({ why: "lost" });
+      rewordRunDrop(id, conv);
+      const now = findCard(id);
+      if (now && cardText(now, "body", L) === from) rewordKeep(id, { L, from, text: r.text, act, how: how || "", at: eLayer() }, conv);
+      hooks.rebuildCards();
+    }, () => fail(null));
   }
   var RW_MARK_RE = /^\[(step|alt)(:[^\x5d]*)?\]$/;
   function rewordTokens(s) {
@@ -32277,19 +32485,7 @@ What is typed here stays in this browser.`;
     const rest = (p) => (mark(p) ? String(p).split("\n").slice(1).join("\n") : String(p)).trim();
     return a.every((p, i) => mark(p) === mark(b[i]) && rest(b[i]).length > 0);
   }
-  function rewordPartEmpty(from, to, alt) {
-    if (!alt || rewordTokens(from) !== rewordTokens(to)) return false;
-    const a = splitPartsRaw(from), b = splitPartsRaw(to);
-    if (a.length - b.length) return false;
-    const mark = (p) => {
-      const first = (String(p).split("\n")[0] || "").trim();
-      return RW_MARK_RE.test(first) ? first : "";
-    };
-    const rest = (p) => (mark(p) ? String(p).split("\n").slice(1).join("\n") : String(p)).trim();
-    return a.every((p, i) => mark(p) === mark(b[i])) && b.some((p) => rest(p).length === 0);
-  }
   var rwMenu = null;
-  var rwAsk = 0;
   function rwButtonOf(id) {
     return [...document.querySelectorAll('#list .card[data-id] .cacts [data-act="reword"]')].filter((b) => b.closest(".card").dataset.id === id)[0] || null;
   }
@@ -32297,7 +32493,6 @@ What is typed here stays in this browser.`;
     if (!rwMenu) return;
     const was = rwMenu;
     rwMenu = null;
-    rwAsk++;
     try {
       was.drop();
     } catch (e) {
@@ -32320,39 +32515,43 @@ What is typed here stays in this browser.`;
     el.id = "eReword";
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-labelledby", "eRewordTitle");
-    const how = t("Or say how, then Enter");
-    el.innerHTML = '<h3 id="eRewordTitle">' + esc(t("Paraphrase")) + '</h3><div class="tour-actions rw-bacts">' + RW_ACTS.map((a) => '<button type="button" class="btn" data-rw-act="' + a[0] + '">' + esc(t(a[1])) + "</button>").join("") + '</div><input type="text" class="rw-how" id="eRewordHow" maxlength="200" autocomplete="off" spellcheck="false" placeholder="' + esc(how) + '" aria-label="' + esc(how) + '"><p class="rw-bline" role="status"></p><div class="tour-actions"><button type="button" class="btn primary" id="eRewordNo">' + esc(t("Cancel")) + "</button></div>";
+    const how = t("Or say how");
+    el.innerHTML = '<h3 id="eRewordTitle">' + esc(t("Paraphrase this reply")) + '</h3><div class="rw-ways">' + RW_ACTS.map((a) => '<button type="button" class="btn" data-rw-act="' + a[0] + '">' + esc(t(a[1])) + "</button>").join("") + '</div><div class="rw-own"><input type="text" class="rw-how" id="eRewordHow" maxlength="200" autocomplete="off" spellcheck="false" placeholder="' + esc(how) + '" aria-label="' + esc(how) + '"><button type="button" class="btn" data-rw-go disabled>' + esc(t("Go")) + '</button></div><div class="tour-actions"><button type="button" class="btn primary" id="eRewordNo">' + esc(t("Cancel")) + "</button></div>";
     cutLeaves();
     document.body.appendChild(el);
-    const line = el.querySelector(".rw-bline"), field = el.querySelector("#eRewordHow");
-    const say = (s) => {
-      line.textContent = String(s || "").split("{ADDRESS}").join(host);
-    };
-    say(t("The reply itself changes only if you approve the result."));
-    const drop = hangBubble(el, () => rwButtonOf(id), { prefer: "above", width: 340, leave: closeRewordMenu });
+    const field = el.querySelector("#eRewordHow"), go = el.querySelector("[data-rw-go]");
+    const drop = hangBubble(el, () => replyText(id) || rwButtonOf(id), { width: 372, leave: closeRewordMenu });
     const outside = (e) => {
       if (!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-act="reword"]'))) closeRewordMenu();
     };
     addEventListener("mousedown", outside, true);
     rwMenu = { el, id, drop, outside };
     btn.setAttribute("aria-expanded", "true");
+    const run = (act) => {
+      const words = act === "own" ? field.value.trim() : "";
+      if (act === "own" && !words) return;
+      closeRewordMenu();
+      rewordStart(id, act, words);
+    };
     el.addEventListener("click", (e) => {
       const b = e.target.closest && e.target.closest("button[data-rw-act]");
-      if (b) rewordPress(id, b.getAttribute("data-rw-act"), "", say);
+      if (b) run(b.getAttribute("data-rw-act"));
     });
+    go.onclick = () => run("own");
+    field.oninput = () => {
+      go.disabled = !field.value.trim();
+    };
     el.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
         closeRewordMenu();
-        try {
-          btn.focus({ preventScroll: true });
-        } catch (_) {
-        }
-      } else if (e.key === "Enter" && e.target === field) {
+        const b = rwButtonOf(id);
+        if (b) b.focus({ preventScroll: true });
+      } else if (e.key === "Enter" && e.target === field && !e.isComposing) {
         e.preventDefault();
         e.stopPropagation();
-        if (field.value.trim()) rewordPress(id, "own", field.value, say);
+        run("own");
       }
     });
     el.querySelector("#eRewordNo").onclick = () => closeRewordMenu();
@@ -32361,39 +32560,8 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
-  function rewordPress(id, act, how, say) {
-    const m = findCard(id), h = eHost(), menu = rwMenu;
-    if (!m || !menu || menu.id !== id || !h || typeof h.reword !== "function") return;
-    const L = cardLang(m), from = cardText(m, "body", L);
-    if (!from) return;
-    const mine = ++rwAsk, conv = rewordConv();
-    menu.el.querySelectorAll("button[data-rw-act]").forEach((b) => b.classList.toggle("tour-sel", b.getAttribute("data-rw-act") === act));
-    say(t("Waiting for the service at {ADDRESS}…"));
-    const why = (r) => r && r.why;
-    const fail = (r) => say(why(r) === "late" ? t("The service at {ADDRESS} did not answer in time. The reply is as it was.") : why(r) === "busy" ? t("The service at {ADDRESS} is busy; a later try may go through. The reply is as it was.") : why(r) === "paused" ? t("The service at {ADDRESS} failed three times in a row, so Etiuda Desk waits before asking it again; nothing was sent. The reply is as it was.") : why(r) === "toolong" ? t("These words are over 4000 characters, more than can be sent, so nothing was sent. The reply is as it was.") : why(r) === "switch" ? t("Paraphrasing and translation are turned off on this computer, so nothing was sent. The reply is as it was.") : why(r) === "model" ? t("The organisation's model is no longer set, so nothing was sent. The reply is as it was.") : why(r) === "unavailable" || why(r) === "refused" || why(r) === "off" ? t("Paraphrasing and translation are not available just now, so nothing was sent. The reply is as it was.") : t("No result came back from {ADDRESS}. The reply is as it was."));
-    Promise.resolve(h.reword({ act, words: from, how: act === "own" ? String(how || "") : "", to: "" })).then((r) => {
-      if (mine !== rwAsk || rwMenu !== menu) return;
-      menu.el.querySelectorAll("button.tour-sel").forEach((b) => b.classList.remove("tour-sel"));
-      if (!r || r.ok !== true || typeof r.text !== "string") {
-        fail(r);
-        return;
-      }
-      if (!rewordKeepsShape(from, r.text, !!m.alt)) {
-        const empty = !String(r.text || "").trim();
-        say(empty ? t("The result came back empty, so it is not shown. The reply is as it was; another try may do better.") : rewordPartEmpty(from, r.text, !!m.alt) ? t("One of this reply's alternatives came back with no words, so the result is not shown. The reply is as it was; another try may do better.") : t("The result lost a name this reply fills in, or one of its steps, so it is not shown. The reply is as it was; another try may keep them."));
-        return;
-      }
-      const now = findCard(id);
-      closeRewordMenu();
-      if (!now || cardText(now, "body", L) !== from) return;
-      rewordKeep(id, { L, from, text: r.text, act, at: eLayer() }, conv);
-      hooks.rebuildCards();
-    }, () => {
-      if (mine === rwAsk && rwMenu === menu) fail(null);
-    });
-  }
   function approveReword(id) {
-    const r = REWORDED.get(id), m = findCard(id);
+    const r = REWORDED.get(id), m = findCard(id), conv = rewordConv();
     const line = r && m ? v2PlainMarker(m.alt, r.text) : "";
     if (line && rewordShown(m) === r) {
       rewordKeep(id, Object.assign({}, r, { no: line }));
@@ -32407,7 +32575,7 @@ What is typed here stays in this browser.`;
       return false;
     }
     const card = '#list .card[data-id="' + cssEsc(id) + '"]';
-    const from = originOf(document.querySelector(card + ' [data-rw="approve"]'), () => document.querySelector(card + " > .chead"));
+    const from = originOf(document.querySelector(card + ' [data-line="keep-rw"]'), () => document.querySelector(card + " > .chead"));
     const snapshot = packSnapshot();
     const moved = { [key]: r.text };
     if (m._custom) {
@@ -32429,12 +32597,17 @@ What is typed here stays in this browser.`;
     const back = packUndoFor(snapshot);
     savePack([id]);
     hooks.rebuildCards();
-    offerUndo("Reply saved", () => {
-      back();
-      savePack([id]);
-      rewordKeep(id, r);
-      hooks.rebuildCards();
-    }, null, from);
+    offerUndo(
+      t("Saved as your wording: {TITLE}").split("{TITLE}").join(cardTitle(findCard(id) || m)),
+      () => {
+        back();
+        savePack([id]);
+        rewordKeep(id, r, conv);
+        hooks.rebuildCards();
+      },
+      null,
+      from
+    );
     return true;
   }
   function revertReword(id) {
@@ -32723,7 +32896,7 @@ What is typed here stays in this browser.`;
           }
           return;
         }
-        if (e.target.closest(".cacts, .txt, .swap, button, a, code, input, textarea, select")) return;
+        if (e.target.closest(".cacts, .txt, .swap, .e-line, button, a, code, input, textarea, select")) return;
         const card = e.target.closest(".card[data-id]");
         if (!card) return;
         if (cardSearchTerms().length) return;
@@ -32837,36 +33010,18 @@ What is typed here stays in this browser.`;
         txtSuppressClick = false;
         return;
       }
-      const flagMark = e.target.closest('.chead [data-act="flag-answer"]');
-      if (flagMark) {
+      const line = e.target.closest(".e-line [data-line]");
+      if (line) {
         e.preventDefault();
         e.stopPropagation();
-        const card2 = flagMark.closest(".card");
-        if (card2 && card2.dataset.id) showFlagAnswer(card2.dataset.id);
+        const card2 = line.closest(".card"), id = card2 && card2.dataset.id;
+        if (id && !flagLineAct(id, line.dataset.line)) rewordLineAct(id, line.dataset.line);
         return;
       }
       const choice = e.target.closest("button[data-choice]");
       if (choice) {
         const own = choice.closest(".e-own");
         answerChoice(own.dataset.id, own.dataset.key, choice.dataset.choice === "take");
-        return;
-      }
-      const rwBtn = e.target.closest(".rw-ans button[data-rw]");
-      if (rwBtn) {
-        e.preventDefault();
-        e.stopPropagation();
-        const card2 = rwBtn.closest(".card"), id = card2 && card2.dataset.id;
-        if (id) {
-          if (rwBtn.dataset.rw === "approve") approveReword(id);
-          else revertReword(id);
-        }
-        return;
-      }
-      const shareShow = e.target.closest("#eShareShow");
-      if (shareShow) {
-        e.preventDefault();
-        e.stopPropagation();
-        openInboxBubble();
         return;
       }
       const actBtn = e.target.closest(".cacts button");
@@ -32973,10 +33128,10 @@ What is typed here stays in this browser.`;
     const hit = ctx.hit, catHit = ctx.catHit, fav = ctx.fav, band = ctx.band, other = ctx.other, dragTip = ctx.dragTip;
     let cardH = "";
     const foldOn = cardFoldOffered(m.id), folded = foldOn && isCardFolded(m.id);
-    const rw = folded ? null : rewordShown(m);
-    cardH += '<div class="card' + (m._hidden ? " is-hidden" : "") + (folded ? " is-folded" : "") + (rw ? " rw-on" : "") + (hit ? " intent-hit" : "") + (catHit ? " cat-hit" : "") + (ctx.own ? " in-own" : "") + (cardDrag && cardDrag.moved && cardDrag.key === m.id ? " dragging" : "") + '" data-i="' + i + '" data-id="' + esc(m.id || "") + '" data-rank="' + esc(band) + '"' + (catSlot(m.c) >= 0 ? ' data-ec="' + catSlot(m.c) + '"' : "") + ' title="' + esc(dragTip) + '">';
+    const rw = folded ? null : rewordShown(m), run = folded ? null : rewordRun(m.id), busy = !!run && run.state === "wait";
+    cardH += '<div class="card' + (m._hidden ? " is-hidden" : "") + (folded ? " is-folded" : "") + (rw ? " rw-on" : "") + (busy ? " rw-busy" : "") + (hit ? " intent-hit" : "") + (catHit ? " cat-hit" : "") + (ctx.own ? " in-own" : "") + (cardDrag && cardDrag.moved && cardDrag.key === m.id ? " dragging" : "") + '" data-i="' + i + '" data-id="' + esc(m.id || "") + '" data-rank="' + esc(band) + '"' + (catSlot(m.c) >= 0 ? ' data-ec="' + catSlot(m.c) + '"' : "") + ' title="' + esc(dragTip) + '">';
     cardH += '<div class="chead">';
-    cardH += catMarkHtml(m.c) + '<span class="ctitle" data-i18n-skip>' + esc(cardTitle(m)) + "</span>" + (cardCommits(m) ? stampHtml("cstamp") : "") + flagMarkHtml(String(m.id || ""));
+    cardH += catMarkHtml(m.c) + '<span class="ctitle" data-i18n-skip>' + esc(cardTitle(m)) + "</span>" + (cardCommits(m) ? stampHtml("cstamp") : "");
     const hitBadge = '<span class="cbadge hit" title="' + esc(t("Linked to the selected scenario")) + '">' + esc(t("Linked")) + "</span>";
     const catBadge = '<span class="cbadge cat" title="' + esc(t("In a supporting category, relevant regardless of the scenario")) + '">' + esc(t("Also helps")) + "</span>";
     if (hit) cardH += hitBadge;
@@ -32994,23 +33149,21 @@ What is typed here stays in this browser.`;
     const hideBtn = cardHideButton ? '<button type="button" class="' + (m._hidden ? "" : "danger") + '" data-act="hide" title="' + esc(hideTip) + '" aria-label="' + esc(hideTip) + '">' + (m._hidden ? ICON_EYE_SHUT : ICON_EYE_OPEN) + "</button>" : "";
     const _note = noteFor(m);
     cardH += '<span class="cacts">' + (folded ? "" : rewordButtonHtml()) + (_note ? '<button type="button" data-act="note" title="' + esc(t("Internal note")) + '" aria-label="' + esc(t("Internal note")) + '" aria-expanded="false">' + _svg("ic", _NOTE) + "</button>" : "") + '<button type="button" data-act="edit" title="' + esc(t("Edit this reply")) + '" aria-label="' + esc(t("Edit this reply")) + '">' + ICON_EDIT + "</button>" + shareButtonHtml(m) + flagButtonHtml(String(m.id || "")) + hideBtn + foldBtn + '<button type="button" class="star-btn' + (fav ? " on" : "") + '" data-act="fav" title="' + esc(favTip) + '" aria-label="' + esc(favTip) + '" aria-pressed="' + (fav ? "true" : "false") + '">' + (fav ? ICON_STAR_ON : ICON_STAR_OFF) + "</button></span></div>";
-    if (folded) return { cardH: cardH + "</div>", hitBadge, catBadge };
+    if (folded) return { cardH: cardH + flagLineHtml(String(m.id || "")) + "</div>", hitBadge, catBadge };
     const _L = cardLang(m);
-    const ps = parts(m, _L), cls = _L === CONTENT_LANGS[0] ? "" : " plx", edDiff = editionDiffParts(m, _L, ps);
-    if (rw) cardH += rewordChipHtml(rw);
+    const ps = parts(m, _L), cls = _L === CONTENT_LANGS[0] ? "" : " plx", edDiff = rw ? rewordDiffParts(m, _L, ps, rw) : editionDiffParts(m, _L, ps);
     if (ps.length) {
       const many = ps.length > 1, word = m.seq ? t("STEP") : _L.toUpperCase();
       cardH += ps.map((p, vi) => {
         const on = entrySel && entrySel.id === m.id && entrySel.vi === vi ? " sel" : "";
         const label2 = m.seq ? "" : altLabelAt(m, _L, vi);
         const tag = word + (label2 ? " " + label2 : many ? " " + (vi + 1) + "/" + ps.length : "");
-        return '<div class="txt' + cls + on + '" role="button" data-v="' + vi + '" data-l="' + esc(_L) + '"' + (many ? ' title="' + esc(t("Click to copy, or drag to reorder these")) + '"' : ' title="' + esc(t("Click to copy")) + '"') + '><span class="tag">' + (m.seq ? esc(tag) : '<i class="lm">' + esc(word) + "</i>" + esc(tag.slice(word.length))) + "</span>" + (tag.length > 4 ? '<i class="troom" style="--n:' + tag.length + '"></i>' : "") + (edDiff && edDiff[vi] != null ? edDiff[vi] : escFilled(fill(p, m, true))) + "</div>";
+        return '<div class="txt' + cls + on + '" role="button" data-v="' + vi + '" data-l="' + esc(_L) + '"' + (many ? ' title="' + esc(t("Click to copy, or drag to reorder these")) + '"' : ' title="' + esc(t("Click to copy")) + '"') + '><span class="tag">' + (m.seq ? esc(tag) : '<i class="lm">' + esc(word) + "</i>" + esc(tag.slice(word.length))) + "</span>" + (tag.length > 4 ? '<i class="troom" style="--n:' + tag.length + '"></i>' : "") + (edDiff && edDiff[vi] != null ? edDiff[vi] : escFilled(fill(p, m, true))) + (busy && vi === ps.length - 1 ? '<i class="rw-run" aria-hidden="true"></i>' : "") + "</div>";
       }).join("");
     } else {
       cardH += '<div class="miss">' + esc(t("No {LANG} version for this reply").replace("{LANG}", _L.toUpperCase())) + " - " + esc(t("switch to {LANG} to use it").replace("{LANG}", other.toUpperCase())) + ".</div>";
     }
-    if (rw) cardH += rewordAnswersHtml(rw);
-    cardH += choiceHtml(m, _L);
+    cardH += choiceHtml(m, _L) + rewordLineHtml(m) + flagLineHtml(String(m.id || ""));
     const sws = lang === "pl" ? m.swpl || m.sw : m.sw || m.swpl;
     if (sws && !railActive()) cardH += swapStripHtml(sws);
     cardH += "</div>";
@@ -33071,7 +33224,7 @@ What is typed here stays in this browser.`;
     cardPool = /* @__PURE__ */ new Map();
   }
   function patchCard(el, it) {
-    el.className = "card" + (it.hidden ? " is-hidden" : "") + (it.folded ? " is-folded" : "") + (it.rw ? " rw-on" : "") + (it.hit ? " intent-hit" : "") + (it.catHit ? " cat-hit" : "") + (it.own ? " in-own" : "") + (it.dragging ? " dragging" : "") + deckCarry(el);
+    el.className = "card" + (it.hidden ? " is-hidden" : "") + (it.folded ? " is-folded" : "") + (it.rw ? " rw-on" : "") + (it.busy ? " rw-busy" : "") + (it.hit ? " intent-hit" : "") + (it.catHit ? " cat-hit" : "") + (it.own ? " in-own" : "") + (it.dragging ? " dragging" : "") + deckCarry(el);
     el.setAttribute("title", it.dragTip);
     el.setAttribute("data-i", it.i);
     el.setAttribute("data-rank", it.band);
@@ -33079,7 +33232,7 @@ What is typed here stays in this browser.`;
     if (!head) return;
     const anchor = head.querySelector(".cstamp") || head.querySelector(".ctitle");
     if (!anchor) return;
-    const after = head.querySelector(":scope>.cflag") || anchor;
+    const after = anchor;
     let hitB = head.querySelector(".cbadge.hit"), catB = head.querySelector(".cbadge.cat");
     if (it.hit && !hitB) {
       hitB = parseCardHtml(it.body().hitBadge);
@@ -34974,6 +35127,7 @@ What is typed here stays in this browser.`;
         hidden: !!m._hidden,
         folded: isCardFolded(m.id),
         rw: !isCardFolded(m.id) && !!rewordShown(m),
+        busy: !isCardFolded(m.id) && (rewordRun(m.id) || {}).state === "wait",
         i,
         band,
         own,
@@ -34981,7 +35135,7 @@ What is typed here stays in this browser.`;
         dragTip
       };
     });
-    paintList(shareRowHtml() + editionBarHtml() + spellNote, items);
+    paintList(editionBarHtml() + spellNote, items);
     hooks.syncAddFab();
     hooks.syncNextDock();
     applyCardColumns();
@@ -36479,6 +36633,7 @@ What is typed here stays in this browser.`;
       if (!dot) btn.insertAdjacentHTML("beforeend", '<span class="door-btn-dot" aria-hidden="true"></span>');
       btn.title = band.tip;
     } else if (dot) dot.remove();
+    hooks.accountPainted();
   }
   function signinDoor(v) {
     const d = signinDoorOf(v);
@@ -36852,6 +37007,9 @@ What is typed here stays in this browser.`;
     b.wrap.setAttribute("aria-label", t("Account"));
     signinClicks(b.wrap);
   }
+  function signinOpenNow() {
+    return signinOpen;
+  }
   function openSigninPanel() {
     signinOpen = true;
     if (signinV.invited.length || signinOwnHere(signinV).length) {
@@ -36903,7 +37061,7 @@ What is typed here stays in this browser.`;
     if (!was) return false;
     return deskOwnerOther(was, now, left);
   }
-  function signinChanged(v, answered) {
+  function signinChanged(v, answered2) {
     if (deskLeaving) return;
     signinV = signinRead(v);
     signinHasView = true;
@@ -36929,7 +37087,7 @@ What is typed here stays in this browser.`;
       return;
     }
     if (deskWorks() && firstSigninWaits.length) tellFirstSigninClosed();
-    if (answered && signinShown(signinV) && !signinV.busy) signinOpen = true;
+    if (answered2 && signinShown(signinV) && !signinV.busy) signinOpen = true;
     if (signinOpen) paintSigninPanel();
     syncInviteAsk();
     signinTell();
@@ -39398,7 +39556,7 @@ What is typed here stays in this browser.`;
   function editionStampWord(on) {
     return t(on ? "Commits the firm" : "Does not commit the firm");
   }
-  function editionPaneHtml(it, held2, c, desk) {
+  function editionPaneHtml(it, held2, c, desk2) {
     const was = (held2 && held2.cards || []).find((m) => String(m.id) === it.id) || null;
     const now = (c && c.cards || []).find((m) => String(m.id) === it.id) || null;
     const mine = (pack.overrides || {})[it.id] || null, many = CONTENT_LANGS.length > 1;
@@ -39420,59 +39578,59 @@ What is typed here stays in this browser.`;
       }
       const own = blocks2.map(ownOf);
       cols = own.some((v) => v != null) ? 3 : 2;
-      rows = head(desk ? desk.was : t("Was")) + head(desk ? desk.now : t("Becomes")) + (cols > 2 ? head(t("Your version")) : "");
+      rows = head(desk2 ? desk2.was : t("Was")) + head(desk2 ? desk2.now : t("Becomes")) + (cols > 2 ? head(t("Your version")) : "");
       if (it.stamp) {
         const ops = [{ op: "del", text: editionStampWord(it.stamp !== "on") }, { op: "ins", text: editionStampWord(it.stamp === "on") }];
         rows += '<div class="ed-field">' + esc(t("Commitment")) + "</div>" + cell(editionSide(ops, "del")) + cell(editionSide(ops, "ins")) + (cols > 2 ? '<div class="ed-own"></div>' : "");
       }
       const last = own.map((v, i) => v != null && !blocks2[i].kept ? i : -1).reduce((a, b) => Math.max(a, b), -1), took = teamTextTaken(c, it.id);
-      const older = !desk && +c.rev < +(held2 && held2.rev);
+      const older = !desk2 && +c.rev < +(held2 && held2.rev);
       const acts = '<div class="ed-acts"><button type="button" class="btn" data-ed-take="1" aria-pressed="' + took + '">' + esc(older ? t("Take the text of rev {R}").split("{R}").join(String(c.rev)) : t("Take the new text")) + '</button><button type="button" class="btn" data-ed-take="0" aria-pressed="' + !took + '">' + esc(t("Keep mine")) + "</button></div>";
       blocks2.forEach((f, i) => {
         if (blocks2.length > 1 || f.field !== "body" || it.stamp) rows += '<div class="ed-field">' + esc(editionFieldWord(f.field) + (many ? " · " + f.code.toUpperCase() : "")) + "</div>";
         const ops = wordDiff(cardText(was, f.field, f.code), cardText(now, f.field, f.code));
-        rows += cell(editionSide(ops, "del")) + cell(editionSide(ops, "ins")) + (cols > 2 ? '<div class="ed-own">' + (own[i] != null ? cell(esc(own[i])) : "") + (i === last && !desk ? acts : "") + "</div>" : "");
+        rows += cell(editionSide(ops, "del")) + cell(editionSide(ops, "ins")) + (cols > 2 ? '<div class="ed-own">' + (own[i] != null ? cell(esc(own[i])) : "") + (i === last && !desk2 ? acts : "") + "</div>" : "");
       });
-      if (desk && desk.take) rows += '<div class="ed-acts ed-acts-desk"><button type="button" class="btn" data-ed-mine="1" aria-pressed="' + !!desk.taken(it) + '">' + esc(desk.take) + "</button></div>";
+      if (desk2 && desk2.take) rows += '<div class="ed-acts ed-acts-desk"><button type="button" class="btn" data-ed-mine="1" aria-pressed="' + !!desk2.taken(it) + '">' + esc(desk2.take) + "</button></div>";
     } else {
       const gone = it.kind === "retired" || it.kind === "removed", m = gone ? was : now, code = cardText(m, "body", lang) ? lang : CONTENT_LANGS[0];
-      rows = head(desk ? gone ? desk.was : desk.now : t(gone ? "Was" : "Becomes")) + cell(esc(cardText(m, "body", code)));
+      rows = head(desk2 ? gone ? desk2.was : desk2.now : t(gone ? "Was" : "Becomes")) + cell(esc(cardText(m, "body", code)));
       if (it.stamp) rows += '<div class="ed-field">' + esc(t("Commitment")) + "</div>" + cell(esc(editionStampWord(it.stamp !== "off")));
-      const sub = desk ? "" : editionSubline(it, c);
+      const sub = desk2 ? "" : editionSubline(it, c);
       if (sub) rows += '<p class="ed-sub">' + esc(sub) + "</p>";
-      if (desk && desk.place && it.kind === "new") rows += desk.place(it);
+      if (desk2 && desk2.place && it.kind === "new") rows += desk2.place(it);
     }
     return "<h3>" + esc(cardTitle(now || was || {}) || it.id) + '</h3><div class="ed-grid ed-c' + cols + '">' + rows + "</div>";
   }
   function openEditionPanel(o) {
-    const c = o.c, desk = o.desk || null, sub = desk ? desk.sub : null, older = !desk && +c.rev < +(o.held && o.held.rev);
-    const used = desk ? null : new Set(newsFrom(o.held, c, o.changes, {}).items.filter((x) => x.used).map((x) => x.id));
+    const c = o.c, desk2 = o.desk || null, sub = desk2 ? desk2.sub : null, older = !desk2 && +c.rev < +(o.held && o.held.rev);
+    const used = desk2 ? null : new Set(newsFrom(o.held, c, o.changes, {}).items.filter((x) => x.used).map((x) => x.id));
     const group = (it) => it.kind === "retired" || it.kind === "removed" ? 4 : it.own ? 0 : used.has(it.id) ? 1 : it.kind === "changed" ? 2 : 3;
-    const items = desk ? o.changes.items : o.changes.items.slice().sort((a, z) => group(a) - group(z));
+    const items = desk2 ? o.changes.items : o.changes.items.slice().sort((a, z) => group(a) - group(z));
     let at = Math.max(0, items.findIndex((it) => it.own));
-    const note = desk ? "" : editionNoteText(c, uiLang());
+    const note = desk2 ? "" : editionNoteText(c, uiLang());
     const notIn = older ? t("Not in rev {R}").split("{R}").join(String(c.rev)) : t("Withdrawn");
-    const heads = desk ? [] : [t("You have reworded"), t("You use"), t("Others"), t("New"), notIn];
-    const rowKind = (it) => desk ? void 0 : group(it) === 4 ? older ? "" : t("withdrawn") : it.kind === "restored" ? t("restored") : "";
-    const rowSub = (it) => desk ? sub : it.kind === "changed" && it.own && !teamTextTaken(c, it.id) ? () => "" : void 0;
+    const heads = desk2 ? [] : [t("You have reworded"), t("You use"), t("Others"), t("New"), notIn];
+    const rowKind = (it) => desk2 ? void 0 : group(it) === 4 ? older ? "" : t("withdrawn") : it.kind === "restored" ? t("restored") : "";
+    const rowSub = (it) => desk2 ? sub : it.kind === "changed" && it.own && !teamTextTaken(c, it.id) ? () => "" : void 0;
     const inner = (it) => editionRowInner(it, o.held, c, rowSub(it), rowKind(it));
     const head = (it, i) => {
-      if (desk || i && group(items[i - 1]) === group(it)) return "";
+      if (desk2 || i && group(items[i - 1]) === group(it)) return "";
       return '<div class="ed-group"><span>' + esc(heads[group(it)]) + "</span><span>" + items.filter((x) => group(x) === group(it)).length + "</span></div>";
     };
     const row2 = (it, i) => head(it, i) + '<button type="button" class="ed-row" data-ed-at="' + i + '"' + (i === at ? ' aria-current="true"' : "") + ">" + inner(it) + "</button>";
     openDialog({
       cls: "ed-modal",
-      title: desk ? desk.title : o.ed.r != null && o.ed.e ? t("Rev {R}, {DATE}").split("{R}").join(String(o.ed.r)).split("{DATE}").join(editionDay(o.ed.e)) : editionSaid(o.ed, t("What is new in rev {R}"), t("What is new in revision {E}")),
+      title: desk2 ? desk2.title : o.ed.r != null && o.ed.e ? t("Rev {R}, {DATE}").split("{R}").join(String(o.ed.r)).split("{DATE}").join(editionDay(o.ed.e)) : editionSaid(o.ed, t("What is new in rev {R}"), t("What is new in revision {E}")),
       name: o.name,
       back: o.back,
-      body: '<div class="ed-panel" data-i18n-skip><div class="ed-left">' + (note ? editionNoteHtml(note, "ed-note") : "") + (desk ? editionCountsHtml(o.changes.counts) : "") + '<div class="ed-list">' + items.map(row2).join("") + '</div></div><div class="ed-pane" id="edPane" aria-live="polite"></div></div>',
-      actions: desk ? '<button type="button" class="btn" id="edKeep">' + esc(desk.keep) + "</button>" : older ? '<button type="button" class="btn" id="edLoad">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + '</button><button type="button" class="btn primary" id="edKeep">' + esc(t("Keep rev {R}").split("{R}").join(String(o.held.rev))) + "</button>" : '<button type="button" class="btn" id="edKeep">' + esc(t("Not now")) + '</button><button type="button" class="btn primary" id="edLoad">' + esc(c.rev != null ? t("Load rev {R}").split("{R}").join(String(c.rev)) : t("Load the new revision")) + "</button>",
+      body: '<div class="ed-panel" data-i18n-skip><div class="ed-left">' + (note ? editionNoteHtml(note, "ed-note") : "") + (desk2 ? editionCountsHtml(o.changes.counts) : "") + '<div class="ed-list">' + items.map(row2).join("") + '</div></div><div class="ed-pane" id="edPane" aria-live="polite"></div></div>',
+      actions: desk2 ? '<button type="button" class="btn" id="edKeep">' + esc(desk2.keep) + "</button>" : older ? '<button type="button" class="btn" id="edLoad">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + '</button><button type="button" class="btn primary" id="edKeep">' + esc(t("Keep rev {R}").split("{R}").join(String(o.held.rev))) + "</button>" : '<button type="button" class="btn" id="edKeep">' + esc(t("Not now")) + '</button><button type="button" class="btn primary" id="edLoad">' + esc(c.rev != null ? t("Load rev {R}").split("{R}").join(String(c.rev)) : t("Load the new revision")) + "</button>",
       wire: () => {
         const pane = document.getElementById("edPane"), list2 = document.querySelector(".ed-list");
         const draw = () => {
-          pane.innerHTML = editionPaneHtml(items[at], o.held, c, desk);
-          if (desk && desk.wirePlace) desk.wirePlace(pane, items[at], (sel) => {
+          pane.innerHTML = editionPaneHtml(items[at], o.held, c, desk2);
+          if (desk2 && desk2.wirePlace) desk2.wirePlace(pane, items[at], (sel) => {
             const r = list2.querySelector('[data-ed-at="' + at + '"]');
             if (r) r.innerHTML = inner(items[at]);
             draw();
@@ -39484,7 +39642,7 @@ What is typed here stays in this browser.`;
           });
           pane.querySelectorAll("[data-ed-mine]").forEach((b) => {
             b.onclick = () => {
-              desk.toggle(items[at]);
+              desk2.toggle(items[at]);
               const r = list2.querySelector('[data-ed-at="' + at + '"]');
               if (r) r.innerHTML = inner(items[at]);
               draw();
@@ -39544,9 +39702,9 @@ What is typed here stays in this browser.`;
   }
   var deskReads = /* @__PURE__ */ new Map();
   var deskFail = /* @__PURE__ */ new Map();
-  function readParsed(name, desk, mtime) {
-    const at = (desk || "") + "/" + name + "|" + mtime;
-    if (!deskReads.has(at)) deskReads.set(at, eReadCatalogFile(name, desk).then((got) => {
+  function readParsed(name, desk2, mtime) {
+    const at = (desk2 || "") + "/" + name + "|" + mtime;
+    if (!deskReads.has(at)) deskReads.set(at, eReadCatalogFile(name, desk2).then((got) => {
       if (!got || !got.text) {
         deskFail.set(at, fileReadCode(got || { why: "read" }));
         return null;
@@ -41477,8 +41635,8 @@ What is typed here stays in this browser.`;
     sec("Storage");
     {
       const lsBad = S(() => E_LS_OK) === "false", ssBad = S(() => E_SS_OK) === "false";
-      const desk = S(() => eDeskFileShown()), trouble = eSaveTrouble();
-      if (desk !== "-") row2("desk file", desk);
+      const desk2 = S(() => eDeskFileShown()), trouble = eSaveTrouble();
+      if (desk2 !== "-") row2("desk file", desk2);
       else row2("localStorage", lsBad ? "IN-MEMORY ONLY - edits last only until this tab closes" : "OK", lsBad);
       row2("last saved", S(() => eLastSaved() ? dateWords(eLastSaved(), { time: true }) : ""));
       if (trouble) row2("not saved since", S(() => dateWords(trouble.since, { time: true })), true);
@@ -43936,6 +44094,7 @@ What is typed here stays in this browser.`;
   var catalog_offer_exports = {};
   __export(catalog_offer_exports, {
     acceptOffer: () => acceptOffer,
+    atGap: () => atGap,
     checkAdopted: () => checkAdopted,
     eOfferCatalog: () => eOfferCatalog,
     eOfferCatalogAtBoot: () => eOfferCatalogAtBoot,
@@ -45982,7 +46141,7 @@ What is typed here stays in this browser.`;
   }
   function mgCardOpensWithText(m) {
     const l = cardLang(m);
-    const ps = parts(m, l);
+    const ps = ownParts(m, l);
     const raw = ps && ps[0] || "";
     if (!raw) return "";
     const stripped = stripLeadingGreetingAndPax(raw);
@@ -45990,7 +46149,7 @@ What is typed here stays in this browser.`;
   }
   function mgCardOpensWithHtml(m) {
     const l = cardLang(m);
-    const ps = parts(m, l);
+    const ps = ownParts(m, l);
     const raw = ps && ps[0] || "";
     if (!raw) return "";
     const stripped = stripLeadingGreetingAndPax(raw);
@@ -49651,15 +49810,15 @@ What is typed here stays in this browser.`;
     return out;
   }
   function editorRows(target) {
-    const desk = !screenOn;
+    const desk2 = !screenOn;
     const chip = target.closest(".cat-chip[data-k]");
     if (chip) {
       const k = chip.getAttribute("data-k");
-      return besideRows(pillRows(k, { desk }), "Edit this category", () => hooks.openCategoryEditor(k, true));
+      return besideRows(pillRows(k, { desk: desk2 }), "Edit this category", () => hooks.openCategoryEditor(k, true));
     }
     const ir = target.closest("#meIntents label"), inp = ir && ir.querySelector("input");
     const at = inp ? intentIdxOfId(inp.value) : -1;
-    if (at > -1) return besideRows(intentRows2(at, { desk }), "Edit this scenario", () => hooks.openIntentEditor(at));
+    if (at > -1) return besideRows(intentRows2(at, { desk: desk2 }), "Edit this scenario", () => hooks.openIntentEditor(at));
     const nx = target.closest(".nx-row[data-to]");
     if (nx) {
       const id = nx.getAttribute("data-to");
@@ -51652,6 +51811,7 @@ What is typed here stays in this browser.`;
       dropTyping();
     } catch (e) {
     }
+    forgetAnswers();
     try {
       dropConversations();
     } catch (e) {
@@ -52579,16 +52739,17 @@ What is typed here stays in this browser.`;
     return edUnsaved() + factsUnsaved();
   }
   function heldTyping() {
-    return { editors: edTypingNow(), facts: factsTypingNow() };
+    return { editors: edTypingNow(), facts: factsTypingNow(), flag: flagTypingNow() };
   }
   var editorKinds = () => [CARD_KIND, SCENARIO_KIND, CATEGORY_KIND];
   function typingBack(t2) {
     edTypingBack(t2.editors, Object.fromEntries(editorKinds().map((k) => [k.place, k.back])));
     factsTypingBack(t2.facts);
+    flagTypingBack(t2.flag);
   }
 
   // src/main.js
-  Object.assign(globalThis, bubble_exports, icons_exports, stock_exports, polish_exports, content_model_exports, words_exports, greeting_exports, card_fields_exports, card_flag_exports, card_flag_desk_exports, card_share_exports, cat_roles_exports, env_exports, card_model_exports, card_blocks_exports, storage_exports, columns_exports, spell_exports, scoring_exports, affinity_exports, intent_text_exports, maintenance_exports, shortcuts_exports, card_order_exports, catalog_exports, catalog_v2_exports, collapse_exports, tour_exports, editors_exports, catalog_file_exports, card_carry_exports, lang_tabs_exports, card_editor_exports, card_margin_exports, card_chain_exports, macros_json_exports, tabs_exports, motion_exports, fifth_exports, manage_exports, settings_exports, card_search_exports, list_pointer_exports, facts_exports, ui_lang_exports, rail_list_exports, pack_exports, shed_exports, favourites_exports, rail_panel_exports, paint_exports, search_marks_exports, empty_mark_exports, launch_mark_exports, dialog_exports, header_menus_exports, card_score_exports, search_box_exports, keydown_exports, catalog_offer_exports, catalog_history_exports, team_join_exports, edition_changes_exports, edition_panel_exports, desk_look_exports, catalog_trust_exports, pops_exports, recency_exports, on_open_exports, local_memory_exports, shortcuts_list_exports, pill_state_exports, cat_identity_exports, cat_relevance_exports, about_exports, pill_nav_peek_exports, card_intent_exports, page_scroll_exports, entry_walk_exports, intent_id_exports, css_esc_exports, pill_walk_exports, catalog_boot_exports, cat_set_exports, esc_exports, copy_entry_exports, card_node_exports, intent_clear_exports, escape_ladder_exports, card_body_exports, card_pool_exports, role_drum_exports, role_turn_exports, variables_exports, gender_drum_exports, gender_turn_exports, field_clear_exports, cut_text_exports, dom_exports, theme_exports, card_counts_exports, rebuild_exports, render_exports, mark_exports, intent_pick_exports, note_pane_exports, card_reword_exports, deck_exports, pills_bar_exports, lang_seg_exports, repaint_exports, pills_box_exports, agent_exports, ids_exports, browser_suggest_exports, run_shortcut_exports, app_state_exports, host_exports, hooks_exports, restart_exports, pick_exports, next_dock_exports, lanes_exports, edition_marks_exports, screen_tabs_exports, search_meaning_exports, org_model_exports, proxy_ask_exports, status_text_exports, typing_aside_exports, choices_exports, revision_exports, revision_news_exports);
+  Object.assign(globalThis, bubble_exports, icons_exports, stock_exports, polish_exports, content_model_exports, words_exports, greeting_exports, card_fields_exports, card_flag_exports, card_flag_desk_exports, card_share_exports, cat_roles_exports, env_exports, card_model_exports, card_blocks_exports, storage_exports, columns_exports, spell_exports, scoring_exports, affinity_exports, intent_text_exports, maintenance_exports, shortcuts_exports, card_order_exports, catalog_exports, catalog_v2_exports, collapse_exports, tour_exports, editors_exports, catalog_file_exports, card_carry_exports, lang_tabs_exports, card_editor_exports, card_margin_exports, card_chain_exports, macros_json_exports, tabs_exports, motion_exports, fifth_exports, manage_exports, settings_exports, card_search_exports, list_pointer_exports, facts_exports, ui_lang_exports, rail_list_exports, pack_exports, shed_exports, favourites_exports, rail_panel_exports, paint_exports, search_marks_exports, empty_mark_exports, launch_mark_exports, dialog_exports, header_menus_exports, card_score_exports, search_box_exports, keydown_exports, catalog_offer_exports, catalog_history_exports, team_join_exports, edition_changes_exports, edition_panel_exports, desk_look_exports, catalog_trust_exports, pops_exports, recency_exports, on_open_exports, local_memory_exports, shortcuts_list_exports, pill_state_exports, cat_identity_exports, cat_relevance_exports, about_exports, pill_nav_peek_exports, card_intent_exports, page_scroll_exports, entry_walk_exports, intent_id_exports, css_esc_exports, pill_walk_exports, catalog_boot_exports, cat_set_exports, esc_exports, copy_entry_exports, card_node_exports, intent_clear_exports, escape_ladder_exports, card_body_exports, card_pool_exports, role_drum_exports, role_turn_exports, variables_exports, gender_drum_exports, gender_turn_exports, field_clear_exports, cut_text_exports, dom_exports, theme_exports, card_counts_exports, rebuild_exports, render_exports, mark_exports, intent_pick_exports, note_pane_exports, card_reword_exports, deck_exports, pills_bar_exports, lang_seg_exports, repaint_exports, pills_box_exports, agent_exports, ids_exports, browser_suggest_exports, run_shortcut_exports, app_state_exports, host_exports, hooks_exports, restart_exports, pick_exports, next_dock_exports, lanes_exports, edition_marks_exports, screen_tabs_exports, search_meaning_exports, org_model_exports, proxy_ask_exports, status_text_exports, typing_aside_exports, choices_exports, reply_line_exports, revision_exports, revision_news_exports);
   Object.defineProperty(globalThis, "list", { get: () => list });
   Object.defineProperty(globalThis, "pax", { get: () => pax });
   Object.defineProperty(globalThis, "intentEl", { get: () => intentEl });
@@ -52662,6 +52823,7 @@ What is typed here stays in this browser.`;
   Object.defineProperty(globalThis, "intentOrderLoaded", { get: () => intentOrderLoaded });
   function boot() {
     wireHooks({
+      accountPainted: paintShareMark,
       shedSnap,
       shedStage,
       shedAnimate,
@@ -52831,7 +52993,7 @@ What is typed here stays in this browser.`;
     paintCatPrivate();
     eOfferCatalogAtBoot();
     wireTeamJoin({ holds: doorHolds, whenOpen: whenDoorLowers, again: signinAgain });
-    wireCardShare();
+    wireCardShare({ atGap, revisionDue, signinOpen: signinOpenNow, closeAccount: () => closeSigninPanel(false) });
     syncRoleWheel();
     maybeStartTour();
     wireHostCatalogWatch();

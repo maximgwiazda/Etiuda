@@ -130,6 +130,7 @@ import * as nextDock from "./modules/next-dock.js";
 import * as lanes from "./modules/lanes.js";
 import * as editionMarksMod from "./modules/edition-marks.js";
 import * as choices from "./modules/choices.js";
+import * as replyLine from "./modules/reply-line.js";
 import * as revisionNews from "./modules/revision-news.js";
 import * as revision from "./modules/revision.js";
 import * as screenTabs from "./modules/screen-tabs.js";
@@ -138,7 +139,7 @@ import * as orgModelMod from "./modules/org-model.js";
 import * as proxyAsk from "./modules/proxy-ask.js";
 import * as signin from "./modules/signin.js";
 import * as typingAside from "./modules/typing-aside.js";
-Object.assign(globalThis, bubble, icons, stock, polish, contentModel, words, greeting, cardFields, cardFlag, cardFlagDesk, cardShare, catRoles, env, cardModel, cardBlocks, storage, columns, spell, scoring, affinity, intentText, maintenance, shortcuts, cardOrder, catalog, catalogV2, collapse, tour, editors, catalogFile, cardCarry, langTabs, cardEditor, cardMargin, cardChain, macrosJson, tabs, motion, fifth, manage, settings, cardSearch, listPointer, facts, uiLang, railList, personalPack, shed, favourites, railPanel, paint, searchMarks, emptyMark, launchMarkMod, dialog, headerMenus, cardScore, searchBox, keydown, catalogOffer, catalogHistory, teamJoin, editionChangesMod, editionPanel, deskLook, catalogTrustMod, pops, recency, onOpen, localMemory, shortcutsList, pillState, catIdentity, catRelevance, about, pillNavPeek, cardIntent, pageScroll, entryWalk, intentId, cssEsc, pillWalk, catalogBoot, catSet, esc, copyEntry, cardNode, intentClear, escapeLadder, cardBody, pool, roleDrum, roleTurn, variables, genderDrum, genderTurn, fieldClear, cutText, dom, theme, cardCounts, rebuild, render, mark, intentPick, notePane, cardReword, deck, pillsBar, langSeg, repaint, pillsBox, agent, ids, browserSuggest, runShortcut, appState, host, hookSlots, restart, pick, nextDock, lanes, editionMarksMod, screenTabs, searchMeaning, orgModelMod, proxyAsk, statusText, typingAside, choices, revision, revisionNews);
+Object.assign(globalThis, bubble, icons, stock, polish, contentModel, words, greeting, cardFields, cardFlag, cardFlagDesk, cardShare, catRoles, env, cardModel, cardBlocks, storage, columns, spell, scoring, affinity, intentText, maintenance, shortcuts, cardOrder, catalog, catalogV2, collapse, tour, editors, catalogFile, cardCarry, langTabs, cardEditor, cardMargin, cardChain, macrosJson, tabs, motion, fifth, manage, settings, cardSearch, listPointer, facts, uiLang, railList, personalPack, shed, favourites, railPanel, paint, searchMarks, emptyMark, launchMarkMod, dialog, headerMenus, cardScore, searchBox, keydown, catalogOffer, catalogHistory, teamJoin, editionChangesMod, editionPanel, deskLook, catalogTrustMod, pops, recency, onOpen, localMemory, shortcutsList, pillState, catIdentity, catRelevance, about, pillNavPeek, cardIntent, pageScroll, entryWalk, intentId, cssEsc, pillWalk, catalogBoot, catSet, esc, copyEntry, cardNode, intentClear, escapeLadder, cardBody, pool, roleDrum, roleTurn, variables, genderDrum, genderTurn, fieldClear, cutText, dom, theme, cardCounts, rebuild, render, mark, intentPick, notePane, cardReword, deck, pillsBar, langSeg, repaint, pillsBox, agent, ids, browserSuggest, runShortcut, appState, host, hookSlots, restart, pick, nextDock, lanes, editionMarksMod, screenTabs, searchMeaning, orgModelMod, proxyAsk, statusText, typingAside, choices, replyLine, revision, revisionNews);
 
 /* These are replaced wholesale rather than filled in place, so the monolith has to read the
    binding rather than the copy taken above, before any catalog existed. A name mutated in place
@@ -228,6 +229,7 @@ Object.defineProperty(globalThis, "intentOrderLoaded", { get: () => intentId.int
 function boot(){
   // Every app-level action the lower layer calls upwards, before a line of boot can call one
   hookSlots.wireHooks({
+    accountPainted: cardShare.paintShareMark,
     shedSnap: shed.shedSnap,
     shedStage: shed.shedStage,
     shedAnimate: shed.shedAnimate,
@@ -476,7 +478,7 @@ function boot(){
   catalogOffer.eOfferCatalogAtBoot();
   // A sealed catalog in the folder this desk cannot open, and any request to join its team
   teamJoin.wireTeamJoin({ holds: signin.doorHolds, whenOpen: signin.whenDoorLowers, again: signin.signinAgain });
-  cardShare.wireCardShare();
+  cardShare.wireCardShare({atGap:catalogOffer.atGap, revisionDue:revision.revisionDue, signinOpen:signin.signinOpenNow, closeAccount:()=>signin.closeSigninPanel(false)});
   // The role wheel, which waits on the sample until a reply names somebody
   agent.syncRoleWheel();
   /* A FIRST RUN OPENS ON THE EMPTY DESK and the tour starts by itself once the logo has formed; it
