@@ -785,7 +785,7 @@ try {
        foot and the privacy line are gone from the first sight, the points behind the press. Was: "Etiuda Desk starts with a sign-in.", row 1's line,
        the three steps, "No licence key to keep", "Signing in", the providers and the short privacy line present, "Sign in to Etiuda" and
        "Your seat belongs to your account, ..." absent. */
-    const hasDesigned = ["Sign in to Etiuda",
+    const hasDesigned = ["Sign in to Etiuda Desk",
       "Sign in with a work or personal account to use its licence or start a 14-day trial.",
       "One person, on up to three computers.", "What signing in does", "Sign in with Microsoft", "Sign in with Google",
       "A work, school or personal account."].every(s => ui.txt.includes(s))
@@ -846,10 +846,10 @@ try {
     const isPl = cfg.desk.eUiLang === "pl";
     /* As designed; was: the old heading, steps, foot and privacy line present, "Logowanie do Etiudy" absent (PL), "Etiuda Desk starts with a sign-in." present (EN). */
     const designed = isPl
-      ? ["Logowanie do Etiudy", "Logowanie kontem służbowym lub osobistym daje dostęp do jego licencji albo rozpoczyna 14-dniowy okres próbny.",
+      ? ["Logowanie do Etiudy Desk", "Logowanie kontem służbowym lub osobistym daje dostęp do jego licencji albo rozpoczyna 14-dniowy okres próbny.",
          "Jedna osoba, najwyżej na trzech komputerach.", "Co daje logowanie", "Zaloguj się kontem Microsoft", "Zaloguj się kontem Google", "Konto służbowe, szkolne lub osobiste."].every(s => res.txt.includes(s))
          && !res.txt.includes("Nie teraz") && !res.rawTxt.includes("Co się stanie")
-      : res.txt.includes("Sign in to Etiuda") && res.txt.includes("What signing in does") && !res.txt.includes("Not now")
+      : res.txt.includes("Sign in to Etiuda Desk") && res.txt.includes("What signing in does") && !res.txt.includes("Not now")
         && !res.txt.includes("Etiuda Desk starts with a sign-in.");
     const copyOld = isPl
       ? ["Etiuda Desk zaczyna się od zalogowania.", "W przeglądarce otwiera się strona logowania",
