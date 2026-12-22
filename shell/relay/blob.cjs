@@ -761,6 +761,8 @@ function forkIn(docs, chain, teamId) {
    `slot` is the catalog as the relay knows it, a hash under the team's id, so the relay learns no catalog's id. `id` is the offer's,
    so an ended permission posted again is known. `box` is the epoch's public half, made from the team key (authorBox): the author
    seals to it and every holder of that key opens, so the author writes what it cannot read back from anyone else. */
+/* The furthest one revision of an author's may stand above their last: a leader who stops them always has a number above it to publish under. */
+const AUTHOR_REV_JUMP = 10000;
 const AUTHOR_KIND = "etiuda-author", AUTHOR_SEAL_INFO = "etiuda-relay-author-seal-1", AUTHOR_BOX_INFO = "etiuda-relay-author-box-1";
 const AUTHOR_FIELDS = ["author", "box", "epoch", "format", "id", "kind", "lead", "rt", "sig", "slot", "t", "team"];
 const PKCS8_X25519 = Buffer.from("302e020100300506032b656e04220420", "hex");
@@ -1039,7 +1041,7 @@ module.exports = {
   REASONS, refusal, isId, isDeskId, aadOf, padStep, frame, unframe, uploadBytes, signUpload, verifyUpload, verifySigned, seal, openBlob,
   REFUSED_PREFIX, REFUSED_KIND,
   inviteRefusedSignedBytes, inviteRefusedGenuine,
-  AUTHOR_KIND, authorSlot, authorBytes, authorGenuine, authorsOf, authorBox, authorSealKey, authorTeamKey,
+  AUTHOR_KIND, AUTHOR_REV_JUMP, authorSlot, authorBytes, authorGenuine, authorsOf, authorBox, authorSealKey, authorTeamKey,
   checkPath, writerOf, placeOf, counterFresh, raiseCounter, revLoad, revCurrent, checkBlobSize, checkTeamSize, checkRate,
   HANDOVER_PREFIX, HANDOVER_KIND, HANDOVER_STEPS, canon, signedBytes, handoverSignedBytes, handoverGenuine, handedTo, genuineChain, forkIn,
 };

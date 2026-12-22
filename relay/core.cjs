@@ -1478,7 +1478,7 @@ function createCore(deps) {
     if (m.del === true) return no("outside-place");
     if (m.epoch !== row.by.epoch || m.epoch !== Math.max(1, team.epoch)) return no("epoch");
     if (m.supersedes !== row.cur) return no("superseded");
-    if (!(m.rev > row.rev)) return no("replay-rev");
+    if (!(m.rev > row.rev) || m.rev - row.rev > B.AUTHOR_REV_JUMP) return no("replay-rev"); /* plant:author-jump */
     return { ok: true, team, s, max: B.BLOB_MAX, pub, lead: false, invite: null, author: row };
   }
 

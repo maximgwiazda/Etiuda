@@ -417,6 +417,18 @@ async function away() {
   check(at.cur !== three.id && at.rev === 3 && JSON.parse((joiner.file(FILE) || "sealed:2:{}").slice(9)).rev === 3, "taken after the team's key moved, it is sent again under the new one, so who joins later opens it", [at, lead.says, joiner.says]);
   lead.stop(); joiner.stop();
 }
+console.log("\n10. a revision number far above the last");
+{
+  const { w, by, s } = await live(), most = 10000, desk = channel(w, w.desk, "desk:" + w.desk.place, [1]);
+  const one = await put(w, w.author, s, by, { rev: 1 });
+  await desk.look();
+  const far = await put(w, w.author, s, by, { rev: most + 2, supersedes: one.id }), top = await put(w, w.author, s, by, { rev: Number.MAX_SAFE_INTEGER, supersedes: one.id });
+  const near = await put(w, w.author, s, by, { rev: most + 1, supersedes: one.id }), next = await put(w, w.author, s, by, { rev: 2 * most + 1, supersedes: near.id });
+  check(said(far) === "replay-rev" && said(top) === "replay-rev" && near.status === 200 && next.status === 200, "the server takes no revision more than 10,000 above the author's last, so the leader keeps numbers above it", [said(far), said(top), said(near), said(next)]);
+  await desk.look();
+  check(JSON.parse((desk.file(FILE) || "sealed:1:{}").slice(9)).rev === 1, "nor does a desk take one that far above the last it took", desk.says);
+  desk.stop();
+}
 console.log("\n" + (failed ? "relay-authors: " + failed + " of " + asserted + " assertions FAILED" : "relay-authors: all " + asserted + " assertions passed"));
 fs.rmSync(WORK, { recursive: true, force: true });
 process.exit(failed ? 1 : 0);
