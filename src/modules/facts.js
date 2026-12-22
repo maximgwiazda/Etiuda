@@ -30,7 +30,7 @@ function factsIsCustom(){
 }
 /* The text as HTML with its addresses marked for one-click copy: as written, a scheme kept and the sentence's closing
    punctuation left out, https:// given only where none was written, and an e-mail address copying as itself. */
-const FACT_ADDRESS=/(?<![\p{L}\p{N}])(?:[a-z0-9._%+-]+@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}|(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?(?:[\/?#]\S*)?)/giu;
+const FACT_ADDRESS=/(?<![\p{L}\p{N}@])(?:[a-z0-9._%+-]+@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}|(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?(?:[\/?#]\S*)?)/giu;
 function factAddressEnd(raw){
   for(;;){
     const c=raw.slice(-1);
@@ -42,6 +42,8 @@ function factsHtml(s){
   let html="", last=0;
   for(const m of s.matchAll(FACT_ADDRESS)){
     const raw=factAddressEnd(m[0]);
+    /* Before an @ the text is a name, and what follows it is another host. */
+    if(s[m.index+raw.length]==="@") continue;
     const mail=/^[^/]+@/.test(raw);
     if(!mail){
       // Skip "fee-like" leftovers if any; require a real TLD segment of letters only

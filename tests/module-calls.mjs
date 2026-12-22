@@ -661,6 +661,8 @@ const eq = (got, want) => got === want ? true
     () => eq([...String(typeof FA.factsHtml === "function" && FA.factsHtml("Fees (example.com/fees), bags: example.com/bags. Old http://example.org/a_(b) and help@firm.example."))
       .matchAll(/data-copy="([^"]*)"/g)].map(x => x[1]).join(" "),
       "https://example.com/fees https://example.com/bags http://example.org/a_(b) help@firm.example"));
+  await check("facts.js", "6c an address holding another's name before an @ is no link to the host after it",
+    () => eq(String(typeof FA.factsHtml === "function" && FA.factsHtml("Do not open https://example.com@evil.com today")).includes("data-copy"), false));
   if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
   const mainSrc = (await import("node:fs")).readFileSync(join(MODDIR, "..", "main.js"), "utf8");
   const asideSrc = (await import("node:fs")).readFileSync(join(MODDIR, "typing-aside.js"), "utf8");
