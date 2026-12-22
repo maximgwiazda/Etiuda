@@ -26895,6 +26895,7 @@ What is typed here stays in this browser.`;
       edEntry = entry;
       edRefresh = typeof cfg.refresh === "function" ? cfg.refresh : null;
       edMulti();
+      mountModalBody();
     }
     if (!edStepping) edRestEnd();
     placeDialog(cfg.place);
@@ -43893,7 +43894,7 @@ What is typed here stays in this browser.`;
     );
     drawPrev();
     if (panel) edPanelDraw(panel);
-    const firstEl = nameEls[primary];
+    const firstEl = nameEls[!isNew && origFor(lang) ? lang : primary];
     if (firstEl && firstEl.focus) {
       firstEl.focus();
       try {
@@ -43947,7 +43948,7 @@ What is typed here stays in this browser.`;
     });
     if (!isNew) {
       if (!Number.isInteger(i) || i < 0 || i >= intentCount()) {
-        toast("Scenario not found");
+        toastRefusal(t("Scenario not found"));
         return;
       }
       intentStoreKeys().forEach((k) => {
@@ -44055,12 +44056,12 @@ What is typed here stays in this browser.`;
         const k = intentFieldKey(f, l), typed2 = ieVal(f, l);
         next[k] = typed2 != null ? typed2 : f === "clause" ? "" : val[k];
       }));
-      const primary = CONTENT_LANGS[0], clause = langFieldId("ie", "clause", primary);
+      const primary = CONTENT_LANGS[0], topic = langFieldId("ie", "topic", primary);
       const hasForm = next[intentFieldKey("clause", primary)] || next[intentFieldKey("topic", primary)];
       if (!hasForm) {
         const land = () => {
           edLangTab(modalCard, primary);
-          const el = $("#" + clause);
+          const el = $("#" + topic);
           if (el) el.focus();
         };
         edPanelMiss(modalCard, ["topic", "clause"].map((f, k) => {
@@ -44075,7 +44076,7 @@ What is typed here stays in this browser.`;
       } else if (isCustom) {
         const ix = (pack.intentCustom || []).findIndex((x) => x.id === id);
         if (ix < 0) {
-          toast("Scenario not found");
+          toastRefusal(t("Scenario not found"));
           return;
         }
         pack.intentCustom[ix] = Object.assign({ id }, next);

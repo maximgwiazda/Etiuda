@@ -6,7 +6,7 @@ import { intentNavName, commentTokensInUse } from "./intent-text.js";
 import { langTabs, langPane, langFieldId, langEndonym } from "./lang-tabs.js";
 import { displayIntentRows, drawIntentRail } from "./rail-list.js";
 import { drawPills } from "./tabs.js";
-import { offerUndo, t, tc, toast, counted } from "./ui-lang.js";
+import { offerUndo, t, tc, toast, toastRefusal, counted } from "./ui-lang.js";
 import { edpIcon, edPanelHtml, edPanelWire, edPanelDraw, edPanelSaved, edPanelMiss, edPanelNotice } from "./ed-panel.js";
 import { edLangName, edLangTab, edOpenLang, edMarkTabs } from "./ed-words.js";
 import { cardTitle } from "./card-model.js";
@@ -287,7 +287,8 @@ function openCategoryEditor(k,fromPill,onMade){
             kk=>openCategoryEditor(kk,fromPill));
   drawPrev();
   if(panel) edPanelDraw(panel);
-  const firstEl=nameEls[primary];
+  // The conversation's language where the category is named in it, else the first.
+  const firstEl=nameEls[!isNew && origFor(lang) ? lang : primary];
   if(firstEl && firstEl.focus){
     firstEl.focus();
     try{ firstEl.select(); }catch(_){}
@@ -356,7 +357,7 @@ function openIntentEditor(idx, fromManage, onMade){
   if(!isNew){
     /* Number.isInteger first: every comparison against NaN is false, so a non-numeric
        argument walked through a bare range check and opened an editor full of undefined. */
-    if(!Number.isInteger(i)||i<0||i>=intentCount()){ toast("Scenario not found"); return; }
+    if(!Number.isInteger(i)||i<0||i>=intentCount()){ toastRefusal(t("Scenario not found")); return; }
     intentStoreKeys().forEach(k=>{ val[k]=SW_STORE[k][i]||""; });
   }
   /* Show the comment fields only when something can consume them - or when this intent already
@@ -463,11 +464,11 @@ function openIntentEditor(idx, fromManage, onMade){
       const k=intentFieldKey(f,l), typed=ieVal(f,l);
       next[k] = (typed!=null) ? typed : (f==="clause" ? "" : val[k]);
     }));
-    const primary=CONTENT_LANGS[0], clause=langFieldId("ie","clause",primary);
+    const primary=CONTENT_LANGS[0], topic=langFieldId("ie","topic",primary);
     const hasForm=next[intentFieldKey("clause",primary)] || next[intentFieldKey("topic",primary)];
     /* Only the PRIMARY language is asked for, which is what makes a second language additive. */
     if(!hasForm){
-      const land=()=>{ edLangTab(modalCard,primary); const el=$("#"+clause); if(el) el.focus(); };
+      const land=()=>{ edLangTab(modalCard,primary); const el=$("#"+topic); if(el) el.focus(); };
       edPanelMiss(modalCard, ["topic","clause"].map((f,k)=>{
         const el=$("#"+langFieldId("ie",f,primary));
         return {sec:"names", field:el, after:el && el.closest && el.closest(".field-wrap"), message:k ? "" : t("A scenario needs a name."), land:land};
@@ -479,7 +480,7 @@ function openIntentEditor(idx, fromManage, onMade){
       pack.intentCustom.push(Object.assign({id:newId},next));
     } else if(isCustom){
       const ix=(pack.intentCustom||[]).findIndex(x=>x.id===id);
-      if(ix<0){ toast("Scenario not found"); return; }
+      if(ix<0){ toastRefusal(t("Scenario not found")); return; }
       pack.intentCustom[ix]=Object.assign({id:id},next);
     } else {
       /* Only what differs from the catalog's own wording is kept, so a field left as the catalog has it takes the next

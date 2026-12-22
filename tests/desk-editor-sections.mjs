@@ -18,7 +18,10 @@
  *   es12 typing for an entry gone from the catalog opens as a new entry, with the line at the top of its first section
  *   es13 typing made over one team's catalog opens nothing after another team's is taken
  *   es14 and it comes back once when its own catalog is on screen again, what was typed in the other kept apart
- *   es15 in a Polish conversation the editor of a reply or a scenario opens on the Polish; a new reply on the first language
+ *   es15 in a Polish conversation the editor of a reply, a scenario or a category opens on the Polish, the caret in it; a new reply or
+ *        category on the first language
+ *   es16 a new scenario refused at Save has the caret in the field the message stands under
+ *   es17 asking for a scenario that is not there is said as a refusal
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -32,7 +35,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 15;
+const EXPECTED = 17;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -421,13 +424,33 @@ try {
   await l.evaluate(() => setLang("pl")); await sleep(300);
   await pencil(); opened.reply = await inHand(); await shut();
   await l.evaluate(() => openIntentEditor(0)); await sleep(300); opened.scenario = await inHand(); await shut();
+  await l.evaluate(id => openCategoryEditor(findCard(id).c), ids[0]); await sleep(300); opened.category = await inHand(); await shut();
+  await l.evaluate(() => openCategoryEditor(null)); await sleep(300); opened.freshCategory = await inHand(); await shut();
   await l.evaluate(() => openCardEditor(null)); await sleep(300); opened.fresh = await inHand(); await shut();
   await l.evaluate(() => setLang("en")); await sleep(300);
   await pencil(); opened.english = await inHand(); await shut();
-  await l.close();
   check(opened.reply === "pl me_t_pl" && opened.scenario === "pl ie_clause_pl"
+      && opened.category === "ce_name_pl" && opened.freshCategory === "ce_name_en"
       && opened.fresh === "en me_t_en" && opened.english === "en me_t_en",
-    "es15 an editor opens on the conversation's language, its field in hand, and a new reply on the first", opened);
+    "es15 an editor opens on the conversation's language, its field in hand, and a new one on the first", opened);
+
+  await l.evaluate(() => openIntentEditor(null)); await sleep(300);
+  await l.click("#ieSave"); await sleep(250);
+  const missed = await l.evaluate(() => {
+    const said = document.querySelector("#modalCard .edp-missing"), at = document.activeElement;
+    return { at: at.id, under: said && said.previousElementSibling && said.previousElementSibling.querySelector("input")
+      ? said.previousElementSibling.querySelector("input").id : "" };
+  });
+  await shut();
+  check(missed.under === "ie_topic_en" && missed.at === missed.under,
+    "es16 a refused new scenario has the caret in the field the message stands under", missed);
+
+  await l.evaluate(() => openIntentEditor(-1)); await sleep(250);
+  const gone = await l.evaluate(() => ({ cls: document.getElementById("toast").className, said: document.getElementById("toast").textContent,
+    editor: !document.getElementById("modal").hidden }));
+  await l.close();
+  check(/\brefusal\b/.test(gone.cls) && gone.said === "Scenario not found" && !gone.editor,
+    "es17 a scenario that is not there is said as a refusal, and no editor opens", gone);
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
