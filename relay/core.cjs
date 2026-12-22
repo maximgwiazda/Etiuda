@@ -105,6 +105,9 @@ const ADDRESSED_BYTES = 64 * 1024;
 /* A file of a catalog somebody else than the team's leader writes, in the one slot the leader's permission names (authors). */
 const AUTHOR_PLACE = /^author:[0-9a-f]{32}$/;
 const AUTHOR_ROWS_MAX = 64, AUTHOR_ENDED_MAX = 512;
+/* What the leader passes on to such an author: sealed items, each addressed to one permission's author, bounded as an addressed item is. An answered
+   one keeps its answer alone. PASSED_ROWS bounds a team's rows, waiting and answered. */
+const PASSED_ROWS = 400, PASSED_SAID = ["yes", "no"], B64URL = /^[A-Za-z0-9_-]+$/;
 const toOf = m => (m && typeof m.place === "string" && m.place.startsWith("to:") && isId(m.place.slice(3)) ? m.place.slice(3) : null);
 
 const is = (re, v) => typeof v === "string" && re.test(v);
@@ -171,6 +174,10 @@ const doorBytes = (rt, t, refs) => Buffer.from("etiuda-relay-door\n" + rt + "\n"
 /* The permissions the lead has given, replacing the last list: each {by, over}, `by` signed by the lead on its own (blob.cjs) and `over`
    the blob of that catalog the team holds now, or null. */
 const authorsBytes = (rt, t, authors) => Buffer.from("etiuda-relay-authors\n" + rt + "\n" + t + "\n" + canon({ authors }), "utf8");
+/* The lead's items for authors: `put` each named by its id, its permission's id and the hash of its sealed bytes, `take` the ids taken back. */
+const passedBytes = (rt, t, put, take) => Buffer.from("etiuda-relay-passed\n" + rt + "\n" + t + "\n" + canon({ put, take }), "utf8");
+/* An author's answer to one, signed by the author's key, so the lead's Studio reads it as the author's and not as the relay's word. */
+const passedAnswerBytes = (rt, offer, id, said) => Buffer.from("etiuda-relay-passed-answer\n" + rt + "\n" + offer + "\n" + id + "\n" + said, "utf8");
 /* A desk's hello at the door, under a line of its own so that an ordinary hello's signature opens no door. It binds the desk's
    box, which the lead's answer and the request's seal are made with. */
 const doorHelloBytes = (rt, nonce, keyId, box) => Buffer.from("etiuda-relay-door-hello\n" + rt + "\n" + nonce + "\n" + keyId + "\n" + box + "\n", "utf8");
@@ -1393,13 +1400,21 @@ function createCore(deps) {
     const gone = authorRows().filter(ends);
     if (!gone.length) return;
     for (const r of gone) { store.del("author:" + r.by.slot); authorEnded(r.by.id); }
+    dropPassed(); /* plant:passed-ended */
     dropAuthorSessions();
+  }
+  /* THE ITEMS GO WITH THE PERMISSION THEY WERE PASSED UNDER: whatever ends a row calls this once the rows are as they now stand. A row signed again
+     under a new team key is the same permission, and its items stay: they are sealed to the author's own box. */
+  function dropPassed() {
+    const live = new Set(authorRows().map(r => r.by.id));
+    for (const [k, m] of store.list("pass:")) if (!live.has(m.offer)) { store.del(k); store.del("passct:" + m.id); }
   }
   /* A handover: a permission is the old key's word, so every row goes, and none is ended by it. A leader under a new key signs the same one again
      (authors), and its slot goes on from the author's last number. One the service ended is told as ended by its own notice. */
   function setAuthorsAside() {
     const rows = authorRows().map(r => ({ id: r.by.id, slot: r.by.slot, last: r.last || null, rev: r.rev, at: r.at }));
     for (const r of rows) store.del("author:" + r.slot);
+    dropPassed(); /* plant:passed-handover */
     if (rows.length) store.put("authorsAside", authorsAside().filter(x => !rows.some(r => r.slot === x.slot)).concat(rows).slice(-AUTHOR_ROWS_MAX));
     dropAuthorSessions();
   }
@@ -1448,9 +1463,87 @@ function createCore(deps) {
         store.put("author:" + x.by.slot, plain(had) ? Object.assign({}, had, { by: x.by })
           : { by: x.by, cur: held && (held.root === true || held.author === x.by.slot) ? held.id : null, last: aside.last, rev: aside.rev, at: aside.at });
       }
+      dropPassed(); /* plant:passed-replaced */
       dropAuthorSessions();
     });
     return { ok: true, authors: authorRows().map(authorView), ended };
+  }
+
+  /* The team's items as they stand, those past their keep gone first: a text KEEP_MS after it was passed on, an answer KEEP_MS after it was given. */
+  function passedRows() {
+    const now = clock(), out = [];
+    for (const [k, m] of store.list("pass:")) {
+      if (now - (m.said ? m.saidAt : m.at) > KEEP_MS) { store.del(k); store.del("passct:" + m.id); } /* plant:passed-keep */
+      else out.push(m);
+    }
+    return out;
+  }
+  /* What the lead is told of each, and its author of those that wait. */
+  const passedView = m => ({ id: m.id, offer: m.offer, at: m.at, until: (m.said ? m.saidAt : m.at) + KEEP_MS, said: m.said || null, sig: m.sig || null });
+  const passedFor = rows => { const mine = new Set(rows.map(r => r.by.id)); return passedRows().filter(m => mine.has(m.offer) && !m.said).map(m => ({ id: m.id, offer: m.offer, at: m.at, size: m.size })); };
+
+  /* THE LEAD PASSES SOMETHING ON TO THE AUTHOR OF A CATALOG, or takes it back. Signed by the lead over each item's id, permission and hash, fresh and
+     later than the last taken. Only under a permission that stands. The same item again, its answer lost, changes nothing. An empty call reads
+     how each stands. The relay is told the sizes and the times, and never what an item says or whose work it is. */
+  function passed(rt, body) {
+    const team = teamOf(rt);
+    if (!team || team.store) return no("not-enrolled");
+    const blocked = grantRefused();
+    if (blocked) return blocked;
+    const b = bodyOf(body), put = b.put, take = b.take;
+    if (!Array.isArray(put) || !Array.isArray(take) || put.length > ADDRESSED_MAX || take.length > PASSED_ROWS || !Number.isSafeInteger(b.t)) return no("bad-signature");
+    if (!put.every(x => plain(x) && Object.keys(x).sort().join() === "ct,id,offer" && is(HEX32, x.id) && is(HEX32, x.offer) && is(B64URL, x.ct)) || !take.every(x => is(HEX32, x))
+      || new Set(put.map(x => x.id)).size !== put.length) return no("bad-signature");
+    if (put.some(x => x.ct.length > Math.ceil(ADDRESSED_BYTES * 4 / 3))) return no("blob-size"); /* plant:passed-size */
+    if (!fresh(b.t)) return no("nonce-stale");
+    const named = put.map(x => ({ id: x.id, offer: x.offer, sha: sha256(x.ct) }));
+    if (!verified(team.lead.pub, passedBytes(rt, b.t, named, take), b.sig)) return no("bad-signature"); /* plant:passed-lead */
+    const lapsedLead = leadSeat(team, b.seat, put.length === 0);
+    if (lapsedLead) return lapsedLead;
+    const was = store.get("passedT");
+    if (Number.isSafeInteger(was) && b.t <= was) return no("replay-rev");
+    const lapsed = lapseGate(true);
+    if (lapsed && put.length > 0) return lapsed;
+    const rows = authorRows();
+    if (!put.every(x => rows.some(r => r.by.id === x.offer && r.by.lead === team.lead.pub))) return no("author-ended"); /* plant:passed-standing */
+    const held = passedRows(), fresh2 = named.filter(x => !held.some(m => m.id === x.id));
+    if (named.some(x => held.some(m => m.id === x.id && (m.sha !== x.sha || m.offer !== x.offer)))) return no("superseded");
+    const waits = offer => held.filter(m => m.offer === offer && !m.said && take.indexOf(m.id) < 0).length + fresh2.filter(x => x.offer === offer).length;
+    if (fresh2.some(x => waits(x.offer) > ADDRESSED_MAX) || held.length + fresh2.length > PASSED_ROWS) return no("recipient-full"); /* plant:passed-count */
+    store.atomic(() => {
+      store.put("passedT", b.t);
+      for (const m of held) if (take.indexOf(m.id) > -1) { store.del("pass:" + m.id); store.del("passct:" + m.id); }
+      for (const x of fresh2) {
+        const ct = put.find(p => p.id === x.id).ct;
+        store.put("pass:" + x.id, { id: x.id, offer: x.offer, sha: x.sha, at: clock(), size: ct.length });
+        store.put("passct:" + x.id, ct);
+      }
+    });
+    return { ok: true, passed: passedRows().map(passedView) };
+  }
+
+  /* AN AUTHOR READS ONE ITEM, OR ANSWERS IT, on the session its hello opened: only what was passed on under a standing permission of its own key, one
+     at a time, and still nothing else of the team (sessionOf). An answer erases the text at once and is kept for the lead; a second answer that
+     says otherwise is refused. */
+  function passedAct(rt, token, body) {
+    const team = teamOf(rt), s = anySessionOf(token), b = bodyOf(body);
+    if (!team || !s.ok) return s.ok ? no("not-enrolled") : s;
+    if (s.author !== true) return no("outside-place");
+    const lapsed = lapseGate(true);
+    if (lapsed) return lapsed;
+    const m = is(HEX32, b.id) ? passedRows().find(x => x.id === b.id) : undefined;
+    const row = m ? authorRows().find(r => r.by.id === m.offer) : undefined;
+    if (!row || row.by.lead !== team.lead.pub || row.by.author.keyId !== s.key) return no("missing"); /* plant:passed-own */
+    const lic = teamLicence(), seat = s.seat, pub = row.by.author.public;
+    if (lic === null || !plain(seat) || seat.licence !== lic || seat.pub !== pub || clock() >= seat.until || freedBefore(seat, pub)) return no("seat-lapsed"); /* plant:passed-seat */
+    if (b.said === undefined) return m.said ? no("missing") : { ok: true, id: m.id, ct: store.get("passct:" + m.id) };
+    if (PASSED_SAID.indexOf(b.said) < 0 || !verified(pub, passedAnswerBytes(rt, m.offer, m.id, b.said), b.sig)) return no("bad-signature"); /* plant:passed-answer-sig */
+    if (m.said) return m.said === b.said ? { ok: true, id: m.id } : no("superseded");
+    store.atomic(() => {
+      store.del("passct:" + m.id); /* plant:passed-erase */
+      store.put("pass:" + m.id, Object.assign({}, m, { said: b.said, sig: b.sig, saidAt: clock(), size: 0 }));
+    });
+    return { ok: true, id: m.id };
   }
 
   /* An author's hello: a key the standing permissions name, holding a current certificate of a lead seat on the team's own licence, never
@@ -1462,7 +1555,7 @@ function createCore(deps) {
     if (certWhy(b.seat, b.pub, [lic], clock(), roots, revokedNow(), false) !== null || !leadMarked(b.seat) || freedBefore(b.seat, b.pub)) return no("seat-lapsed");
     const seat = { ok: true, seat: seatOf(b.seat, b.pub), end: b.seat.until };
     const out = issue(b.challenge, seated(Object.assign({ key: b.key, inv: null, author: true }, keyPerson(team, b.seat, seat)), seat), null);
-    if (out.ok) out.authors = rows.map(authorView);
+    if (out.ok) { out.authors = rows.map(authorView); out.passed = passedFor(rows); }
     return out;
   }
 
@@ -2953,6 +3046,7 @@ function createCore(deps) {
   /* Deletion records past their keep, tombstones past theirs, a spent door request past its keep, and every object whose delete is still to be made. */
   function prune() {
     const now = clock(), drop = [];
+    passedRows(); /* plant:passed-prune */
     store.atomic(() => {
       let kxAfter = "kx:";
       for (;;) {
@@ -3120,7 +3214,7 @@ function createCore(deps) {
   /* Whether this object holds the team of that id: the question the object asks before it awaits a body. */
   const hasTeam = rt => teamOf(rt) !== null;
 
-  return { create, renew, lead, notice, devices, enrol, leave, whole, invites, door, authors, challenge, session, sessionOf, sessionByHash, since, blobFor, admit, judge, reserve, unreserve, commit,
+  return { create, renew, lead, notice, devices, enrol, leave, whole, invites, door, authors, passed, passedAct, challenge, session, sessionOf, sessionByHash, since, blobFor, admit, judge, reserve, unreserve, commit,
     prune, orphan, record, forget, sweepDue, heldObjects, wipe, alarmAt, forgetGone, nextLapse, lapseState, lapseGate, parseMeta, readGate, socketEnds, socketHears, hasTeam };
 }
 
@@ -3129,7 +3223,7 @@ module.exports = {
   SESSIONS_MAX, SESSION_SHARE, KEYS_MAX, SINCE_MAX, SINCE_ROWS_MAX, ROOT_PUB, GRANT_MAX_MS, WORK_AFTER_MS, READ_AFTER_MS, TRIAL_KEEP_MS, lapseOf, keptGrant, canon, createBytes, create2Bytes, devicesBytes, invitesBytes, helloBytes,
   LEAD_PREFIX, leadBytes, judgeLead,
   DOOR_REFS_MAX, DOOR_CERT_MAX, DOOR_LIVE_MAX, DOOR_MOVE_LIVE_MAX, DOOR_PER_PERSON, DOOR_PER_ADDRESS, DOOR_RATE_MAX, DOOR_RATE_MS, DOOR_UNSENT_MS, DOOR_TRY_SHARE, CERT_SPAN_MS, SEAT_MARGIN_MS, POOLED_GRACE_MS, SEAT_QUIET_MS, FREED_MAX,
-  doorBytes, doorHelloBytes, authorsBytes, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, wholeBytes, STORE_DEVICES_MAX,
+  doorBytes, doorHelloBytes, authorsBytes, passedBytes, passedAnswerBytes, PASSED_ROWS, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, wholeBytes, STORE_DEVICES_MAX,
   STORE_GRANT_KIND, STORE_CERT_KIND, STORE_CERT_SPAN_MS, NOTICE_KIND, storeCertBytes, storeCertWhy, noticeBytes, noticeWhy,
   MOVE_KIND, MOVE_FIELDS, moveBytes, moveWhy,
   grantBytes, delegationBytes, revocationBytes, revokedKeysOf, acceptRevocations, grantWhy, grantOk, judgeCreate, isFresh, keyMatches, deskKeyMatches, deskIdOf, migrateDeskIds, MIGRATED, leadKeyMatches, parseMeta,
