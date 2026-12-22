@@ -382,7 +382,7 @@ function openCardEditor(id, presetCat, fromManage){
         body:meHead(t("Next replies"), t("Offered after this one, in this order. The first four have a key."))+nx.body()},
       {key:"keys", label:"Keywords", icon:"keys",
         body:meHead(t("Keywords"), t("Words an agent might search for that are not in the reply itself."))
-          +'<div class="mf mf-shared"><textarea id="me_k" rows="5" aria-label="'+esc(t("Keywords"))+'" placeholder="extra words for search">'
+          +'<div class="mf mf-shared"><textarea id="me_k" class="me-keys" rows="5" aria-label="'+esc(t("Keywords"))+'" placeholder="extra words for search">'
           +esc(String(m.k||""))+'</textarea></div>'},
       {key:"layout", label:"Layout", icon:"layout", body:meLayoutHtml(m)}
     ]}),
