@@ -9,6 +9,7 @@ import { formatActionChord } from "./shortcuts.js";
 import { scStopCapture } from "./shortcuts-list.js";
 import { dismissStandingUndo, offerUndo, t, tc, translateTree } from "./ui-lang.js";
 import { hooks } from "./hooks.js";
+import { eLayer } from "./storage.js";
 import { esc } from "./esc.js";
 import { cssEsc } from "./css-esc.js";
 import { modalEl, modalCard, $, focusKey, sameControl, originOf, wireFocusRing } from "./dom.js";
@@ -1110,6 +1111,7 @@ function edAfterOpen(cfg){
     edActiveWin.kind=cfg.place;
     edActiveWin.lines=cfg.lines;
     edActiveWin.restore=cfg.restore;
+    edActiveWin.at=eLayer();   // whose words the editor holds: another catalog's may be taken while it stands
     edActiveWin.entry=entry;
     edFrontHist(edActiveWin);
     edEntry=entry;
@@ -1538,7 +1540,7 @@ function closeAllDialogs(){
 /* How many editors hold unsaved changes, for the question a quit asks. */
 function edUnsaved(){ return edDirtyWins().length; }
 /* THE TYPING OF EVERY EDITOR HOLDING UNSAVED CHANGES, as plain data that goes aside with its person (tabs.js heldTypingNow): the kind of
-   editor, its entry, what is typed, what the entry gave when it opened, and the entry's signature then. */
+   editor, the layer it was opened in, its entry, what is typed, what the entry gave when it opened, and the entry's signature then. */
 function edTypingNow(){
   const out=[];
   edWins.forEach(r=>{
@@ -1553,16 +1555,17 @@ function edTypingNow(){
       st=r.state; typed=edTyped(r.shell); view=edViewOf(r.shell, r.state.focus);
     }
     if(!st || !typed || !st.kind) return;
-    out.push({kind:st.kind, entry:st.entry==null ? null : String(st.entry), typed:typed, base:st.baseTyped||null, sig:typeof st.sig==="string" ? st.sig : null, view:view});
+    out.push({kind:st.kind, at:r.at, entry:st.entry==null ? null : String(st.entry), typed:typed, base:st.baseTyped||null, sig:typeof st.sig==="string" ? st.sig : null, view:view});
   });
   return out;
 }
 /* The typing given back to its person: each editor opened again on its entry by `open[kind]`, and the fields the person typed put back over
    what the entry holds now, as a change made elsewhere is met (edMergeUnder). Where a typed field changed underneath, the editor says the
-   entry changed elsewhere. An entry no longer here opens as a new one holding everything that was in its boxes. */
+   entry changed elsewhere. An entry no longer here opens as a new one holding everything that was in its boxes. Typing made in
+   another catalog's layer opens nothing, so that no catalog takes another's words. */
 function edTypingBack(list, open){
   (Array.isArray(list) ? list : []).forEach(h=>{
-    if(!h || !open || typeof open[h.kind]!=="function" || !h.typed || !Array.isArray(h.typed.fields)) return;
+    if(!h || h.at!==eLayer() || !open || typeof open[h.kind]!=="function" || !h.typed || !Array.isArray(h.typed.fields)) return;
     const was={fields:h.typed.fields, keys:h.typed.keys||[], segs:h.typed.segs||[]};
     const base=h.base && Array.isArray(h.base.fields) ? h.base : null;
     let line;

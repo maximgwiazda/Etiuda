@@ -16,6 +16,7 @@
  *   es10 a reply pinned to one language keeps its pin when no choice of language is drawn
  *   es11 the Undo of a removed alternative puts back that one alone, keeping what was typed since
  *   es12 typing for an entry gone from the catalog opens as a new entry, with the line at the top of its first section
+ *   es13 typing made over one team's catalog opens nothing after another team's is taken
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -29,7 +30,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 12;
+const EXPECTED = 13;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -367,6 +368,27 @@ try {
       && [/quay/, /lantern/, /beacon/][i].test(w.held))
     && open.length === 1 && open[0].press === "Create" && open[0].line === lines[1] && /lantern/.test(open[0].held) && made.keys === 1,
     "es12 typing for an entry gone from the catalog opens as a new one that says so, after a load and in an open editor", { after: after.map(w => [w.press, w.line, w.held.slice(0, 90)]), open: open.map(w => [w.press, w.line]), made });
+
+  /* Another team's catalog, holding one of the two replies typed in and not the other. */
+  const elsewhere = JSON.parse(SEED_CATALOG);
+  elsewhere.id = "second-shop";
+  elsewhere.cards = elsewhere.cards.filter(c => c.id !== ids[1]);
+  const j = await boot({ width: 1600, height: 1000 }, true);
+  await j.evaluate(id => openCardEditor(id), ids[0]); await sleep(300);
+  await go(j, "keys"); await j.type("#modalCard #me_k", " quay"); await j.click("#modalMin"); await sleep(300);
+  await j.evaluate(id => openCardEditor(id), ids[1]); await sleep(300);
+  await go(j, "keys"); await j.type("#modalCard #me_k", " lantern"); await sleep(700);
+  await E.seedCatalog(j, JSON.stringify(elsewhere));
+  await j.evaluate(c => activateCatalog(parseCatalogFile(c), {}), JSON.stringify(elsewhere)); await sleep(900);
+  const aside = await j.evaluate(() => ({ layer: eLayer(), held: JSON.stringify(heldTyping().editors) }));
+  await j.reload({ waitUntil: "load" });
+  await j.waitForFunction(() => !!document.getElementById("ecYes") || document.querySelectorAll("#list .card").length > 0, { timeout: 30000 });
+  if (await j.$("#ecYes")) await j.click("#ecYes");
+  await sleep(2000);
+  const there = await j.evaluate(() => ({ layer: eLayer(), editors: [...document.querySelectorAll("#modal .modal-card .edp")].length }));
+  await j.close();
+  check(/quay/.test(aside.held) && /lantern/.test(aside.held) && there.layer === aside.layer && there.editors === 0,
+    "es13 typing made over one team's catalog opens nothing in another's", { held: aside.held.length, there });
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}

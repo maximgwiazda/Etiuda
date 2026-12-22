@@ -26644,6 +26644,7 @@ What is typed here stays in this browser.`;
       edActiveWin.kind = cfg.place;
       edActiveWin.lines = cfg.lines;
       edActiveWin.restore = cfg.restore;
+      edActiveWin.at = eLayer();
       edActiveWin.entry = entry;
       edFrontHist(edActiveWin);
       edEntry = entry;
@@ -27198,13 +27199,13 @@ What is typed here stays in this browser.`;
         view = edViewOf(r.shell, r.state.focus);
       }
       if (!st || !typed2 || !st.kind) return;
-      out.push({ kind: st.kind, entry: st.entry == null ? null : String(st.entry), typed: typed2, base: st.baseTyped || null, sig: typeof st.sig === "string" ? st.sig : null, view });
+      out.push({ kind: st.kind, at: r.at, entry: st.entry == null ? null : String(st.entry), typed: typed2, base: st.baseTyped || null, sig: typeof st.sig === "string" ? st.sig : null, view });
     });
     return out;
   }
   function edTypingBack(list2, open2) {
     (Array.isArray(list2) ? list2 : []).forEach((h) => {
-      if (!h || !open2 || typeof open2[h.kind] !== "function" || !h.typed || !Array.isArray(h.typed.fields)) return;
+      if (!h || h.at !== eLayer() || !open2 || typeof open2[h.kind] !== "function" || !h.typed || !Array.isArray(h.typed.fields)) return;
       const was = { fields: h.typed.fields, keys: h.typed.keys || [], segs: h.typed.segs || [] };
       const base = h.base && Array.isArray(h.base.fields) ? h.base : null;
       let line;
