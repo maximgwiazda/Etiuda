@@ -1779,6 +1779,7 @@ UI_STRINGS.pl={
   "Signed in. A seat needs a team leader's invitation by email, or a purchase. Another account can be used instead.":"Zalogowano. Miejsce w licencji wymaga zaproszenia od lidera zespołu na adres e-mail albo zakupu. Można też użyć innego konta.",
   "Signed in. A seat needs a team leader's invitation by email. Another account can be used instead.":"Zalogowano. Miejsce w licencji wymaga zaproszenia od lidera zespołu na adres e-mail. Można też użyć innego konta.",
   "The sign-in service cannot be reached just now.":"Usługa logowania jest teraz nieosiągalna.",
+  "The folder cannot be reached just now.":"Folder jest teraz niedostępny.",
   "Etiuda Desk keeps working with the catalog it has. Last checked {WHEN}.":"Etiuda Desk działa dalej na katalogu, który już ma. Ostatnie sprawdzenie: {WHEN}.",
   "service not reached just now":"usługa chwilowo nieosiągalna",
   "Use another account":"Użyj innego konta",

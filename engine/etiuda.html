@@ -10546,6 +10546,7 @@ What is typed here stays in this browser.`;
     "Signed in. A seat needs a team leader's invitation by email, or a purchase. Another account can be used instead.": "Zalogowano. Miejsce w licencji wymaga zaproszenia od lidera zespołu na adres e-mail albo zakupu. Można też użyć innego konta.",
     "Signed in. A seat needs a team leader's invitation by email. Another account can be used instead.": "Zalogowano. Miejsce w licencji wymaga zaproszenia od lidera zespołu na adres e-mail. Można też użyć innego konta.",
     "The sign-in service cannot be reached just now.": "Usługa logowania jest teraz nieosiągalna.",
+    "The folder cannot be reached just now.": "Folder jest teraz niedostępny.",
     "Etiuda Desk keeps working with the catalog it has. Last checked {WHEN}.": "Etiuda Desk działa dalej na katalogu, który już ma. Ostatnie sprawdzenie: {WHEN}.",
     "service not reached just now": "usługa chwilowo nieosiągalna",
     "Use another account": "Użyj innego konta",
@@ -21690,6 +21691,7 @@ What is typed here stays in this browser.`;
     const team = typeof v.team === "string" ? v.team : "";
     return {
       team,
+      away: v.away === true,
       private: Array.isArray(v.private) ? v.private.map(String) : [],
       listed: Array.isArray(v.listed) ? v.listed.map(String) : [],
       teamCatalogPins: Array.isArray(v.teamCatalogPins) ? v.teamCatalogPins.map(String) : []
@@ -43478,20 +43480,21 @@ What is typed here stays in this browser.`;
           teamHtml: share.teamHtml
         }) };
       });
+      const away = !!(content && content.away) && !off && heldFromLead() && onAt < 0 && deskOn < 0;
       if ((held2 || catalogLoaded() || (cards || []).length) && onAt < 0 && deskOn < 0) {
-        const share = rowShareParts(heldId, held2 && held2.pin, content);
+        const share = away ? { lockHtml: "", teamHtml: "" } : rowShareParts(heldId, held2 && held2.pin, content);
         const rowName = held2 || catalogLoaded() ? shownCatalogName(catalogFileName()) : t("Your own replies");
-        tops.unshift({ id: heldId, sha: String(held2 && held2.pin || ""), on: true, team: !!off, html: ecRowHtml({
+        tops.unshift({ id: heldId, sha: String(held2 && held2.pin || ""), on: true, team: !!off || away, html: ecRowHtml({
           name: rowName,
           stale: !!off,
           loaded: true,
           newer: false,
           ed: loadedEdnHtml(""),
           cnt: loadedMeta("", true)[1],
-          team: !!(share && share.team) || !!off,
+          team: !!(share && share.team) || !!off || away,
           trust: heldCatalogTrust(),
           print: heldCatalogPrint(),
-          extra: offLine + mineLine,
+          extra: (away ? ecNoteHtml(t("The folder cannot be reached just now.")) : offLine) + mineLine,
           lockHtml: off ? "" : share.lockHtml,
           teamHtml: off ? "" : share.teamHtml
         }) });
@@ -43537,7 +43540,7 @@ What is typed here stays in this browser.`;
       });
       ecKeyBubClose();
       closeTeamBubble("ePrivateBubble");
-      const rows = ecGroupedRows(tops, under, alone, sided || parts2.grouped || !!(content && content.team), !!(content && content.team));
+      const rows = ecGroupedRows(tops, under, alone, sided || parts2.grouped || !!(content && content.team) || away, !!(content && content.team) || away);
       box.innerHTML = rows.length ? rows.join("") : ecEmptyHtml();
       const take = box.querySelector("button[data-ec-import]"), dirBtn = box.querySelector("button[data-ec-folder]");
       if (take) take.onclick = importCatalogHere;
