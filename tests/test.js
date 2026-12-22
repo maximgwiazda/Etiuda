@@ -5316,7 +5316,10 @@ function recoveryWindowTests() {
   const N = load(EN, false, false, Object.assign({}, fs, { writeFileSync() { throw new Error("refused"); } }));
   const n = N ? ask(N, EN.gone, [EN.restart, EN.close]) : { p: {} };
   eq("where its page cannot be written no window opens and the first choice is taken at once",
-    [made.length, n.p.value], [0, { response: 0 }]);
+    [made.length, n.p.value], [0, { response: 0, undrawn: true }]);
+  const L = load(Object.assign({}, EN, { detail: "C:\\Desk & more\\desk.json" }), false, false), l = ask(L, EN.gone, [EN.restart, EN.close]), T = load(Object.assign({}, EN, { detail: "x".repeat(260) }), false, false), t = ask(T, EN.gone, [EN.restart, EN.close]);
+  eq("a file the question is about is named under it, in a window as much taller as its lines",
+    [(/<p>([^<]*)<\/p>/.exec(doc(l.w)) || [])[1], l.w.o.height > 112, t.w.o.height > l.w.o.height, /<p>/.test(d)], ["C:\\Desk &amp; more\\desk.json", true, true, false]);
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* the system cleans its own */ }
 }
 

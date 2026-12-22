@@ -121,6 +121,7 @@ function boot(ud, o) {
   const noop = () => {}, opt = o || {}, on = {}, ipc = {}, asked = [], quits = [];
   const inert = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => "" : k === "then" ? undefined : inert), set: () => true, apply: () => undefined, construct: () => inert });
   const BrowserWindow = Object.assign(function (options) {
+    if (opt.undrawn) throw new Error("no window");
     const at = {}, web = {}, w = { options, gone: false, shown: false, webContents: { on: (n, f) => { web[n] = f; }, setWindowOpenHandler: noop },
       on: (n, f) => { at[n] = f; }, once: (n, f) => { at[n] = f; }, isDestroyed: () => w.gone, show: () => { w.shown = true; }, showInactive: noop, focus: noop, loadFile: f => { w.page = REAL.readFileSync(f, "utf8"); },
       close: () => { if (w.gone) return; w.gone = true; if (at.closed) at.closed(); if (on["window-all-closed"]) on["window-all-closed"](); },
@@ -134,7 +135,7 @@ function boot(ud, o) {
       whenReady: () => (opt.start ? Promise.resolve() : new Promise(noop)), commandLine: { appendSwitch: noop, hasSwitch: () => false },
       getLoginItemSettings: () => ({ openAtLogin: false, args: [], launchItems: [] }), setLoginItemSettings: noop, setAppUserModelId: noop, setJumpList: () => ({ result: "ok" }), getJumpListSettings: () => ({ minItems: 0 }) },
     ipcMain: { on: (n, f) => { ipc[n] = f; }, handle: (n, f) => { ipc[n] = f; } }, BrowserWindow, powerMonitor: inert, globalShortcut: inert,
-    Menu: { setApplicationMenu: noop, buildFromTemplate: t => ({ items: t, popup() {} }) }, dialog: inert, protocol: inert, session: inert, screen: inert,
+    Menu: { setApplicationMenu: noop, buildFromTemplate: t => ({ items: t, popup() {} }) }, dialog: opt.dialog || inert, protocol: inert, session: inert, screen: inert,
     shell: inert, systemPreferences: inert, nativeTheme: { themeSource: "system" }, Notification: Object.assign(function () { return inert; }, { isSupported: () => false }),
     Tray: function () { return inert; }, nativeImage: { createFromPath: p => ({ path: p, isEmpty: () => false }) },
     safeStorage: { isEncryptionAvailable: () => true, getSelectedStorageBackend: () => "gnome_libsecret", encryptString: s => Buffer.from(Buffer.from(String(s), "utf8").map(b => b ^ 0x5a)), decryptString: b => Buffer.from(Buffer.from(b).map(x => x ^ 0x5a)).toString("utf8") },
@@ -142,7 +143,7 @@ function boot(ud, o) {
   };
   const said = [], quiet = { log: s => said.push(String(s)), error: s => said.push(String(s)), warn: noop, info: noop, debug: noop }, holder = { opened: 0 };
   if (opt.before) opt.before();
-  const main = (opt.main || MAIN).replace("START_QUIET_MS = 4000", "START_QUIET_MS = 300");
+  const main = (opt.main || MAIN).replace("START_QUIET_MS = 4000", "START_QUIET_MS = " + (opt.quiet || 300));
   new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", "setTimeout", "clearTimeout", shellMain(main + TAIL + (opt.tail || "")))(
     shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(ROOT, "shell"), main, { console: quiet }),
     path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet, holder, setTimeout, clearTimeout);
@@ -201,8 +202,8 @@ async function startLeg() {
     S.on["second-instance"]({}, ["etiuda", given]);
     release();
     await until(() => S.opened());
-    check(waits && /nie mogła odczytać/.test(page) && /Spróbuj ponownie/.test(page) && /Zamknij Etiudę Desk/.test(page) && !("parent" in o) && S.opened() === 1 && S.asked[0].gone && S.quits.length === 0
-      && S.T.keys().ePack === "newer" && S.T.openedWith() === given, "a desk that stays held is said in a window of its own, which goes once the file reads and quits nothing: " + brief({ waits, asked: S.asked.length, opened: S.opened(), quits: S.quits.length })); }
+    check(waits && /nie mogła odczytać/.test(page) && /Spróbuj ponownie/.test(page) && /Zamknij Etiudę Desk/.test(page) && page.includes(d.file.replace(/&/g, "&amp;")) && !("parent" in o) && S.opened() === 1 && S.asked[0].gone && S.quits.length === 0
+      && S.T.keys().ePack === "newer" && S.T.openedWith() === given, "a desk that stays held is said and named in a window of its own, which goes once the file reads and quits nothing: " + brief({ waits, asked: S.asked.length, opened: S.opened(), quits: S.quits.length })); }
   /* Try again asks at once and the window comes back while it is held; Close ends the desk with every file as it was. */
   { const d = deskSeeded();
     hold(d.file);
@@ -218,6 +219,20 @@ async function startLeg() {
     await rest(400);
     check(again && S.quits.length >= 1 && S.opened() === 0 && bytesOf(d.file) === d.was && fs.readdirSync(d.ud).sort().join() === names, "Try again asks again, and Close leaves every file as it was: "
       + brief({ again, quits: S.quits.length, opened: S.opened(), whole: bytesOf(d.file) === d.was })); }
+  /* No window can be drawn: the system's box asks, once, and Close there ends the desk; where no box opens either the desk closes. */
+  for (const refuses of [false, true]) {
+    const d = deskSeeded(), boxes = [];
+    hold(d.file);
+    const S = boot(d.ud, { start: true, undrawn: true, dialog: { showMessageBox: o => { if (refuses) throw new Error("no box"); return new Promise(r => boxes.push({ o, r })); } } });
+    await until(() => boxes.length > 0 || S.quits.length > 0, 2000);
+    await rest(700);
+    const once = boxes.length, o = once ? boxes[0].o : {}, quiet = S.quits.length;
+    if (once) boxes[0].r({ response: 1 });
+    await until(() => S.quits.length > 0, 1000);
+    release();
+    check((refuses ? once === 0 && quiet === 1 : once === 1 && quiet === 0 && /could not read its saved file/.test(o.message) && o.detail === d.file && o.buttons.length === 2) && S.quits.length === 1 && S.opened() === 0 && bytesOf(d.file) === d.was,
+      (refuses ? "where no box opens either, the desk closes" : "where no window can be drawn the system's box says it, once, and names the file") + ": " + brief({ once, quits: S.quits.length }));
+  }
   /* A damaged desk opens on its backup as before; one whose newest backup is held waits for that backup. */
   { const d = deskSeeded();
     fs.writeFileSync(d.file, "{\"keys\": {\"eP");
@@ -380,13 +395,25 @@ async function tabsLeg() {
   { const ud = scratch("tabs"), at = path.join(ud, "tabs.json");
     const wrote = saved(ud, "t1", "earlier");
     hold(at);
-    const S = boot(ud, { start: true, tail: more });
+    const S = boot(ud, { start: true, quiet: 5000, tail: more });
     await rest(500);
     const waits = S.opened() === 0;
     release();
     await until(() => S.opened());
     const got = said(S.ask("etiuda:session", "get", "eSessionTabs"));
     check(wrote && waits && got === "earlier", "saved conversations held at the start are waited for and come back: " + brief({ waits, got })); }
+  /* Held for good, they and their note keep nothing shut: the desk opens, and its page is handed them once they read. */
+  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json"), note = path.join(ud, "tabs-at.json");
+    saved(ud, "t1", "earlier");
+    fs.writeFileSync(note, JSON.stringify({ format: 1, at: Date.now(), removed: 1 }));
+    hold(at); hold(note);
+    const S = boot(ud, { start: true, tail: more });
+    const opened = await until(() => S.opened() === 1, 3000);
+    S.ask("etiuda:session", "get", "eSessionTabs");
+    release();
+    S.T.back(7);
+    const got = said(S.ask("etiuda:session", "get", "eSessionTabs"));
+    check(opened && S.asked.length === 0 && got === "earlier", "saved conversations held for good do not keep the desk shut: " + brief({ opened, asked: S.asked.length, got })); }
   /* Held as the page asks: a quit writes nothing over them, and once they read the quit keeps both, the same id or not. */
   { const ud = scratch("tabs"), at = path.join(ud, "tabs.json");
     saved(ud, "t1", "earlier");

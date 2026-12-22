@@ -17131,23 +17131,35 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
 }
 /* THE START WAITS FOR A FILE ANOTHER PROGRAM HOLDS. The desk, the sign-in, the store's state and the saved conversations are read
    before anything acts on them, and each stays in memory for the run. While one is held no page opens, no backup stands in for it and
-   nothing is written: it is asked for quietly for START_QUIET_MS, then a small window says so and offers Try again or Close, and goes by
-   itself once the file reads. Null where all have been read, else the refusal. */
+   nothing is written: it is asked for quietly for START_QUIET_MS, then a small window names it and offers Try again or Close, and goes by
+   itself once the file reads. The conversations keep nothing shut after that (`late`): the running desk reads them once it can and writes
+   nothing over them. Null where all have been read, else the refusal. */
 const START_AGAIN_MS = 250, START_QUIET_MS = 4000;
 let startWaiting = false;
-function startReads() {
+function startReads(late) {
   try {
     if (deskKeys === undefined) deskKeys = readDesk();
     signinState(); storeState();
-    const note = storeTabsNote(app.getPath("userData"));
-    if (note.held) throw note.held;
-    try { readOwn(tabsFile()); } catch (e) { if (e.held) throw e; } /* the conversations are read for good at the first page's load */
+    if (!late) { /* plant:start-tabs-late */
+      const note = storeTabsNote(app.getPath("userData"));
+      if (note.held) throw note.held;
+      try { readOwn(tabsFile()); } catch (e) { if (e.held) throw e; } /* the conversations are read for good at the first page's load */
+    }
     deskSetSettle();
   } catch (e) {
     if (e && e.held) return e; /* plant:start-held-waits */
     console.error("etiuda: the desk's key could not be settled - " + (e && e.message));
   }
   return null;
+}
+/* The question of a start that waits, `file` named under it: the recovery window's, or the system's box where none can be drawn. Where neither
+   can, the desk closes rather than wait with nothing on screen. Answers the choice. */
+async function startAsk(w, file, signal) {
+  const r = await askInWindow(null, Object.assign({ title: "Etiuda Desk" }, w, { detail: file }), w.unread, [w.again, w.close], signal, pageWatchFor(null));
+  if (!r.undrawn) return r.response;
+  if (OFFSCREEN) return 1;
+  try { return (await dialog.showMessageBox({ type: "warning", title: "Etiuda Desk", message: w.unread, detail: file, buttons: [w.again, w.close], defaultId: 0, cancelId: 0, noLink: true, signal: signal })).response; } /* plant:start-undrawn */
+  catch (e) { console.error("etiuda: the start could not ask - " + e.message); return 1; }
 }
 /* True once every file has been read; false where the person closed the desk, or it is quitting. */
 async function startWaits(first) {
@@ -17158,11 +17170,13 @@ async function startWaits(first) {
   console.error("etiuda: the start waits, another program holds a file of the desk's own - " + e.message);
   try {
     for (const until = Date.now() + START_QUIET_MS; e && !quitting && Date.now() < until;) { await rest(START_AGAIN_MS); e = startReads(); }
+    if (e) e = startReads(true);
     while (e && !quitting) {
-      const w = localeWords(), ask = new AbortController();
+      const ask = new AbortController(), file = String(e.path || "");
       let answer = null;
-      const asked = askInWindow(null, Object.assign({ title: "Etiuda Desk" }, w), w.unread, [w.again, w.close], ask.signal, pageWatchFor(null)).then(r => { answer = r.response; });
-      while (e && answer === null && !quitting) { await Promise.race([asked, rest(START_AGAIN_MS)]); if (answer === null || answer === 0) e = startReads(); }
+      const asked = startAsk(localeWords(), file, ask.signal).then(r => { answer = r; });
+      /* Another file held by then is asked about anew, under its own name. */
+      while (e && answer === null && !quitting && String(e.path || "") === file) { await Promise.race([asked, rest(START_AGAIN_MS)]); if (answer === null || answer === 0) e = startReads(true); }
       ask.abort();
       await asked;
       if (answer === 1) { try { app.quit(); } catch { /* already leaving */ } return false; } /* plant:start-close */
