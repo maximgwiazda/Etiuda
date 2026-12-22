@@ -1311,8 +1311,7 @@ function createCore(deps) {
       store.put("team", row);
       resumeHeld(team, clock());
       for (const [k, s] of store.list("ses:")) if (s && s.key === oldLead.keyId) store.del(k); /* plant:lead-sessions-drop */
-      /* A permission is the old lead's word: the new lead is asked afresh. */
-      endAuthors(() => true);
+      setAuthorsAside();
       /* The old key named the door's licences; the new lead names them anew. */
       store.del("door"); /* plant:door-handover */
       /* The person kept is the new lead's where its own certificate carried the handover; else the old key's stays, matching no heir. */
@@ -1396,6 +1395,15 @@ function createCore(deps) {
     for (const r of gone) { store.del("author:" + r.by.slot); authorEnded(r.by.id); }
     dropAuthorSessions();
   }
+  /* A handover: a permission is the old key's word, so every row goes, and none is ended by it. A leader under a new key signs the same one again
+     (authors), and its slot goes on from the author's last number. One the service ended is told as ended by its own notice. */
+  function setAuthorsAside() {
+    const rows = authorRows().map(r => ({ id: r.by.id, slot: r.by.slot, last: r.last || null, rev: r.rev, at: r.at }));
+    for (const r of rows) store.del("author:" + r.slot);
+    if (rows.length) store.put("authorsAside", authorsAside().filter(x => !rows.some(r => r.slot === x.slot)).concat(rows).slice(-AUTHOR_ROWS_MAX));
+    dropAuthorSessions();
+  }
+  function authorsAside() { const was = store.get("authorsAside"); return Array.isArray(was) ? was : []; }
   function dropAuthorSessions() {
     const live = new Set(authorRows().map(r => r.by.author.keyId));
     for (const [k, s] of store.list("ses:")) if (s && s.author === true && !live.has(s.key)) store.del(k);
@@ -1436,8 +1444,9 @@ function createCore(deps) {
       for (const x of next) {
         const had = store.get("author:" + x.by.slot);
         const held = x.over !== null ? store.get("blob:" + x.over) : undefined;
+        const aside = authorsAside().find(a => a.slot === x.by.slot && a.id === x.by.id) || { last: null, rev: 0, at: null };
         store.put("author:" + x.by.slot, plain(had) ? Object.assign({}, had, { by: x.by })
-          : { by: x.by, cur: held && (held.root === true || held.author === x.by.slot) ? held.id : null, last: null, rev: 0, at: null });
+          : { by: x.by, cur: held && (held.root === true || held.author === x.by.slot) ? held.id : null, last: aside.last, rev: aside.rev, at: aside.at });
       }
       dropAuthorSessions();
     });

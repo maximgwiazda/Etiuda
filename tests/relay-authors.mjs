@@ -229,7 +229,7 @@ async function begun(o) {
   await post(w, [{ by, over: null }]);
   const s = (await hello(w, w.author)).json.session, one = await put(w, w.author, s, by, { rev: 1 });
   if (one.status !== 200) throw new Error("the first revision was not taken: " + said(one));
-  return { w, by, s, next: () => put(w, w.author, s, by, { rev: 2, supersedes: one.id }) };
+  return { w, by, s, first: one.id, next: () => put(w, w.author, s, by, { rev: 2, supersedes: one.id }) };
 }
 {
   const a = await begun();
@@ -245,6 +245,18 @@ async function begun(o) {
   check(said(stale) === "bad-signature", "the old leader's permission in the new leader's list opens nothing", said(stale));
   const late = await post(b.w, [{ by: b.by, over: null }], {});
   check(late.status === 403, "and the old leader's own list is refused", said(late));
+  /* The same leader under a new signing key: what they signed before opens nothing, and signed again under its own id it goes on. */
+  b.w.lead = heir;
+  const early = await post(b.w, []), anew = permission(b.w, { id: b.by.id }), standing = await post(b.w, [{ by: anew, over: b.first }]);
+  check(early.status === 200 && standing.status === 200 && !standing.json.ended.length && standing.json.authors.length === 1 && standing.json.authors[0].cur === b.first && standing.json.authors[0].rev === 1,
+    "a leader who replaced their own key signs the same permission again, and its slot keeps its file and number", standing.json);
+  const sb = (await hello(b.w, b.w.author)).json, low = await put(b.w, b.w.author, sb.session, anew, { rev: 1, supersedes: b.first }), on = await put(b.w, b.w.author, sb.session, anew, { rev: 2, supersedes: b.first });
+  check(said(low) === "replay-rev" && on.status === 200, "the author's next revision is taken and no earlier one", [said(low), said(on)]);
+  const n = await begun(), next = keyPair();
+  await handover(n.w, next); await notice(n.w, { what: "author-end", id: n.by.id });
+  n.w.lead = next;
+  const shut = await post(n.w, [{ by: permission(n.w, { id: n.by.id }), over: null }]);
+  check(shut.status === 200 && shut.json.ended.join() === n.by.id && !shut.json.authors.length, "and one the licence service ended meanwhile stays ended", shut.json);
 
   const c = await begun();
   const told = await notice(c.w, { what: "freed", keys: [{ key: c.w.author.pub, at: c.w.R.clock.now }] });
