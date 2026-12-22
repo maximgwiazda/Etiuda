@@ -14561,7 +14561,7 @@ function typingBack(id) {
   if (typingOpened || !m) return;
   for (const n of tabsWho ? [TYPING_UNREAD] : [TYPING_UNREAD, TYPING_FILE])
     try { if (Date.now() - fs.statSync(typingAt(n)).mtimeMs >= STORE_TABS_DAYS * 24 * 60 * 60 * 1000) fs.unlinkSync(typingAt(n)); } catch { /* none waits */ }
-  if (!tabsWho) return;
+  if (!tabsWho) { typingOpened = !fs.existsSync(typingAt(TYPING_FILE)); return; } /* where none waits, whoever signs in later has theirs kept */
   try { const by = fs.existsSync(typingAt(TYPING_FILE)) ? null : typingRead(TYPING_UNREAD); if (by && by.who === tabsWho) renamePatiently(typingAt(TYPING_UNREAD), typingAt(TYPING_FILE)); } catch { /* none was put by */ }
   let kept = null;
   try { kept = typingRead(TYPING_FILE); } catch (e) { typingOpened = !!e && e.code === "ENOENT"; return; }

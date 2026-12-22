@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 349;
+const EXPECTED = 350;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -260,7 +260,7 @@ function worldOf(o) {
 /* ---- the shell, evaluated whole: `src` is shell/main.js's text or a planted copy of it ---- */
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
 const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
-  "signinOutNow", "closeAnswered", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs", "closeHeld",
+  "signinOutNow", "tellSignin", "closeAnswered", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs", "closeHeld",
   "deskSetSettle", "deskApart", "relayHere", "joinView", "sealCatalog", "signedBytesOf", "relayMirrorOf", "readCatalog", "teamReadsOn", "deskRoster", "rawCatalogFolder"];
 const TAIL_STATE = ["relayChannel", "storeNow", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter", "recentCatalogs", "teamKeys", "teamJoin", "teamLeft", "answerKept", "branchRevs"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
@@ -3941,6 +3941,26 @@ async function typingWaitsScene(src) {
   const s = shell.T.get().storeSyncing; if (s) s.stop();
   return { ok: Object.values(out).every(x => x === true), detail: brief(out) };
 }
+/* (ct9) TYPING IS KEPT IN A RUN THAT STARTED WITH NOBODY SEATED: no file waits, the person signs in with no page loaded again, types, and the
+   desk is ended with no close; the next start hands the typing back. */
+async function typingLateSeatScene(src) {
+  const r = await renewScene(src), w = r.world, UD = r.shell.UD, at = path.join(UD, "typing.json"), out = {};
+  const killed = async shell => { const s = shell.T.get().storeSyncing, c = s && s.channel(); if (s) s.stop(); if (c) await c.stop(); return boot(src, { ud: UD, world: w, lab: labOf() }); };
+  const signin = path.join(UD, "signin.json"), store = path.join(UD, "store.json"), was = fs.readFileSync(signin), stood = fs.readFileSync(store);
+  const A = { held: r.shell.T.signinState().held, file: w.file };
+  fs.writeFileSync(store, JSON.stringify(Object.assign(JSON.parse(stood), { ask: "e".repeat(32) })));
+  fs.writeFileSync(signin, JSON.stringify({ format: 2, held: null }));
+  let shell = await killed(r.shell);
+  out.nobody = !typedAt(shell) && !fs.existsSync(at);
+  await seatOf(shell.T, w, A, UD); shell.T.tellSignin(); /* as a sign-in taken does */
+  pageTyped(shell, ""); await new Promise(ok => setTimeout(ok, 1250));
+  out.kept = fs.existsSync(at);
+  fs.writeFileSync(signin, was); fs.writeFileSync(store, stood);
+  shell = await killed(shell);
+  out.back = typedAt(shell);
+  const s = shell.T.get().storeSyncing; if (s) s.stop();
+  return { ok: Object.values(out).every(x => x === true), detail: brief(out) };
+}
 /* (ct5) THE COPY OF WHOEVER LEFT IS FORGOTTEN ONLY ONCE IT IS SET ASIDE WHOLE: A signs out with a conversation open, sealed there; B is
    seated and the copy into A's folder fails, every other write succeeding. B is handed none of it, and A back finds the conversation. */
 async function tabsCopyFailScene(src) {
@@ -4700,6 +4720,7 @@ const LEGS = [
   ["ct6", typingAsideScene, "an editor's unsaved typing and a Quick facts draft go aside sealed with their person, B's page is handed none of it and A back is handed it, a quit between or not; a quit while signed in keeps the conversations and not the typing"],
   ["ct7", typingKilledScene, "typing is on the disk after a pause, sealed and with no conversation, and a desk ended with no close hands it back at its next start; it is gone once saved or by a close confirmed, no other account is handed it, and a file that does not open is put by"],
   ["ct8", typingWaitsScene, "typing kept is left in place by a start with nobody seated and handed to its owner at theirs, another account's start in between included, and comes back once where it was sealed with the conversations too"],
+  ["ct9", typingLateSeatScene, "a desk started with nobody seated keeps what is typed once someone signs in, and hands it back after it is ended with no close"],
   ["ct2", tabsUnopenedScene, "a conversation whose seal does not open stays in A's folder, which is not removed, and comes back at the first load that opens it"],
   ["ct3", tabsLimitScene, "conversations set aside 29 days come back, at 30 days they alone are removed and the page is told once, and a time unread or ahead counts from now"],
   ["ct4", tabsLeftScene, "a sign-in that ends seals the open conversations at once: a close loses none, the same person has the page's own, another's set-aside takes the one copy and its count, the close question leaves them out, and the 30th day takes them from the page"],
