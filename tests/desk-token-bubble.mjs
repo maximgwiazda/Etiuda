@@ -441,11 +441,11 @@ const b2 = r => r.f1In.bub && r.f1In.name === "GREET" && r.f1Beside.bub && r.f1B
 const b3 = r => !r.typed.bub && !r.caret.bub && r.caret.active === "box";
 const b4 = r => r.r650.bub && !r.leftChip.bub && !r.leftBox.bub && !r.key.bub && !r.esc.bub && r.esc.editor && !r.scroll.bub;
 const b5 = r => r.focus.bub && r.focus.active === "box" && r.focus.focusables === 0 && r.focus.pe === "none" && !r.afterKey.bub && /x/.test(r.afterKey.value);
-const l1 = r => r.role.what === "Who is on the chat." && r.role.lead === LEAD && SAMPLE.role.indexOf(r.role.words) > -1;
+const l1 = r => r.role.what === "The role of the person on the chat." && r.role.lead === LEAD && SAMPLE.role.indexOf(r.role.words) > -1;
 const l2 = r => r.greet.what === "The greeting for the time of day." && r.greet.lead === "Now:" && SAMPLE.greet.en.indexOf(r.greet.words) > -1;
-const l3 = r => r.instEn.what === "The chosen scenario in the instrumental." && r.instEn.lead === LEAD && CLAUSE_EN.indexOf(r.instEn.words) > -1
+const l3 = r => r.instEn.what === "The chosen scenario, worded for a sentence." && r.instEn.lead === LEAD && CLAUSE_EN.indexOf(r.instEn.words) > -1
   && r.instEn.ex === LEAD + "help with " + r.instEn.words && JSON.stringify(r.instEn.rules) === JSON.stringify([BORROW_I])
-  && r.nomEn.what === "The chosen scenario in the nominative." && TOPIC_EN.indexOf(r.nomEn.words) > -1 && r.nomEn.ex === LEAD + r.nomEn.words
+  && r.nomEn.what === "The chosen scenario's name." && TOPIC_EN.indexOf(r.nomEn.words) > -1 && r.nomEn.ex === LEAD + r.nomEn.words
   && JSON.stringify(r.nomEn.rules) === JSON.stringify([BORROW_N])
   && CLAUSE_PL.indexOf(r.instPl.words) > -1 && /^pomoc z(e)?[ \u00a0]$/.test(r.instPl.ex.slice(LEAD.length, -r.instPl.words.length))
   && JSON.stringify(r.instPl.rules) === JSON.stringify([Z_EN, BORROW_I]);

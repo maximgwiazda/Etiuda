@@ -909,7 +909,7 @@ try {
     );
     check(
       paxWheelEn.bodyHtml.includes("The wheel beside it sets the role of the person on the chat, for internal comments.") &&
-      paxWheelPl.bodyHtml.includes("K\u00f3\u0142ko obok wybiera osob\u0119 z zespo\u0142u, kt\u00f3r\u0105 wymienia ta odpowied\u017a."),
+      paxWheelPl.bodyHtml.includes("Pokr\u0119t\u0142o obok ustawia rol\u0119 osoby na czacie, do komentarzy wewn\u0119trznych."),
       "6.4 (en/pl) pax step with wheel uses exact team-member wheel wording",
       { paxWheelEn, paxWheelPl }
     );
