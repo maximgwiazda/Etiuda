@@ -19501,7 +19501,7 @@ What is typed here stays in this browser.`;
       if (e.key !== "Escape") return;
       e.preventDefault();
       e.stopPropagation();
-      close(void 0, true);
+      close(void 0, "esc");
     });
     const done = el.querySelector('[data-flag="done"]');
     if (done) done.onclick = () => close();
@@ -19512,7 +19512,10 @@ What is typed here stays in this browser.`;
     const f = cardFlag(id);
     if (f && f.state === "sent") toastRefusal(t("The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it."));
   }
+  var waiting = /* @__PURE__ */ new Map();
+  var waitingKey = (id) => eLayer() + id;
   function showFlagSent(id) {
+    const at = waitingKey(id);
     const hint = t("What looks wrong (optional)");
     let note = null, why = null;
     const send = (now) => {
@@ -19533,10 +19536,16 @@ What is typed here stays in this browser.`;
       () => {
         if (sentOpen === id) sentOpen = "";
       },
-      (now) => !note.value || send(now)
+      (now) => {
+        const sent = now !== "esc" && (!note.value || send(now));
+        if (sent || !note.value) waiting.delete(at);
+        else if (now) waiting.set(at, note.value);
+        return sent || now === "esc";
+      }
     );
     note = b.el.querySelector(".e-flag-note");
     why = b.el.querySelector(".e-flag-why");
+    note.value = waiting.get(at) || "";
     note.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" || e.isComposing) return;
       e.preventDefault();
@@ -19609,6 +19618,12 @@ What is typed here stays in this browser.`;
     const f = flagState(id);
     if (f && f.state === "answered") {
       showFlagAnswer(id);
+      return;
+    }
+    if (f && waiting.has(waitingKey(id))) {
+      closeFlagBubbles();
+      sentOpen = id;
+      showFlagSent(id);
       return;
     }
     if (f) {

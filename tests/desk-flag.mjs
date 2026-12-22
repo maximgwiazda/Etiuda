@@ -292,8 +292,18 @@ async function runOffered(pageUrl, lang, theme) {
       await sleep(200);
       const after = { how, open, bubble: !!(await bubNow(p)), flag: await flagOf(p, CARD) };
       closes.push(after);
-      check(open && !after.bubble && after.flag && after.flag.state === "sent" && after.flag.note === "Note kept by " + how,
-        tag + "f3 " + (how === "Escape" ? "Esc" : how === "done" ? "Done" : "a press elsewhere") + " closes, keeps the typed note and leaves the flag", after);
+      if (how === "Escape") {
+        /* Esc sends nothing: the words wait in the box, which the button opens again, and Enter sends them. */
+        await p.click(btnSel(CARD));
+        await sleep(200);
+        const again = (await bubNow(p) || {}).value;
+        await p.keyboard.press("Enter");
+        await sleep(200);
+        const then = await flagOf(p, CARD);
+        check(open && !after.bubble && after.flag && after.flag.state === "sent" && after.flag.note === "" && again === "Note kept by Escape"
+          && !!then && then.note === "Note kept by Escape", tag + "f3 Esc closes and sends nothing; the button opens the bubble again with the words, and Enter sends them", { after, again, then });
+      } else check(open && !after.bubble && after.flag && after.flag.state === "sent" && after.flag.note === "Note kept by " + how,
+        tag + "f3 " + (how === "done" ? "Done" : "a press elsewhere") + " closes, keeps the typed note and leaves the flag", after);
     }
     await clear(p, CARD);
     await clickFlag(p, CARD);
@@ -337,6 +347,8 @@ async function runOffered(pageUrl, lang, theme) {
     /* The control line names a line break and a tab: true only while the refusal covers both. */
     const ctlFact = await p.evaluate((id) => [10, 9, 13].map((c) => { const r = flagNote(id, "a" + String.fromCharCode(c) + "b"); return [c, r && r.refused]; }), CARD);
     check(ctlFact.every((x) => x[1] === "control"), tag + "f3 a line break, a tab and a carriage return are each refused as control (the line's example holds)", ctlFact);
+    /* The box is emptied first, so no words wait and the button takes the flag back below. */
+    await p.evaluate((b) => { document.querySelector(b + " input").value = ""; }, BUB);
     await p.keyboard.press("Escape");
     await sleep(150);
 

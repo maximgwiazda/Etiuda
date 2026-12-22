@@ -6,6 +6,7 @@ import { hangBubble } from "./bubble.js";
 import { dismissNode, cutLeaves } from "./motion.js";
 import { esc } from "./esc.js";
 import { cssEsc } from "./css-esc.js";
+import { eLayer } from "./storage.js";
 import { t, toastRefusal } from "./ui-lang.js";
 import { hooks } from "./hooks.js";
 
@@ -71,8 +72,8 @@ function pressOnOwn(id, target){
   return !!((b && b.contains(target)) || (m && m.contains(target)));
 }
 /* One bubble at a time. Esc, its own close and a press anywhere outside it close it; `after` runs once it has gone.
-   `keep`, for a bubble that holds typing, writes it as it closes: false holds the bubble open, unless the close cannot
-   wait (`now`: Esc, its view gone, or another bubble opening). */
+   `keep`, for a bubble that holds typing, sees to it as it closes: false holds the bubble open, unless the close cannot
+   wait (`now`: "esc", or true where its view is gone or another bubble is opening). */
 function flagBubble(id, html, origin, width, after, keep){
   closeFlagBubbles();
   const el=document.createElement("div");
@@ -102,7 +103,7 @@ function flagBubble(id, html, origin, width, after, keep){
   document.addEventListener("pointerdown",outside,true);
   el.addEventListener("keydown",e=>{
     if(e.key!=="Escape") return;
-    e.preventDefault(); e.stopPropagation(); close(undefined, true);
+    e.preventDefault(); e.stopPropagation(); close(undefined, "esc");
   });
   const done=el.querySelector('[data-flag="done"]');
   if(done) done.onclick=()=>close();
@@ -114,7 +115,11 @@ function takeFlagBack(id){
   const f=cardFlag(id);
   if(f && f.state==="sent") toastRefusal(t("The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it."));
 }
+/* A note typed and not sent, by catalog and card: Esc keeps it here, in the page alone, and the bubble shows it again. */
+const waiting=new Map();
+const waitingKey=id=>eLayer()+id;
 function showFlagSent(id){
+  const at=waitingKey(id);
   const hint=t("What looks wrong (optional)");
   let note=null, why=null;
   /* The note as typed, written; a refused one is said under the box, or as a toast where the bubble cannot stay. */
@@ -137,8 +142,13 @@ function showFlagSent(id){
     +'<p class="e-flag-why" role="alert" hidden></p>'
     +'<div class="tour-actions"><button type="button" class="btn" data-flag="back">'+esc(t("Take it back"))+'</button>'
     +'<button type="button" class="btn primary" data-flag="done">'+esc(t("Done"))+'</button></div>',
-    ()=>buttonOf(id)||markOf(id), 360, ()=>{ if(sentOpen===id) sentOpen=""; }, now=>!note.value || send(now));
+    ()=>buttonOf(id)||markOf(id), 360, ()=>{ if(sentOpen===id) sentOpen=""; }, now=>{
+      const sent=now!=="esc" && (!note.value || send(now));
+      if(sent || !note.value) waiting.delete(at); else if(now) waiting.set(at,note.value);
+      return sent || now==="esc";
+    });
   note=b.el.querySelector(".e-flag-note"); why=b.el.querySelector(".e-flag-why");
+  note.value=waiting.get(at)||"";
   /* A note the flag refuses keeps the bubble and every typed character, and the line under it says why. */
   note.addEventListener("keydown",e=>{
     if(e.key!=="Enter" || e.isComposing) return;
@@ -176,13 +186,14 @@ function showFlagFull(id){
     ()=>buttonOf(id), 300, ()=>{ if(fullOpen===id) fullOpen=""; });
   try{ b.el.querySelector('[data-flag="done"]').focus({preventScroll:true}); }catch(e){}
 }
-/* The card's button: a press sends the flag first and then says so; on a lit flag it takes the flag back, or opens the
-   answer where one has come. */
+/* The card's button: a press sends the flag first and then says so; on a lit flag it takes the flag back, opens the
+   answer where one has come, or opens the bubble again over a note still waiting. */
 function flagPressed(id){
   /* While its bubble stands, the button closes it and does nothing else: taking the flag back is the bubble's own. */
   if(closeOpen && (sentOpen===id || fullOpen===id || (answerOpen && answerOpen.id===id))){ closeFlagBubbles(true); return; }
   const f=flagState(id);
   if(f && f.state==="answered"){ showFlagAnswer(id); return; }
+  if(f && waiting.has(waitingKey(id))){ closeFlagBubbles(); sentOpen=id; showFlagSent(id); return; }
   if(f){ closeFlagBubbles(); takeFlagBack(id); return; }
   sentOpen=id;
   const got=flagCard(id);
