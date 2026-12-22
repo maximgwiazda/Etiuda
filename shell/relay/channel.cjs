@@ -487,7 +487,7 @@ function freshState() {
   return { kind: STATE_KIND, v: 1, seq: 0, counters: {}, revs: {}, trust: {}, applied: {}, taken: {}, sent: {}, sentInv: {},
     refused: {}, own: 0, bytes: 0, leadEpoch: 0, pending: [], gone: {}, tokenUsed: false, invited: false,
     tokenUsedIds: {}, invitedIds: {}, replyLostIds: {}, lostBlobs: {}, withdrawLostIds: {}, unkeptIds: {}, headT: null, heldHead: null, heldItem: null, lapse: null, skew: 0, made: null, suspect: false, afresh: null, rootId: null,
-    pin: null, chain: null, was: [], forks: {}, fork: null, behind: {}, stranded: null, listed: null, listedAsked: null, ahead: { held: [], steps: [] }, later: [], clash: {}, unread: {} };
+    pin: null, chain: null, was: [], forks: {}, fork: null, behind: {}, stranded: null, listed: null, listedAsked: null, ahead: { held: [], steps: [] }, later: [], clash: {}, unread: {}, authors: {} };
 }
 
 /* A state read back, field by field: what is not its shape is dropped, so a damaged file costs that field and no more. */
@@ -575,6 +575,10 @@ function stateOf(x, now) {
   if (table(x.taken)) for (const k of Object.keys(x.taken)) {
     const t = x.taken[k];
     if (HEX32.test(k) && table(t) && typeof t.path === "string" && B.isId(t.writer)) s.taken[k] = t.author === true ? { path: t.path, writer: t.writer, author: true } : { path: t.path, writer: t.writer };
+  }
+  if (table(x.authors)) for (const k of Object.keys(x.authors)) {
+    const a = x.authors[k];
+    if (HEX32.test(k) && table(a) && typeof a.file === "string" && B.isId(a.keyId)) s.authors[k] = { file: a.file, keyId: a.keyId };
   }
   const sentOf = m => {
     const o = {};
@@ -1080,10 +1084,13 @@ function createProgram(opts) {
     /* Through a desk's copy: the relay's file at the root is another blob, recorded as sent once it opens (landTeam). */
     if (r.copy === true) st.applied[key].copy = true;
     remember(r.id, r.role === "author" ? { path: r.path, writer: r.writerKeyId, author: true } : { path: r.path, writer: r.writerKeyId });
-    if (r.path === TEAM_NAME && r.kind === "file") st.leadEpoch = Math.max(st.leadEpoch, r.epoch);
+    if (r.path === TEAM_NAME && r.kind === "file") { st.leadEpoch = Math.max(st.leadEpoch, r.epoch); noteAuthors(r.body); }
     if (own === true && r.copy !== true) sentFrom(r, key);
     /* On the lead's side an author's file is what the relay holds of that path: it goes up again only once this computer seals it anew. */
-    if (r.role === "author" && pin && r.mine === pin.lead.keyId) sentFrom(r, key);
+    if (r.role === "author" && pin && r.mine === pin.lead.keyId) {
+      sentFrom(r, key);
+      if (r.epoch < teamEpoch()) st.sent[key].owe = true; /* sealed for a key the team has left: sent again under the present one. plant:author-behind */
+    }
     if (r.kind !== "delete") st.afresh = null; /* the relay has put a file back into the mirror */
     persist();
     return r.kind === "delete" ? { ok: true, deleted: true, path: r.path } : { ok: true, path: r.path };
@@ -1626,23 +1633,48 @@ function createProgram(opts) {
     if (!t || !pin || !pin.rt || t.doc.lead.public !== pin.lead.public) return null;
     return B.authorsOf(t.doc, pin.rt).find(r => r.keyId === m.writer && m.place === "author:" + r.slot) || null;
   }
+  /* Which file each author's slot is, kept past the permission itself. */
+  function noteAuthor(m, file) {
+    const slot = String(m.place).slice(7), was = has(st.authors, slot) ? st.authors[slot] : null;
+    if (was && was.file === file && was.keyId === m.writer) return;
+    st.authors[slot] = { file, keyId: m.writer };
+    persist();
+  }
+  function noteAuthors(text) {
+    const t = judgedBytes(Buffer.from(String(text || ""), "utf8"));
+    if (t && pin && pin.rt) for (const r of B.authorsOf(t.doc, pin.rt)) noteAuthor({ place: "author:" + r.slot, writer: r.keyId }, r.file);
+  }
+  /* On the lead's computer: an author's blob not seen before and left out stands in the relay for that file, so the lead's next upload there
+     replaces it. The file here and what is owed of it do not change. */
+  function passedOver(m, ctx) {
+    const a = has(st.authors, String(m.place).slice(7)) ? st.authors[String(m.place).slice(7)] : null;
+    if (!a || a.keyId !== m.writer || !pin || !ctx || ctx.mine !== pin.lead.keyId || has(st.taken, m.id)) return;
+    const k = pathKey(a.file);
+    if (!has(st.sent, k)) return;
+    st.sent[k] = Object.assign({}, st.sent[k], { id: m.id }); /* plant:author-passed */
+    remember(m.id, { path: a.file, writer: m.writer, author: true });
+    persist();
+  }
   function openAuthored(it, blob, floors0, floors, ctx) {
     const m = it.meta, row = authorRow(m), what = "a catalog from " + m.writer;
+    if (row) noteAuthor(m, row.file);
+    /* Left out for good, it is still what the relay holds of that file: the lead's own is to replace it by its id. */
+    const out = r => { passedOver(m, ctx); dropSaid(what, r); return null; };
     const key = ctx && typeof ctx.keyFor === "function" ? ctx.keyFor(m.epoch) : null;
-    if (!row && !teamBehind()) { unpend(m.id); dropSaid(what, R("author-ended")); return null; }
+    if (!row && !teamBehind()) { unpend(m.id); return out(R("author-ended")); }
     if (!row || !key) { pend(it, floors0); return null; }
     unpend(m.id);
     const r = B.openBlob({ blob, relayTeamId: pin.rt, epoch: m.epoch, teamKey: B.authorTeamKey(key, pin.rt, m.epoch, row),
       trust: { author: { keyId: row.keyId, public: row.public, file: row.file } }, counters: floors });
-    if (!r.ok) { dropSaid(what, r); return null; }
+    if (!r.ok) return out(r);
     const was = r.supersedes !== null && has(st.taken, r.supersedes) ? st.taken[r.supersedes] : null, k = pathKey(r.path);
-    if (was && (pathKey(was.path) !== k || !(was.author === true || isLeadKey(was.writer)))) { dropSaid(what, R("outside-place")); return null; }
+    if (was && (pathKey(was.path) !== k || !(was.author === true || isLeadKey(was.writer)))) return out(R("outside-place"));
     /* Fetched before the lead's own file took its place, and read after it. */
     if (has(st.applied, k) && st.applied[k].over === r.id) return null;
     let doc = null;
     try { doc = JSON.parse(r.body.replace(/^\uFEFF/, "")); } catch { doc = null; }
-    if (!table(doc) || doc.kind !== "etiuda-catalog" || doc.id !== row.catalog || !Number.isSafeInteger(doc.rev) || doc.rev < 1) { dropSaid(what, R("outside-place")); return null; }
-    if (!table(doc.sig) || doc.sig.keyId !== row.keyId || !B.verifySigned(row.public, "", signedBytes(doc), String(doc.sig.value || ""))) { dropSaid(what, R("bad-signature")); return null; }
+    if (!table(doc) || doc.kind !== "etiuda-catalog" || doc.id !== row.catalog || !Number.isSafeInteger(doc.rev) || doc.rev < 1) return out(R("outside-place"));
+    if (!table(doc.sig) || doc.sig.keyId !== row.keyId || !B.verifySigned(row.public, "", signedBytes(doc), String(doc.sig.value || ""))) return out(R("bad-signature"));
     const sealed = typeof ctx.sealEdition === "function" ? ctx.sealEdition(r.body) : r.body;
     if (typeof sealed !== "string" || !sealed) { pend(it, floors0); return null; }
     r.body = sealed;
@@ -1989,6 +2021,8 @@ function createProgram(opts) {
        record kept before 2026-11-16. */
     const s = has(st.sent, key) ? st.sent[key] : null;
     if (echo && s && !s.del && s.sha !== a.sha && s.at > a.at) echo = false; /* plant:sent-newer */
+    /* Nor is one taken as it was sealed for a key the team has left: it goes once, sealed under the present one. */
+    if (echo && s && s.owe === true && s.taken === true && s.epoch < teamEpoch()) echo = false; /* plant:author-behind-echo */
     if (echo) return { send: false, reason: "echo", said: B.REASONS.echo }; /* plant:out-echo */
     return { send: true };
   }
@@ -2164,7 +2198,7 @@ function createProgram(opts) {
 
   function sentOut(op, blob) {
     const rec = { id: blob.id, epoch: blob.epoch, counter: blob.counter, sha: op.sha, size: blob.ciphertext.length, del: op.kind === "delete", at: clock() };
-    if (!op.invite && pathKey(op.rel) === pathKey(TEAM_NAME) && op.kind === "file") rec.ids = rosterIdsOf(op.body);
+    if (!op.invite && pathKey(op.rel) === pathKey(TEAM_NAME) && op.kind === "file") { rec.ids = rosterIdsOf(op.body); noteAuthors(op.body); }
     const was = lastSent(op);
     const k = pathKey(op.rel);
     if (op.invite) {

@@ -387,6 +387,36 @@ console.log("\n8. a new key, someone who joins later, and the last good revision
   check(x.status !== 200 && (await hello(w, w.author)).status === 403, "and the author writes nothing more", said(x));
   for (const c of [lead, old, joiner]) c.stop();
 }
+console.log("\n9. what the author sent last and the leader's computer had not taken");
+/* The leader's computer with revision 1, the author then at 2 and 3 while it is away. */
+async function away() {
+  const { w, by, s, rows } = await live(), lead = channel(w, w.lead, "root", [1]), one = await put(w, w.author, s, by, { rev: 1 });
+  await lead.look(); await lead.look();
+  const two = await put(w, w.author, s, by, { rev: 2, supersedes: one.id }), three = await put(w, w.author, s, by, { rev: 3, supersedes: two.id });
+  if (three.status !== 200 || !lead.file(FILE)) throw new Error("the author's revisions were not taken: " + said(three));
+  return { w, by, s, rows, lead, three };
+}
+{
+  const { w, lead } = await away(), back = JSON.stringify(signedCatalog(w.lead, { rev: 1 }));
+  fs.writeFileSync(path.join(lead.mirror, FILE), "sealed:1:" + back);
+  fs.writeFileSync(path.join(lead.mirror, CH.TEAM_NAME), JSON.stringify(teamDoc(w, 1)));
+  await lead.look(); await post(w, []); await lead.look();
+  const desk = channel(w, w.desk, "desk:" + w.desk.place, [1]);
+  await desk.look();
+  check(desk.file(FILE) === "sealed:1:" + back && lead.file(FILE) === "sealed:1:" + back, "stopped then, the revision put back takes that one's place and reaches the desks", [lead.says, desk.says]);
+  lead.stop(); desk.stop();
+}
+{
+  const { w, by, rows, lead, three } = await away(), by2 = permission(w, { epoch: 2, id: by.id });
+  lead.epochs.push(2);
+  fs.writeFileSync(path.join(lead.mirror, CH.TEAM_NAME), JSON.stringify(teamDoc(w, 2, [Object.assign({}, rows[0], { by: by2 })])));
+  fs.writeFileSync(path.join(lead.mirror, FILE), lead.file(FILE).replace(/^sealed:1:/, "sealed:2:"));
+  await lead.look(); await post(w, [{ by: by2, over: null }]); await lead.look();
+  const at = (await hello(w, w.author)).json.authors[0], joiner = channel(w, w.desk, "desk:" + w.desk.place, [2]);
+  await joiner.look();
+  check(at.cur !== three.id && at.rev === 3 && JSON.parse((joiner.file(FILE) || "sealed:2:{}").slice(9)).rev === 3, "taken after the team's key moved, it is sent again under the new one, so who joins later opens it", [at, lead.says, joiner.says]);
+  lead.stop(); joiner.stop();
+}
 console.log("\n" + (failed ? "relay-authors: " + failed + " of " + asserted + " assertions FAILED" : "relay-authors: all " + asserted + " assertions passed"));
 fs.rmSync(WORK, { recursive: true, force: true });
 process.exit(failed ? 1 : 0);
