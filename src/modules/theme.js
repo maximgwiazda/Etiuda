@@ -1,4 +1,4 @@
-import { lsGet, lsSet, lsPut } from "./storage.js";
+import { lsGet, lsSet, lsTry } from "./storage.js";
 import { mgReduceMotion, M_MS } from "./motion.js";
 import { hooks } from "./hooks.js";
 
@@ -110,11 +110,12 @@ function wireThemeBtn(){
     /* Flips whatever is on screen, which on a first click means flipping away from the system.
        Storing the result is what pins it: from here the OS no longer moves this page. Reset
        clears eTheme with every other e* key, so a wiped Etiuda follows the system again. Under
-       the shell the stored key is what turns the window's material, sent without waiting. */
+       the shell the stored key is what turns the window's material, sent without waiting; refused,
+       the theme goes back to the stored one and says why. */
     const nx=shownTheme()==="dark"?"light":"dark";
-    if(!lsPut({eTheme:nx})){ hooks.toastUnsaved(); return; } /* plant:theme-choice-saved */
     paintTheme(nx);
     noteRoll();
+    lsTry("eTheme",nx,()=>{ applyTheme(); noteRoll(); hooks.toastUnsaved(); }); /* plant:theme-choice-saved */
   };
 }
 

@@ -41640,12 +41640,13 @@ What is typed here stays in this browser.`;
     if (!btn) return;
     btn.onclick = () => {
       const nx = shownTheme() === "dark" ? "light" : "dark";
-      if (!lsPut({ eTheme: nx })) {
-        hooks.toastUnsaved();
-        return;
-      }
       paintTheme(nx);
       noteRoll();
+      lsTry("eTheme", nx, () => {
+        applyTheme();
+        noteRoll();
+        hooks.toastUnsaved();
+      });
     };
   }
 
