@@ -659,8 +659,9 @@ const eq = (got, want) => got === want ? true
     });
   if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
   const mainSrc = (await import("node:fs")).readFileSync(join(MODDIR, "..", "main.js"), "utf8");
+  const asideSrc = (await import("node:fs")).readFileSync(join(MODDIR, "typing-aside.js"), "utf8");
   check("facts.js", "6a the window's close question counts the Quick facts drafts with the editors",
-    () => eq(/unsavedEditors: \(\)=>dialog\.edUnsaved\(\)\+facts\.factsUnsaved\(\),/.test(mainSrc), true));
+    () => eq([/unsavedEditors: typingAside\.unsavedEditors,/.test(mainSrc), /function unsavedEditors\(\)\{ return edUnsaved\(\)\+factsUnsaved\(\); \}/.test(asideSrc)].join(), "true,true"));
 }
 
 /* ------------------------------------------------------------------ desk-stats.js */
