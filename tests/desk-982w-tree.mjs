@@ -533,19 +533,18 @@ try {
       return { ok: false, reason: "found legacy badges", count: badBadges.length };
     }
 
-    // 2. Check Opens with: holds no brace, shows token bare in mono face (.lw-tok), starts after leading greet+pax
+    // 2. Check Opens with: holds no brace, a variable reads as underlined words (.lw-var), starts after leading greet+pax
     const opCells = [...document.querySelectorAll(".mg-card .lw-c-op, .mg-card .lw-c.op")];
     let hasBrace = false;
     let foundTok = false;
-    let tokInMono = false;
+    const badTok = [];
     for (const c of opCells) {
       const txt = c.textContent;
       if (/\{|\}/.test(txt)) hasBrace = true;
-      const tok = c.querySelector(".lw-tok");
-      if (tok) {
+      for (const tok of c.querySelectorAll(".lw-var")) {
         foundTok = true;
-        const font = getComputedStyle(tok).fontFamily;
-        if (/mono/i.test(font)) tokInMono = true;
+        const st = getComputedStyle(tok);
+        if (/mono/i.test(st.fontFamily) || !/underline/.test(st.textDecorationLine) || !/[a-z]/.test(tok.textContent) || /_/.test(tok.textContent)) badTok.push(tok.textContent);
       }
     }
 
@@ -566,17 +565,17 @@ try {
     const intOk = intCells.some(c => c.textContent.trim() === "" || /every scenario|wszystkie sytuacje|\+\d+/i.test(c.textContent));
 
     return {
-      ok: !hasBrace && (!opCells.length || foundTok ? tokInMono : true) && sentHoverOk && langOk && repOk && intOk,
+      ok: !hasBrace && (!opCells.length || foundTok) && !badTok.length && sentHoverOk && langOk && repOk && intOk,
       hasBrace,
       foundTok,
-      tokInMono,
+      badTok,
       sentHoverOk,
       langOk,
       repOk,
       intOk,
     };
   });
-  check(t7Res && t7Res.ok, "t7 cell formats: no brace in Opens with, token mono face, Sent hover lifetime, no mod/Nx badge", t7Res);
+  check(t7Res && t7Res.ok, "t7 cell formats: no brace in Opens with, a variable as underlined words, Sent hover lifetime, no mod/Nx badge", t7Res);
 
   /* --- t8: click on Sent sorts inside category most first, second least first, third catalog order; pack.cardOrder byte-equal --- */
   const t8Res = await page.evaluate(async () => {

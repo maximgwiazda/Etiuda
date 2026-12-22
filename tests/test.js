@@ -1584,7 +1584,7 @@ function adoptedTests() {
       "function catalogNameOfFile(", "function catalogFileName("];
     const fromOffer = ["function adoptedMatches(", "function ownCatalogs(", "function adoptedLead(", "function adoptedFill(", "function checkAdopted(",
       "function ecAdoptLineHtml(", "function adoptedMadeHtml(", "function adoptedListParts(", "function shownCatalogName(", "function offerFromListing(",
-      "const EC_GROUP_SENTENCE=", "function ecGroupHtml(", "function ecTeamSentence(", "function ecPanelHtml(", "function ecGroupedRows("];
+      "const EC_GROUP_SENTENCE=", "function ecGroupHtml(", "function ecTeamSentence(", "const ecFolded=", "function ecPanelHtml(", "function ecGroupedRows("];
     return new Function("scope", "with(scope){\n" + fromFile.map(d => extractDecl(fileSrc, d)).join("\n") + "\n" + fromOffer.map(d => extractDecl(oSrc, d)).join("\n")
       + "\nreturn {adoptedListParts, ownCatalogs, checkAdopted, offerFromListing, ecGroupedRows, storedCatalog};\n}")(scope);
   };
@@ -1657,15 +1657,15 @@ function adoptedTests() {
     /* MOVED with the Private hints (no telling beforehand): beside the Private marks, a panel with a Sharing column says what Private does; the
        Personal panel's own sentence gives way to them. */
     const HINTS = "<small class=\"ec-privhint\">Private hides this catalog from the team leader.</small><small class=\"ec-privhint\">Otherwise the team leader sees its name and whether it is in use, and can take a copy without asking.</small>";
-    const pn = (word, said, share, rows) => "<section class=\"sx-card ec-pn\" data-ec-panel=\"" + word + "\"><div class=\"ec-group\"><span>" + word + "</span>"
+    const pn = (word, said, share, rows) => "<section class=\"sx-card ec-pn\" data-ec-panel=\"" + word + "\"><div class=\"ec-group\">"
+      + "<button type=\"button\" class=\"ec-tw\" aria-expanded=\"true\" aria-label=\"" + word + "\"></button><span>" + word + "</span>"
       + (share && word === "Personal catalogs" ? "" : "<small>" + said + "</small>") + (share && word !== "Team catalogs" ? HINTS : "")
-      + "</div><div class=\"ec-body\"><div class=\"ec-cols\"><span>Catalog</span><span>Revision</span><span>Contents</span>" + (share ? "<span>Sharing</span>" : "") + "</div>"
-      + rows.join("") + "</div></section>";
+      + "</div><div class=\"ec-body\">" + rows.join("") + "</div></section>";
     const TEAM_SAID = htmlEsc("Jan Kowalski's team: everyone on the team works from the same revision."), OWN_SAID = "Your own; one marked Private is never sent to the team.";
     chk("the Library's panels: Team catalogs and Personal catalogs, desks alone at the foot, the catalog in use first in its panel", api.ecGroupedRows(
       [top("T1", true), top("P1", false), top("T2", true, true)], [["d1"], [], []], ["alone"], true, true),
       [pn("Team catalogs", TEAM_SAID, true, ["T2", "T1", "d1"]), pn("Personal catalogs", OWN_SAID, true, ["P1", "alone"])]);
-    chk("with nothing adopted and no team the list is one Catalogs panel, its Sharing heading there only where a row is the team's", [
+    chk("with nothing adopted and no team the list is one Catalogs panel, its Private words there only where a row is the team's", [
       api.ecGroupedRows([top("T1", true), top("P1", false)], [["d1"], []], ["alone"], false),
       api.ecGroupedRows([top("P1", false), top("P2", false, true)], [[], []], [], false), api.ecGroupedRows([], [], [], false)],
       [[pn("Catalogs", "The catalog in use, and the others this desk holds.", true, ["T1", "d1", "P1", "alone"])],

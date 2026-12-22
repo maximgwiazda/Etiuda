@@ -4510,21 +4510,28 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx.lm-lib.is-all details.manage-sec[data-mg="catmac"]{container-name:lwtree}
 .sx.lm-lib.is-all details.manage-sec>summary{display:flex;padding:0;margin:0 0 10px;width:fit-content}
 .sx.lm-lib.is-all details.manage-sec>summary .acc-tw{display:none}
-.sx.lm-lib.is-all details.manage-sec>summary h3{font:600 15px/1.3 var(--sans);letter-spacing:0;text-transform:none}
 .sx.lm-lib.is-all details.manage-sec:not(.team-off)>summary h3{color:var(--ink)}
 .sx.lm-lib.is-all details.manage-sec:not(.team-off)>summary:hover h3{color:var(--accent)}
-.sx.lm-lib.is-all details[data-mg="catmac"]>.manage-secbody,
-.sx.lm-lib.is-all details[data-mg="intents"]>.manage-secbody{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-sm)}
-.sx.lm-lib.is-all details[data-mg="catmac"]>.manage-secbody .cat-new,
-.sx.lm-lib.is-all details[data-mg="intents"]>.manage-secbody .cat-new{padding:0 12px 12px}
+.sx.lm-lib :is(.sx-page .manage-sec>summary .mg-count){font:13px/19px var(--sans);font-variant-numeric:tabular-nums}
+.sx.lm-lib.is-find #libPage>.sx-card{background:none;border:0;box-shadow:none;overflow:visible}
+.sx.lm-lib.is-find #libPage details.manage-sec+details.manage-sec:not([hidden]){margin-top:26px}
+.sx.lm-lib.is-find details.manage-sec>summary{margin:0 0 10px}
+/* A list stands on a table's ground; clip, never hidden, so its column names stay stuck to the page. */
+.sx.lm-lib:is(.is-all,.is-find) details:is([data-mg="catmac"],[data-mg="intents"])>.manage-secbody,
+.sx.lm-lib:not(.is-all):not(.is-find) #libPage>.sx-card:has(details:is([data-mg="catmac"],[data-mg="intents"]):not([hidden])){
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:clip;padding:0}
+.sx.lm-lib #libPage details .cat-new{margin:0!important;padding:10px 18px;border-top:1px solid var(--line);gap:8px}
 .sx.lm-lib .mg-data-acts>.set-row:first-child{border-top:1px solid var(--line)}
 .sx.lm-lib .manage-secbody{padding-top:0}
 .sx.lm-lib .sx-page details.manage-sec .manage-secbody{display:block}
-.sx.lm-lib .sx-card .mg-cat-row{padding:6px 12px 6px 10px;border-top:1px solid var(--line)}
+.sx.lm-lib .sx-card .mg-cat-row{min-height:43px;padding:4px 18px 4px 12px;border-top:1px solid var(--line);border-radius:0;
+  background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+.sx.lm-lib .sx-card .mg-cat-row:hover{background:color-mix(in srgb,var(--ink) 7%,var(--panel))}
 .sx.lm-lib .sx-card .mg-cat:first-child>.mg-cat-row{border-top:0}
-.sx.lm-lib .sx-card .mg-cat-body{padding:0 0 6px 30px}
-.sx.lm-lib .sx-card .mg-int{padding-top:8px;padding-bottom:8px;border-top:1px solid var(--line)}
-.sx.lm-lib .sx-card .mg-int:first-of-type{border-top:0}
+.sx.lm-lib .sx-card .mg-cat-body{padding:0;gap:0}
+.sx.lm-lib .mg-cat-row .mg-tw{width:22px;height:26px}
+.sx.lm-lib .mg-cat-row :is(.mg-cat-lab2,.mg-cat-fixed){font:600 14.5px/20px var(--sans)}
+.sx.lm-lib .mg-cat-row .mg-cat-n{font:13px/19px var(--sans);font-variant-numeric:tabular-nums;opacity:1;color:var(--dim)}
 /* Finding 4: Library Categories & cards tree with columns (4F) */
 .sx.lm-lib .sx-card:has(.mg-tree){overflow:visible;container:lwtree / inline-size}
 .mg-tree{min-width:0;--cols:minmax(250px,330px) minmax(120px,1fr) 84px 112px 200px 124px 110px 124px}
@@ -4538,32 +4545,35 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 /* A reply a search leaves out stays out: the grid above is !important and would draw it over its hidden mark. */
 .mg-cat-body .manage-row.mg-card[hidden]{display:none!important}
 .lw-head{
-  padding:9px 12px 9px 10px;font:600 11.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
-  border-bottom:1px solid var(--line-strong);position:sticky;top:-24px;background:var(--panel);z-index:3;user-select:none
+  box-sizing:border-box;min-height:35px;padding:6px 18px 6px 12px;border-bottom:1px solid var(--line);
+  position:sticky;top:-16px;background:var(--panel);z-index:3;user-select:none
 }
+.lw-head>:first-child{padding-left:30px}
 .lw-head .lw-c,.lw-head .lw-nm{color:var(--dim)!important;font:inherit!important;cursor:default}
 .lw-head [data-sort-col]{cursor:default}
 .lw-head [data-sort-col]:hover,.lw-head [data-sort-col]:focus-visible{color:var(--ink)!important}
 .lw-sort-line{
   padding:6px 12px;font:12.5px var(--sans);color:var(--accent);background:var(--accent-soft);border-bottom:1px solid var(--line);
-  position:sticky;top:15px;z-index:2
+  position:sticky;top:19px;z-index:2
 }
 .lw-nm{display:flex;align-items:center;gap:6px;min-width:0}
 .lw-nm input{min-width:40px;flex:1 1 auto}
 .mg-cat-body .manage-row.mg-card{
-  padding:1px 12px 1px 10px!important;margin:0!important;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)
+  min-height:43px;padding:5px 18px 5px 12px!important;margin:0!important;border-top:1px solid var(--line);border-radius:0;
+  background:var(--panel);content-visibility:auto;contain-intrinsic-size:auto 43px
 }
-.mg-cat-body .mg-card-lab{padding-left:34px;white-space:nowrap;overflow:hidden;font-size:13px}
-.sx.lm-lib .sx-card .mg-cat-row{background:color-mix(in srgb,var(--ink) 2.5%,transparent)}
-.lw-c{min-width:0;white-space:nowrap;overflow:hidden;font:13px var(--sans);color:var(--ink)}
-.lw-c.op{color:var(--dim)}
+.mg-cat-body .manage-row.mg-card:hover{background:color-mix(in srgb,var(--ink) 3%,var(--panel))}
+.mg-cat-body .mg-card-lab{padding-left:30px;white-space:nowrap;overflow:hidden;font:600 14px/20px var(--sans)}
+.lw-c{min-width:0;white-space:nowrap;overflow:hidden;font:13px/19px var(--sans);color:var(--ink)}
+.lw-c.op{color:var(--dim);font:14px/20px var(--sans)}
+.lw-c.in{color:var(--dim)}
 .lw-c.us{display:flex;align-items:center;gap:7px;font-variant-numeric:tabular-nums}
 .lw-c.us em{height:5px;border-radius:3px;background:var(--accent);opacity:.75;flex:none}
-.lw-lang{font:600 10.5px var(--sans);font-style:normal;border:1px solid var(--line-strong);border-radius:5px;padding:0 4px;margin-right:4px;color:var(--dim)}
-.lw-src{font:600 11px var(--sans);font-style:normal;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:1px 7px}
+.lw-lang{font:600 10.5px/14px var(--sans);letter-spacing:.04em;font-style:normal;border:1px solid var(--line-strong);border-radius:4px;padding:0 4px;margin-right:4px;color:var(--dim)}
+.lw-src{display:inline-block;font:600 12.5px/22px var(--sans);font-style:normal;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:0 9px}
 .lw-c u{text-decoration:none;color:var(--dim);opacity:.7}
 .lw-c b{font:600 11px var(--sans);color:var(--dim)}
-.lw-tok{font-family:var(--mono);color:inherit}
+.lw-c u.lw-var{opacity:1;color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:3px}
 .mg-cat-acts,.mg-card .cacts{justify-self:end}
 
 @container lwtree (max-width: 1560px){
@@ -4605,39 +4615,40 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   }
   .lw-c.sr,.lw-c.st,.lw-c.lg,.lw-c.us{display:none!important}
 }
+/* Under 700px (All sections, a narrow window) the lesser columns fold under the title. */
 @container lwtree (max-width: 700px){
-  .lw-head,.sx.lm-lib .sx-card .mg-cat-row,.mg-cat-body .manage-row.mg-card{
-    grid-template-columns:minmax(160px,260px) minmax(100px,1fr) 124px!important
-  }
-  .lw-c.sr,.lw-c.st,.lw-c.lg,.lw-c.us,.lw-c.in{display:none!important}
-  .mg-cat-body .mg-card-lab{padding-left:22px}
-}
-@container lwtree (max-width: 560px){
-  .lw-head,.sx.lm-lib .sx-card .mg-cat-row,.mg-cat-body .manage-row.mg-card{
-    grid-template-columns:minmax(0,1fr) auto!important;gap:0 6px!important
-  }
-  .lw-c.sr,.lw-c.st,.lw-c.lg,.lw-c.us,.lw-c.op,.lw-c.in{display:none!important}
-  .lw-head .lw-ac{display:none!important}
-  .mg-cat-body .mg-card-lab{padding-left:22px}
+  .sx.lm-lib .sx-card .lw-head{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important}
+  .sx.lm-lib .sx-card .lw-head>:not(.lw-h-nm):not(.lw-h-ac){display:none!important}
+  .sx.lm-lib .sx-card .mg-cat-row{display:flex!important;gap:8px!important}
+  .sx.lm-lib .sx-card .mg-cat-row>.lw-c{display:none!important}
+  .sx.lm-lib .sx-card .mg-cat-row>.mg-cat-acts{margin-left:auto;flex:0 0 auto}
+  .sx.lm-lib .sx-card .mg-cat-row>.lw-nm{flex:1 1 0}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card{display:flex!important;flex-wrap:wrap;gap:0 8px!important;padding-top:10px!important;padding-bottom:10px!important}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card[hidden]{display:none!important}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.lw-nm{order:1;flex:1 1 0}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.cacts{order:2;flex:0 0 auto;margin-left:auto}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card::after{content:"";order:3;flex:0 0 100%}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.lw-c{order:4;display:block!important;flex:0 0 auto;max-width:100%}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.lw-c:empty{display:none!important}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.lw-c.op{flex:1 1 140px;padding-left:30px;font:13px/19px var(--sans)}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.lw-c.in{max-width:45%}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.lw-c.us{display:flex!important}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.lw-c.sr:not(:has(.lw-src)){display:none!important}
+  .sx.lm-lib .mg-cat-body .mg-card-lab{white-space:normal}
 }
 @container lwtree (max-width: 420px){
-  .mg-cat-body .manage-row.mg-card{
-    grid-template-columns:minmax(0,1fr)!important;padding-top:5px!important
-  }
-  .sx.lm-lib .sx-card .mg-cat-body{padding-left:0}
-  .mg-cat-body .mg-card-lab{padding-left:26px;white-space:normal}
-  .sx.lm-lib .sx-card .mg-cat-row{grid-template-columns:minmax(0,1fr)!important}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.lw-nm{flex:1 1 100%}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.cacts{order:5}
+  .sx.lm-lib .sx-card .mg-cat-row{flex-wrap:wrap}
   .mg-cat-row .mg-cat-lab2,.mg-cat-row .mg-cat-fixed{white-space:pre-wrap;overflow-wrap:anywhere;max-width:none}
-  .mg-card .cacts{justify-self:end}
 }
 
 /* Finding 4: Library Intents width and linked cards (4E) */
 .sx.lm-lib .sx-card:has(.mg-intents){overflow:visible;container-type:inline-size}
-.lw-ihead{position:sticky;top:-24px;z-index:3;background:var(--panel);
-  display:flex;gap:8px;padding:9px 4px 9px 30px;
-  font:600 11.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
-  border-bottom:1px solid var(--line-strong);user-select:none;box-sizing:border-box;border-radius:var(--radius-sm) var(--radius-sm) 0 0}
-.lw-ih-int{flex:0 0 284px}
+.lw-ihead{position:sticky;top:-16px;z-index:3;background:var(--panel);min-height:35px;
+  display:flex;align-items:center;gap:8px;padding:6px 18px 6px 12px;
+  border-bottom:1px solid var(--line);user-select:none;box-sizing:border-box}
+.lw-ih-int{flex:0 0 298px;box-sizing:border-box;padding-left:24px}
 .lw-ih-cards{flex:1 1 0;min-width:0}
 .lw-ih-acts{flex:0 0 118px}
 /* The row's cell stands the buttons' margin and a gap from them, six pixels further than the heading's gap. */
@@ -4647,19 +4658,22 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 /* The date steps aside where the chips would keep under 520px beside it: the list's date-aside, set by
    markChipOverflow in manage.js from the row's width, since a box width cannot say how wide the buttons are. */
 .sx.lm-lib .mg-intents.date-aside .lw-ih-date,.sx.lm-lib .mg-intents.date-aside .manage-row.mg-int .lw-date{display:none!important}
-.sx.lm-lib .mg-intents .manage-row.mg-int{display:flex;align-items:center;flex-wrap:nowrap;gap:6px;padding:8px 4px;border-top:1px solid var(--line);box-sizing:border-box}
+.sx.lm-lib .mg-intents .manage-row.mg-int{display:flex;align-items:center;flex-wrap:nowrap;gap:8px;min-height:43px;padding:5px 18px 5px 12px;
+  border-radius:0;border-top:1px solid var(--line);box-sizing:border-box;background:var(--panel);content-visibility:auto;contain-intrinsic-size:auto 43px}
+.sx.lm-lib .mg-intents .manage-row.mg-int:hover{background:color-mix(in srgb,var(--ink) 3%,var(--panel))}
 .sx.lm-lib .mg-intents .manage-row.mg-int:first-of-type{border-top:0}
 .sx.lm-lib .mg-intents .manage-row.mg-int .cat-slot{flex:0 0 16px}
 .sx.lm-lib .mg-intents .manage-row.mg-int .mg-int-t{flex:0 0 250px;min-width:250px;max-width:250px;white-space:nowrap;overflow:hidden}
-.sx.lm-lib .mg-intents .manage-row.mg-int .mg-int-n{flex:0 0 26px;text-align:right;font:600 11px var(--mono);opacity:.65;cursor:default}
+.sx.lm-lib .mg-intents .manage-row.mg-int .mg-int-n{flex:0 0 26px;text-align:right;font:13px/19px var(--sans);font-variant-numeric:tabular-nums;color:var(--dim);opacity:1;cursor:default}
+.sx.lm-lib .mg-intents .manage-row.mg-int .mg-int-t{font:600 14px/20px var(--sans)}
 .sx.lm-lib .mg-intents .manage-row.mg-int .lw-mid{flex:1 1 0;min-width:0;display:flex;gap:6px;overflow:hidden;align-items:center}
 /* The fade means there is more, so only a closed row whose chips overflow wears it. */
 .sx.lm-lib .mg-intents .manage-row.mg-int.chips-fade .lw-mid{
   -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 60px),#0000);
   mask-image:linear-gradient(90deg,#000 calc(100% - 60px),#0000)}
 .sx.lm-lib .mg-intents .manage-row.mg-int .lw-chip{flex:none;font:12.5px var(--sans);color:var(--dim);
-  border:1px solid var(--line);border-radius:7px;padding:1px 8px;white-space:nowrap;background:var(--bg);
-  cursor:default;line-height:20px;height:24px;box-sizing:border-box;outline:none}
+  border:1px solid var(--line);border-radius:999px;padding:0 9px;white-space:nowrap;background:color-mix(in srgb,var(--ink) 5%,var(--panel));
+  cursor:default;line-height:20px;height:22px;box-sizing:border-box;outline:none}
 .sx.lm-lib .mg-intents .manage-row.mg-int .lw-chip:hover{border-color:var(--line-strong);color:var(--ink);background:var(--panel)}
 .sx.lm-lib .mg-intents .manage-row.mg-int .lw-chip:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .sx.lm-lib .mg-intents .manage-row.mg-int .lw-empty-chips{font:12.5px var(--sans);color:var(--dim);opacity:.7;padding:2px 0;white-space:nowrap;flex:none}
@@ -4684,93 +4698,131 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx.lm-lib .mg-intents.chips-narrow .manage-row.mg-int.chips-open .lw-mid{
   order:1;flex:1 0 calc(100% - 22px);width:calc(100% - 22px);margin-left:22px}
 
-@container (max-width: 520px){
-  .lw-ihead,.sx.lm-lib .mg-intents .manage-row.mg-int .lw-mid,.sx.lm-lib .mg-intents .manage-row.mg-int .lw-more{display:none!important}
-  .sx.lm-lib .mg-intents .manage-row.mg-int .mg-int-t{flex:1 1 auto!important;min-width:0!important;max-width:none!important}
-  .sx.lm-lib .mg-intents .manage-row.mg-int .cacts{margin-left:auto!important}
+/* Under 700px a scenario's linked replies go under its name. */
+@container (max-width: 700px){
+  .sx.lm-lib .sx-card .lw-ih-int{flex:0 0 auto}
+  .sx.lm-lib .sx-card :is(.lw-ih-date,.lw-ih-acts){display:none}
+  .sx.lm-lib .mg-intents .manage-row.mg-int{display:grid;grid-template-columns:16px minmax(0,max-content) auto minmax(0,1fr) auto;column-gap:8px;row-gap:3px;padding-top:10px;padding-bottom:10px}
+  .sx.lm-lib .mg-intents .manage-row.mg-int[hidden]{display:none}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .cat-slot{grid-area:1/1;align-self:center}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .mg-int-t{grid-area:1/2;max-width:none!important;min-width:0!important;white-space:normal!important;overflow-wrap:anywhere}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .mg-int-n{grid-area:1/3;text-align:left}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .lw-mid{grid-area:2/2/3/5}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .lw-more:not([hidden]){grid-area:2/5;justify-self:end}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .lw-date{display:none!important}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .cacts{grid-area:1/5;justify-self:end;margin:0!important}
 }
 @container (max-width: 420px){
-  .sx.lm-lib .mg-intents .manage-row.mg-int{flex-wrap:wrap!important}
-  .sx.lm-lib .mg-intents .manage-row.mg-int .mg-int-t{flex:1 1 calc(100% - 60px)!important;min-width:0!important;
-    white-space:normal!important;overflow-wrap:anywhere}
-  .sx.lm-lib .mg-intents .manage-row.mg-int .cacts{flex:0 0 100%!important;justify-content:flex-end!important;margin-top:2px;margin-left:0!important}
+  .sx.lm-lib .mg-intents .manage-row.mg-int{grid-template-columns:16px minmax(0,1fr) auto}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .lw-mid{grid-area:2/2/3/3}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .lw-more:not([hidden]){grid-area:2/3}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .cacts{grid-area:3/2/4/4}
 }
 .sx.lm-lib .sx-card .ec-list{margin:0}
 /* CATALOG & DATA IS PANELS, each a Settings group 14px apart: the catalogs' (catalog-offer.js ecPanelHtml), or the one in their place
    when there are none (.ec-void), and On this computer (.ec-here). The Library's card around them is only a frame (the ROLE rule
    below). The list is one grid of five tracks, and each panel, its body and each row a subgrid of it, so the columns line up in any
    language and from one panel to the next. The rule for width is the panels' own width: under 720px a row stacks its parts. */
-#mgCatList{display:grid;grid-template-columns:minmax(0,1.25fr) fit-content(12em) minmax(0,1.2fr) max-content max-content;column-gap:16px;row-gap:14px;
+#mgCatList{display:grid;grid-template-columns:minmax(0,1.25fr) fit-content(12em) minmax(0,1.2fr) max-content max-content;column-gap:16px;row-gap:0;
   container-type:inline-size;--ec-glyph:16px}
+#mgCatList:not(:has(>.ec-void)){background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--card-shadow);overflow:clip}
+:root:not([data-theme=light]) #mgCatList:not(:has(>.ec-void)){box-shadow:none}
 #mgCatList>*{grid-column:1/-1;min-width:0}
 #mgCatList>.ec-pn:not(.ec-void),#mgCatList .ec-body{display:grid;grid-template-columns:subgrid}
-.sx.lm-lib .ec-here{margin-top:14px;container-type:inline-size}
+#mgCatList>.ec-pn:not(.ec-void){border:0;border-radius:0;box-shadow:none;background:none}
+.sx.lm-lib .ec-here{margin-top:14px;container-type:inline-size;border-radius:var(--radius)}
+.sx.lm-lib .ec-here>.ec-group{padding:12px 18px 8px}
+.sx.lm-lib .ec-here .set-row{min-height:43px;padding:10px 18px}
 .ec-pn{position:relative}
 .ec-pn>.ec-group{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:0;padding:12px 16px 10px}
-.ec-pn>.ec-group small{font:400 12px/1.4 var(--sans);letter-spacing:0;text-transform:none;color:var(--dim)}
+.ec-pn>.ec-group small{font:13px/19px var(--sans);letter-spacing:0;text-transform:none;color:var(--dim);min-width:0}
 .ec-pn>.ec-group small.ec-privhint{flex-basis:100%}
+/* A group of catalogs opens and shuts by its whole row, shaded as a category's is. */
+#mgCatList .ec-pn>.ec-group{align-items:center;gap:2px 10px;min-height:43px;box-sizing:border-box;padding:8px 18px 8px 12px;
+  background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+#mgCatList .ec-pn+.ec-pn>.ec-group{border-top:1px solid var(--line)}
+#mgCatList .ec-group .ec-privhint{padding-left:32px}
+#mgCatList .ec-tw{box-sizing:border-box;width:22px;height:26px;margin:0;padding:0;border:0;border-radius:6px;background:none;color:inherit;
+  display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+#mgCatList .ec-tw:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#mgCatList .ec-tw::before{content:"";width:6px;height:6px;border-right:1.6px solid;border-bottom:1.6px solid;transform:rotate(45deg);margin-top:-3px}
+#mgCatList .ec-folded .ec-tw::before{transform:rotate(-45deg);margin:0 0 0 -3px}
+#mgCatList .ec-folded>.ec-body{display:none}
 .ec-body{grid-column:1/-1}
-.ec-cols{grid-column:1/-1;display:grid;grid-template-columns:subgrid;padding:0 16px 8px;font:11.5px var(--sans);color:var(--dim);user-select:none}
-#mgCatList .ec-row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;column-gap:16px;align-items:center;margin:0;padding:13px 16px;
-  border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;font-size:13px}
+.ec-cols{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;column-gap:16px;min-height:35px;box-sizing:border-box;
+  padding:0 18px;border-bottom:1px solid var(--line);font:600 11.5px/16px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim);user-select:none}
+.ec-cols>:first-child{padding-left:32px}
+#mgCatList .ec-row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;column-gap:16px;align-items:center;margin:0;padding:10px 18px;min-height:43px;
+  border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;font:13px/19px var(--sans);font-variant-numeric:tabular-nums}
 #mgCatList .ec-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 #mgCatList .ec-row.is-loaded,#mgCatList .ec-row.ec-tint{background:color-mix(in srgb,var(--go) 7%,transparent)}
-#mgCatList .ec-row .ec-name{grid-column:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+#mgCatList .ec-row .ec-name{grid-column:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding-left:32px}
 #mgCatList .ec-row .ec-title{flex-wrap:wrap;gap:4px 8px}
-#mgCatList .ec-row .ec-name b{display:inline;font:600 13.5px var(--sans);white-space:normal;overflow:visible;overflow-wrap:anywhere}
+#mgCatList .ec-row .ec-name b{display:inline;font:600 14px/20px var(--sans);white-space:normal;overflow:visible;overflow-wrap:anywhere}
 #mgCatList .ec-row .ec-ext{font-weight:400;color:var(--dim)}
-#mgCatList .ec-row .ec-name>small{display:flex;align-items:flex-start;margin:0;color:var(--dim);font-size:12px;line-height:1.4}
+#mgCatList .ec-row .ec-name>small{display:flex;align-items:flex-start;margin:0;color:var(--dim);font:13px/19px var(--sans)}
 #mgCatList .ec-row .ec-name>small>.ic{margin-top:1px}
 #mgCatList .ec-row .ec-meta{display:contents}
 #mgCatList .ec-row .ec-sep,#mgCatList .ec-row .ec-par{display:none}
-#mgCatList .ec-row .ec-edn{grid-column:2;min-width:0;font:12.5px/1.4 var(--mono);color:var(--ink)}
-#mgCatList .ec-row .ec-date{display:block;font:11.5px/1.4 var(--sans);color:var(--dim)}
-#mgCatList .ec-row .ec-cnt{grid-column:3;min-width:0;color:var(--dim);font-size:12.5px;line-height:1.4;text-wrap:balance}
-#mgCatList .ec-row .ec-whose{grid-column:4;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:0;color:var(--dim);font-size:12.5px}
+#mgCatList .ec-row .ec-edn{grid-column:2;min-width:0;color:var(--ink)}
+#mgCatList .ec-row .ec-date{display:block;color:var(--dim)}
+#mgCatList .ec-row .ec-cnt{grid-column:3;min-width:0;color:var(--dim);text-wrap:balance}
+#mgCatList .ec-row .ec-whose{grid-column:4;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:0;color:var(--dim)}
 #mgCatList .ec-row:has(.ec-team) .ec-whose{flex-direction:column;align-items:flex-start}
-#mgCatList .ec-row .ec-acts{grid-column:-2/-1;display:flex;align-items:center;justify-content:flex-end;gap:8px}
-/* The acts line up at both edges down the column: each row's buttons share out its width, the column being as wide as the widest row's. */
-#mgCatList .ec-row .ec-acts>.btn{flex:1 1 auto;justify-content:center} /* plant:ec-acts-span */
-#mgCatList .ec-row .ec-team{font-size:12.5px}
+#mgCatList .ec-row .ec-acts{grid-column:-2/-1;display:flex;align-items:center;justify-content:flex-end;gap:8px} /* plant:ec-acts-span */
+#mgCatList .ec-row .ec-team{font:13px/19px var(--sans)}
 #mgCatList .ec-row .ec-sig{display:inline-flex;align-items:center;margin-left:10px;color:var(--dim)} /* plant:ec-sig-name */
 #mgCatList .ec-row .ec-sig.none{display:none}
 #mgCatList .ec-row .ec-sig .ec-key{width:20px;height:20px}
-#mgCatList .ec-row .ec-copyline{display:block;color:var(--dim);font-size:12px}
-#mgCatList .ec-row .btn.ec-act{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;font-size:12.5px;white-space:nowrap}
-#mgCatList .ec-inuse{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font:600 11.5px/1.3 var(--sans);color:var(--go);white-space:nowrap}
+#mgCatList .ec-row .ec-copyline{display:block;color:var(--dim);font:13px/19px var(--sans)}
+#mgCatList .ec-row .btn.ec-act{padding:0 10px;white-space:nowrap}
+#mgCatList .ec-row .btn.ec-act .ic{width:14px;height:14px}
+#mgCatList .ec-row .ec-tag{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font:12.5px/16px var(--sans);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+#mgCatList .ec-inuse{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font:600 12.5px/16px var(--sans);color:var(--go);white-space:nowrap}
 /* A teammate's file hangs under the catalog it grew from as one block with it: no rule above, the name indented, the desk glyph and its
    bubble beside the name. One with no catalog of its own here stands at the foot of its panel. */
-#mgCatList .ec-row.ec-desk{margin:0;padding:8px 16px;border-top:0;border-style:solid}
+#mgCatList .ec-row.ec-desk{margin:0;border-style:solid}
 #mgCatList .ec-row.ec-desk::before{display:none}
-#mgCatList .ec-row.ec-desk .ec-name{padding-left:22px}
-#mgCatList .ec-row.ec-desk .ec-title b{font-weight:500;font-size:13px;color:var(--dim)}
+#mgCatList .ec-row.ec-desk .ec-name{padding-left:54px}
+#mgCatList .ec-row.ec-desk .ec-title b{color:var(--dim)}
 #mgCatList .ec-row.ec-desk .ec-who{color:var(--dim)}
-#mgCatList .ec-row.ec-desk.ec-alone{padding:11px 16px;border-top:1px solid var(--line)}
-#mgCatList .ec-row.ec-desk.ec-alone .ec-name{padding-left:0}
+#mgCatList .ec-row.ec-desk.ec-alone .ec-name{padding-left:32px}
 /* NOTHING HERE YET: the panel stands in the catalogs' place, and the Load catalog file row below gives way to its button. */
 .ec-void{display:flex;align-items:center;gap:16px;padding:22px 20px}
 .ec-void-ic{flex:0 0 auto;width:28px;height:28px;color:var(--dim)}
 .ec-void-words{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
-.ec-void-words b{font:600 15px var(--sans);color:var(--ink)}
-.ec-void-words small{font-size:12.5px;color:var(--dim);overflow-wrap:anywhere}
+.ec-void-words b{font:400 17px/22px var(--sans-display);color:var(--ink)}
+.ec-void-words small{font:13px/19px var(--sans);color:var(--dim);overflow-wrap:anywhere}
 .ec-void .ec-acts{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:8px}
 .sx.lm-lib .manage-secbody:has(>#mgCatList>.ec-void) .mg-data-acts>.set-row[data-row="load"]{display:none}
 .ec-pn code.open-folder{font:12px var(--mono);color:var(--ink);overflow-wrap:anywhere;cursor:pointer}
 .ec-pn code.open-folder:hover,.ec-pn code.open-folder:focus-visible{text-decoration:underline}
 .ec-here .set-label{min-width:0}
 .ec-here .ec-place code{font:12.5px var(--mono);color:var(--ink)}
+/* Under 720px: the name, its facts under it, the acts at the right; under 520px the acts go under too. */
 @container (max-width:719px){
-  .ec-pn .ec-cols{display:none}
-  #mgCatList{display:flex;flex-direction:column} #mgCatList>.ec-pn:not(.ec-void),#mgCatList .ec-body{display:block} #mgCatList .ec-row{display:flex;flex-direction:column;align-items:stretch;gap:6px} /* plant:ec-panel-fold */
+  .ec-cols{display:flex;justify-content:space-between}
+  .ec-cols>:not(:first-child){display:none}
+  #mgCatList .ec-group small{flex:1 1 100%;padding-left:32px}
+  #mgCatList .ec-row{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:2px} /* plant:ec-panel-fold */
+  #mgCatList .ec-row .ec-name{grid-column:1;gap:2px}
+  #mgCatList .ec-row .ec-meta{display:block;grid-column:1;padding-left:32px}
   #mgCatList .ec-row .ec-edn:empty,#mgCatList .ec-row .ec-cnt:empty,#mgCatList .ec-row .ec-whose:empty{display:none}
-  #mgCatList .ec-row .ec-date{display:inline}
-  #mgCatList .ec-row .ec-par{display:inline}
-  #mgCatList .ec-row .ec-acts{justify-content:flex-start;flex-wrap:wrap}
+  #mgCatList .ec-row .ec-edn,#mgCatList .ec-row .ec-cnt,#mgCatList .ec-row .ec-date,#mgCatList .ec-row .ec-par{display:inline}
+  #mgCatList .ec-row .ec-sep{display:inline;color:var(--dim)}
+  #mgCatList .ec-row .ec-whose{grid-column:1;padding-left:32px}
+  #mgCatList .ec-row .ec-acts{grid-column:2;grid-row:1/span 3;align-self:center}
+  #mgCatList .ec-row.ec-desk .ec-meta{padding-left:54px}
+  #mgCatList .ec-row.ec-desk.ec-alone .ec-meta{padding-left:32px}
   .ec-void{flex-wrap:wrap}
   .ec-void-words{flex-basis:calc(100% - 44px)}
   .ec-void .ec-acts{flex-basis:100%;padding-left:44px}
   .ec-here .set-row{grid-template-columns:28px minmax(0,1fr)}
   .ec-here .set-row>.set-ctl{grid-column:2;justify-content:flex-start}
+}
+@container (max-width:519px){
+  #mgCatList .ec-row{grid-template-columns:minmax(0,1fr)}
+  #mgCatList .ec-row .ec-acts{grid-column:1;grid-row:auto;justify-content:flex-start;flex-wrap:wrap;padding-left:32px;margin-top:4px}
 }
 /* Finding 3: ROLE suggestions width and layout (3B) */
 .sx.lm-lib.is-all .sx-card:has(details.manage-sec),
@@ -4827,7 +4879,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 }
 .sx.lm-lib .mg-tree,.sx.lm-lib .mg-intents{max-height:none;overflow:visible;border:0;padding:0;background:none;
   box-shadow:none;margin:0}
-.sx.lm-lib .sx-page :is(.mg-tree,.mg-intents){background:var(--bg)}
+.sx.lm-lib .sx-page :is(.mg-tree,.mg-intents){background:var(--panel)}
 .sx.lm-mt .mt-sub{margin:0 0 20px;font-size:14px}
 .sx.lm-mt[data-page="health"] #mtLede{display:none}
 .sx.lm-mt:not([data-page="health"]) .mt-sub,

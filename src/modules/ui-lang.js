@@ -146,6 +146,8 @@ UI_STRINGS.pl={
   "maintenance␟reply / text width":"szerokość odpowiedzi / tekstu",
   "maintenance␟right padding":"prawy margines wewnętrzny",
   "your initials":"Twoje inicjały",
+  "greeting":"powitanie",
+  "time of day":"pora dnia",
   "GREET":"POWITANIE",
   "ACTION":"CZYNNOŚĆ",
   "DAYPART":"PORA DNIA",

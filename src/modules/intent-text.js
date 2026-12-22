@@ -218,7 +218,8 @@ function varMark(name){
     case "NAME": return t("customer's name");
     case "GENDER": return t("gender");
     case "INIT": return t("your initials");
-    case "GREET": return t("GREET");
+    case "GREET": return t("greeting");
+    case "DAYPART": return t("time of day");
     case "PAX": return t("customer's name");
     case "NAME_VOCATIVE": return t("customer's name");
     case "NAME_GENITIVE": return t("customer's name (genitive)");
