@@ -6836,6 +6836,17 @@ function forgetLead(team) {
   return joinView();
 }
 
+/* LEAVE THIS TEAM, the person's own press: its catalogs go on the desk's kept list while its keys still open them, as at a move, and then
+   the team is forgotten. Where one cannot be kept the team is not left, and the press can be made again. */
+function leaveTeam(team) {
+  team = String(team || "");
+  if (deskKeys === undefined) deskKeys = readDesk();
+  /* What forgetLead would refuse keeps nothing, so no catalog is marked left for a team that stays. */
+  if (!SEALED_TEAM_RE.test(team) || !teamPins[team] || policyWaits() || policyHoldsTeam(team, readJoinPolicy("en"))) return joinView();
+  if (!keepTeamCatalogs(team, "")) return Object.assign({}, joinView(), { refused: "kept" }); /* plant:leave-keeps */
+  return forgetLead(team);
+}
+
 /* ---- the relay: the team folder as a mirror the channel layer keeps -----------------
    The desk follows a relay address only for a team whose lead was pinned by an invitation, machine policy or an answered
    request: a wrapped key travels in a file anybody who can write the folder it is read from may sign, so a desk that
@@ -9459,7 +9470,7 @@ ipcMain.handle("etiuda:team-join", (e, op, file, name, note) => (!fromEngine(e) 
   : op === "content" ? contentView() : op === "private" ? markPrivate(file, name === "on") : op === "library" ? libraryTell(file)
   : op === "cancel" ? cancelJoin() : op === "order-seen" ? orderSeen(file) : op === "arrived" ? orderArrived(file) : op === "gone-seen" ? goneSaid(file)
   : op === "lapse-seen" ? lapseSeen(file, name) : op === "fork-seen" ? forkDismissed(file) : op === "stranded-seen" ? strandedDismissed(file)
-  : op === "leave" ? forgetLead(file) : joinView()));
+  : op === "leave" ? leaveTeam(file) : joinView()));
 
 /* The engine calls no OS API, so the folder picker is the shell's. The CAPTION comes from the
    page: the shell has no t(), and a dialog captioned in two languages at once is captioned in

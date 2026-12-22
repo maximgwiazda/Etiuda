@@ -2643,8 +2643,8 @@ try {
 
   /* The offer's wait, read from the page rather than copied here, so a change of that wait is the same change here. */
   const UNDO_WAIT = +((/const UNDO_MS=(\d+)/.exec(fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8")) || [])[1] || 0);
-  const LEAVE_EN = "This desk will leave this team.";
-  const LEAVE_PL = "To stanowisko opuści ten zespół.";
+  const LEAVE_EN = "This desk will leave the team. Its catalogs stay here, with no new revisions.";
+  const LEAVE_PL = "To stanowisko opuści zespół. Katalogi zespołu zostaną tutaj, bez nowych wersji.";
   /* Pin, sealed keys, bar, the leave's day and the name the row shows. One JSON, one sha256, so "exactly" is a hash
      and not a glance. `armed` is a pin and keys present and the team not yet barred: a hash of two empty desks matches
      and proves nothing. */
@@ -2802,12 +2802,15 @@ try {
       undoDoc.restore();
     }
     const env = Dl.envelope(), after = await Dl.join("state"), settingsAfter = SET.settingsBodyHtml();
+    /* The one key the leave adds to the desk's own: the team's catalogs, kept with the team named on each. */
+    const keysNow = Object.assign({}, env.keys), keptNow = Object.values(JSON.parse(keysNow.eKeptCatalogs || "{}"));
+    delete keysNow.eKeptCatalogs;
     const f = { wired: wired && drawn[1] === TEAM, held: held, lapsed: lapsed,
       forgot: !(env.teamPins && env.teamPins[TEAM]) && !(env.teamKeys && env.teamKeys[TEAM])
         && !(env.teamShown && env.teamShown[TEAM]) && (env.teamBarred || []).indexOf(TEAM) >= 0 && leadIn(after) === null,
       page: !TJ.teamLeads().some(l => l.team === TEAM) && settingsAfter.indexOf("data-leave-team") < 0,
       catalog: AS.cards.length === 1 && AS.cards[0].id === "c-leave" && ST.lsGet(CAT.E_CATALOG_STORE) === stored
-        && JSON.stringify(Dl.envelope().keys) === keysBefore,
+        && JSON.stringify(keysNow) === keysBefore && keptNow.length > 0 && keptNow.every(r => r.left && r.left.team === TEAM),
       /* MOVED, fold 129. Was (said): "under the team's folder it removes only this desk's own in-use note and writes nothing else". P4 moved it to "it only sets the
          team file aside, and the desk's in-use note stays there", recording the stay as a finding; the in-use mend and the test architect's clearing of it
          (forgetting a lead ends what the desk said about the team) hold that the note goes, so the original sentence is back, with the team file set aside beside it. */
@@ -2818,13 +2821,13 @@ try {
     check(Object.keys(f).every(k => f[k]),
       "15br Leave this team, pressed in Settings, keeps the pin, the keys and the bar until Undo lapses, and once it"
       + " lapses forgets the team here, its lead's pin, its keys, its name and place, and bars a first admission as"
-      + " Forget did; Settings lists it no more; the catalog in use stays loaded and stored; and under the team's"
+      + " Forget did; Settings lists it no more; the catalog in use stays loaded and stored and the team's is on the desk's kept list; and under the team's"
       + " mirror it removes this desk's own in-use note and sets the team file aside, and writes nothing else: " + JSON.stringify(f) + " " + hits.join(","));
   });
 
   await legTry("15bw", async () => {
-    const BACK_EN = "After leaving a team, this desk can join it again with a new invitation from its team leader.";
-    const BACK_PL = "Po opuszczeniu zespołu to stanowisko może do niego wrócić z nowym zaproszeniem od lidera zespołu.";
+    const BACK_EN = "After leaving a team, this desk can ask to join it again in Settings, under Account.";
+    const BACK_PL = "Po opuszczeniu zespołu to stanowisko może ponownie poprosić o dołączenie w Ustawieniach, w części Konto.";
     /* A desk that trusts two leads draws two Leave rows, and the way back is said once, of any team. */
     const hostWas = window.E_HOST, two = [{ team: TEAM, print: "abcdabcdabcdabcd", admitted: true, seen: true },
       { team: "t-" + "1".repeat(16), print: "1234123412341234", admitted: true, seen: true, lead: "Quay lead" }];

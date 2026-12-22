@@ -31,6 +31,7 @@
  * works with goes; (mr16) a team left at another's door is kept first; (mr17) a desk of someone who leads a team joins that team by their
  * press, at its door where it is on none and as a move where it is on another.
  * (mr7) Orders chained past the bound before any settles keep the newest sixteen teams to let go, and a restart still reads the move.
+ * (mr18) Leave this team, pressed, keeps the catalog on the same list before the keys go, and leaves nothing it cannot keep.
  *
  * WHAT IS STOOD IN. Electron, the registry (tests/reg-stand.cjs, machine policy as a .reg export), and shell functions put in
  * another form inside the loaded shell: signinState (the held seat, so the certificate and move door are this run's), relayRun and
@@ -61,7 +62,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 17, PLANTS = 23;
+const LEGS = 18, PLANTS = 23;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -101,7 +102,7 @@ function loadDesk(name, src, again) {
   const ud = path.join(LAB, name);
   fs.mkdirSync(ud, { recursive: true });
   if (!again) fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eUiLang: "en" } }), "utf8");
-  const said = [], heard = {};
+  const said = [], heard = {}, handled = {};
   const quiet = { log: s => said.push(String(s)), error: s => said.push("ERR " + String(s)), warn: noop, info: noop, debug: noop };
   const safeStorage = {
     isEncryptionAvailable: () => true,
@@ -112,7 +113,7 @@ function loadDesk(name, src, again) {
     app: { getPath: () => ud, setPath: noop, requestSingleInstanceLock: () => false, quit: noop, on: noop, getVersion: () => "0.0.0",
       whenReady: () => new Promise(noop), commandLine: { appendSwitch: noop, hasSwitch: () => false }, getLocale: () => "en-US",
       getPreferredSystemLanguages: () => ["en-US"] },
-    ipcMain: { on: (ch, fn) => { heard[ch] = fn; }, handle: noop },
+    ipcMain: { on: (ch, fn) => { heard[ch] = fn; }, handle: (ch, fn) => { handled[ch] = fn; } },
     BrowserWindow: inert, Menu: inert, dialog: inert, net: inert, protocol: inert, session: inert, shell: inert,
     screen: inert, systemPreferences: inert, nativeTheme: { themeSource: "system" }, safeStorage,
   };
@@ -125,7 +126,10 @@ function loadDesk(name, src, again) {
   const peek = expr => asWindows(() => api.peek(expr));
   peek("const realRelayRun = relayRun; relayRun = () => {}; relayRun.real = realRelayRun; relaySoon = () => {}; signinState = () => ({ held: globalThis.__held || null }); 0");
   const me = peek("branchIdentity(true)");
-  return { peek, me, ud, said, heard, mirror: rt => path.join(ud, "relay", rt) };
+  /* A call as the engine's own page makes one. */
+  const page = { senderFrame: { parent: null, url: "file:///lab/engine/etiuda.html" } };
+  const ask = (ch, ...a) => asWindows(() => handled[ch](page, ...a));
+  return { peek, me, ud, said, heard, ask, mirror: rt => path.join(ud, "relay", rt) };
 }
 /* A team: its id, relay id and lead, pinned on desk D as a team it was let into. */
 function teamOn(D, lead) {
@@ -804,6 +808,26 @@ function doorLeaveRun(src) {
   return { ok: row.ok, detail: brief(row) };
 }
 
+/* mr18: Leave this team, the person's own press, keeps the team's catalog as a move does, with the team named on it. */
+function ownLeaveRun(src) {
+  REG.policy = null;
+  const name = "mr18-" + hex(3), D = loadDesk(name, src), T = memberOf(D, teamOn(D));
+  const leave = () => D.ask("etiuda:team-join", "leave", T.id);
+  /* The desk file cannot be written: the team is not left and its keys stand. */
+  D.peek("globalThis.__save = saveDeskFile; saveDeskFile = () => { throw new Error('no room'); }; 0");
+  const early = leave();
+  const stays = pinned(D, T) && D.peek("newestEpoch(" + JSON.stringify(T.id) + ")") === 1 && !!early && early.refused === "kept";
+  D.peek("saveDeskFile = globalThis.__save; 0");
+  leave();
+  const E = loadDesk(name, src, true), rec = (keptOn(E) || {})[T.cat.id];
+  let same = false;
+  try { same = JSON.stringify(JSON.parse(rec.text)) === JSON.stringify(T.cat); } catch { same = false; }
+  const row = { stays, left: !pinned(E, T) && E.peek("newestEpoch(" + JSON.stringify(T.id) + ")") === 0,
+    kept: !!rec && !!rec.left && rec.left.team === T.id, same };
+  row.ok = Object.values(row).every(x => x === true);
+  return { ok: row.ok, detail: brief(row) };
+}
+
 /* mr17: the team the account leads. The service and the provider are stood in: signinIo keeps the ask it is handed, signinRenewNow puts on the
    seat what the service then answers with and runs the shell's own three steps after a renewal. */
 async function ownRun(src) {
@@ -942,6 +966,7 @@ const CASES = {
   mr14: [ordersReadRun, "orders are read field by field, kept with the seat and its file, and replaced only by an answer with a certificate"],
   mr15: [offRun, "taken off with no new team, the catalog in use, the pin and the keys stand across a restart, and the row says the desk is off"],
   mr16: [doorLeaveRun, "a team left at the door the person asked at is kept on the list first, and not left where it cannot be"],
+  mr18: [ownLeaveRun, "a team left by hand keeps its catalog on the desk's own list before its keys go, readable after a restart, and is not left where the catalog cannot be kept"],
   mr17: [ownRun, "someone who leads a team is offered it by place on a desk of theirs on no team, joined at its door, and on one on another team, moved by one ask with that team's catalog in use until theirs is here; on no team while the account is on another's, it says so and the press is that one move; taken off it, or on a next computer, no renewal joins it without a press, while a computer on the team left still moves; the service not reached is said as that; offered on no other desk, a refusal changing nothing"],
 };
 const results = {};

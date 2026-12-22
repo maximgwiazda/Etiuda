@@ -1,7 +1,8 @@
 import { colMode, colCount } from "./columns.js";
 import { loadShortcuts, formatActionChord } from "./shortcuts.js";
 import { scStopCapture, wireShortcutsList, shortcutsShown, scFold, scCaptureId } from "./shortcuts-list.js";
-import { lsGet, lsSet, lsDel, nsGet, nsSet, nsDel, nsKey } from "./storage.js";
+import { lsGet, lsSet, lsDel, nsGet, nsSet, nsDel, nsKey, eDeskFileShown } from "./storage.js";
+import { catalogStoreRefusal } from "./catalog.js";
 import { drawPills, drawTabs } from "./tabs.js";
 import { UI_LANGS, uiLang, offerUndo, t, toast, toastRefusal, dateWords, editionDay, counted, translateTree, hugDottedGround } from "./ui-lang.js";
 import { setUiLang } from "./repaint.js";
@@ -183,7 +184,7 @@ function teamOtherLeadNote(){
 function teamRowHtml(l,status,bar){
   const notes=[l.removed?(heldOffTeam()===l.team?"":t("This team no longer includes this desk.")):status,
     l.otherLead?teamOtherLeadNote() /* plant:other-lead-words */
-    :l.policy?t("The organisation's IT sets this desk's team."):bar?t("After leaving a team, this desk can join it again with a new invitation from its team leader."):""];
+    :l.policy?t("The organisation's IT sets this desk's team."):bar?t("After leaving a team, this desk can ask to join it again in Settings, under Account."):""];
   if(l.head) notes.push(teamHeadNote(l.head)); /* plant:head-show */
   if(l.awaitsEdition) notes.push(t("No revision is published for this team yet. The first opens here automatically."));
   if(l.lapse) notes.push(lapseNote(l.lapse)); /* plant:lapse-row */
@@ -212,10 +213,11 @@ function leaveThisTeam(team, from){
   leaveHold=team;
   const drop=()=>{ if(leaveHold===team) leaveHold=""; };
   const repaint=()=>{ if(document.getElementById("setBody")) paintSettings(); };
-  offerUndo("This desk will leave this team.", ()=>{ drop(); repaint(); }, ()=>{
+  offerUndo("This desk will leave the team. Its catalogs stay here, with no new revisions.", ()=>{ drop(); repaint(); }, ()=>{
     if(leaveHold!==team) return;
     leaveHold="";
-    forgetTeamLead(team, repaint);
+    /* The shell leaves no team whose catalog it could not keep, and says so. */
+    forgetTeamLead(team, repaint).then(v=>{ if(v && v.refused==="kept") toastRefusal(catalogStoreRefusal(eDeskFileShown())); });
   }, from);
 }
 function wireTeamRows(box){
