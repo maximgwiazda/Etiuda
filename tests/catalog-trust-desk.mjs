@@ -425,8 +425,10 @@ async function launch(plan) {
   const texts = (root, sel) => root.querySelectorAll(sel).map(n => n.textContent.trim());
   const readOffer = () => {
     const b = doc.getElementById("eCatalogOffer");
-    /* The revision's drawing names the file at the head of its line under the title, without the extension. */
-    return b ? { shown: true, trust: texts(b, ".ec-trust"), files: texts(b, ".ec-sub code").concat(texts(b, ".e-rv-sub").map(s => s.split(/, |\. /)[0] + ".ec")),
+    /* An update names its file on the name line alone, any other offer in the found line under it too; the revision's drawing
+       names it at the head of its line under the title, without the extension. */
+    const found = b ? texts(b, ".ec-sub code") : [];
+    return b ? { shown: true, trust: texts(b, ".ec-trust"), files: (found.length ? found : texts(b, ".ec-what b")).concat(texts(b, ".e-rv-sub").map(s => s.split(/, |\. /)[0] + ".ec")),
       warn: texts(b, ".ec-warn"), signer: texts(b, ".ec-signer"), roster: texts(b, ".ec-roster"), holds: texts(b, ".ec-holds"),
       title: texts(b, "#ecTitle")[0] || "",
       yes: texts(b, "#ecYes")[0] || "", no: texts(b, "#ecNo")[0] || "" }

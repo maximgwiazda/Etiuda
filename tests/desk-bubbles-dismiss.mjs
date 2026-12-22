@@ -298,7 +298,8 @@ const STAYS = {
   "proxy-ask.js": "the proxy's sign-in, a question the shell waits on",
   "signin.js": "the account's bubbles, hung from the account button",
   "tabs.js": "Close Etiuda Desk?, hung from the window's close button",
-  "settings.js": "the agent's name note, which closes itself with its section"
+  "settings.js": "the agent's name note, which closes itself with its section",
+  "revision.js": "the catalog's news, hung from its name in the window's header, which stands in every view; it opens by itself, so no pointer holds it"
 };
 const callsOf = () => {
   const found = [];
@@ -343,7 +344,7 @@ try {
   const calls = callsOf();
   const unnamed = calls.filter(c => !c.leaves && !STAYS[c.file]);
   const named = Object.keys(STAYS).filter(f => !calls.some(c => c.file === f));
-  check(calls.length === 18 && !unnamed.length && !named.length, "h4 every call of hangBubble passes leave or is in a file named window-level here, and each name is a file that calls it", { calls: calls.length, unnamed, named });
+  check(calls.length === 19 && !unnamed.length && !named.length, "h4 every call of hangBubble passes leave or is in a file named window-level here, and each name is a file that calls it", { calls: calls.length, unnamed, named });
   const lines = (f, leaves) => calls.filter(c => c.file === f && c.leaves === leaves).length;
   const teamCalls = [];
   for (const f of fs.readdirSync(MODS).filter(n => n.endsWith(".js"))) {

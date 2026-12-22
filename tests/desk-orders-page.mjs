@@ -245,6 +245,23 @@ legs.op5 = async () => {
   check(r && r.panel === "Team catalogs" && r.note === "No longer on this team. Kept as it was until it is removed from the list." && use === "claims-third", "op5 a catalog the shell kept has its row and loads", { r, use });
   await page.close();
 };
+/* A team left, and its leader's other team brings the same catalog: it gets new revisions, so it says no otherwise and the mark goes. */
+legs.op12 = async () => {
+  const brought = async print => {
+    const page = await desk(base({}));
+    await keptByShell(page);
+    await set(page, { view: { sealed: null, join: null, joined: null, leads: [row(NEW, { print })] } });
+    const say = async () => { await library(page); return (await rows(page)).find(x => x.use); };
+    const first = await say();
+    await again(page);
+    const after = await say(), mark = await page.evaluate(() => !!(JSON.parse(localStorage.getItem("eKeptCatalogs") || "{}")["claims-lodz"] || {}).left);
+    await page.close();
+    return { first: !!first && /no longer updated/.test(first.tag), after: !!after && /no longer updated/.test(after.tag), mark };
+  };
+  const same = await brought(OLD.print), other = await brought(NEW.print);
+  check(!same.first && !same.after && !same.mark && other.first && other.after && other.mark,
+    "op12 a catalog left with a team says it gets no revisions until its own leader has a team here, and the mark is then cleared", { same, other });
+};
 legs.op6 = async () => {
   const page = await desk(base({}));
   const off = { files: [], view: { sealed: null, join: null, joined: null, leads: [row(OLD, { off: true })] } };
@@ -419,7 +436,7 @@ try {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) { /* a handle still open; the temp folder keeps it */ }
 }
-const EXPECTED = 21;
+const EXPECTED = 22;
 if (!process.argv[2] && checks !== EXPECTED) { fails++; console.log("  FAIL ran " + checks + " checks, expected " + EXPECTED); }
 console.log("#counts checks=" + checks + " failed=" + fails + " expected=" + EXPECTED);
 console.log((fails ? "FAIL" : "ok") + " desk-orders-page: " + (checks - fails) + "/" + checks + " checks");

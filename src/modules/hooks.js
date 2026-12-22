@@ -78,6 +78,7 @@ const SLOTS = [
   "typingBack",
   "saveSession",
   "accountPainted",
+  "syncAiWords",
 ];
 
 const hooks = Object.create(null);

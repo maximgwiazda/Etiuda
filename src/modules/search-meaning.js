@@ -11,7 +11,7 @@ import { splitWords, wordMatchesTerm } from "./words.js";
 import { intentCount } from "./content-model.js";
 import { intentIdAt } from "./intent-id.js";
 import { intentEl } from "./dom.js";
-import { eAiModel, eHost, eSearchOn, eTellSearch } from "./host.js";
+import { eAiModel, eHost, eAiOn, eTellAi } from "./host.js";
 import { hooks } from "./hooks.js";
 import { t } from "./ui-lang.js";
 import { statusEvent } from "./status-text.js";
@@ -88,7 +88,7 @@ function orgOrdered(list, ids, idOf) {
   return out;
 }
 function meaningLive() {
-  return !!(eSearchOn() && meaning && meaning.gen === searchGen && meaning.query === currentQuery()
+  return !!(eAiOn() && meaning && meaning.gen === searchGen && meaning.query === currentQuery()
     && searchAlnumLen(currentQuery()) >= 3);
 }
 /* The built-in model gave no candidates for the query in the box: absent, set aside, still preparing, or empty. */
@@ -201,7 +201,7 @@ function textStamp(rows) {
    does not embed again. Until the shell has them, the search stays the word order. The query already on
    screen is not ranked again when the vectors arrive; the next one is. */
 function noteCatalog() {
-  if (!eSearchOn() || !shellRanks()) return;
+  if (!eAiOn() || !shellRanks()) return;
   const cheap = cheapStamp();
   if (cheap === cheapSeen && (sentText || sending)) return;
   const rows = searchPassages();
@@ -253,7 +253,7 @@ function meaningCards(wordHits, keep) {
 /* Where the built-in model gave no candidates, the cards the organisation's model ordered beyond the word matches, in its
    order, after them; null where it named none. */
 function orgCardsTail(wordHits, keep) {
-  if (!eSearchOn() || !orgLive() || searchAlnumLen(currentQuery()) < 3) return null;
+  if (!eAiOn() || !orgLive() || searchAlnumLen(currentQuery()) < 3) return null;
   const byId = new Map();
   for (const m of cards || []) if (m && m.id != null && !byId.has(String(m.id))) byId.set(String(m.id), m);
   const seen = new Set(wordHits.map(m => String(m && m.id)));
@@ -282,7 +282,7 @@ function mixCards(wordHits, keep) {
 
 function mixIntentRows(rows) {
   /* Where the built-in model gave no candidates, the intents the organisation's model ordered stand in for its tail. */
-  const fromOrg = builtinNone() && eSearchOn() && orgLive() && orgOrder.intents.length > 0 && searchAlnumLen(currentQuery()) >= 3;
+  const fromOrg = builtinNone() && eAiOn() && orgLive() && orgOrder.intents.length > 0 && searchAlnumLen(currentQuery()) >= 3;
   if ((!meaningLive() && !fromOrg) || !Array.isArray(rows)) return null;
   const byIdx = new Map();
   const byId = new Map();
@@ -324,7 +324,7 @@ function noteSearchTyping() {
 }
 function searchOnSettle() {
   const q = currentQuery();
-  if (!eSearchOn()) { meaning = null; askedQuery = null; boxDirty = false; typed = q; return; }
+  if (!eAiOn()) { meaning = null; askedQuery = null; boxDirty = false; typed = q; return; }
   if (boxDirty) { meaning = null; askedQuery = null; boxDirty = false; orgGen++; }
   typed = q;
 }
@@ -339,7 +339,7 @@ async function ask(q) {
   } catch (e) { ans = null; }
   if (boxDirty) return;
   if (!acceptSearchAnswer(ticket, { gen: searchGen, query: currentQuery() })) return;
-  if (!eSearchOn()) return;
+  if (!eAiOn()) return;
   if (!ans || !Array.isArray(ans.cards) || !Array.isArray(ans.intents)) {
     /* No answer yet (the catalog is still being prepared): forget the ask, so the same query is asked again,
        on the next keystroke or after SEARCH_RETRY_MS, rather than keeping word order until the query is edited. */
@@ -359,7 +359,7 @@ async function ask(q) {
 /* Word order is painted by the caller. This asks for the meaning order when the switch is on and the
    query is long enough, and does not ask again for a query already asked or already answered. */
 function scheduleSearchRank() {
-  if (!eSearchOn() || !shellRanks()) return;
+  if (!eAiOn() || !shellRanks()) return;
   noteCatalog();
   const q = currentQuery();
   if (searchAlnumLen(q) < 3) return;
@@ -378,15 +378,15 @@ function clearSearchMeaning() {
 }
 
 function armSearch() {
-  try { eTellSearch(); } catch (e) {}
-  if (!eSearchOn() || !shellRanks()) return;
+  try { eTellAi(); } catch (e) {}
+  if (!eAiOn() || !shellRanks()) return;
   noteCatalog();
 }
 
 /* THE SHELL ASKS for the head of the list on screen, for the query still in the box only: the cards as shown, and the
    intents the model added after the matches, which the arrows do not walk. */
 function searchShortlist(q) {
-  if (!eSearchOn() || q !== currentQuery() || boxDirty || searchAlnumLen(q) < 3) return null;
+  if (!eAiOn() || q !== currentQuery() || boxDirty || searchAlnumLen(q) < 3) return null;
   const cardIds = [];
   const list = Array.isArray(shown) ? shown : [];
   for (let i = 0; i < list.length && cardIds.length < ORG_CARDS_MAX; i++) if (list[i] && list[i].id != null) cardIds.push(String(list[i].id));
@@ -438,7 +438,7 @@ function looseCandidates(q) {
 /* The organisation's order, taken once, while the query and the generation are the ones the shortlist was given for. */
 function searchReorder(a) {
   const o = a || {};
-  if (!eSearchOn() || boxDirty || o.q !== currentQuery() || o.gen !== orgGen) return { ok: 0 };
+  if (!eAiOn() || boxDirty || o.q !== currentQuery() || o.gen !== orgGen) return { ok: 0 };
   if (orgOrder && orgOrder.gen === orgGen && orgOrder.query === o.q) return { ok: 0 };
   orgOrder = { gen: orgGen, query: o.q, cards: (Array.isArray(o.cards) ? o.cards : []).map(String),
     intents: (Array.isArray(o.intents) ? o.intents : []).map(String) };

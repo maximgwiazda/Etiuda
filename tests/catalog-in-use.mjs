@@ -26,7 +26,7 @@ import { relayizeDesk, relayMirrorOf, relayMirrorProgram, relayChannelOf } from 
 import { shellText, shellMain, shellRequire, shellWrite } from "./shell-code.cjs";
 let LEAD_PIN = null;
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 148 + 4 + 2 + 7 - 1 - 9 + 1 + 1; /* 962s5u3k: + 1; 962s5k: + 1; fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
+const EXPECTED = 148 + 4 + 2 + 7 - 1 - 9 + 1 + 1 + 1; /* 962s5u3k: + 1; 962s5k: + 1; fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
 
 /* Moved: the joining words were one paragraph (JOIN_EN_WAS, JOIN_PL_WAS). The confirm now says them as three lines and the whole
    statement one press away, {LEAD} filled with the lead's name, and the old paragraph has left the table. */
@@ -1711,6 +1711,30 @@ try {
           "s0k lifting plant:s0-grew turns s0j red: the grown copy of another team's catalog is answered ("
           + (p ? (p.written ? "answered" : "not answered") : "plant not found") + ")");
       }
+    }
+
+    /* A catalog carried from another team, as one kept on leaving it: nothing of it reaches this team's leader, by any of the three ways. */
+    const carried = async (name, sealed) => {
+      const { box, other } = await twoTeams(name);
+      join(box, 1, [entry(box.D, box.me, box.key, box.team, 1)], ["harbour-board"]);
+      const pin = askFor(box, name, quayBody, sealed ? other : null);
+      const grown = catalog(5, { id: box.me.id + "-1a2b3c4d", name: "Quay held, grown", card: S0_MARK, unsigned: true });
+      grown.grew = { id: "quay-held", rev: 4, sha: pin };
+      grown.desk = { id: box.me.id, key: box.me.key, box: box.me.box, name: "North desk" };
+      const wrote = await box.D.ask("etiuda:branch-write", "quay-1a2b3c4d", textOf(grown));
+      await box.D.ask("etiuda:team-join", "library", JSON.stringify([{ id: "quay-held", name: "quay.ec", loaded: true },
+        { id: grown.id, name: "grown.ec" }, { id: "north-lamps", name: "board.ec" }]), "");
+      const use = openSealedDoc(box.D, inUsePath(box.share, box.me.id), box.key);
+      return { copy: fs.existsSync(path.join(ownDir(box.share, box.me.id), "quay-1a2b3c4d.ec")), ok: !!wrote && wrote.ok === true,
+        named: !!use && !!use.catalog && use.catalog.sha256 === pin, rows: use && Array.isArray(use.library) ? use.library.map(r => r.name).sort().join("|") : "" };
+    };
+    {
+      const held = await carried("s0-carried", true);
+      const plain = await carried("s0-carried-plain", false);
+      check(!held.copy && !held.ok && !held.named && held.rows === "board.ec"
+          && plain.copy && plain.ok && plain.named && plain.rows === "board.ec|grown.ec|quay.ec",
+        "s0l a catalog opened from another team's envelope reaches this team's leader by no way: no working copy of it, no in-use note naming it, no Library row; "
+        + "the same catalog in the clear reaches by all three: " + JSON.stringify({ held, plain }));
     }
 
     {

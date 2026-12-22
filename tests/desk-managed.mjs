@@ -577,29 +577,21 @@ CASES.signinOtherWords = async (s, set, pg) => {
   }
   return true;
 };
-/* mm-p16 (section B6 rows 3..4 and key note): orgTestLine "waiting", teamRowHtml otherLead (with and without
-   SupportContact), English and Polish, and no placeholder mark on the connection test's "key" sentence. */
-CASES.managedFloorWords = async (s, set, pg, opts) => {
+/* mm-p16 (section B6 row 4): teamRowHtml otherLead, with and without SupportContact, English and Polish. */
+CASES.managedFloorWords = async (s, set) => {
   const Sset = set || SET, langMod = await import(MOD("ui-lang.js")), tjMod = await import(MOD("team-join.js")), hooksMod = await import(MOD("hooks.js"));
-  const tjText = (opts && opts.teamJoin) || fs.readFileSync(path.join(ROOT, "src", "modules", "team-join.js"), "utf8");
-  const stText = (opts && opts.settings) || SETTINGS;
-  const sliceFn = (text, start) => { const a = text.indexOf("\n" + start); return a < 0 ? "" : text.slice(a + 1, text.indexOf("\n}", a) + 2); };
-  const testLineFn = new Function("t", "uiLang", sliceFn(stText, "function orgTestLine(") + "\nreturn orgTestLine;")(langMod.t, langMod.uiLang);
   const B6 = {
     en: {
-      test: "Not sent: Etiuda Desk could not yet read what the organisation's IT set for this computer.",
       otherC: "Your organisation has assigned this computer to a different team leader. Contact: Service desk <4400>.",
       otherN: "Your organisation has assigned this computer to a different team leader. Contact your IT department." },
     pl: {
-      test: "Nie wysłano: Etiuda Desk nie mogła jeszcze odczytać tego, co dział IT organizacji ustawił dla tego komputera.",
       otherC: "Organizacja przypisała ten komputer do innego lidera zespołu. Kontakt: Service desk <4400>.",
       otherN: "Organizacja przypisała ten komputer do innego lidera zespołu. Należy skontaktować się z działem IT." },
   };
   for (const lang of ["en", "pl"]) {
     storage.lsSet("eUiLang", lang);
-    let tl = "", rowC = "", rowN = "";
+    let rowC = "", rowN = "";
     try {
-      tl = testLineFn({ ok: false, why: "waiting" });
       const drawTeams = contact => {
         let sendJoin = null;
         const wasRender = hooksMod.hooks.render;
@@ -614,11 +606,10 @@ CASES.managedFloorWords = async (s, set, pg, opts) => {
       };
       rowC = drawTeams("Service desk <4400>"); rowN = drawTeams("");
     } finally { storage.lsSet("eUiLang", "en"); }
-    if (tl !== B6[lang].test) return false;
     if (words(rowC).indexOf(B6[lang].otherC) < 0 || rowC.indexOf("<4400>") >= 0) return false;
     if (words(rowN).indexOf(B6[lang].otherN) < 0) return false;
   }
-  return !/Not sent\. No key is saved for this address\."\)\s*\/\/\s*placeholder/.test(stText);
+  return true;
 };
 
 /* ---- the run ---------------------------------------------------------------------------------------------------------- */
@@ -659,7 +650,7 @@ const LIST = [
   ["mm-p13", "unmanagedContact", "finding 8: unmanaged signin-notassigned and signin-notallowed use SupportContact when set, English and Polish"],
   ["mm-p14", "managedClosedAccount", "finding 8: under Managed with no sign-in offered, Account says it is managed and why, with SupportContact when set"],
   ["mm-p15", "signinOtherWords", "section B1: signin-other uses the copywriter's heading and line (with or without SupportContact), English and Polish"],
-  ["mm-p16", "managedFloorWords", "section B6 rows 3..4: connection test waiting, and otherLead with/without SupportContact, English and Polish, and key placeholder mark removed"],
+  ["mm-p16", "managedFloorWords", "section B6 row 4: otherLead with and without SupportContact, English and Polish"],
   ["mm-p17", "askLeadManagedWords", "section B8 row 5: managed askLead uses the copywriter's line, English and Polish"],
 ];
 const run = async (name, s, set, pg) => { try { return !!(await CASES[name](s, set, pg)); } catch (e) { return false; } };

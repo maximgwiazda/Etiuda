@@ -1727,6 +1727,7 @@ function deskEnvelopeBody(keysText) {
     + (teamOpened.size ? ',"teamOpened":' + JSON.stringify(Array.from(teamOpened)) : "")
     + (teamBarred.size ? ',"teamBarred":' + JSON.stringify(Array.from(teamBarred)) : "")
     + (Object.keys(teamLeft).length ? ',"teamLeft":' + JSON.stringify(teamLeft) : "")
+    + (Object.keys(teamKnown).length ? ',"teamKnown":' + JSON.stringify(teamKnown) : "")
     + (Object.keys(teamLapseSeen).length ? ',"teamLapseSeen":' + JSON.stringify(teamLapseSeen) : "")
     + (Object.keys(teamContentSaid).length ? ',"teamContentSaid":' + JSON.stringify(teamContentSaid) : "")
     + (Object.keys(teamContentLead).length ? ',"teamContentLead":' + JSON.stringify(teamContentLead) : "")
@@ -2949,7 +2950,7 @@ function deskSetForget() {
   deskBranch = null; deskBranchOld = []; deskStranded = false; deskStrandedFor = "";
   branchRevs = {}; readRevs = {}; catalogRevs = {}; heldBranch.clear();
   teamPins = {}; teamKeys = {}; teamEpochSeen = {}; teamRoster = {}; teamRevSeen = {}; teamChannel = {}; teamPinFrom = {}; teamShown = {};
-  teamLeft = {}; teamLapseSeen = {}; teamContentLead = {}; teamContentSaid = {}; teamRelayGone = {}; teamGoneSeen = {}; teamWas = {}; teamForks = {}; teamPauseSeen = {};
+  teamLeft = {}; teamKnown = {}; teamLapseSeen = {}; teamContentLead = {}; teamContentSaid = {}; teamRelayGone = {}; teamGoneSeen = {}; teamWas = {}; teamForks = {}; teamPauseSeen = {};
   shareSent = {}; shareKept = {}; catalogLineage = {}; catalogRoots = {}; answerKept = null;
   for (const set of [teamOpened, teamBarred, teamElsewhere, teamDoorFull, teamHanded, teamSaid, catalogPrivate, editionTeam, editionTeams, leadPinsSeen, relayCatalogNamed, relaySaidFor]) set.clear();
   for (const map of [catalogLineageSha, teamListedLast]) for (const k of Object.keys(map)) delete map[k];
@@ -3721,12 +3722,19 @@ function libraryTake(raw) {
   return out;
 }
 function libraryKey(list) { return JSON.stringify(list); }
+/* Another team's catalog by id: opened from an envelope, and no edition this desk holds under it is `team`'s. */
+function openedElsewhere(id, team, judged) {
+  const pins = judged.filter(h => h.id === id).map(h => h.pin);
+  return (pins.length ? pins : [""]).every(pin => openedForOther(id, pin, team));
+}
 function libraryNamed(use) {
   if (!(use && use.member && use.seal)) return [];
   const judged = deskLibrary.length ? heldJudged(use) : [];
   const out = [];
   deskLibrary.forEach(r => {
-    if (!idTeamHere(r.id, judged) && privateChain(lineageOfId(r.id)).some(c => catalogPrivate.has(c))) return; /* plant:lib-private */
+    const theirs = !idTeamHere(r.id, judged);
+    if (theirs && privateChain(lineageOfId(r.id)).some(c => catalogPrivate.has(c))) return; /* plant:lib-private */
+    if (theirs && lineageOfId(r.id).some(c => openedElsewhere(c, use.seal.team, judged))) return;
     const row = { name: r.name };
     if (r.loaded) row.loaded = true;
     out.push(row);
@@ -3747,10 +3755,12 @@ function libraryTell(raw, win) {
   return { ok: true };
 }
 /* Whether in-use.ec may name `doc` to the team `use` names: a catalog that is the team's (teamListedDoc) always; a personal
-   catalog unless it is marked private, which is the member's whole control. */
+   catalog unless it is marked private, which is the member's whole control, or opened from another team's envelope. */
 function inUseNames(doc, use) {
   if (teamListedDoc(doc, use)) return true;
-  return !catalogMarkedPrivate(doc) && contentApplies(use.seal.team);
+  let pin = "";
+  try { pin = signedSha(doc); } catch { pin = ""; }
+  return !catalogMarkedPrivate(doc) && contentApplies(use.seal.team) && !sealedForOther(doc, pin, use.seal.team);
 }
 /* The catalog in use is kept on this desk and named nowhere: in-use.ec is written cleared, naming no catalog, under the key
    held now, so Studio reads the desk as using none, refuses an older file that named one (its n floor), and still sees the desk
@@ -4055,6 +4065,8 @@ function branchGate(doc) {
   if (!onTeam && teamWriteHere()) return { hold: true }; /* plant:team-write-hold */
   if (!onTeam) return {};
   if (teamListedDoc(doc, use)) return {};
+  /* A copy of another team's catalog is not this leader's to read. A copy is judged by what it grew from, not its own id. */
+  if (sealedForOther(doc.grew && doc.grew.id ? { grew: doc.grew } : doc, "", use.seal.team)) return { hold: true };
   if (!/^[0-9a-f]{64}$/.test(String(use.seal.box || ""))) return { hold: true };
   return { box: use.seal, at: contentStamp(use.seal.team) };
 }
@@ -4345,6 +4357,7 @@ const teamElsewhere = new Set();               // team ids whose last file read 
 const teamOpened = new Set();                  // catalog ids this desk has opened from an envelope, kept in the desk envelope
 const teamBarred = new Set();                  // teams whose lead the agent forgot: no first admission but by an answered request
 let teamLeft = {};                             // of those, a team the agent left with Leave this team -> when, as an ISO date
+let teamKnown = {};                            // team id -> {public, name, lead}: what a forgotten team was called, under the lead it was pinned by
 let teamLapseSeen = {};                        // team id -> "<step>:<until>": the lapse notice the agent dismissed; it holds for every later step of that lapse (the same until), so a renewed grant's next lapse shows again
 let teamContentLead = {};                      // team id -> the lead key (keyId:public) the stamp was minted under (contentStamp)
 let teamContentSaid = {};                      // team id -> ISO timestamp the stamp (contentStamp) was minted
@@ -4836,22 +4849,15 @@ function managedPolicy() {
   if (policyWaits()) return Object.assign({}, MANAGED_WAITING); /* plant:mp-waits */
   return managedPolicyFrom(joinPolicyRead && joinPolicyRead.values);
 }
-/* THE DESK'S OPTIONAL CUSTOMER MODEL (board 992). Off by default; on, the organisation's own service ranks the search and the
-   suggestions, and deskAiConfig is the one place its address and key are handed on. The person's choice and fields are kept in
-   desk-ai.json beside desk.json, the key apart in desk-ai-key.json, sealed by safeStorage with the address it was given for,
-   and machine policy wins field by field. Nothing in this part makes a request. */
-const DESK_AI_FILE = "desk-ai.json";
-const DESK_AI_KEY_FILE = "desk-ai-key.json";
-const DESK_AI_KIND = "etiuda-desk-ai";
-const DESK_AI_KEY_KIND = "etiuda-desk-ai-key";
-/* Each service's published address, the one used only where neither the person nor the policy named one, "" meaning one
-   must be given: the adapter module's table, the only one, so Settings, the policy and the requests cannot disagree. */
+/* THE DESK'S OPTIONAL CUSTOMER MODEL. Off by default; machine policy alone turns it on and gives the service, its address,
+   the model and the key, and deskAiConfig is the one place they are handed on. Nothing of it is kept on this computer.
+   Nothing in this part makes a request. */
+/* Each service's published address, the one used only where the policy named none, "" meaning one must be given: the
+   adapter module's table, the only one, so the policy and the requests cannot disagree. */
 const DESK_AI_SERVICES = deskAi.PROVIDERS;
 const DESK_AI_MODEL_MAX = 256;
 const DESK_AI_KEY_MAX = 8192;
 const DESK_AI_CONTROL_RE = /[\x00-\x1f\x7f]/;
-/* The connection test's whole question: a fixed prompt, and no catalog text with it, the one the door sends. */
-const DESK_AI_TEST_PROMPT = deskAi.TEST_PROMPT;
 function deskAiService(provider) {
   return typeof provider === "string" && Object.prototype.hasOwnProperty.call(DESK_AI_SERVICES, provider) ? DESK_AI_SERVICES[provider] : null;
 }
@@ -4859,9 +4865,9 @@ function deskAiService(provider) {
  *  whole; "" where it is not https or carries a user, a password, a query or a fragment. */
 function deskAiEndpointShape(text, provider) { return deskAi.endpointShape(text, provider); }
 /* MACHINE POLICY FOR THE OPTION, from policyValues' reading: AiProvider, AiEndpoint, AiModel and AiKey, the values Studio's
-   template names, and the desk's own switch DeskOrganisationModel, 1 for on and 0 for off, either one fixed here, absent or
-   empty leaving the choice to the person. Strings are taken as written, an expandable one too. A value that cannot be used is
-   left out alone and named in `ignored`. Answers {on: true, false or null, provider, endpoint, model, key, ignored}. */
+   template names, and the desk's own switch DeskOrganisationModel, 1 for on and 0 for off. Strings are taken as written, an
+   expandable one too. A value that cannot be used is left out alone and named in `ignored`. Answers {on: true, false or null,
+   provider, endpoint, model, key, ignored}. */
 function deskAiPolicyFrom(values) {
   const out = { on: null, provider: "", endpoint: "", model: "", key: "", ignored: [] };
   if (!values) return out;
@@ -4893,197 +4899,54 @@ function deskAiPolicyFrom(values) {
   if (key) { if (held(key, DESK_AI_KEY_MAX)) out.key = key; else out.ignored.push("AiKey"); }
   return out;
 }
-/** The person's fields `me` ({choice, provider, endpoint, model}) under `org` (deskAiPolicyFrom's answer), policy first, field
- *  by field: {on, provider, given, endpoint, model, managed, keyAway}, `given` the address written and `endpoint` the one a
- *  request would go to. `keyAway` is true where the policy set a key and that address is neither the policy's own nor, with
- *  none set, the service's published one, since the organisation's key never goes to an address typed here. Pure. */
-function deskAiJoin(me, org) {
-  const p = me || {}, o = org || {};
-  const pick = (a, b) => (a ? { value: a, managed: true } : { value: typeof b === "string" ? b : "", managed: false });
-  const choiceSet = o.on === true || o.on === false;
-  const provider = pick(o.provider, p.provider), model = pick(o.model, p.model);
+/** What the policy's values (deskAiPolicyFrom's answer) make: {on, provider, endpoint, model, key, keyNoService}, `endpoint`
+ *  where a request would go, "" where it cannot. `keyNoService` is a key with neither a service nor an address named. Pure. */
+function deskAiJoin(org) {
+  const o = org || {};
+  const service = deskAiService(o.provider);
   const endpointBad = Array.isArray(o.ignored) && o.ignored.indexOf("AiEndpoint") > -1; /* plant:policy-bad-endpoint */
-  /* The person's address belongs to the service the person chose, so it is not carried over to another the policy chose. */
-  const endpoint = pick(o.endpoint, o.provider && o.provider !== p.provider ? "" : p.endpoint);
-  const service = deskAiService(provider.value);
-  const at = !service || endpointBad ? "" : endpoint.value ? deskAiEndpointShape(endpoint.value, provider.value) : service.endpoint;
-  /* A policy key goes only to a service or address the policy itself named, never to a vendor chosen here alone. */
-  const keyUnpinned = !!o.key && !provider.managed && !endpoint.managed && !endpointBad; /* plant:policy-key-pinned-service */
-  const home = !endpointBad && !keyUnpinned && (endpoint.managed || (at !== "" && service && at === service.endpoint));
-  return {
-    on: choiceSet ? o.on : p.choice === "organisation",
-    provider: provider.value, given: endpointBad ? "" : endpoint.value, endpoint: at, model: model.value,
-    managed: { choice: choiceSet, provider: provider.managed, endpoint: endpoint.managed || endpointBad, model: model.managed, key: !!o.key },
-    keyAway: !!o.key && !home, keyNoService: keyUnpinned,
-  };
+  const at = !service || endpointBad ? "" : o.endpoint ? deskAiEndpointShape(o.endpoint, o.provider) : service.endpoint;
+  return { on: o.on === true, provider: o.provider || "", endpoint: at, model: o.model || "", key: o.key || "",
+    keyNoService: !!o.key && !o.provider && !o.endpoint && !endpointBad };
 }
-function deskAiReadyOf(j, key) { return !!(j && deskAiService(j.provider) && j.endpoint && j.model && key); }
-/** What Settings is told, the key never among it: whether one is in force, and nothing of it. Pure. */
-function deskAiAnswer(j, keyIn, ignored, sealable, stored) {
+function deskAiReadyOf(j) { return !!(j && deskAiService(j.provider) && j.endpoint && j.model && j.key); }
+/** What Settings is told, the key never among it. Pure. */
+function deskAiAnswer(j, ignored) {
   let host = "";
   try { host = j.endpoint ? new URL(j.endpoint).host : ""; } catch { host = ""; }
-  return {
-    choice: j.on ? "organisation" : "builtin", on: !!j.on, ready: !!j.on && deskAiReadyOf(j, keyIn),
-    provider: j.provider, endpoint: j.given, at: j.endpoint, host: host, model: j.model,
-    keyKept: !!keyIn || !!stored, keyAway: !!j.keyAway, keyNoService: !!j.keyNoService, managed: Object.assign({}, j.managed),
-    ignored: Array.isArray(ignored) ? ignored.slice() : [], sealable: !!sealable,
-    services: Object.keys(DESK_AI_SERVICES).map(id => ({ id: id, endpoint: DESK_AI_SERVICES[id].endpoint })),
-  };
-}
-/** Why a save from Settings is refused, or "": a field machine policy set ("managed"), a choice, a service, an address, a model
- *  or a key this desk cannot hold, each by its own name. `fields` holds only the strings the page sent. Pure. */
-function deskAiRefusal(fields, j) {
-  const f = fields || {}, has = k => typeof f[k] === "string";
-  if (["choice", "provider", "endpoint", "model", "key"].some(k => has(k) && j.managed[k])) return "managed";
-  if (has("choice") && f.choice !== "organisation" && f.choice !== "builtin") return "choice";
-  if (has("provider") && f.provider !== "" && !deskAiService(f.provider)) return "provider";
-  if (has("endpoint") && f.endpoint.trim() !== "" && !deskAiEndpointShape(f.endpoint, has("provider") ? f.provider : j.provider)) return "endpoint";
-  if (has("model") && (f.model.trim().length > DESK_AI_MODEL_MAX || DESK_AI_CONTROL_RE.test(f.model))) return "model";
-  if (has("key") && (f.key.trim().length > DESK_AI_KEY_MAX || DESK_AI_CONTROL_RE.test(f.key.trim()))) return "key";
-  return "";
+  return { on: !!j.on, ready: !!j.on && deskAiReadyOf(j), provider: j.provider, host: host, model: j.model,
+    keyNoService: !!j.keyNoService, ignored: Array.isArray(ignored) ? ignored.slice() : [] };
 }
 function deskAiPath(name) { return path.join(app.getPath("userData"), name); }
-/* The person's own choice and fields, or the defaults, off, where the file is absent or not of this kind. */
-function deskAiPerson() {
-  const none = { choice: "builtin", provider: "", endpoint: "", model: "" };
-  let doc = null;
-  try { doc = JSON.parse(fs.readFileSync(deskAiPath(DESK_AI_FILE), "utf8")); } catch { return none; }
-  if (!doc || typeof doc !== "object" || doc.kind !== DESK_AI_KIND || doc.format !== 1) return none;
-  const str = v => (typeof v === "string" ? v : "");
-  return { choice: doc.choice === "organisation" ? "organisation" : "builtin", provider: str(doc.provider), endpoint: str(doc.endpoint), model: str(doc.model) };
-}
-/* The person's key as sealed, {for, key}, or null where there is none or this account cannot open it. ONLY A SAVE FROM SETTINGS
-   READS IT WHOLE, to carry the key to the address the person chose; a request takes it through deskAiKeyFor alone. */
-function deskAiKeyInner() {
-  try {
-    const doc = JSON.parse(fs.readFileSync(deskAiPath(DESK_AI_KEY_FILE), "utf8"));
-    if (!doc || doc.kind !== DESK_AI_KEY_KIND || doc.format !== 1 || typeof doc.sealed !== "string") return null;
-    const inner = JSON.parse(safeStorage.decryptString(Buffer.from(doc.sealed, "base64")));
-    return inner && typeof inner.for === "string" && typeof inner.key === "string" && inner.key ? inner : null;
-  } catch { return null; }
-}
-/* The person's key where it was given for `endpoint`, else "": a key goes only to the address it was sealed with. */
-function deskAiKeyFor(endpoint) {
-  if (!endpoint) return "";
-  const inner = deskAiKeyInner();
-  return inner && inner.for === endpoint ? inner.key : "";
-}
 function deskAiPolicy() {
   try { readJoinPolicy("en"); } catch { /* no policy is read as none */ }
   return deskAiPolicyFrom(joinPolicyRead && joinPolicyRead.values);
 }
-/* WHAT IS IN FORCE, KEPT IN MEMORY: every search, picker opening and the page's two-second look asks deskAiConfig, so the two
-   files are read and the key unsealed once, and again only after deskAiForget (every save or forget from Settings), a file
-   change on disk (such as deleting the key file) or a new reading of machine policy (at most once a minute). */
-let deskAiKept = null;
-function deskAiForget() { deskAiKept = null; }
-/* Everything in force now: {joined, policy, key}, the key the one a request would carry, "" where none would go. */
-function deskAiNow() {
-  const policy = deskAiPolicy();
-  const stampOf = name => { try { const st = fs.statSync(deskAiPath(name)); return st.mtimeMs + ":" + st.size; } catch { return ""; } };
-  const stamp = stampOf(DESK_AI_FILE) + "|" + stampOf(DESK_AI_KEY_FILE);
-  if (deskAiKept && deskAiKept.from === joinPolicyRead && deskAiKept.stamp === stamp) return deskAiKept.now; /* plant:desk-ai-key-stamp */
-  const joined = deskAiJoin(deskAiPerson(), policy);
-  const key = policy.key ? (joined.keyAway ? "" : policy.key) : deskAiKeyFor(joined.endpoint);
-  const now = { joined: joined, policy: policy, key: key };
-  deskAiKept = { from: joinPolicyRead, stamp: stamp, now: now };
-  return now;
-}
 /** THE ONE PLACE THE ADDRESS AND THE KEY ARE HANDED ON. Null while the option is off or anything a request needs is missing;
- *  else {provider, endpoint, model, key, managed}, endpoint the address a request goes to, as deskAiEndpointShape writes it.
- *  Null on a harness launch too, as the note look is, so no test start sends a query to a service configured on this desk. */
+ *  else {provider, endpoint, model, key}, endpoint the address a request goes to, as deskAiEndpointShape writes it. Null on a
+ *  harness launch too, as the note look is, so no test start sends a query to a service this computer's policy sets. */
 function deskAiConfig() {
   if (harnessLaunch()) return null;
-  if (policyWaits()) return null; /* plant:ai-waits */
-  let now = null;
-  try { now = deskAiNow(); } catch { return null; }
-  const j = now.joined;
-  if (!j.on || !deskAiReadyOf(j, now.key)) return null;
-  return { provider: j.provider, endpoint: j.endpoint, model: j.model, key: now.key, managed: Object.assign({}, j.managed) };
+  let j = null;
+  try { j = deskAiJoin(deskAiPolicy()); } catch { return null; }
+  if (!j.on || !deskAiReadyOf(j)) return null;
+  return { provider: j.provider, endpoint: j.endpoint, model: j.model, key: j.key };
 }
 function deskAiSettings() {
-  const now = deskAiNow(), inner = now.policy.key ? null : deskAiKeyInner();
-  return deskAiAnswer(now.joined, !!now.key, now.policy.ignored, branchSealable(), !!(inner && inner.for === ""));
+  const policy = deskAiPolicy();
+  return deskAiAnswer(deskAiJoin(policy), policy.ignored);
 }
-/* A save from Settings: only the fields sent change, and a key typed is sealed for the address the save leaves in force. A key
-   kept for one address is forgotten by a save that moves to another (below). An empty key leaves the kept one as it is.
-   Answers {ok, why, keyDropped, settings}, settings as deskAiSettings, and writes nothing where it refuses. */
-function deskAiSave(fields) {
-  const f = {};
-  if (fields && typeof fields === "object") {
-    for (const k of ["choice", "provider", "endpoint", "model", "key"]) if (typeof fields[k] === "string") f[k] = fields[k];
+/* Nothing of the AI service is kept on this computer, so a choice or a key found in this folder is removed at the start. */
+function deskAiClearSaved() {
+  for (const name of ["desk-ai-key.json", "desk-ai.json"]) {
+    try { fs.unlinkSync(deskAiPath(name)); } catch { /* none was there */ }
   }
-  let before = null;
-  deskAiForget();
-  try { before = deskAiNow(); } catch { return { ok: false, why: "unwritten", settings: null }; }
-  const answer = () => { deskAiForget(); try { return deskAiSettings(); } catch { return null; } };
-  const why = deskAiRefusal(f, before.joined);
-  if (why) return { ok: false, why: why, settings: answer() };
-  const me = deskAiPerson();
-  const provider = f.provider !== undefined ? f.provider : me.provider;
-  const next = {
-    choice: f.choice !== undefined ? f.choice : me.choice, provider: provider,
-    endpoint: f.endpoint !== undefined ? (f.endpoint.trim() ? deskAiEndpointShape(f.endpoint, provider) : "") : me.endpoint,
-    model: f.model !== undefined ? f.model.trim() : me.model,
-  };
-  const after = deskAiJoin(next, before.policy);
-  const typed = f.key !== undefined ? f.key.trim() : "";
-  const moves = f.provider !== undefined || f.endpoint !== undefined;
-  const kept = before.policy.key || !moves ? null : deskAiKeyInner();
-  /* A KEY NEVER FOLLOWS A CHANGED ADDRESS (finding 1 of the 992 review, as Studio's a9a3c5bc): a key kept for a real
-     address is forgotten by a save that moves to another and no key typed, and Settings says to give it again. Only a key
-     typed before any address was named, sealed for "", goes to the first address named. */
-  const carried = kept && kept.for === "" && after.endpoint ? kept.key : "";
-  const dropped = !typed && !carried && !!kept && kept.for !== "" && kept.for !== after.endpoint;
-  const key = typed || carried;
-  if (key && !branchSealable()) return { ok: false, why: keyringAbsent(safeStorage, process.platform) ? "keyring" : "unsealed", settings: answer() }; /* plant:ai-key-keyring */
-  try {
-    if (key) {
-      const sealed = safeStorage.encryptString(JSON.stringify({ for: after.endpoint, key: key })).toString("base64");
-      writeReplacing(deskAiPath(DESK_AI_KEY_FILE), JSON.stringify({ format: 1, kind: DESK_AI_KEY_KIND, sealed: sealed }));
-    } else if (dropped) fs.unlinkSync(deskAiPath(DESK_AI_KEY_FILE));
-    writeReplacing(deskAiPath(DESK_AI_FILE), JSON.stringify(Object.assign({ format: 1, kind: DESK_AI_KIND }, next), null, 2) + "\n");
-  } catch { return { ok: false, why: "unwritten", settings: answer() }; }
-  return { ok: true, why: "", keyDropped: dropped, settings: answer() };
-}
-/* The door's one ask of `config` with the test's fixed prompt (shell/desk-ai.cjs connectionTest), answered {ok, why, ms,
-   status}: why "busy", "late", "unreached" or "answer" (an error or an answer with no text), ms the service's own time. */
-function deskAiProbe(config, prompt) {
-  if (!config || prompt !== DESK_AI_TEST_PROMPT) return Promise.resolve({ ok: false, why: "none" });
-  return deskAi.connectionTest(deskAiFetch, config).then(r => ({ ok: r.ok === true, why: r.ok === true ? "" : String(r.why || "answer"),
-    ms: r.ms, status: r.status }));
-}
-/* The connection test, on the fields in force: the fixed prompt, through the door. Answers {ok, why, host, model, ms}, why naming
-   what is missing before anything is asked and ms the wait for the answer. While the option is off, as deskAiConfig reads it,
-   nothing is sent (why "off"): the licence's privacy clause lets no prompt or key leave then. */
-function deskAiTest() {
-  let now = null;
-  try { now = deskAiNow(); } catch { return Promise.resolve({ ok: false, why: "none", host: "", model: "" }); }
-  const j = now.joined, a = deskAiAnswer(j, !!now.key, [], false);
-  const said = why => Promise.resolve({ ok: false, why: why, host: a.host, model: j.model });
-  if (!j.on) return said("off");
-  /* The address and key policy might set are not known yet, so nothing is sent to the ones written here. */
-  if (policyWaits()) return said("waiting"); /* plant:ai-test-waits */
-  if (j.keyNoService) return said("keyNoService");
-  if (!deskAiService(j.provider)) return said("provider");
-  if (!j.endpoint) return said("endpoint");
-  if (!j.model) return said("model");
-  if (j.keyAway) return said("keyAway");
-  if (!now.key) return said("key");
-  const config = { provider: j.provider, endpoint: j.endpoint, model: j.model, key: now.key, managed: Object.assign({}, j.managed) };
-  const t0 = Date.now();
-  return Promise.resolve().then(() => deskAiProbe(config, DESK_AI_TEST_PROMPT))
-    .then(r => ({ ok: !!(r && r.ok === true), why: r && r.ok === true ? "" : String((r && r.why) || "failed"), host: a.host, model: j.model,
-      ms: r && Number.isFinite(r.ms) && r.ms > 0 ? r.ms : Date.now() - t0 }),
-      () => ({ ok: false, why: "failed", host: a.host, model: j.model }));
 }
 ipcMain.on("etiuda:desk-ai-settings", (e) => {
   let v = null;
   try { v = fromEngine(e) ? deskAiSettings() : null; } catch { v = null; }
   e.returnValue = v;
 });
-ipcMain.handle("etiuda:desk-ai-save", (e, fields) => (fromEngine(e) ? deskAiSave(fields) : { ok: false, why: "refused", settings: null }));
-ipcMain.handle("etiuda:desk-ai-test", (e) => (fromEngine(e) ? deskAiTest() : { ok: false, why: "refused", host: "", model: "" }));
 let joinPolicySaid = null;
 function sayJoinPolicy() {
   let lang = "en";
@@ -6783,6 +6646,9 @@ function forgetLead(team) {
      said about the team. The mirror is the relay's; releaseInUse below runs after the channel is gone and reaches neither. */
   const mirrorOfTeam = ch && ch.kind === "relay" && /^[0-9a-f]{32}$/.test(String(ch.rt)) ? relayMirrorOf(ch.rt) : ""; /* plant:forget-note-relay */
   const noteInMirror = deskBranch && mirrorOfTeam ? path.join(mirrorOfTeam, "desks", branchIdOf(deskBranch.sign.pub), IN_USE_STEM + ".ec") : "";
+  /* What the team was called, kept past its forgetting so that a door back to it is offered by name. */
+  const was = teamShown[team];
+  if (was && (was.name || was.lead)) teamKnown[team] = { public: teamPins[team].public, name: was.name || "", lead: was.lead || "" };
   delete teamPins[team];
   delete teamKeys[team];
   delete teamShown[team];
@@ -6834,6 +6700,17 @@ function forgetLead(team) {
   catalogFolderChanged();
   console.error("etiuda: the lead of team " + team + " is forgotten, with the keys this desk kept for it");
   return joinView();
+}
+
+/* LEAVE THIS TEAM, the person's own press: its catalogs go on the desk's kept list while its keys still open them, as at a move, and then
+   the team is forgotten. Where one cannot be kept the team is not left, and the press can be made again. */
+function leaveTeam(team) {
+  team = String(team || "");
+  if (deskKeys === undefined) deskKeys = readDesk();
+  /* What forgetLead would refuse keeps nothing, so no catalog is marked left for a team that stays. */
+  if (!SEALED_TEAM_RE.test(team) || !teamPins[team] || policyWaits() || policyHoldsTeam(team, readJoinPolicy("en"))) return joinView();
+  if (!keepTeamCatalogs(team, "")) return Object.assign({}, joinView(), { refused: "kept" });
+  return forgetLead(team);
 }
 
 /* ---- the relay: the team folder as a mirror the channel layer keeps -----------------
@@ -7745,6 +7622,10 @@ function readDesk() {
     if (doc && table(doc.teamLeft)) Object.keys(doc.teamLeft).forEach(t => {
       const at = doc.teamLeft[t];
       if (SEALED_TEAM_RE.test(t) && typeof at === "string" && /^\d{4}-\d\d-\d\dT[0-9:.]+Z$/.test(at)) teamLeft[t] = at;
+    });
+    if (doc && table(doc.teamKnown)) Object.keys(doc.teamKnown).forEach(t => {
+      const k = doc.teamKnown[t], said = v => typeof v === "string" && v.length <= 120 && !/[\u0000-\u001f\u007f]/.test(v);
+      if (SEALED_TEAM_RE.test(t) && k && typeof k.public === "string" && said(k.name) && said(k.lead)) teamKnown[t] = { public: k.public, name: k.name, lead: k.lead };
     });
     if (doc && table(doc.teamLapseSeen)) Object.keys(doc.teamLapseSeen).forEach(t => {
       const v = doc.teamLapseSeen[t];
@@ -9469,7 +9350,7 @@ ipcMain.handle("etiuda:team-join", (e, op, file, name, note) => (!fromEngine(e) 
   : op === "content" ? contentView() : op === "private" ? markPrivate(file, name === "on") : op === "library" ? libraryTell(file)
   : op === "cancel" ? cancelJoin() : op === "order-seen" ? orderSeen(file) : op === "arrived" ? orderArrived(file) : op === "gone-seen" ? goneSaid(file)
   : op === "lapse-seen" ? lapseSeen(file, name) : op === "fork-seen" ? forkDismissed(file) : op === "stranded-seen" ? strandedDismissed(file)
-  : op === "leave" ? forgetLead(file) : joinView()));
+  : op === "leave" ? leaveTeam(file) : joinView()));
 
 /* The engine calls no OS API, so the folder picker is the shell's. The CAPTION comes from the
    page: the shell has no t(), and a dialog captioned in two languages at once is captioned in
@@ -11934,6 +11815,11 @@ function doorLeavesOwed(at) {
 function signinDoorLeaves(team) {
   return otherTeamsHeld(team).filter(t => !teamPinStands(t));
 }
+/* What a door's team was called while this desk held it, for that lead alone; nothing where the desk never knew. */
+function doorNamed(d) {
+  const k = teamKnown[d.team];
+  return k && k.public === d.lead ? { name: k.name, leadName: k.lead } : null;
+}
 /* THE DOORS OFFERED (the door-finding): while this desk is signed in with a certificate that stands, keeps no team (no lead pinned)
    and asks to join none, each door it was handed, by the relay's host and the lead's print, the 16 hex Studio's Settings show, so
    two doors of one team id from two leads are told apart and the person presses one. */
@@ -11953,7 +11839,7 @@ function signinDoorsShown(held, now) {
     if (pin && (pin.keyId !== d.keyId || pin.public !== d.lead)) return null; /* plant:door-pinned */
     let host = "";
     try { host = new URL(d.url).host; } catch { host = ""; }
-    return { n: n, host: host, print: leadPrint(d.lead) };
+    return Object.assign({ n: n, host: host, print: leadPrint(d.lead) }, typeof doorNamed === "function" ? doorNamed(d) : null);
   }).filter(Boolean);
 }
 /* THE TEAMS THIS ACCOUNT LEADS THAT THIS DESK MAY JOIN, [{n, door, team, leaves?, noteam?}] by place in the seat's list and the place of its door: on
@@ -12262,7 +12148,7 @@ function keepTeamCatalogs(team, name) {
   if (!pin || !ch || ch.kind !== "relay") return true;
   const dir = relayMirrorOf(ch.rt), stopped = why => { console.error("etiuda: team " + team + " is not left yet, its catalog not kept - " + why); return false; };
   let names = [];
-  try { names = fs.readdirSync(dir).filter(n => /\.ec$/i.test(n)); } catch (e) { return e.code === "ENOENT" ? true : stopped(e.message); }
+  try { names = fs.readdirSync(dir).filter(n => /\.ec$/i.test(n)); } catch (e) { if (e.code !== "ENOENT") return stopped(e.message); }
   for (const n of names) {
     let doc = null;
     try { doc = catalogPayload(fs.readFileSync(path.join(dir, n), "utf8")).data; }
@@ -12277,6 +12163,10 @@ function keepTeamCatalogs(team, name) {
     const had = newest.get(doc.id);
     if (!had || (+doc.rev || 0) > (+had.doc.rev || 0)) newest.set(doc.id, { doc: doc, from: n });
   }
+  /* The catalog in use too, where the folder no longer gives it: taken off, damaged or without its key. */
+  const held = loadedText ? catalogDocIn(loadedText) : null;
+  if (held && isV2(held) && typeof held.id === "string" && held.id && !newest.has(held.id) && catalogSigValid(held, pin.public, pin.keyId))
+    newest.set(held.id, { doc: held, from: String(deskKeys.eCatalogFrom || "") });
   if (!newest.size) return true;
   let all = null;
   try { all = JSON.parse(deskKeys[KEPT_CATALOGS_KEY] || "{}"); } catch { all = null; }
@@ -15388,8 +15278,8 @@ function sizeSet(pct, tell) {
   const to = sizeSnap(pct), win = deskWindow();
   if (to !== sizeNow()) patchWindowMeta({ size: to }); /* plant:size-keep */
   for (const w of sizeWindows()) sizeApply(w); /* plant:size-windows */
-  try { if (tell && win && win.webContents && typeof win.webContents.send === "function") win.webContents.send("etiuda:size", to); } catch { /* the page has gone */ }
-  return to;
+  try { if (tell && win && win.webContents && typeof win.webContents.send === "function") win.webContents.send("etiuda:size", sizeNow()); } catch { /* the page has gone */ }
+  return sizeNow();
 }
 ipcMain.on("etiuda:size-state", (e) => {
   e.returnValue = fromEngine(e) ? { steps: SIZE_STEPS, percent: sizeNow() } : null;
@@ -15731,8 +15621,8 @@ let lastCountedText = "";
 let lastProfiles = null, lastProfilesEpoch = null;
 
 /* THE ORGANISATION'S MODEL (shell/desk-ai.cjs). deskAiConfig, above with Settings' part, is the one reader of the
-   configuration in force, {provider, endpoint, model, key, managed}, or null while the option is off or not ready.
-   The page hears each ask's outcome on etiuda:ai-ranking, {ranking, failures, pausedUntil, slow}, for the mark and its
+   configuration in force, {provider, endpoint, model, key}, or null while the option is off or not ready.
+   The page hears each ask's outcome on etiuda:ai-ranking, {ranking, failures, pausedUntil, slow, why}, for the mark and its
    lines: a channel of its own, since etiuda:ai-state is the page's sync request of the shell, the other way. */
 function deskAiState(state) {
   const win = theWindow;
@@ -15837,10 +15727,11 @@ ipcMain.on("etiuda:pick-grow", (e) => {
 });
 /* The person's own switch, set from Settings: stored as a file of its own; a result already made for the picker's Enter is let go, and a press from a window opened before refuses at its own door. */
 ipcMain.on("etiuda:reword-set", (e, on) => {
-  if (!fromEngine(e)) return;
+  if (!fromEngine(e)) { e.returnValue = false; return; }
   const wasOff = rewordOffNow;
+  e.returnValue = true;
   rewordOffNow = !on;
-  try { writeReplacing(deskAiPath(DESK_REWORD_FILE), JSON.stringify({ format: 1, kind: DESK_REWORD_KIND, off: !on }) + "\n"); } catch { if (on) rewordOffNow = wasOff; }
+  try { writeReplacing(deskAiPath(DESK_REWORD_FILE), JSON.stringify({ format: 1, kind: DESK_REWORD_KIND, off: !on }) + "\n"); } catch { e.returnValue = false; if (on) rewordOffNow = wasOff; }
   if (!on) { pickReworded = ""; pickRewordN++; }
 });
 /* An agent's key, click, wheel or scroll in each window, counted, so an order that comes after one is dropped. */
@@ -16914,6 +16805,7 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
       resetNotice = { paths: honoured.paths.slice() };
   }
   catch (e) { console.error("etiuda: a pending reset could not be finished - " + (e && e.message)); }
+  deskAiClearSaved();
   syncLoginItemPath();
   app.on("second-instance", (e, argv) => { onSecondInstance(argv); });
   openedWith = ecFromArgv(process.argv);

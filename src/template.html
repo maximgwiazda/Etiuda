@@ -991,17 +991,15 @@ html.tabdrag, html.tabdrag .tab, html.tabdrag *{cursor:default!important}
 .tab:hover .tab-x,.tab:focus-visible .tab-x,.tab:focus-within .tab-x,.tab-x:focus-visible{opacity:1}
 .tab-x:hover,.tab-x:focus-visible{color:#c44;background:rgba(196,68,68,.14);opacity:1}
 /* Each conversation tab says its language: its code in capitals in a small outlined tag after the name, before the beads
-   and the close button (board 1012). Below 140px (data-narrow, set by fitTabLabels) an unselected tab shows the tag in the
-   close button's place until hovered or focused, and the selected tab drops its tag: the bar's language control says it. */
+   and the close button. Below 140px (data-narrow, set by fitTabLabels) the name has that room: no tag, and an
+   unselected tab shows its close button only while hovered or focused. */
 .tab-lang{flex:none;display:inline-flex;align-items:center;height:16px;padding:0 4px;border-radius:4px;box-sizing:border-box;
   box-shadow:inset 0 0 0 1px rgba(var(--band-ink-rgb),.55);color:rgba(var(--band-ink-rgb),.92);font:650 10px/1 var(--sans);letter-spacing:.06em}
 .tab.on .tab-lang{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 35%,transparent);color:var(--ink)}
 .tab:hover .tab-lang{color:var(--band-ink)}
 .tab.on:hover .tab-lang{color:var(--ink)}
-.tab[data-narrow] .tab-lang{margin-right:2px}
+.tab[data-narrow] .tab-lang{display:none}
 .tab[data-narrow]:not(.on):not(:hover):not(:focus-within) .tab-x{display:none}
-.tab[data-narrow]:not(.on):is(:hover,:focus-within) .tab-lang{display:none}
-.tab.on[data-narrow] .tab-lang{display:none}
 /* The tab list behind the chevron: the same tag at the end of the name, in the menu's own ink. */
 .menu .tabs-list-item .tab-lang{margin-left:6px;color:var(--dim);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 35%,transparent)}
 /* No hairline between the last tab and + - if the strip's end ever needs marking again,
@@ -1063,15 +1061,18 @@ html.tabdrag, html.tabdrag .tab, html.tabdrag *{cursor:default!important}
    are both measured from the wrap's padding box, so the same two numbers put them in the same
    box, to the pixel. */
 #intentPh{position:absolute;left:12px;right:34px;top:50%;transform:translateY(-50%);
-  display:flex;align-items:center;gap:8px;
+  display:flex;flex-wrap:wrap;align-content:flex-start;align-items:center;column-gap:8px;row-gap:3em;
   pointer-events:none;white-space:nowrap;overflow:hidden;
-  font:var(--intent-type) var(--sans);color:var(--dim);opacity:0}
+  font:var(--intent-type) var(--sans);line-height:24px;height:24px;color:var(--dim);opacity:0}
 #intent:placeholder-shown~#intentPh{opacity:.8}
 #intentPh kbd{font:12.5px var(--mono);border:1px solid var(--line-strong);border-radius:4px;
   padding:0 4px;margin:0 1px;vertical-align:1px}
-/* The keys sit at the far end, a step smaller than the lead, and the dot between them is quieter than either. */
-#intentPh .ph-keys{margin-left:auto;display:inline-flex;align-items:center;gap:5px;
-  font-size:12.5px;color:var(--dim);white-space:nowrap}
+/* The keys sit at the far end, a step smaller than the lead, and the dot between them is quieter than either. Each hint is a
+   flex item of the one line, so one with no room wraps below the box, which clips it. */
+#intentPh .ph-keys{display:contents}
+#intentPh .ph-key{display:inline-flex;align-items:center;gap:5px;font-size:12.5px}
+#intentPh .ph-key:first-child{margin-left:auto}
+#intentPh .ph-key .ph-dot{margin-left:0} /* the line's gap stands before it */
 #intentPh .ph-keys kbd{font:11.5px var(--mono);padding:0 5px}
 #intentPh .ph-dot{opacity:.5;margin:0 3px}
 /* A held query keeps its accent ink; the box stays the same quiet line as PAX and ROLE - the
@@ -1399,6 +1400,7 @@ html.e-still .sgn-run::after{animation:none;transform:translateX(80%)}
 .sgn-code{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-top:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 .sgn-code code,.sgn-mono{font:600 14.5px var(--mono);letter-spacing:.04em;color:var(--ink);white-space:nowrap}
 .sgn-code code{flex:1 1 auto;font-size:13px;letter-spacing:.02em}
+.sgn-code .sgn-door-team{flex:1 1 auto;min-width:0;font-weight:600;color:var(--ink)}
 .sgn-invite span{flex:1 1 12em;font-size:13.5px;line-height:1.45;color:var(--ink)}
 .sgn-invite small{display:block;margin-top:6px;font-size:13px;line-height:1.4;color:var(--dim)}
 .sgn-join-no{margin-top:8px}
@@ -1570,12 +1572,12 @@ body.role-waits #roleDrum{display:none}
    selector was `.fill select` alone until Settings needed a language list; widened rather than
    copied, for the reason the rest of this release keeps repeating. A text field on that screen
    joins them: one dressing for anything in a settings row that takes a value. */
-.fill select,.set-row select,.set-row input[type=text],.om-fields select,.om-fields input{padding:7px 9px;border:1px solid var(--edge);border-radius:var(--radius-sm);
+.fill select,.set-row select,.set-row input[type=text]{padding:7px 9px;border:1px solid var(--edge);border-radius:var(--radius-sm);
   background:var(--field);color:var(--ink);font:13px var(--sans);cursor:default;
   box-shadow:inset 0 -1px 0 0 var(--field-edge)}
-.set-row input[type=text],.om-fields input{outline:none}
-.set-row input[type=text]:focus,.om-fields input:focus,
-.set-row input[type=text]:focus-visible,.om-fields input:focus-visible{
+.set-row input[type=text]{outline:none}
+.set-row input[type=text]:focus,
+.set-row input[type=text]:focus-visible{
   outline:none;border-color:var(--edge);box-shadow:inset 0 -2px 0 0 var(--accent)}
 .set-row input[type=text]{width:var(--name-field);max-width:100%;cursor:text}
 /* {INTENT} combobox - a real dropdown that still accepts free text */
@@ -3440,6 +3442,14 @@ details.mf-fold>summary:focus-visible .acc-tw{color:var(--accent)}
 details.acc>summary:focus-visible .acc-title,details.manage-sec>summary:focus-visible h3,
 details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(--accent);
   text-underline-offset:4px}
+/* In a question's bubble, whose surface is the accent, the fold wears the bubble's ink in every state. */
+.bub-ask details.mf-fold>summary .mf-lab,.bub-ask details.mf-fold[open]>summary .mf-lab,
+.bub-ask details.mf-fold>summary:hover .mf-lab,.bub-ask details.mf-fold>summary:hover .acc-tw,
+.bub-ask details.mf-fold>summary:focus-visible .mf-lab,.bub-ask details.mf-fold>summary:focus-visible .acc-tw{color:var(--bub-ink);text-decoration-color:var(--bub-ink)}
+.bub-ask details.mf-fold>summary:focus-visible{outline-color:var(--bub-ink)}
+.bub-ask details.mf-fold>summary{margin:0 0 8px}
+.bub-ask details.mf-fold>summary .mf-lab{font:600 13.5px var(--sans);letter-spacing:0;text-transform:none}
+.bub-ask details.mf-fold>summary .acc-tw{color:var(--bub-ink)}
 .manage-sec h3{margin:0 0 8px}
 .manage-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 /* Hidden intent: grey label + inactive star; edit / show stay full strength */
@@ -3846,6 +3856,7 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 /* text-wrap:balance across the short descriptions: a last line holding two words reads as
    unfinished, and evening the halves fixes every translation at once - hand-tuning sentence
    length would have to be redone in each language and again at every rewording. */
+.set-label small.set-unsaved{color:var(--warn)}
 .set-label small{display:block;margin-top:2px;font:12.5px var(--sans);color:var(--dim);
   line-height:1.45;text-wrap:balance}
 .set-ctl{flex:0 0 auto}
@@ -4269,14 +4280,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx-keys kbd{font:600 12px var(--sans);padding:3px 8px;border-bottom-width:2px;border-radius:5px;background:var(--panel);color:var(--ink)}
 .sx-none{margin:12px 0;color:var(--dim)}
 .sx-page h2.sx-found{margin-bottom:18px}
-/* The organisation's model's fields, inside its row on the AI page while it is chosen, on a line of their own under
-   the words (settings.js); the values out-specify the settings row's one-field width. */
-.om-fields{flex:1 1 100%;margin-left:42px;display:grid;grid-template-columns:max-content minmax(0,440px);gap:8px 12px;align-items:center;padding:2px 0}
-.om-fields label{font:12.5px var(--sans);color:var(--dim)}
-.set-row .om-fields input[type=text],.set-row .om-fields input[type=password],.set-row .om-fields select{width:100%;max-width:none;min-width:0}
-.om-fields input{cursor:text}
-.om-test{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px;font:12.5px var(--sans);color:var(--dim)}
-/* THE AI PAGE'S MODEL CARD: the model's name, maker and state over its facts, the choice of which model ranks beneath, in one card of ruled
+/* THE AI PAGE'S MODEL CARD: the model's name, maker and state over its facts, in one card of ruled
    parts. The page is plain groups, not tiles, so the card keeps its one border. */
 .sx:not(.lm) .sx-card.ai-card,.sx:not(.lm) .sx-block .sx-card.ai-card{display:block;background:var(--panel);border-radius:var(--radius-sm);overflow:hidden;container:aicard/inline-size}
 .ai-model{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 18px;align-items:center;padding:20px 22px 16px}
@@ -4288,15 +4292,13 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .ai-state{grid-column:3;grid-row:1 / 3;justify-self:end;display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;
   font:600 12.5px var(--sans);color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
 .ai-state::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.ai-state[hidden]{display:none}
 .ai-state.off{color:var(--dim);background:color-mix(in srgb,var(--dim) 12%,transparent)}
 .ai-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:0 -1px -1px 0;border-top:1px solid var(--line)}
 .ai-facts>div{padding:12px 22px;min-width:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .ai-facts dt{font:600 11px/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:0 0 5px}
 .ai-facts dd{margin:0;font-size:13.5px;color:var(--ink);line-height:1.4}
 .ai-gone{padding-top:16px;padding-bottom:16px}
-.ai-card>.set-row{padding-left:22px;padding-right:22px}
-.ai-card>.set-row>.sx-ic{display:none}
-.ai-card .om-fields{margin-left:0}
 @container aicard (max-width:600px){
   .ai-model{grid-template-columns:auto minmax(0,1fr)}
   .ai-state{grid-column:1 / -1;grid-row:auto;justify-self:start}
@@ -4432,6 +4434,8 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .lw-head,.sx.lm-lib .sx-card .mg-cat-row,.mg-cat-body .manage-row.mg-card{
   display:grid!important;grid-template-columns:var(--cols)!important;align-items:center;gap:0 14px;box-sizing:border-box
 }
+/* A reply a search leaves out stays out: the grid above is !important and would draw it over its hidden mark. */
+.mg-cat-body .manage-row.mg-card[hidden]{display:none!important}
 .lw-head{
   padding:9px 12px 9px 10px;font:600 11.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
   border-bottom:1px solid var(--line-strong);position:sticky;top:-24px;background:var(--panel);z-index:3;user-select:none

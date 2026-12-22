@@ -592,8 +592,11 @@ const onTeam=id=>teamLeads().some(l=>l.team===id && !l.removed && !l.off);
 function heldOff(){
   const held=storedCatalog(), id=held ? String(held.id||"") : "", all=id ? keptStore() : null, r=all && all[id];
   if(!id) return null;
+  const print=heldCatalogPrint(), own=print ? teamLeads().filter(x=>x.print===print) : [];
+  /* Its leader still has a team here, so new revisions arrive: a mark left under the id by another leaving goes. */
+  if(own.some(l=>!l.removed && !l.off)){ if(r && r.left){ delete r.left; keptWrite(all); } return null; }
   if(r && r.left && !onTeam(String(r.left.team))) return {team:String(r.left.team||""), name:String(r.left.name||"")};
-  const print=heldCatalogPrint(), l=print ? teamLeads().find(x=>x.print===print && (x.removed || x.off)) : null;
+  const l=own.find(x=>x.removed || x.off);
   return l ? {team:l.team, name:teamNameOf(l)} : null;
 }
 /* CHECKED, NOT ATTEMPTED: the value is read back, because a write that reports success and is not there is the failure that lies cheapest. */
@@ -607,7 +610,7 @@ function keptWrite(all){
 function keepOutgoing(always){
   const held=storedCatalog(), id=held ? String(held.id||"") : "", keep=always===true || teamLeads().some(l=>l.removed || l.off);
   if(!id || (nsGet("CatalogFile") && !keep)) return true; /* plant:kept-decide */
-  const all=keptStore(), off=heldOff();
+  const off=heldOff(), all=keptStore();
   if(!all) return false;
   const left=off || (all[id] && all[id].left);
   all[id]=Object.assign({id:id, at:Date.now(), catalog:held, from:String(nsGet("CatalogFrom")||"")}, left ? {left:{team:left.team, name:left.name}} : {});

@@ -49,6 +49,9 @@
  *        words kept
  *   sb30 a road that names a Settings section (a shortcut, or a link into Keyboard shortcuts) clears the words and
  *        shows that section
+ *   sb32 in a chat, at widths from 1500 to 720 and in both languages, a key hint stands whole or not at all, and the
+ *        second goes before the first
+ *   sb33 in a narrow window the scenario panel a search opens leaves once the search field is left
  *
  * The catalog is the shipped sample. Exit code is the number of failed checks; 78 when the run could not complete.
  */
@@ -68,7 +71,7 @@ const check = (ok, what, seen) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 32;
+const EXPECTED = 33;
 const argv = process.argv.slice(2);
 const at = argv.indexOf("--engine");
 const ENGINE = at >= 0 ? path.resolve(argv[at + 1]) : E.ENGINE_PATH;
@@ -551,6 +554,32 @@ try {
     && named.about.screen === "settings" && named.about.value === "" && named.about.on === "about",
     "sb30 a road that names a Settings section clears the words and shows that section", named);
 
+  /* sb32: each hint in the chat's bar, at each width, is whole inside the bar or wholly outside it */
+  const hintsAt = async () => {
+    await front("chat");
+    await typeBar("");
+    const seen = [];
+    for (const width of [1500, 1280, 1180, 1120, 1080, 1024, 960, 900, 820, 720]) {
+      await p.setViewport({ width, height: 900 }); await sleep(400);
+      seen.push([width, await p.evaluate(() => {
+        const ph = document.getElementById("intentPh"), box = ph.getBoundingClientRect(), kbds = ph.querySelectorAll(".ph-keys kbd");
+        if (kbds.length < 2) return null;
+        const of = (from, to) => {
+          const r = document.createRange(); r.setStartBefore(from); r.setEndAfter(to);
+          const b = r.getBoundingClientRect();
+          if (!b.width || b.left >= box.right - .5 || b.top >= box.bottom - .5 || b.bottom <= box.top + .5) return "gone";
+          return b.right <= box.right + .5 && b.top >= box.top - .5 && b.bottom <= box.bottom + .5 ? "whole" : "cut";
+        };
+        return [of(kbds[0], kbds[0].nextSibling), of(kbds[1], kbds[1].parentNode.lastChild)];
+      })]);
+    }
+    await p.setViewport({ width: 1500, height: 950 }); await sleep(400);
+    return seen;
+  };
+  const hintsOk = seen => seen.every(([, h]) => h && h.every(x => x !== "cut") && (h[1] !== "whole" || h[0] === "whole"))
+    && seen[0][1].join() === "whole,whole" && seen.some(([, h]) => h[1] === "gone");
+  const hintsEn = await hintsAt();
+
   /* sb19, sb20: Polish */
   await p.evaluate(() => localStorage.setItem("eUiLang", "pl"));
   await boot();
@@ -567,7 +596,10 @@ try {
   }
   check(Object.keys(PL).every(id => plWords[id] === PL[id]), "sb19 in Polish, the bar's words in the three tabs", plWords);
   check(Object.keys(PL).every(id => plNone[id] === NONE_PL[id]), "sb20 in Polish, the line when nothing is found in the three tabs", plNone);
-  /* sb31: in a narrow window the scenario panel stands over the replies only while the search is worked at */
+  const hintsPl = await hintsAt();
+  check(hintsOk(hintsEn) && hintsOk(hintsPl), "sb32 a key hint in the chat's bar stands whole or not at all, the second going first, at every width",
+    { en: hintsEn.map(([w, h]) => w + " " + h), pl: hintsPl.map(([w, h]) => w + " " + h) });
+  /* sb33: in a narrow window the scenario panel stands over the replies only while the search is worked at */
   await p.evaluate(() => localStorage.setItem("eUiLang", "en"));
   await p.setViewport({ width: 900, height: 800 });
   await boot();
@@ -578,7 +610,7 @@ try {
   await p.evaluate(() => document.getElementById("intent").blur());
   await sleep(150);
   const left = await peeking();
-  check(typed && !left, "sb31 in a narrow window the scenario panel that a search opens leaves the replies once the search field is left", { typed, left });
+  check(typed && !left, "sb33 in a narrow window the scenario panel that a search opens leaves the replies once the search field is left", { typed, left });
   done = true;
 } catch (e) {
   console.log("  FAIL the run stopped: " + String(e && e.message || e));

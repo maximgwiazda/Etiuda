@@ -7,7 +7,7 @@ import { catalogMacroCount, sampleUntouched } from "./catalog-file.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { remPx, colMode, colCount, COL_FLOOR, COL_GAP } from "./columns.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
-import { closeModal, edDirty, modalFront } from "./dialog.js";
+import { closeModal, edDirty, modalFront, askDetails } from "./dialog.js";
 import { E_VERSION } from "./env.js";
 import { eHost, eCatalogFile, eCatalogIn, eCatalogBuiltIn, eCatalogFolder, E_CATALOG_FOLDER_KEY } from "./host.js";
 import { lsGet, lsKeys, nsGet, E_NS, E_LS_OK, E_SS_OK, eDeskFileShown, eSaveTrouble, eLastSaved, eHomeless, eDeskHome,
@@ -615,35 +615,37 @@ function resetAsk(cls, html, first, stay){
 /* What the question says of what comes back, and what it says instead once a Confirm found something not synced: RESET_WAITS by the shell's
    answer, "some" known to wait or "unknown" where it cannot tell. */
 const RESET_WARNS={
-  on:"This cannot be undone on this computer, but your changes and catalogs synced across computers are kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). They come back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Joining the team again needs a new invitation from its team leader.",
-  off:"This cannot be undone on this computer. The synced copy is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync is turned on. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Reset frees only this computer's place and does not end the account's seat. Joining the team again needs a new invitation from its team leader.",
-  "":"This cannot be undone. Joining the team again needs a new invitation from its team leader."
+  on:"Your synced changes, catalogs and settings come back when this account signs in again with sync on. Conversations do not.",
+  off:"Anything not in the synced copy, such as changes made since sync was turned off, will be lost.",
+  "":"This cannot be undone."
 };
 const RESET_WAITS={
-  some:"Some changes could not be synced and will be lost. What is already synced is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader.",
-  unknown:"Etiuda Desk could not check whether every change is synced. Any that is not will be lost. What is already synced is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Confirm again to reset anyway. Joining the team again needs a new invitation from its team leader."
+  some:"Some changes or catalogs could not be synced and will be lost. Confirm resets anyway.",
+  unknown:"Etiuda Desk could not check whether everything is synced, and anything that is not will be lost. Confirm resets anyway."
 };
 /* Nothing reset: another account's work could not be put aside first. */
 const RESET_OTHERS="Nothing was reset: another account's work is still in place on this computer, and a reset now would delete it. Etiuda Desk tries to put it aside each time it starts, so restarting it and resetting again may work.";
 /* Nothing reset: the list of the account's computers moved each time this one was to leave it. */
 const RESET_MOVED="The account's list of synced computers has just changed, so this computer is still on it and nothing was removed. Try again.";
 const RESET_STOPS={others:RESET_OTHERS, "list-moved":RESET_MOVED};
-/* What goes and what stays, the line on other accounts' work only where some lies here. */
-function resetGoes(){
+/* What stays, and how long the synced copy is kept: folded under the question, each line only where it holds. */
+function resetDetails(){
   const h=eHost(), signed=signinNow().signedIn;
   let others=false;
   try{ others=!!h && typeof h.resetKeeps==="function" && h.resetKeeps()===true; }catch(e){}
-  if(signed && others) return t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. Work kept on this computer for other accounts stays. This computer is signed out first, and its place on the licence becomes available.");
-  return signed ? t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.")
-    : t("Reset removes every catalog file in Etiuda Desk's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.");
+  return askDetails([t("Catalog files in other folders are kept.")].concat(
+    signed ? [t("This computer is signed out, and the account keeps its seat.")] : [],
+    signed && others ? [t("Other accounts' work on this computer is kept.")] : [],
+    syncClearKind() ? [t("The synced copy is kept while this account has a seat and for 90 days after it, or for 30 days after a trial. It comes back when the account signs in with a seat and sync on.")] : []));
 }
 /* The press stays disabled until the field is exactly the word, and the page never touches the disk. With sync on the first Confirm sends
    what waits; where something still does, the question stays with the line that says it will be lost, and the next Confirm goes on. */
 function openResetConfirm(waits){
   const el=resetAsk("mt-reset-confirm",
     '<h3 id="eResetAskT">'+esc(t("Reset Etiuda Desk?"))+'</h3>'
-    +'<p>'+esc(resetGoes())+'</p>'
+    +'<p>'+esc(t("This removes the catalogs in Etiuda Desk's own folder, the team, settings, conversations and changes from this computer."))+'</p>'
     +'<p class="mt-reset-warn" id="mtResetWarn">'+esc(t(RESET_WARNS[syncClearKind()]))+'</p>'
+    +resetDetails()
     +'<label>'+esc(t("Type RESET to confirm."))
     +'<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label>'
     +'<div class="tour-actions"><span id="mtResetSends" role="status"></span><button type="button" class="btn" id="mtResetCancel">'+esc(t("Cancel"))+'</button>'

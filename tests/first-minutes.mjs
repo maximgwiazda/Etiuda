@@ -918,8 +918,8 @@ try {
     const nameEn = await readStep("en", "name");
     const namePl = await readStep("pl", "name");
     check(
-      norm(nameEn.bodyHtml) === "To begin, the name your replies are signed with. Customers see it at the foot of each one, and it can be changed at any time in Settings, under Account." &&
-      norm(namePl.bodyHtml) === "Na pocz\u0105tek podpis: imi\u0119, kt\u00f3re klienci zobacz\u0105 pod ka\u017cd\u0105 odpowiedzi\u0105. Mo\u017cna je zmieni\u0107 w ka\u017cdej chwili w Ustawieniach, w cz\u0119\u015bci Konto.",
+      norm(nameEn.bodyHtml) === "First, the name customers see. Replies that introduce you use it. It can be changed at any time in Settings, under Account." &&
+      norm(namePl.bodyHtml) === "Na pocz\u0105tek imi\u0119, kt\u00f3re widz\u0105 klienci. U\u017cywaj\u0105 go odpowiedzi, w kt\u00f3rych si\u0119 przedstawiasz. Mo\u017cna je zmieni\u0107 w ka\u017cdej chwili w Ustawieniach, w cz\u0119\u015bci Konto.",
       "6.6a (en/pl) name step points to Settings, under Account",
       { nameEn, namePl }
     );

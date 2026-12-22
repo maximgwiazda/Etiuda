@@ -28,7 +28,7 @@ import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
 import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC, ICON_TRASH } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
-import { teamOrder, orderRowName, orderJoinTitle, onHeldOff, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onJoinPainted, leadsNow, teamLeads, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
+import { teamOrder, orderRowName, orderJoinTitle, onHeldOff, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onJoinPainted, leadsNow, teamLeads, teamsUnheard, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
 import { V2_SIG_VALID, v2BracketLines, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
 import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows } from "./edition-panel.js";
@@ -84,7 +84,7 @@ function eOfferCatalog(given,name,where,force,asked,builtIn,offTeam){
      stands in. */
   const mine=!!file && !!dir && dir===eCatalogFolder();
   const shown=eOfferCatalogDialog(c,{
-    file:file, foundHtml:eFoundHtml(file,dir,shipped),
+    file:file, foundHtml:eFoundHtml(file,dir,shipped), located:true, builtIn:shipped,
     refusedKey:"CatalogNo", force:!!force, asked:!!asked, fromList:mine,
     /* Only an off-roster note changes this offer: it is asked about, even on an empty desk. A file
        with no note keeps the direct the caller omitted, so a folder watch does not load at once. */
@@ -149,7 +149,7 @@ function loadCatalogFromFolder(name,mtime){
     // A file whose desk is off the team's roster is asked about even on an empty desk, so its note is read first.
     const offTeam=!!got.notOnTeam;
     const shown=eOfferCatalogDialog(c,{
-      file:got.name, foundHtml:eFoundHtml(got.name,eCatalogFolder()),
+      file:got.name, foundHtml:eFoundHtml(got.name,eCatalogFolder()), located:true,
       refusedKey:"CatalogNo", force:true, asked:true, direct:!offTeam, offTeam:offTeam, fromList:true,
       accept:sig=>activateCatalog(c,{sig:sig, file:got.name, fileAt:+mtime||0})
     });
@@ -518,7 +518,10 @@ function paintCatalogList(){
     const ownEntry=ownOf(heldId);
     const ownReached=!!(ownEntry && ownEntry.reached);
     const holdsEdits=deskBranchHolds();
-    const keptLine=t("Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.");
+    /* A desk on no team has nobody to send them to: a team is one the desk joined and has not left. Unheard counts as joined. */
+    const inTeam=!heldOff() && (teamsUnheard() || !!(content && content.team) || teamLeads().some(l=>l && !l.removed));
+    const keptLine=!inTeam ? t("Your edits are saved on this computer.")
+      : t("Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.");
     const mineLine=(ownEntry || holdsEdits)
       ? ecMineHtml(ownReached
           ? t("Your edits are with the team")
@@ -549,7 +552,9 @@ function paintCatalogList(){
        hundred visible cards is worse than useless. A colleague's file worked from is its own row. */
     if((held||catalogLoaded()||(cards||[]).length) && onAt<0 && deskOn<0){
       const share=rowShareParts(heldId,held&&held.pin,content);
-      tops.unshift({id:heldId, sha:String(held&&held.pin||""), on:true, team:!!off, html:ecRowHtml({ name:shownCatalogName(catalogFileName()), stale:!!off,
+      /* Where only the person's own replies are on screen the row is named for them, never as a catalog that is loaded. */
+      const rowName=held || catalogLoaded() ? shownCatalogName(catalogFileName()) : t("Your own replies");
+      tops.unshift({id:heldId, sha:String(held&&held.pin||""), on:true, team:!!off, html:ecRowHtml({ name:rowName, stale:!!off,
         loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team)||!!off, trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:offLine+mineLine,
         lockHtml:off?"":share.lockHtml, teamHtml:off?"":share.teamHtml })});
     }
@@ -724,7 +729,7 @@ function noteForeignSigner(c,wrap,place){
         if(!print || prints.indexOf(print)>=0 || !wrap.isConnected || wrap.querySelector(".ec-signer")) return;
         const line=t("This file is not signed by the team leader.");
         wrap.querySelectorAll(".ec-trust").forEach(n=>n.remove());
-        (wrap.querySelector(".ec-holds")||wrap.querySelector(".tour-actions")).insertAdjacentHTML("beforebegin",
+        wrap.querySelector(".tour-actions").insertAdjacentHTML("beforebegin",
           '<p class="ec-signer">'+esc(line)+'</p>');
         if(place) place();
       });
@@ -866,16 +871,20 @@ function eOfferCatalogDialog(c,src){
   wrap.setAttribute("role","dialog");
   wrap.setAttribute("aria-labelledby","ecTitle");
   const shownName=catalogShownName(String(src.file||""))||t("Unnamed catalog");
+  const codes=String(src.foundHtml||"").match(/<code\b[\s\S]*?<\/code>/g);
+  const folder=codes && codes.length>1 ? codes[codes.length-1] : "";
+  /* AN UPDATE SAYS EACH FACT ONCE: its name line says the file, so where it was found joins that line. */
+  const atName=updating && src.located;
+  const whence=!atName ? "" : src.builtIn ? ", "+esc(t("comes with Etiuda Desk")) : folder ? esc(t(", in"))+" "+folder : "";
+  const under=[atName ? "" : src.foundHtml, updating ? esc(t("Your own replies and edits are kept.")) : ""].filter(Boolean).join(" ");
   const trustLines=(src.offTeam?'<p class="ec-roster">'+esc(t("This file comes from outside the team."))+'</p>':'')
     +bracketNoteHtml(c)
     +trustHtml(trustOfferLine(trustSettled(c),updating,trustLed(c)));
   if(dressed){
     const day=editionNameOf(c).e, yours=editionNameOf(active);
     // A file somebody pointed at says its folder too, as the line it was found by does.
-    const codes=src.asked ? String(src.foundHtml||"").match(/<code\b[\s\S]*?<\/code>/g) : null;
-    const folder=codes && codes.length>1 ? codes[codes.length-1] : "";
     const where=[esc(shownName.replace(/\.ec$/i,""))].concat(day ? [esc(editionDay(day))] : []).join(", ")
-      +(folder ? esc(t(", in"))+" "+folder : "");
+      +(src.asked && folder ? esc(t(", in"))+" "+folder : "");
     const have=yours.e ? t("You have rev {R} from {DATE}.").split("{DATE}").join(editionDay(yours.e)) : t("You have rev {R}.");
     wrap.innerHTML='<h3 id="ecTitle">'+esc(t(revOlder ? "Older than yours: rev {R}" : "Rev {R} is ready to load").split("{R}").join(String(c.rev)))+'</h3>'
       +'<p class="e-rv-sub">'+where+'. '+esc(have.split("{R}").join(String(active.rev)))+'</p>'
@@ -895,8 +904,8 @@ function eOfferCatalogDialog(c,src){
   wrap.innerHTML=
     /* REPLACING IS THE MIRROR OF LOADING, ruled 2026-09-17: one catalog is being put down and
        another taken up, which the question asks and no sentence beneath it can improve on. The
-       two editions of ONE catalog keep their sentence: what is at stake there is what happens to
-       this desk's own work, which the screen cannot show. */
+       two editions of ONE catalog say what happens to this desk's own work, which the screen
+       cannot show. */
     '<h3 id="ecTitle">'+esc(t(olderSure||older?"Older catalog file found":updating && !plain?"Updated catalog file found"
         :replacing?"Replace catalog?":"Load catalog file?"))+'</h3>'
     +(olderSure
@@ -904,14 +913,9 @@ function eOfferCatalogDialog(c,src){
         : olderSaid
         ? '<p class="ec-warn">'+esc(t("By its own revision number, this file is older than the catalog in use on this desk."))+'</p>'
         : '')
-    +(updating && !olderSure && !plain
-        ? '<p class="ec-sub">'+esc(t(older
-            ? "This file is an earlier revision than the one loaded now."
-            : "This catalog has changed since it was loaded."))+'</p>'
-        : '')
     // Name and edition on one line, counts on the next: WHICH catalog, then how big it is.
-    +'<div class="ec-what"><b>'+esc(catalogShownName(String(src.file||""))||t("Unnamed catalog"))+'</b>'
-    +offerEditionHtml(editionNameOf(c))
+    +'<div class="ec-what"><b>'+esc(shownName)+'</b>'
+    +offerEditionHtml(editionNameOf(c))+whence
     +(updating && editionLabel(editionNameOf(active)) && editionLabel(editionNameOf(active))!==editionLabel(editionNameOf(c))
         ? '<div class="ec-counts">'+esc(editionSaid(editionNameOf(active),t("You have rev {R}."),t("You have {E}.")))+'</div>'
         : '')
@@ -924,11 +928,8 @@ function eOfferCatalogDialog(c,src){
     +changeHtml
     /* The filename is an element, so this paragraph is not a leaf and the sweep would skip
        it - each half is translated where it is written, and the <code> stays between them. */
-    +'<p class="ec-sub">'+src.foundHtml
-    +(updating?' '+esc(t("Your own replies and edits are kept.")):'')+'</p>'
+    +(under ? '<p class="ec-sub">'+under+'</p>' : '')
     +trustLines
-    // Only a file nobody asked for, which may arrive mid-chat: the promise that the chat can go on.
-    +(fresh && !src.asked ? '<p class="ec-holds">'+esc(t("This desk carries on as it is until the update is loaded."))+'</p>' : '')
     +'<div class="tour-actions">'
     +'<button type="button" class="btn" id="ecNo">'+esc(t(olderSure?"Keep the newer one":replacing && !fresh?"Keep current":"Not now"))+'</button>'
     +'<button type="button" class="btn primary" id="ecYes">'+esc(t(olderSure?"Open the older revision":older?"Load it anyway":updating && !plain?"Load the new revision":"Confirm"))+'</button>'
@@ -959,7 +960,7 @@ function eOfferCatalogDialog(c,src){
   if(!wrap.querySelector(".ec-trust")) catalogTrust(c).then(state=>{
     const line=trustOfferLine(state,updating,trustLed(c));
     if(!line || !wrap.isConnected || wrap.querySelector(".ec-trust") || wrap.querySelector(".ec-signer")) return;
-    (wrap.querySelector(".ec-holds")||wrap.querySelector(".tour-actions")).insertAdjacentHTML("beforebegin",trustHtml(line));
+    wrap.querySelector(".tour-actions").insertAdjacentHTML("beforebegin",trustHtml(line));
     place();
   });
   noteForeignSigner(c,wrap,place);
@@ -970,8 +971,6 @@ function eOfferCatalogDialog(c,src){
   const turnPlain=()=>{
     claimed=false;
     offerPlainly(wrap,revOlder);
-    const holdsLine=wrap.querySelector(".ec-holds");
-    if(holdsLine) holdsLine.remove();
     fresh=false;
     if(edWaiting && edWaiting.c===c){ edWaiting=null; paintCatWaiting(); }
     place();
@@ -1231,7 +1230,7 @@ function reopenWaiting(){
 }
 /* THE FILE DIALOG'S CATALOG, asked about in the same bubble as every other route. */
 function eOfferPickedCatalog(c,name,accept,offTeam){
-  const shown=eOfferCatalogDialog(c,{file:name, foundHtml:eFoundHtml(name,""), force:true, asked:true,
+  const shown=eOfferCatalogDialog(c,{file:name, foundHtml:eFoundHtml(name,""), located:true, force:true, asked:true,
     direct:!offTeam, offTeam:!!offTeam, accept:()=>accept()});
   if(!shown) toastIfSameCatalog(c);
 }
@@ -1412,7 +1411,7 @@ function loadKept(id){
   const r=keptCatalog(id);
   if(!r) return;
   const c=r.catalog, name=String(r.from||"");
-  const shown=eOfferCatalogDialog(c,{file:name, foundHtml:name ? eFoundHtml(name,"") : "", force:true, asked:true, direct:true,
+  const shown=eOfferCatalogDialog(c,{file:name, foundHtml:name ? eFoundHtml(name,"") : "", located:true, force:true, asked:true, direct:true,
     accept:sig=>activateCatalog(c,{sig:sig, from:name})});
   if(!shown) toastIfSameCatalog(c);
 }

@@ -267,19 +267,11 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   aiState: () => ipcRenderer.sendSync("etiuda:ai-state"),
   setAi: (on) => ipcRenderer.send("etiuda:ai-set", !!on),
   /* The person's own switch for rewording, on this computer alone: aiState says whether it is on (rewordOn) and the address a reword would go to (rewordAt). */
-  setReword: (on) => ipcRenderer.send("etiuda:reword-set", !!on),
-  /* The organisation's model in Settings: what is in force, never the key; a save of the fields named, each a string; the
-     connection test; and each re-order's outcome as the shell reports it on an event of its own, {ranking, failures,
-     pausedUntil, slow}, slow while the service usually answers too late to reorder. */
+  setReword: (on) => ipcRenderer.sendSync("etiuda:reword-set", !!on),
+  /* The organisation's model in Settings: what is in force, never the key; and each re-order's outcome as the shell reports
+     it on an event of its own, {ranking, failures, pausedUntil, slow, why}, slow while the service usually answers too late
+     to reorder, why "" or the last failure as "unreached" or "refused". */
   deskAiSettings: () => ipcRenderer.sendSync("etiuda:desk-ai-settings"),
-  deskAiSave: (fields) => {
-    const f = {};
-    if (fields && typeof fields === "object") {
-      for (const k of ["choice", "provider", "endpoint", "model", "key"]) if (typeof fields[k] === "string") f[k] = fields[k];
-    }
-    return ipcRenderer.invoke("etiuda:desk-ai-save", f);
-  },
-  deskAiTest: () => ipcRenderer.invoke("etiuda:desk-ai-test"),
   /* A card's reword: the four strings alone, answered {ok, text} or {ok, why}. */
   reword: (o) => ipcRenderer.invoke("etiuda:desk-reword", rewordOf(o)),
   /* Whether the picker stands on screen, said at each show and hide: its rows were made from the catalog held then. */
@@ -289,7 +281,7 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
     try {
       fn({ ranking: s.ranking === "organisation" ? "organisation" : "builtin", failures: Number.isInteger(s.failures) && s.failures > 0 ? s.failures : 0,
         pausedUntil: typeof s.pausedUntil === "number" && isFinite(s.pausedUntil) ? s.pausedUntil : 0,
-        slow: s.slow === true });
+        slow: s.slow === true, why: s.why === "unreached" || s.why === "refused" ? s.why : "" });
     } catch { /* the page has gone */ }
   }),
   /* The main search's own switch, the passages it should embed, and the ranking of one query. */

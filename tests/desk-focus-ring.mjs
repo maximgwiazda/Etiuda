@@ -515,13 +515,11 @@ async function runThemeSuite(browser, enginePath, theme, opts = {}) {
       // 3. Settings screen (#screenHost), with the organisation's model in force so the AI section shows the person's own switch for
       // rewording (aireword), which the walk must reach by keyboard like every other control.
       await page.evaluate(() => {
-        const free = { choice: false, provider: false, endpoint: false, model: false, key: false };
         window.__hadHost = "E_HOST" in window;
         window.E_HOST = Object.assign(window.E_HOST || {}, {
           aiState: () => ({ model: false, org: true, reword: "ai.example.test", rewordAt: "ai.example.test", rewordOn: true }), setAi() {}, setSearchAi() {}, setReword() {},
-          deskAiSettings: () => ({ choice: "organisation", on: true, ready: true, provider: "openai", endpoint: "", at: "", host: "ai.example.test", model: "m-own",
-            keyKept: true, keyAway: false, managed: free, ignored: [], sealable: true, services: [{ id: "openai", endpoint: "https://api.openai.com/v1/" }] }),
-          deskAiSave: async () => ({ ok: true, why: "" }), deskAiTest: async () => ({ ok: true }), onAiRanking() {},
+          deskAiSettings: () => ({ on: true, ready: true, provider: "openai", host: "ai.example.test", model: "m-own", keyNoService: false, ignored: [] }),
+          onAiRanking() {},
         });
       });
       await page.evaluate(() => window.openScreenTab("settings"));

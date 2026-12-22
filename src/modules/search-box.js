@@ -31,9 +31,14 @@ function updateIntentPlaceholder(){
   }
   intentEl.placeholder=t("Search scenarios and replies");
   intentEl.title=t("One search: scenarios rank in the panel, replies filter below");
-  /* Two whole sentences, the lead and the keys, so a language can place the keys on its own. */
-  if(ph) ph.innerHTML='<span>'+t("Search scenarios and replies")+'</span><span class="ph-keys">'+
-    t("<kbd>Enter</kbd> to choose<span class='ph-dot'>·</span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> for several")+'</span>';
+  /* Two whole sentences, the lead and the keys, so a language can place the keys on its own. Each hint is one piece: where
+     the bar has no room for it whole it wraps out of sight, the second before the first. */
+  if(ph){
+    const dot="<span class='ph-dot'>·</span>";
+    const keys=t("<kbd>Enter</kbd> to choose<span class='ph-dot'>·</span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> for several").split(dot);
+    ph.innerHTML='<span>'+t("Search scenarios and replies")+'</span><span class="ph-keys">'+
+      keys.map((k,i)=>'<span class="ph-key">'+(i?dot:"")+k+'</span>').join("")+'</span>';
+  }
 }
 
 /* Dropping the query is the only "leaving" there is. Selected intents and the category
