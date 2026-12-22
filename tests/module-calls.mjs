@@ -210,6 +210,14 @@ const eq = (got, want) => got === want ? true
       const a = I.uid("c-"), b = I.uid("c-");
       return a.indexOf("c-") === 0 && a !== b ? true : "a=" + a + " b=" + b;
     });
+  /* The clock runs through a day while ids are made: nothing of them follows it, and no scenario's id reads as a place in the list. */
+  check("ids.js", "uid says nothing of when it was made and keeps to one shape",
+    () => {
+      const real = Date.now, made = []; let at = 1700000000000;
+      try { for (let i = 0; i < 2000; i++) { at += 43200; Date.now = () => at; made.push([I.uid("ui:"), at.toString(36)]); } } finally { Date.now = real; }
+      const bad = made.find(([x, t]) => !/^ui:[a-z][a-z0-9]{15}$/.test(x) || x.includes(t.slice(0, 5))), rising = made.filter(([x], i) => i && x > made[i - 1][0]).length;
+      return bad ? "tells: " + bad.join(" ") : new Set(made.map((m) => m[0])).size === 2000 && rising > 800 && rising < 1200 ? true : "follow one another: " + rising;
+    });
 }
 
 /* ------------------------------------------------------------------ polish.js

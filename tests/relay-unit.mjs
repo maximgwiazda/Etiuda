@@ -6717,8 +6717,10 @@ async function main() {
        one refusal, author-ended (403).
        What the leader passes on to such an author moved it: the passed and passed/item routes, and the byte forms of the call and the answer.
        The leader's own signature of each item, and the answer naming the text it answers, moved it: one byte form more, and one longer.
+       What waits for a team's authors bounded apart from the answers kept added one refusal, passed-full (403): its reason word and its STATUS row.
+       With it, and outside what is digested, the author's list names each text's hash, and an answer stays when its permission ends or the leader takes the item back.
        The "member" mark's row gone from CERT_MARKS moved it: no Studio joins another leader's team, so no certificate carries it. */
-    const WIRE_SHA = "0a41f746e9aaeada1ca2ff2cf8254c9114e76ed2430857f657332d9d7a0807be";
+    const WIRE_SHA = "0f2024786f02e6b1df15e7d81389204586fabe8cdf2926b6e95896cdcf49190e";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));

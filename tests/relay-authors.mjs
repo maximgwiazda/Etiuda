@@ -446,6 +446,7 @@ console.log("\n11. what the leader passes on to the author");
   check(sent.status === 200 && sent.json.passed.length === 2 && sent.json.passed.every(p => p.said === null) && again.status === 200 && again.json.passed.length === 2, "the leader passes two on, and the same one sent again changes nothing", [said(sent), said(again)]);
   const h = await hello(w, w.author), token = h.json.session, read = await item(w, token, { id: one });
   check(h.json.passed.length === 2 && !JSON.stringify(h.json.passed).includes(ct()) && read.status === 200 && read.json.ct === ct(), "the author is told of them without the text, and reads one", [h.json.passed, said(read)]);
+  check(h.json.passed.every(p => p.sha === sha(ct())), "and with each its text's hash, so one passed on anew under its number is known for another text", h.json.passed);
   const signedBy = (key, bytes, sig) => crypto.verify(null, bytes, crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(key.pub, "hex")]), format: "der", type: "spki" }), Buffer.from(String(sig), "hex"));
   check(signedBy(w.lead, C.passedItemBytes(w.rt, by.id, one, sha(read.json.ct)), read.json.by), "with it comes the leader's own signature of that text, under that permission and number", read.json);
   const unsigned = await pass(w, [{ id: idOf(), offer: by.id }], [], { itemSigner: w.author });
@@ -489,7 +490,16 @@ console.log("\n11. what the leader passes on to the author");
     const ids = [];
     for (const b of authorsOf.slice(0, -1)) { const put = Array.from({ length: C.ADDRESSED_MAX }, () => ({ id: idOf(), offer: b.id, ct: ct("s") })); ids.push(put[0].id); const r = await pass(x, put); if (r.status !== 200) throw new Error("the rows were not taken: " + said(r)); }
     const last = authorsOf[authorsOf.length - 1], past = await pass(x, [{ id: idOf(), offer: last.id }]), swapped = await pass(x, [{ id: idOf(), offer: last.id }], [ids[0]]);
-    check(said(past) === "recipient-full" && swapped.status === 200, "a team at its " + C.PASSED_ROWS + " passes one more on where the same call takes one back", [past, swapped].map(said));
+    check(said(past) === "passed-full" && swapped.status === 200, "a team at its " + C.PASSED_ROWS + " passes one more on where the same call takes one back", [past, swapped].map(said));
+  }
+  {
+    /* Answers nobody has read yet, as rows of the store: the team passes on past them until their own bound. */
+    const x = await live(), st = [...x.w.R.stores.values()].find(s => s.get("author:" + x.by.slot)), row = () => { const id = idOf(); st.put("pass:" + id, { id, offer: hex(16), sha: sha(ct()), by: "0".repeat(128), at: x.w.R.clock.now, size: 0, said: YES, sig: "0".repeat(128), saidAt: x.w.R.clock.now }); };
+    for (let i = 0; i < C.PASSED_ROWS; i++) row();
+    const beside = await pass(x.w, [{ id: idOf(), offer: x.by.id }]);
+    for (let i = C.PASSED_ROWS; i < C.PASSED_KEPT; i++) row();
+    const past = await pass(x.w, [{ id: idOf(), offer: x.by.id }]), reads = await pass(x.w, []);
+    check(beside.status === 200 && said(past) === "passed-full" && reads.status === 200, "answers kept take no place from what waits, and are bounded by themselves", [beside, past, reads].map(said));
   }
   {
     /* The team goes on under a new licence: the author's session, open since before, holds a seat on the old one, which counts for nothing here. */
@@ -515,6 +525,16 @@ console.log("\n11. what the leader passes on to the author");
     const was = texts(x.w), r = await end(x);
     if (was !== 1 || r.status !== 200 || texts(x.w) !== 0) left[name] = [was, said(r), texts(x.w)];
   }
+  /* Answered and not yet read by the leader: the answer outlives all that ends what waits, a taking back that met it on the way, and goes at its own end. */
+  const lost = {};
+  for (const [name, end] of Object.entries(Object.assign({ "the leader takes it back": (x, id) => pass(x.w, [], [id]) }, ends))) {
+    const x = await live(), id = idOf(), waits = idOf(); await pass(x.w, [{ id, offer: x.by.id }, { id: waits, offer: x.by.id }]);
+    const gave = await item(x.w, (await hello(x.w, x.w.author)).json.session, says(x.w, x.by, id, YES)), r = await end(x, id);
+    const kept = () => [...x.w.R.stores.values()].flatMap(s => s.list("pass:")).map(([, m]) => m), at = kept().find(m => m.id === id) || {};
+    x.w.R.clock.now += C.KEEP_MS - 1000; await x.w.R.ring(x.w.rt); const late = kept().length; x.w.R.clock.now += 2000; await x.w.R.ring(x.w.rt);
+    if (gave.status !== 200 || r.status !== 200 || at.said !== YES || !at.sig || !at.by || at.sha !== sha(ct()) || (name !== "the leader takes it back" && late !== 1) || kept().length) lost[name] = [said(gave), said(r), at, late, kept().length];
+  }
+  check(!Object.keys(lost).length, "an answer given stays for the leader to its own end, whether " + ["the leader takes it back"].concat(Object.keys(ends)).join(", "), lost);
   check(!Object.keys(left).length, "the text goes at once when " + Object.keys(ends).join(", "), left);
   {
     const x = await live(), id = idOf(); await pass(x.w, [{ id, offer: x.by.id }]);

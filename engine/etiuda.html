@@ -18729,7 +18729,7 @@ What is typed here stays in this browser.`;
     E_VERSION: () => E_VERSION
   });
   var E_VERSION = "2.0.0-dev";
-  var E_BUILT = "2026-12-22";
+  var E_BUILT = "2026-12-23";
 
   // src/modules/catalog.js
   var E_CATALOG_KEY = nsKey("CatalogOk");
@@ -21265,20 +21265,23 @@ What is typed here stays in this browser.`;
     slugCat: () => slugCat,
     uid: () => uid
   });
-  function uid(prefix) {
-    return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  }
-  function newCatalogId() {
-    const a = "abcdefghijklmnopqrstuvwxyz0123456789", n = 16;
+  function randomChars(n) {
+    const a = "abcdefghijklmnopqrstuvwxyz0123456789";
     let r = null;
     try {
       r = crypto.getRandomValues(new Uint8Array(n));
     } catch (e) {
       r = null;
     }
-    let out = "c-";
-    for (let i = 0; i < n; i++) out += a[(r ? r[i] : Math.floor(Math.random() * 256)) % a.length];
+    let out = "";
+    for (let i = 0; i < n; i++) out += a[(r ? r[i] : Math.floor(Math.random() * 256)) % (i ? a.length : 26)];
     return out;
+  }
+  function uid(prefix) {
+    return prefix + randomChars(16);
+  }
+  function newCatalogId() {
+    return "c-" + randomChars(16);
   }
   function slugCat(name) {
     const s = String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 28);

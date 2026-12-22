@@ -106,8 +106,9 @@ const ADDRESSED_BYTES = 64 * 1024;
 const AUTHOR_PLACE = /^author:[0-9a-f]{32}$/;
 const AUTHOR_ROWS_MAX = 64, AUTHOR_ENDED_MAX = 512;
 /* What the leader passes on to such an author: sealed items, each addressed to one permission's author, bounded as an addressed item is. An answered
-   one keeps its answer alone, sealed too. PASSED_ROWS bounds a team's rows, waiting and answered, and PASSED_SAID an answer's length. */
-const PASSED_ROWS = 400, PASSED_SAID = 256, B64URL = /^[A-Za-z0-9_-]+$/;
+   one keeps its answer alone, sealed too. PASSED_ROWS bounds what waits on a team and PASSED_KEPT, apart from it, the answers kept, so answers nobody has
+   read take no place from what waits; PASSED_SAID is an answer's length. */
+const PASSED_ROWS = 400, PASSED_KEPT = 1000, PASSED_SAID = 256, B64URL = /^[A-Za-z0-9_-]+$/;
 const toOf = m => (m && typeof m.place === "string" && m.place.startsWith("to:") && isId(m.place.slice(3)) ? m.place.slice(3) : null);
 
 const is = (re, v) => typeof v === "string" && re.test(v);
@@ -1404,11 +1405,12 @@ function createCore(deps) {
     dropPassed(); /* plant:passed-ended */
     dropAuthorSessions();
   }
-  /* THE ITEMS GO WITH THE PERMISSION THEY WERE PASSED UNDER: whatever ends a row calls this once the rows are as they now stand. A row signed again
-     under a new team key is the same permission, and its items stay: they are sealed to the author's own box. */
+  /* WHAT WAITS GOES WITH THE PERMISSION IT WAS PASSED UNDER: whatever ends a row calls this once the rows are as they now stand. A row signed again
+     under a new team key is the same permission, and its items stay: they are sealed to the author's own box. An answered one stays to its own end: its
+     text went with the answer, and the leader may not have read that yet. */
   function dropPassed() {
     const live = new Set(authorRows().map(r => r.by.id));
-    for (const [k, m] of store.list("pass:")) if (!live.has(m.offer)) { store.del(k); store.del("passct:" + m.id); }
+    for (const [k, m] of store.list("pass:")) if (!m.said && !live.has(m.offer)) { store.del(k); store.del("passct:" + m.id); } /* plant:passed-answer-stays */
   }
   /* A handover: a permission is the old key's word, so every row goes, and none is ended by it. A leader under a new key signs the same one again
      (authors), and its slot goes on from the author's last number. One the service ended is told as ended by its own notice. */
@@ -1479,13 +1481,13 @@ function createCore(deps) {
     }
     return out;
   }
-  /* What the lead is told of each, and its author of those that wait. `by` proves `sha` as the lead's own, and `sha` the answer, so a computer of the
+  /* What the lead is told of each, and its author of those that wait, each with its text's hash: the same number passed on anew is another text to read. `by` proves `sha` as the lead's own, and `sha` the answer, so a computer of the
      lead's that never made the item can check both once the text is gone. */
   const passedEnds = m => (m.said ? m.saidAt : m.at) + KEEP_MS;
   const passedView = m => ({ id: m.id, offer: m.offer, at: m.at, until: passedEnds(m), sha: m.sha, by: m.by, said: m.said || null, sig: m.sig || null });
-  const passedFor = rows => { const mine = new Set(rows.map(r => r.by.id)); return passedRows().filter(m => mine.has(m.offer) && !m.said).map(m => ({ id: m.id, offer: m.offer, at: m.at, size: m.size })); };
+  const passedFor = rows => { const mine = new Set(rows.map(r => r.by.id)); return passedRows().filter(m => mine.has(m.offer) && !m.said).map(m => ({ id: m.id, offer: m.offer, sha: m.sha, at: m.at, size: m.size })); }; /* plant:passed-list-sha */
 
-  /* THE LEAD PASSES SOMETHING ON TO THE AUTHOR OF A CATALOG, or takes it back. Signed by the lead over each item's id, permission and hash, fresh and
+  /* THE LEAD PASSES SOMETHING ON TO THE AUTHOR OF A CATALOG, or takes it back while it waits: one answered meanwhile stays, and the list says so. Signed by the lead over each item's id, permission and hash, fresh and
      later than the last taken. Only under a permission that stands. The same item again, its answer lost, changes nothing. An empty call reads
      how each stands. WHAT THE RELAY SEES: which team passed something on under which permission, how large it is, when, and when it was answered or
      taken back. Not what it says, whose work it is, nor what the answer was. */
@@ -1514,12 +1516,14 @@ function createCore(deps) {
     if (!put.every(x => rows.some(r => r.by.id === x.offer && r.by.lead === team.lead.pub))) return no("author-ended"); /* plant:passed-standing */
     const held = passedRows(), fresh2 = named.filter(x => !held.some(m => m.id === x.id));
     if (named.some(x => held.some(m => m.id === x.id && (m.sha !== x.sha || m.offer !== x.offer)))) return no("superseded");
-    const stays = held.filter(m => take.indexOf(m.id) < 0); /* plant:passed-credit */
+    const stays = held.filter(m => m.said || take.indexOf(m.id) < 0); /* plant:passed-credit */
     const waits = offer => stays.filter(m => m.offer === offer && !m.said).length + fresh2.filter(x => x.offer === offer).length;
-    if (fresh2.some(x => waits(x.offer) > ADDRESSED_MAX) || stays.length + fresh2.length > PASSED_ROWS) return no("recipient-full"); /* plant:passed-count */
+    if (fresh2.some(x => waits(x.offer) > ADDRESSED_MAX)) return no("recipient-full"); /* plant:passed-count */
+    const kept = stays.filter(m => m.said).length;
+    if (fresh2.length && (stays.length - kept + fresh2.length > PASSED_ROWS || kept >= PASSED_KEPT)) return no("passed-full"); /* plant:passed-team */
     store.atomic(() => {
       store.put("passedT", b.t);
-      for (const m of held) if (take.indexOf(m.id) > -1) { store.del("pass:" + m.id); store.del("passct:" + m.id); }
+      for (const m of held) if (!m.said && take.indexOf(m.id) > -1) { /* plant:passed-take-answered */ store.del("pass:" + m.id); store.del("passct:" + m.id); }
       for (const x of fresh2) {
         const { ct, sig } = put.find(p => p.id === x.id);
         store.put("pass:" + x.id, { id: x.id, offer: x.offer, sha: x.sha, by: sig, at: clock(), size: ct.length });
@@ -3229,7 +3233,7 @@ module.exports = {
   SESSIONS_MAX, SESSION_SHARE, KEYS_MAX, SINCE_MAX, SINCE_ROWS_MAX, ROOT_PUB, GRANT_MAX_MS, WORK_AFTER_MS, READ_AFTER_MS, TRIAL_KEEP_MS, lapseOf, keptGrant, canon, createBytes, create2Bytes, devicesBytes, invitesBytes, helloBytes,
   LEAD_PREFIX, leadBytes, judgeLead,
   DOOR_REFS_MAX, DOOR_CERT_MAX, DOOR_LIVE_MAX, DOOR_MOVE_LIVE_MAX, DOOR_PER_PERSON, DOOR_PER_ADDRESS, DOOR_RATE_MAX, DOOR_RATE_MS, DOOR_UNSENT_MS, DOOR_TRY_SHARE, CERT_SPAN_MS, SEAT_MARGIN_MS, POOLED_GRACE_MS, SEAT_QUIET_MS, FREED_MAX,
-  doorBytes, doorHelloBytes, authorsBytes, passedBytes, passedItemBytes, passedAnswerBytes, PASSED_ROWS, PASSED_SAID, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, wholeBytes, STORE_DEVICES_MAX,
+  doorBytes, doorHelloBytes, authorsBytes, passedBytes, passedItemBytes, passedAnswerBytes, PASSED_ROWS, PASSED_KEPT, PASSED_SAID, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, wholeBytes, STORE_DEVICES_MAX,
   STORE_GRANT_KIND, STORE_CERT_KIND, STORE_CERT_SPAN_MS, NOTICE_KIND, storeCertBytes, storeCertWhy, noticeBytes, noticeWhy,
   MOVE_KIND, MOVE_FIELDS, moveBytes, moveWhy,
   grantBytes, delegationBytes, revocationBytes, revokedKeysOf, acceptRevocations, grantWhy, grantOk, judgeCreate, isFresh, keyMatches, deskKeyMatches, deskIdOf, migrateDeskIds, MIGRATED, leadKeyMatches, parseMeta,
