@@ -2935,14 +2935,20 @@ input.is-cut{-webkit-mask-origin:content-box;mask-origin:content-box;
 .e-share-bub .e-share-sub,.e-share-in-bub .e-share-in-sub{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--bub-dim)}
 .e-share-bub .e-share-find,.e-share-bub .e-share-note{display:block;box-sizing:border-box;width:100%;height:34px;margin:2px 0 8px;padding:0 10px;border:0;border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans);outline:none}
 .e-share-bub .e-share-find:focus,.e-share-bub .e-share-note:focus{box-shadow:inset 0 -2px 0 0 var(--accent-fill)}
-.e-share-list{display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;margin:2px 0 8px}
-.e-share-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;color:var(--bub-ink);font-size:13.5px}
-.e-share-row:hover,.e-share-row.on{background:rgba(0,0,0,.16)}
-.e-share-row.dim{opacity:.72}
+.e-share-list{display:flex;flex-direction:column;gap:2px;max-height:min(188px,30vh);overflow:auto;margin:2px 0 10px}
+.e-share-list>p{margin:0;padding:6px 8px}
+.e-share-row{display:flex;flex:0 0 auto;align-items:center;gap:10px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:none;color:var(--bub-ink);font:13.5px/1.3 var(--sans);text-align:left;cursor:default}
+.e-share-row:not(:disabled):hover,.e-share-row[aria-checked=true]{background:rgba(0,0,0,.16)}
+.e-share-row:focus-visible{outline:2px solid var(--bub-ink);outline-offset:-2px}
+.e-share-row i{width:17px;height:17px;border:1.5px solid rgba(255,255,255,.75);border-radius:5px;flex:none;position:relative}
+.e-share-row[aria-checked=true] i{background:#fff}
+.e-share-row[aria-checked=true] i::after{content:"";position:absolute;left:4.5px;top:1px;width:5px;height:9px;border:solid var(--accent-fill);border-width:0 2px 2px 0;transform:rotate(42deg)}
+.e-share-row:disabled i{visibility:hidden}
+.e-share-who{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.e-share-who small{font-size:12.5px;color:var(--bub-dim)}
 .e-share-av{width:24px;height:24px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.18);font:600 11px var(--sans);flex:0 0 auto}
-.e-share-name{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap}
-.e-share-tag{font:600 11px var(--sans);padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.22);color:#fff;white-space:nowrap}
-.e-share-rline,.e-share-in-note{margin:0 0 8px;font-size:13px;line-height:1.45;color:var(--bub-ink)}
+.e-share-name{min-width:0;overflow:hidden;white-space:nowrap}
+.e-share-in-note{margin:0 0 8px;font-size:13px;line-height:1.45;color:var(--bub-ink)}
 .bub-ask.e-share-bub .e-share-why,.bub-ask.e-share-in-bub .e-share-in-why{margin:0 0 10px;font-size:12.5px;color:var(--bub-ink)}
 .e-share-in-row{display:flex;align-items:center;gap:8px;padding:8px 12px;margin:0 0 10px;border-radius:10px;background:var(--panel);border:1px solid var(--edge);font:13px var(--sans);color:var(--ink)}
 .e-share-dot{width:8px;height:8px;border-radius:999px;background:var(--accent);flex:0 0 auto}
@@ -10007,6 +10013,15 @@ What is typed here stays in this browser.`;
     "Take it back": "Wycofaj",
     "With the team leader": "U lidera zespołu",
     "Add a note": "Dodaj notatkę",
+    "Each person gets a copy to keep or decline.": "Każda osoba dostaje kopię, którą zachowa albo odrzuci.",
+    "Nobody by this name": "Nie ma takiej osoby",
+    "Add a line (optional)": "Dodaj wiadomość (nieobowiązkowo)",
+    "Send to {N}": "Wyślij do {N}",
+    "Sending…": "Wysyłanie…",
+    "Send": "Wyślij",
+    "Has too many shared replies waiting": "Ma za dużo oczekujących odpowiedzi",
+    "No longer on the team": "Nie jest już w zespole",
+    "Not sent: no connection": "Nie wysłano: brak połączenia",
     "Paraphrase this reply": "Sparafrazuj tę odpowiedź",
     "Or say how": "Albo własnymi słowami",
     "Go": "Dalej",
@@ -10895,10 +10910,7 @@ What is typed here stays in this browser.`;
     "Share with a team member…": "Udostępnij osobie z zespołu…",
     "Share with…": "Udostępnij…",
     "Share this reply": "Udostępnij tę odpowiedź",
-    "Each person chosen gets a copy to keep or decline; this reply stays as it is.": "Każda wybrana osoba dostaje kopię do zachowania albo odrzucenia; ta odpowiedź zostaje bez zmian.",
     "Find a team member": "Znajdź osobę z zespołu",
-    "Add a line for them (optional)": "Dodaj krótką wiadomość (opcjonalnie)",
-    "Send ({N})": "Wyślij ({N})",
     "Shared with {NAMES}.": "Udostępniono: {NAMES}.",
     "Shared with you": "Udostępnione",
     "replies: {N}, from {NAMES}": "odpowiedzi: {N}, nadawcy: {NAMES}",
@@ -10913,10 +10925,6 @@ What is typed here stays in this browser.`;
     "Kept: {NAME}, {DATE}": "Zachowano: {NAME}, {DATE}",
     "Shared by {NAME} on {DATE}. This copy belongs to this desk, and changes to it stay here.": "Udostępnienie: {NAME}, {DATE}. Ta kopia należy do tego stanowiska, a zmiany w niej zostają tutaj.",
     "Sent to {NAMES}": "Wysłano: {NAMES}",
-    "{NAME} is no longer on the team, so the reply was not shared with them.": "{NAME} nie jest już w zespole, więc tej odpowiedzi nie udostępniono.",
-    "not on the team": "poza zespołem",
-    "{NAME} already has too many shared replies waiting, so this one was not sent; it can be sent again once some of them are kept or declined.": "{NAME} ma już za dużo udostępnionych odpowiedzi czekających na decyzję, więc tej nie wysłano; można ją wysłać ponownie, gdy część z nich zostanie zachowana albo odrzucona.",
-    "too many waiting": "za dużo oczekujących",
     "This reply is too large to share, so nothing was sent.": "Ta odpowiedź jest za duża, by ją udostępnić, więc nic nie wysłano.",
     "This desk has no current seat, so nothing was sent; sharing works again once it has one.": "To stanowisko nie ma teraz ważnego miejsca w licencji, więc nic nie wysłano; udostępnianie zadziała ponownie, gdy je odzyska.",
     "This reply could not be shared just now.": "Nie udało się teraz udostępnić tej odpowiedzi.",
@@ -22919,6 +22927,12 @@ What is typed here stays in this browser.`;
     if (reason === "private") return t("This catalog is private, so this reply stays on this desk.");
     return t("This reply could not be shared just now.");
   }
+  var SHARE_WHOLE = ["private", "too-large", "seat-lapsed", "sharing-off", "bad-card"];
+  var SHARE_SAID = { sent: "Sent", "recipient-full": "Has too many shared replies waiting", "not-on-team": "No longer on the team", failed: "Not sent: no connection" };
+  function shareNames(names) {
+    if (names.length < 8) return joinNames(names);
+    return names.slice(0, 6).join(", ") + " " + t("and {N} more").split("{N}").join(String(names.length - 6));
+  }
   function sharePrivateNow() {
     const cur = hooks.storedCatalog();
     const id = cur && cur.id ? String(cur.id) : "";
@@ -22940,47 +22954,92 @@ What is typed here stays in this browser.`;
     const st = teamShareState(), m = findCard(id);
     if (!st || st.off || !m || !cardIsShareable(m)) return;
     if (sharePrivateNow()) {
-      toast(sharePrivateLine());
+      toastRefusal(sharePrivateLine());
       return;
     }
     const mates = (st.teammates || []).slice();
-    const selected = /* @__PURE__ */ new Set();
-    let query = "", noteText = "", sending2 = false;
+    const selected = /* @__PURE__ */ new Set(), out = /* @__PURE__ */ new Map();
+    let query = "", noteText = "", sending2 = false, whole = "";
     shareOpenId = id;
     const el = document.createElement("div");
     el.className = "bub bub-ask e-share-bub";
     el.setAttribute("role", "dialog");
     el.setAttribute("data-side", "none");
     el.setAttribute("aria-labelledby", "eShareT");
-    const renderPicker = () => {
+    const rowsHtml2 = () => {
       const q = query.trim().toLowerCase();
-      const shown2 = q ? mates.filter((x) => x.name.toLowerCase().indexOf(q) >= 0) : mates;
-      const rowsHtml2 = shown2.map((mate) => {
-        const on = selected.has(mate.id);
-        return '<label class="e-share-row' + (on ? " on" : "") + '" data-mate="' + esc(mate.id) + '"><input type="checkbox"' + (on ? " checked" : "") + '><span class="e-share-av" aria-hidden="true">' + esc(initialsOf(mate.name)) + '</span><span class="e-share-name">' + esc(mate.name) + "</span></label>";
-      }).join("");
-      el.innerHTML = '<h3 id="eShareT">' + esc(t("Share this reply")) + '</h3><p class="e-share-sub">' + esc(t("Each person chosen gets a copy to keep or decline; this reply stays as it is.")) + '</p><input type="text" class="e-share-find" value="' + esc(query) + '" placeholder="' + esc(t("Find a team member")) + '" aria-label="' + esc(t("Find a team member")) + '" spellcheck="false" autocomplete="off"><div class="e-share-list" role="group" aria-label="' + esc(t("Find a team member")) + '">' + rowsHtml2 + '</div><input type="text" class="e-share-note" value="' + esc(noteText) + '" placeholder="' + esc(t("Add a line for them (optional)")) + '" aria-label="' + esc(t("Add a line for them (optional)")) + '" spellcheck="false" autocomplete="off"><p class="e-share-why" role="alert" hidden></p><div class="tour-actions"><button type="button" class="btn" data-share="cancel">' + esc(t("Cancel")) + '</button><button type="button" class="btn primary" data-share="send"' + (selected.size === 0 || sending2 ? " disabled" : "") + ">" + esc(t("Send ({N})").replace("{N}", String(selected.size))) + "</button></div>";
-      wirePickerEvents();
+      const listed = out.size ? mates.filter((x) => out.has(x.id) || selected.has(x.id)) : mates;
+      return listed.filter((x) => !q || x.name.toLowerCase().indexOf(q) >= 0).map((mate) => {
+        const came = out.get(mate.id), on = selected.has(mate.id);
+        return '<button type="button" role="checkbox" class="e-share-row" aria-checked="' + on + '" data-mate="' + esc(mate.id) + '"' + (sending2 || came && came !== "failed" ? " disabled" : "") + '><i aria-hidden="true"></i><span class="e-share-av" aria-hidden="true">' + esc(initialsOf(mate.name)) + '</span><span class="e-share-who"><span class="e-share-name" data-i18n-skip>' + esc(mate.name) + "</span>" + (came ? "<small>" + esc(t(SHARE_SAID[came])) + "</small>" : "") + "</span></button>";
+      }).join("") || "<p>" + esc(t("Nobody by this name")) + "</p>";
     };
-    const renderRefusals = (sentNames, refusedList) => {
-      const head = sentNames.length ? t("Sent to {NAMES}").replace("{NAMES}", joinNames(sentNames)) : t("Share this reply");
-      const body = refusedList.map((r) => {
-        const line = r.reason === "recipient-full" ? t("{NAME} already has too many shared replies waiting, so this one was not sent; it can be sent again once some of them are kept or declined.").replace("{NAME}", r.name) : t("{NAME} is no longer on the team, so the reply was not shared with them.").replace("{NAME}", r.name);
-        const tag = r.reason === "recipient-full" ? t("too many waiting") : t("not on the team");
-        return '<p class="e-share-rline">' + esc(line) + '</p><div class="e-share-row dim"><span class="e-share-av" aria-hidden="true">' + esc(initialsOf(r.name)) + '</span><span class="e-share-name">' + esc(r.name) + '</span><span class="e-share-tag">' + esc(tag) + "</span></div>";
-      }).join("");
-      el.innerHTML = '<h3 id="eShareT">' + esc(head) + "</h3>" + body + '<div class="tour-actions"><button type="button" class="btn primary" data-share="done">' + esc(t("Done")) + "</button></div>";
-      const done = el.querySelector('[data-share="done"]');
-      if (done) {
-        done.onclick = () => close("back");
-        try {
-          done.focus({ preventScroll: true });
-        } catch (e) {
+    const sentNames = () => mates.filter((x) => out.get(x.id) === "sent").map((x) => x.name);
+    const foot = () => {
+      const s = el.querySelector('[data-share="send"]'), n = selected.size;
+      s.disabled = !n || sending2;
+      s.textContent = sending2 ? t("Sending…") : out.size ? t("Try again") : n > 1 ? t("Send to {N}").split("{N}").join(String(n)) : t("Send");
+    };
+    const paint = () => {
+      const who = sentNames(), said2 = out.size > 0, note = t("Add a line (optional)"), find = t("Find a team member");
+      el.innerHTML = '<h3 id="eShareT">' + esc(who.length ? t("Sent to {NAMES}").split("{NAMES}").join(shareNames(who)) : t("Share this reply")) + "</h3>" + (said2 ? "" : '<p class="e-share-sub">' + esc(t("Each person gets a copy to keep or decline.")) + "</p>") + (!said2 && mates.length > 7 ? '<input type="text" class="e-share-find" value="' + esc(query) + '" placeholder="' + esc(find) + '" aria-label="' + esc(find) + '" spellcheck="false" autocomplete="off">' : "") + '<div class="e-share-list" role="group" aria-label="' + esc(find) + '">' + rowsHtml2() + "</div>" + (said2 ? "" : '<input type="text" class="e-share-note" maxlength="200" value="' + esc(noteText) + '" placeholder="' + esc(note) + '" aria-label="' + esc(note) + '" spellcheck="false" autocomplete="off">') + '<p class="e-share-why" role="alert"' + (whole ? "" : " hidden") + ">" + (whole ? esc(wholeRefusalLine(whole)) : "") + '</p><div class="tour-actions"><button type="button" class="btn" data-share="cancel">' + esc(said2 ? t("Close") : t("Cancel")) + '</button><button type="button" class="btn primary" data-share="send"></button></div>';
+      const findEl = el.querySelector(".e-share-find"), noteEl = el.querySelector(".e-share-note");
+      if (findEl) findEl.oninput = () => {
+        query = findEl.value;
+        el.querySelector(".e-share-list").innerHTML = rowsHtml2();
+      };
+      if (noteEl) noteEl.oninput = () => {
+        noteText = noteEl.value;
+        whole = "";
+        el.querySelector(".e-share-why").hidden = true;
+      };
+      el.querySelector('[data-share="cancel"]').onclick = () => close("back");
+      el.querySelector('[data-share="send"]').onclick = send;
+      foot();
+    };
+    const send = async () => {
+      if (sending2 || !selected.size) return;
+      const cur = hooks.currentCatalog({ asIs: true });
+      const v2Cur = catalogToV2(cur);
+      const v2Card = v2Cur && Array.isArray(v2Cur.cards) ? v2Cur.cards.find((c) => c.id === id) : null;
+      if (!v2Card) return;
+      const cardJson = JSON.stringify(v2Card);
+      sending2 = true;
+      whole = "";
+      query = "";
+      paint();
+      for (const mate of mates.filter((x) => selected.has(x.id))) {
+        if (sharePrivateNow()) {
+          whole = "private";
+          break;
         }
+        const r = await shareToTeammate(mate.id, cardJson, noteText);
+        const why = r && r.ok ? "sent" : r && r.reason || "failed";
+        if (SHARE_WHOLE.indexOf(why) >= 0) {
+          whole = why;
+          break;
+        }
+        const came = why === "sent" || why === "recipient-full" || why === "not-on-team" ? why : "failed";
+        out.set(mate.id, came);
+        if (came !== "failed") selected.delete(mate.id);
       }
-      hangBubble(el, originFn, { width: 360, leave: () => close() });
+      sending2 = false;
+      if (closeShareOut !== close) return;
+      if (!whole && [...out.values()].every((v) => v === "sent")) {
+        const who = sentNames();
+        close("back");
+        toast(t("Shared with {NAMES}.").split("{NAMES}").join(shareNames(who)));
+        return;
+      }
+      paint();
+      hang();
+      try {
+        (el.querySelector('[data-share="send"]:not([disabled])') || el.querySelector('[data-share="cancel"]')).focus({ preventScroll: true });
+      } catch (e) {
+      }
     };
     const originFn = () => replyText(id) || shareBtnOf(id) || fallbackOrigin;
+    const hang = () => hangBubble(el, originFn, { width: 372, leave: () => close() });
     const outside = (e) => {
       const b = shareBtnOf(id);
       if (!el.contains(e.target) && !(b && b.contains(e.target))) close();
@@ -22999,124 +23058,41 @@ What is typed here stays in this browser.`;
       } catch (e) {
       }
     };
-    const wirePickerEvents = () => {
-      const findEl = el.querySelector(".e-share-find");
-      const noteEl = el.querySelector(".e-share-note");
-      const listEl = el.querySelector(".e-share-list");
-      const whyEl = el.querySelector(".e-share-why");
-      const sendBtn = el.querySelector('[data-share="send"]');
-      const cancelBtn = el.querySelector('[data-share="cancel"]');
-      const syncSend = () => {
-        if (!sendBtn) return;
-        sendBtn.disabled = selected.size === 0 || sending2;
-        sendBtn.textContent = t("Send ({N})").replace("{N}", String(selected.size));
-      };
-      if (findEl) {
-        findEl.oninput = () => {
-          query = findEl.value;
-          const pos = findEl.selectionStart;
-          renderPicker();
-          const f2 = el.querySelector(".e-share-find");
-          if (f2) {
-            try {
-              f2.focus({ preventScroll: true });
-              f2.setSelectionRange(pos, pos);
-            } catch (e) {
-            }
-          }
-        };
-      }
-      if (noteEl) {
-        noteEl.oninput = () => {
-          noteText = noteEl.value;
-          if (whyEl) {
-            whyEl.hidden = true;
-            whyEl.textContent = "";
-          }
-        };
-      }
-      if (listEl) {
-        listEl.querySelectorAll(".e-share-row").forEach((row2) => {
-          const cb = row2.querySelector('input[type="checkbox"]');
-          const mid = row2.getAttribute("data-mate") || "";
-          if (!cb) return;
-          cb.onchange = () => {
-            if (cb.checked) selected.add(mid);
-            else selected.delete(mid);
-            row2.classList.toggle("on", cb.checked);
-            syncSend();
-          };
-        });
-      }
-      if (cancelBtn) cancelBtn.onclick = () => close("back");
-      if (sendBtn) sendBtn.onclick = async () => {
-        if (sending2 || selected.size === 0) return;
-        const cur = hooks.currentCatalog({ asIs: true });
-        const v2Cur = catalogToV2(cur);
-        const v2Card = v2Cur && Array.isArray(v2Cur.cards) ? v2Cur.cards.find((c) => c.id === id) : null;
-        if (!v2Card) return;
-        const cardJson = JSON.stringify(v2Card);
-        const chosen = mates.filter((x) => selected.has(x.id));
-        sending2 = true;
-        syncSend();
-        const sentNames = [], refusedList = [];
-        let wholeWhy = "";
-        for (const mate of chosen) {
-          if (sharePrivateNow()) {
-            wholeWhy = "private";
-            break;
-          }
-          const r = await shareToTeammate(mate.id, cardJson, noteText);
-          if (r && r.ok) {
-            sentNames.push(mate.name);
-            continue;
-          }
-          const why = r && r.reason || "failed";
-          if ((why === "too-large" || why === "seat-lapsed" || why === "private") && sentNames.length === 0 && refusedList.length === 0) {
-            wholeWhy = why;
-            break;
-          }
-          if (why === "not-on-team" || why === "recipient-full") {
-            refusedList.push({ id: mate.id, name: mate.name, reason: why });
-          } else {
-            wholeWhy = why;
-            break;
-          }
-        }
-        sending2 = false;
-        if (closeShareOut !== close) return;
-        if (wholeWhy) {
-          syncSend();
-          if (whyEl) {
-            whyEl.textContent = wholeRefusalLine(wholeWhy);
-            whyEl.hidden = false;
-          }
-          return;
-        }
-        if (refusedList.length === 0) {
-          close("back");
-          toast(t("Shared with {NAMES}.").replace("{NAMES}", joinNames(sentNames)));
-          return;
-        }
-        renderRefusals(sentNames, refusedList);
-      };
-    };
     closeShareOut = close;
     cutLeaves();
     document.body.appendChild(el);
-    renderPicker();
-    hangBubble(el, originFn, { width: 360, leave: () => close() });
+    paint();
+    hang();
     document.addEventListener("pointerdown", outside, true);
+    el.addEventListener("click", (e) => {
+      const row2 = e.target.closest && e.target.closest("button.e-share-row");
+      if (!row2 || row2.disabled) return;
+      const mate = row2.getAttribute("data-mate");
+      if (selected.has(mate)) selected.delete(mate);
+      else selected.add(mate);
+      row2.setAttribute("aria-checked", String(selected.has(mate)));
+      whole = "";
+      el.querySelector(".e-share-why").hidden = true;
+      foot();
+    });
     el.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      close("back");
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        close("back");
+        return;
+      }
+      const rows = [...el.querySelectorAll("button.e-share-row:not(:disabled)")], at = rows.indexOf(document.activeElement);
+      if (at >= 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+        e.preventDefault();
+        e.stopPropagation();
+        (rows[at + (e.key === "ArrowDown" ? 1 : -1)] || rows[at]).focus();
+      }
     });
     hooks.render();
-    const f0 = el.querySelector(".e-share-find");
-    if (f0) try {
-      f0.focus({ preventScroll: true });
+    const first = el.querySelector(".e-share-find") || el.querySelector("button.e-share-row");
+    if (first) try {
+      first.focus({ preventScroll: true });
     } catch (e) {
     }
   }

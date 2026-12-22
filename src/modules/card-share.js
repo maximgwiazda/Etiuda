@@ -7,7 +7,7 @@ import { dismissNode, cutLeaves } from "./motion.js";
 import { esc } from "./esc.js";
 import { cssEsc } from "./css-esc.js";
 import { replyText } from "./reply-line.js";
-import { t, toast, dateWords } from "./ui-lang.js";
+import { t, toast, toastRefusal, dateWords } from "./ui-lang.js";
 import { eDeskFlush, eSaveTrouble } from "./storage.js";
 import { hooks } from "./hooks.js";
 import { pack, savePack } from "./pack.js";
@@ -105,6 +105,15 @@ function wholeRefusalLine(reason){
   if(reason==="private") return t("This catalog is private, so this reply stays on this desk.");
   return t("This reply could not be shared just now.");
 }
+/* A reason that is the reply's or the desk's own, so no one else would get it either. */
+const SHARE_WHOLE=["private","too-large","seat-lapsed","sharing-off","bad-card"];
+/* What a send came to at one person's name; anything else never reached the service. */
+const SHARE_SAID={sent:"Sent", "recipient-full":"Has too many shared replies waiting", "not-on-team":"No longer on the team", failed:"Not sent: no connection"};
+/* Seven names are written whole; from eight, six and how many more. */
+function shareNames(names){
+  if(names.length<8) return joinNames(names);
+  return names.slice(0,6).join(", ")+" "+t("and {N} more").split("{N}").join(String(names.length-6));
+}
 /* The catalog in use is marked private, so a card from it is not sent. Its id is the stored catalog's: currentCatalog
    builds an export, which mints a new one. */
 function sharePrivateNow(){
@@ -125,10 +134,11 @@ function sharePressed(id, fallbackOrigin){
   if(closeShareIn) closeShareIn();
   const st=teamShareState(), m=findCard(id);
   if(!st || st.off || !m || !cardIsShareable(m)) return;
-  if(sharePrivateNow()){ toast(sharePrivateLine()); return; }
+  if(sharePrivateNow()){ toastRefusal(sharePrivateLine()); return; }
   const mates=(st.teammates||[]).slice();
-  const selected=new Set();
-  let query="", noteText="", sending=false;
+  /* `out` is what each person's send came to: the sent leave the ticks, the rest stay ticked for Try again. */
+  const selected=new Set(), out=new Map();
+  let query="", noteText="", sending=false, whole="";
   shareOpenId=id;
 
   const el=document.createElement("div");
@@ -137,52 +147,75 @@ function sharePressed(id, fallbackOrigin){
   el.setAttribute("data-side","none");
   el.setAttribute("aria-labelledby","eShareT");
 
-  const renderPicker=()=>{
+  const rowsHtml=()=>{
     const q=query.trim().toLowerCase();
-    const shown=q ? mates.filter(x=>x.name.toLowerCase().indexOf(q)>=0) : mates;
-    const rowsHtml=shown.map(mate=>{
-      const on=selected.has(mate.id);
-      return '<label class="e-share-row'+(on?" on":"")+'" data-mate="'+esc(mate.id)+'">'
-        +'<input type="checkbox"'+(on?" checked":"")+'>'
+    const listed=out.size ? mates.filter(x=>out.has(x.id) || selected.has(x.id)) : mates;
+    return listed.filter(x=>!q || x.name.toLowerCase().indexOf(q)>=0).map(mate=>{
+      const came=out.get(mate.id), on=selected.has(mate.id);
+      return '<button type="button" role="checkbox" class="e-share-row" aria-checked="'+on+'" data-mate="'+esc(mate.id)+'"'
+        +(sending || (came && came!=="failed") ? " disabled" : "")+'><i aria-hidden="true"></i>'
         +'<span class="e-share-av" aria-hidden="true">'+esc(initialsOf(mate.name))+'</span>'
-        +'<span class="e-share-name">'+esc(mate.name)+'</span></label>';
-    }).join("");
-    el.innerHTML='<h3 id="eShareT">'+esc(t("Share this reply"))+'</h3>'
-      +'<p class="e-share-sub">'+esc(t("Each person chosen gets a copy to keep or decline; this reply stays as it is."))+'</p>'
-      +'<input type="text" class="e-share-find" value="'+esc(query)+'" placeholder="'+esc(t("Find a team member"))+'" aria-label="'+esc(t("Find a team member"))+'" spellcheck="false" autocomplete="off">'
-      +'<div class="e-share-list" role="group" aria-label="'+esc(t("Find a team member"))+'">'+rowsHtml+'</div>'
-      +'<input type="text" class="e-share-note" value="'+esc(noteText)+'" placeholder="'+esc(t("Add a line for them (optional)"))+'" aria-label="'+esc(t("Add a line for them (optional)"))+'" spellcheck="false" autocomplete="off">'
-      +'<p class="e-share-why" role="alert" hidden></p>'
-      +'<div class="tour-actions">'
-      +'<button type="button" class="btn" data-share="cancel">'+esc(t("Cancel"))+'</button>'
-      +'<button type="button" class="btn primary" data-share="send"'+(selected.size===0||sending?" disabled":"")+'>'+esc(t("Send ({N})").replace("{N}", String(selected.size)))+'</button>'
-      +'</div>';
-    wirePickerEvents();
+        +'<span class="e-share-who"><span class="e-share-name" data-i18n-skip>'+esc(mate.name)+'</span>'
+        +(came ? '<small>'+esc(t(SHARE_SAID[came]))+'</small>' : "")+'</span></button>';
+    }).join("") || '<p>'+esc(t("Nobody by this name"))+'</p>';
   };
-
-  const renderRefusals=(sentNames, refusedList)=>{
-    const head=sentNames.length ? t("Sent to {NAMES}").replace("{NAMES}", joinNames(sentNames)) : t("Share this reply");
-    const body=refusedList.map(r=>{
-      const line=r.reason==="recipient-full"
-        ? t("{NAME} already has too many shared replies waiting, so this one was not sent; it can be sent again once some of them are kept or declined.").replace("{NAME}", r.name)
-        : t("{NAME} is no longer on the team, so the reply was not shared with them.").replace("{NAME}", r.name);
-      const tag=r.reason==="recipient-full" ? t("too many waiting") : t("not on the team");
-      return '<p class="e-share-rline">'+esc(line)+'</p>'
-        +'<div class="e-share-row dim"><span class="e-share-av" aria-hidden="true">'+esc(initialsOf(r.name))+'</span>'
-        +'<span class="e-share-name">'+esc(r.name)+'</span>'
-        +'<span class="e-share-tag">'+esc(tag)+'</span></div>';
-    }).join("");
-    el.innerHTML='<h3 id="eShareT">'+esc(head)+'</h3>'+body
-      +'<div class="tour-actions"><button type="button" class="btn primary" data-share="done">'+esc(t("Done"))+'</button></div>';
-    const done=el.querySelector('[data-share="done"]');
-    if(done){
-      done.onclick=()=>close("back");
-      try{ done.focus({preventScroll:true}); }catch(e){}
+  const sentNames=()=>mates.filter(x=>out.get(x.id)==="sent").map(x=>x.name);
+  const foot=()=>{
+    const s=el.querySelector('[data-share="send"]'), n=selected.size;
+    s.disabled=!n || sending;
+    s.textContent=sending ? t("Sending…") : out.size ? t("Try again") : n>1 ? t("Send to {N}").split("{N}").join(String(n)) : t("Send");
+  };
+  const paint=()=>{
+    const who=sentNames(), said=out.size>0, note=t("Add a line (optional)"), find=t("Find a team member");
+    el.innerHTML='<h3 id="eShareT">'+esc(who.length ? t("Sent to {NAMES}").split("{NAMES}").join(shareNames(who)) : t("Share this reply"))+'</h3>'
+      +(said ? "" : '<p class="e-share-sub">'+esc(t("Each person gets a copy to keep or decline."))+'</p>')
+      +(!said && mates.length>7 ? '<input type="text" class="e-share-find" value="'+esc(query)+'" placeholder="'+esc(find)+'" aria-label="'+esc(find)+'" spellcheck="false" autocomplete="off">' : "")
+      +'<div class="e-share-list" role="group" aria-label="'+esc(find)+'">'+rowsHtml()+'</div>'
+      +(said ? "" : '<input type="text" class="e-share-note" maxlength="200" value="'+esc(noteText)+'" placeholder="'+esc(note)+'" aria-label="'+esc(note)+'" spellcheck="false" autocomplete="off">')
+      +'<p class="e-share-why" role="alert"'+(whole ? "" : " hidden")+'>'+(whole ? esc(wholeRefusalLine(whole)) : "")+'</p>'
+      +'<div class="tour-actions">'
+      +'<button type="button" class="btn" data-share="cancel">'+esc(said ? t("Close") : t("Cancel"))+'</button>'
+      +'<button type="button" class="btn primary" data-share="send"></button></div>';
+    const findEl=el.querySelector(".e-share-find"), noteEl=el.querySelector(".e-share-note");
+    if(findEl) findEl.oninput=()=>{ query=findEl.value; el.querySelector(".e-share-list").innerHTML=rowsHtml(); };
+    if(noteEl) noteEl.oninput=()=>{ noteText=noteEl.value; whole=""; el.querySelector(".e-share-why").hidden=true; };
+    el.querySelector('[data-share="cancel"]').onclick=()=>close("back");
+    el.querySelector('[data-share="send"]').onclick=send;
+    foot();
+  };
+  const send=async ()=>{
+    if(sending || !selected.size) return;
+    const cur=hooks.currentCatalog({asIs:true});
+    const v2Cur=catalogToV2(cur);
+    const v2Card=v2Cur && Array.isArray(v2Cur.cards) ? v2Cur.cards.find(c=>c.id===id) : null;
+    if(!v2Card) return;
+    const cardJson=JSON.stringify(v2Card);
+    sending=true; whole=""; query="";
+    paint();
+    for(const mate of mates.filter(x=>selected.has(x.id))){
+      if(sharePrivateNow()){ whole="private"; break; }
+      const r=await shareToTeammate(mate.id, cardJson, noteText);
+      const why=r && r.ok ? "sent" : (r && r.reason) || "failed";
+      if(SHARE_WHOLE.indexOf(why)>=0){ whole=why; break; }
+      const came=why==="sent" || why==="recipient-full" || why==="not-on-team" ? why : "failed";
+      out.set(mate.id, came);
+      if(came!=="failed") selected.delete(mate.id);
     }
-    hangBubble(el, originFn, {width:360, leave:()=>close()});
+    sending=false;
+    if(closeShareOut!==close) return;
+    if(!whole && [...out.values()].every(v=>v==="sent")){
+      const who=sentNames();
+      close("back");
+      toast(t("Shared with {NAMES}.").split("{NAMES}").join(shareNames(who)));
+      return;
+    }
+    paint();
+    hang();
+    try{ (el.querySelector('[data-share="send"]:not([disabled])') || el.querySelector('[data-share="cancel"]')).focus({preventScroll:true}); }catch(e){}
   };
 
   const originFn=()=>replyText(id) || shareBtnOf(id) || fallbackOrigin;
+  const hang=()=>hangBubble(el, originFn, {width:372, leave:()=>close()});
   const outside=e=>{
     const b=shareBtnOf(id);
     if(!el.contains(e.target) && !(b && b.contains(e.target))) close();
@@ -199,103 +232,32 @@ function sharePressed(id, fallbackOrigin){
     if(to) try{ to.focus({preventScroll:true}); }catch(e){}
   };
 
-  const wirePickerEvents=()=>{
-    const findEl=el.querySelector(".e-share-find");
-    const noteEl=el.querySelector(".e-share-note");
-    const listEl=el.querySelector(".e-share-list");
-    const whyEl=el.querySelector(".e-share-why");
-    const sendBtn=el.querySelector('[data-share="send"]');
-    const cancelBtn=el.querySelector('[data-share="cancel"]');
-    const syncSend=()=>{
-      if(!sendBtn) return;
-      sendBtn.disabled=(selected.size===0 || sending);
-      sendBtn.textContent=t("Send ({N})").replace("{N}", String(selected.size));
-    };
-    if(findEl){
-      findEl.oninput=()=>{
-        query=findEl.value;
-        const pos=findEl.selectionStart;
-        renderPicker();
-        const f2=el.querySelector(".e-share-find");
-        if(f2){ try{ f2.focus({preventScroll:true}); f2.setSelectionRange(pos, pos); }catch(e){} }
-      };
-    }
-    if(noteEl){
-      noteEl.oninput=()=>{
-        noteText=noteEl.value;
-        if(whyEl){ whyEl.hidden=true; whyEl.textContent=""; }
-      };
-    }
-    if(listEl){
-      listEl.querySelectorAll(".e-share-row").forEach(row=>{
-        const cb=row.querySelector('input[type="checkbox"]');
-        const mid=row.getAttribute("data-mate")||"";
-        if(!cb) return;
-        cb.onchange=()=>{
-          if(cb.checked) selected.add(mid); else selected.delete(mid);
-          row.classList.toggle("on", cb.checked);
-          syncSend();
-        };
-      });
-    }
-    if(cancelBtn) cancelBtn.onclick=()=>close("back");
-    if(sendBtn) sendBtn.onclick=async ()=>{
-      if(sending || selected.size===0) return;
-      const cur=hooks.currentCatalog({asIs:true});
-      const v2Cur=catalogToV2(cur);
-      const v2Card=v2Cur && Array.isArray(v2Cur.cards) ? v2Cur.cards.find(c=>c.id===id) : null;
-      if(!v2Card) return;
-      const cardJson=JSON.stringify(v2Card);
-      const chosen=mates.filter(x=>selected.has(x.id));
-      sending=true;
-      syncSend();
-      const sentNames=[], refusedList=[];
-      let wholeWhy="";
-      for(const mate of chosen){
-        if(sharePrivateNow()){ wholeWhy="private"; break; }
-        const r=await shareToTeammate(mate.id, cardJson, noteText);
-        if(r && r.ok){ sentNames.push(mate.name); continue; }
-        const why=(r && r.reason) || "failed";
-        if((why==="too-large" || why==="seat-lapsed" || why==="private") && sentNames.length===0 && refusedList.length===0){
-          wholeWhy=why;
-          break;
-        }
-        if(why==="not-on-team" || why==="recipient-full"){
-          refusedList.push({id:mate.id, name:mate.name, reason:why});
-        } else {
-          wholeWhy=why;
-          break;
-        }
-      }
-      sending=false;
-      if(closeShareOut!==close) return;
-      if(wholeWhy){
-        syncSend();
-        if(whyEl){ whyEl.textContent=wholeRefusalLine(wholeWhy); whyEl.hidden=false; }
-        return;
-      }
-      if(refusedList.length===0){
-        close("back");
-        toast(t("Shared with {NAMES}.").replace("{NAMES}", joinNames(sentNames)));
-        return;
-      }
-      renderRefusals(sentNames, refusedList);
-    };
-  };
-
   closeShareOut=close;
   cutLeaves();
   document.body.appendChild(el);
-  renderPicker();
-  hangBubble(el, originFn, {width:360, leave:()=>close()});
+  paint();
+  hang();
   document.addEventListener("pointerdown", outside, true);
+  el.addEventListener("click", e=>{
+    const row=e.target.closest && e.target.closest("button.e-share-row");
+    if(!row || row.disabled) return;
+    const mate=row.getAttribute("data-mate");
+    if(selected.has(mate)) selected.delete(mate); else selected.add(mate);
+    row.setAttribute("aria-checked", String(selected.has(mate)));
+    whole=""; el.querySelector(".e-share-why").hidden=true;
+    foot();
+  });
   el.addEventListener("keydown", e=>{
-    if(e.key!=="Escape") return;
-    e.preventDefault(); e.stopPropagation(); close("back");
+    if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); close("back"); return; }
+    const rows=[...el.querySelectorAll("button.e-share-row:not(:disabled)")], at=rows.indexOf(document.activeElement);
+    if(at>=0 && (e.key==="ArrowDown" || e.key==="ArrowUp")){
+      e.preventDefault(); e.stopPropagation();
+      (rows[at+(e.key==="ArrowDown" ? 1 : -1)] || rows[at]).focus();
+    }
   });
   hooks.render();
-  const f0=el.querySelector(".e-share-find");
-  if(f0) try{ f0.focus({preventScroll:true}); }catch(e){}
+  const first=el.querySelector(".e-share-find") || el.querySelector("button.e-share-row");
+  if(first) try{ first.focus({preventScroll:true}); }catch(e){}
 }
 
 function shareRowHtml(){
