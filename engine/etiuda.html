@@ -9704,7 +9704,7 @@ What is typed here stays in this browser.`;
     "Reply deleted": "Usunięto odpowiedź",
     "Undo": "Cofnij",
     "Take back what was just done, while its Undo button is on screen": "Cofa to, co przed chwilą zrobiono, dopóki widać przycisk Cofnij",
-    "Moved on without saving the changes": "Opuszczono wpis bez zapisania zmian",
+    "Changes not saved": "Nie zapisano zmian",
     "The replies made without a catalog are kept. They come back when the catalog is ejected.": "Odpowiedzi utworzone bez katalogu zostają. Wrócą po odłączeniu katalogu.",
     "Category added": "Dodano kategorię",
     "Category deleted": "Usunięto kategorię",
@@ -23723,7 +23723,7 @@ What is typed here stays in this browser.`;
       const from = originOf($(d < 0 ? "#edPrev" : "#edNext"));
       const prevWin = edActiveWin;
       edGo(() => go(list2[j]));
-      if (was && edActiveWin === prevWin) offerUndo("Moved on without saving the changes", () => edGo(() => {
+      if (was && edActiveWin === prevWin) offerUndo("Changes not saved", () => edGo(() => {
         go(cur);
         edRetype(was);
       }), null, from);
@@ -23796,7 +23796,7 @@ What is typed here stays in this browser.`;
     modalBack = null;
     if (back && !alone) back();
     else closeModal();
-    if (was && ret) offerUndo("Moved on without saving the changes", () => edNavTo(() => {
+    if (was && ret) offerUndo("Changes not saved", () => edNavTo(() => {
       ret.go(ret.cur);
       edRetype(was);
     }), null, from);
@@ -24973,7 +24973,7 @@ What is typed here stays in this browser.`;
     edMulti();
     if (!modalEl.hidden) closeModal();
     if (!kept.length) return;
-    offerUndo("Moved on without saving the changes", () => edBringBack(kept), null, () => document.getElementById("catNow"));
+    offerUndo("Changes not saved", () => edBringBack(kept), null, () => document.getElementById("catNow"));
   }
   function edUnsaved() {
     return edDirtyWins().length;
@@ -25420,7 +25420,7 @@ What is typed here stays in this browser.`;
     } else if (discard) {
       const at = eLayer(), text = ta ? ta.value : null, was = factsTyped ? factsTyped.was : getFactsText();
       factsDrafts.delete(at);
-      if (text != null && text !== was) offerUndo("Moved on without saving the changes", () => {
+      if (text != null && text !== was) offerUndo("Changes not saved", () => {
         exitFactsEdit(false);
         factsDrafts.set(at, text);
         if (eLayer() === at) openFactsPanel();

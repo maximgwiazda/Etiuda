@@ -999,7 +999,7 @@ UI_STRINGS.pl={
   "Reply deleted":"Usunięto odpowiedź",
   "Undo":"Cofnij",
   "Take back what was just done, while its Undo button is on screen":"Cofa to, co przed chwilą zrobiono, dopóki widać przycisk Cofnij",
-  "Moved on without saving the changes":"Opuszczono wpis bez zapisania zmian",
+  "Changes not saved":"Nie zapisano zmian",
   "The replies made without a catalog are kept. They come back when the catalog is ejected.":"Odpowiedzi utworzone bez katalogu zostają. Wrócą po odłączeniu katalogu.",
   "Category added":"Dodano kategorię",
   "Category deleted":"Usunięto kategorię",

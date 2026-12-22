@@ -187,7 +187,7 @@ function exitFactsEdit(save,discard){
     const at=eLayer(), text=ta?ta.value:null, was=factsTyped?factsTyped.was:getFactsText();
     factsDrafts.delete(at);
     /* Undo puts the words back as a draft of their own catalog, and reopens the edit where that catalog is in use. */
-    if(text!=null && text!==was) offerUndo("Moved on without saving the changes", ()=>{
+    if(text!=null && text!==was) offerUndo("Changes not saved", ()=>{
       exitFactsEdit(false);
       factsDrafts.set(at,text);
       if(eLayer()===at) openFactsPanel();

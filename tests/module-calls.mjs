@@ -9260,7 +9260,7 @@ const CARD_B = {
         modalCard.fields()[0].value = "typed";
         const n2 = bubbles.length;
         next.onclick();
-        const dirtyNext = [bubbles.length - n2, /Moved on without saving the changes/.test(bubbles[bubbles.length - 1].innerHTML), modalEl.shells.length].join("|");
+        const dirtyNext = [bubbles.length - n2, /Changes not saved/.test(bubbles[bubbles.length - 1].innerHTML), modalEl.shells.length].join("|");
         UL.takeStandingUndo(false);
         return eq([beside, clean, dirtyNext, modalCard.fields()[0].value].join(" || "), "0|1|two|typed || 0 || 1|true|0 || typed");
       });
@@ -9702,7 +9702,7 @@ const CARD_B = {
       () => tourWith(() => {
         const intentAt = twoTyped(), n = bubbles.length;
         DL.closeAllDialogs();
-        const closed = [modalEl.hidden, bubbles.length - n, /Moved on without saving the changes/.test(bubbles[bubbles.length - 1].innerHTML)].join("|");
+        const closed = [modalEl.hidden, bubbles.length - n, /Changes not saved/.test(bubbles[bubbles.length - 1].innerHTML)].join("|");
         UL.takeStandingUndo(false);
         const back = [titleOf(modalCard), modalCard.fields()[0].value, at().join(",") === intentAt, modalEl.shells.length,
           modalEl.shells[0] && titleOf(modalEl.shells[0]), modalEl.shells[0] && modalEl.shells[0].kids[0].fields[0].value].join("|");
