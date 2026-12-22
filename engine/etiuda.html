@@ -5246,15 +5246,13 @@ body.e-lanes #pillsSlot{display:none}
 .ln-h1{grid-column:1}
 .ln-h2{grid-column:2}
 .ln-h3{grid-column:3}
-/* A reply sent: its time, card and language on the head line the thread passes through, its first words under it. */
+/* A reply sent: its time, card and language on the head line the thread passes through. */
 .ln-sent{grid-column:1;min-width:0;padding:7px 0 9px 24px}
 .ln-sent-h{display:flex;align-items:baseline;gap:7px;min-width:0}
 .ln-sent .ctitle{min-width:0;font-size:14px}
 #lanes .ln-sent .ctitle,#lanes .ln-row .ctitle,#lanes .ln-now .ctitle{white-space:normal;overflow:visible;-webkit-mask-image:none;mask-image:none}
 .ln-at{flex:none;font:12.5px var(--mono);color:var(--dim)}
 .ln-lang{flex:none;margin-left:auto}
-.ln-first{margin-top:3px;font-size:13px;line-height:1.45;color:var(--dim)}
-.ln-clamp2{display:block;max-height:2lh;overflow:hidden}
 .ln-when{flex:none;margin-left:auto;font:12px var(--mono);color:var(--dim)}
 .ln-cols .cat-ic{flex:none;width:14px;height:14px;margin:0}
 .ln-sent .cstamp{flex:none;display:inline-flex;color:var(--warn)}
@@ -8617,7 +8615,7 @@ What is typed here stays in this browser.`;
 
   // src/modules/cut-text.js
   var CUT_SEL = ".ctitle,.ccat,.modal-name,.mg-card-lab,.mg-int-t,.mg-count,.acc-note,.mf-sum,#toast,#intentPh,#roleDrum span,.tab-label>span,.fills input,.cat-now .cn-name,.mf input:not([type]),.mf input[type=text],.rail-t,.nx-t,.nx-hit>span,.nd-t,.nd-b,.nd-from,.lw-name .n,.lw-drum span,.lw-drumfield,.lw-ct .t,.lw-c,.lw-date,.mg-cat-fixed,#eTestBand,.screen-head .screen-name,.ec-name b,.eh-head b,.mg-int.chips-open .lw-chip,.lk-t,.ln-since,.e-share-name";
-  var CUT_FOOT = ".ln-clamp2,.ln-clamp";
+  var CUT_FOOT = ".ln-clamp";
   var CUT_MARGIN = 400;
   var CUT_EPS = 0.01;
   var CUT_SLACK = 1.5;
@@ -48494,16 +48492,7 @@ What is typed here stays in this browser.`;
     const fold = nowCard ? nextFoldState(nowCard, baseCard(nowCard.id), pack.overrides && pack.overrides[nowCard.id], live) : null;
     const rows = (fold ? fold.rows.map((e) => ({ id: e.to, learnt: false, n: 0 })) : []).concat(now.rows.filter((r) => r.learnt));
     const after = rows.map((r) => dockList(r.id, live, statsLearntAfter(pack, r.id), new Set(path.concat(r.id))));
-    const key = [
-      now.tab,
-      now.name,
-      log.map((e) => e.id + "@" + (e.at || "") + (e.l || "") + (e.b | 0)).join(","),
-      rows.map((r) => r.id + (r.learnt ? "~" : "")).join(","),
-      after.map((a) => a.map((x) => x.id).join("+")).join("/"),
-      lang,
-      uiLang()
-    ].join("|");
-    return { now, live, nowCard, log, last, sent, rows, after, key };
+    return { now, live, nowCard, log, last, sent, rows, after };
   }
   var laneClock = (ms) => {
     const d = new Date(ms);
@@ -48520,9 +48509,8 @@ What is typed here stays in this browser.`;
     return w ? '<span class="ln-when">' + esc(w) + "</span>" : "";
   }
   function laneSentHtml(st, e, i) {
-    const m = st.live.get(String(e.id)), l = e.l && parts(m, e.l).length ? e.l : cardLang(m), ps = parts(m, l);
-    const words = String(ps.length ? fill(ps[Math.min(ps.length - 1, e.b | 0)], m, 0, l) || "" : "").replace(/\s+/g, " ").trim();
-    return '<div class="ln-sent" style="grid-row:' + (i + 2) + '"><div class="ln-sent-h">' + (Number.isFinite(e.at) ? '<span class="ln-at">' + esc(laneClock(e.at)) + "</span>" : "") + laneTitleHtml(m) + (e.l ? '<span class="ln-lang">' + esc(String(e.l).toUpperCase()) + "</span>" : "") + "</div>" + (words ? '<div class="ln-first"><span class="ln-clamp2">' + esc(words) + "</span></div>" : "") + "</div>";
+    const m = st.live.get(String(e.id));
+    return '<div class="ln-sent" style="grid-row:' + (i + 2) + '"><div class="ln-sent-h">' + (Number.isFinite(e.at) ? '<span class="ln-at">' + esc(laneClock(e.at)) + "</span>" : "") + laneTitleHtml(m) + (e.l ? '<span class="ln-lang">' + esc(String(e.l).toUpperCase()) + "</span>" : "") + "</div></div>";
   }
   function laneTitleHtml(m) {
     return catIconSvg(m.c, "cat-ic") + '<span class="ctitle">' + esc(cardTitle(m)) + "</span>" + (cardCommits(m) ? stampHtml("cstamp") : "");
@@ -48543,9 +48531,9 @@ What is typed here stays in this browser.`;
     let txts = "";
     for (let b = 0; b < blocks; b++) {
       const chip = blocks > 1 ? '<span class="ln-chip ln-part">' + (b + 1) + "/" + blocks + "</span>" : "";
-      txts += '<div class="txt ln-txt' + (i === laneMark && b === 0 ? " sel" : "") + '" role="button" data-b="' + b + '">' + chip + '<span class="ln-clamp">' + escFilled(laneBody(m, b).replace(/\s+/g, " ").trim()) + "</span></div>";
+      txts += '<div class="txt ln-txt" role="button" data-b="' + b + '">' + chip + '<span class="ln-clamp">' + escFilled(laneBody(m, b).replace(/\s+/g, " ").trim()) + "</span></div>";
     }
-    return '<div class="card ln-row' + (i === laneMark ? " on" : "") + '" data-k="' + i + '" data-to="' + esc(r.id) + '"' + (slot >= 0 ? ' data-ec="' + slot + '"' : "") + (r.learnt ? ' data-learnt=""' : "") + '><div class="chead">' + (key && key !== "-" ? '<kbd class="ln-key">' + esc(key) + "</kbd>" : "") + laneTitleHtml(m) + "</div>" + txts + (then.length ? '<div class="ln-then" role="list"><span class="ln-then-l">' + esc(t("then")) + "</span>" + then.map((n) => '<span class="ln-chip" role="listitem">' + esc(n) + "</span>").join('<span class="ln-sep">' + esc(LN_DOT) + "</span>") + "</div>" : "") + "</div>";
+    return '<div class="card ln-row" data-k="' + i + '" data-to="' + esc(r.id) + '"' + (slot >= 0 ? ' data-ec="' + slot + '"' : "") + (r.learnt ? ' data-learnt=""' : "") + '><div class="chead">' + (key && key !== "-" ? '<kbd class="ln-key">' + esc(key) + "</kbd>" : "") + laneTitleHtml(m) + "</div>" + txts + (then.length ? '<div class="ln-then" role="list"><span class="ln-then-l">' + esc(t("then")) + "</span>" + then.map((n) => '<span class="ln-chip" role="listitem">' + esc(n) + "</span>").join('<span class="ln-sep">' + esc(LN_DOT) + "</span>") + "</div>" : "") + "</div>";
   }
   function lanesHtml(st) {
     const back = String(t("{KEY} back to the replies")).split("{KEY}");
@@ -48668,21 +48656,22 @@ What is typed here stays in this browser.`;
   function drawLanes(arrived) {
     const el = lanesEl();
     if (!el || !lanesOn) return;
-    const st = laneState();
-    if (st.key === laneKey && arrived !== true) return;
+    const st = laneState(), html = lanesHtml(st);
+    if (html === laneKey && arrived !== true) return;
     finishWalk();
     const was = arrived === true && st.nowCard ? walkFrom(el, String(st.nowCard.id)) : null;
-    if (st.key !== laneKey) laneMark = -1;
-    laneKey = st.key;
+    if (html !== laneKey) laneMark = -1;
+    laneKey = html;
     laneRows = st.rows;
     laneFrom = st.nowCard ? String(st.nowCard.id) : null;
     const opening = laneFresh;
-    el.innerHTML = '<div class="ln-wrap' + (laneFresh ? " ln-open" : "") + (arrived === true && !was ? " ln-step" : "") + '">' + lanesHtml(st) + "</div>";
+    el.innerHTML = '<div class="ln-wrap' + (laneFresh ? " ln-open" : "") + (arrived === true && !was ? " ln-step" : "") + '">' + html + "</div>";
     laneFresh = false;
     el.hidden = false;
     el.setAttribute("role", "region");
     el.setAttribute("aria-label", t("This conversation"));
     markCutText(el);
+    paintLaneMark();
     drawWires();
     if (arrived === true && st.nowCard) {
       const say = () => {
@@ -48696,15 +48685,20 @@ What is typed here stays in this browser.`;
     } catch (_) {
     }
   }
-  function laneMarkTo(i) {
+  function paintLaneMark() {
     const el = lanesEl(), rows = el ? [...el.querySelectorAll(".ln-row")] : [];
-    if (!rows.length) return false;
-    laneMark = Math.max(0, Math.min(rows.length - 1, i));
     rows.forEach((r, k) => {
       r.classList.toggle("on", k === laneMark);
       const x = r.querySelector(".ln-txt");
       if (x) x.classList.toggle("sel", k === laneMark);
     });
+    return rows;
+  }
+  function laneMarkTo(i) {
+    const el = lanesEl(), rows = el ? [...el.querySelectorAll(".ln-row")] : [];
+    if (!rows.length) return false;
+    laneMark = Math.max(0, Math.min(rows.length - 1, i));
+    paintLaneMark();
     try {
       rows[laneMark].scrollIntoView({ block: "nearest" });
     } catch (_) {
