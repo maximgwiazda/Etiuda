@@ -297,7 +297,7 @@ try {
   const cdp = await page.createCDPSession();
   const transparency = v => cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: v }] });
   await transparency("reduce");
-  await sleep(80);
+  await page.waitForFunction(() => document.body.classList.contains("glass-off"), { timeout: 5000 }).catch(() => {});
   const s5blur = await page.evaluate(() => {
     const box = document.getElementById("setBody");
     const h = [...box.querySelectorAll("h3")].find(x => x.textContent.trim() === "As the desk will look");
@@ -306,7 +306,7 @@ try {
       const f = getComputedStyle(el).backdropFilter || "";
       return f && f !== "none";
     }).length : -1;
-    return { blurs };
+    return { blurs, off: document.body.classList.contains("glass-off") };
   });
   async function cardCols() {
     return page.evaluate(() => {
