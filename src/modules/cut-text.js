@@ -16,7 +16,7 @@ const CUT_SEL=".ctitle,.ccat,.modal-name,.mg-card-lab,.mg-int-t,.mg-count,.acc-n
   +".lw-name .n,.lw-drum span,.lw-drumfield,.lw-ct .t,.lw-c,.lw-date,.mg-cat-fixed,"
   +"#eTestBand,.screen-head .screen-name,.ec-name b,.eh-head b,.mg-int.chips-open .lw-chip,.lk-t,.ln-since,.e-share-name";
 // Boxes of more than one line, a whole number of lines high: one that runs out is cut at its foot.
-const CUT_FOOT=".ln-clamp2,.ln-clamp";
+const CUT_FOOT=".ln-clamp";
 const CUT_MARGIN=400;
 const CUT_EPS=.01;
 /* A CARET'S WIDTH OF SLACK, for the scroll geometry alone: a field scrolled hard against its

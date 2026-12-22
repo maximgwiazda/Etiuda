@@ -285,6 +285,8 @@ function endCardDrag(){
 function wireListPointer(){
   if(list){
     list.addEventListener("pointerdown",e=>{
+      /* A drag let go outside the list has no click to spend its flag on, so every new press starts clean. */
+      cardSuppressClick=false; txtSuppressClick=false;
       if(e.button!==0) return;
       // Alt/seq block drag (only when multiple parts)
       const txt=e.target.closest(".txt[data-v]");
@@ -295,7 +297,6 @@ function wireListPointer(){
           const n=m&&m.alt?parts(m,cardLang(m)).length:0;
           if(n>1){
             try{ e.preventDefault(); }catch(_){}
-            txtSuppressClick=false;
             txtDrag={mid:card.dataset.id, vi:+txt.dataset.v, x:e.clientX, y:e.clientY, moved:false};
             return;
           }
@@ -311,7 +312,6 @@ function wireListPointer(){
       if(!e.target.closest(".chead") && e.target.closest(".note")) return;
       // Avoid browser text-selection while preparing a drag (empty padding between blocks)
       try{ e.preventDefault(); }catch(_){}
-      cardSuppressClick=false;
       // partner = the card most recently swapped with; it is refused a swap back while the pointer
       // is still inside it, which is what lets the swap fire at the target's edge without thrashing.
       cardDrag={key:card.dataset.id, rank:card.dataset.rank, x:e.clientX, y:e.clientY, moved:false,

@@ -1,6 +1,6 @@
 import { CATS, CONTENT_LANGS, intentCount } from "./content-model.js";
 import { intentIdAt, intentIdxOfId, intentIsAway } from "./intent-id.js";
-import { findCard } from "./card-model.js";
+import { findCard, rewordHand, rewordHeld } from "./card-model.js";
 import { applyCut, cutSides } from "./cut-text.js";
 import { ICON_TAB_X, ICON_TAB_ADD } from "./icons.js";
 import { mgReduceMotion, E_EASE, dismissNode } from "./motion.js";
@@ -19,7 +19,7 @@ import { syncRoleDrum, soleRole } from "./role-drum.js";
 import { getHandGender, putHandGender, syncGenderGlyph } from "./gender-drum.js";
 import { pax, intentEl, roleSel, modalEl, $, focusRingOn } from "./dom.js";
 import { hangBubble } from "./bubble.js";
-import { lang, intentIdxs, intentText, cats, entrySel, setIntentIdxs, setIntentText, setCats, putEntrySel, setPickRun } from "./app-state.js";
+import { lang, intentIdxs, intentText, cats, entrySel, putLang, setIntentIdxs, setIntentText, setCats, putEntrySel, setPickRun } from "./app-state.js";
 import { hooks } from "./hooks.js";
 import { screens, screenOn, frontScreenTab, closeScreenTab, clearScreenOn, setPrevTabId, wireScreenTabsChange, wireScreenTabsReturn, getScreenDef, screenFind } from "./screen-tabs.js";
 
@@ -75,10 +75,13 @@ wireScreenTabsReturn(id => {
   try{ intentEl&&intentEl.focus({preventScroll:true}); }catch(_){}
 });
 
+function newConv(){ return "c"+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 /* A tab opens with the role given, the tab in front's, else the catalog's one role where it has exactly one. */
 function blankTab(who){
   return {
     id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+    /* The conversation itself: a cleared tab keeps its id and starts another, and one brought back keeps its own. */
+    conv:newConv(),
     title:"",
     customName:"",
     /* Seeded from the language on screen, which at boot is the one restored from storage and
@@ -265,6 +268,50 @@ function activeTabName(){
   if(i<0) return "";
   return tabLabel(Object.assign({}, tabs[i], {pax:pax ? pax.value : tabs[i].pax}), i);
 }
+/* A SCREEN TAB IN FRONT IS NOT A CONVERSATION: it empties the name box and holds its own words in the search box. What acts for the
+   conversation from elsewhere runs in here, with the boxes filled and the reply language set from its record, and what it changed kept there. */
+function withConversation(go){
+  const tb=screenOn && tabs.find(x=>x.id===activeTabId);
+  if(!tb || !pax) return go();
+  const find=intentEl ? intentEl.value : "", scroll=tb.scrollY, was=String(tb.pax||"").trim();
+  const before=lang, own=CONTENT_LANGS.indexOf(tb.lang)>-1 ? tb.lang : before;
+  putLang(own);
+  pax.value=tb.pax||"";
+  putHandGender(tb.gender);
+  if(intentEl) intentEl.value=tb.intentBox||"";
+  try{ return go(); }
+  finally{
+    snapshotActiveTab(true);
+    tb.scrollY=scroll;
+    if(String(tb.pax||"").trim()) tb.paxNamed=true; else if(was) endPaxConversation(tb);
+    // A language chosen inside stays on: it is the conversation's now.
+    if(lang===own) putLang(before);
+    pax.value="";
+    if(intentEl){ intentEl.value=find; intentEl.classList.toggle("set", !!find.trim()); syncIntentClearBtns(); }
+    drawTabs();
+    saveTabSession();
+  }
+}
+/* `go` held for the conversation in hand now: run later, it brings that conversation back in front first, and does nothing once it has gone. */
+function forThisConversation(go){
+  const asked=tabs.find(x=>x.id===activeTabId);
+  if(!asked) return go;
+  endPaxConversation(asked); // as a copy would, so a name already gone does not end it under the question
+  const conv=asked.conv;
+  return ()=>{
+    const tb=tabs.find(x=>x.conv===conv);
+    if(!tb) return;
+    if(screenOn || tb.id!==activeTabId) switchTab(tb.id, true);
+    go();
+  };
+}
+/* The conversation in hand brought in front of the desk, where a screen tab is. */
+function frontConversation(){ if(screenOn) switchTab(activeTabId, true); }
+/* The tab keys of Quick replies walk the conversations alone, from the one in hand. */
+function stepConversation(dir){
+  const ids=getTabOrder().filter(id=>tabs.some(x=>x.id===id));
+  if(ids.length>1) switchTab(ids[(ids.indexOf(activeTabId)+dir+ids.length)%ids.length]);
+}
 function snapshotActiveTab(force){
   if((screenOn && !force) || !activeTabId) return;
   const t=tabs.find(x=>x.id===activeTabId);
@@ -284,9 +331,8 @@ function tabSessionPayload(){
   snapshotActiveTab();
   /* plant:screen-tabs-session-exclusion */
   const convTabs=tabs.filter(t=>!t.id.startsWith("screen-") && t.id!=="maintenance");
-  const active=screenOn ? (convTabs[0] ? convTabs[0].id : activeTabId) : activeTabId;
   const curScreens = typeof screens !== "undefined" && Array.isArray(screens) ? screens.slice() : [];
-  const out={v:1, tabs:convTabs, activeTabId:active, order:getTabOrder().slice(), screens:curScreens};
+  const out={v:1, tabs:convTabs, activeTabId:activeTabId, order:getTabOrder().slice(), screens:curScreens};
   const typing=heldTypingNow();
   if(typing) out.typing=typing;
   return out;
@@ -396,10 +442,16 @@ function activeHeard(field){
    tab's name and its filter's accent, and the rest of the snapshot, the scroll read included,
    waits for the save, which takes it anyway. */
 let paxBlurWired=null, paxTabId=null;
+/* A NAMED CONVERSATION ENDS WHEN ITS NAME BOX IS LEFT EMPTY: left, cleared by its x, or empty at a copy or a switch of tab. Emptied and
+   retyped without leaving the box is one name set right. What was sent goes, and the paraphrases with the old conversation's mark. */
 function endPaxConversation(tb){
-  if(tb && tb.paxNamed && !String(tb.pax||"").trim() && Array.isArray(tb.path) && tb.path.length){
-    tb.path=[]; tb.log=[]; tb.paxNamed=false; hooks.syncNextDock();
-  }
+  if(!tb || !tb.paxNamed || String(tb.pax||"").trim()) return;
+  const sent=Array.isArray(tb.path) && tb.path.length, held=rewordHeld(tb.conv);
+  tb.paxNamed=false;
+  tb.conv=newConv();
+  if(tb.id===activeTabId) rewordHand(tb.conv);
+  if(sent){ tb.path=[]; tb.log=[]; hooks.syncNextDock(); }
+  if(held) hooks.render();
 }
 function wirePaxBlur(){
   if(!pax || paxBlurWired===pax || typeof pax.addEventListener!=="function") return;
@@ -528,6 +580,7 @@ function applyTab(tb){
   if(!tb) return;
   if(screenOn) clearScreenOn(false);
   activeTabId=tb.id;
+  rewordHand(tb.conv);
   setPrevTabId(tb.id);
   if(pax) pax.value=tb.pax||"";
   if(roleSel) roleSel.value=tb.who||"";
@@ -796,7 +849,7 @@ function closeTab(id, ev){
   if(id===activeTabId) snapshotActiveTab();
   if(tabs.length===1){
     const keepId=tabs[0].id;
-    if(tabHasWork(tabs[0])) keepClosed({ tab:tabs[0], idx:0, cleared:true });
+    if(tabHasWork(tabs[0]) || rewordHeld(tabs[0].conv)) keepClosed({ tab:tabs[0], idx:0, cleared:true });
     tabs[0]=Object.assign(blankTab(),{id:keepId});
     applyTab(tabs[0]);
     saveTabSession();
@@ -865,7 +918,7 @@ function betweenConversations(){
    already produces, and it keeps that tab's id so the strip does not blink. */
 function closeAllTabs(){
   snapshotActiveTab();
-  if(tabs.some(tabHasWork)) keepClosed({ all:tabs, active:activeTabId });
+  if(tabs.some(tb=>tabHasWork(tb) || rewordHeld(tb.conv))) keepClosed({ all:tabs, active:activeTabId });
   const keepId=tabs[0]?tabs[0].id:null;
   tabs=[keepId?Object.assign(blankTab(),{id:keepId}):blankTab()];
   applyTab(tabs[0]);
@@ -1987,7 +2040,7 @@ export {
   getActiveTabId,
   tabSaveTimer,
   tabInsertAnimating,
-  tabLabel, TAB_FLOOR_W, reopenClosedTab, closeAllTabs, dropConversations, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, betweenConversations, closeTabById, closeOtherTabs, closedTabCount, activeTabName,
+  tabLabel, TAB_FLOOR_W, reopenClosedTab, closeAllTabs, dropConversations, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, betweenConversations, closeTabById, closeOtherTabs, closedTabCount, activeTabName, withConversation, forThisConversation, frontConversation, stepConversation,
   beginTabRename, finishTabRename, cancelTabRename, clearTabRename, moveTab, getTabOrder, tabOrder,
   drawTabList, syncTabList, openTabList, closeTabList, wireTabListBeforeOpen
 };

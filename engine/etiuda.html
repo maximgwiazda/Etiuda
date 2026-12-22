@@ -5246,15 +5246,13 @@ body.e-lanes #pillsSlot{display:none}
 .ln-h1{grid-column:1}
 .ln-h2{grid-column:2}
 .ln-h3{grid-column:3}
-/* A reply sent: its time, card and language on the head line the thread passes through, its first words under it. */
+/* A reply sent: its time, card and language on the head line the thread passes through. */
 .ln-sent{grid-column:1;min-width:0;padding:7px 0 9px 24px}
 .ln-sent-h{display:flex;align-items:baseline;gap:7px;min-width:0}
 .ln-sent .ctitle{min-width:0;font-size:14px}
 #lanes .ln-sent .ctitle,#lanes .ln-row .ctitle,#lanes .ln-now .ctitle{white-space:normal;overflow:visible;-webkit-mask-image:none;mask-image:none}
 .ln-at{flex:none;font:12.5px var(--mono);color:var(--dim)}
 .ln-lang{flex:none;margin-left:auto}
-.ln-first{margin-top:3px;font-size:13px;line-height:1.45;color:var(--dim)}
-.ln-clamp2{display:block;max-height:2lh;overflow:hidden}
 .ln-when{flex:none;margin-left:auto;font:12px var(--mono);color:var(--dim)}
 .ln-cols .cat-ic{flex:none;width:14px;height:14px;margin:0}
 .ln-sent .cstamp{flex:none;display:inline-flex;color:var(--warn)}
@@ -8069,6 +8067,9 @@ What is typed here stays in this browser.`;
     putOverride: () => putOverride,
     reorderMacroBlocks: () => reorderMacroBlocks,
     reverseBlockIndex: () => reverseBlockIndex,
+    rewordConv: () => rewordConv,
+    rewordHand: () => rewordHand,
+    rewordHeld: () => rewordHeld,
     rewordKeep: () => rewordKeep,
     rewordShown: () => rewordShown,
     rewordSig: () => rewordSig,
@@ -8617,7 +8618,7 @@ What is typed here stays in this browser.`;
 
   // src/modules/cut-text.js
   var CUT_SEL = ".ctitle,.ccat,.modal-name,.mg-card-lab,.mg-int-t,.mg-count,.acc-note,.mf-sum,#toast,#intentPh,#roleDrum span,.tab-label>span,.fills input,.cat-now .cn-name,.mf input:not([type]),.mf input[type=text],.rail-t,.nx-t,.nx-hit>span,.nd-t,.nd-b,.nd-from,.lw-name .n,.lw-drum span,.lw-drumfield,.lw-ct .t,.lw-c,.lw-date,.mg-cat-fixed,#eTestBand,.screen-head .screen-name,.ec-name b,.eh-head b,.mg-int.chips-open .lw-chip,.lk-t,.ln-since,.e-share-name";
-  var CUT_FOOT = ".ln-clamp2,.ln-clamp";
+  var CUT_FOOT = ".ln-clamp";
   var CUT_MARGIN = 400;
   var CUT_EPS = 0.01;
   var CUT_SLACK = 1.5;
@@ -13360,10 +13361,22 @@ What is typed here stays in this browser.`;
     const want = ls.indexOf(p) > -1 ? p : tab === void 0 ? lang : tab;
     return cardText(m, "body", want) ? want : ls[0];
   }
-  var REWORDED = /* @__PURE__ */ new Map();
+  var rwKept = /* @__PURE__ */ new Map();
+  var rwHand = "";
+  function rewordHand(conv) {
+    rwHand = String(conv || "");
+  }
+  function rewordConv() {
+    return rwHand;
+  }
+  var rwAt = (id, conv) => (conv === void 0 ? rwHand : conv) + "\n" + id;
+  var REWORDED = { get: (id) => rwKept.get(rwAt(id)), delete: (id) => rwKept.delete(rwAt(id)) };
+  function rewordHeld(conv) {
+    return [...rwKept.keys()].some((k) => k.startsWith(conv + "\n"));
+  }
   var rewordN = 0;
-  function rewordKeep(id, r) {
-    REWORDED.set(id, Object.assign({}, r, { n: ++rewordN }));
+  function rewordKeep(id, r, conv) {
+    rwKept.set(rwAt(id, conv), Object.assign({}, r, { n: ++rewordN }));
   }
   function rewordSig(id) {
     const r = REWORDED.get(id);
@@ -14179,6 +14192,8 @@ What is typed here stays in this browser.`;
     escapeLadderStep: () => escapeLadderStep,
     finishTabRename: () => finishTabRename,
     fitTabLabels: () => fitTabLabels,
+    forThisConversation: () => forThisConversation,
+    frontConversation: () => frontConversation,
     getActiveTabId: () => getActiveTabId,
     getTabOrder: () => getTabOrder,
     giveTypingDue: () => giveTypingDue,
@@ -14193,6 +14208,7 @@ What is typed here stays in this browser.`;
     setTabBeads: () => setTabBeads,
     settleBarWidth: () => settleBarWidth,
     snapshotActiveTab: () => snapshotActiveTab,
+    stepConversation: () => stepConversation,
     stepTab: () => stepTab,
     switchTab: () => switchTab,
     syncTabBeads: () => syncTabBeads,
@@ -14209,7 +14225,8 @@ What is typed here stays in this browser.`;
     tabs: () => tabs,
     watchTabPath: () => watchTabPath,
     wireTabDrag: () => wireTabDrag,
-    wireTabListBeforeOpen: () => wireTabListBeforeOpen
+    wireTabListBeforeOpen: () => wireTabListBeforeOpen,
+    withConversation: () => withConversation
   });
 
   // src/modules/sx-icons.js
@@ -15326,9 +15343,14 @@ What is typed here stays in this browser.`;
     } catch (_) {
     }
   });
+  function newConv() {
+    return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
   function blankTab(who) {
     return {
       id: "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      /* The conversation itself: a cleared tab keeps its id and starts another, and one brought back keeps its own. */
+      conv: newConv(),
       title: "",
       customName: "",
       /* Seeded from the language on screen, which at boot is the one restored from storage and
@@ -15518,6 +15540,52 @@ What is typed here stays in this browser.`;
     if (i < 0) return "";
     return tabLabel(Object.assign({}, tabs[i], { pax: pax ? pax.value : tabs[i].pax }), i);
   }
+  function withConversation(go) {
+    const tb = screenOn && tabs.find((x) => x.id === activeTabId);
+    if (!tb || !pax) return go();
+    const find = intentEl ? intentEl.value : "", scroll = tb.scrollY, was = String(tb.pax || "").trim();
+    const before = lang, own = CONTENT_LANGS.indexOf(tb.lang) > -1 ? tb.lang : before;
+    putLang(own);
+    pax.value = tb.pax || "";
+    putHandGender(tb.gender);
+    if (intentEl) intentEl.value = tb.intentBox || "";
+    try {
+      return go();
+    } finally {
+      snapshotActiveTab(true);
+      tb.scrollY = scroll;
+      if (String(tb.pax || "").trim()) tb.paxNamed = true;
+      else if (was) endPaxConversation(tb);
+      if (lang === own) putLang(before);
+      pax.value = "";
+      if (intentEl) {
+        intentEl.value = find;
+        intentEl.classList.toggle("set", !!find.trim());
+        syncIntentClearBtns();
+      }
+      drawTabs();
+      saveTabSession();
+    }
+  }
+  function forThisConversation(go) {
+    const asked = tabs.find((x) => x.id === activeTabId);
+    if (!asked) return go;
+    endPaxConversation(asked);
+    const conv = asked.conv;
+    return () => {
+      const tb = tabs.find((x) => x.conv === conv);
+      if (!tb) return;
+      if (screenOn || tb.id !== activeTabId) switchTab(tb.id, true);
+      go();
+    };
+  }
+  function frontConversation() {
+    if (screenOn) switchTab(activeTabId, true);
+  }
+  function stepConversation(dir) {
+    const ids = getTabOrder().filter((id) => tabs.some((x) => x.id === id));
+    if (ids.length > 1) switchTab(ids[(ids.indexOf(activeTabId) + dir + ids.length) % ids.length]);
+  }
   function snapshotActiveTab(force) {
     if (screenOn && !force || !activeTabId) return;
     const t2 = tabs.find((x) => x.id === activeTabId);
@@ -15536,9 +15604,8 @@ What is typed here stays in this browser.`;
   function tabSessionPayload() {
     snapshotActiveTab();
     const convTabs = tabs.filter((t2) => !t2.id.startsWith("screen-") && t2.id !== "maintenance");
-    const active = screenOn ? convTabs[0] ? convTabs[0].id : activeTabId : activeTabId;
     const curScreens = typeof screens !== "undefined" && Array.isArray(screens) ? screens.slice() : [];
-    const out = { v: 1, tabs: convTabs, activeTabId: active, order: getTabOrder().slice(), screens: curScreens };
+    const out = { v: 1, tabs: convTabs, activeTabId, order: getTabOrder().slice(), screens: curScreens };
     const typing = heldTypingNow();
     if (typing) out.typing = typing;
     return out;
@@ -15648,12 +15715,17 @@ What is typed here stays in this browser.`;
   var paxBlurWired = null;
   var paxTabId = null;
   function endPaxConversation(tb) {
-    if (tb && tb.paxNamed && !String(tb.pax || "").trim() && Array.isArray(tb.path) && tb.path.length) {
+    if (!tb || !tb.paxNamed || String(tb.pax || "").trim()) return;
+    const sent = Array.isArray(tb.path) && tb.path.length, held2 = rewordHeld(tb.conv);
+    tb.paxNamed = false;
+    tb.conv = newConv();
+    if (tb.id === activeTabId) rewordHand(tb.conv);
+    if (sent) {
       tb.path = [];
       tb.log = [];
-      tb.paxNamed = false;
       hooks.syncNextDock();
     }
+    if (held2) hooks.render();
   }
   function wirePaxBlur() {
     if (!pax || paxBlurWired === pax || typeof pax.addEventListener !== "function") return;
@@ -15778,6 +15850,7 @@ What is typed here stays in this browser.`;
     if (!tb) return;
     if (screenOn) clearScreenOn(false);
     activeTabId = tb.id;
+    rewordHand(tb.conv);
     setPrevTabId(tb.id);
     if (pax) pax.value = tb.pax || "";
     if (roleSel) roleSel.value = tb.who || "";
@@ -16024,7 +16097,7 @@ What is typed here stays in this browser.`;
     if (id === activeTabId) snapshotActiveTab();
     if (tabs.length === 1) {
       const keepId = tabs[0].id;
-      if (tabHasWork(tabs[0])) keepClosed({ tab: tabs[0], idx: 0, cleared: true });
+      if (tabHasWork(tabs[0]) || rewordHeld(tabs[0].conv)) keepClosed({ tab: tabs[0], idx: 0, cleared: true });
       tabs[0] = Object.assign(blankTab(), { id: keepId });
       applyTab(tabs[0]);
       saveTabSession();
@@ -16081,7 +16154,7 @@ What is typed here stays in this browser.`;
   }
   function closeAllTabs() {
     snapshotActiveTab();
-    if (tabs.some(tabHasWork)) keepClosed({ all: tabs, active: activeTabId });
+    if (tabs.some((tb) => tabHasWork(tb) || rewordHeld(tb.conv))) keepClosed({ all: tabs, active: activeTabId });
     const keepId = tabs[0] ? tabs[0].id : null;
     tabs = [keepId ? Object.assign(blankTab(), { id: keepId }) : blankTab()];
     applyTab(tabs[0]);
@@ -17114,7 +17187,7 @@ What is typed here stays in this browser.`;
       go();
       return;
     }
-    askAgentName(raw, go, anchor);
+    askAgentName(raw, forThisConversation(go), anchor);
   }
   function syncRoleWheel() {
     document.body.classList.toggle("role-waits", nsGet("Sample") === "1" && lsGet("eRoleSeen") !== "1");
@@ -27321,6 +27394,7 @@ What is typed here stays in this browser.`;
       setSwapLock(Date.now());
       movePill(from, to);
     }, { passive: true });
+    addEventListener("pointerdown", () => setSuppressClick(false), true);
     addEventListener("pointerup", () => {
       if (!dragState) return;
       if (dragState.moved) {
@@ -28956,7 +29030,6 @@ What is typed here stays in this browser.`;
         if (e.pointerType === "touch") return;
         if (e.button !== 0) return;
         if (e.target.closest && e.target.closest("[data-editcat]")) return;
-        setSuppressClick(false);
         setDragState({ key: id, x: e.clientX, y: e.clientY, moved: false });
       };
       pills.appendChild(b);
@@ -30380,7 +30453,7 @@ What is typed here stays in this browser.`;
     if (!m || !menu || menu.id !== id || !h || typeof h.reword !== "function") return;
     const L = cardLang(m), from = cardText(m, "body", L);
     if (!from) return;
-    const mine = ++rwAsk;
+    const mine = ++rwAsk, conv = rewordConv();
     menu.el.querySelectorAll("button[data-rw-act]").forEach((b) => b.classList.toggle("tour-sel", b.getAttribute("data-rw-act") === act));
     say(t("Waiting for the service at {ADDRESS}…"));
     const why = (r) => r && r.why;
@@ -30400,7 +30473,7 @@ What is typed here stays in this browser.`;
       const now = findCard(id);
       closeRewordMenu();
       if (!now || cardText(now, "body", L) !== from) return;
-      rewordKeep(id, { L, from, text: r.text, act, at: eLayer() });
+      rewordKeep(id, { L, from, text: r.text, act, at: eLayer() }, conv);
       hooks.rebuildCards();
     }, () => {
       if (mine === rwAsk && rwMenu === menu) fail(null);
@@ -30707,6 +30780,8 @@ What is typed here stays in this browser.`;
   function wireListPointer() {
     if (list) {
       list.addEventListener("pointerdown", (e) => {
+        cardSuppressClick = false;
+        txtSuppressClick = false;
         if (e.button !== 0) return;
         const txt = e.target.closest(".txt[data-v]");
         if (txt) {
@@ -30719,7 +30794,6 @@ What is typed here stays in this browser.`;
                 e.preventDefault();
               } catch (_) {
               }
-              txtSuppressClick = false;
               txtDrag = { mid: card2.dataset.id, vi: +txt.dataset.v, x: e.clientX, y: e.clientY, moved: false };
               return;
             }
@@ -30735,7 +30809,6 @@ What is typed here stays in this browser.`;
           e.preventDefault();
         } catch (_) {
         }
-        cardSuppressClick = false;
         cardDrag = {
           key: card.dataset.id,
           rank: card.dataset.rank,
@@ -48611,16 +48684,7 @@ What is typed here stays in this browser.`;
     const fold = nowCard ? nextFoldState(nowCard, baseCard(nowCard.id), pack.overrides && pack.overrides[nowCard.id], live) : null;
     const rows = (fold ? fold.rows.map((e) => ({ id: e.to, learnt: false, n: 0 })) : []).concat(now.rows.filter((r) => r.learnt));
     const after = rows.map((r) => dockList(r.id, live, statsLearntAfter(pack, r.id), new Set(path.concat(r.id))));
-    const key = [
-      now.tab,
-      now.name,
-      log.map((e) => e.id + "@" + (e.at || "") + (e.l || "") + (e.b | 0)).join(","),
-      rows.map((r) => r.id + (r.learnt ? "~" : "")).join(","),
-      after.map((a) => a.map((x) => x.id).join("+")).join("/"),
-      lang,
-      uiLang()
-    ].join("|");
-    return { now, live, nowCard, log, last, sent, rows, after, key };
+    return { now, live, nowCard, log, last, sent, rows, after };
   }
   var laneClock = (ms) => {
     const d = new Date(ms);
@@ -48637,9 +48701,8 @@ What is typed here stays in this browser.`;
     return w ? '<span class="ln-when">' + esc(w) + "</span>" : "";
   }
   function laneSentHtml(st, e, i) {
-    const m = st.live.get(String(e.id)), l = e.l && parts(m, e.l).length ? e.l : cardLang(m), ps = parts(m, l);
-    const words = String(ps.length ? fill(ps[Math.min(ps.length - 1, e.b | 0)], m, 0, l) || "" : "").replace(/\s+/g, " ").trim();
-    return '<div class="ln-sent" style="grid-row:' + (i + 2) + '"><div class="ln-sent-h">' + (Number.isFinite(e.at) ? '<span class="ln-at">' + esc(laneClock(e.at)) + "</span>" : "") + laneTitleHtml(m) + (e.l ? '<span class="ln-lang">' + esc(String(e.l).toUpperCase()) + "</span>" : "") + "</div>" + (words ? '<div class="ln-first"><span class="ln-clamp2">' + esc(words) + "</span></div>" : "") + "</div>";
+    const m = st.live.get(String(e.id));
+    return '<div class="ln-sent" style="grid-row:' + (i + 2) + '"><div class="ln-sent-h">' + (Number.isFinite(e.at) ? '<span class="ln-at">' + esc(laneClock(e.at)) + "</span>" : "") + laneTitleHtml(m) + (e.l ? '<span class="ln-lang">' + esc(String(e.l).toUpperCase()) + "</span>" : "") + "</div></div>";
   }
   function laneTitleHtml(m) {
     return catIconSvg(m.c, "cat-ic") + '<span class="ctitle">' + esc(cardTitle(m)) + "</span>" + (cardCommits(m) ? stampHtml("cstamp") : "");
@@ -48660,9 +48723,9 @@ What is typed here stays in this browser.`;
     let txts = "";
     for (let b = 0; b < blocks; b++) {
       const chip = blocks > 1 ? '<span class="ln-chip ln-part">' + (b + 1) + "/" + blocks + "</span>" : "";
-      txts += '<div class="txt ln-txt' + (i === laneMark && b === 0 ? " sel" : "") + '" role="button" data-b="' + b + '">' + chip + '<span class="ln-clamp">' + escFilled(laneBody(m, b).replace(/\s+/g, " ").trim()) + "</span></div>";
+      txts += '<div class="txt ln-txt" role="button" data-b="' + b + '">' + chip + '<span class="ln-clamp">' + escFilled(laneBody(m, b).replace(/\s+/g, " ").trim()) + "</span></div>";
     }
-    return '<div class="card ln-row' + (i === laneMark ? " on" : "") + '" data-k="' + i + '" data-to="' + esc(r.id) + '"' + (slot >= 0 ? ' data-ec="' + slot + '"' : "") + (r.learnt ? ' data-learnt=""' : "") + '><div class="chead">' + (key && key !== "-" ? '<kbd class="ln-key">' + esc(key) + "</kbd>" : "") + laneTitleHtml(m) + "</div>" + txts + (then.length ? '<div class="ln-then" role="list"><span class="ln-then-l">' + esc(t("then")) + "</span>" + then.map((n) => '<span class="ln-chip" role="listitem">' + esc(n) + "</span>").join('<span class="ln-sep">' + esc(LN_DOT) + "</span>") + "</div>" : "") + "</div>";
+    return '<div class="card ln-row" data-k="' + i + '" data-to="' + esc(r.id) + '"' + (slot >= 0 ? ' data-ec="' + slot + '"' : "") + (r.learnt ? ' data-learnt=""' : "") + '><div class="chead">' + (key && key !== "-" ? '<kbd class="ln-key">' + esc(key) + "</kbd>" : "") + laneTitleHtml(m) + "</div>" + txts + (then.length ? '<div class="ln-then" role="list"><span class="ln-then-l">' + esc(t("then")) + "</span>" + then.map((n) => '<span class="ln-chip" role="listitem">' + esc(n) + "</span>").join('<span class="ln-sep">' + esc(LN_DOT) + "</span>") + "</div>" : "") + "</div>";
   }
   function lanesHtml(st) {
     const back = String(t("{KEY} back to the replies")).split("{KEY}");
@@ -48785,21 +48848,22 @@ What is typed here stays in this browser.`;
   function drawLanes(arrived) {
     const el = lanesEl();
     if (!el || !lanesOn) return;
-    const st = laneState();
-    if (st.key === laneKey && arrived !== true) return;
+    const st = laneState(), html = lanesHtml(st);
+    if (html === laneKey && arrived !== true) return;
     finishWalk();
     const was = arrived === true && st.nowCard ? walkFrom(el, String(st.nowCard.id)) : null;
-    if (st.key !== laneKey) laneMark = -1;
-    laneKey = st.key;
+    if (html !== laneKey) laneMark = -1;
+    laneKey = html;
     laneRows = st.rows;
     laneFrom = st.nowCard ? String(st.nowCard.id) : null;
     const opening = laneFresh;
-    el.innerHTML = '<div class="ln-wrap' + (laneFresh ? " ln-open" : "") + (arrived === true && !was ? " ln-step" : "") + '">' + lanesHtml(st) + "</div>";
+    el.innerHTML = '<div class="ln-wrap' + (laneFresh ? " ln-open" : "") + (arrived === true && !was ? " ln-step" : "") + '">' + html + "</div>";
     laneFresh = false;
     el.hidden = false;
     el.setAttribute("role", "region");
     el.setAttribute("aria-label", t("This conversation"));
     markCutText(el);
+    paintLaneMark();
     drawWires();
     if (arrived === true && st.nowCard) {
       const say = () => {
@@ -48813,15 +48877,20 @@ What is typed here stays in this browser.`;
     } catch (_) {
     }
   }
-  function laneMarkTo(i) {
+  function paintLaneMark() {
     const el = lanesEl(), rows = el ? [...el.querySelectorAll(".ln-row")] : [];
-    if (!rows.length) return false;
-    laneMark = Math.max(0, Math.min(rows.length - 1, i));
     rows.forEach((r, k) => {
       r.classList.toggle("on", k === laneMark);
       const x = r.querySelector(".ln-txt");
       if (x) x.classList.toggle("sel", k === laneMark);
     });
+    return rows;
+  }
+  function laneMarkTo(i) {
+    const el = lanesEl(), rows = el ? [...el.querySelectorAll(".ln-row")] : [];
+    if (!rows.length) return false;
+    laneMark = Math.max(0, Math.min(rows.length - 1, i));
+    paintLaneMark();
     try {
       rows[laneMark].scrollIntoView({ block: "nearest" });
     } catch (_) {
@@ -49632,10 +49701,7 @@ What is typed here stays in this browser.`;
         if (d) d.focus();
         return true;
       }
-      if (id === "langToggle") {
-        if (CONTENT_LANGS.length > 1) setLang(nextContentLang(lang));
-        return true;
-      }
+      if (id === "langToggle") return true;
       if (id === "quickFacts") {
         toggleFactsPanel();
         return true;
@@ -50652,6 +50718,7 @@ What is typed here stays in this browser.`;
     return cachedModel;
   }
   var PICK_EMPTY_OPS = /* @__PURE__ */ new Set(["find", "who", "tab", "lang", "suggest-take", "suggest-rows"]);
+  var PICK_HAND_OPS = /* @__PURE__ */ new Set(["open", "suggest-take", "suggest-rows", "who", "tab", "lang", "find", "copy"]);
   function answerPick(op, argText) {
     if (!deskWorks()) return PICK_EMPTY_OPS.has(op) ? { rows: [], count: "" } : null;
     let a = {};
@@ -50660,6 +50727,15 @@ What is typed here stays in this browser.`;
     } catch (e) {
       a = {};
     }
+    if (op === "tab") {
+      if (a.id === "tabNew") runShortcut(a.id);
+      else if (a.id === "tabNext" || a.id === "tabPrev") stepConversation(a.id === "tabNext" ? 1 : -1);
+      else return null;
+    }
+    if (op === "ask") frontConversation();
+    return PICK_HAND_OPS.has(op) ? withConversation(() => pickOp(op, a)) : pickOp(op, a);
+  }
+  function pickOp(op, a) {
     if (op === "open") {
       try {
         tourHeardPick();
@@ -50715,8 +50791,6 @@ What is typed here stays in this browser.`;
       return found && { rows: found.rows, count: found.count };
     }
     if (op === "tab") {
-      if (a.id !== "tabNext" && a.id !== "tabPrev" && a.id !== "tabNew") return null;
-      runShortcut(a.id);
       const paxVal = pickDeskPax();
       const out = Object.assign({ words: pickWords(), who: activeTabName(), name: paxVal, last: pickLastRow(), lang, langs: CONTENT_LANGS.length }, pickFound(""));
       if (a.id === "tabNew") out.fresh = true;
@@ -50727,7 +50801,7 @@ What is typed here stays in this browser.`;
       return withIndex(Object.assign({ who: activeTabName(), name: paxVal, last: pickLastRow(), lang, langs: CONTENT_LANGS.length }, pickFound(a.q)), a.q);
     }
     if (op === "lang") {
-      runShortcut("langToggle");
+      if (CONTENT_LANGS.length > 1) setLang(nextContentLang(lang));
       const paxVal = pickDeskPax();
       return withIndex(Object.assign({ words: pickWords(), who: activeTabName(), name: paxVal, last: pickLastRow(), lang, langs: CONTENT_LANGS.length }, pickFound("")), "");
     }

@@ -3915,9 +3915,9 @@ const CARD_B = {
       const rows = (html.match(/<div class="ln-sent" style="grid-row:\d+">/g) || []).length;
       const rowOf = id => (html.split('<div class="ln-sent"').slice(1).find(p => p.indexOf("Title " + id + "<") > -1) || "").split('<div class="card ln-now"')[0];
       const c = rowOf("c-h1-c"), a = rowOf("c-h1-a");
-      check("lanes.js", "1008h2 the lanes show every reply sent before the one now, eight here where six were shown, each with its time, its language and the first words of the block it sent",
-        () => eq([rows, /<span class="ln-at">19:52<\/span>/.test(c), /<span class="ln-lang">PL<\/span>/.test(c), /<span class="ln-clamp2">Drugi c\.<\/span>/.test(c),
-          /<span class="ln-at">19:47<\/span>/.test(a), /<span class="ln-lang">EN<\/span>/.test(a), /<span class="ln-clamp2">Body of c-h1-a<\/span>/.test(a)].join(","), "8,true,true,true,true,true,true"));
+      check("lanes.js", "1008h2 the lanes show every reply sent before the one now, eight here where six were shown, each with its time, its title and its language and none of the reply's words",
+        () => eq([rows, /<span class="ln-at">19:52<\/span>/.test(c), /<span class="ln-lang">PL<\/span>/.test(c), /Title c-h1-c/.test(c), /Drugi|First of|Second of/.test(c),
+          /<span class="ln-at">19:47<\/span>/.test(a), /<span class="ln-lang">EN<\/span>/.test(a), /Title c-h1-a/.test(a), /Body of/.test(a)].join(","), "8,true,true,true,false,true,true,true,false"));
       check("lanes.js", "1008h3 the head names the conversation and says how many replies since when, the last on what date and at what time; the reply now carries its time and language, and Next stands beside the two replies before it",
         () => eq([/<span class="ln-title" data-i18n-skip>Hannah<\/span>/.test(html), (/<span class="ln-since">([^<]*)<\/span>/.exec(html) || [])[1],
           (/<span class="ln-when">([^<]*)<\/span>/.exec(html) || [])[1], (/<div class="ln-next" style="([^"]*)"/.exec(html) || [])[1]].join("|"),
@@ -4040,6 +4040,30 @@ const CARD_B = {
           const lnPart = (/\.ln-part\{([^}]+)\}/.exec(sheet) || [])[1] || "";
           return eq([/position:\s*absolute/.test(lnPart), /top:\s*8px/.test(lnPart), /right:\s*10px/.test(lnPart), !/margin-bottom/.test(lnPart)].join(","), "true,true,true,true");
         });
+      /* The lanes are drawn again whenever what a reply would copy changes: the agent's name, the role, the gender, the scenario, the surname. */
+      {
+        const AG = await import(MOD("agent.js")), GD = await import(MOD("gender-drum.js"));
+        const hadAgent = ST.lsGet("eAgent"), hadRole = Dom.roleSel.value, hadPax = Dom.pax.value;
+        lanesBox.contains = () => true;
+        AS.setCards([{ id: "c-live", c: "orders", t: "Live", en: "[{NAME}|{AGENT}|{ROLE}|{GENDER:he|she|they}|{SCENARIO_NOMINATIVE}]" }]);
+        T.tabs.splice(0, T.tabs.length); ST.ssSet(T.TAB_KEY, "null"); T.initTabs();
+        Dom.pax.value = "Anna Nowak"; AG.setAgentName("Kasia"); Dom.roleSel.value = "Lead"; AS.setIntentText("lamp");
+        LP.bumpUseCount("c-live", "en", 0);
+        LN.toggleLanes(true);
+        const shown = () => (/\[[^\]]*\]/.exec(String(lanesBox.innerHTML).split('<div class="card ln-now"')[1].replace(/<[^>]+>/g, "")) || [""])[0];
+        const seen = [shown()];
+        const after = change => { change(); ND.syncNextDock(); seen.push(shown()); };
+        after(() => AG.setAgentName("Tomek"));
+        after(() => { Dom.roleSel.value = "Desk"; });
+        after(() => GD.setHandGender("m"));
+        after(() => AS.setIntentText("shade"));
+        after(() => { Dom.pax.value = "Anna Kowal"; });
+        LN.toggleLanes(false);
+        AS.setIntentText(""); Dom.pax.value = hadPax; Dom.roleSel.value = hadRole; AG.setAgentName(hadAgent || ""); GD.putHandGender(null);
+        check("lanes.js", "1008h7 the lanes are drawn again when the agent's name, the role, the gender, the scenario or the surname changes, so what they show is what a click copies",
+          () => eq(seen.join(), ["[Anna Nowak|Kasia|Lead|she|lamp]", "[Anna Nowak|Tomek|Lead|she|lamp]", "[Anna Nowak|Tomek|Desk|she|lamp]",
+            "[Anna Nowak|Tomek|Desk|he|lamp]", "[Anna Nowak|Tomek|Desk|he|shade]", "[Anna Kowal|Tomek|Desk|he|shade]"].join()));
+      }
     } finally { Date.now = realNow; LN.toggleLanes(false); }
   } finally {
     LN.toggleLanes(false);
@@ -7705,6 +7729,19 @@ const CARD_B = {
       const parsed = JSON.parse(raw);
       const hasScreen = parsed.tabs.some(t => t.id === "maintenance");
       return !hasScreen && parsed.tabs.length === 2;
+    });
+
+    // 7b. saved with a screen tab in front, the session comes back to the conversation last in front
+    check("screen-tabs.js", "D1-7b a session saved with a screen tab in front comes back to the conversation last in front", () => {
+      start([["t-a", "Anna"], ["t-b", "Bartek"]], "t-a");
+      T.switchTab("t-b");
+      STAB.openScreenTab("maintenance");
+      T.saveTabSession();
+      const named = JSON.parse(ST.ssGet(T.TAB_KEY)).activeTabId;
+      STAB.clearScreenOn(false);
+      T.tabs.splice(0, T.tabs.length);
+      T.initTabs();
+      return eq(named + "|" + T.getActiveTabId() + "|" + Dom.pax.value, "t-b|t-b|Bartek");
     });
 
     // 7plant: planted removal for eSessionTabs exclusion
