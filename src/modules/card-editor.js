@@ -12,8 +12,8 @@ import { langTabs, langPane, langFieldId, markMissing, edReportMissing, langFocu
 import { lySet, eWhenStored } from "./storage.js";
 import { drawPills } from "./tabs.js";
 import { screenOn } from "./screen-tabs.js";
-import { t, counted, toast, toastRefusal } from "./ui-lang.js";
-import { BASE_CATS, pack, savePack, ePackEpoch } from "./pack.js";
+import { t, counted, toast, toastRefusal, offerUndo } from "./ui-lang.js";
+import { BASE_CATS, pack, savePack, ePackEpoch, packSnapshot, packUndoFor } from "./pack.js";
 import { removeCard, syncFavouritesMeta } from "./favourites.js";
 import { catIconSvg } from "./cat-identity.js";
 import { intentHasPrimaryCat } from "./cat-relevance.js";
@@ -22,7 +22,7 @@ import { normalizeCardIntents } from "./card-intent.js";
 import { BASE_N, intentIdAt, intentIdxOfId, intentOrder, intentIsAway } from "./intent-id.js";
 import { applyCatsToGlobal } from "./cat-set.js";
 import { esc } from "./esc.js";
-import { $, modalCard, focusKey, focusSame } from "./dom.js";
+import { $, modalCard, modalEl, originOf, focusKey, focusSame } from "./dom.js";
 import { recountMacros } from "./card-counts.js";
 import { rebuildCards } from "./rebuild.js";
 import { render } from "./render.js";
@@ -574,9 +574,15 @@ function openCardEditor(id, presetCat, fromManage){
   wireCardMargin(base);
   syncMeIntentPick();
   if($("#meReset")) $("#meReset").onclick=()=>{
+    const from=originOf($("#meReset")), was=packSnapshot();
     delete pack.overrides[id];
+    const back=packUndoFor(was);
     savePack([id]); rebuildCards(); doneCardEditor();
-    toast(t("Restored original -")+" "+(base.t||id));
+    offerUndo("Reply reset", ()=>{
+      back(); savePack([id]); rebuildCards(); render(); drawPills();
+      // A Library open behind lists the reply by the words just given back.
+      if(document.getElementById("mgCatList") && (modalEl.hidden || modalEl.classList.contains("ed-rest"))) hooks.openManage();
+    }, null, from);
   };
   $("#meSave").onclick=()=>{
     if(!edCanSave()) return;   // its entry is gone (dialog.js, edMarkGone)

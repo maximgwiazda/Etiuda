@@ -349,9 +349,11 @@ function openIntentEditor(idx, fromManage){
   });
   $("#ieCancel").onclick=doneIntentEditor;
   if($("#ieReset")) $("#ieReset").onclick=()=>{
+    const from=originOf($("#ieReset")), was=packSnapshot();
     delete pack.intentOverrides[id];
+    const back=packUndoFor(was);
     savePack(); refreshAfterIntents(); doneIntentEditor();
-    toast("Scenario restored to original");
+    offerUndo("Scenario reset", ()=>{ back(); savePack(); refreshAfterIntents(); }, null, from);
   };
   if($("#ieDelete")) $("#ieDelete").onclick=()=>{
     /* removeIntent() owns the Undo, the built-in / custom split and the clean-up of every

@@ -18,6 +18,7 @@
  *   plain-marker             Save refuses a marker line typed into a reply of one text and names it beside the text until the line is
  *                            gone, and takes the same reply with an ordinary line in brackets; a paraphrase approved is judged alike
  *   facts-undo               Quick facts dropped by Esc or Cancel come back by Undo
+ *   reset-undo               Reset of a reply's or a scenario's saved edit is taken back by Undo
  * Plants: each deciding line lifted in a copy of the built page, or of src/modules/desk-stats.js, turns its check red.
  */
 import fs from "node:fs";
@@ -41,7 +42,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 24;
+const EXPECTED = 25;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -345,6 +346,12 @@ const approvedHeld = r => r.marker.stored === null && r.marker.kept && r.marker.
 
 async function main() {
   {
+    const r = await resetBack();
+    check(r.reply.gone === null && r.reply.offered && r.reply.back === "My own words." && r.words
+      && r.scenario.gone === null && r.scenario.offered && r.scenario.back === "my own clause",
+      "reset-undo Reset in the reply editor and the scenario editor offers an Undo that gives the saved edit back", r);
+  }
+  {
     const r = await factsDropped();
     check(["escape", "cancel"].every(w => r[w].offered && r[w].open && r[w].text === "TYPED by " + w),
       "facts-undo Quick facts dropped by Esc or Cancel come back by Undo, in the edit they were typed in", r);
@@ -445,6 +452,43 @@ async function factsDropped() {
       await page.evaluate(() => { document.getElementById("factsCancelBtn").click(); const x = document.getElementById("eUndoX"); if (x) x.click(); });
       await settle(page);
     }
+    return out;
+  });
+}
+
+/* reset-undo. A saved edit of a catalog reply and of a catalog scenario, each reset and taken back. */
+async function resetBack() {
+  return scene(keptLab, "etiuda.html", async page => {
+    const out = {};
+    const id = await page.evaluate(() => cards[0].id);
+    const save = async (open, field, value, button, arg) => {
+      await page.evaluate(open, arg);
+      await settle(page);
+      await page.evaluate((field, value, button) => {
+        const e = document.getElementById(field);
+        e.value = value; e.dispatchEvent(new Event("input", { bubbles: true }));
+        document.getElementById(button).click();
+      }, field, value, button);
+      await sleep(300);
+      await page.evaluate(() => closeAllDialogs());
+      await settle(page);
+    };
+    const reset = async (open, button, arg, read) => {
+      await page.evaluate(open, arg);
+      await settle(page);
+      await page.evaluate(button => document.getElementById(button).click(), button);
+      await settle(page);
+      const gone = await page.evaluate(read, arg);
+      const offered = await pressUndo(page);
+      return { gone, offered, back: await page.evaluate(read, arg) };
+    };
+    const openReply = id => openCardEditor(id), openScenario = s => openIntentEditor(intentIdxOfId(s));
+    const readReply = id => (pack.overrides[id] || {}).en || null, readScenario = s => (pack.intentOverrides[s] || {}).en || null;
+    await save(openReply, "me_body_en", "My own words.", "meSave", id);
+    out.reply = await reset(openReply, "meReset", id, readReply);
+    await save(openScenario, "ie_clause_en", "my own clause", "ieSave", REQ_ID);
+    out.scenario = await reset(openScenario, "ieReset", REQ_ID, readScenario);
+    out.words = await page.evaluate(() => document.getElementById("list").textContent.includes("My own words."));
     return out;
   });
 }

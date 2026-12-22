@@ -9481,7 +9481,7 @@ What is typed here stays in this browser.`;
     "Maintenance": "Konserwacja",
     "Maintenance can open once the edit in progress is saved or cancelled.": "Konserwację można otworzyć po zapisaniu lub anulowaniu bieżącej edycji.",
     "Moved to": "Przeniesiono do",
-    "Restored original -": "Przywrócono oryginał -",
+    "Reply reset": "Przywrócono odpowiedź z katalogu",
     "Edit, hide or restore every reply, scenario and category": "Edycja, ukrywanie i przywracanie odpowiedzi, sytuacji i kategorii",
     "Add a category": "Dodaj kategorię",
     "New category": "Nowa kategoria",
@@ -9709,7 +9709,7 @@ What is typed here stays in this browser.`;
     "Category deleted": "Usunięto kategorię",
     "Category updated": "Zapisano zmiany w kategorii",
     "Scenario deleted": "Usunięto sytuację",
-    "Scenario restored to original": "Przywrócono pierwotną sytuację",
+    "Scenario reset": "Przywrócono sytuację z katalogu",
     "Scenario not found": "Nie znaleziono sytuacji",
     "Scenario order reset": "Przywrócono kolejność sytuacji",
     "Scenario panel width reset": "Przywrócono szerokość panelu sytuacji",
@@ -40568,11 +40568,17 @@ What is typed here stays in this browser.`;
     });
     $("#ieCancel").onclick = doneIntentEditor;
     if ($("#ieReset")) $("#ieReset").onclick = () => {
+      const from = originOf($("#ieReset")), was = packSnapshot();
       delete pack.intentOverrides[id];
+      const back = packUndoFor(was);
       savePack();
       refreshAfterIntents();
       doneIntentEditor();
-      toast("Scenario restored to original");
+      offerUndo("Scenario reset", () => {
+        back();
+        savePack();
+        refreshAfterIntents();
+      }, null, from);
     };
     if ($("#ieDelete")) $("#ieDelete").onclick = () => {
       if (removeIntent(id)) doneIntentEditor();
@@ -41164,11 +41170,20 @@ What is typed here stays in this browser.`;
     wireCardMargin(base);
     syncMeIntentPick();
     if ($("#meReset")) $("#meReset").onclick = () => {
+      const from = originOf($("#meReset")), was = packSnapshot();
       delete pack.overrides[id];
+      const back = packUndoFor(was);
       savePack([id]);
       rebuildCards();
       doneCardEditor();
-      toast(t("Restored original -") + " " + (base.t || id));
+      offerUndo("Reply reset", () => {
+        back();
+        savePack([id]);
+        rebuildCards();
+        render();
+        drawPills();
+        if (document.getElementById("mgCatList") && (modalEl.hidden || modalEl.classList.contains("ed-rest"))) hooks.openManage();
+      }, null, from);
     };
     $("#meSave").onclick = () => {
       if (!edCanSave()) return;
