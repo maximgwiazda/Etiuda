@@ -344,7 +344,7 @@ try {
   const calls = callsOf();
   const unnamed = calls.filter(c => !c.leaves && !STAYS[c.file]);
   const named = Object.keys(STAYS).filter(f => !calls.some(c => c.file === f));
-  check(calls.length === 19 && !unnamed.length && !named.length, "h4 every call of hangBubble passes leave or is in a file named window-level here, and each name is a file that calls it", { calls: calls.length, unnamed, named });
+  check(calls.length === 18 && !unnamed.length && !named.length, "h4 every call of hangBubble passes leave or is in a file named window-level here, and each name is a file that calls it", { calls: calls.length, unnamed, named });
   const lines = (f, leaves) => calls.filter(c => c.file === f && c.leaves === leaves).length;
   const teamCalls = [];
   for (const f of fs.readdirSync(MODS).filter(n => n.endsWith(".js"))) {

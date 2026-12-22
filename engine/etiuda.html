@@ -3043,8 +3043,6 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .modal.ed-cornered .modal-card{max-height:calc(100vh - var(--ed-corner) - 16px)}
 .modal .modal-card.ed-back{transform-origin:50% 0}
 .modal .modal-card.ed-back > :not(h2){visibility:hidden}
-/* UNSAVED WORK in an editor's head: the flag's amber, the colour the action button wears for it. */
-.modal-card.ed-unsaved > h2::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--flag)}
 /* THE SHOWCASE (dialog.js, edShowOpen): the minimised editors side by side, scaled from their top left corner over the dim,
    the last used ringed and every one a press away, the ones showing hidden meanwhile. */
 .modal.ed-show{z-index:200;pointer-events:auto}
@@ -3094,6 +3092,7 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp-page{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable;overscroll-behavior:contain}
 .edp-in{padding:14px 12px 20px 22px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-content:start}
 .edp-in .mf{margin:0;gap:5px}
+.edp-in > .modal-note{padding:0}
 .edp-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
 .edp .edp-head h3{font:350 23px/1.25 var(--sans-display)}
 .edp .edp-head p{color:var(--edp-di);margin-top:2px;font-size:13.5px;text-wrap:pretty}
@@ -9987,12 +9986,15 @@ What is typed here stays in this browser.`;
     "Switch between the desk and the editor": "Przełącz między odpowiedziami a edytorem",
     "A newer revision changed this reply while it was open. Save keeps what is written here, and Reset takes the new revision's.": "Nowe wydanie zmieniło tę odpowiedź, gdy była otwarta. Zapisz zachowa to, co jest tutaj, a Przywróć weźmie wersję z nowego wydania.",
     "This reply is no longer in the catalog, so nothing here can be saved. The text can still be copied.": "Tej odpowiedzi nie ma już w katalogu, więc niczego tu nie da się zapisać. Tekst można nadal skopiować.",
+    "This reply is no longer in the catalog. Create adds it as your own.": "Tej odpowiedzi nie ma już w katalogu. Utwórz doda ją jako własną.",
     "This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.": "Ta odpowiedź zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
     "A newer revision changed this scenario while it was open. Save keeps what is written here, and Reset takes the new revision's.": "Nowe wydanie zmieniło tę sytuację, gdy była otwarta. Zapisz zachowa to, co jest tutaj, a Przywróć weźmie wersję z nowego wydania.",
     "This scenario is no longer in the catalog, so nothing here can be saved. The text can still be copied.": "Tej sytuacji nie ma już w katalogu, więc niczego tu nie da się zapisać. Tekst można nadal skopiować.",
+    "This scenario is no longer in the catalog. Create adds it as your own.": "Tej sytuacji nie ma już w katalogu. Utwórz doda ją jako własną.",
     "This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.": "Ta sytuacja zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
     "A newer revision changed this category while it was open. Save keeps what is written here, and Reset takes the new revision's.": "Nowe wydanie zmieniło tę kategorię, gdy była otwarta. Zapisz zachowa to, co jest tutaj, a Przywróć weźmie wersję z nowego wydania.",
     "This category is no longer in the catalog, so nothing here can be saved. The text can still be copied.": "Tej kategorii nie ma już w katalogu, więc niczego tu nie da się zapisać. Tekst można nadal skopiować.",
+    "This category is no longer in the catalog. Create adds it as your own.": "Tej kategorii nie ma już w katalogu. Utwórz doda ją jako własną.",
     "This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.": "Ta kategoria zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
     "Moves the keyboard between the replies and an open editor": "Przenosi klawiaturę między odpowiedziami a otwartym edytorem",
     "Editor: next language": "Edytor: następny język",
@@ -23975,8 +23977,29 @@ What is typed here stays in this browser.`;
     const mark = v2Card.shelf && CATS[v2Card.shelf] ? catMarkHtml(v2Card.shelf) : "";
     return '<div class="e-share-preview" data-i18n-skip><b class="e-share-ptitle">' + mark + "<span>" + esc(title) + '</span></b><p class="e-share-pbody">' + escFilled(fill(body, { id: "" }, true)) + "</p></div>";
   }
+  function heldForm(card, v2Cur, catalogId) {
+    const plain = Object.assign({}, card);
+    delete plain.next;
+    let parsed = null;
+    try {
+      parsed = catalogFromV2({
+        format: V2_FORMAT,
+        kind: V2_KIND,
+        id: catalogId || v2Cur.id || "etiuda-catalog",
+        rev: 1,
+        langs: v2Cur.langs,
+        tags: v2Cur.tags,
+        cards: [plain]
+      });
+    } catch (_) {
+    }
+    return parsed && Array.isArray(parsed.cards) && parsed.cards[0] || null;
+  }
+  var wordsOf = (c) => JSON.stringify(["t", "body", "note"].map((f) => cardFieldKeys(f).map((k) => String(c[k] == null ? "" : c[k]))));
   async function keepShared(cur, say) {
-    if ((pack.custom || []).some((c) => c && c.from && c.from.desk === cur.from && c.from.card === (cur.card && cur.card.id))) return "had";
+    const offered2 = heldForm(cur.card || {}, catalogToV2(hooks.currentCatalog({ asIs: true })));
+    const isHeld = (list2) => !!offered2 && (list2 || []).some((c) => c && c.from && c.from.desk === cur.from && c.from.card === (cur.card && cur.card.id) && wordsOf(c) === wordsOf(offered2));
+    if (isHeld(pack.custom)) return "had";
     const refused = sharedReplyRefusal(cur.card, cur.fromName);
     if (refused) {
       say(refused);
@@ -23986,7 +24009,11 @@ What is typed here stays in this browser.`;
     const catalogId = sc && sc.id || "";
     const opened = JSON.stringify({ from: cur.from, team: cur.team, card: JSON.stringify(cur.card) });
     const res = await shareKeepCard(opened, catalogId);
-    if (res && res.already) return "had";
+    if (res && res.already) {
+      if (isHeld(cards)) return "had";
+      say(t("This reply could not be kept just now."));
+      return null;
+    }
     if (!res || res.ok !== true || !res.card) {
       say(res && res.reason ? String(res.reason) : t("This reply could not be kept just now."));
       return null;
@@ -23996,18 +24023,7 @@ What is typed here stays in this browser.`;
     const here = new Set((v2Cur.cards || []).map((x) => x.id));
     const sentNext = Array.isArray(res.card.next) ? res.card.next : [];
     const carried = sentNext.filter((e) => e && typeof e.to === "string" && here.has(e.to) && e.to !== res.card.id);
-    const plain = Object.assign({}, res.card);
-    delete plain.next;
-    const parsed = catalogFromV2({
-      format: V2_FORMAT,
-      kind: V2_KIND,
-      id: catalogId || v2Cur.id || "etiuda-catalog",
-      rev: 1,
-      langs: v2Cur.langs,
-      tags: v2Cur.tags,
-      cards: [plain]
-    });
-    const kept = parsed && Array.isArray(parsed.cards) ? parsed.cards[0] : null;
+    const kept = heldForm(res.card, v2Cur, catalogId);
     if (!kept) {
       say(t("This reply could not be kept just now."));
       return null;
@@ -24023,6 +24039,8 @@ What is typed here stays in this browser.`;
     delete entry._overridden;
     if (carried.length) entry.next = JSON.parse(JSON.stringify(carried));
     else delete entry.next;
+    const taken = new Set(cards.map((c) => c.id).concat((pack.custom || []).map((c) => c && c.id), pack.removed || []));
+    for (let n = 2; taken.has(entry.id); n++) entry.id = (cur.card && cur.card.id || kept.id) + "-" + n;
     if (!Array.isArray(pack.custom)) pack.custom = [];
     const before = packSnapshot();
     pack.custom.push(entry);
@@ -26016,7 +26034,8 @@ What is typed here stays in this browser.`;
     };
   }
   function edFocusUnless(focus) {
-    const at = document.activeElement;
+    const at = document.activeElement, p = modalCard.querySelector(".edp");
+    if (p && p.edNoCaret) return;
     if (!(at && ED_TEXT.test(at.tagName || "") && modalCard.contains(at))) focus();
   }
   function edViewBack(v) {
@@ -26828,6 +26847,8 @@ What is typed here stays in this browser.`;
       }
       edActiveWin.kind = cfg.place;
       edActiveWin.lines = cfg.lines;
+      edActiveWin.restore = cfg.restore;
+      edActiveWin.at = eLayer();
       edActiveWin.entry = entry;
       edFrontHist(edActiveWin);
       edEntry = entry;
@@ -27030,7 +27051,7 @@ What is typed here stays in this browser.`;
     const now = edSubjectNow();
     if (now === void 0 || now === edSubjectSig) return;
     if (now === null) {
-      edMarkGone();
+      if (cause !== "edition" || !edDirty() || !edCarryToNew()) edMarkGone();
       return;
     }
     if (!edDirty() && edAgain) {
@@ -27070,18 +27091,45 @@ What is typed here stays in this browser.`;
     });
     refreshDialogReset();
   }
-  function edSayLine(text) {
-    const old = modalCard.querySelector(":scope > .modal-note");
-    if (old) old.remove();
-    const h = modalCard.querySelector(":scope > h2");
-    if (!h) return;
+  function edNote(text) {
     const p = document.createElement("p");
     p.className = "modal-note";
     p.setAttribute("role", "status");
     p.innerHTML = '<span class="modal-note-dot" aria-hidden="true"></span><span class="modal-note-t"></span>';
     p.querySelector(".modal-note-t").textContent = text;
+    return p;
+  }
+  function edSayLine(text) {
+    const old = modalCard.querySelector(":scope > .modal-note");
+    if (old) old.remove();
+    const h = modalCard.querySelector(":scope > h2");
+    if (!h) return;
+    const p = edNote(text);
     h.after(p);
     translateTree(p);
+  }
+  function edAsNew(typed2, line) {
+    edRetype(typed2);
+    const top = modalCard.querySelector(".edp-in");
+    if (!top) return;
+    const p = edNote(line);
+    top.prepend(p);
+    translateTree(p);
+  }
+  function edCarryToNew() {
+    const typed2 = edTyped(), view = edViewOf(modalCard, document.activeElement), restore = edActiveWin.restore, entry = edEntry;
+    if (!restore) return false;
+    const line = edSelfRedraw(() => restore(entry));
+    if (!line) return false;
+    edAsNew(typed2, line);
+    const p = modalCard.querySelector(".edp"), first = p && p.querySelector(".edp-nav > .edp-s");
+    if (p) {
+      p.edNoCaret = true;
+      p.edLastField = null;
+    }
+    modalCard.focus({ preventScroll: true });
+    if (view && first && view.sec === first.getAttribute("data-sec")) edViewBack(view);
+    return true;
   }
   var edWins = [];
   var edHist = [];
@@ -27363,21 +27411,27 @@ What is typed here stays in this browser.`;
         view = edViewOf(r.shell, r.state.focus);
       }
       if (!st || !typed2 || !st.kind) return;
-      out.push({ kind: st.kind, entry: st.entry == null ? null : String(st.entry), typed: typed2, base: st.baseTyped || null, sig: typeof st.sig === "string" ? st.sig : null, view });
+      out.push({ kind: st.kind, at: r.at, entry: st.entry == null ? null : String(st.entry), typed: typed2, base: st.baseTyped || null, sig: typeof st.sig === "string" ? st.sig : null, view });
     });
     return out;
   }
   function edTypingBack(list2, open2) {
     (Array.isArray(list2) ? list2 : []).forEach((h) => {
-      if (!h || !open2 || typeof open2[h.kind] !== "function" || !h.typed || !Array.isArray(h.typed.fields)) return;
+      if (!h || h.at !== eLayer() || !open2 || typeof open2[h.kind] !== "function" || !h.typed || !Array.isArray(h.typed.fields)) return;
       const was = { fields: h.typed.fields, keys: h.typed.keys || [], segs: h.typed.segs || [] };
       const base = h.base && Array.isArray(h.base.fields) ? h.base : null;
+      let line;
       try {
-        open2[h.kind](h.entry);
+        line = open2[h.kind](h.entry);
       } catch (e) {
         return;
       }
-      if (modalEl.hidden || edPlaceKind !== h.kind || String(edEntry == null ? "" : edEntry) !== String(h.entry == null ? "" : h.entry)) return;
+      const on = line ? null : h.entry;
+      if (modalEl.hidden || edPlaceKind !== h.kind || String(edEntry == null ? "" : edEntry) !== String(on == null ? "" : on)) return;
+      if (line) {
+        edAsNew(was, line);
+        return;
+      }
       const keep = base ? edTouched(was, base) : null;
       const under = keep ? edChangedUnder(base, was, edTyped(), keep) : null;
       edRetype(was, keep || void 0);
@@ -33080,6 +33134,10 @@ What is typed here stays in this browser.`;
       savePack();
     }
   }
+  function justPicked(el) {
+    el.classList.add("just-picked");
+    el.addEventListener("pointerleave", () => el.classList.remove("just-picked"), { once: true });
+  }
   function wireListPointer() {
     if (list) {
       list.addEventListener("pointerdown", (e) => {
@@ -33272,13 +33330,16 @@ What is typed here stays in this browser.`;
       const ps = parts(m, cl2), vi = +txtEl.dataset.v;
       if (!ps.length || vi < 0 || vi >= ps.length) return;
       setEntrySel(mid, vi);
-      txtEl.classList.add("just-picked");
-      txtEl.addEventListener("pointerleave", () => txtEl.classList.remove("just-picked"), { once: true });
+      justPicked(txtEl);
       withAgentName(ps[vi], () => {
         const text = readyText(m, ps[vi], cl2);
         if (text != null) copy(text, manualToastMsg(m, cl2, vi, ps.length), cardCommits(m), (tab) => {
           bumpUseCount(mid, cl2, vi, tab);
-          eCopyFeedback(mid, vi, txtEl);
+          setTimeout(() => {
+            const now = txtEl.isConnected ? txtEl : list.querySelector('.card[data-id="' + cssEsc(mid) + '"] .txt[data-v="' + vi + '"]');
+            if (now && now !== txtEl) justPicked(now);
+            eCopyFeedback(mid, vi, now || txtEl);
+          }, 0);
         });
       }, txtEl, m);
     });
@@ -43064,6 +43125,7 @@ What is typed here stays in this browser.`;
       lead: '<i class="edp-kind">' + edpIcon("reply") + "</i>",
       place: CARD_KIND.place,
       lines: CARD_KIND.lines,
+      restore: CARD_KIND.back,
       entry: savedId,
       /* What another editor saved shows here: the category chips and the linked scenarios, the picks kept. */
       refresh: (root) => cardEditorRefresh(nx, root),
@@ -43460,10 +43522,16 @@ What is typed here stays in this browser.`;
     lines: {
       edition: "A newer revision changed this reply while it was open. Save keeps what is written here, and Reset takes the new revision's.",
       gone: "This reply is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
-      elsewhere: "This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."
+      elsewhere: "This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.",
+      asNew: "This reply is no longer in the catalog. Create adds it as your own."
     },
     back: (id) => {
-      if (id == null || findCard(id)) openCardEditor(id);
+      if (id == null || findCard(id) && (pack.removed || []).indexOf(id) < 0) {
+        openCardEditor(id);
+        return "";
+      }
+      openCardEditor(null);
+      return CARD_KIND.lines.asNew;
     }
   };
 
@@ -43561,6 +43629,7 @@ What is typed here stays in this browser.`;
       lead: '<i class="edp-kind">' + edpIcon("category") + "</i>",
       place: CATEGORY_KIND.place,
       lines: CATEGORY_KIND.lines,
+      restore: CATEGORY_KIND.back,
       entry: isNew ? null : k,
       again: () => openCategoryEditor(k, fromPill, onMade),
       subject: () => isNew ? "" : CATS[k] == null ? null : JSON.stringify([
@@ -43838,6 +43907,7 @@ What is typed here stays in this browser.`;
       lead: '<i class="edp-kind">' + edpIcon("scenario") + "</i>",
       place: SCENARIO_KIND.place,
       lines: SCENARIO_KIND.lines,
+      restore: SCENARIO_KIND.back,
       entry: id,
       again: () => openIntentEditor(isNew ? null : intentIdxOfId(id), fromManage, onMade),
       /* A reply linked or renamed elsewhere shows in the list. */
@@ -44005,11 +44075,17 @@ What is typed here stays in this browser.`;
     lines: {
       edition: "A newer revision changed this scenario while it was open. Save keeps what is written here, and Reset takes the new revision's.",
       gone: "This scenario is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
-      elsewhere: "This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."
+      elsewhere: "This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.",
+      asNew: "This scenario is no longer in the catalog. Create adds it as your own."
     },
     back: (id) => {
       const i = id == null ? null : intentIdxOfId(id);
-      if (i == null || i >= 0) openIntentEditor(i);
+      if (i == null || i >= 0 && (pack.intentRemoved || []).indexOf(id) < 0) {
+        openIntentEditor(i);
+        return "";
+      }
+      openIntentEditor(null);
+      return SCENARIO_KIND.lines.asNew;
     }
   };
   var CATEGORY_KIND = {
@@ -44017,11 +44093,16 @@ What is typed here stays in this browser.`;
     lines: {
       edition: "A newer revision changed this category while it was open. Save keeps what is written here, and Reset takes the new revision's.",
       gone: "This category is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
-      elsewhere: "This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."
+      elsewhere: "This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.",
+      asNew: "This category is no longer in the catalog. Create adds it as your own."
     },
     back: (k) => {
-      if (k == null) openCategoryEditor(null, true);
-      else if (CATS[k]) openCategoryEditor(k);
+      if (k != null && CATS[k]) {
+        openCategoryEditor(k);
+        return "";
+      }
+      openCategoryEditor(null, true);
+      return k == null ? "" : CATEGORY_KIND.lines.asNew;
     }
   };
 

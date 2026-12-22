@@ -1,4 +1,4 @@
-/* SHARING A CARD WITH A NAMED TEAMMATE (board 1013): the card's Share button, menu row, picker bubble, refusals and Try again,
+/* SHARING A CARD WITH A NAMED TEAMMATE: the card's Share button, menu row, picker bubble, refusals and Try again,
  * a shared reply's bubble from the account button with its mark, Keep as my own / Later / Decline and their Undo, "from" mark,
  * and desk-file write on a never-edited desk.
  *
@@ -20,7 +20,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 53;
+const EXPECTED = 54;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -430,7 +430,7 @@ try {
     await sleep(80);
     const refuseState = await p.evaluate(() => ({
       customLen: (pack.custom || []).length,
-      writes: window.__writes.length,
+      writes: window.__writes.filter((w) => w.text).length,
       why: (document.querySelector(".e-share-in-why") || {}).textContent || "",
       stillInbox: window.__inbox.length,
     }));
@@ -605,10 +605,27 @@ try {
       await keepIt(p2);
       const shell = await held(p2);
       const told = (x) => x.told.join() === "share-kept,share-drop" && !x.bub;
-      check(again.copies === 1 && told(again) && shell.copies === 0 && told(shell),
-        "1013al2 (" + lang + ") a reply kept before a quit is not kept twice: by the desk's own replies or the shell's word, the sender is told and the item dropped", { again, shell });
+      check(again.copies === 1 && told(again) && shell.copies === 0 && !shell.told.length && shell.bub,
+        "1013al2 (" + lang + ") a reply kept before a quit is not kept twice: the sender is told and the item dropped; the shell's word alone, with no such reply here, keeps the item and tells nobody", { again, shell });
       await closePage(p);
       await closePage(p2);
+    }
+    /* The sender corrects a reply already kept and shares it again: what the bubble shows is what Keep keeps. */
+    if (lang === "en") {
+      const p = await boot(url, { lang, onTeam: true, inbox: [{ id: "f".repeat(32), from: "k-1111111111111111", fromName: "Ewa Nowak", team: "t-0123456789abcdef", note: "",
+        card: { id: "u:shared-r", shelf: FIRST_SHELF, bodyShape: "plain", title: { en: "R" }, body: { en: "Body.", pl: "Treść poprawiona." } } }] });
+      await p.waitForSelector(".e-share-in-bub", { timeout: 8000 });
+      await p.evaluate((shelf) => {
+        pack.custom.push({ id: "u:shared-r-kept", c: shelf, t: "R", en: "Body.", pl: "Treść.", from: { desk: "k-1111111111111111", card: "u:shared-r" } });
+        savePack();
+        rebuildCards();
+      }, FIRST_SHELF);
+      await p.click('.e-share-in-bub [data-share-in="keep"]');
+      await sleep(200);
+      const both = await p.evaluate(() => ({ mine: (pack.custom || []).filter((c) => c && c.from && c.from.card === "u:shared-r").map((c) => ({ id: c.id, pl: c.pl })), undo: !!document.getElementById("eUndo") }));
+      check(both.mine.length === 2 && both.mine[0].pl === "Treść." && both.mine[1].pl === "Treść poprawiona." && both.mine[0].id !== both.mine[1].id && both.undo,
+        "1013al3 (" + lang + ") a kept reply shared again with new words in one language is kept as a second reply of its own, with its Undo", both);
+      await closePage(p);
     }
   }
 

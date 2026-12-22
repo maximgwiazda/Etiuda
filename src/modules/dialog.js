@@ -9,6 +9,7 @@ import { formatActionChord } from "./shortcuts.js";
 import { scStopCapture } from "./shortcuts-list.js";
 import { dismissStandingUndo, offerUndo, t, tc, translateTree } from "./ui-lang.js";
 import { hooks } from "./hooks.js";
+import { eLayer } from "./storage.js";
 import { esc } from "./esc.js";
 import { cssEsc } from "./css-esc.js";
 import { modalEl, modalCard, $, focusKey, sameControl, originOf, wireFocusRing } from "./dom.js";
@@ -379,7 +380,8 @@ function edViewOf(root, at){
 }
 /* An opener's second try at its first field gives way where the card already holds the caret, one put back among them. */
 function edFocusUnless(focus){
-  const at=document.activeElement;
+  const at=document.activeElement, p=modalCard.querySelector(".edp");
+  if(p && p.edNoCaret) return;
   if(!(at && ED_TEXT.test(at.tagName||"") && modalCard.contains(at))) focus();
 }
 function edViewBack(v){
@@ -1109,6 +1111,8 @@ function edAfterOpen(cfg){
     }
     edActiveWin.kind=cfg.place;
     edActiveWin.lines=cfg.lines;
+    edActiveWin.restore=cfg.restore;
+    edActiveWin.at=eLayer();   // whose words the editor holds: another catalog's may be taken while it stands
     edActiveWin.entry=entry;
     edFrontHist(edActiveWin);
     edEntry=entry;
@@ -1277,7 +1281,10 @@ function edSubjectCheck(){
   edRefreshNow(); /* plant:ed-refresh-in-hand */
   const now=edSubjectNow();
   if(now===undefined || now===edSubjectSig) return;
-  if(now===null){ edMarkGone(); return; }
+  if(now===null){
+    if(cause!=="edition" || !edDirty() || !edCarryToNew()) edMarkGone();
+    return;
+  }
   if(!edDirty() && edAgain){
     edSelfRedraw(edAgain);
     return;
@@ -1314,22 +1321,50 @@ function edUnGone(){
   modalCard.querySelectorAll(".modal-actions .btn.primary, .modal-actions .mf-del").forEach(b=>{ b.disabled=false; });
   refreshDialogReset();
 }
-function edSayLine(text){
-  const old=modalCard.querySelector(":scope > .modal-note");
-  if(old) old.remove();
-  const h=modalCard.querySelector(":scope > h2");
-  if(!h) return;
+function edNote(text){
   const p=document.createElement("p");
   p.className="modal-note";
   p.setAttribute("role","status");
   p.innerHTML='<span class="modal-note-dot" aria-hidden="true"></span><span class="modal-note-t"></span>';
   p.querySelector(".modal-note-t").textContent=text;
+  return p;
+}
+function edSayLine(text){
+  const old=modalCard.querySelector(":scope > .modal-note");
+  if(old) old.remove();
+  const h=modalCard.querySelector(":scope > h2");
+  if(!h) return;
+  const p=edNote(text);
   h.after(p);
   translateTree(p);
 }
+/* Typing whose entry is gone, put into the new entry's editor just opened, which says so at the top of its first section. */
+function edAsNew(typed, line){
+  edRetype(typed);
+  const top=modalCard.querySelector(".edp-in");
+  if(!top) return;
+  const p=edNote(line);
+  top.prepend(p);
+  translateTree(p);
+}
+/* The same for the editor in hand when a new revision takes its entry away: false where its kind gave no new one. It comes while
+   the person may be typing, so the letters still to come go where they were in the first section, else into no field. */
+function edCarryToNew(){
+  const typed=edTyped(), view=edViewOf(modalCard, document.activeElement), restore=edActiveWin.restore, entry=edEntry;
+  if(!restore) return false;
+  const line=edSelfRedraw(()=>restore(entry));
+  if(!line) return false;
+  edAsNew(typed, line);
+  const p=modalCard.querySelector(".edp"), first=p && p.querySelector(".edp-nav > .edp-s");
+  if(p){ p.edNoCaret=true; p.edLastField=null; }   // the opener's own first field gives way, at its second try too
+  modalCard.focus({preventScroll:true});
+  if(view && first && view.sec===first.getAttribute("data-sec")) edViewBack(view);
+  return true;
+}
 /* ---- A KIND OF EDITOR is described by the module that draws it and named nowhere here. It opens with openDialog: place (its key,
-   for its window and its kept typing), entry, title, name, lines {edition, gone, elsewhere}, subject, again and refresh. It
-   exports {place, lines, back(entry)}, listed in typing-aside.js so that kept typing can open it again. */
+   for its window and its kept typing), entry, title, name, lines {edition, gone, elsewhere}, subject, again, refresh and
+   restore. It exports {place, lines, back(entry)}, listed in typing-aside.js so that kept typing can open it again. back, passed
+   as restore too, returns "" having opened the entry, or, where it is gone, the line to say having opened a new one's. */
 /* ---- SEVERAL EDITORS: one window per entry, of any kind, any number open or minimised. The one in hand is #modalCard; the
    others stand as shells inside #modal above the scrim, each holding its editor's nodes and state with its ids shelved into
    data-ed-id so two of one kind never share an id, and the one brought forward is swapped back into #modalCard. Only the desk
@@ -1512,7 +1547,7 @@ function closeAllDialogs(){
 /* How many editors hold unsaved changes, for the question a quit asks. */
 function edUnsaved(){ return edDirtyWins().length; }
 /* THE TYPING OF EVERY EDITOR HOLDING UNSAVED CHANGES, as plain data that goes aside with its person (tabs.js heldTypingNow): the kind of
-   editor, its entry, what is typed, what the entry gave when it opened, and the entry's signature then. */
+   editor, the layer it was opened in, its entry, what is typed, what the entry gave when it opened, and the entry's signature then. */
 function edTypingNow(){
   const out=[];
   edWins.forEach(r=>{
@@ -1527,20 +1562,24 @@ function edTypingNow(){
       st=r.state; typed=edTyped(r.shell); view=edViewOf(r.shell, r.state.focus);
     }
     if(!st || !typed || !st.kind) return;
-    out.push({kind:st.kind, entry:st.entry==null ? null : String(st.entry), typed:typed, base:st.baseTyped||null, sig:typeof st.sig==="string" ? st.sig : null, view:view});
+    out.push({kind:st.kind, at:r.at, entry:st.entry==null ? null : String(st.entry), typed:typed, base:st.baseTyped||null, sig:typeof st.sig==="string" ? st.sig : null, view:view});
   });
   return out;
 }
 /* The typing given back to its person: each editor opened again on its entry by `open[kind]`, and the fields the person typed put back over
    what the entry holds now, as a change made elsewhere is met (edMergeUnder). Where a typed field changed underneath, the editor says the
-   entry changed elsewhere. An entry no longer here opens nothing. */
+   entry changed elsewhere. An entry no longer here opens as a new one holding everything that was in its boxes. Typing made in
+   another catalog's layer opens nothing, so that no catalog takes another's words. */
 function edTypingBack(list, open){
   (Array.isArray(list) ? list : []).forEach(h=>{
-    if(!h || !open || typeof open[h.kind]!=="function" || !h.typed || !Array.isArray(h.typed.fields)) return;
+    if(!h || h.at!==eLayer() || !open || typeof open[h.kind]!=="function" || !h.typed || !Array.isArray(h.typed.fields)) return;
     const was={fields:h.typed.fields, keys:h.typed.keys||[], segs:h.typed.segs||[]};
     const base=h.base && Array.isArray(h.base.fields) ? h.base : null;
-    try{ open[h.kind](h.entry); }catch(e){ return; }
-    if(modalEl.hidden || edPlaceKind!==h.kind || String(edEntry==null ? "" : edEntry)!==String(h.entry==null ? "" : h.entry)) return;
+    let line;
+    try{ line=open[h.kind](h.entry); }catch(e){ return; }
+    const on=line ? null : h.entry;
+    if(modalEl.hidden || edPlaceKind!==h.kind || String(edEntry==null ? "" : edEntry)!==String(on==null ? "" : on)) return;
+    if(line){ edAsNew(was, line); return; }
     const keep=base ? edTouched(was, base) : null;
     const under=keep ? edChangedUnder(base, was, edTyped(), keep) : null;
     edRetype(was, keep||undefined);
