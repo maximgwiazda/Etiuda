@@ -42616,6 +42616,10 @@ What is typed here stays in this browser.`;
     const b = root.querySelector('.lang-tabs button[data-l="' + l + '"]');
     if (b) b.click();
   }
+  function edOpenLang(root, l) {
+    edLangTab(root, l);
+    root.querySelectorAll(".lang-pane").forEach((p) => p.classList.remove("lang-in-next", "lang-in-prev"));
+  }
   function edMarkTabs(root, written) {
     const some = CONTENT_LANGS.some(written);
     root.querySelectorAll(".lang-tabs button[data-l]").forEach((b) => {
@@ -43508,8 +43512,10 @@ What is typed here stays in this browser.`;
       (nid) => openCardEditor(nid, null, fromManage)
     );
     if (panel) edPanelDraw(panel);
+    const openLang = isNew ? CONTENT_LANGS[0] : cardLang(m);
+    if (panel) edOpenLang(panel, openLang);
     const focusTitle = () => {
-      const el = $("#" + meFieldId("t", CONTENT_LANGS[0]));
+      const el = $("#" + meFieldId("t", openLang));
       if (el) {
         el.focus();
         try {
@@ -44106,8 +44112,10 @@ What is typed here stays in this browser.`;
     };
     edWireNav(displayIntentRows().map((r) => r.idx), idx, (i2) => openIntentEditor(i2));
     if (panel) edPanelDraw(panel);
+    const openLang = !isNew && ["topic", "clause"].some((f) => val[intentFieldKey(f, lang)]) ? lang : CONTENT_LANGS[0];
+    if (panel) edOpenLang(panel, openLang);
     const focusClause = () => {
-      const el = $("#" + langFieldId("ie", "clause", CONTENT_LANGS[0]));
+      const el = $("#" + langFieldId("ie", "clause", openLang));
       if (el && el.focus) {
         el.focus();
         try {

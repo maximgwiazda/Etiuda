@@ -1,5 +1,5 @@
 import { cardFieldKey, cardStorageKeys, cardRequiredKeys, CARD_TEXT_FIELDS, CARD_BOOL_FLAGS, carryUnwritten, CARD_SHARED_FIELDS } from "./card-fields.js";
-import { baseCard, cardCommits, cardText, cardTitle, findCard, overrideAgainstBase, putOverride, stampChanged } from "./card-model.js";
+import { baseCard, cardCommits, cardLang, cardText, cardTitle, findCard, overrideAgainstBase, putOverride, stampChanged } from "./card-model.js";
 import { nextReplies, stampToggleHtml, wireStampToggle } from "./card-chain.js";
 import { catSortIdx } from "./card-order.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
@@ -7,7 +7,7 @@ import { v2PlainMarker } from "./catalog-v2.js";
 import { closeModal, dismissModal, syncCornerClass, edAlreadyOpen, edBringNode, edCanSave, edFocusUnless, edKept, edNavHtml, edReopenHere, edSaving, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
 import { edpIcon, edPanelHtml, edPanelWire, edPanelDraw, edPanelSaved, edPanelShow, edPanelMiss, edPanelUnmiss } from "./ed-panel.js";
 import { meSplit, meTextHtml, wireMeText } from "./me-text.js";
-import { edLangName, edLangTab, edMarkTabs } from "./ed-words.js";
+import { edLangName, edLangTab, edOpenLang, edMarkTabs } from "./ed-words.js";
 import { afterPaint } from "./motion.js";
 import { intentNavName } from "./intent-text.js";
 import { langTabs, langPane, langFieldId, langFocus, langEndonym } from "./lang-tabs.js";
@@ -607,8 +607,11 @@ function openCardEditor(id, presetCat, fromManage){
   // Guarded: the dialog can be gone by the time this fires, and an unguarded .focus() on the
   // missing field throws an uncaught TypeError. Same for the intent editor below.
   if(panel) edPanelDraw(panel);
+  /* A reply opens in the language it is read in; a new one in the first, which Save asks for. */
+  const openLang=isNew ? CONTENT_LANGS[0] : cardLang(m);
+  if(panel) edOpenLang(panel, openLang);
   const focusTitle=()=>{
-    const el=$("#"+meFieldId("t",CONTENT_LANGS[0]));
+    const el=$("#"+meFieldId("t",openLang));
     if(el){ el.focus(); try{ el.select(); }catch(_){} }
   };
   focusTitle();

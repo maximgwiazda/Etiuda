@@ -18,6 +18,7 @@
  *   es12 typing for an entry gone from the catalog opens as a new entry, with the line at the top of its first section
  *   es13 typing made over one team's catalog opens nothing after another team's is taken
  *   es14 and it comes back once when its own catalog is on screen again, what was typed in the other kept apart
+ *   es15 in a Polish conversation the editor of a reply or a scenario opens on the Polish; a new reply on the first language
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -31,7 +32,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 14;
+const EXPECTED = 15;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -405,6 +406,28 @@ try {
     "es13 typing made over one team's catalog opens nothing in another's", { held: aside.held.length, there });
   check(atSwitch === "harbour,lantern,quay" && atStart === "lantern,quay" && inOther === "harbour,lantern,quay",
     "es14 typing waits for its own catalog and comes back there once, at the switch or the start, beside what was typed in the other", { atSwitch, atStart, inOther });
+
+  const l = await boot({ width: 1440, height: 900 }, true);
+  const inHand = () => l.evaluate(() => {
+    const card = document.getElementById("modalCard"), tab = card.querySelector(".lang-tabs button.on");
+    return (tab ? tab.getAttribute("data-l") + " " : "") + document.activeElement.id;
+  });
+  const shut = async () => { await l.evaluate(() => closeAllDialogs()); await sleep(250); };
+  const pencil = async () => {
+    const sel = '#list .card[data-id="' + ids[0] + '"]';
+    await l.hover(sel); await l.click(sel + ' [data-act="edit"]'); await sleep(300);
+  };
+  const opened = {};
+  await l.evaluate(() => setLang("pl")); await sleep(300);
+  await pencil(); opened.reply = await inHand(); await shut();
+  await l.evaluate(() => openIntentEditor(0)); await sleep(300); opened.scenario = await inHand(); await shut();
+  await l.evaluate(() => openCardEditor(null)); await sleep(300); opened.fresh = await inHand(); await shut();
+  await l.evaluate(() => setLang("en")); await sleep(300);
+  await pencil(); opened.english = await inHand(); await shut();
+  await l.close();
+  check(opened.reply === "pl me_t_pl" && opened.scenario === "pl ie_clause_pl"
+      && opened.fresh === "en me_t_en" && opened.english === "en me_t_en",
+    "es15 an editor opens on the conversation's language, its field in hand, and a new reply on the first", opened);
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}

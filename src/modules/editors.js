@@ -8,7 +8,7 @@ import { displayIntentRows, drawIntentRail } from "./rail-list.js";
 import { drawPills } from "./tabs.js";
 import { offerUndo, t, tc, toast, counted } from "./ui-lang.js";
 import { edpIcon, edPanelHtml, edPanelWire, edPanelDraw, edPanelSaved, edPanelMiss, edPanelNotice } from "./ed-panel.js";
-import { edLangName, edLangTab, edMarkTabs } from "./ed-words.js";
+import { edLangName, edLangTab, edOpenLang, edMarkTabs } from "./ed-words.js";
 import { cardTitle } from "./card-model.js";
 import { normalizeCardIntents } from "./card-intent.js";
 import { markCutText } from "./cut-text.js";
@@ -24,7 +24,7 @@ import { rebuildCards, refreshAfterIntents } from "./rebuild.js";
 import { render } from "./render.js";
 import { uid } from "./ids.js";
 import { ensureCustomCat } from "./card-editor.js";
-import { catOrder, cards, cardCounts } from "./app-state.js";
+import { catOrder, cards, cardCounts, lang } from "./app-state.js";
 import { hooks } from "./hooks.js";
 
 /* The designer's names for the icons, their tooltips in the editor; Note and Seat name other things elsewhere, so they
@@ -505,8 +505,11 @@ function openIntentEditor(idx, fromManage, onMade){
   };
   edWireNav(displayIntentRows().map(r=>r.idx), idx, i=>openIntentEditor(i));
   if(panel) edPanelDraw(panel);
+  /* The conversation's language where the scenario is written in it, else the first; a new one in the first. */
+  const openLang=!isNew && ["topic","clause"].some(f=>val[intentFieldKey(f,lang)]) ? lang : CONTENT_LANGS[0];
+  if(panel) edOpenLang(panel, openLang);
   const focusClause=()=>{
-    const el=$("#"+langFieldId("ie","clause",CONTENT_LANGS[0]));
+    const el=$("#"+langFieldId("ie","clause",openLang));
     if(el && el.focus){
       el.focus();
       try{ el.select(); }catch(_){}
