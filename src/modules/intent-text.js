@@ -274,7 +274,7 @@ function greetedBy(before,X){
   const own=((team&&team.rules)||[]).flatMap(r=>Object.values((r&&r.write)||{})).map(w=>String(w).trim()).filter(w=>!w.includes("{"));
   const words=HELLOS.concat(own, ...Object.values(X.greet||{})).filter(Boolean)
     .map(w=>String(w).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).sort((a,b)=>b.length-a.length);
-  return new RegExp("(?:^|[.!?…]\\s)\\s*(?:[\"“„‘«(]|\\p{Extended_Pictographic}\\uFE0F?\\s*)*(?:"+words.join("|")+")\\s*,?\\s*$","iu").test(before);
+  return new RegExp("(?:^|[.!?…]\\s)\\s*(?:[\"\\u201C\\u201E\\u2018\\u00AB(]|\\p{Extended_Pictographic}\\uFE0F?\\s*)*(?:"+words.join("|")+")\\s*,?\\s*$","iu").test(before);
 }
 function dropName(s,token,X){
   const tok="{"+token+"}";
