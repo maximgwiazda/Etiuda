@@ -97,7 +97,12 @@ function mtReadings(){
   const S=mtSafe, r=[];
   /* `title`, not `t`: t() is the translation function and the rows below now use it. */
   const sec=title=>r.push({sec:title});
-  const row=(k,v,warn,panelOnly)=>r.push({k:k,v:v,warn:!!warn,panelOnly:!!panelOnly});
+  /* A value made of words is a function of `say`: the report gets the English, the panel `said`, in the interface's language. */
+  const fill=(s,f)=>Object.keys(f||{}).reduce((o,k)=>o.split("{"+k+"}").join(String(f[k])),s);
+  const row=(k,v,warn,panelOnly)=>{
+    const f=typeof v==="function" ? v : null;
+    r.push({k:k,v:f ? S(()=>f(fill)) : v,said:f ? S(()=>f((s,o)=>fill(tc("maintenance",s),o))) : null,warn:!!warn,panelOnly:!!panelOnly});
+  };
   sec("Engine");
   row("version",S(()=>E_VERSION));
   row("running from",S(()=>location.protocol==="file:"?"file://":location.origin));
@@ -115,7 +120,7 @@ function mtReadings(){
   if(!edName || edName.e || edName.r==null) row("date",edName===undefined ? "unavailable" : (edName && edName.e) || "-");
   row("replies / texts",S(()=>cards.length+" / "+catalogMacroCount({cards:cards})));
   row("scenarios / categories",S(()=>intentOrder.length+" / "+Object.keys(CATS).length));
-  row("content languages",S(()=>CONTENT_LANGS.join(", ")+" (primary "+CONTENT_LANGS[0]+")"));
+  row("content languages",say=>say("{LIST} (primary {LANG})",{LIST:CONTENT_LANGS.join(", "),LANG:CONTENT_LANGS[0]}));
   row("showing",S(()=>lang));
   /* The reading that explains a card answering in the other language: a second language is
      additive, so a card without one falls back rather than rendering empty - see cardLang. */
@@ -138,32 +143,32 @@ function mtReadings(){
   row("signature",S(()=>mtSignature()));
   sec("Layout");
   row("window",S(()=>innerWidth+" x "+innerHeight));
-  row("layout rungs",S(()=>{
+  row("layout rungs",say=>{
     const a=[];
-    if(matchMedia("(max-width:640px)").matches) a.push("≤640 tight fills");
-    if(matchMedia("(max-width:560px)").matches) a.push("≤560 strip clipped");
-    return a.length?a.join(", "):"desktop";
-  }));
+    if(matchMedia("(max-width:640px)").matches) a.push(say("≤640 tight fills"));
+    if(matchMedia("(max-width:560px)").matches) a.push(say("≤560 strip clipped"));
+    return a.length?a.join(", "):say("desktop");
+  });
   /* The frame does not scroll; one region under the header does - so its height against its
      content, not the window's, is what a scrollbar question is about. See pageScroller().
      Its width is the window's, less a scrollbar; y is where the header stops. */
-  row("scroll region",S(()=>{
+  row("scroll region",say=>{
     const sc=pageScroller();
     if(!sc) return "-";
     const r=sc.getBoundingClientRect();
-    return Math.round(r.height)+" of "+sc.scrollHeight+" from y "+Math.round(r.top);
-  }));
+    return say("{H} of {S} from y {Y}",{H:Math.round(r.height),S:sc.scrollHeight,Y:Math.round(r.top)});
+  });
   row("locked open",S(()=>railLocked()?"scenario panel":"nothing"));
   row("columns",S(()=>{
     const n=colCount();
     return n+" ("+colMode()+")";
   }));
-  row("list width",S(()=>{
+  row("list width",say=>{
     if(!list) return "-";
     const w=Math.round(list.getBoundingClientRect().width);
     const f=Math.round(COL_FLOOR*remPx());
-    return w+"px  (fits "+Math.max(1,Math.floor((w+COL_GAP)/(f+COL_GAP)))+" at "+f+"px)";
-  }));
+    return say("{W}px  (fits {N} at {F}px)",{W:w,N:Math.max(1,Math.floor((w+COL_GAP)/(f+COL_GAP))),F:f});
+  });
   /* Card and text width, plus what the reading cap is doing. The gap between them is the
      number that decided this feature: .txt holds its line at 105ch and grows its padding, so
      right padding well above its 44px floor means width that became emptiness. */
@@ -180,13 +185,13 @@ function mtReadings(){
     p.remove();
     return Math.round(w)+"px / "+Math.round(w-pl-pr)+"px ("+Math.round((w-pl-pr)/ch)+"ch)";
   }));
-  row("right padding",S(()=>{
+  row("right padding",say=>{
     const el=list && list.querySelector(".card .txt");
     if(!el) return "-";
     const pr=parseFloat(getComputedStyle(el).paddingRight)||0;
     const over=Math.max(0,Math.round(pr-44));
-    return Math.round(pr)+"px"+(over?"  ("+over+"px past the reading cap)":"");
-  }, false));
+    return over ? say("{P}px  ({O}px past the reading cap)",{P:Math.round(pr),O:over}) : Math.round(pr)+"px";
+  });
   sec("Storage");
   {
     const lsBad=S(()=>E_LS_OK)==="false", ssBad=S(()=>E_SS_OK)==="false";
@@ -194,21 +199,21 @@ function mtReadings(){
        answers "everything reset itself"; the renderer's own localStorage is not in use there. */
     const desk=S(()=>eDeskFileShown()), trouble=eSaveTrouble();
     if(desk!=="-") row("desk file",desk);
-    else row("localStorage",lsBad?"IN-MEMORY ONLY - edits last only until this tab closes":"OK",lsBad);
+    else row("browser storage",lsBad?"IN-MEMORY ONLY - edits last only until this tab closes":"OK",lsBad);
     row("last saved",S(()=>eLastSaved()?dateWords(eLastSaved(),{time:true}):""));
     if(trouble) row("not saved since",S(()=>dateWords(trouble.since,{time:true})),true);
-    row("sessionStorage",ssBad?"IN-MEMORY ONLY":"OK",ssBad);
+    row("session storage",ssBad?"IN-MEMORY ONLY":"OK",ssBad);
   }
   /* EVERY key on this origin, not only ours: the quota belongs to the origin, and from
      file:// that origin is shared with every other local page. Counted as browsers charge
      it, two bytes a character, so the number can be held against the quota it will meet. */
-  row("local memory used",S(()=>{
+  row("local memory used",say=>{
     const ks=lsKeys();
     let n=0;
     ks.forEach(k=>{ n+=(k.length+String(lsGet(k)||"").length)*2; });
-    return Math.max(1,Math.round(n/1024))+" KB in "+ks.length+" keys";
-  }));
-  row("namespace",S(()=>E_NS));
+    return say("{N} KB in {K} keys",{N:Math.max(1,Math.round(n/1024)),K:ks.length});
+  });
+  row("saved under",S(()=>E_NS));
   sec("Desk");
   row("catalog folder",S(()=>eHost()?eHomeless(eCatalogFolder(),eDeskHome()):""));
   row("tour",S(()=>tourActive()?"under way":tourDueAtBoot()?"offered at the next start":"seen or declined"));
@@ -217,32 +222,36 @@ function mtReadings(){
     const l=themeTrace().filter(x=>x[1]==="lost").pop();
     return l ? dateWords(l[4]||l[0],{time:true})+", "+l[2]+(l[3]!=null?" ("+l[3]+")":"") : "";
   }));
-  row("desk backup",S(()=>mtDeskBackup(eDeskRefused())),mtDeskBackup(eDeskRefused())!=="not needed");
-  row("statistics",S(()=>{
+  row("desk backup",say=>{
+    const word=mtDeskBackup(eDeskRefused());
+    const at=word.indexOf("restored from ");
+    return at===0 ? say("restored from {DATE}",{DATE:word.slice(14)}) : say(word);
+  },mtDeskBackup(eDeskRefused())!=="not needed");
+  row("statistics",say=>{
     const days=Object.keys(pack.days||{}).length;
     let n=0; Object.values(pack.useCounts||{}).forEach(v=>{ n+=(+v||0); });
-    return n+" copies, "+days+" days"+(pack.daysSince?" since "+pack.daysSince:"");
-  }));
+    return pack.daysSince ? say("{N} copies, {D} days since {DATE}",{N:n,D:days,DATE:pack.daysSince}) : say("{N} copies, {D} days",{N:n,D:days});
+  });
   sec("Display");
-  row("device pixel ratio",S(()=>window.devicePixelRatio));
-  row("backdrop-filter",S(()=>(CSS.supports("backdrop-filter","blur(1px)")
+  row("screen scaling",S(()=>window.devicePixelRatio));
+  row("background blur",say=>say((CSS.supports("backdrop-filter","blur(1px)")
     ||CSS.supports("-webkit-backdrop-filter","blur(1px)"))?"supported":"NOT SUPPORTED"));
   /* BOTH SOURCES, because either one silences the app and the panel is where "nothing moves"
      gets answered: the Animations switch can only ADD quiet, never remove it - see
      mgReduceMotion - so a system asking for it wins over a switch left on. */
-  row("reduced motion",S(()=>{
+  row("reduced motion",say=>{
     const os=mgSystemStill();
     const off=lsGet("eMotionOff")==="1";
-    if(os&&off) return "on (system, and Animations off)";
-    if(os) return "on (system)";
-    if(off) return "on (Animations off)";
-    return "off";
-  }));
-  row("forced colors",S(()=>matchMedia("(forced-colors:active)").matches?"ACTIVE":"off"));
+    if(os&&off) return say("on (system, and Animations off)");
+    if(os) return say("on (system)");
+    if(off) return say("on (Animations off)");
+    return say("off");
+  });
+  row("high contrast colours",S(()=>matchMedia("(forced-colors:active)").matches?"ACTIVE":"off"));
   sec("Scenario panel");
   row("state",S(()=>document.body.classList.contains("rail-on")?"docked":"hidden / overlay"));
   row("panel width cap",S(()=>railMaxWidth()+"px"));
-  row("dock threshold",S(()=>RAIL_DOCK_MIN+"px window ("+(innerWidth>=RAIL_DOCK_MIN?"met":"not met - panel auto-hides")+")"));
+  row("dock threshold",say=>say(innerWidth>=RAIL_DOCK_MIN ? "{N}px window (met)" : "{N}px window (not met - panel auto-hides)",{N:RAIL_DOCK_MIN}));
   sec("Changes on this desk");
   row("shortcuts rebound",S(()=>{
     const raw=JSON.parse(lsGet("eShortcuts")||"null");
@@ -491,8 +500,10 @@ function mtGridHtml(){
       /* The readings stay plain data; the PANEL translates them. The value goes through t()
          too - a plain word like "on" has a Polish form, a measurement like "1280 x 800" has
          no entry and falls through unchanged, which is exactly the fallback rule. */
+      const said=x.said!=null ? x.said : tc("maintenance",x.v);
+      /* A path or an address is read in the fixed face, everything else as text. */
       html+='<div class="mt-row"><span class="k">'+esc(tc("maintenance",x.k))+'</span>'
-        +'<span class="v'+(x.warn?" mt-warn":"")+'">'+esc(tc("maintenance",x.v))+'</span></div>';
+        +'<span class="v'+(x.warn?" mt-warn":"")+(/\\|:\/\//.test(String(said))?" rf-path":"")+'">'+esc(said)+'</span></div>';
     }
   });
   if(open) html+='</div>';

@@ -6,13 +6,14 @@
  * What the eye and the hand find:
  *   t1 at window widths 546, 700, 900, 1100, 1280, 1440, 1700, 2000 and 2560, with a category open:
  *      no horizontal scrollbar, no cell content past its row, buttons end inside list box
- *   t2 at each width, headings shown are exactly the columns the rule leaves for list box width; no Date modified
+ *   t2 at each width, headings shown are exactly the columns the rule leaves for list box width, and under 700 px the lesser
+ *      columns stand under the reply's name; no Date modified
  *   t3 where box is under 420 px, card buttons stand on second line at right, name takes row width and starts under its category's name
  *   t4 at width where columns stand aside, card hover lists one line per hidden column in order, none for shown
  *   t5 node: 1d, 29d, 31d ago count 2 in Sent 30d, 1 in default 28d; page category shows sum, card with none empty
  *   t6 added card reads 'yours', edited 'changed here', untouched and only moved 'catalog'
  *   t7 Replies empty for 1 reply, reads alternatives/steps; Languages lists codes; Intents first +N;
- *      Opens with no brace, bare token name in mono face, skips leading greet+pax; Sent hover lifetime count; no mod/Nx badge
+ *      Opens with no brace, a variable as underlined words, skips leading greet+pax; Sent hover lifetime count; no mod/Nx badge
  *   t8 click on Sent sorts inside category most first, second least first, third catalog order; pack.cardOrder byte-equal;
  *      while sorted drag moves nothing and copywriter line shows; third click dragging works again
  *   t9 tree works: arrow opens/closes category; edit, put away, delete, star card; category edit, supporting, add; search finds card
@@ -234,8 +235,7 @@ try {
       // 1241-1400: drop Replies
       // 861-1240: drop Languages
       // 701-860: drop Sent
-      // 561-700: drop Intents (the product designer's swap: the card's opening words stay beside the name)
-      // <=560: drop Opens with (only Name)
+      // <=700: only Name; the lesser columns stand under the reply's name (t2b)
       const hasName = visibleHeadings.some(h => /Name|Nazwa/i.test(h));
       const hasOpen = visibleHeadings.some(h => /Opens with|Początek/i.test(h));
       const hasLang = visibleHeadings.some(h => /Languages|Języki/i.test(h));
@@ -250,7 +250,6 @@ try {
       else if (bw > 1240) expected = { name: true, open: true, lang: true, rep: false, int: true, sent: true, src: false };
       else if (bw > 860) expected = { name: true, open: true, lang: false, rep: false, int: true, sent: true, src: false };
       else if (bw > 700) expected = { name: true, open: true, lang: false, rep: false, int: true, sent: false, src: false };
-      else if (bw > 560) expected = { name: true, open: true, lang: false, rep: false, int: false, sent: false, src: false };
       else expected = { name: true, open: false, lang: false, rep: false, int: false, sent: false, src: false };
 
       const actual = { name: hasName, open: hasOpen, lang: hasLang, rep: hasRep, int: hasInt, sent: hasSent, src: hasSrc };
@@ -265,23 +264,23 @@ try {
   }
   check(t2Ok, "t2 headings shown match measured box width", t2Detail);
 
-  /* --- t2b: a list box held at 640 px, between the 700 and 560 steps, keeps Name and Opens with and drops Intents --- */
+  /* --- t2b: a list box held at 640 px folds the lesser columns under the reply's name --- */
   const t2bRes = await page.evaluate(async () => {
     const cardBox = document.querySelector(".sx-card:has(.mg-tree)") || document.querySelector(".mg-tree");
-    const head = document.querySelector(".lw-head");
-    if (!cardBox || !head) return { ok: false, reason: "missing cardBox or lw-head" };
+    const row = [...document.querySelectorAll(".mg-card-row")].find(r => r.getClientRects().length && r.querySelector(".lw-c.op").textContent);
+    if (!cardBox || !row) return { ok: false, reason: "missing cardBox or row" };
     const ow = cardBox.style.width, om = cardBox.style.maxWidth;
     cardBox.style.width = "640px"; cardBox.style.maxWidth = "640px";
     await new Promise(r => setTimeout(r, 120));
-    const shown = [...head.children].filter(el => el.offsetParent && getComputedStyle(el).display !== "none")
-      .map(el => el.textContent.trim()).filter(Boolean);
     const bw = cardBox.clientWidth;
-    const open = shown.some(h => /Opens with|Początek/i.test(h)), int = shown.some(h => /Scenarios|Sytuacje/i.test(h));
+    const name = row.querySelector(".lw-nm").getBoundingClientRect(), op = row.querySelector(".lw-c.op").getBoundingClientRect();
+    const lang = row.querySelector(".lw-c.lg").getBoundingClientRect();
     cardBox.style.width = ow; cardBox.style.maxWidth = om;
     await new Promise(r => setTimeout(r, 80));
-    return { ok: bw > 560 && bw <= 700 && open && !int, bw, open, int, shown };
+    return { ok: bw <= 700 && op.width > 100 && op.top >= name.bottom - 1 && lang.width > 0 && lang.top >= name.bottom - 1, bw,
+      nameBottom: Math.round(name.bottom), opTop: Math.round(op.top), opWidth: Math.round(op.width), langTop: Math.round(lang.top) };
   });
-  check(t2bRes && t2bRes.ok, "t2b at a 640 px list box the card's opening words stay beside the name and Intents gives way", t2bRes);
+  check(t2bRes && t2bRes.ok, "t2b at a 640 px list box the reply's opening words and languages stand under its name", t2bRes);
 
   /* --- t3: where box is under 420 px, card buttons stand on second line at right, name takes row width --- */
   const t3Res = await page.evaluate(async () => {
@@ -533,19 +532,18 @@ try {
       return { ok: false, reason: "found legacy badges", count: badBadges.length };
     }
 
-    // 2. Check Opens with: holds no brace, shows token bare in mono face (.lw-tok), starts after leading greet+pax
+    // 2. Check Opens with: holds no brace, a variable reads as underlined words (.lw-var), starts after leading greet+pax
     const opCells = [...document.querySelectorAll(".mg-card .lw-c-op, .mg-card .lw-c.op")];
     let hasBrace = false;
     let foundTok = false;
-    let tokInMono = false;
+    const badTok = [];
     for (const c of opCells) {
       const txt = c.textContent;
       if (/\{|\}/.test(txt)) hasBrace = true;
-      const tok = c.querySelector(".lw-tok");
-      if (tok) {
+      for (const tok of c.querySelectorAll(".lw-var")) {
         foundTok = true;
-        const font = getComputedStyle(tok).fontFamily;
-        if (/mono/i.test(font)) tokInMono = true;
+        const st = getComputedStyle(tok);
+        if (/mono/i.test(st.fontFamily) || !/underline/.test(st.textDecorationLine) || !/[a-z]/.test(tok.textContent) || /_/.test(tok.textContent)) badTok.push(tok.textContent);
       }
     }
 
@@ -566,17 +564,17 @@ try {
     const intOk = intCells.some(c => c.textContent.trim() === "" || /every scenario|wszystkie sytuacje|\+\d+/i.test(c.textContent));
 
     return {
-      ok: !hasBrace && (!opCells.length || foundTok ? tokInMono : true) && sentHoverOk && langOk && repOk && intOk,
+      ok: !hasBrace && (!opCells.length || foundTok) && !badTok.length && sentHoverOk && langOk && repOk && intOk,
       hasBrace,
       foundTok,
-      tokInMono,
+      badTok,
       sentHoverOk,
       langOk,
       repOk,
       intOk,
     };
   });
-  check(t7Res && t7Res.ok, "t7 cell formats: no brace in Opens with, token mono face, Sent hover lifetime, no mod/Nx badge", t7Res);
+  check(t7Res && t7Res.ok, "t7 cell formats: no brace in Opens with, a variable as underlined words, Sent hover lifetime, no mod/Nx badge", t7Res);
 
   /* --- t8: click on Sent sorts inside category most first, second least first, third catalog order; pack.cardOrder byte-equal --- */
   const t8Res = await page.evaluate(async () => {

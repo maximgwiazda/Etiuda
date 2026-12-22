@@ -1,7 +1,7 @@
 import { COL_GAP, COL_FLOOR, colBoxWidth, colMode, remPx } from "./columns.js";
 import { scheduleCutScan } from "./cut-text.js";
 import { syncFactsGeometry } from "./facts.js";
-import { lsDel, lsGet, lsSet } from "./storage.js";
+import { lsDel, lsGet, lsPut, lsSet } from "./storage.js";
 import { t, toast } from "./ui-lang.js";
 import { pageScrollY, pageScroller } from "./page-scroll.js";
 import { $ } from "./dom.js";
@@ -472,6 +472,10 @@ function bindRailHit(){
       applyRailPeek();
     }, 80);
   }
+  /* Leaving and coming back to the search field re-reads a search peek. */
+  const searchMoved=e=>{ if(e.target===$("#intent")) setTimeout(applyRailPeek,0); };
+  addEventListener("focusin", searchMoved);
+  addEventListener("focusout", searchMoved);
   hit.addEventListener("pointerenter",enterRailZone);
   hit.addEventListener("pointerleave",leaveRailZone);
   if(rail){
@@ -510,10 +514,11 @@ function toggleRail(){
   schedulePillsCollapse();
   toast(railWanted() ? "Scenario panel shown" : "Scenario panel hidden");
 }
+/* False where the lock could not be saved: nothing moves and the caller says why. */
 function toggleRailLock(){
-  lsSet("eRailLock", railLocked() ? "0" : "1");
+  const lock=!railLocked();
   // Pinning implies the panel should be preferred on.
-  if(railLocked() && !railWanted()) lsSet("eRail","1");
+  if(!lsPut(lock && !railWanted() ? {eRailLock:"1", eRail:"1"} : {eRailLock: lock?"1":"0"})) return false;
   syncRailLayout();
   hooks.drawIntentRail();
   hooks.render();
@@ -526,6 +531,7 @@ function toggleRailLock(){
                     : "Scenario panel locked off - hold Ctrl to show it")
     : (railWanted() ? "Scenario panel unlocked - may auto-hide, width draggable"
                     : "Scenario panel unlocked - hover the left edge to show it"));
+  return true;
 }
 function syncRailPinBtn(){
   const btn=$("#railPinBtn");
@@ -562,7 +568,10 @@ function applyRailPeek(){
      so it ignores suppression too. Derived from the mark rather than latched: the peek lasts
      exactly as long as the mark sits on an intent, which is also why it arrives with the
      resort - markSurface withholds that mark until the query has settled. */
-  const searching = !!railQuery()
+  /* And only while the search is being worked at: left, it takes the panel with it, with no grace. */
+  const rail=$("#intentRail");
+  const worked = document.activeElement===$("#intent") || !!(rail && (rail.matches(":hover") || rail.contains(document.activeElement)));
+  const searching = worked && !!railQuery()
     && markSurface()==="intent";
   const show=!!(modifierHeld || railTouchOpen || searching || (railEdgeHover && !suppressed));
   /* THE REACH. A search peek ends when the mark leaves the intents, and hovering a macro moves
@@ -571,7 +580,7 @@ function applyRailPeek(){
      it, stay among the cards and it goes. The grace is the search peek's alone - a released
      Ctrl is a decision, and a decision is not a journey. */
   if(show){ clearTimeout(railReachT); railReachT=0; railSearchPeek=searching; }
-  else if(railSearchPeek && document.body.classList.contains("rail-peek")){
+  else if(railSearchPeek && worked && document.body.classList.contains("rail-peek")){
     if(!railReachT) railReachT=setTimeout(()=>{
       railReachT=0; railSearchPeek=false; applyRailPeek();
     },RAIL_REACH_MS);

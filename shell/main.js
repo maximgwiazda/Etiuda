@@ -1780,6 +1780,29 @@ async function renamePatientlyAsync(from, to) {
     }
   }
 }
+/* WHY THE LAST REFUSED WRITE OF A SETTING WAS REFUSED, for the page to say beside its control: "full", "denied", "held" or "other",
+   and "" where none was refused since it last asked. Windows refuses a rename over a file another program holds with the code it gives
+   for no permission, so the file itself is asked: it opens for a holder that only forbids the rename, and answers EBUSY for one that
+   forbids everything. */
+let saveRefused = "";
+function whyRefused(e) {
+  const code = e && e.code;
+  if (code === "ENOSPC" || code === "EDQUOT") return "full";
+  if (code === "EBUSY") return "held";
+  if (code === "EROFS") return "denied";
+  if (code !== "EACCES" && code !== "EPERM") return "other";
+  if (e.syscall !== "rename" || !e.dest) return "denied";
+  try { fs.closeSync(fs.openSync(e.dest, "r+")); return "held"; }
+  catch (x) { return x.code === "EBUSY" ? "held" : "denied"; }
+}
+function saveRefusedBy(e) {
+  saveRefused = whyRefused(e);
+}
+function takeSaveRefused() {
+  const w = saveRefused;
+  saveRefused = "";
+  return w;
+}
 /* A temporary name no other writer can have: this process, a count of its own writes, and random bytes. The shell loads
    no module it did not have (pick 5c), so no thread id: the count and the random part already set two writers apart. */
 let tempCount = 0;
@@ -3371,7 +3394,10 @@ function keepSharedCard(opened, catalogId) {
   const gate = branchGate(doc);
   if (gate.none) return no("reply: that catalog is private on this desk, so a shared reply is not kept in it"); /* plant:keep-private */
   if (gate.hold) return no("reply: this desk cannot write that catalog's file just now");
-  if (doc.cards.some(c => !!c && !!c.from && c.from.desk === sender && c.from.card === card.id)) return { ok: false, already: true, reason: "reply: this reply is already kept in that catalog" }; /* plant:keep-twice */
+  /* Kept already only where these are the words kept, in every language of that file: a corrected reply is kept anew. */
+  const codes = (Array.isArray(doc.langs) ? doc.langs : []).map(l => String((l && l.code) || ""));
+  const wordsOf = c => JSON.stringify(["title", "body", "note"].map(f => codes.map(code => String((c[f] && c[f][code]) || ""))));
+  if (doc.cards.some(c => !!c && !!c.from && c.from.desk === sender && c.from.card === card.id && wordsOf(c) === wordsOf(card))) return { ok: false, already: true, reason: "reply: this reply is already kept in that catalog" }; /* plant:keep-twice */
   /* The file must still read clean, and the format has no card without a shelf, so a card whose shelf or request tags this catalog
      lacks, or with no words in the primary language, is refused rather than written (catalog-v2 v2Problems says each of these). */
   const tagKind = {};
@@ -6447,10 +6473,11 @@ function contentView(read) {
   const team = pin && pin.keyId === doc.lead.keyId && pin.public === doc.lead.public ? String(doc.id) : "";
   /* `listed`: the team's catalogs, by id. `teamCatalogPins`: the signed pins of the catalogs this desk holds that are the team's, by the
      shell's own teamListedDoc (heldJudged), which is all the page reads to say a row is the team's. `private`: the marks that hold,
-     so the page is never told Private for a catalog this desk sends as the team's (idTeamHere); a mark it leaves out stays kept. */
+     so the page is never told Private for a catalog this desk sends as the team's (idTeamHere); a mark it leaves out stays kept.
+     `away`: the catalog folder cannot be reached, so its files and its team file are not being read. */
   const use = team ? teamUse() : null;
   const judged = use && use.member && use.seal && use.seal.team === team ? heldJudged(use) : [];
-  return { team: team,
+  return { team: team, away: !branchRootReady(catalogFolder()),
     private: Array.from(catalogPrivate).filter(id => !team || !idTeamHere(id, judged)).sort(), listed: team && Array.isArray(doc.catalogs) ? doc.catalogs.map(String) : [], /* plant:pcm-view-sent */
     teamCatalogPins: judged.filter(h => h.team).map(h => h.pin).sort() };
 }
@@ -7904,6 +7931,7 @@ function writeDesk(text, from) {
     }
     return true;
   } catch (e) {
+    saveRefusedBy(e);
     console.error("etiuda: the desk could not be written - " + e.message);
     return false;
   }
@@ -7970,6 +7998,7 @@ function patchDesk(text, page) {
     }
     return true;
   } catch (e) {
+    saveRefusedBy(e);
     console.error("etiuda: the desk could not be written - " + e.message);
     return false;
   }
@@ -8163,6 +8192,7 @@ function dropSessionStorage() {
   try { fs.rmSync(path.join(app.getPath("userData"), "Session Storage"), { recursive: true, force: true }); }
   catch (e) { console.error("etiuda: Session Storage could not be cleared - " + e.message); }
 }
+ipcMain.on("etiuda:save-why", (e) => { e.returnValue = fromEngine(e) ? takeSaveRefused() : ""; });
 ipcMain.on("etiuda:desk-refused", (e) => {
   e.returnValue = fromEngine(e) ? JSON.stringify(deskRefused) : "[]";
 });
@@ -8411,14 +8441,15 @@ ipcMain.on("etiuda:close-answer", (e, a) => {
 /* Start with Windows is Windows' own login item, and on Linux an autostart file, each read back from there, never a desk key. */
 ipcMain.on("etiuda:login-item-set", (e, on) => {
   if (!fromEngine(e)) return;
+  takeSaveRefused(); /* Windows can leave the item as it was without saying why: an earlier cause must not stand for it. */
   if (process.platform === "linux") {
     try { setStartOnLinux(!!on); }
-    catch (err) { console.error("etiuda: start on signing in could not be changed - " + err.message); }
+    catch (err) { saveRefusedBy(err); console.error("etiuda: start on signing in could not be changed - " + err.message); }
     return;
   }
   if (process.platform !== "win32") return;
   try { setStartWithWindows(!!on); }
-  catch (err) { console.error("etiuda: start with Windows could not be changed - " + err.message); }
+  catch (err) { saveRefusedBy(err); console.error("etiuda: start with Windows could not be changed - " + err.message); }
 });
 ipcMain.on("etiuda:login-item-state", (e) => {
   if (!fromEngine(e)) { e.returnValue = null; return; }
@@ -13367,7 +13398,7 @@ function storeState() {
 }
 function storeSave() {
   try { writeReplacing(path.join(app.getPath("userData"), STORE_FILE), storeFileText(storeState())); return true; }
-  catch (e) { console.error("etiuda: the store's state could not be kept - " + e.message); return false; }
+  catch (e) { saveRefusedBy(e); console.error("etiuda: the store's state could not be kept - " + e.message); return false; }
 }
 /* PersonalStore, REG_SZ, read beside the managed six and apart from them, so nothing managedPolicyFrom answers changes; undefined
    where unset. */
@@ -13808,6 +13839,10 @@ async function storeSetNow(what) {
   if (storePolicyNow().held) return storeView(); /* plant:store-set-held */
   if (!storeOffered()) return storeView(); /* plant:set-offer */
   if (what !== "on" && what !== "here" && what !== "everywhere") return storeView();
+  /* The switch is recorded before anything follows it: a state that cannot be kept leaves sync as it was. */
+  const switched = storeState(), wasOff = switched.off;
+  if (what === "on") delete switched.off; else switched.off = true;
+  if (!storeSave()) { if (wasOff === undefined) delete switched.off; else switched.off = wasOff; return storeView(); } /* plant:store-switch-kept */
   /* A look still out when the switch moves is no longer this desk's (storeLookNow ours), and on starts a look of its own. */
   const out = storeFlight, at = storeSwitchNo;
   storeSwitchNo++;
@@ -14214,15 +14249,17 @@ function tabsWork(text) {
   return (s && Array.isArray(s.tabs) ? s.tabs : []).filter(t => t && (said(t.pax) || said(t.intentBox) || said(t.intentText) || any(t.cats) || any(t.intentIdxs)
     || said(t.customName) || any(t.path) || any(t.log)));
 }
-/* Whether a session, as text or read, carries what its person typed and has not saved: an editor's typing or a Quick facts draft. */
+/* Whether a session, as text or read, carries what its person typed and has not saved: an editor's typing, a Quick facts draft or a
+   flag's note. */
 function tabsTyped(s) {
   if (typeof s === "string") try { s = JSON.parse(s); } catch { return false; }
   const t = s && s.typing;
-  return !!t && typeof t === "object" && ((Array.isArray(t.editors) && t.editors.length > 0) || (!!t.facts && typeof t.facts === "object" && Object.keys(t.facts).length > 0));
+  return !!t && typeof t === "object" && ((Array.isArray(t.editors) && t.editors.length > 0) || (!!t.facts && typeof t.facts === "object" && Object.keys(t.facts).length > 0) || !!(t.flag && typeof t.flag.note === "string"));
 }
 function typingJoin(a, b) {
   const eds = x => (x && Array.isArray(x.editors) ? x.editors : []), facts = x => (x && x.facts && typeof x.facts === "object" ? x.facts : {});
-  return { editors: eds(a).concat(eds(b).filter(x => !eds(a).some(y => JSON.stringify(y) === JSON.stringify(x)))), facts: Object.assign({}, facts(b), facts(a)) };
+  const flag = (a && a.flag) || (b && b.flag);
+  return Object.assign({ editors: eds(a).concat(eds(b).filter(x => !eds(a).some(y => JSON.stringify(y) === JSON.stringify(x)))), facts: Object.assign({}, facts(b), facts(a)) }, flag ? { flag } : {});
 }
 /* A session holding work: a conversation with something in it, or typing not saved. */
 const tabsHeld = text => tabsWork(text).length > 0 || tabsTyped(text);
@@ -14435,7 +14472,14 @@ function typingGone() {
   if (!typingOpened) return;
   try { fs.rmSync(typingAt(TYPING_FILE), { force: true, maxRetries: 4, retryDelay: 50 }); typingKept = ""; } catch (e) { console.error("etiuda: the typing kept could not be removed - " + e.message); }
 }
-function typingLetGo() { typingOver = true; typingGone(); }
+/* A close confirmed lets go the typing its question named. What waits for another catalog it did not name, and that is kept. */
+function typingLetGo() {
+  let waits = [];
+  try { waits = JSON.parse(typingNow || "{}").editors.filter(x => x && x.waits); } catch { /* none is held */ }
+  if (waits.length) { typingNow = JSON.stringify({ editors: waits, facts: {} }); typingWrite(); }
+  typingOver = true;
+  if (!waits.length) typingGone();
+}
 /* At the run's first page: what an earlier run left typed goes into the session window `id` is about to be handed, for the account it is of
    and no other. With nobody seated it waits where it is for its owner. A file that does not open, or is another account's, is put by for
    STORE_TABS_DAYS, and read again only for the account it is of; one held by another program waits for the next page. */
@@ -15186,7 +15230,7 @@ function readWindowMeta() {
 function patchWindowMeta(extra) {
   try {
     writeReplacing(windowFile(), JSON.stringify(Object.assign({}, readWindowMeta(), extra)));
-  } catch (e) { console.error("etiuda: the window file could not be written - " + e.message); }
+  } catch (e) { saveRefusedBy(e); console.error("etiuda: the window file could not be written - " + e.message); }
 }
 /* Pure, for tests/test.js. The saved rectangle on the work area it overlaps most, moved and cut
    to lie wholly inside it; where it overlaps none, the opening size centred on the primary. */
@@ -15729,7 +15773,8 @@ ipcMain.on("etiuda:reword-set", (e, on) => {
   const wasOff = rewordOffNow;
   e.returnValue = true;
   rewordOffNow = !on;
-  try { writeReplacing(deskAiPath(DESK_REWORD_FILE), JSON.stringify({ format: 1, kind: DESK_REWORD_KIND, off: !on }) + "\n"); } catch { e.returnValue = false; if (on) rewordOffNow = wasOff; }
+  try { writeReplacing(deskAiPath(DESK_REWORD_FILE), JSON.stringify({ format: 1, kind: DESK_REWORD_KIND, off: !on }) + "\n"); }
+  catch (x) { saveRefusedBy(x); e.returnValue = false; if (on) rewordOffNow = wasOff; }
   if (!on) { pickReworded = ""; pickRewordN++; }
 });
 /* An agent's key, click, wheel or scroll in each window, counted, so an order that comes after one is dropped. */

@@ -23,7 +23,7 @@ import { rebuildCards } from "./rebuild.js";
 import { rebuildRailMQ, syncRailLayout, placeRailNow } from "./rail-panel.js";
 import { syncPillsCollapse } from "./pills-box.js";
 import { drawIntentRail } from "./rail-list.js";
-import { initTabs, drawPills, tabs, saveTabSession, dropConversations, dropTyping } from "./tabs.js";
+import { initTabs, drawPills, tabs, saveTabSession, dropConversations, dropTyping, giveTypingDue } from "./tabs.js";
 import { syncSampleMark } from "./catalog-file.js";
 import { paintCatNow, paintCatPrivate, paintCatWaiting } from "./catalog-offer.js";
 import { syncRoleWheel } from "./agent.js";
@@ -36,6 +36,7 @@ import { syncOrderKnown, paintJoin, teamJoinShown } from "./team-join.js";
 import { render } from "./render.js";
 import { E_CATALOG_STORE } from "./catalog.js";
 import { mgRefreshAround } from "./manage.js";
+import { forgetAnswers } from "./card-share.js";
 
 function restartDesk(){
   const wasScreen=screenOn;
@@ -79,6 +80,8 @@ function restartDesk(){
   if(teamJoinShown()) paintJoin();
   // What is said at the catalog's name of the team it came from goes with that catalog.
   syncOrderKnown();
+  // Typing that waited for this catalog, once the switch's own work is done.
+  setTimeout(()=>giveTypingDue(),0);
 }
 
 /* ANOTHER ACCOUNT TAKES THE DESK (signin.js deskChangedHands): the page starts again whole, so nothing the last person left open or
@@ -86,6 +89,7 @@ function restartDesk(){
    aside by now, so nothing this page still holds of it is written to the desk. */
 function startForAnother(){
   try{ dropTyping(); }catch(e){}
+  forgetAnswers();
   try{ dropConversations(); }catch(e){} /* plant:another-drops-conversations */
   eDeskHandOver(DESK_OWNER_KEY); /* plant:handed-over-silent */
   location.reload();

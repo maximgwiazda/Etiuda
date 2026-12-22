@@ -7,8 +7,8 @@ import { ensureCardOrder, cmpCardDisplay, displayBandKey, favBlockOn, inIntentBa
 import { cardInActiveCats } from "./card-counts.js";
 import { editionMarkSig } from "./edition-marks.js";
 import { flagSig, flagFrame } from "./card-flag-desk.js";
-import { shareRowHtml, shareSig } from "./card-share.js";
-import { rewordSig, rewordShown } from "./card-model.js";
+import { shareSig } from "./card-share.js";
+import { rewordRun, rewordSig, rewordShown } from "./card-model.js";
 import { cardMatchesSearch } from "./card-search.js";
 import { intentAffinityGroups } from "./affinity.js";
 import { cardSearchScore } from "./card-score.js";
@@ -317,11 +317,11 @@ function render(){
     return {sepH:sepH, body:body, id:m.id,
       sig:ePackEpoch+"|"+renderKey+"|"+cardFillKey(m)
         +"|"+(entrySel&&entrySel.id===m.id?entrySel.vi:-1)+"|"+editionMarkSig(m.id)+"|"+flagSig(String(m.id||""))+"|"+rewordSig(m.id)+"|"+shareSig(m)+"|"+cardFoldSig(m.id),
-      hit:hit, catHit:catHit, hidden:!!m._hidden, folded:isCardFolded(m.id), rw:!isCardFolded(m.id) && !!rewordShown(m), i:i, band:band, own:own,
+      hit:hit, catHit:catHit, hidden:!!m._hidden, folded:isCardFolded(m.id), rw:!isCardFolded(m.id) && !!rewordShown(m), busy:!isCardFolded(m.id) && (rewordRun(m.id)||{}).state==="wait", i:i, band:band, own:own,
       dragging:!!(cardDrag&&cardDrag.moved&&cardDrag.key===m.id),
       dragTip:dragTip};
   });
-  paintList(shareRowHtml()+editionBarHtml()+spellNote,items);
+  paintList(editionBarHtml()+spellNote,items);
   hooks.syncAddFab();
   hooks.syncNextDock();
   /* Last thing before anything measures the list: everything above builds one flat

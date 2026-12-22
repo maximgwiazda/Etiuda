@@ -1587,6 +1587,58 @@ await checkAsync("L24 a row is the team's by the shell's teamCatalogPins: a list
   }
 });
 
+/* With the catalog folder out of reach the listing holds none of the team's files and the content view names no team: the team's catalog
+   in use stays under the team's heading, and its row says the folder cannot be reached. */
+await checkAsync("L24b with the catalog folder out of reach the team's catalog in use stays under Team catalogs, its row saying so", async () => {
+  if (wired) return wired;
+  const CAT = await import(MOD("catalog.js"));
+  const CO = await import(MOD("catalog-offer.js"));
+  const TJ = await import(MOD("team-join.js"));
+  const ST = await import(MOD("storage.js"));
+  const RP = await import(MOD("repaint.js"));
+  const hadHost = window.E_HOST;
+  const hadUi = ST.lsGet("eUiLang");
+  const hadCatalog = ST.lsGet("eCatalog");
+  const hadCatalogFile = ST.lsGet("eCatalogFile");
+  const hadLed = ST.nsGet("CatalogLed");
+  window.E_HOST = Object.assign({}, hadHost, {
+    catalogFiles: () => Promise.resolve([]),
+    branchIdentity: () => Promise.resolve(null),
+    catalogLeads: () => Promise.resolve([{ keyId: "lead-1", public: "6".repeat(64) }]),
+    teamJoin: (op) => Promise.resolve(op === "content" ? { team: "", told: true, private: [], listed: [], teamCatalogPins: [], away: true }
+      : { sealed: null, join: null, leads: [] }),
+    onTeamJoin: () => {},
+    onCatalogCopy: () => {},
+  });
+  try {
+    ST.lsSet("eUiLang", "en");
+    RP.setUiLang("en");
+    CAT.storeCatalog({ format: 2, kind: "etiuda-catalog", id: "cat-team", rev: 1, name: "Sales", pin: "sha256:" + "5".repeat(64), langs: [{ code: "en", label: "EN" }], tags: [], cards: [] });
+    ST.lsSet("eCatalogFile", "sales.ec");
+    ST.nsSet("CatalogLed", "1");
+    CO.paintCatNow();
+    MG.openManage();
+    await TJ.teamContent(); await CO.paintCatalogList(); await settle();
+    const box = host().querySelector("#mgCatList");
+    if (!box) return "no #mgCatList";
+    const panels = Array.from(box.querySelectorAll("[data-ec-panel]"));
+    const named = n => panels.find(x => x.getAttribute("data-ec-panel") === n);
+    const team = named("Team catalogs"), own = named("Personal catalogs");
+    const row = team && team.querySelector(".ec-row");
+    const word = el => (el ? el.textContent : "").replace(/\s+/g, " ").trim();
+    const ok = !!row && word(row).indexOf("The folder cannot be reached just now.") >= 0
+      && !(own && own.querySelector(".ec-row")) && !box.querySelector("input[data-ec-private]");
+    return ok || JSON.stringify({ panels: panels.map(x => x.getAttribute("data-ec-panel")), row: word(row).slice(0, 200) });
+  } finally {
+    window.E_HOST = hadHost;
+    try { if (hadCatalog == null) ST.lsDel("eCatalog"); else ST.lsSet("eCatalog", hadCatalog); } catch (e) {}
+    try { if (hadCatalogFile == null) ST.lsDel("eCatalogFile"); else ST.lsSet("eCatalogFile", hadCatalogFile); } catch (e) {}
+    try { if (hadLed == null) ST.nsDel("CatalogLed"); else ST.nsSet("CatalogLed", hadLed); } catch (e) {}
+    try { if (hadUi == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", hadUi); } catch (e) {}
+    try { RP.setUiLang(hadUi === "pl" ? "pl" : "en"); } catch (e) {}
+  }
+});
+
 /* Board 1019 (7), and the Library's Catalog & data, design A: the rows read across in their panel's columns, each act a word beside its
    glyph, the one in use marked in words; Team catalogs and Personal catalogs stand wherever the desk is on a team, one Catalogs panel
    otherwise; the folder is named, whole, in the Catalog folder row of On this computer with its two buttons; nothing offers to work from
@@ -1659,7 +1711,7 @@ await checkAsync("L25 the catalog rows read across in columns, each act a word, 
     const pinned = { open: word(host().querySelector("#mgCatOpen")), change: !!host().querySelector("#mgCatFolder") };
     /* Under 720px of panel a row stacks its parts (MOVED: under about 760px of list the edition and the contents folded under the name). */
     const tpl = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
-    const fold = /@container \(max-width:719px\)\{[^@]*#mgCatList \.ec-row\{display:flex;flex-direction:column/.test(tpl);
+    const fold = /@container \(max-width:719px\)\{[^@]*#mgCatList \.ec-row\{display:grid;grid-template-columns:minmax\(0,1fr\) auto/.test(tpl);
     const got = { none, on, actWords, namesOk, cols, pills, pillRow, gone, line, path: word(pathEl), open, change, pinned, fold };
     const want = { none: ["Catalogs"], on: ["Team catalogs", "Personal catalogs"], actWords: ["Load", "Eject", "Load"], namesOk: true, cols: true, pills: ["In use"], pillRow: "In use", gone: true,
       line: "Catalog folder", path: shownDir, open: "Open folder", change: "Change folder…", pinned: { open: "Open folder", change: false }, fold: true };

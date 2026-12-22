@@ -5,7 +5,7 @@
  * Headless Chrome on the built engine page and the shipped sample catalog. What the eye and the hand find:
  *   es1 a Save refused for something in another section opens that section, says what is missing under the field and on the
  *       section's row, and writes nothing
- *   es2 unsaved work marks the sections that hold it and no other, the foot says so, and typing taken back clears both
+ *   es2 unsaved work marks the sections that hold it and no other, the foot says so and the head has no dot; taken back, both clear
  *   es3 the open section, the language in hand and the caret are where they were after minimising and after the showcase
  *   es4 typing carried over a page loaded again opens each editor in its own section and language, the caret in its place
  *   es5 the editor is one size in every section, and nothing pressable of it lies under the round buttons
@@ -14,6 +14,10 @@
  *   es8 with a tick added for a new scenario, a title changed underneath is taken, after a kill too, and typing stays
  *   es9 an alternative named and left empty counts as unsaved and is refused at Save; a blank line shows as saved
  *   es10 a reply pinned to one language keeps its pin when no choice of language is drawn
+ *   es11 the Undo of a removed alternative puts back that one alone, keeping what was typed since
+ *   es12 typing for an entry gone from the catalog opens as a new entry, with the line at the top of its first section
+ *   es13 typing made over one team's catalog opens nothing after another team's is taken
+ *   es14 and it comes back once when its own catalog is on screen again, what was typed in the other kept apart
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -27,7 +31,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 10;
+const EXPECTED = 14;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -77,7 +81,7 @@ const rows = page => page.evaluate(() => {
   const card = document.getElementById("modalCard");
   return { dots: [...card.querySelectorAll(".edp-s")].filter(b => { const d = b.querySelector(".edp-dot"); return d && !d.hidden; })
     .map(b => b.getAttribute("data-sec")), status: (card.querySelector(".edp-status") || {}).textContent || "",
-    head: card.classList.contains("ed-unsaved") };
+    head: getComputedStyle(card.querySelector("h2"), "::before").content !== "none" };
 });
 const caretAt = (page, sel, n) => page.evaluate((sel, n) => { const el = document.querySelector("#modalCard " + sel);
   el.focus(); el.setSelectionRange(n, n); el.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowLeft", bubbles: true })); }, sel, n);
@@ -110,9 +114,9 @@ try {
   const typed = await rows(p);
   await p.$eval("#me_k", (el, v) => { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); }, before); await sleep(200);
   const back = await rows(p);
-  check(!clean.dots.length && !clean.head && !clean.status && typed.dots.join() === "keys" && typed.head && typed.status === "Not saved yet"
+  check(!clean.dots.length && !clean.head && !clean.status && typed.dots.join() === "keys" && !typed.head && typed.status === "Not saved yet"
     && !back.dots.length && !back.head && !back.status,
-    "es2 typing in Keywords marks that section alone, the head and the foot with it; taken back, all three clear", { clean, typed, back });
+    "es2 typing in Keywords marks that section alone and the foot with it, no dot in the head; taken back, both clear", { clean, typed, back });
   await p.evaluate(() => closeAllDialogs()); await sleep(250);
 
   await p.evaluate(id => openCardEditor(id), ids[0]); await sleep(250);
@@ -303,6 +307,104 @@ try {
   check(pinned === "en" && kept.lock === "en" && /lantern/.test(kept.keys),
     "es10 a reply pinned to one language keeps its pin when saved with one language and no choice drawn", { pinned, kept });
   await one.close();
+
+  const u = await boot({ width: 1600, height: 1000 }, true);
+  await u.evaluate(id => openCardEditor(id), ids[1]); await sleep(300);
+  await layout(u, "alts");
+  await u.click("#modalCard .lang-pane.on .me-add-block"); await sleep(150);
+  await fill(u); await sleep(150);
+  const block = (n, what) => "#modalCard .lang-pane.on .me-bl:nth-child(" + n + ") " + what;
+  const more = (sel, words) => u.$eval(sel, (el, w) => { el.value += w; el.dispatchEvent(new Event("input", { bubbles: true })); }, words);
+  await u.click(block(1, ".me-bl-x")); await sleep(250);
+  await more(block(1, "textarea"), " typed since"); await sleep(150);
+  await clickUndo(u); await sleep(250);
+  const three = await held(u);
+  /* Down to two, and then one of those taken, which leaves one text. */
+  await u.click(block(3, ".me-bl-x")); await sleep(250);
+  await u.click(block(2, ".me-bl-x")); await sleep(250);
+  await more("#modalCard #me_body_en", " and more"); await sleep(150);
+  await clickUndo(u); await sleep(250);
+  const two = await held(u);
+  const words = (l, ks, added) => l + ":" + ks.map(k => "[alt: Name " + k + " " + l + "]\nWords " + k + " " + l + (added[k] || "")).join("\n\n");
+  check(three.join("|") === [words("en", [1, 2, 3], { 2: " typed since" }), words("pl", [1, 2, 3], {})].join("|")
+    && two.join("|") === [words("en", [1, 2], { 1: " and more", 2: " typed since" }), words("pl", [1, 2], {})].join("|"),
+    "es11 the Undo of a removal puts back that block alone, at its place in each language, and keeps what was typed since, also where one text was left", { three, two });
+  await u.close();
+
+  /* Each editor of a window: its button, the line leading its first section and everything its boxes hold. */
+  const windows = page => page.evaluate(() => [...document.querySelectorAll("#modal .modal-card")].map(c => {
+    const first = c.querySelector(".edp-in > :first-child");
+    return { press: (c.querySelector(".modal-actions .btn.primary") || {}).textContent || "",
+      line: first && first.classList.contains("modal-note") ? first.textContent : "",
+      held: [...c.querySelectorAll("input, textarea")].map(e => e.value).join("|") };
+  }).sort((x, y) => x.line < y.line ? -1 : 1));
+  const lines = ["category", "reply", "scenario"].map(w => "This " + w + " is no longer in the catalog. Create adds it as your own.");
+  const g = await boot({ width: 1600, height: 1000 }, true);
+  await g.evaluate(() => openCategoryEditor(null, true)); await sleep(300);
+  await g.type("#modalCard #ce_name_en", "Harbour"); await g.click("#modalCard #ceSave"); await sleep(400);
+  await g.click("#modalX"); await sleep(400);
+  const own = await g.evaluate(() => Object.keys(pack.customCats)[0]);
+  await g.evaluate(k => openCategoryEditor(k), own); await sleep(300);
+  await g.type("#modalCard #ce_name_en", " quay"); await g.click("#modalMin"); await sleep(300);
+  await g.evaluate(() => openIntentEditor(0)); await sleep(300);
+  await g.type("#modalCard #ie_topic_en", " beacon"); await g.click("#modalMin"); await sleep(300);
+  await g.evaluate(id => openCardEditor(id), ids[1]); await sleep(300);
+  await go(g, "keys"); await g.type("#modalCard #me_k", " lantern"); await sleep(700);
+  await g.evaluate((id, k) => { pack.removed.push(id); pack.intentRemoved = (pack.intentRemoved || []).concat(intentIdAt(0));
+    delete pack.customCats[k]; savePack(); }, ids[1], own); await sleep(300);
+  await g.reload({ waitUntil: "load" });
+  await g.waitForFunction(() => !!document.querySelector("#modalCard .edp"), { timeout: 30000 }); await sleep(900);
+  const after = await windows(g);
+  await g.close();
+  const h = await boot({ width: 1600, height: 1000 }, true);
+  await h.evaluate(id => openCardEditor(id), ids[1]); await sleep(300);
+  await go(h, "keys"); await h.type("#modalCard #me_k", " lantern");
+  await h.evaluate(id => { pack.removed.push(id); edCatalogTaken(true); render(); }, ids[1]); await sleep(900);
+  const open = await windows(h);
+  const count = await h.evaluate(() => cards.length);
+  await h.click("#modalCard #meSave"); await sleep(600);
+  const made = await h.evaluate(n => ({ more: cards.length - n, keys: cards.filter(c => /lantern/.test(c.k || "")).length }), count);
+  await h.close();
+  check(after.length === 3 && after.every((w, i) => w.press === "Create" && w.line === lines[i]
+      && [/quay/, /lantern/, /beacon/][i].test(w.held))
+    && open.length === 1 && open[0].press === "Create" && open[0].line === lines[1] && /lantern/.test(open[0].held) && made.keys === 1,
+    "es12 typing for an entry gone from the catalog opens as a new one that says so, after a load and in an open editor", { after: after.map(w => [w.press, w.line, w.held.slice(0, 90)]), open: open.map(w => [w.press, w.line]), made });
+
+  /* Another team's catalog, holding one of the two replies typed in and not the other. */
+  const elsewhere = JSON.parse(SEED_CATALOG);
+  elsewhere.id = "second-shop";
+  elsewhere.cards = elsewhere.cards.filter(c => c.id !== ids[1]);
+  const j = await boot({ width: 1600, height: 1000 }, true);
+  await j.evaluate(id => openCardEditor(id), ids[0]); await sleep(300);
+  await go(j, "keys"); await j.type("#modalCard #me_k", " quay"); await j.click("#modalMin"); await sleep(300);
+  await j.evaluate(id => openCardEditor(id), ids[1]); await sleep(300);
+  await go(j, "keys"); await j.type("#modalCard #me_k", " lantern"); await sleep(700);
+  await E.seedCatalog(j, JSON.stringify(elsewhere));
+  await j.evaluate(c => activateCatalog(parseCatalogFile(c), {}), JSON.stringify(elsewhere)); await sleep(900);
+  const aside = await j.evaluate(() => ({ layer: eLayer(), held: JSON.stringify(heldTyping().editors) }));
+  await j.reload({ waitUntil: "load" });
+  await j.waitForFunction(() => !!document.getElementById("ecYes") || document.querySelectorAll("#list .card").length > 0, { timeout: 30000 });
+  if (await j.$("#ecYes")) await j.click("#ecYes");
+  await sleep(2000);
+  const there = await j.evaluate(() => ({ layer: eLayer(), editors: [...document.querySelectorAll("#modal .modal-card .edp")].length }));
+  /* The words typed into each editor, after what its catalog gave the box. */
+  const inBoxes = () => j.evaluate(() => [...document.querySelectorAll("#modal .modal-card")].map(c => c.querySelector('#me_k, [data-ed-id="me_k"]'))
+    .filter(Boolean).map(e => (e.value.match(/quay|lantern|harbour/g) || []).join("+")).sort().join());
+  const turnTo = async doc => { await E.seedCatalog(j, doc); await j.evaluate(c => activateCatalog(parseCatalogFile(c), {}), doc); await sleep(1500); };
+  await j.evaluate(id => openCardEditor(id), ids[0]); await sleep(300);
+  await go(j, "keys"); await j.type("#modalCard #me_k", " harbour"); await sleep(700);
+  await turnTo(SEED_CATALOG);
+  const atSwitch = await inBoxes();
+  await j.reload({ waitUntil: "load" });
+  await j.waitForFunction(() => !!document.querySelector("#modalCard .edp"), { timeout: 8000 }).catch(() => {}); await sleep(2000);
+  const atStart = await inBoxes();
+  await turnTo(JSON.stringify(elsewhere));
+  const inOther = await inBoxes();
+  await j.close();
+  check(/quay/.test(aside.held) && /lantern/.test(aside.held) && there.layer === aside.layer && there.editors === 0,
+    "es13 typing made over one team's catalog opens nothing in another's", { held: aside.held.length, there });
+  check(atSwitch === "harbour,lantern,quay" && atStart === "lantern,quay" && inOther === "harbour,lantern,quay",
+    "es14 typing waits for its own catalog and comes back there once, at the switch or the start, beside what was typed in the other", { atSwitch, atStart, inOther });
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}

@@ -216,8 +216,10 @@ function deskContext(){
 function varMark(name){
   switch(name){
     case "NAME": return t("customer's name");
-    case "GENDER": return t("GENDER");
-    case "GREET": return t("GREET");
+    case "GENDER": return t("gender");
+    case "INIT": return t("your initials");
+    case "GREET": return t("greeting");
+    case "DAYPART": return t("time of day");
     case "PAX": return t("customer's name");
     case "NAME_VOCATIVE": return t("customer's name");
     case "NAME_GENITIVE": return t("customer's name (genitive)");
@@ -226,6 +228,7 @@ function varMark(name){
     case "SCENARIO_NOMINATIVE": return t("scenario");
     case "AGENT": return t("your name");
     case "ROLE": return t("role");
+    case "ACTION": return t("action");
   }
   return name;
 }
@@ -387,7 +390,7 @@ function fill(s,m,mark,inL,X){
   if(!nameless) s=s.replace(/\{NAME\}/g, ()=>M(formatPaxName(X.pax),t("customer's name")));
   else if(mark) s=s.replace(/\{NAME\}/g, ()=>MISS(t("customer's name")));
   else without("NAME");
-  s=s.replace(/\{GREET\}/g, ()=>M(greeting(L,X),t("GREET")));
+  s=s.replace(/\{GREET\}/g, ()=>M(greeting(L,X),varMark("GREET")));
   /* {DAYPART:day|evening} - or three parts for morning|afternoon|evening. The engine
      supplies the DECISION and the catalog every word: phrasing belongs to the desk, and
      Polish needs case agreement with the preceding verb, so both fragments are written in
@@ -401,7 +404,7 @@ function fill(s,m,mark,inL,X){
     if(parts.length>=3) pick=parts[p];
     else if(parts.length===2) pick=parts[p===2?1:0];
     else pick=parts[0];
-    return M(pick==null?"":pick,t("DAYPART"));
+    return M(pick==null?"":pick,varMark("DAYPART"));
   });
   /* Two separate decisions. WHICH name: a surname reads wrong on a card that addresses the
      passenger, right on one that identifies them on the booking. WHAT FORM: only the FIRST
@@ -454,7 +457,7 @@ function fill(s,m,mark,inL,X){
     s=s.replace(/\{AGENT\}/g, mark?MISS(t("your name")):"");
   }
   if(s.includes("{INIT}") && !a.init) noteBlank("INIT",false,X);
-  s=s.replace(/\{INIT\}/g, ()=>M(a.init,t("INIT")));
+  s=s.replace(/\{INIT\}/g, ()=>M(a.init,varMark("INIT")));
   const w=String(X.role||"").trim(); /* plant:fc-role */
   /* Empty ROLE strips the token and any following space, so "{ROLE} chatted" reads
      "chatted"; before punctuation it takes the space in front instead, so "odpowie {ROLE}, bo"
@@ -465,7 +468,7 @@ function fill(s,m,mark,inL,X){
     s=s.replace(/([ \t]*)\{ROLE\}[ \t]*(?=[,.;:!?])/g, (_,sp)=>mark?(sp?" ":"")+MISS(t("role")):"");
     s=s.replace(/\{ROLE\}\s*/g, mark?MISS(t("role"))+" ":"");
   }
-  s=s.replace(/\{ACTION\}/g, ()=>M(commentPartCmt(L,noActionText(L),X),t("ACTION")));
+  s=s.replace(/\{ACTION\}/g, ()=>M(commentPartCmt(L,noActionText(L),X),varMark("ACTION")));
   /* NO generic fallback for the nominative: it reaches customer-facing English, where a vague
      stand-in reads finished and says something nobody chose. Empty behaves like the instrumental:
      a named hole on screen, nothing to the clipboard. {ACTION} keeps its fallback - "no action

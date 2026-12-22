@@ -4,7 +4,7 @@ import { nextReplies, stampToggleHtml, wireStampToggle } from "./card-chain.js";
 import { catSortIdx } from "./card-order.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
 import { v2PlainMarker } from "./catalog-v2.js";
-import { closeModal, dismissModal, syncCornerClass, edAlreadyOpen, edCanSave, edFocusUnless, edKept, edNavHtml, edReopenHere, edSaving, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
+import { closeModal, dismissModal, syncCornerClass, edAlreadyOpen, edBringNode, edCanSave, edFocusUnless, edKept, edNavHtml, edReopenHere, edSaving, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
 import { edpIcon, edPanelHtml, edPanelWire, edPanelDraw, edPanelSaved, edPanelShow, edPanelMiss, edPanelUnmiss } from "./ed-panel.js";
 import { meSplit, meTextHtml, wireMeText } from "./me-text.js";
 import { edLangName, edLangTab, edMarkTabs } from "./ed-words.js";
@@ -336,6 +336,7 @@ function openCardEditor(id, presetCat, fromManage){
     lead: '<i class="edp-kind">'+edpIcon("reply")+'</i>',
     place: CARD_KIND.place,
     lines: CARD_KIND.lines,
+    restore: CARD_KIND.back,
     entry: savedId,
     /* What another editor saved shows here: the category chips and the linked scenarios, the picks kept. */
     refresh: root=>cardEditorRefresh(nx, root),
@@ -407,7 +408,7 @@ function openCardEditor(id, presetCat, fromManage){
     edPanelWire(panel, {says:meSays, words:{unsaved:t("Not saved yet"), saved:t("Saved"), missing:t("Something is missing")},
       shown:()=>markCutText(panel), drawn:()=>{ edMarkTabs(panel, l=>!!meValue(panel, meFieldId("body",l))); markCutText(panel); }});
     // The margin is wired again wherever the boxes it stands on are redrawn; what was answered stays answered.
-    text=wireMeText(panel, {card:cardNow, changed:()=>edPanelDraw(panel),
+    text=wireMeText(panel, {card:cardNow, changed:()=>edPanelDraw(panel), show:()=>edBringNode(panel),
       redrawn:()=>{ if(margin) margin.down(); margin=wireCardMargin(panel, base, silenced); }});
     panel.addEventListener("click",e=>{
       const b=e.target.closest(".edp-radio");
@@ -672,8 +673,13 @@ function hideCard(id){
 const CARD_KIND={place:"card",
   lines:{edition:"A newer revision changed this reply while it was open. Save keeps what is written here, and Reset takes the new revision's.",
     gone:"This reply is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
-    elsewhere:"This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."},
-  back:id=>{ if(id==null || findCard(id)) openCardEditor(id); }};
+    elsewhere:"This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.",
+    asNew:"This reply is no longer in the catalog. Create adds it as your own."},
+  back:id=>{
+    if(id==null || (findCard(id) && (pack.removed||[]).indexOf(id)<0)){ openCardEditor(id); return ""; }
+    openCardEditor(null);
+    return CARD_KIND.lines.asNew;
+  }};
 
 export {
   CARD_KIND,

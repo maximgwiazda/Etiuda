@@ -343,7 +343,7 @@ async function markerApproved(file) {
     const approve = words => {
       rewordKeep(c.id, { L, from, text: words, act: "shorter", at: eLayer() }); rebuildCards(); approveReword(c.id);
       const card = document.querySelector('#list .card[data-id="' + c.id + '"]');
-      return { stored: (pack.overrides[c.id] || {})[cardFieldKey("body", L)] || null, kept: !!REWORDED.get(c.id), said: (card.querySelector(".rw-no") || {}).textContent || "" };
+      return { stored: (pack.overrides[c.id] || {})[cardFieldKey("body", L)] || null, kept: !!REWORDED.get(c.id), said: (card.querySelector(".e-line-fail") || {}).textContent || "" };
     };
     return { marker: approve("One.\n[alt: Short]\nTwo."), text: approve("One.\nTwo.") };
   }));
