@@ -19802,12 +19802,12 @@ What is typed here stays in this browser.`;
     if (a.r > b.r) return 1;
     return 0;
   }
-  function tell() {
+  function tell(undrawn) {
     try {
       hooks.scheduleDeskBranch();
     } catch (e) {
     }
-    try {
+    if (!undrawn) try {
       hooks.rebuildCards();
     } catch (e) {
     }
@@ -19836,7 +19836,7 @@ What is typed here stays in this browser.`;
     tell();
     return copyFlag(rec);
   }
-  function flagNote(cardId, text) {
+  function flagNote(cardId, text, undrawn) {
     const id = String(cardId == null ? "" : cardId);
     const list2 = readFlags();
     const rec = list2.filter((f) => f.card === id)[0];
@@ -19844,7 +19844,7 @@ What is typed here stays in this browser.`;
     if (text == null || text === "") {
       delete rec.note;
       if (!writeFlags(list2)) return { refused: "not-written" };
-      tell();
+      tell(undrawn);
       return copyFlag(rec);
     }
     const s = String(text);
@@ -19852,7 +19852,7 @@ What is typed here stays in this browser.`;
     if (CONTROL.test(s)) return { refused: "control" };
     rec.note = s;
     if (!writeFlags(list2)) return { refused: "not-written" };
-    tell();
+    tell(undrawn);
     return copyFlag(rec);
   }
   function unflagCard(cardId) {
@@ -20044,7 +20044,7 @@ What is typed here stays in this browser.`;
     const up3 = () => {
       document.removeEventListener("pointerup", up3, true);
       document.removeEventListener("pointercancel", up3, true);
-      setTimeout(() => hooks.render(), 0);
+      setTimeout(() => hooks.rebuildCards(), 0);
     };
     document.addEventListener("pointerup", up3, true);
     document.addEventListener("pointercancel", up3, true);
@@ -20069,7 +20069,7 @@ What is typed here stays in this browser.`;
       const back = how === "back" || !how && el.contains(document.activeElement);
       document.removeEventListener("pointerdown", outside, true);
       dismissNode(el);
-      after();
+      after(how === "outside");
       if (how === "outside") drawAfterPress();
       else hooks.render();
       const to = back && buttonOf(id);
@@ -20103,7 +20103,7 @@ What is typed here stays in this browser.`;
       hooks.render();
     });
   }
-  function saveFlagNote(id, typed2, was) {
+  function saveFlagNote(id, typed2, was, undrawn) {
     const f = cardFlag(id);
     if (!f) return;
     const v = String(typed2).replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 500);
@@ -20112,7 +20112,7 @@ What is typed here stays in this browser.`;
       toastRefusal(t("The note was not sent: the team leader has already answered."));
       return;
     }
-    const got = flagNote(id, v);
+    const got = flagNote(id, v, undrawn);
     if (got && got.refused) toastRefusal(t("The note was not saved: this computer refused it. The flag itself was sent."));
   }
   var noteBox = null;
@@ -20132,9 +20132,9 @@ What is typed here stays in this browser.`;
       '<h3 id="eFlagT">' + esc(again ? t("Note to the team leader") : t("Sent to the team leader")) + "</h3><p>" + esc(t("The answer comes with the team's next revision.")) + '</p><input type="text" class="e-flag-note" maxlength="500" value="' + esc(f.note || "") + '" placeholder="' + esc(hint) + '" aria-label="' + esc(hint) + '" spellcheck="false" autocomplete="off"><div class="tour-actions"><button type="button" class="btn" data-flag="back">' + esc(t("Take it back")) + '</button><button type="button" class="btn primary" data-flag="done">' + esc(t("Done")) + "</button></div>",
       () => replyText(id) || buttonOf(id),
       372,
-      () => {
+      (pressing) => {
         if (sentOpen === id) sentOpen = "";
-        if (!back) saveFlagNote(id, note.value, f.note);
+        if (!back) saveFlagNote(id, note.value, f.note, pressing);
         noteBox = null;
       }
     );

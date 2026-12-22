@@ -581,7 +581,7 @@ try {
         red4 = { bubble: !!(await bubNow(p)), sent: !!(fl && fl.state === "sent") };
       } finally { await closePage(p); }
     }
-    const u5 = plant("plant-note", /if \(!back\) saveFlagNote\(id, note\.value, f\.note\);/, "");
+    const u5 = plant("plant-note", /if \(!back\) saveFlagNote\(id, note\.value, f\.note, pressing\);/, "");
     let red5 = null;
     if (u5) {
       const p = await boot(u5, { offered: true });

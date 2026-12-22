@@ -79,12 +79,12 @@ function pressOnOwn(id, target){
   const b=buttonOf(id);
   return !!(b && b.contains(target));
 }
-/* A press that closed a bubble has yet to click: a redraw now would replace what is under the pointer. */
+/* A press that closed a bubble has yet to click: a redraw before that would replace what is under the pointer. */
 function drawAfterPress(){
   const up=()=>{
     document.removeEventListener("pointerup",up,true);
     document.removeEventListener("pointercancel",up,true);
-    setTimeout(()=>hooks.render(),0);
+    setTimeout(()=>hooks.rebuildCards(),0);
   };
   document.addEventListener("pointerup",up,true);
   document.addEventListener("pointercancel",up,true);
@@ -110,7 +110,7 @@ function flagBubble(id, html, origin, width, after){
     const back=how==="back" || (!how && el.contains(document.activeElement));
     document.removeEventListener("pointerdown",outside,true);
     dismissNode(el);
-    after();
+    after(how==="outside");
     if(how==="outside") drawAfterPress(); else hooks.render();
     const to=back && buttonOf(id);
     if(to) try{ to.focus({preventScroll:true}); }catch(e){}
@@ -142,13 +142,13 @@ function withdrawFlag(id, typed){
 }
 /* The note as typed, on the flag that stands: a line break or a tab, which the flag cannot keep, is a space. An answered
    flag keeps no note, so the typing is then measured against `was`, what the box opened with. */
-function saveFlagNote(id, typed, was){
+function saveFlagNote(id, typed, was, undrawn){
   const f=cardFlag(id);
   if(!f) return;
   const v=String(typed).replace(/[\u0000-\u001f\u007f]+/g," ").trim().slice(0,500);
   if(v===((f.state==="sent" ? f.note : was)||"")) return;
   if(f.state!=="sent"){ toastRefusal(t("The note was not sent: the team leader has already answered.")); return; }
-  const got=flagNote(id, v);
+  const got=flagNote(id, v, undrawn);
   if(got && got.refused) toastRefusal(t("The note was not saved: this computer refused it. The flag itself was sent."));
 }
 /* The box in the bubble that stands, for the session that keeps what is typed and not saved (typing-aside.js). */
@@ -172,9 +172,9 @@ function showFlagNote(id, again){
     +'<input type="text" class="e-flag-note" maxlength="500" value="'+esc(f.note||"")+'" placeholder="'+esc(hint)+'" aria-label="'+esc(hint)+'" spellcheck="false" autocomplete="off">'
     +'<div class="tour-actions"><button type="button" class="btn" data-flag="back">'+esc(t("Take it back"))+'</button>'
     +'<button type="button" class="btn primary" data-flag="done">'+esc(t("Done"))+'</button></div>',
-    ()=>replyText(id)||buttonOf(id), 372, ()=>{
+    ()=>replyText(id)||buttonOf(id), 372, pressing=>{
       if(sentOpen===id) sentOpen="";
-      if(!back) saveFlagNote(id, note.value, f.note);
+      if(!back) saveFlagNote(id, note.value, f.note, pressing);
       noteBox=null;
     });
   note=b.el.querySelector(".e-flag-note");

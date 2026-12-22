@@ -123,9 +123,10 @@ function byCardThenR(a,b){
   if(a.r>b.r) return 1;
   return 0;
 }
-function tell(){
+/* `undrawn`: the caller draws the cards itself, later. */
+function tell(undrawn){
   try{ hooks.scheduleDeskBranch(); }catch(e){}
-  try{ hooks.rebuildCards(); }catch(e){}
+  if(!undrawn) try{ hooks.rebuildCards(); }catch(e){}
 }
 function flagOffered(){
   return eHasBranch()&&eBranchReach();
@@ -148,7 +149,7 @@ function flagCard(cardId){
   tell();
   return copyFlag(rec);
 }
-function flagNote(cardId,text){
+function flagNote(cardId,text,undrawn){
   const id=String(cardId==null?"":cardId);
   const list=readFlags();
   const rec=list.filter(f=>f.card===id)[0];
@@ -156,7 +157,7 @@ function flagNote(cardId,text){
   if(text==null||text===""){
     delete rec.note;
     if(!writeFlags(list)) return {refused:"not-written"};
-    tell();
+    tell(undrawn);
     return copyFlag(rec);
   }
   const s=String(text);
@@ -164,7 +165,7 @@ function flagNote(cardId,text){
   if(CONTROL.test(s)) return {refused:"control"}; /* plant:flag-note-control */
   rec.note=s;
   if(!writeFlags(list)) return {refused:"not-written"};
-  tell();
+  tell(undrawn);
   return copyFlag(rec);
 }
 function unflagCard(cardId){
