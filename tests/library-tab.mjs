@@ -921,40 +921,40 @@ const CLEAR_WORDS = {
   en: {
     on: { label: "Clear content changes", hint: "Removes your changes to the content from all your computers that sync, so the catalog reads as delivered.",
       title: "Clear content changes?",
-      first: "Every change made to the content is removed from all your computers that sync: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. A computer now offline clears them when it next connects. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.",
-      last: "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back everywhere until Etiuda Desk closes here; after that, they cannot be restored.",
+      first: "Your edits, own replies and scenarios, stars and order in every catalog are removed from all your synced computers. Undo works until Etiuda Desk closes here.",
+      more: "Hidden replies and changes to categories, roles and variables are removed too. Every catalog returns to its delivered state. Replies made without a catalog are removed as well. | Flags are cleared on this computer only. | A computer now offline clears them when it next connects.",
       toast: "Content changes cleared", bring: "Bring back content changes",
       bringHint: "Until Etiuda Desk closes here, these changes can be brought back on all your computers that sync; after that, the catalog stays as delivered." },
     ledger: { label: "Clear content changes", hint: "Removes your changes to the content here now, and from your other computers when sync is turned on again.",
       title: "Clear content changes?",
-      first: "Every change made to the content is removed here now, and from your other computers when sync is turned on again: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. Flags you raised are cleared on this computer only. The catalog returns to its delivered state.",
-      last: "The catalog file, team, licence, folder setting and agent's name stay on every computer. Undo brings the changes back until Etiuda Desk closes here; after that, they cannot be restored.",
+      first: "Your edits, own replies and scenarios, stars and order in every catalog are removed here now, and from your other computers when sync is turned on again. Undo works until Etiuda Desk closes here.",
+      more: "Hidden replies and changes to categories, roles and variables are removed too. Every catalog returns to its delivered state. Replies made without a catalog are removed as well. | Flags are cleared on this computer only.",
       toast: "Content changes cleared", bring: "Bring back content changes",
       bringHint: "Until Etiuda Desk closes here, these changes can be brought back, and then your other computers keep theirs; after that, the catalog stays as delivered." },
     off: { label: "Clear local changes", hint: "Removes every change made to the content on this computer, so the catalog reads as delivered.",
       title: "Clear local changes?",
-      first: "Every change made to the content on this computer is removed: your edits to replies, your own replies and scenarios, changes to categories, roles and variables, and stars, hidden replies and the order of replies. The catalog returns to its delivered state.",
-      last: "The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda Desk closes. After a restart, they cannot be restored.",
+      first: "Your edits, own replies and scenarios, stars and order in every catalog are removed from this computer. Undo works until Etiuda Desk closes.",
+      more: "Hidden replies and changes to categories, roles and variables are removed too. Every catalog returns to its delivered state. Replies made without a catalog are removed as well. | Flags are cleared too.",
       toast: "Local changes cleared", bring: "Bring back local changes",
       bringHint: "These changes stay on this desk until Etiuda Desk closes; when it opens again, the catalog is as delivered." },
   },
   pl: {
     on: { label: "Wyczyść zmiany treści", hint: "Usuwa zmiany treści ze wszystkich komputerów synchronizowanych z tym kontem, więc katalog wygląda tak, jak go dostarczono.",
       title: "Wyczyścić zmiany treści?",
-      first: "Ze wszystkich komputerów synchronizowanych z tym kontem zostaną usunięte zmiany treści: własne zmiany w odpowiedziach, własne odpowiedzi i sytuacje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte odpowiedzi i kolejność odpowiedzi. Komputer bez połączenia usunie je, gdy połączy się ponownie. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
-      last: "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany wszędzie do zamknięcia Etiudy Desk na tym komputerze. Później nie można ich już przywrócić.",
+      first: "Własne zmiany, odpowiedzi i sytuacje, gwiazdki i kolejność we wszystkich katalogach znikną ze wszystkich synchronizowanych komputerów. Cofnięcie działa do zamknięcia Etiudy Desk na tym komputerze.",
+      more: "Znikną też ukrycia odpowiedzi oraz zmiany kategorii, ról i zmiennych. Każdy katalog wróci do stanu, w jakim go dostarczono. Znikną także odpowiedzi utworzone bez katalogu. | Zgłoszenia są usuwane tylko na tym komputerze. | Komputer bez połączenia usunie je, gdy połączy się ponownie.",
       toast: "Wyczyszczono zmiany treści", bring: "Przywróć zmiany treści",
       bringHint: "Do zamknięcia Etiudy Desk na tym komputerze można przywrócić te zmiany na wszystkich synchronizowanych komputerach; potem katalog pozostaje taki, jak go dostarczono." },
     ledger: { label: "Wyczyść zmiany treści", hint: "Usuwa zmiany treści na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji.",
       title: "Wyczyścić zmiany treści?",
-      first: "Zmiany treści zostaną usunięte na tym komputerze od razu, a na pozostałych po ponownym włączeniu synchronizacji: własne zmiany w odpowiedziach, własne odpowiedzi i sytuacje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte odpowiedzi i kolejność odpowiedzi. Zgłoszenia są usuwane tylko na tym komputerze. Katalog wróci do stanu, w jakim go dostarczono.",
-      last: "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają na każdym komputerze. Cofnij przywraca zmiany do zamknięcia Etiudy Desk na tym komputerze. Później nie można ich już przywrócić.",
+      first: "Własne zmiany, odpowiedzi i sytuacje, gwiazdki i kolejność we wszystkich katalogach znikną tutaj od razu, a z pozostałych komputerów po ponownym włączeniu synchronizacji. Cofnięcie działa do zamknięcia Etiudy Desk na tym komputerze.",
+      more: "Znikną też ukrycia odpowiedzi oraz zmiany kategorii, ról i zmiennych. Każdy katalog wróci do stanu, w jakim go dostarczono. Znikną także odpowiedzi utworzone bez katalogu. | Zgłoszenia są usuwane tylko na tym komputerze.",
       toast: "Wyczyszczono zmiany treści", bring: "Przywróć zmiany treści",
       bringHint: "Do zamknięcia Etiudy Desk na tym komputerze można przywrócić te zmiany, a pozostałe komputery zachowają wtedy swoje; potem katalog pozostaje taki, jak go dostarczono." },
     off: { label: "Wyczyść zmiany lokalne", hint: "Usuwa wszystkie zmiany treści wprowadzone na tym komputerze, więc katalog wygląda tak, jak go dostarczono.",
       title: "Wyczyścić zmiany lokalne?",
-      first: "Zostaną usunięte wszystkie zmiany treści wprowadzone na tym komputerze: własne zmiany w odpowiedziach, własne odpowiedzi i sytuacje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte odpowiedzi i kolejność odpowiedzi. Katalog wróci do stanu, w jakim go dostarczono.",
-      last: "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta pozostają bez zmian. Cofnij przywraca zmiany do zamknięcia Etiudy Desk. Po ponownym uruchomieniu nie można ich już przywrócić.",
+      first: "Własne zmiany, odpowiedzi i sytuacje, gwiazdki i kolejność we wszystkich katalogach znikną z tego komputera. Cofnięcie działa do zamknięcia Etiudy Desk.",
+      more: "Znikną też ukrycia odpowiedzi oraz zmiany kategorii, ról i zmiennych. Każdy katalog wróci do stanu, w jakim go dostarczono. Znikną także odpowiedzi utworzone bez katalogu. | Zgłoszenia też zostaną usunięte.",
       toast: "Wyczyszczono zmiany lokalne", bring: "Przywróć zmiany lokalne",
       bringHint: "Zmiany zostają na tym stanowisku do zamknięcia Etiudy Desk; po ponownym uruchomieniu katalog jest taki, jak został dostarczony." },
   },
@@ -975,7 +975,7 @@ async function readClearWords(view) {
     host().querySelector("#mgWipe").click();
     const ask = doc.querySelector("#eClearAsk");
     const ps = ask ? ask.querySelectorAll("p").map(p => p.textContent.trim()) : [];
-    got.title = ask ? ask.querySelector("h3").textContent.trim() : ""; got.first = ps[0]; got.last = ps[ps.length - 1];
+    got.title = ask ? ask.querySelector("h3").textContent.trim() : ""; got.first = ps[0]; got.more = ps.slice(1).join(" | ");
     ask.querySelector("#eClearStay").click();
     await settle();
     host().querySelector("#mgWipe").click();
@@ -1005,12 +1005,40 @@ await checkAsync("L31 with sync on and a ledger that will merge, the clear's row
         ["first, no ledger", "off", SYNC_VIEW("first", false)], ["on, no ledger", "off", SYNC_VIEW("on", false)],
         ["switch off, ledger kept", "ledger", SYNC_VIEW("off", true, { on: false })], ["no seat view", "off", { shown: false }]]) {
         const want = CLEAR_WORDS[lang][set], got = await readClearWords(view);
-        const exp = { label: want.label, hint: want.hint, button: want.label, title: want.title, first: want.first, last: want.last,
+        const exp = { label: want.label, hint: want.hint, button: want.label, title: want.title, first: want.first, more: want.more,
           toast: want.toast, bring: want.bring, bringHint: want.bringHint, bringButton: want.bring };
         for (const k of Object.keys(exp)) if (got[k] !== exp[k]) bad.push(lang + "/" + line + "/" + k + ": " + JSON.stringify(got[k]));
       }
     }
   } finally {
+    try { if (had == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", had); } catch (e) {}
+    try { RP.setUiLang(had === "pl" ? "pl" : "en"); } catch (e) {}
+  }
+  return bad.length === 0 || bad.join(" | ").slice(0, 900);
+});
+
+await checkAsync("L38 on a desk that shares changes with a team leader, the clear's question says they go too, outside Details, EN and PL", async () => {
+  const RP = await import(MOD("repaint.js"));
+  const had = ST.lsGet("eUiLang"), wasIdentity = window.E_HOST.branchIdentity, wasWrite = window.E_HOST.writeBranch;
+  const said = { en: "The changes shared with the team leader are removed too, including any not yet reviewed.", pl: "Znikną też zmiany przekazane liderowi zespołu, także te jeszcze nieprzejrzane." };
+  window.E_HOST.branchIdentity = () => Promise.resolve(null);
+  window.E_HOST.writeBranch = () => Promise.resolve({ ok: true });
+  const bad = [];
+  try {
+    for (const lang of ["en", "pl"]) {
+      RP.setUiLang(lang); await settle();
+      MG.openManage();
+      host().querySelector('.sx-sec[data-lm="data"]').click();
+      host().querySelector("#mgWipe").click();
+      const ask = doc.querySelector("#eClearAsk");
+      const first = ask ? ask.querySelector("p").textContent : "", more = ask ? [...ask.querySelectorAll("details p")].map(p => p.textContent).join(" ") : "";
+      if (first.indexOf(said[lang]) < 0 || more.indexOf(said[lang]) >= 0) bad.push(lang + ": " + JSON.stringify({ first, more }));
+      if (ask) ask.querySelector("#eClearStay").click();
+      await settle();
+    }
+  } finally {
+    if (wasIdentity) window.E_HOST.branchIdentity = wasIdentity; else delete window.E_HOST.branchIdentity;
+    if (wasWrite) window.E_HOST.writeBranch = wasWrite; else delete window.E_HOST.writeBranch;
     try { if (had == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", had); } catch (e) {}
     try { RP.setUiLang(had === "pl" ? "pl" : "en"); } catch (e) {}
   }
@@ -1031,7 +1059,7 @@ await checkAsync("L33 with a ledger, the sync words stand while the look is chec
       RP.setUiLang(lang); await settle();
       for (const [line, extra] of lines) for (const ledgered of [true, false]) {
         const want = CLEAR_WORDS[lang][ledgered ? "on" : "off"], got = await readClearWords(SYNC_VIEW(line, ledgered, extra));
-        for (const k of ["label", "hint", "title", "first", "last", "toast"]) if (got[k] !== want[k]) bad.push(lang + "/" + line + (ledgered ? "" : "/no-ledger") + "/" + k + ": " + JSON.stringify(got[k]));
+        for (const k of ["label", "hint", "title", "first", "more", "toast"]) if (got[k] !== want[k]) bad.push(lang + "/" + line + (ledgered ? "" : "/no-ledger") + "/" + k + ": " + JSON.stringify(got[k]));
       }
     }
   } finally {
@@ -1054,7 +1082,7 @@ await checkAsync("L34 with the switch off and the ledger kept, the clear's row, 
       RP.setUiLang(lang); await settle();
       for (const [line, extra] of offs) for (const ledgered of [true, false]) {
         const want = CLEAR_WORDS[lang][ledgered ? "ledger" : "off"], got = await readClearWords(SYNC_VIEW(line, ledgered, Object.assign({ on: false }, extra)));
-        const exp = { label: want.label, hint: want.hint, button: want.label, title: want.title, first: want.first, last: want.last,
+        const exp = { label: want.label, hint: want.hint, button: want.label, title: want.title, first: want.first, more: want.more,
           toast: want.toast, bring: want.bring, bringHint: want.bringHint, bringButton: want.bring };
         for (const k of Object.keys(exp)) if (got[k] !== exp[k]) bad.push(lang + "/" + line + (ledgered ? "" : "/no-ledger") + "/" + k + ": " + JSON.stringify(got[k]));
       }
@@ -1068,12 +1096,12 @@ await checkAsync("L34 with the switch off and the ledger kept, the clear's row, 
 
 /* THE RESET'S WARNING, on the signed-in path and the signed-out one: the sync words with sync carrying the changes, the old line without. */
 const RESET_WARN = {
-  en: { on: "This cannot be undone on this computer, but your changes and catalogs synced across computers are kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). They come back when this account signs in again with a seat and sync on. Reset frees only this computer's place and does not end the account's seat. Joining the team again needs a new invitation from its team leader.",
-    off: "This cannot be undone. Joining the team again needs a new invitation from its team leader.",
-    ledger: "This cannot be undone on this computer. The synced copy is kept while this account holds a seat, and for 90 days after that (30 days after a trial ends). It comes back when this account signs in again with a seat and sync is turned on. Anything it does not hold, such as changes and catalogs added since sync was turned off, will be lost. Reset frees only this computer's place and does not end the account's seat. Joining the team again needs a new invitation from its team leader." },
-  pl: { on: "Na tym komputerze tego nie można cofnąć, ale zmiany i katalogi synchronizowane między komputerami zostają zachowane, dopóki to konto ma miejsce w licencji, i jeszcze przez 90 dni (po okresie próbnym przez 30 dni). Wrócą, gdy to konto zaloguje się ponownie, mając miejsce w licencji i włączoną synchronizację. Reset zwalnia tylko miejsce tego komputera i nie odbiera kontu miejsca w licencji. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
-    off: "Tego nie można cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
-    ledger: "Na tym komputerze nie da się tego cofnąć. Zsynchronizowana kopia zostaje, dopóki to konto ma miejsce w licencji, i jeszcze przez 90 dni (po okresie próbnym przez 30 dni). Wróci, gdy to konto zaloguje się ponownie, mając miejsce w licencji, i synchronizacja zostanie włączona. Wszystko, czego nie ma w tej kopii, na przykład zmiany i katalogi dodane po wyłączeniu synchronizacji, zostanie utracone. Reset zwalnia tylko miejsce tego komputera i nie odbiera kontu miejsca w licencji. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu." },
+  en: { on: "Your synced changes, catalogs and settings come back when this account signs in again with sync on. Conversations do not.",
+    off: "This cannot be undone.",
+    ledger: "Anything not in the synced copy, such as changes made since sync was turned off, will be lost." },
+  pl: { on: "Zsynchronizowane zmiany, katalogi i ustawienia wrócą, gdy to konto zaloguje się ponownie z włączoną synchronizacją. Rozmowy nie wrócą.",
+    off: "Tego nie można cofnąć.",
+    ledger: "Wszystko, czego nie ma w zsynchronizowanej kopii, na przykład zmiany wprowadzone po wyłączeniu synchronizacji, zostanie utracone." },
 };
 await checkAsync("L32 the Reset question's warning line uses the sync words with sync carrying the changes, signed in or out, EN and PL, and the old line otherwise", async () => {
   if (wired) return wired;
@@ -1098,7 +1126,8 @@ await checkAsync("L32 the Reset question's warning line uses the sync words with
           const first = ask && ask.querySelector("p");
           const said = warn ? warn.textContent.trim() : "";
           if (said !== RESET_WARN[lang][set]) bad.push(lang + "/" + (signedIn || "out") + "/" + (line || "no-store") + ": " + JSON.stringify(said));
-          if (signedIn && first && /^Reset removes/.test(first.textContent) && !/signed out first/.test(first.textContent)) bad.push("first paragraph lost its signed-in sentence");
+          const fold = ask && ask.querySelector("details");
+          if (signedIn && lang === "en" && !(first && /^This removes/.test(first.textContent) && fold && /signed out, and the account keeps its seat/.test(fold.textContent))) bad.push("the signed-in question lost its sentence on the account's seat");
           if (ask) { const c = ask.querySelector("#mtResetCancel"); if (c) c.click(); ask.remove(); }
           await settle();
         }
@@ -1739,6 +1768,37 @@ await checkAsync("L29 when a catalog arrives, the greyed sections come back, eac
     && after.map(r => r.key).join(",") === "all,data,catmac,intents,who"
     && after.every(r => !r.off && r.lm === r.key))
     || JSON.stringify({ before, after });
+});
+
+/* With no catalog, the person's own replies are managed as with one: the sections open, and the row on screen is theirs, saved here. */
+await checkAsync("L37 with no catalog and a reply of one's own, every section of the Library opens, and the desk's row is named for those replies and says they are saved on this computer, with no team to send them to", async () => {
+  if (wired) return wired;
+  const CB = await import(MOD("catalog-boot.js"));
+  const ST = await import(MOD("storage.js"));
+  const key = ST.nsKey("Catalog"), had = ST.lsGet(key), hadRebuild = H.hooks.rebuildCards;
+  let custom = null;
+  H.hooks.rebuildCards = RB.rebuildCards;
+  try {
+    ST.lsDel(key);
+    CB.applyBootCatalog();
+    custom = PK.pack.custom.slice();
+    PK.pack.custom = [{ id: "u:own", c: "gen", t: "Own", en: "A reply of my own." }];
+    PK.savePack();
+    RB.rebuildCards();
+    MG.openManage();
+    await settle(); await settle();
+    const rail = await libRail(), list = (host().querySelector("#mgCatList") || {}).textContent || "";
+    const ok = rail.every(r => !r.off) && list.includes("Your own replies") && list.includes("Your edits are saved on this computer.")
+      && !/Unnamed catalog|sent to the team/.test(list);
+    return ok || JSON.stringify({ off: rail.filter(r => r.off).map(r => r.key), list: list.slice(0, 300) });
+  } finally {
+    if (custom) { PK.pack.custom = custom; PK.savePack(); }
+    if (had == null) ST.lsDel(key); else ST.lsSet(key, had);
+    CB.applyBootCatalog();
+    H.hooks.rebuildCards = hadRebuild;
+    MG.openManage();
+    await settle();
+  }
 });
 
 /* Closing an editor leaves the person in the tab they are in: opened from the Library, minimised, the conversation clicked,

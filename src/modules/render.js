@@ -1,3 +1,4 @@
+import { editionBarHtml } from "./revision.js";
 import { cancelLangChunks, paintList, settleFreshCards } from "./card-pool.js";
 import { mgReduceMotion } from "./motion.js";
 import { cardSearchTerms, eSpellFix } from "./spell.js";
@@ -320,7 +321,7 @@ function render(){
       dragging:!!(cardDrag&&cardDrag.moved&&cardDrag.key===m.id),
       dragTip:dragTip};
   });
-  paintList(shareRowHtml()+spellNote,items);
+  paintList(shareRowHtml()+editionBarHtml()+spellNote,items);
   hooks.syncAddFab();
   hooks.syncNextDock();
   /* Last thing before anything measures the list: everything above builds one flat

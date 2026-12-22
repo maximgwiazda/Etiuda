@@ -14,6 +14,8 @@
  *   sr2  with no screen tab, the same five switches rebuild it 0 times (the path that always held)
  *   sr3  THE CONTROL, in the same page: a new conversation from the strip's + rebuilds it at least once, so the count
  *        sees a rebuild
+ *   tl2  a narrow tab gives the name the language tag's room, and an unselected one shows its close button on hover only
+ *   tl8  on a narrow tab the close button that hover brings cuts the name with a fade, and the fade goes with it
  * Exit code is the number of failed checks; 78 when the run could not complete.
  */
 import fs from "node:fs";
@@ -28,7 +30,7 @@ const puppeteer = require("puppeteer-core");
 let fails = 0, checks = 0;
 const check = (ok, what) => { checks++; console.log((ok ? "  ok   " : "  FAIL ") + what); if (!ok) fails++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 10, REPS = 5;
+const EXPECTED = 11, REPS = 5;
 const argv = process.argv.slice(2);
 const at = argv.indexOf("--engine");
 const ENGINE = at >= 0 ? path.resolve(argv[at + 1]) : E.ENGINE_PATH;
@@ -148,19 +150,44 @@ try {
   const narrowRows = real.rows.filter((r) => r.narrow);
   const wideRows = real.rows.filter((r) => !r.narrow);
   const unsel = narrowRows.find((r) => !r.on);
-  let swap = false;
+  let swap = false, fade = { rest: null, over: null, after: null };
   if (unsel) {
-    const el = await real.page.$('#tabsBar .tab[data-tid="' + unsel.tid + '"]');
+    const at = '#tabsBar .tab[data-tid="' + unsel.tid + '"]';
+    const el = await real.page.$(at);
     await el.hover(); await sleep(250);
     const h = (await real.read()).find((r) => r.tid === unsel.tid);
     swap = !!h && !h.tagShown && h.xShown;
     await real.page.mouse.move(5, 500); await sleep(200);
+    /* tl8: a name grown until it only just fits at rest, so the close button's room is what cuts it. */
+    await real.page.evaluate((at) => {
+      const span = document.querySelector(at + " .tab-label>span");
+      let name = "n";
+      span.textContent = name;
+      while (name.length < 60) {
+        span.textContent = name + "n";
+        if (span.scrollWidth > span.clientWidth) break;
+        name += "n";
+      }
+      span.textContent = name;
+      span.classList.remove("is-cut", "cut-l", "cut-r");
+    }, at);
+    const state = () => real.page.evaluate((at) => {
+      const span = document.querySelector(at + " .tab-label>span");
+      return { over: span.scrollWidth > span.clientWidth, faded: span.classList.contains("cut-r") };
+    }, at);
+    fade.rest = await state();
+    await el.hover(); await sleep(300);
+    fade.over = await state();
+    await real.page.mouse.move(5, 500); await sleep(300);
+    fade.after = await state();
   }
   const mark = narrowRows.length > 0 && narrowRows.every((r) => r.w < 140) && wideRows.every((r) => r.w >= 140)
-    && narrowRows.filter((r) => !r.on).every((r) => r.tagShown && !r.xShown)
-    && narrowRows.filter((r) => r.on).every((r) => !r.tagShown && r.xShown) && swap;
+    && narrowRows.every((r) => !r.tagShown) && narrowRows.filter((r) => !r.on).every((r) => !r.xShown)
+    && narrowRows.filter((r) => r.on).every((r) => r.xShown) && swap;
   check(mark, "tl2 narrow tabs (" + narrowRows.length + " of " + real.rows.length + ", widths " + narrowRows.map((r) => r.w).join(",")
-    + "): unselected shows its tag in the close button's place, selected drops its tag, hover swaps them back");
+    + "): no language tag beside the name, the close button on the selected one and on hover");
+  check(!!fade.over && !fade.rest.over && fade.over.over && fade.over.faded && !fade.after.over && !fade.after.faded,
+    "tl8 a narrow tab's name that fits at rest is faded while the close button cuts it: " + JSON.stringify(fade));
   /* tl6 the tab list behind the chevron says each chat's language too: sixteen tabs overflow the strip */
   await real.page.close();
   const LIST = ["en", "pl", "de", "cs", "es-mx", "pl", "en", "de", "pl", "en", "it", "pl", "de", "en", "pl", "cs"];

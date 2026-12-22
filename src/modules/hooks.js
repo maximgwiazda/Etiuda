@@ -77,6 +77,7 @@ const SLOTS = [
   "heldTyping",
   "typingBack",
   "saveSession",
+  "syncAiWords",
 ];
 
 const hooks = Object.create(null);

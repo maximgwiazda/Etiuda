@@ -4,6 +4,7 @@
    to leave it. A team is
    joined over the relay, by an invitation to the person's address or at the team's door: no code is shown, typed or read out,
    and no invitation is pasted. */
+import { revisionBlocked } from "./revision.js";
 import { eHost, eOnCatalogCopy } from "./host.js";
 import { t, toast, uiLang, dateWords } from "./ui-lang.js";
 import { esc } from "./esc.js";
@@ -23,8 +24,6 @@ let joinNow=null;                 // the shell's last answer: {sealed:{file,team
 let joinShut="";                  // the answer the agent last hid the bubble on
 let joinMode="";                  // "" | "confirm": the invitation to the account's address, held on the page until it is answered
 let joinOffer=null;               // {email:true, n, lead, name, team, until, leaves, origin, fromSel, onJoin, onCancel} for that invitation
-let lapseUp="";                   // "team|step|until" of the lapse notice on screen
-const lapseDismissed=new Set();   // the same keys, dismissed here while the shell's answer is on its way
 let joinGate=null;                // door gate wired from main.js to avoid a signin.js <-> team-join.js import cycle
 let pendingJoinLoad="";           // latest admission/opens catalog file held while the door stands
 function joinDoorHolds(){
@@ -290,6 +289,8 @@ function teamCanJoin(){
 }
 /* The leads this desk trusts, as the shell last said them. */
 function teamLeads(){ return ((joinNow&&joinNow.leads)||[]).slice(); }
+/* True while the shell has not yet said which teams this desk is on. */
+function teamsUnheard(){ return !joinNow && eHasJoin(); }
 /* The name the lead signed into a team's file, where v2TeamNameWhy takes it, else ""; a name that is only a default for that lead is none. */
 function teamNameOf(l){
   let ok=false;
@@ -419,22 +420,12 @@ function keptApartNotes(l){
   if(out.length&&more) out.push(t("More files kept the same way: {N}.").split("{N}").join(String(more))); /* plant:kept-apart-more-shown */
   return out;
 }
-const lapseKey=l=>l.team+"|"+l.lapse.until;
-/* One notice per lapse of each team, up until the agent dismisses it: the lapse's later steps say the same line and add nothing. */
+const lapseKey=l=>l.team+"|"+l.lapse.until+(l.lapse.step==="ended" ? "|ended" : "");
+/* A lapse stands as a word beside the catalog's name for as long as it lasts, its bubble once (revision.js). */
 function syncLapseNotice(){
-  if(typeof document==="undefined" || typeof document.getElementById!=="function") return;
-  const l=((joinNow&&joinNow.leads)||[]).filter(x=>x.lapse && !x.lapse.seen && !lapseDismissed.has(lapseKey(x)))[0]||null;
-  const want=l?lapseKey(l):"", up=document.getElementById("eTeamLapse");
-  if(want===lapseUp && (!want || up)) return; /* plant:lapse-once */
-  if(up) dropNotice(up);
-  lapseUp=want;
-  if(!l) return;
-  const team=l.team, step=l.lapse.step;
-  eNotice("eTeamLapse", lapseNote(l.lapse), "", ()=>{
-    lapseDismissed.add(want);
-    if(lapseUp===want) lapseUp="";
-    joinAsk("lapse-seen", team, step);
-  });
+  const l=((joinNow&&joinNow.leads)||[]).filter(x=>x.lapse)[0]||null;
+  revisionBlocked("paused", l ? {key:lapseKey(l), ended:l.lapse.step==="ended", read:l.lapse.seen,
+    seen:()=>joinAsk("lapse-seen", l.team, l.lapse.step)} : null); /* plant:lapse-once */
 }
 /* The team's lead key seen in two hands, as the shell keeps it: "two" where the desk follows neither successor, "later"
    where a key it followed on was handed on again. The copywriter's words, the first sentence the notice's lead. */
@@ -444,35 +435,16 @@ function forkKept(v){
   if(typeof v.key==="string"&&/^[0-9a-f]{64}$/.test(v.key)) o.key=v.key;
   return o;
 }
-function forkWords(kind){
-  if(kind==="two") return {title:t("Updates for this team are paused. Notify the team leader."),
-    body:t("Notify the team leader.")};
-  return {title:t("Updates for this team are paused because its signature cannot be trusted. Notify the team leader."),
-    body:t("Notify the team leader.")};
-}
-let forkUp="";
-const forkDismissed=new Set();
 /* The notice is one per fork key. Without a key it stays one per team and kind, as a row that names none still can. */
 function forkNoteKey(x){
   let k=x.team+"|"+(x.fork&&x.fork.kind);
   if(x.fork&&typeof x.fork.key==="string"&&/^[0-9a-f]{64}$/.test(x.fork.key)) k=x.fork.key; /* plant:fork-note-key */
   return k;
 }
-/* One notice per fork the shell keeps, up until the agent dismisses that fork. */
 function syncForkNotice(){
-  if(typeof document==="undefined" || typeof document.getElementById!=="function") return;
-  const l=((joinNow&&joinNow.leads)||[]).filter(x=>x.fork && !x.fork.seen && !forkDismissed.has(forkNoteKey(x)))[0]||null;
-  const want=l?forkNoteKey(l):"", up=document.getElementById("eTeamFork");
-  if(want===forkUp && (!want || up)) return;
-  if(up) dropNotice(up);
-  forkUp=want;
-  if(!l) return;
-  const w=forkWords(l.fork.kind), team=l.team;
-  eNotice("eTeamFork", w.title, w.body, ()=>{
-    forkDismissed.add(want);
-    if(forkUp===want) forkUp="";
-    joinAsk("fork-seen", team);
-  });
+  const l=((joinNow&&joinNow.leads)||[]).filter(x=>x.fork)[0]||null;
+  revisionBlocked("fork", l ? {key:forkNoteKey(l), later:l.fork.kind==="later", read:l.fork.seen,
+    seen:()=>joinAsk("fork-seen", l.team)} : null);
 }
 /* Left behind by a handover to a key with a box of its own and the key change after it, as the shell keeps it; a sign-in in the
    browser brings the key. The copywriter's words, the first sentence the notice's lead. */
@@ -953,8 +925,10 @@ function openJoinBubble(){
 /* Leaves a team, from Settings: the shell forgets its lead and every key kept under it, and
    remembers when it left, so a later invitation asks rather than refuses; the catalog in use stays. `then()` runs once the
    shell has answered. */
+/* Answers with the shell's own reply, whose `refused` the page's state does not keep; null where the leave was never answered. */
 function forgetTeamLead(team,then){
-  return joinAsk("leave",team).then(v=>{ teamContent(); if(typeof then==="function") then(); return v; });
+  let raw=null;
+  return joinAsk("leave",team,"",v=>{ raw=v; }).then(()=>{ teamContent(); if(typeof then==="function") then(); return raw; });
 }
 function teamShareState(){
   return (joinNow && joinNow.share) ? joinNow.share : null;
@@ -985,4 +959,4 @@ function shareDropItem(blobId){
   catch(e){ return Promise.resolve({ok:false}); }
 }
 
-export { leavesSaid, ownLeavesSaid, teamOrder, orderRowName, orderJoinTitle, onHeldOff, heldOffTeam, syncOrderKnown, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamDefaultName, teamSaid, isDefaultName, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
+export { leavesSaid, ownLeavesSaid, teamOrder, orderRowName, orderJoinTitle, onHeldOff, heldOffTeam, syncOrderKnown, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamsUnheard, teamNameOf, teamTitle, teamDefaultName, teamSaid, isDefaultName, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };

@@ -262,12 +262,12 @@ function hotkeyChips(){ return eHotkeyLabel(hotkeyHeld()).split("+").map(k=>'<kb
 function wheelShown(){ return !document.body.classList.contains("role-waits"); }
 const TOUR_STEPS=[
   /* THE NAME FIRST, in the bubble itself: it is the one thing on the desk with no control of its
-     own to point at, and every signed reply needs it. */
+     own to point at, and a reply that introduces the person needs it. */
   {
     id:"name",
     sel:".brand",
     title:"Welcome to Etiuda Desk",
-    body:"To begin, the name your replies are signed with. Customers see it at the foot of each one, and it can be changed at any time in Settings, under Account.",
+    body:"First, the name customers see. Replies that introduce you use it. It can be changed at any time in Settings, under Account.",
     name:true,
     pad:10
   },

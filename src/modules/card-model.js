@@ -131,11 +131,20 @@ function stampChanged(entry, was){
   else entry.changedAt=new Date().toISOString();
   return entry;
 }
+/* An open question (choices.js) lasts while their words stand: words written where there were none, or written back to the catalog's,
+   close it, so an old question never returns over new words. */
+function forgetOldChoice(id, was, now){
+  const rec=(pack.unanswered||{})[id];
+  if(!rec) return;
+  const has=o=>!!o && Object.keys(rec.was).some(k=>o[k]!=null);
+  if(!has(was) || !has(now)) delete pack.unanswered[id];
+}
 /* Every write of an agent's edit of a catalog card goes through here: an edit holding nothing but its date is no edit,
    and goes, so the card reads as the catalog's again. */
 function putOverride(id, o){
   if(!pack.overrides) pack.overrides={};
   if(!o || !Object.keys(o).some(k=>k!=="changedAt")){ delete pack.overrides[id]; return null; }
+  forgetOldChoice(id, pack.overrides[id], o);
   return (pack.overrides[id]=stampChanged(o, pack.overrides[id]));
 }
 /* THE INDICES COUNT THE BLOCKS OF THE LANGUAGE ON SCREEN (cardLang), which is what a drag hands

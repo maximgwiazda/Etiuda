@@ -55,6 +55,12 @@ function mfSec(o){
         (o.sumSkip?' data-i18n-skip':"")+'>'+o.sum+'</span>')+
     '</summary>'+o.body+'</details>';
 }
+/* A question's folded rest: the lines `lines`, already translated, behind one "Details". "" where there is nothing to fold. */
+function askDetails(lines){
+  if(!lines.length) return "";
+  return '<details class="mf-fold ask-more"><summary><span class="acc-tw" aria-hidden="true">'+ICON_CHEVRON_R+'</span>'
+    +'<span class="mf-lab">'+esc(t("Details"))+'</span></summary>'+lines.map(x=>'<p>'+esc(x)+'</p>').join("")+'</details>';
+}
 /* ---- A CATEGORY IN THE LIBRARY'S TREE OPENS. Plain rows rather than a disclosure - see the
    note by .mg-cat - and no accordion either: a tree is reorganised rather than read, so
    several categories standing open at once is the point. */
@@ -1588,7 +1594,7 @@ export {
   modalOpen, modalTabTarget, tabTargetIn, openCover, mountModalBody, modalResize, dismissModal, closeModal,
   edOpenNow, wireModalX, wireModalBody, wireFocusModality, wireEditorPlace, wireEditorRest, modalFront, edResting, edToDesk, edToFront, edF6, edAlreadyOpen, closeAllDialogs, edSubjectSoon, edSubjectCheck, edCatalogTaken, edCanSave,
   edMinimise, edFabPress, edShowing, syncCornerClass, edKeys, edReopen, edReopenHere,
-  accOpen, accHtml, mfSec, catToggle, wireFolds, wireAcc,
+  accOpen, accHtml, mfSec, askDetails, catToggle, wireFolds, wireAcc,
   openDialog, refreshDialogName, refreshDialogChrome,
   dressDialogInputs,
   edNavHtml, edWireNav, edKept, edSaving, edBringNode, edFocusUnless, edMarkClean, edDirty, edUnsaved, edTypingNow, edTypingBack, edStepLang,

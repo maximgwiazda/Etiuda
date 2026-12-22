@@ -8,17 +8,18 @@
  * gives the built-in model's strip or the words' at once, and the organisation's order then paints the strip again (da5).
  * Each service's request and answer hold their recorded shape, and the door refuses what is not its own (da6). The page
  * keeps the order for its query and generation only (da7). The window follows the median of the real answer times inside
- * its floor and ceiling, a median over the ceiling is said as slow and unsaid below it, and the door's answer and the
- * connection test carry their time (da8). After the join of the two halves: the outcome goes to the page on an event channel
- * of its own, which the preload hears with on() and passes `slow` through (da9); Settings' connection test reaches the
- * door and says how long it took (da10); the person's two switches gate the organisation's model too (da11); and the real
- * reader is null on a harness launch, so no test start sends a query to a configured service (da12). After the review:
+ * its floor and ceiling, a median over the ceiling is said as slow and unsaid below it, and the door's answer carries
+ * its time (da8). After the join of the two halves: the outcome goes to the page on an event channel
+ * of its own, which the preload hears with on() and passes `slow` through (da9); the last failure is named as not reached
+ * or refused (da10); the switch's two halves gate the organisation's model too (da11); the real reader is null on a
+ * harness launch, so no test start sends a query to a configured service (da12); and machine policy alone sets the
+ * service, what an earlier Settings saved going at the start (da28). After the review:
  * a valid late answer is no failure, so a slow service is said as slow and not paused (da14); the order is the full list,
  * not a number the prose cites first (da15); the query and the items are quoted data in every adapter's prompt (da16); with
  * no built-in candidate the page still builds a shortlist and the organisation's order stands (da17, da18); and that order
  * repaints the picker's strip alone, so the row under the pointer keeps its mark (da19). While the service is slow it is asked
- * once a minute at most (da20), and the note on the selected text, on the AI model row, names the cap the shell sends (da21). The second kind of request, a
- * reword at a press (dw1 to dw7): nothing offered or sent without a configuration or with the person's choice off, exactly
+ * once a minute at most (da20). The second kind of request, a
+ * reword at a press (dw1 to dw7): nothing offered or sent without a configuration or with policy's switch off, exactly
  * the instruction, the model's name and the words sent, the host shown the host called, nothing at an opening, the answer
  * cleaned and bounded, three failures pausing, a press under stale policy facts waiting, and nothing of it kept on disk (dw8). Each guard
  * is lifted once, in a copy held in memory, and its leg must then fail. No leg reaches a network: every fetch is a
@@ -37,7 +38,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SHELL = path.join(ROOT, "shell");
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 105;
+const EXPECTED = 100;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The shell-to-page event that carries each re-order's outcome; the page-to-shell sync request "etiuda:ai-state" is another. */
 const RANKING_CH = "etiuda:ai-ranking";
@@ -99,7 +100,6 @@ const MAIN_TAIL = "\nif (typeof signinWorksNow === 'function') signinWorksNow = 
   + " __test.setConfig = f => { if (typeof deskAiConfig === 'function') deskAiConfig = f; };"
   + " __test.deskReorder = typeof deskReorder === 'undefined' ? { ask: async () => null } : deskReorder;"
   + " __test.orgSearch = typeof orgSearch === 'function' ? orgSearch : async () => {};"
-  + " __test.deskAiProbe = typeof deskAiProbe === 'function' ? deskAiProbe : async () => ({});"
   + " __test.deskAiConfig = typeof deskAiConfig === 'function' ? deskAiConfig : () => null;"
   /* Machine policy is __test.policyText, and no look at the real key ever starts, unless a leg stubs child_process. */
   + " if (!__test.useRealPolicyReader && typeof joinPolicyFacts === 'function') { joinPolicyRead = joinPolicyFacts(__test.policyText || ''); if (typeof joinPolicyReadAt !== 'undefined') joinPolicyReadAt = Date.now(); if (typeof joinPolicyAskedAt !== 'undefined') joinPolicyAskedAt = Date.now(); if (typeof joinPolicyAsking !== 'undefined') joinPolicyAsking = true; }";
@@ -109,6 +109,7 @@ const inert = new Proxy(function () {}, { get: () => inert, set: () => true, app
 function loadMain(opts) {
   const o = opts || {};
   const UD = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-ai-"));
+  if (o.seed) o.seed(UD);
   const on = {}, handle = {}, made = [];
   function Win(wopts) {
     this.opts = wopts || {};
@@ -136,7 +137,7 @@ function loadMain(opts) {
   Win.getAllWindows = () => made;
   const fetch = o.fetch || fetchOf(() => ({ status: 500, text: "" }));
   const electron = {
-    app: { getPath: () => UD, setPath: () => {}, requestSingleInstanceLock: () => false, quit: () => {}, on: () => {}, getVersion: () => "0.0.0",
+    app: { getPath: () => UD, setPath: () => {}, requestSingleInstanceLock: () => !!o.seed, quit: () => {}, on: () => {}, getVersion: () => "0.0.0",
       getLocale: () => "en", getPreferredSystemLanguages: () => ["en"], whenReady: () => new Promise(() => {}),
       commandLine: { appendSwitch: () => {}, hasSwitch: () => false }, setAppUserModelId: () => {}, getLoginItemSettings: () => ({ openAtLogin: false }),
       setLoginItemSettings: () => {} },
@@ -174,7 +175,7 @@ function loadMain(opts) {
   };
   desk.touch = type => (desk.wc["input-event"] || []).forEach(fn => fn({}, { type }));
   T.setWindow(desk);
-  return { on, handle, T, desk, asked, made, fetch, electron };
+  return { on, handle, T, desk, asked, made, fetch, electron, ud: UD };
 }
 
 /* A small catalog's suggestion model, built by the page's own builder. */
@@ -645,14 +646,8 @@ await block(async () => {
   check(order === null && before === 0 && t >= 100,
     "da8d a late answer is still timed when it comes back, at its real time: dropped at the window, then " + t + " ms kept");
   const slow = fetchOf(() => tick(40).then(() => ({ status: 200, text: chatSaying("ok") })));
-  const req = AI.requestFor(CONFIG, "q", ["a", "b"]);
-  const res = await AI.door(slow, req, 1000);
-  const test = AI.connectionTest ? await AI.connectionTest(slow, CONFIG) : {};
-  const sent = slow.calls[1] ? Buffer.from(slow.calls[1].init.body).toString("utf8") : "";
-  const shell = await loadMain({ fetch: slow }).T.deskAiProbe(CONFIG, AI.TEST_PROMPT);
-  check(res.ms >= 35 && test.ok === true && test.ms >= 35 && shell.ok === true && shell.ms >= 35 && sent.indexOf(AI.TEST_PROMPT) > -1 && sent.indexOf("Items:") < 0,
-    "da8e the door's answer carries the time it took, and the connection test answers {ok, ms} after sending its fixed prompt "
-    + "and nothing of a catalog, through the shell's deskAiProbe too: door " + res.ms + " ms, test " + JSON.stringify(test) + ", shell " + JSON.stringify(shell));
+  const res = await AI.door(slow, AI.requestFor(CONFIG, "q", ["a", "b"]), 1000);
+  check(res.ms >= 35, "da8e the door's answer carries the time it took: " + res.ms + " ms");
 });
 
 /* ---- da9 the outcome's channel, and the preload that hears it ------------------------------------------------------- */
@@ -684,53 +679,31 @@ await block(async () => {
   const P = preloadHost();
   const got = [];
   if (typeof P.host.onAiRanking === "function") P.host.onAiRanking(v => got.push(v));
-  for (const v of [{ ranking: "organisation", failures: 0, pausedUntil: 0, slow: true }, { ranking: "organisation", failures: 0, pausedUntil: 0, slow: false },
-    { ranking: "organisation", failures: 0, pausedUntil: 0, slow: "yes" }]) (P.listens[RANKING_CH] || []).forEach(fn => fn({}, v));
+  for (const v of [{ ranking: "organisation", failures: 0, pausedUntil: 0, slow: true, why: "unreached" }, { ranking: "organisation", failures: 0, pausedUntil: 0, slow: false, why: "refused" },
+    { ranking: "organisation", failures: 0, pausedUntil: 0, slow: "yes", why: "nonsense" }]) (P.listens[RANKING_CH] || []).forEach(fn => fn({}, v));
   if (typeof P.host.aiState === "function") P.host.aiState();
   check(Object.keys(P.listens).filter(ch => /ai-(state|ranking)/.test(ch)).join() === RANKING_CH && got.length === 3
-    && got[0].slow === true && got[1].slow === false && got[2].slow === false && P.syncs.indexOf("etiuda:ai-state") > -1,
-    "da9b the preload hears " + RANKING_CH + " with on() and passes slow through as a boolean, while aiState still asks etiuda:ai-state: heard "
+    && got[0].slow === true && got[1].slow === false && got[2].slow === false && got.map(v => v.why).join() === "unreached,refused," && P.syncs.indexOf("etiuda:ai-state") > -1,
+    "da9b the preload hears " + RANKING_CH + " with on(), passing slow through as a boolean and why as one of its two words, while aiState still asks etiuda:ai-state: heard "
     + JSON.stringify(Object.keys(P.listens).filter(ch => /ai-/.test(ch))) + ", got " + JSON.stringify(got.map(v => v.slow)));
 });
 
-/* ---- da10 Settings' connection test, through the real reader and the door ----------------------------------------------- */
-const SEAL = {
-  isEncryptionAvailable: () => true,
-  encryptString: s => Buffer.from("sealed:" + Buffer.from(String(s), "utf8").toString("base64"), "utf8"),
-  decryptString: b => {
-    const t = Buffer.from(b).toString("utf8");
-    if (!t.startsWith("sealed:")) throw new Error("not sealed here");
-    return Buffer.from(t.slice(7), "base64").toString("utf8");
-  },
-};
-/* The person's setting as Settings writes it, the organisation's model chosen with OpenAI's own address and a key sealed for it. */
-function writeOrgSetting(ctx) {
-  const ud = ctx.electron.app.getPath("userData");
-  fs.writeFileSync(path.join(ud, "desk-ai.json"), JSON.stringify({ format: 1, kind: "etiuda-desk-ai", choice: "organisation", provider: "openai",
-    endpoint: "", model: "plant-model" }));
-  const sealed = SEAL.encryptString(JSON.stringify({ for: "https://api.openai.com/v1/", key: CONFIG.key })).toString("base64");
-  fs.writeFileSync(path.join(ud, "desk-ai-key.json"), JSON.stringify({ format: 1, kind: "etiuda-desk-ai-key", sealed }));
-}
+/* ---- da10 the last failure is named: not reached, or refused ------------------------------------------------------- */
+/* The organisation's model as machine policy sets it, the switch `on` (1 or 0). */
+const policyOrgRows = (on, extra) => [["DeskOrganisationModel", "REG_DWORD", on], ["AiProvider", "REG_SZ", "openai"], ["AiModel", "REG_SZ", "plant-model"],
+  ["AiKey", "REG_SZ", CONFIG.key]].concat(extra || []);
+const orgPolicy = on => policyExportText(policyOrgRows(on === undefined ? 1 : on));
 await block(async () => {
-  const fetch = fetchOf(() => tick(40).then(() => ({ status: 200, text: chatSaying("ok") })));
-  const ctx = loadMain({ fetch, safeStorage: SEAL });
-  writeOrgSetting(ctx);
-  const r = await ctx.handle["etiuda:desk-ai-test"](ENGINE);
-  const call = fetch.calls[0] || { url: "", init: {} };
-  const body = Buffer.from(call.init.body || []).toString("utf8");
-  check(r && r.ok === true && r.ms >= 35 && r.host === "api.openai.com" && r.model === "plant-model" && fetch.calls.length === 1
-    && call.url === "https://api.openai.com/v1/chat/completions" && body.indexOf(AI.TEST_PROMPT) > -1 && body.indexOf("Items:") < 0,
-    "da10 Settings' connection test reaches the service through the door, sending the fixed prompt alone, and answers with the time it took: "
-    + JSON.stringify(r) + ", fetches " + fetch.calls.length);
   const whys = [];
-  for (const answer of [() => ({ status: 429, text: "" }), () => ({ status: 500, text: "" }), () => { throw new Error("refused"); }]) {
-    const c = loadMain({ fetch: fetchOf(answer), safeStorage: SEAL });
-    writeOrgSetting(c);
-    const t = await c.handle["etiuda:desk-ai-test"](ENGINE);
-    whys.push(t && t.ok === false ? t.why : "ok?");
+  for (const answer of [() => { throw new Error("refused"); }, () => ({ status: 500, text: "" }), () => ({ status: 429, text: "" }),
+    () => ({ status: 200, text: chatSaying("[2,1]") })]) {
+    const states = [];
+    const r = AI.createReorder({ config: () => CONFIG, fetch: fetchOf(answer), onState: s => states.push(s) });
+    await r.ask("parcel post", ["a", "b"]);
+    whys.push(states.length ? states[states.length - 1].why : null);
   }
-  check(whys[0] === "busy" && whys[1] !== "door" && whys[1] !== "busy" && whys[1] !== "unreached" && whys[2] === "unreached",
-    "da10b a refusal is named for its line: 429 busy, 500 an error, no answer unreached: " + JSON.stringify(whys));
+  check(whys.join() === "unreached,refused,refused,",
+    "da10 each outcome names its failure: no answer unreached, an error or a busy answer refused, an order none: " + JSON.stringify(whys));
 });
 
 /* ---- da11 the person's two switches gate the organisation's model as they gate the built-in one ------------------------ */
@@ -759,11 +732,11 @@ async function switchDrive(opts) {
 await block(async () => {
   const off = await switchDrive({ search: false }), on = await switchDrive({ search: true });
   check(off.search === 0 && off.shortlists === 0 && on.search >= 1,
-    "da11 \"Search by meaning\" off, the organisation's model is not asked for the search either: off " + off.search + " fetch(es), "
+    "da11 the switch off, the organisation's model is not asked for the search either: off " + off.search + " fetch(es), "
     + off.shortlists + " shortlist(s); on " + on.search);
   const poff = await switchDrive({ suggest: false }), pon = await switchDrive({ suggest: true });
   check(poff.pick === 0 && pon.pick >= 1,
-    "da11b \"Suggest scenarios\" off, the organisation's model is not asked for the suggestions either: off " + poff.pick + ", on " + pon.pick);
+    "da11b the switch off, the organisation's model is not asked for the suggestions either: off " + poff.pick + ", on " + pon.pick);
   const noSearchGate = edited(edited(MAIN_SRC, "if (!orgSearchOn || !deskAiConfig())", "if (!deskAiConfig())"),
     "if (!orgSearchOn || !deskReorder.active()", "if (!deskReorder.active()");
   const noSuggestGate = edited(MAIN_SRC, "org && showed && aiOn ? orgSuggestRows", "org && showed ? orgSuggestRows");
@@ -779,10 +752,9 @@ async function readerDrive(harness, mainSrc) {
   if (harness) process.env.ETIUDA_TEST_OFFSCREEN = "1";
   try {
     const fetch = fetchOf(() => ({ status: 200, text: chatSaying("[2,1]") }));
-    const ctx = loadMain({ fetch, mainSrc, safeStorage: SEAL,
+    const ctx = loadMain({ fetch, mainSrc, policyText: orgPolicy(),
       answer: (op, a) => op === "search-shortlist" ? { q: a.q, gen: 1, cards: ["c1", "c2"], intents: [] } : openAnswer(op) });
     builtinFrom(ctx.T, []);
-    writeOrgSetting(ctx);
     const e = Object.assign({ returnValue: undefined }, ENGINE);
     ctx.on["etiuda:ai-state"](e);
     ctx.on["etiuda:search-set"](ENGINE, true);
@@ -798,41 +770,46 @@ async function readerDrive(harness, mainSrc) {
 await block(async () => {
   const desk = await readerDrive(false), lab = await readerDrive(true);
   check(desk.org === true && desk.fetches >= 1 && lab.org === false && lab.fetches === 0,
-    "da12 the real reader hands the person's setting on at a customer's start and is null on a harness launch, so no test start sends: "
+    "da12 the real reader hands the organisation's setting on at a customer's start and is null on a harness launch, so no test start sends: "
     + "customer " + JSON.stringify(desk) + ", harness " + JSON.stringify(lab));
   const lifted = await readerDrive(true, edited(MAIN_SRC, "function deskAiConfig() {\n  if (harnessLaunch()) return null;\n", "function deskAiConfig() {\n"));
   check(lifted.org === true && lifted.fetches >= 1, "da12p with the harness check lifted, the leg above fails: " + JSON.stringify(lifted));
 });
 
-/* ---- da13 the configuration is kept in memory: read once, read afresh after a save ------------------------------------ */
-async function cacheDrive(mainSrc) {
-  const reads = { setting: 0, key: 0 };
-  const counted = new Proxy(fs, { get: (t, k) => (k !== "readFileSync" ? t[k] : (p, ...a) => {
-    const s = String(p);
-    if (/desk-ai\.json$/.test(s)) reads.setting++; else if (/desk-ai-key\.json$/.test(s)) reads.key++;
-    return t.readFileSync(p, ...a);
-  }) });
+/* ---- da28 machine policy alone sets the service: what an earlier Settings saved counts for nothing and goes at the start --- */
+const SEAL = {
+  isEncryptionAvailable: () => true,
+  encryptString: s => Buffer.from("sealed:" + Buffer.from(String(s), "utf8").toString("base64"), "utf8"),
+  decryptString: b => Buffer.from(Buffer.from(b).toString("utf8").slice(7), "base64").toString("utf8"),
+};
+function savedByPerson(ud) {
+  fs.writeFileSync(path.join(ud, "desk-ai.json"), JSON.stringify({ format: 1, kind: "etiuda-desk-ai", choice: "organisation", provider: "openai",
+    endpoint: "", model: "person-model" }));
+  fs.writeFileSync(path.join(ud, "desk-ai-key.json"), JSON.stringify({ format: 1, kind: "etiuda-desk-ai-key",
+    sealed: SEAL.encryptString(JSON.stringify({ for: "https://api.openai.com/v1/", key: "sk-person-saved-9911" })).toString("base64") }));
+}
+async function savedDrive(policyText) {
   const fetch = fetchOf(() => ({ status: 200, text: chatSaying("[2,1]") }));
-  const ctx = loadMain({ fetch, fs: counted, mainSrc, safeStorage: SEAL,
+  const ctx = loadMain({ fetch, safeStorage: SEAL, seed: savedByPerson, policyText,
     answer: (op, a) => op === "search-shortlist" ? { q: a.q, gen: 1, cards: ["c1", "c2"], intents: [] } : openAnswer(op) });
-  builtinFrom(ctx.T, []);
-  writeOrgSetting(ctx);
+  builtinFrom(ctx.T, [{ id: "t:post", score: 0.9 }]);
+  const cfg = ctx.T.deskAiConfig();
   ctx.on["etiuda:search-set"](ENGINE, true);
   await ctx.handle["etiuda:search-prepare"](ENGINE, ROWS);
-  for (const q of ["lantern wick", "kettle tea"]) { await ctx.handle["etiuda:search-rank"](ENGINE, q); await tick(AI.SETTLE_MS + 80); }
-  const two = Object.assign({}, reads), asked = fetch.calls.length;
-  const saved = await ctx.handle["etiuda:desk-ai-save"](ENGINE, { model: "plant-model-2" });
-  await ctx.handle["etiuda:search-rank"](ENGINE, "parcel post"); await tick(AI.SETTLE_MS + 80);
-  const last = fetch.calls[fetch.calls.length - 1];
-  const model = last ? JSON.parse(Buffer.from(last.init.body).toString("utf8")).model : "";
-  return { two, asked, saved: !!(saved && saved.ok), model, after: fetch.calls.length };
+  await ctx.handle["etiuda:search-rank"](ENGINE, "lantern wick");
+  await tick(AI.SETTLE_MS + 60);
+  await openPicker(ctx, MESSAGE, 80);
+  const left = ["desk-ai.json", "desk-ai-key.json"].filter(n => fs.existsSync(path.join(ctx.ud, n)));
+  return { cfg, fetches: fetch.calls.length, sent: fetch.calls.map(c => String(c.init.headers.authorization) + " " + Buffer.from(c.init.body).toString("utf8")).join(), left };
 }
 await block(async () => {
-  const r = await cacheDrive();
-  check(r.two.setting === 1 && r.two.key === 1 && r.asked === 2 && r.saved && r.after === 3 && r.model === "plant-model-2",
-    "da13 two searches read the setting and the key once between them, and a save makes the next read fresh: " + JSON.stringify(r));
-  const lifted = await cacheDrive(edited(MAIN_SRC, "  if (deskAiKept && deskAiKept.from === joinPolicyRead && deskAiKept.stamp === stamp) return deskAiKept.now; /* plant:desk-ai-key-stamp */\n", ""));
-  check(lifted.two.setting > 1, "da13p with the kept configuration lifted, the leg above fails: " + JSON.stringify(lifted.two));
+  const none = await savedDrive(""), set = await savedDrive(orgPolicy());
+  check(none.cfg === null && none.fetches === 0 && set.cfg !== null && set.fetches >= 2 && set.sent.indexOf(CONFIG.key) > -1
+    && set.sent.indexOf("person") < 0,
+    "da28 a choice and key saved here send nothing without policy, and under policy its model and key alone are used: "
+    + JSON.stringify({ none: [none.cfg, none.fetches], set: [set.fetches] }));
+  check(none.left.length === 0 && set.left.length === 0,
+    "da28b the saved choice and the sealed key are gone once the program has started: " + JSON.stringify([none.left, set.left]));
 });
 
 /* ---- da14 to da19 the review of the option as landed (engine ef66fbe8) ------------------------------------------ */
@@ -1035,24 +1012,6 @@ await block(async () => {
   const lifted = await throttleLeg(aiFrom(edited(AI_SRC, "const throttled = () => slowFor(times) && now() - lastSent < SLOW_ASK_MS;", "const throttled = () => false;")));
   check(lifted.within > 0, "da20p with the hold lifted, every query is sent while slow and the leg above fails: " + JSON.stringify(lifted));
 });
-/* da21: the note on the text selected for Quick replies, on the AI section's model row (setSuggestNote), names the cap the
-   shell sends, MESSAGE_MAX_CHARS, in both languages: the sentence suggestNoteText gives while the organisation's model ranks,
-   and its Polish in the string table. */
-await block(async () => {
-  const { MESSAGE_MAX_CHARS } = await import(pathToFileURL(path.join(ROOT, "src", "modules", "clip-suggest.js")).href);
-  const setSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
-  const body = name => (new RegExp("function " + name + "\\([^)]*\\)\\{[\\s\\S]*?\\n\\}").exec(setSrc) || [""])[0];
-  const key = (/t\("((?:[^"\\]|\\.)*\{HOST\}(?:[^"\\]|\\.)*)"\)/.exec(body("suggestNoteText")) || [])[1] || "";
-  const lang = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
-  const row = key ? lang.split("\n").map(l => /^\s*"((?:[^"\\]|\\.)*)":"((?:[^"\\]|\\.)*)",?/.exec(l)).find(m => m && JSON.parse('"' + m[1] + '"') === key) : null;
-  const plLine = row ? JSON.parse('"' + row[2] + '"') : "";
-  const en = MESSAGE_MAX_CHARS.toLocaleString("en-GB"), pl = String(MESSAGE_MAX_CHARS);
-  check(body("orgModelRows").indexOf('id="setSuggestNote"') > -1 && key.indexOf("first " + en + " characters") > -1
-    && plLine.indexOf("pierwsze " + pl + " znaków") > -1,
-    "da21 the note on the selected text, on the AI model row, names the cap the shell sends, " + MESSAGE_MAX_CHARS + " characters, in English and Polish: "
-    + (key ? (plLine ? "found" : "no Polish") : "no line"));
-});
-
 /* da22 (review finding 2): a rejected policy AiEndpoint withholds the policy key and sends nothing, never falling back to the
    provider's published address. */
 function policyExportText(rows) {
@@ -1075,13 +1034,12 @@ async function badPolicyEndpointDrive(provider, endpoint, mainSrc) {
   const e = Object.assign({ returnValue: undefined }, ENGINE);
   ctx.on["etiuda:desk-ai-settings"](e);
   const st = e.returnValue;
-  const tested = await ctx.handle["etiuda:desk-ai-test"](ENGINE);
   ctx.on["etiuda:search-set"](ENGINE, true);
   await ctx.handle["etiuda:search-prepare"](ENGINE, ROWS);
   await ctx.handle["etiuda:search-rank"](ENGINE, "lantern wick");
   await tick(AI.SETTLE_MS + 60);
   await openPicker(ctx, MESSAGE, 80);
-  return { cfg, st, tested, fetches: fetch.calls.length, urls: fetch.calls.map(c => c.url) };
+  return { cfg, st, fetches: fetch.calls.length, urls: fetch.calls.map(c => c.url) };
 }
 await block(async () => {
   const bads = [
@@ -1093,7 +1051,7 @@ await block(async () => {
   const runs = [];
   for (const [p, ep] of bads) runs.push(await badPolicyEndpointDrive(p, ep));
   const good = await badPolicyEndpointDrive("openai", "https://good.example/v1/");
-  check(runs.every(r => r.cfg === null && r.fetches === 0 && r.tested && r.tested.ok === false && r.st && r.st.ready === false && r.st.keyAway === true && r.st.at === "")
+  check(runs.every(r => r.cfg === null && r.fetches === 0 && r.st && r.st.ready === false)
     && good.cfg !== null && good.fetches >= 2 && good.urls.every(u => u.indexOf("https://good.example/v1/") === 0),
     "da22 a rejected policy AiEndpoint withholds the policy key and sends nothing, while a valid one sends: bad fetches "
     + JSON.stringify(runs.map(r => r.fetches)) + ", good fetches " + good.fetches);
@@ -1108,9 +1066,8 @@ await block(async () => {
   }
 });
 
-/* da23 (review finding 3): a policy key with neither a provider nor an address sends nothing, even when the person picks
-   openai, anthropic or google with no custom address. */
-async function unpinnedPolicyKeyDrive(personProvider, policyExtraRows, mainSrc) {
+/* da23 (review finding 3): a policy key with neither a provider nor an address sends nothing, and Settings is told why. */
+async function unpinnedPolicyKeyDrive(policyExtraRows, mainSrc) {
   const fetch = fetchOf(() => ({ status: 200, text: chatSaying("[2,1]") }));
   const rows = [
     ["DeskOrganisationModel", "REG_DWORD", 1],
@@ -1119,45 +1076,25 @@ async function unpinnedPolicyKeyDrive(personProvider, policyExtraRows, mainSrc) 
   ].concat(policyExtraRows || []);
   const ctx = loadMain({ fetch, mainSrc, policyText: policyExportText(rows),
     answer: (op, a) => op === "search-shortlist" ? { q: a.q, gen: 1, cards: ["c1", "c2"], intents: [] } : openAnswer(op) });
-  if (personProvider) {
-    fs.writeFileSync(path.join(ctx.electron.app.getPath("userData"), "desk-ai.json"),
-      JSON.stringify({ format: 1, kind: "etiuda-desk-ai", choice: "organisation", provider: personProvider, endpoint: "", model: "" }));
-  }
   builtinFrom(ctx.T, [{ id: "t:post", score: 0.9 }]);
   const cfg = ctx.T.deskAiConfig();
   const e = Object.assign({ returnValue: undefined }, ENGINE);
   ctx.on["etiuda:desk-ai-settings"](e);
   const st = e.returnValue;
-  const tested = await ctx.handle["etiuda:desk-ai-test"](ENGINE);
   ctx.on["etiuda:search-set"](ENGINE, true);
   await ctx.handle["etiuda:search-prepare"](ENGINE, ROWS);
   await ctx.handle["etiuda:search-rank"](ENGINE, "lantern wick");
   await tick(AI.SETTLE_MS + 60);
   await openPicker(ctx, MESSAGE, 80);
-  return { cfg, st, tested, fetches: fetch.calls.length, urls: fetch.calls.map(c => c.url) };
+  return { cfg, st, fetches: fetch.calls.length, urls: fetch.calls.map(c => c.url) };
 }
 await block(async () => {
-  const blocked = [];
-  for (const p of ["", "openai", "anthropic", "google"]) blocked.push(await unpinnedPolicyKeyDrive(p, []));
-  blocked.push(await unpinnedPolicyKeyDrive("openai", [["AiProvider", "REG_SZ", "nosuch"]]));
-  const pinnedProvider = await unpinnedPolicyKeyDrive("anthropic", [["AiProvider", "REG_SZ", "openai"]]);
-  const pinnedEndpoint = await unpinnedPolicyKeyDrive("openai", [["AiEndpoint", "REG_SZ", "https://good.example/v1/"]]);
-  check(blocked.every(r => r.cfg === null && r.fetches === 0 && r.tested && r.tested.ok === false && r.tested.why === "keyNoService"
-      && r.st && r.st.ready === false && r.st.keyAway === true && r.st.keyNoService === true)
-    && pinnedProvider.cfg !== null && pinnedProvider.fetches >= 2 && pinnedProvider.urls.every(u => u.indexOf("https://api.openai.com/v1/") === 0)
-    && pinnedEndpoint.cfg !== null && pinnedEndpoint.fetches >= 2 && pinnedEndpoint.urls.every(u => u.indexOf("https://good.example/v1/") === 0),
-    "da23 a policy key with neither a provider nor an address sends nothing for a test, search or picker, while naming one in policy sends: "
-    + "blocked fetches " + JSON.stringify(blocked.map(r => r.fetches)) + ", whys " + JSON.stringify(blocked.map(r => r.tested && r.tested.why))
-    + ", pinned fetches " + JSON.stringify([pinnedProvider.fetches, pinnedEndpoint.fetches]));
-  if (PLANTS_OFF) skipPlant("da23p lifting plant:policy-key-pinned-service sends the policy key to the person's chosen vendor (ETIUDA_PLANTS=off)");
-  else {
-    const lifted = await unpinnedPolicyKeyDrive("openai", [],
-      edited(MAIN_SRC, "const keyUnpinned = !!o.key && !provider.managed && !endpoint.managed && !endpointBad; /* plant:policy-key-pinned-service */",
-        "const keyUnpinned = false;"));
-    check(lifted.fetches > 0 && lifted.urls.some(u => u.indexOf("https://api.openai.com/v1/") === 0),
-      "da23p with plant:policy-key-pinned-service lifted, the policy key goes to the person's chosen vendor and the leg above fails: "
-      + JSON.stringify({ fetches: lifted.fetches, urls: lifted.urls }));
-  }
+  const blocked = [await unpinnedPolicyKeyDrive([]), await unpinnedPolicyKeyDrive([["AiProvider", "REG_SZ", "nosuch"]])];
+  const pinned = await unpinnedPolicyKeyDrive([["AiProvider", "REG_SZ", "openai"]]);
+  check(blocked.every(r => r.cfg === null && r.fetches === 0 && r.st && r.st.ready === false && r.st.keyNoService === true)
+    && pinned.cfg !== null && pinned.fetches >= 2 && pinned.urls.every(u => u.indexOf("https://api.openai.com/v1/") === 0),
+    "da23 a policy key with neither a provider nor an address sends nothing for a search or the picker, while naming one in policy sends: "
+    + "blocked fetches " + JSON.stringify(blocked.map(r => r.fetches)) + ", pinned fetches " + pinned.fetches);
 });
 
 /* da24 (review finding 4, policy): policy is re-read at most once a minute so turning the switch off or removing AiKey
@@ -1293,40 +1230,6 @@ await block(async () => {
   else {
     const p = await keystrokeRegDrive(edited(MAIN_SRC, "  return c && !policyFresh() ? null : c; /* plant:send-policy-fresh */", "  return c;"), 1000, 10 * 60 * 1000);
     check(p.fetchesGap > p.fetchesBefore, "da27p rewriting plant:send-policy-fresh sends under ten-minute-old facts while the look is out: " + JSON.stringify(p));
-  }
-});
-
-/* da25 (review finding 4, key file): deleting desk-ai-key.json from userData stops the running desk's next ask without a save or restart. */
-async function keyFileRemovedDrive(mainSrc) {
-  const fetch = fetchOf(() => ({ status: 200, text: chatSaying("[2,1]") }));
-  const ctx = loadMain({ fetch, mainSrc, safeStorage: SEAL,
-    answer: (op, a) => op === "search-shortlist" ? { q: a.q, gen: 1, cards: ["c1", "c2"], intents: [] } : openAnswer(op) });
-  builtinFrom(ctx.T, [{ id: "t:post", score: 0.9 }]);
-  writeOrgSetting(ctx);
-  ctx.on["etiuda:search-set"](ENGINE, true);
-  await ctx.handle["etiuda:search-prepare"](ENGINE, ROWS);
-  await ctx.handle["etiuda:search-rank"](ENGINE, "lantern wick");
-  await tick(AI.SETTLE_MS + 60);
-  const before = fetch.calls.length;
-  fs.unlinkSync(path.join(ctx.electron.app.getPath("userData"), "desk-ai-key.json"));
-  const cfgAfter = ctx.T.deskAiConfig();
-  await ctx.handle["etiuda:search-rank"](ENGINE, "kettle tea");
-  await tick(AI.SETTLE_MS + 60);
-  await openPicker(ctx, MESSAGE, 80);
-  return { before, after: fetch.calls.length, cfgAfter };
-}
-await block(async () => {
-  const r = await keyFileRemovedDrive();
-  check(r.before === 1 && r.after === 1 && r.cfgAfter === null,
-    "da25 deleting desk-ai-key.json stops a running desk's next ask without a save or restart: " + JSON.stringify(r));
-  if (PLANTS_OFF) skipPlant("da25p lifting plant:desk-ai-key-stamp keeps sending after desk-ai-key.json is deleted (ETIUDA_PLANTS=off)");
-  else {
-    const lifted = await keyFileRemovedDrive(edited(MAIN_SRC,
-      "if (deskAiKept && deskAiKept.from === joinPolicyRead && deskAiKept.stamp === stamp) return deskAiKept.now; /* plant:desk-ai-key-stamp */",
-      "if (deskAiKept && deskAiKept.from === joinPolicyRead) return deskAiKept.now;"));
-    check(lifted.after > lifted.before,
-      "da25p with plant:desk-ai-key-stamp lifted, the running desk keeps sending after desk-ai-key.json is deleted and the leg above fails: "
-      + JSON.stringify(lifted));
   }
 });
 
@@ -1481,16 +1384,13 @@ await block(async () => {
   }
 });
 
-/* dw4: the person's switch, through the real reader: with the organisation's model not chosen nothing is offered or sent. */
-async function rewordReaderDrive(choice, mainSrc) {
+/* dw4: policy's switch, through the real reader: off, nothing is offered or sent. */
+async function rewordReaderDrive(on, mainSrc) {
   const kept = HARNESS_VARS.map(k => [k, process.env[k]]);
   HARNESS_VARS.forEach(k => { delete process.env[k]; });
   try {
     const fetch = fetchOf(() => ({ status: 200, text: chatSaying("Thanks.") }));
-    const ctx = loadMain({ fetch, mainSrc, safeStorage: SEAL, answer: (op) => op === "open" ? { ai: true, words: {}, look: {} } : null });
-    writeOrgSetting(ctx);
-    const file = path.join(ctx.electron.app.getPath("userData"), "desk-ai.json");
-    fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("\"choice\":\"organisation\"", "\"choice\":\"" + choice + "\""));
+    const ctx = loadMain({ fetch, mainSrc, policyText: orgPolicy(on), answer: (op) => op === "open" ? { ai: true, words: {}, look: {} } : null });
     const pick = await openOnSelection(ctx, "parcel", null);
     const fromDesk = await ctx.handle["etiuda:desk-reword"](ENGINE, { act: "shorter", words: "Thank you." });
     return { offered: !!pick.open.reword, ok: fromDesk.ok, fetches: fetch.calls.filter(isReword).length };
@@ -1500,14 +1400,14 @@ async function rewordReaderDrive(choice, mainSrc) {
   }
 }
 await block(async () => {
-  const off = await rewordReaderDrive("builtin"), on = await rewordReaderDrive("organisation");
+  const off = await rewordReaderDrive(0), on = await rewordReaderDrive(1);
   check(!off.offered && off.fetches === 0 && on.offered && on.fetches === 1,
-    "dw4 with the person's choice on the built-in model, the real reader offers no reword and a press sends nothing; on the organisation's it offers and sends: "
+    "dw4 with machine policy's switch off, the real reader offers no reword and a press sends nothing; on, it offers and sends: "
     + JSON.stringify({ off, on }));
   if (PLANTS_OFF) skipPlant("dw4p the switch taken out of deskAiConfig (ETIUDA_PLANTS=off)");
   else {
-    const lifted = await rewordReaderDrive("builtin", edited(MAIN_SRC, "  if (!j.on || !deskAiReadyOf(j, now.key)) return null;", "  if (!deskAiReadyOf(j, now.key)) return null;"));
-    check(lifted.offered && lifted.fetches > 0, "dw4p with the switch taken out of deskAiConfig, the built-in choice offers and sends and the leg above fails: "
+    const lifted = await rewordReaderDrive(0, edited(MAIN_SRC, "  if (!j.on || !deskAiReadyOf(j)) return null;", "  if (!deskAiReadyOf(j)) return null;"));
+    check(lifted.offered && lifted.fetches > 0, "dw4p with the switch taken out of deskAiConfig, policy's off offers and sends and the leg above fails: "
       + JSON.stringify(lifted));
   }
 });

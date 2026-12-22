@@ -26,7 +26,7 @@ import { relayizeDesk, relayMirrorOf, relayMirrorProgram, relayChannelOf } from 
 import { shellText, shellMain, shellRequire, shellWrite } from "./shell-code.cjs";
 let LEAD_PIN = null;
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 148 + 4 + 2 + 7 - 1 - 9 + 1 + 1; /* 962s5u3k: + 1; 962s5k: + 1; fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
+const EXPECTED = 148 + 4 + 2 + 7 - 1 - 9 + 1 + 1 + 1; /* 962s5u3k: + 1; 962s5k: + 1; fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
 
 /* Moved: the joining words were one paragraph (JOIN_EN_WAS, JOIN_PL_WAS). The confirm now says them as three lines and the whole
    statement one press away, {LEAD} filled with the lead's name, and the old paragraph has left the table. */
@@ -1713,6 +1713,30 @@ try {
       }
     }
 
+    /* A catalog carried from another team, as one kept on leaving it: nothing of it reaches this team's leader, by any of the three ways. */
+    const carried = async (name, sealed) => {
+      const { box, other } = await twoTeams(name);
+      join(box, 1, [entry(box.D, box.me, box.key, box.team, 1)], ["harbour-board"]);
+      const pin = askFor(box, name, quayBody, sealed ? other : null);
+      const grown = catalog(5, { id: box.me.id + "-1a2b3c4d", name: "Quay held, grown", card: S0_MARK, unsigned: true });
+      grown.grew = { id: "quay-held", rev: 4, sha: pin };
+      grown.desk = { id: box.me.id, key: box.me.key, box: box.me.box, name: "North desk" };
+      const wrote = await box.D.ask("etiuda:branch-write", "quay-1a2b3c4d", textOf(grown));
+      await box.D.ask("etiuda:team-join", "library", JSON.stringify([{ id: "quay-held", name: "quay.ec", loaded: true },
+        { id: grown.id, name: "grown.ec" }, { id: "north-lamps", name: "board.ec" }]), "");
+      const use = openSealedDoc(box.D, inUsePath(box.share, box.me.id), box.key);
+      return { copy: fs.existsSync(path.join(ownDir(box.share, box.me.id), "quay-1a2b3c4d.ec")), ok: !!wrote && wrote.ok === true,
+        named: !!use && !!use.catalog && use.catalog.sha256 === pin, rows: use && Array.isArray(use.library) ? use.library.map(r => r.name).sort().join("|") : "" };
+    };
+    {
+      const held = await carried("s0-carried", true);
+      const plain = await carried("s0-carried-plain", false);
+      check(!held.copy && !held.ok && !held.named && held.rows === "board.ec"
+          && plain.copy && plain.ok && plain.named && plain.rows === "board.ec|grown.ec|quay.ec",
+        "s0l a catalog opened from another team's envelope reaches this team's leader by no way: no working copy of it, no in-use note naming it, no Library row; "
+        + "the same catalog in the clear reaches by all three: " + JSON.stringify({ held, plain }));
+    }
+
     {
       const box = await arm("s0-nobox");
       put(box.share, "etiuda-team.json", textOf(sign({
@@ -2787,7 +2811,7 @@ try {
     }
   }
 
-  /* 15w8: Load of a file says the reason the read gave. A sealed file this desk cannot open is not left on Load the new revision.
+  /* 15w8: Load of a file says the reason the read gave. A sealed file this desk cannot open is not left on the button that loads a revision.
      The same #ecYes reads that absence, and a newer edition that is not sealed, which paints the button. */
   {
     const ST = await import(MOD("storage.js"));
@@ -3048,7 +3072,7 @@ try {
     const held = sealedEn.said.indexOf(disk) >= 0 && !sealedEn.edition
       && downEn.said.indexOf(disk) >= 0 && downPl.said.indexOf(diskPl) >= 0;
     check(held,
-      "15w8 a Load says why the file was not read, in the desk's language, and a sealed file this desk cannot open is not left on Load the new revision: "
+      "15w8 a Load says why the file was not read, in the desk's language, and a sealed file this desk cannot open is not left on the button that loads a revision: "
       + "sealed " + (sealedEn.said.indexOf(disk) >= 0) + ", edition " + (sealedEn.edition ? "shown" : "absent")
       + ", down " + (downEn.said.indexOf(disk) >= 0) + ", polish " + (downPl.said.indexOf(diskPl) >= 0)
       + ", " + painted + (sealedEn.wired ? ", painted button" : ", direct Load")
@@ -3087,12 +3111,12 @@ try {
     } catch (e) {
       openErr = String(e && e.message ? e.message : e).slice(0, 180);
     }
-    const oldMissed = !(made.some(n => n.id === "ecYes") || String(toastEl.innerHTML || "").indexOf("Load the new revision") >= 0);
-    const sameSel = openEn.edition === "Load the new revision" && stayed === "Load the new revision" && sealedEn.edition !== "Load the new revision";
+    const oldMissed = !(made.some(n => n.id === "ecYes") || String(toastEl.innerHTML || "").indexOf("Load rev 2") >= 0);
+    const sameSel = openEn.edition === "Load rev 2" && stayed === "Load rev 2" && sealedEn.edition !== "Load rev 2";
     const titleEl = document.querySelector("#ecTitle");
     const trustEl = document.querySelector(".ec-trust");
     check(sameSel && openEn.wired && oldMissed && !openErr,
-      "15w8 a newer edition that is not sealed paints Load the new revision, read by the same #ecYes the sealed file left empty: "
+      "15w8 a newer edition that is not sealed paints Load rev 2, read by the same #ecYes the sealed file left empty: "
       + "open " + JSON.stringify(openEn.edition) + ", stayed " + JSON.stringify(stayed)
       + ", sealed " + JSON.stringify(sealedEn.edition)
       + ", selector #ecYes"

@@ -181,6 +181,9 @@ function railHeaderEdge(){
   let bottom=0;
   const header=document.querySelector("header");
   if(header) bottom=Math.max(bottom, header.getBoundingClientRect().bottom);
+  /* The band of an ending seat stands under the header, and the panels begin below it, not over its words. */
+  const band=document.getElementById("doorBand");
+  if(band && !band.hidden) bottom=Math.max(bottom, band.getBoundingClientRect().bottom);
   /* The pill bar is deliberately NOT measured here: expanding it does not grow the
      header - the slot holds two lines and the pills overlay what is below, so the panel
      clears the header only and the expanded bar draws over it (docked sits one z below
@@ -396,7 +399,7 @@ function wireRailObservers(){
   if(typeof ResizeObserver!=="function") return;
   // The header moving changes where the panel starts, so its headroom is recomputed with the rail's.
   const railRO=new ResizeObserver(()=>{ scheduleRailGeometry(); syncFactsGeometry(); });
-  ["header","#pillsSlot","#pills"].forEach(sel=>{
+  ["header","#doorBand","#pillsSlot","#pills"].forEach(sel=>{
     const el=document.querySelector(sel);
     if(el) railRO.observe(el);
   });

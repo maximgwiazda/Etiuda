@@ -3,9 +3,10 @@
    (card-carry.js). Words are translated as they are built, since the panel redraws half of itself. */
 import { editionNoteText, wordDiff } from "./edition-changes.js";
 import { takeTeamText, teamTextTaken } from "./card-carry.js";
+import { newsFrom } from "./revision-news.js";
 import { cardText, cardTitle } from "./card-model.js";
 import { openDialog } from "./dialog.js";
-import { t, counted, uiLang } from "./ui-lang.js";
+import { t, counted, uiLang, editionDay } from "./ui-lang.js";
 import { esc } from "./esc.js";
 import { pack } from "./pack.js";
 import { lang } from "./app-state.js";
@@ -56,9 +57,9 @@ function editionSubline(it,c){
   return "";
 }
 // `own` answers a row's small line in place of the offer's, for a colleague's desk.
-function editionRowInner(it,held,c,own){
-  const sub=own?own(it):editionSubline(it,c), pledge=editionPledgeLine(it);
-  return '<span class="ec-kind">'+esc(editionKindWord(it.kind))+'</span>'
+function editionRowInner(it,held,c,own,kind){
+  const sub=own?own(it):editionSubline(it,c), pledge=editionPledgeLine(it), word=kind===undefined?editionKindWord(it.kind):kind;
+  return (word?'<span class="ec-kind">'+esc(word)+'</span>':'')
     +'<span class="ec-t">'+esc(cardTitle(editionCard(it,held,c))||it.id)
     +(pledge?'<small>'+esc(pledge)+'</small>':'')
     +(sub?'<small>'+esc(sub)+'</small>':'')+'</span>';
@@ -71,7 +72,8 @@ function editionOfferHtml(c,held,changes){
   const shown=editionShown(items), more=items.length-shown;
   return '<div class="ec-change">'
     +(note?editionNoteHtml(note,"ec-note"):'')
-    +(items.length?editionCountsHtml(changes.counts):'')
+    // The rows say their own kinds; the counts stand only where some rows are not shown.
+    +(more>0?editionCountsHtml(changes.counts):'')
     +(items.length?'<ul class="ec-list">'+items.slice(0,shown)
         .map(it=>'<li data-ec-id="'+esc(it.id)+'">'+editionRowInner(it,held,c)+'</li>').join("")+'</ul>':'')
     +(more>0?'<div class="ec-more">'+esc(t("and {N} more").split("{N}").join(String(more)))+'</div>':'')
@@ -119,8 +121,10 @@ function editionPaneHtml(it,held,c,desk){
     }
     // The choice sits under the last of the agent's own versions, and the pressed one is the choice made.
     const last=own.map((v,i)=>v!=null && !blocks[i].kept?i:-1).reduce((a,b)=>Math.max(a,b),-1), took=teamTextTaken(c,it.id);
+    // An older file's text is not the new one, so its button names the revision.
+    const older=!desk && +c.rev<+(held && held.rev);
     const acts='<div class="ed-acts">'
-      +'<button type="button" class="btn" data-ed-take="1" aria-pressed="'+took+'">'+esc(t("Take the team's new text"))+'</button>'
+      +'<button type="button" class="btn" data-ed-take="1" aria-pressed="'+took+'">'+esc(older ? t("Take the text of rev {R}").split("{R}").join(String(c.rev)) : t("Take the new text"))+'</button>'
       +'<button type="button" class="btn" data-ed-take="0" aria-pressed="'+!took+'">'+esc(t("Keep mine"))+'</button></div>';
     blocks.forEach((f,i)=>{
       if(blocks.length>1 || f.field!=="body" || it.stamp) rows+='<div class="ed-field">'+esc(editionFieldWord(f.field)+(many?" · "+f.code.toUpperCase():""))+'</div>';
@@ -145,22 +149,42 @@ function editionPaneHtml(it,held,c,desk){
  *  and the offer's own three ways out: keep, load and back to the bubble. A colleague's desk comes as `o.desk`, its
  *  title, heads, the word for the way back and its take (editionPaneHtml); its file carries no note of its own. */
 function openEditionPanel(o){
-  const items=o.changes.items, c=o.c, desk=o.desk||null, sub=desk?desk.sub:null;
+  const c=o.c, desk=o.desk||null, sub=desk?desk.sub:null, older=!desk && +c.rev<+(o.held && o.held.rev);
+  /* Before a load, the list stands in this desk's order, under a heading for each: reworded here, used, the others, new, and
+     those not in the file or withdrawn. */
+  const used=desk ? null : new Set(newsFrom(o.held,c,o.changes,{}).items.filter(x=>x.used).map(x=>x.id));
+  const group=it=>(it.kind==="retired"||it.kind==="removed") ? 4 : it.own ? 0 : used.has(it.id) ? 1 : it.kind==="changed" ? 2 : 3;
+  const items=desk ? o.changes.items : o.changes.items.slice().sort((a,z)=>group(a)-group(z));
   let at=Math.max(0,items.findIndex(it=>it.own));
   const note=desk?"":editionNoteText(c,uiLang());
-  const row=(it,i)=>'<button type="button" class="ed-row" data-ed-at="'+i+'"'+(i===at?' aria-current="true"':'')+'>'
-    +editionRowInner(it,o.held,c,sub)+'</button>';
+  const notIn=older ? t("Not in rev {R}").split("{R}").join(String(c.rev)) : t("Withdrawn");
+  const heads=desk ? [] : [t("You have reworded"), t("You use"), t("Others"), t("New"), notIn];
+  // The heading says the kind of its rows, so a row says it only where the heading does not.
+  const rowKind=it=>desk ? undefined : group(it)===4 ? (older ? "" : t("withdrawn")) : it.kind==="restored" ? t("restored") : "";
+  const rowSub=it=>(desk ? sub : it.kind==="changed" && it.own && !teamTextTaken(c,it.id) ? ()=>"" : undefined);
+  const inner=it=>editionRowInner(it,o.held,c,rowSub(it),rowKind(it));
+  const head=(it,i)=>{
+    if(desk || (i && group(items[i-1])===group(it))) return "";
+    return '<div class="ed-group"><span>'+esc(heads[group(it)])+'</span><span>'+items.filter(x=>group(x)===group(it)).length+'</span></div>';
+  };
+  const row=(it,i)=>head(it,i)+'<button type="button" class="ed-row" data-ed-at="'+i+'"'+(i===at?' aria-current="true"':'')+'>'
+    +inner(it)+'</button>';
   openDialog({
     cls:"ed-modal",
-    title:desk?desk.title:editionSaid(o.ed,t("What is new in rev {R}"),t("What is new in revision {E}")),
+    title:desk?desk.title:o.ed.r!=null && o.ed.e ? t("Rev {R}, {DATE}").split("{R}").join(String(o.ed.r)).split("{DATE}").join(editionDay(o.ed.e))
+      : editionSaid(o.ed,t("What is new in rev {R}"),t("What is new in revision {E}")),
     name:o.name,
     back:o.back,
     body:'<div class="ed-panel" data-i18n-skip><div class="ed-left">'
-      +(note?editionNoteHtml(note,"ed-note"):'')+editionCountsHtml(o.changes.counts)
+      +(note?editionNoteHtml(note,"ed-note"):'')+(desk?editionCountsHtml(o.changes.counts):'')
       +'<div class="ed-list">'+items.map(row).join("")+'</div></div>'
       +'<div class="ed-pane" id="edPane" aria-live="polite"></div></div>',
-    actions:'<button type="button" class="btn" id="edKeep">'+esc(desk?desk.keep:t("Keep current"))+'</button>'
-      +(desk?'':'<button type="button" class="btn primary" id="edLoad">'+esc(t("Load the new revision"))+'</button>'),
+    actions:desk ? '<button type="button" class="btn" id="edKeep">'+esc(desk.keep)+'</button>'
+      // Over an older file the filled button is the one that keeps the newer revision.
+      : older ? '<button type="button" class="btn" id="edLoad">'+esc(t("Load rev {R}").split("{R}").join(String(c.rev)))+'</button>'
+        +'<button type="button" class="btn primary" id="edKeep">'+esc(t("Keep rev {R}").split("{R}").join(String(o.held.rev)))+'</button>'
+      : '<button type="button" class="btn" id="edKeep">'+esc(t("Not now"))+'</button>'
+        +'<button type="button" class="btn primary" id="edLoad">'+esc(c.rev!=null ? t("Load rev {R}").split("{R}").join(String(c.rev)) : t("Load the new revision"))+'</button>',
     wire:()=>{
       const pane=document.getElementById("edPane"), list=document.querySelector(".ed-list");
       const draw=()=>{
@@ -168,7 +192,7 @@ function openEditionPanel(o){
         // A new card placed or given back: its row and the pane drawn again, and the focus put where the act left it.
         if(desk && desk.wirePlace) desk.wirePlace(pane, items[at], sel=>{
           const r=list.querySelector('[data-ed-at="'+at+'"]');
-          if(r) r.innerHTML=editionRowInner(items[at],o.held,c,sub);
+          if(r) r.innerHTML=inner(items[at]);
           draw();
           const f=sel && pane.querySelector(sel);
           if(f){ f.focus(); if(f.setSelectionRange) f.setSelectionRange(f.value.length,f.value.length); }
@@ -177,7 +201,7 @@ function openEditionPanel(o){
           b.onclick=()=>{
             desk.toggle(items[at]);
             const r=list.querySelector('[data-ed-at="'+at+'"]');
-            if(r) r.innerHTML=editionRowInner(items[at],o.held,c,sub);
+            if(r) r.innerHTML=inner(items[at]);
             draw();
           };
         });
@@ -185,7 +209,7 @@ function openEditionPanel(o){
           b.onclick=()=>{
             takeTeamText(c,items[at].id,b.getAttribute("data-ed-take")==="1");
             const r=list.querySelector('[data-ed-at="'+at+'"]');
-            if(r) r.innerHTML=editionRowInner(items[at],o.held,c);
+            if(r) r.innerHTML=inner(items[at]);
             o.taken();
             draw();
           };

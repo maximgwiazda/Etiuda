@@ -49,6 +49,7 @@ try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true,
     args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   const p = await browser.newPage();
+  await p.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
   await p.setViewport({ width: 1500, height: 950 });
   await p.evaluateOnNewDocument(() => {
     try { for (const k of ["eTourDone_v3", "eTourInvite_v3", "eFirstSigninSeen", "eNameAsked"]) localStorage.setItem(k, "1"); } catch (e) {}
