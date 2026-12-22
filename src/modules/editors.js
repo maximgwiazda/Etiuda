@@ -117,6 +117,7 @@ function openCategoryEditor(k,fromPill,onMade){
     lead: '<i class="edp-kind">'+edpIcon("category")+'</i>',
     place: CATEGORY_KIND.place,
     lines: CATEGORY_KIND.lines,
+    restore: CATEGORY_KIND.back,
     entry: isNew?null:k,
     again: ()=>openCategoryEditor(k, fromPill, onMade),
     subject: ()=>isNew ? "" : CATS[k]==null ? null : JSON.stringify([CATS[k], catIconKey(k), catSlot(k), isAlwaysCat(k),
@@ -373,6 +374,7 @@ function openIntentEditor(idx, fromManage, onMade){
     lead: '<i class="edp-kind">'+edpIcon("scenario")+'</i>',
     place: SCENARIO_KIND.place,
     lines: SCENARIO_KIND.lines,
+    restore: SCENARIO_KIND.back,
     entry: id,
     again: ()=>openIntentEditor(isNew ? null : intentIdxOfId(id), fromManage, onMade),
     /* A reply linked or renamed elsewhere shows in the list. */
@@ -518,13 +520,24 @@ function openIntentEditor(idx, fromManage, onMade){
 const SCENARIO_KIND={place:"intent",
   lines:{edition:"A newer revision changed this scenario while it was open. Save keeps what is written here, and Reset takes the new revision's.",
     gone:"This scenario is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
-    elsewhere:"This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."},
-  back:id=>{ const i=id==null ? null : intentIdxOfId(id); if(i==null || i>=0) openIntentEditor(i); }};
+    elsewhere:"This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.",
+    asNew:"This scenario is no longer in the catalog. Create adds it as your own."},
+  back:id=>{
+    const i=id==null ? null : intentIdxOfId(id);
+    if(i==null || (i>=0 && (pack.intentRemoved||[]).indexOf(id)<0)){ openIntentEditor(i); return ""; }
+    openIntentEditor(null);
+    return SCENARIO_KIND.lines.asNew;
+  }};
 const CATEGORY_KIND={place:"category",
   lines:{edition:"A newer revision changed this category while it was open. Save keeps what is written here, and Reset takes the new revision's.",
     gone:"This category is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
-    elsewhere:"This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."},
-  back:k=>{ if(k==null) openCategoryEditor(null,true); else if(CATS[k]) openCategoryEditor(k); }};
+    elsewhere:"This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.",
+    asNew:"This category is no longer in the catalog. Create adds it as your own."},
+  back:k=>{
+    if(k!=null && CATS[k]){ openCategoryEditor(k); return ""; }
+    openCategoryEditor(null,true);
+    return k==null ? "" : CATEGORY_KIND.lines.asNew;
+  }};
 
 export {
   SCENARIO_KIND, CATEGORY_KIND,

@@ -9948,14 +9948,13 @@ const CARD_B = {
         return eq([one, all, none, desk, order].join(" || "), "false|Edit card|1|false || true|true|0|1|true || false || true|true|0 || true");
       });
 
-    check("dialog.js", "1018g the sheet and the words: a minimised editor is not drawn, the stack's front stands over the heads, the showcase dims and takes the press, the button sits first in the floating stack and turns amber in the flag's colour, an unsaved head carries the same dot, and every new line has its Polish",
+    check("dialog.js", "1018g the sheet and the words: a minimised editor is not drawn, the stack's front stands over the heads, the showcase dims and takes the press, the button sits first in the floating stack and turns amber in the flag's colour and every new line has its Polish",
       () => {
         const tpl = tplNow(), ul = fs.readFileSync(join(MODDIR, "ui-lang.js"), "utf8");
         const lines = [".modal .modal-card.ed-min{display:none}", ".modal.ed-stack #modalCard{z-index:9}", ".modal .modal-card.ed-back > :not(h2){visibility:hidden}",
           ".modal.ed-show{z-index:200;pointer-events:auto}", ".modal.ed-show:not([hidden]) .modal-bg{opacity:1;animation:eModalBgIn var(--m-scrim) ease both}",
           ".modal.ed-show .modal-card.ed-min{display:flex;transform-origin:0 0;animation:none}", ".modal.ed-show .modal-card.ed-off{visibility:hidden}",
-          ".fab-eds.unsaved .fab-badge{background:var(--flag);color:#fff}", "body.ed-up .fab-stack{z-index:201}",
-          ".modal-card.ed-unsaved > h2::before{content:\"\";flex:none;width:8px;height:8px;border-radius:50%;background:var(--flag)}"];
+          ".fab-eds.unsaved .fab-badge{background:var(--flag);color:#fff}", "body.ed-up .fab-stack{z-index:201}"];
         const fabFirst = /<div id="fabStack" class="fab-stack">\n<button type="button" id="edFab" class="fab fab-eds" hidden>/.test(tpl);
         const words = ["Minimise this editor", "Bring back the minimised editor", "Bring back the minimised editors", "Choose a minimised editor", "Its unsaved changes are kept", "Unsaved changes in them are kept"];
         const missing = lines.filter(l => tpl.indexOf(l) < 0), pl = words.filter(w => ul.indexOf(JSON.stringify(w) + ":") < 0);

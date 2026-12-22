@@ -3043,8 +3043,6 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .modal.ed-cornered .modal-card{max-height:calc(100vh - var(--ed-corner) - 16px)}
 .modal .modal-card.ed-back{transform-origin:50% 0}
 .modal .modal-card.ed-back > :not(h2){visibility:hidden}
-/* UNSAVED WORK in an editor's head: the flag's amber, the colour the action button wears for it. */
-.modal-card.ed-unsaved > h2::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--flag)}
 /* THE SHOWCASE (dialog.js, edShowOpen): the minimised editors side by side, scaled from their top left corner over the dim,
    the last used ringed and every one a press away, the ones showing hidden meanwhile. */
 .modal.ed-show{z-index:200;pointer-events:auto}
@@ -3094,6 +3092,7 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp-page{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable;overscroll-behavior:contain}
 .edp-in{padding:14px 12px 20px 22px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-content:start}
 .edp-in .mf{margin:0;gap:5px}
+.edp-in > .modal-note{padding:0}
 .edp-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
 .edp .edp-head h3{font:350 23px/1.25 var(--sans-display)}
 .edp .edp-head p{color:var(--edp-di);margin-top:2px;font-size:13.5px;text-wrap:pretty}
@@ -9796,12 +9795,15 @@ What is typed here stays in this browser.`;
     "Switch between the desk and the editor": "Przełącz między odpowiedziami a edytorem",
     "A newer revision changed this reply while it was open. Save keeps what is written here, and Reset takes the new revision's.": "Nowe wydanie zmieniło tę odpowiedź, gdy była otwarta. Zapisz zachowa to, co jest tutaj, a Przywróć weźmie wersję z nowego wydania.",
     "This reply is no longer in the catalog, so nothing here can be saved. The text can still be copied.": "Tej odpowiedzi nie ma już w katalogu, więc niczego tu nie da się zapisać. Tekst można nadal skopiować.",
+    "This reply is no longer in the catalog. Create adds it as your own.": "Tej odpowiedzi nie ma już w katalogu. Utwórz doda ją jako własną.",
     "This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.": "Ta odpowiedź zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
     "A newer revision changed this scenario while it was open. Save keeps what is written here, and Reset takes the new revision's.": "Nowe wydanie zmieniło tę sytuację, gdy była otwarta. Zapisz zachowa to, co jest tutaj, a Przywróć weźmie wersję z nowego wydania.",
     "This scenario is no longer in the catalog, so nothing here can be saved. The text can still be copied.": "Tej sytuacji nie ma już w katalogu, więc niczego tu nie da się zapisać. Tekst można nadal skopiować.",
+    "This scenario is no longer in the catalog. Create adds it as your own.": "Tej sytuacji nie ma już w katalogu. Utwórz doda ją jako własną.",
     "This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.": "Ta sytuacja zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
     "A newer revision changed this category while it was open. Save keeps what is written here, and Reset takes the new revision's.": "Nowe wydanie zmieniło tę kategorię, gdy była otwarta. Zapisz zachowa to, co jest tutaj, a Przywróć weźmie wersję z nowego wydania.",
     "This category is no longer in the catalog, so nothing here can be saved. The text can still be copied.": "Tej kategorii nie ma już w katalogu, więc niczego tu nie da się zapisać. Tekst można nadal skopiować.",
+    "This category is no longer in the catalog. Create adds it as your own.": "Tej kategorii nie ma już w katalogu. Utwórz doda ją jako własną.",
     "This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.": "Ta kategoria zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
     "Moves the keyboard between the replies and an open editor": "Przenosi klawiaturę między odpowiedziami a otwartym edytorem",
     "Editor: next language": "Edytor: następny język",
@@ -23793,7 +23795,8 @@ What is typed here stays in this browser.`;
   var wordsOf = (c) => JSON.stringify(["t", "body", "note"].map((f) => cardFieldKeys(f).map((k) => String(c[k] == null ? "" : c[k]))));
   async function keepShared(cur, say) {
     const offered2 = heldForm(cur.card || {}, catalogToV2(hooks.currentCatalog({ asIs: true })));
-    if (offered2 && (pack.custom || []).some((c) => c && c.from && c.from.desk === cur.from && c.from.card === (cur.card && cur.card.id) && wordsOf(c) === wordsOf(offered2))) return "had";
+    const isHeld = (list2) => !!offered2 && (list2 || []).some((c) => c && c.from && c.from.desk === cur.from && c.from.card === (cur.card && cur.card.id) && wordsOf(c) === wordsOf(offered2));
+    if (isHeld(pack.custom)) return "had";
     const refused = sharedReplyRefusal(cur.card, cur.fromName);
     if (refused) {
       say(refused);
@@ -23803,7 +23806,11 @@ What is typed here stays in this browser.`;
     const catalogId = sc && sc.id || "";
     const opened = JSON.stringify({ from: cur.from, team: cur.team, card: JSON.stringify(cur.card) });
     const res = await shareKeepCard(opened, catalogId);
-    if (res && res.already) return "had";
+    if (res && res.already) {
+      if (isHeld(cards)) return "had";
+      say(t("This reply could not be kept just now."));
+      return null;
+    }
     if (!res || res.ok !== true || !res.card) {
       say(res && res.reason ? String(res.reason) : t("This reply could not be kept just now."));
       return null;
@@ -26636,6 +26643,7 @@ What is typed here stays in this browser.`;
       }
       edActiveWin.kind = cfg.place;
       edActiveWin.lines = cfg.lines;
+      edActiveWin.restore = cfg.restore;
       edActiveWin.entry = entry;
       edFrontHist(edActiveWin);
       edEntry = entry;
@@ -26838,7 +26846,7 @@ What is typed here stays in this browser.`;
     const now = edSubjectNow();
     if (now === void 0 || now === edSubjectSig) return;
     if (now === null) {
-      edMarkGone();
+      if (cause !== "edition" || !edDirty() || !edCarryToNew()) edMarkGone();
       return;
     }
     if (!edDirty() && edAgain) {
@@ -26878,18 +26886,37 @@ What is typed here stays in this browser.`;
     });
     refreshDialogReset();
   }
-  function edSayLine(text) {
-    const old = modalCard.querySelector(":scope > .modal-note");
-    if (old) old.remove();
-    const h = modalCard.querySelector(":scope > h2");
-    if (!h) return;
+  function edNote(text) {
     const p = document.createElement("p");
     p.className = "modal-note";
     p.setAttribute("role", "status");
     p.innerHTML = '<span class="modal-note-dot" aria-hidden="true"></span><span class="modal-note-t"></span>';
     p.querySelector(".modal-note-t").textContent = text;
+    return p;
+  }
+  function edSayLine(text) {
+    const old = modalCard.querySelector(":scope > .modal-note");
+    if (old) old.remove();
+    const h = modalCard.querySelector(":scope > h2");
+    if (!h) return;
+    const p = edNote(text);
     h.after(p);
     translateTree(p);
+  }
+  function edAsNew(typed2, line) {
+    edRetype(typed2);
+    const top = modalCard.querySelector(".edp-in");
+    if (!top) return;
+    const p = edNote(line);
+    top.prepend(p);
+    translateTree(p);
+  }
+  function edCarryToNew() {
+    const typed2 = edTyped(), restore = edActiveWin.restore, entry = edEntry;
+    if (!restore) return false;
+    const line = edSelfRedraw(() => restore(entry));
+    if (line) edAsNew(typed2, line);
+    return !!line;
   }
   var edWins = [];
   var edHist = [];
@@ -27180,12 +27207,18 @@ What is typed here stays in this browser.`;
       if (!h || !open2 || typeof open2[h.kind] !== "function" || !h.typed || !Array.isArray(h.typed.fields)) return;
       const was = { fields: h.typed.fields, keys: h.typed.keys || [], segs: h.typed.segs || [] };
       const base = h.base && Array.isArray(h.base.fields) ? h.base : null;
+      let line;
       try {
-        open2[h.kind](h.entry);
+        line = open2[h.kind](h.entry);
       } catch (e) {
         return;
       }
-      if (modalEl.hidden || edPlaceKind !== h.kind || String(edEntry == null ? "" : edEntry) !== String(h.entry == null ? "" : h.entry)) return;
+      const on = line ? null : h.entry;
+      if (modalEl.hidden || edPlaceKind !== h.kind || String(edEntry == null ? "" : edEntry) !== String(on == null ? "" : on)) return;
+      if (line) {
+        edAsNew(was, line);
+        return;
+      }
       const keep = base ? edTouched(was, base) : null;
       const under = keep ? edChangedUnder(base, was, edTyped(), keep) : null;
       edRetype(was, keep || void 0);
@@ -42862,6 +42895,7 @@ What is typed here stays in this browser.`;
       lead: '<i class="edp-kind">' + edpIcon("reply") + "</i>",
       place: CARD_KIND.place,
       lines: CARD_KIND.lines,
+      restore: CARD_KIND.back,
       entry: savedId,
       /* What another editor saved shows here: the category chips and the linked scenarios, the picks kept. */
       refresh: (root) => cardEditorRefresh(nx, root),
@@ -43258,10 +43292,16 @@ What is typed here stays in this browser.`;
     lines: {
       edition: "A newer revision changed this reply while it was open. Save keeps what is written here, and Reset takes the new revision's.",
       gone: "This reply is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
-      elsewhere: "This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."
+      elsewhere: "This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.",
+      asNew: "This reply is no longer in the catalog. Create adds it as your own."
     },
     back: (id) => {
-      if (id == null || findCard(id)) openCardEditor(id);
+      if (id == null || findCard(id) && (pack.removed || []).indexOf(id) < 0) {
+        openCardEditor(id);
+        return "";
+      }
+      openCardEditor(null);
+      return CARD_KIND.lines.asNew;
     }
   };
 
@@ -43359,6 +43399,7 @@ What is typed here stays in this browser.`;
       lead: '<i class="edp-kind">' + edpIcon("category") + "</i>",
       place: CATEGORY_KIND.place,
       lines: CATEGORY_KIND.lines,
+      restore: CATEGORY_KIND.back,
       entry: isNew ? null : k,
       again: () => openCategoryEditor(k, fromPill, onMade),
       subject: () => isNew ? "" : CATS[k] == null ? null : JSON.stringify([
@@ -43636,6 +43677,7 @@ What is typed here stays in this browser.`;
       lead: '<i class="edp-kind">' + edpIcon("scenario") + "</i>",
       place: SCENARIO_KIND.place,
       lines: SCENARIO_KIND.lines,
+      restore: SCENARIO_KIND.back,
       entry: id,
       again: () => openIntentEditor(isNew ? null : intentIdxOfId(id), fromManage, onMade),
       /* A reply linked or renamed elsewhere shows in the list. */
@@ -43803,11 +43845,17 @@ What is typed here stays in this browser.`;
     lines: {
       edition: "A newer revision changed this scenario while it was open. Save keeps what is written here, and Reset takes the new revision's.",
       gone: "This scenario is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
-      elsewhere: "This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."
+      elsewhere: "This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.",
+      asNew: "This scenario is no longer in the catalog. Create adds it as your own."
     },
     back: (id) => {
       const i = id == null ? null : intentIdxOfId(id);
-      if (i == null || i >= 0) openIntentEditor(i);
+      if (i == null || i >= 0 && (pack.intentRemoved || []).indexOf(id) < 0) {
+        openIntentEditor(i);
+        return "";
+      }
+      openIntentEditor(null);
+      return SCENARIO_KIND.lines.asNew;
     }
   };
   var CATEGORY_KIND = {
@@ -43815,11 +43863,16 @@ What is typed here stays in this browser.`;
     lines: {
       edition: "A newer revision changed this category while it was open. Save keeps what is written here, and Reset takes the new revision's.",
       gone: "This category is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
-      elsewhere: "This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."
+      elsewhere: "This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.",
+      asNew: "This category is no longer in the catalog. Create adds it as your own."
     },
     back: (k) => {
-      if (k == null) openCategoryEditor(null, true);
-      else if (CATS[k]) openCategoryEditor(k);
+      if (k != null && CATS[k]) {
+        openCategoryEditor(k);
+        return "";
+      }
+      openCategoryEditor(null, true);
+      return k == null ? "" : CATEGORY_KIND.lines.asNew;
     }
   };
 

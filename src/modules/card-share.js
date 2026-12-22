@@ -316,8 +316,9 @@ const wordsOf=c=>JSON.stringify(["t","body","note"].map(f=>cardFieldKeys(f).map(
 async function keepShared(cur, say){
   /* A quit while the Undo stands offers a kept reply again. The desk's own replies are written before the file the shell reads. */
   const offered=heldForm(cur.card||{}, catalogToV2(hooks.currentCatalog({asIs:true})));
-  if(offered && (pack.custom||[]).some(c=>c && c.from && c.from.desk===cur.from && c.from.card===(cur.card && cur.card.id)
-    && wordsOf(c)===wordsOf(offered))) return "had"; /* plant:share-had-same-words */
+  const isHeld=list=>!!offered && (list||[]).some(c=>c && c.from && c.from.desk===cur.from && c.from.card===(cur.card && cur.card.id)
+    && wordsOf(c)===wordsOf(offered));
+  if(isHeld(pack.custom)) return "had"; /* plant:share-had-same-words */
   /* Refused before the host keeps anything, as a picked file writing a former spelling is. */
   const refused=sharedReplyRefusal(cur.card, cur.fromName); /* plant:share-keep-refusal */
   if(refused){ say(refused); return null; }
@@ -325,7 +326,11 @@ async function keepShared(cur, say){
   const catalogId=(sc && sc.id) || "";
   const opened=JSON.stringify({ from: cur.from, team: cur.team, card: JSON.stringify(cur.card) });
   const res=await shareKeepCard(opened, catalogId);
-  if(res && res.already) return "had";
+  /* The file can hold a reply the desk took back and could not write out: that one is not kept. */
+  if(res && res.already){
+    if(isHeld(cards)) return "had";
+    say(t("This reply could not be kept just now.")); return null;
+  }
   if (!res || res.ok !== true || !res.card) { /* plant:share-verdict-first */
     say((res && res.reason) ? String(res.reason) : t("This reply could not be kept just now.")); return null;
   }
