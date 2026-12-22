@@ -42,7 +42,7 @@ console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " +
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const STILLS = process.env.DESK_FLAG_STILLS ? path.resolve(process.env.DESK_FLAG_STILLS) : "";
-const EXPECTED = 146;
+const EXPECTED = 154;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
