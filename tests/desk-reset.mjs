@@ -1277,7 +1277,7 @@ function mainDecl(src, start) {
   if (/^(const|let) /.test(start)) return src.slice(at + 1, src.indexOf("\n", at + 1));
   return src.slice(at + 1, src.indexOf("\n}", at + 1) + 2);
 }
-const LEAVE_DECLS = ["const RESET_LEAVE_KIND", "function resetLeaveFile(", "let resetLeaveText", "function resetLeaveRead(", "function resetLeaveWrite(", "function resetLeaveAdd(",
+const LEAVE_DECLS = ["const RESET_LEAVE_KIND", "function resetLeaveFile(", "function resetLeaveRead(", "function resetLeaveWrite(", "function resetLeaveAdd(",
   "function resetLeaveOwed(", "let resetLeaveFlight", "function resetLeaveAgain(", "async function resetLeaveSend(", "let SIGNOUT_SERVICE", "const SIGNOUT_DESK_LINE",
   "function signoutDeskBytes(", "function signoutDeskBody(", "async function signoutAsk(", "async function storeRelayLeave(", "function openPrivate(", "function branchIdOf("];
 async function leaveScene(main, M, swap) {
