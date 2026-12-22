@@ -134,7 +134,8 @@ import * as searchMeaning from "./modules/search-meaning.js";
 import * as orgModelMod from "./modules/org-model.js";
 import * as proxyAsk from "./modules/proxy-ask.js";
 import * as signin from "./modules/signin.js";
-Object.assign(globalThis, bubble, icons, stock, polish, contentModel, words, greeting, cardFields, cardFlag, cardFlagDesk, cardShare, catRoles, env, cardModel, cardBlocks, storage, columns, spell, scoring, affinity, intentText, maintenance, shortcuts, cardOrder, catalog, catalogV2, collapse, tour, editors, catalogFile, cardCarry, langTabs, cardEditor, cardMargin, cardChain, macrosJson, tabs, motion, fifth, manage, settings, cardSearch, listPointer, facts, uiLang, railList, personalPack, shed, favourites, railPanel, paint, searchMarks, emptyMark, launchMarkMod, dialog, headerMenus, cardScore, searchBox, keydown, catalogOffer, catalogHistory, teamJoin, editionChangesMod, editionPanel, deskLook, catalogTrustMod, pops, recency, onOpen, localMemory, shortcutsList, pillState, catIdentity, catRelevance, about, pillNavPeek, cardIntent, pageScroll, entryWalk, intentId, cssEsc, pillWalk, catalogBoot, catSet, esc, copyEntry, cardNode, intentClear, escapeLadder, cardBody, pool, roleDrum, roleTurn, variables, genderDrum, genderTurn, fieldClear, cutText, dom, theme, cardCounts, rebuild, render, mark, intentPick, notePane, cardReword, deck, pillsBar, langSeg, repaint, pillsBox, agent, ids, browserSuggest, runShortcut, appState, host, hookSlots, restart, pick, nextDock, lanes, editionMarksMod, screenTabs, searchMeaning, orgModelMod, proxyAsk, statusText);
+import * as typingAside from "./modules/typing-aside.js";
+Object.assign(globalThis, bubble, icons, stock, polish, contentModel, words, greeting, cardFields, cardFlag, cardFlagDesk, cardShare, catRoles, env, cardModel, cardBlocks, storage, columns, spell, scoring, affinity, intentText, maintenance, shortcuts, cardOrder, catalog, catalogV2, collapse, tour, editors, catalogFile, cardCarry, langTabs, cardEditor, cardMargin, cardChain, macrosJson, tabs, motion, fifth, manage, settings, cardSearch, listPointer, facts, uiLang, railList, personalPack, shed, favourites, railPanel, paint, searchMarks, emptyMark, launchMarkMod, dialog, headerMenus, cardScore, searchBox, keydown, catalogOffer, catalogHistory, teamJoin, editionChangesMod, editionPanel, deskLook, catalogTrustMod, pops, recency, onOpen, localMemory, shortcutsList, pillState, catIdentity, catRelevance, about, pillNavPeek, cardIntent, pageScroll, entryWalk, intentId, cssEsc, pillWalk, catalogBoot, catSet, esc, copyEntry, cardNode, intentClear, escapeLadder, cardBody, pool, roleDrum, roleTurn, variables, genderDrum, genderTurn, fieldClear, cutText, dom, theme, cardCounts, rebuild, render, mark, intentPick, notePane, cardReword, deck, pillsBar, langSeg, repaint, pillsBox, agent, ids, browserSuggest, runShortcut, appState, host, hookSlots, restart, pick, nextDock, lanes, editionMarksMod, screenTabs, searchMeaning, orgModelMod, proxyAsk, statusText, typingAside);
 
 /* These are replaced wholesale rather than filled in place, so the monolith has to read the
    binding rather than the copy taken above, before any catalog existed. A name mutated in place
@@ -294,17 +295,10 @@ function boot(){
     runShortcut: runShortcut.runShortcut,
     saveOwnWork: catalogFile.saveOwnWork,
     betweenConversations: tabs.betweenConversations,
-    unsavedEditors: ()=>dialog.edUnsaved()+facts.factsUnsaved(),
+    unsavedEditors: typingAside.unsavedEditors,
     saveSession: tabs.saveTabSession,
-    heldTyping: ()=>({editors:dialog.edTypingNow(), facts:facts.factsTypingNow()}),
-    typingBack: t=>{
-      /* An entry no longer here is not opened: a reply, a scenario or a category by its id. */
-      dialog.edTypingBack(t.editors, {
-        card: id=>{ if(id==null || cardModel.findCard(id)) cardEditor.openCardEditor(id); },
-        intent: id=>{ const i=id==null ? null : intentId.intentIdxOfId(id); if(i==null || i>=0) editors.openIntentEditor(i); },
-        category: k=>{ if(k!=null && CATS[k]) editors.openCategoryEditor(k); }});
-      facts.factsTypingBack(t.facts);
-    },
+    heldTyping: typingAside.heldTyping,
+    typingBack: typingAside.typingBack,
   });
   /* The language this window last showed, which seeds the first tab; a first run starts in the
      interface's own, which follows the system. syncLangSeg clamps it to what the catalog speaks. */
