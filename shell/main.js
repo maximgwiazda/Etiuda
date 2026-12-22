@@ -10989,19 +10989,19 @@ function signinLeads(held, team) { return Array.isArray(held.own) && held.own.so
 /* The door a Join left waiting is owed, once the seat it waited for hands it: its place among the doors `shown`, and `held` without the
    debt, so it is knocked once; -1 and `held` as it was where no door of that team under the inviting lead's key is shown. Two leads'
    doors may name one team id, so the team alone picks none. Where the Join moved the person, the order that names the team brings this
-   desk there (signinMoveNow, signinOrderNow), so the debt goes without a knock; but at the door shown of a team this account leads, which no
-   order joins, the knock is the person's press. */
+   desk there (signinMoveNow, signinOrderNow), so at the door shown the debt goes without a knock; but at that of a team this account leads,
+   which no order joins, the knock is the person's press. An order that came before the door pays nothing. */
 function signinJoinKnockOf(held, shown) {
   const k = held && held.joinKnock && typeof held.joinKnock === "object" ? held.joinKnock : {};
   const team = typeof k.team === "string" ? k.team : "", lead = typeof k.lead === "string" ? k.lead : "";
   const want = held && held.orders && held.orders.joining;
   const d = team && lead ? (shown || []).find(x => held.doors[x.n] && held.doors[x.n].team === team && held.doors[x.n].lead === lead) : null; /* plant:knock-team */
-  if (team && want && want.team === team && !(d && signinLeads(held, team))) {
+  if (!d) return { n: -1, held: held };
+  if (want && want.team === team && !signinLeads(held, team)) {
     const paid = Object.assign({}, held);
     delete paid.joinKnock;
     return { n: -1, held: paid };
   }
-  if (!d) return { n: -1, held: held };
   const out = Object.assign({}, held);
   delete out.joinKnock; /* plant:knock-once */
   return { n: d.n, held: out };

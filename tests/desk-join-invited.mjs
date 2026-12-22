@@ -1005,13 +1005,15 @@ CASES.ownPress = async () => {
   if (off.length) console.log("    (" + off.join("; ") + ")");
   return asked.join() === "1,1,1,1,1,1" && !off.length;
 };
-/* dji29: a vouched Join's debt beside an order naming its team goes with no knock and stays gone; an order naming another team leaves it. The
-   order read keeps `invited` only where it is true. */
+/* dji29: a vouched Join's debt beside an order naming its team goes with no knock and stays gone once the door is shown, and stands while it is
+   not; an order naming another team leaves it. The order read keeps `invited` only where it is true. */
 CASES.knockMoved = () => {
   const S = shellOf(), door = { team: TEAM, lead: LEAD_KEY, rt: "1".repeat(32) }, held = to => ({ cert: {}, doors: [door], joinKnock: { team: TEAM, lead: LEAD_KEY }, orders: { joining: { team: to, name: "", leader: "", at: 5 }, off: [] } });
   const io = { held: held(TEAM), saved: 0, joins: [], told: 0 }, T = shellOf(null, io), took = T.signinJoinKnockNow(), other = S.signinJoinKnockOf(held(OTHER_TEAM), [{ n: 0 }]);
+  const early = Object.assign(held(TEAM), { doors: [] }), first = S.signinJoinKnockOf(early, []), own = Object.assign(held(TEAM), { own: [{ team: TEAM }] }), led = S.signinJoinKnockOf(own, [{ n: 0 }]);
   const read = new Function(lineOf("const SIGNIN_OFF_MAX =") + "\n" + fnOf("function signinOrdersOf(") + "\nreturn signinOrdersOf;")(), j = { team: TEAM, name: "Front desk", leader: "Ada", at: 5 };
   return took === false && !io.held.joinKnock && io.saved === 1 && io.joins.length === 0 && !!io.held.orders.joining && other.n === 0
+    && first.n === -1 && first.held === early && led.n === 0 && !led.held.joinKnock
     && read({ joining: Object.assign({ invited: true }, j) }).joining.invited === true && !("invited" in read({ joining: Object.assign({ invited: 1 }, j) }).joining);
 };
 
