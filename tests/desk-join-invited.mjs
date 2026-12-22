@@ -544,7 +544,8 @@ CASES.joinCannot = async (pg) => {
   };
   try {
     const [en, pl] = await drawn("cannot-join"), [plain] = await drawn("join");
-    return said === "cannot-join" && other === "refusedrefused" && settled.invited.length === list.length - 1 && S.signinOfferSaid({ offered: true }, said) === null
+    const told = wired("join").indexOf(' || said === "cannot-join" ? said : "join"') > 0;
+    return said === "cannot-join" && told && other === "refusedrefused" && settled.invited.length === list.length - 1 && S.signinOfferSaid({ offered: true }, said) === null
       && has(en, "This account cannot join this team. Nothing was changed.") && !has(en, general) && has(pl, "To konto nie może dołączyć do tego zespołu. Nic się nie zmieniło.")
       && has(plain, general) && !has(plain, "This account cannot join this team");
   } finally { storage.lsSet("eUiLang", "en"); hostOff(); }
