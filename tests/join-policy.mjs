@@ -1874,7 +1874,7 @@ const PIN_KEEPERS = {
   signinDoorJoin: "pins at a door's press", signinMoveNow: "pins at a move door, as at a door's press", moveSettle: "checks the pin a move let go is gone", tryMoveOwed: "keeps a move's owed writes while the pin they are owed to stands",
   forgetLead: "forgets a pin", keepTeamCatalogs: "keeps the catalogs a team's own lead signed as the team is left", goneSaid: "keeps that a bubble was closed, for a kept pin's team", pinApart: "a pin policy holds apart, followed only to read its team file", leadsView: "lists the kept pins as Settings' team rows",
   policyHoldsTeam: "the policy's own hold on a kept pin", inviteSettled: "refuses an invitation against any kept pin",
-  signinDoorsShown: "offers no door against any kept pin", orderUnpins: "says whether an order's signed door replaces a kept pin that no longer stands", teamPinStands: "any kept pin hides the doors",
+  signinDoorsShown: "offers no door against any kept pin", signinOwnShown: "offers an own team's Join beside one kept pin that stands or none, trusting neither", orderUnpins: "says whether an order's signed door replaces a kept pin that no longer stands", teamPinStands: "any kept pin hides the doors",
   leadForPause: "reads a pause, which only stops",
   relayRingAt: "any kept pin on the relay believes no ring", forkChain: "says a fork, trusting nothing",
   storeSetAside: "keeps the floors under kept pins",

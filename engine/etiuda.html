@@ -10249,6 +10249,19 @@ What is typed here stays in this browser.`;
     "By an administrator. Its catalog arrives once {LEADER}'s Studio lets this computer in.": "Zmiana: administrator. Katalog zespołu pojawi się, gdy Studio lidera ({LEADER}) przyjmie ten komputer.",
     "Moved to {NEW}": "Przeniesiono do zespołu {NEW}",
     "By an administrator. {OLD} stays in use until {NEW}'s catalog arrives.": "Zmiana: administrator. Do czasu pojawienia się katalogu zespołu {NEW} w użyciu pozostaje {OLD}.",
+    /* A team this account leads itself, offered on a desk of its own that is not on it. */
+    "Your team": "Własny zespół",
+    "Your teams": "Własne zespoły",
+    "This account leads {TEAM}.": "Z tego konta prowadzony jest zespół {TEAM}.",
+    "This account leads a team.": "Z tego konta prowadzony jest zespół.",
+    "Joining {NEW} takes this desk off {OLD}, whose catalog stays in use until {NEW}'s arrives.": "Dołączenie do zespołu {NEW} oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
+    "Joining {NEW} takes this desk off its present team, whose catalog stays in use until {NEW}'s arrives.": "Dołączenie do zespołu {NEW} oznacza odejście z obecnego zespołu. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
+    "Joining your own team takes this desk off {OLD}, whose catalog stays in use until your team's arrives.": "Dołączenie do własnego zespołu oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu własnego zespołu.",
+    "Joining your own team takes this desk off its present team, whose catalog stays in use until your team's arrives.": "Dołączenie do własnego zespołu oznacza odejście z obecnego zespołu. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu własnego zespołu.",
+    "Joining {NEW} takes you off {OLD} on all your computers.": "Dołączenie do zespołu {NEW} oznacza opuszczenie zespołu {OLD} na wszystkich komputerach tego konta.",
+    "Joining {NEW} takes you off your current team on all your computers.": "Dołączenie do zespołu {NEW} oznacza opuszczenie obecnego zespołu na wszystkich komputerach tego konta.",
+    "Joining your own team takes you off {OLD} on all your computers.": "Dołączenie do własnego zespołu oznacza opuszczenie zespołu {OLD} na wszystkich komputerach tego konta.",
+    "Joining your own team takes you off your current team on all your computers.": "Dołączenie do własnego zespołu oznacza opuszczenie obecnego zespołu na wszystkich komputerach tego konta.",
     /* An invitation whose Join moves the person, the designer's words. */
     "This account is on {OLD}, led by {OLDLEAD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.": "To konto należy do zespołu {OLD} (prowadzi: {OLDLEAD}). Dołączenie do zespołu {NEW} oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
     "This account is on {OLD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.": "To konto należy do zespołu {OLD}. Dołączenie do zespołu {NEW} oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
@@ -10383,6 +10396,7 @@ What is typed here stays in this browser.`;
     "This request is no longer accepted and waits for an answer again.": "Ta prośba nie jest już przyjęta i ponownie czeka na odpowiedź.",
     "The team leader refused the join. Ask the team leader for an invitation.": "Dołączenie zostało odrzucone przez lidera zespołu. Należy poprosić lidera zespołu o zaproszenie.",
     "This invitation could not be accepted. Ask the team leader for a new one.": "Nie udało się przyjąć zaproszenia. Należy poprosić lidera zespołu o nowe.",
+    "This account cannot join this team. Nothing was changed.": "To konto nie może dołączyć do tego zespołu. Nic się nie zmieniło.",
     "Sign in again, then select Join.": "Należy zalogować się ponownie, a potem wybrać Dołącz.",
     "This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again.": "To konto zostało usunięte z licencji tego zespołu, więc nie może do niego dołączyć. Ponownie dodać je może właściciel licencji lub administrator.",
     "No seat is free on this licence. Select Join again when one is free.": "W tej licencji nie ma wolnego miejsca. Należy ponownie wybrać Dołącz, gdy miejsce się zwolni.",
@@ -19908,6 +19922,7 @@ What is typed here stays in this browser.`;
     orderJoinTitle: () => orderJoinTitle,
     orderLeavingNote: () => orderLeavingNote,
     orderRowName: () => orderRowName,
+    ownLeavesSaid: () => ownLeavesSaid,
     paintJoin: () => paintJoin,
     relayDesk: () => relayDesk,
     relayElsewhereNote: () => relayElsewhereNote,
@@ -20121,6 +20136,12 @@ What is typed here stays in this browser.`;
     const old = isDefaultName(leaves.name, leaves.leader) ? "" : String(leaves.name || ""), who = leadFull(leaves.leader), to = isDefaultName(team, lead) ? "" : String(team || "");
     const s = to ? old && who ? t("This account is on {OLD}, led by {OLDLEAD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.") : old ? t("This account is on {OLD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.") : who ? t("This account is on {OLDLEAD}'s team. Joining {NEW} takes it off that team, whose catalog stays in use until {NEW}'s arrives.") : t("This account is on another team. Joining {NEW} takes it off that team, whose catalog stays in use until {NEW}'s arrives.") : old && who ? t("This account is on {OLD}, led by {OLDLEAD}. Joining the new team takes it off {OLD}, whose catalog stays in use until the new team's arrives.") : old ? t("This account is on {OLD}. Joining the new team takes it off {OLD}, whose catalog stays in use until the new team's arrives.") : who ? t("This account is on {OLDLEAD}'s team. Joining the new team takes it off that team, whose catalog stays in use until the new team's arrives.") : t("This account is on another team. Joining the new team takes it off that team, whose catalog stays in use until the new team's arrives.");
     return orderFill(s, { OLD: old, OLDLEAD: who, NEW: to });
+  }
+  function ownLeavesSaid(leaves, team, noteam) {
+    if (!leaves) return "";
+    const old = teamSaid(isDefaultName(leaves.name, leaves.leader) ? "" : String(leaves.name || ""), leaves.leader), to = String(team || "");
+    const s = noteam ? to ? old ? t("Joining {NEW} takes you off {OLD} on all your computers.") : t("Joining {NEW} takes you off your current team on all your computers.") : old ? t("Joining your own team takes you off {OLD} on all your computers.") : t("Joining your own team takes you off your current team on all your computers.") : to ? old ? t("Joining {NEW} takes this desk off {OLD}, whose catalog stays in use until {NEW}'s arrives.") : t("Joining {NEW} takes this desk off its present team, whose catalog stays in use until {NEW}'s arrives.") : old ? t("Joining your own team takes this desk off {OLD}, whose catalog stays in use until your team's arrives.") : t("Joining your own team takes this desk off its present team, whose catalog stays in use until your team's arrives.");
+    return orderFill(s, { OLD: old, NEW: to });
   }
   function orderFromSaid(o) {
     const l = teamLeads().find((x) => x.team === o.from.team);
@@ -33618,6 +33639,8 @@ What is typed here stays in this browser.`;
       /* The invitations waiting for this account, by their place in the shell's list (board 1017), and the lead a Join waits on. */
       invited: signedIn ? signinInvitedRead(o.invited) : [],
       /* plant:read-invited */
+      /* The teams this account leads that this desk may join, by place; `leaves` where that takes it off another. */
+      own: signedIn ? signinOwnRead(o.own) : [],
       joinWait: signedIn && typeof o.joinWait === "string" && o.joinWait.length <= 120 ? o.joinWait : "",
       /* The service said this account's organisation holds its licence (a managed tenant), and why where it also owns one. */
       licenceManaged: o.licenceManaged === true,
@@ -33687,6 +33710,9 @@ What is typed here stays in this browser.`;
     const name = (s) => typeof s === "string" && s.length <= 120 ? s : "";
     const leaves = (l) => l && typeof l === "object" ? { leaves: { name: name(l.name), leader: name(l.leader) } } : {};
     return v.filter((x) => x && Number.isInteger(x.n) && x.n >= 0 && x.n < 8).slice(0, 8).map((x) => Object.assign({ n: x.n, lead: name(x.lead), team: name(x.team), id: /^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : "", until: signinTimeRead(x.until), confirm: x.confirm === true, offered: x.offered === true, passed: x.offered === true && x.passed === true, ended: x.offered === true && x.ended === true }, leaves(x.leaves)));
+  }
+  function signinOwnRead(v) {
+    return signinInvitedRead(v).map((x) => Object.assign({ n: x.n, team: x.team }, x.leaves ? { leaves: x.leaves } : {}, v.some((o) => o && o.n === x.n && o.noteam === true) ? { noteam: true } : {}));
   }
   function signinTimeRead(v) {
     return Number.isSafeInteger(v) && v > 0 && v <= 864e13 ? v : 0;
@@ -34537,6 +34563,7 @@ What is typed here stays in this browser.`;
       d.invited = v.invited;
       d.joinSaid = signinJoinRefused;
     } else if (d && v.signedIn && signinJoinRefused) d.joinSaid = true;
+    if (d && signinOwnHere(v).length && ["waiting", "pressed", "policy-waiting", "stranded"].indexOf(d.moment) < 0) d.leads = signinOwnHere(v);
     if (d && v.signedIn && signinDoorRefused) {
       d.say = signinSay(signinDoorRefused === "keyring" ? "keyring-team" : "door", v);
       d.calm = false;
@@ -34698,6 +34725,25 @@ What is typed here stays in this browser.`;
   function signinInvitedHtml(invited, refused) {
     return (invited || []).map((x) => '<div class="sgn-code sgn-invite" data-signin-invite-row><span>' + esc(signinInvitedLine(x)) + signinLeavesHtml(x) + "</span>" + signinInviteJoinHtml(x) + "</div>").join("") + (refused ? signinJoinRefusedHtml() : "");
   }
+  function signinOwnHere(v) {
+    return v.signedIn ? (v.own || []).filter((x) => !x.leaves || x.noteam) : [];
+  }
+  function signinOwnHeading(own) {
+    return own.length > 1 ? t("Your teams") : t("Your team");
+  }
+  function signinOwnTeam(x) {
+    return x.team && !isDefaultName(x.team, accountName()) ? x.team : "";
+  }
+  function signinOwnLine(x) {
+    const team = signinOwnTeam(x), says = team ? named(t("This account leads {TEAM}."), "{TEAM}", team) : t("This account leads a team.");
+    return [says, ownLeavesSaid(x.leaves, team, x.noteam)].filter(Boolean).join(" ");
+  }
+  function signinOwnJoinHtml(x) {
+    return '<button type="button" class="btn primary" data-signin-act="own" data-signin-own="' + esc(String(x.n)) + '">' + esc(t("Join")) + "</button>";
+  }
+  function signinOwnHtml(own) {
+    return own.map((x) => '<div class="sgn-code sgn-invite" data-signin-own-row><span>' + esc(signinOwnLine(x)) + "</span>" + signinOwnJoinHtml(x) + "</div>").join("");
+  }
   function signinLeavesSaid(x) {
     return x.ended ? "" : leavesSaid(x.leaves, x.team, x.lead);
   }
@@ -34737,6 +34783,7 @@ What is typed here stays in this browser.`;
     if (k === "stale") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This computer's clock is more than five minutes out, so the sign-in service did not take the request.") + " " + t("Nothing changed. Once the clock is right, try again.")) + "</p>";
     if (k === "signin") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("Sign in again, then select Join.")) + "</p>";
     if (k === "removed") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again.")) + "</p>";
+    if (k === "cannot-join") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This account cannot join this team. Nothing was changed.")) + "</p>";
     if (k === "full") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("No seat is free on this licence. Select Join again when one is free.")) + "</p>";
     if (k === "offer-ended") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("The time to join has ended. Ask the team leader for an invitation.")) + "</p>";
     if (k === "offer-waiting") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This request is no longer accepted and waits for an answer again.")) + "</p>";
@@ -34790,6 +34837,7 @@ What is typed here stays in this browser.`;
     if (d.unkept) h += '<p class="sgn-cap" data-signin-unkept>' + esc(fixOnce ? d.unkept[0] : d.unkept.join(" ")) + "</p>" + (fixOnce && !joinKeyring ? fixHtml : "");
     if (d.invited && d.invited.length) h += signinInvitedHtml(d.invited, d.joinSaid);
     else if (d.joinSaid) h += signinJoinRefusedHtml();
+    if (d.leads) h += "<h4>" + esc(signinOwnHeading(d.leads)) + "</h4>" + signinOwnHtml(d.leads);
     if (d.doors && d.doors.length) h += signinDoorsHtml(d.doors);
     if (d.providers && d.providers.length) h += signinProvidersHtml(d.providers, false);
     if (d.cap) h += '<p class="sgn-cap">' + esc(d.cap) + "</p>";
@@ -34878,7 +34926,7 @@ What is typed here stays in this browser.`;
   }
   function openSigninPanel() {
     signinOpen = true;
-    if (signinV.invited.length) {
+    if (signinV.invited.length || signinOwnHere(signinV).length) {
       inviteShut = inviteKey(signinV);
       if (inviteClose) inviteClose();
     }
@@ -35029,6 +35077,22 @@ What is typed here stays in this browser.`;
       });
       return Promise.resolve(null);
     }
+    if (act === "own") {
+      const n = Number(btn && btn.getAttribute ? btn.getAttribute("data-signin-own") : NaN);
+      if (!signinV.own.some((x) => x.n === n)) return Promise.resolve(null);
+      const inBub = !!(btn && typeof btn.closest === "function" && btn.closest("#eInviteAsk"));
+      if (inviteClose) {
+        inviteShut = inviteKey(signinV);
+        inviteClose();
+      }
+      return signinCall("signinOwn", n).then((r) => {
+        const no = r && r.refused ? String(r.refused) : "";
+        signinOwnRefused(no);
+        signinChanged(signinNow(), false);
+        if (no && inBub) openSigninPanel();
+        return r;
+      });
+    }
     if (act === "choose") {
       signinChoosing = true;
       signinV = Object.assign({}, signinV, { said: "" });
@@ -35069,6 +35133,10 @@ What is typed here stays in this browser.`;
       signinTell();
     }
   }
+  function signinOwnRefused(kind) {
+    if (["stale", "signin", "removed", "unreached"].indexOf(kind) >= 0) signinJoinRefused = kind;
+    else if (kind) signinDoorRefused = kind === "keyring" ? "keyring" : true;
+  }
   function signinJoinYes(n) {
     signinJoinRefused = false;
     return signinCall("signinJoin", n).then((r) => {
@@ -35102,12 +35170,14 @@ What is typed here stays in this browser.`;
   var inviteShut = "";
   var inviteClose = null;
   function inviteKey(v) {
-    return JSON.stringify((v.invited || []).map((x) => [x.n, x.lead, x.team, x.leaves]));
+    const own = signinOwnHere(v);
+    return JSON.stringify((v.invited || []).map((x) => [x.n, x.lead, x.team, x.leaves]).concat(own.length ? [own] : []));
   }
   function syncInviteAsk() {
     if (typeof document === "undefined" || typeof document.createElement !== "function") return;
     const v = signinV, btn = $2("#signinBtn");
-    const want = v.signedIn && (v.invited.length && inviteKey(v) !== inviteShut || signinJoinRefused && !!inviteClose) && !signinOpen && !firstSigninOpen && !!btn && btn.getClientRects().length > 0;
+    const own = signinOwnHere(v);
+    const want = v.signedIn && ((v.invited.length || own.length) && inviteKey(v) !== inviteShut || signinJoinRefused && !!inviteClose) && !signinOpen && !firstSigninOpen && !!btn && btn.getClientRects().length > 0;
     if (inviteClose) inviteClose();
     if (!want) return;
     const offer = document.getElementById("eCatalogOffer");
@@ -35117,7 +35187,8 @@ What is typed here stays in this browser.`;
     el.id = "eInviteAsk";
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-labelledby", "eInviteAskT");
-    el.innerHTML = '<h3 id="eInviteAskT">' + esc(signinInviteHeading(v.invited)) + "</h3>" + signinInvitedHtml(v.invited, signinJoinRefused) + '<div class="tour-actions"><button type="button" class="btn" data-invite-shut>' + esc(t("Not now")) + "</button></div>";
+    const head = (id, s) => "<h3" + (id ? ' id="eInviteAskT"' : "") + ">" + esc(s) + "</h3>";
+    el.innerHTML = (v.invited.length || !own.length ? head(true, signinInviteHeading(v.invited)) + signinInvitedHtml(v.invited, signinJoinRefused) : "") + (own.length ? head(!v.invited.length, signinOwnHeading(own)) + signinOwnHtml(own) : "") + '<div class="tour-actions"><button type="button" class="btn" data-invite-shut>' + esc(t("Not now")) + "</button></div>";
     const key = inviteKey(v);
     const close = () => {
       removeEventListener("keydown", onEsc, true);
@@ -46304,6 +46375,8 @@ What is typed here stays in this browser.`;
       status.push(accountGivesTile(v, ds), accountComputersTile(v), accountTeamTile(v, p));
       if (v.managed && v.managed.provider) status.push(row("signin", "user", t("Sign-in"), "", lockedHtml(signinHeldTo(v.managed))));
       v.invited.forEach((x) => status.push(row("invited", "people", signinInviteHeading([x]), [signinInvitedLine(x), signinLeavesSaid(x)].filter(Boolean).join(" "), signinInviteJoinHtml(x))));
+      if (v.own.length === 1) status.push(row("own", "people", signinOwnHeading(v.own), signinOwnLine(v.own[0]), signinOwnJoinHtml(v.own[0])));
+      else if (v.own.length) status.push(row("own", "people", signinOwnHeading(v.own), "", signinOwnHtml(v.own)));
       if (signinJoinRefusedNow()) status.push({ key: "joinno", html: signinJoinRefusedHtml() });
       if (cause) status.push(row("cause", "check", t("Licence"), cause, ""));
       if (buy) buying.push(buyRow(v));
