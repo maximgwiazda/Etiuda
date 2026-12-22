@@ -562,12 +562,14 @@ function paintCatalogList(){
        import, a copy loaded from elsewhere, or a desk whose catalog was applied before the store
        existed. What is APPLIED decides rather than what is stored, because "no catalog" over two
        hundred visible cards is worse than useless. A colleague's file worked from is its own row. */
+    /* With the folder out of reach the team's catalog in use has no file to speak for it: it stays the team's, and its row says why. */
+    const away=!!(content && content.away) && !off && heldFromLead() && onAt<0 && deskOn<0; /* plant:held-away */
     if((held||catalogLoaded()||(cards||[]).length) && onAt<0 && deskOn<0){
-      const share=rowShareParts(heldId,held&&held.pin,content);
+      const share=away ? {lockHtml:"", teamHtml:""} : rowShareParts(heldId,held&&held.pin,content);
       /* Where only the person's own replies are on screen the row is named for them, never as a catalog that is loaded. */
       const rowName=held || catalogLoaded() ? shownCatalogName(catalogFileName()) : t("Your own replies");
-      tops.unshift({id:heldId, sha:String(held&&held.pin||""), on:true, team:!!off, html:ecRowHtml({ name:rowName, stale:!!off,
-        loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team)||!!off, trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:offLine+mineLine,
+      tops.unshift({id:heldId, sha:String(held&&held.pin||""), on:true, team:!!off||away, html:ecRowHtml({ name:rowName, stale:!!off,
+        loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team)||!!off||away, trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:(away?ecNoteHtml(t("The folder cannot be reached just now.")):offLine)+mineLine,
         lockHtml:off?"":share.lockHtml, teamHtml:off?"":share.teamHtml })});
     }
     /* A CATALOG KEPT ON THIS DESK, which no folder file holds, is a row like a file's, after the files. */
@@ -596,8 +598,8 @@ function paintCatalogList(){
     });
     ecKeyBubClose();
     closeTeamBubble("ePrivateBubble");
-    const rows=ecGroupedRows(tops,under,alone,sided || parts.grouped || !!(content && content.team), !!(content && content.team)); /* the headings stand wherever the desk is on a team */
-    box.innerHTML=rows.length?ecColsHtml(!!(content && content.team) || tops.some(x=>x.team))+rows.join(""):ecEmptyHtml();
+    const rows=ecGroupedRows(tops,under,alone,sided || parts.grouped || !!(content && content.team) || away, !!(content && content.team) || away); /* the headings stand wherever the desk is on a team */
+    box.innerHTML=rows.length?ecColsHtml(!!(content && content.team) || away || tops.some(x=>x.team))+rows.join(""):ecEmptyHtml();
     const take=box.querySelector("button[data-ec-import]"), dirBtn=box.querySelector("button[data-ec-folder]");
     if(take) take.onclick=importCatalogHere;
     if(dirBtn) dirBtn.onclick=()=>eOpenCatalogFolder();
