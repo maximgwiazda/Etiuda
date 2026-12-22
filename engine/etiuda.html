@@ -39187,8 +39187,16 @@ What is typed here stays in this browser.`;
   function heldOff() {
     const held2 = storedCatalog(), id = held2 ? String(held2.id || "") : "", all = id ? keptStore() : null, r = all && all[id];
     if (!id) return null;
+    const print = heldCatalogPrint(), own = print ? teamLeads().filter((x) => x.print === print) : [];
+    if (own.some((l2) => !l2.removed && !l2.off)) {
+      if (r && r.left) {
+        delete r.left;
+        keptWrite(all);
+      }
+      return null;
+    }
     if (r && r.left && !onTeam(String(r.left.team))) return { team: String(r.left.team || ""), name: String(r.left.name || "") };
-    const print = heldCatalogPrint(), l = print ? teamLeads().find((x) => x.print === print && (x.removed || x.off)) : null;
+    const l = own.find((x) => x.removed || x.off);
     return l ? { team: l.team, name: teamNameOf(l) } : null;
   }
   function keptWrite(all) {
@@ -39198,7 +39206,7 @@ What is typed here stays in this browser.`;
   function keepOutgoing(always) {
     const held2 = storedCatalog(), id = held2 ? String(held2.id || "") : "", keep = always === true || teamLeads().some((l) => l.removed || l.off);
     if (!id || nsGet("CatalogFile") && !keep) return true;
-    const all = keptStore(), off = heldOff();
+    const off = heldOff(), all = keptStore();
     if (!all) return false;
     const left = off || all[id] && all[id].left;
     all[id] = Object.assign({ id, at: Date.now(), catalog: held2, from: String(nsGet("CatalogFrom") || "") }, left ? { left: { team: left.team, name: left.name } } : {});
