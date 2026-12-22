@@ -348,11 +348,16 @@ function heldTypingNow(){
   const flag=now && now.flag || due.flag;
   return eds.length || Object.keys(facts).length || flag ? Object.assign({editors:eds, facts:facts}, flag ? {flag:flag} : {}) : null;
 }
-/* Handed to `back` once, then the session says what stands. */
+/* Handed to `back` once, then the session says what stands. What it returns waits for its catalog, and is handed again at a switch
+   (restart.js), with no `back` named: nothing is given before the first call has named one. */
+let typingGive=null;
 function giveTypingDue(back){
-  const t=typingDue;
-  typingDue=null;
-  if(t && typeof back==="function") back(t);
+  typingGive=back||typingGive;
+  if(typingDue && typeof typingGive==="function"){
+    const t=typingDue;
+    typingDue=null;
+    typingDue=typingGive(t)||null;
+  }
   clearTimeout(tabSaveTimer);
   tabSaveTimer=setTimeout(saveTabSession, 250);
 }

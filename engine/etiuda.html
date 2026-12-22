@@ -15963,10 +15963,14 @@ What is typed here stays in this browser.`;
     const flag = now && now.flag || due.flag;
     return eds.length || Object.keys(facts).length || flag ? Object.assign({ editors: eds, facts }, flag ? { flag } : {}) : null;
   }
+  var typingGive = null;
   function giveTypingDue(back) {
-    const t2 = typingDue;
-    typingDue = null;
-    if (t2 && typeof back === "function") back(t2);
+    typingGive = back || typingGive;
+    if (typingDue && typeof typingGive === "function") {
+      const t2 = typingDue;
+      typingDue = null;
+      typingDue = typingGive(t2) || null;
+    }
     clearTimeout(tabSaveTimer);
     tabSaveTimer = setTimeout(saveTabSession, 250);
   }
@@ -26939,7 +26943,7 @@ What is typed here stays in this browser.`;
   }
   function edWinOf(kind2, entry) {
     if (entry == null) return null;
-    return edWins.filter((r) => r.kind === kind2 && edWinEntry(r) === entry)[0] || null;
+    return edWins.filter((r) => r.kind === kind2 && r.at === eLayer() && edWinEntry(r) === entry)[0] || null;
   }
   function edFrontHist(rec) {
     edHist = edHist.filter((r) => r !== rec);
@@ -27213,8 +27217,14 @@ What is typed here stays in this browser.`;
     return out;
   }
   function edTypingBack(list2, open2) {
+    const waits = [];
     (Array.isArray(list2) ? list2 : []).forEach((h) => {
-      if (!h || h.at !== eLayer() || !open2 || typeof open2[h.kind] !== "function" || !h.typed || !Array.isArray(h.typed.fields)) return;
+      if (!h || !open2 || typeof open2[h.kind] !== "function" || !h.typed || !Array.isArray(h.typed.fields)) return;
+      if (h.at !== eLayer()) {
+        h.waits = true;
+        waits.push(h);
+        return;
+      }
       const was = { fields: h.typed.fields, keys: h.typed.keys || [], segs: h.typed.segs || [] };
       const base = h.base && Array.isArray(h.base.fields) ? h.base : null;
       let line;
@@ -27239,6 +27249,7 @@ What is typed here stays in this browser.`;
         refreshDialogReset();
       }
     });
+    return waits;
   }
   function edDirtyWins() {
     const out = [];
@@ -51886,6 +51897,7 @@ What is typed here stays in this browser.`;
     maybeStartTour();
     if (teamJoinShown()) paintJoin();
     syncOrderKnown();
+    setTimeout(() => giveTypingDue(), 0);
   }
   function startForAnother() {
     try {
@@ -52824,9 +52836,10 @@ What is typed here stays in this browser.`;
   }
   var editorKinds = () => [CARD_KIND, SCENARIO_KIND, CATEGORY_KIND];
   function typingBack(t2) {
-    edTypingBack(t2.editors, Object.fromEntries(editorKinds().map((k) => [k.place, k.back])));
+    const waits = edTypingBack(t2.editors, Object.fromEntries(editorKinds().map((k) => [k.place, k.back])));
     factsTypingBack(t2.facts);
     flagTypingBack(t2.flag);
+    return waits.length ? { editors: waits } : null;
   }
 
   // src/main.js
