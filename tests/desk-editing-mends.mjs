@@ -19,6 +19,7 @@
  *                            gone, and takes the same reply with an ordinary line in brackets; a paraphrase approved is judged alike
  *   facts-undo               Quick facts dropped by Esc or Cancel come back by Undo
  *   reset-undo               Reset of a reply's or a scenario's saved edit is taken back by Undo
+ *   rename-language          the Library's category row writes the name in the language it shows
  * Plants: each deciding line lifted in a copy of the built page, or of src/modules/desk-stats.js, turns its check red.
  */
 import fs from "node:fs";
@@ -42,7 +43,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 25;
+const EXPECTED = 26;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -346,6 +347,11 @@ const approvedHeld = r => r.marker.stored === null && r.marker.kept && r.marker.
 
 async function main() {
   {
+    const r = await renamedInPolish();
+    check(r.before === "W trakcie" && r.polish === "Nowa nazwa" && r.english === "Holding",
+      "rename-language a category renamed in the Library under the Polish interface takes the Polish name and keeps the English", r);
+  }
+  {
     const r = await resetBack();
     check(r.reply.gone === null && r.reply.offered && r.reply.back === "My own words." && r.words
       && r.scenario.gone === null && r.scenario.offered && r.scenario.back === "my own clause",
@@ -490,6 +496,27 @@ async function resetBack() {
     out.scenario = await reset(openScenario, "ieReset", REQ_ID, readScenario);
     out.words = await page.evaluate(() => document.getElementById("list").textContent.includes("My own words."));
     return out;
+  });
+}
+
+/* rename-language. The Library's category row, typed over under the Polish interface. */
+async function renamedInPolish() {
+  return scene(keptLab, "etiuda.html", async page => {
+    const key = "t-holding";
+    await page.evaluate(() => { setUiLang("pl"); openManage(); });
+    await settle(page);
+    const before = await page.evaluate(k => {
+      const e = document.querySelector('.mg-cat-lab2[data-rename="' + k + '"]');
+      if (!e) return null;
+      const was = e.value;
+      e.value = "Nowa nazwa";
+      e.dispatchEvent(new FocusEvent("blur"));
+      return was;
+    }, key);
+    await settle(page);
+    const polish = await page.evaluate(k => CATS[k], key);
+    await page.evaluate(() => setUiLang("en"));
+    return { before, polish, english: await page.evaluate(k => CATS[k], key) };
   });
 }
 

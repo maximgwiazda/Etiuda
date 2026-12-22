@@ -45547,9 +45547,17 @@ What is typed here stays in this browser.`;
           inp.value = orig();
           return;
         }
-        if (!pack.catLabels) pack.catLabels = {};
-        pack.catLabels[k] = name;
-        if (pack.customCats && pack.customCats[k]) pack.customCats[k] = name;
+        const primary = CONTENT_LANGS[0] || "en", u = uiLang();
+        if (u !== primary && (CONTENT_LANGS.indexOf(u) >= 0 || catCatalogLabel(u, k))) {
+          const bag = catPackKey(u, primary);
+          if (!pack[bag]) pack[bag] = {};
+          if (name === catCatalogLabel(u, k)) delete pack[bag][k];
+          else pack[bag][k] = name;
+        } else {
+          if (!pack.catLabels) pack.catLabels = {};
+          pack.catLabels[k] = name;
+          if (pack.customCats && pack.customCats[k]) pack.customCats[k] = name;
+        }
         savePack();
         applyCatsToGlobal();
         drawPills();
