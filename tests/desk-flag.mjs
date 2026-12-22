@@ -67,7 +67,7 @@ const WORDS = {
     tooLong: "The note can be up to 500 characters long.", control: "The note holds a character it cannot keep, such as a line break or a tab.",
     full: "This desk has already sent as many flags on this catalog as it can, so this one was not sent. The limit eases as the team leader answers." },
   pl: { button: "Coś się nie zgadza", title: "Przekazano liderowi zespołu",
-    line: "Lider zespołu zobaczy to zgłoszenie w Studiu. Decyzja lidera przyjdzie z następnym wydaniem zespołu. Tu można opisać, co wymaga poprawy.",
+    line: "Lider zespołu zobaczy to zgłoszenie w Studiu. Decyzja lidera przyjdzie z następną wersją katalogu zespołu. Tu można opisać, co wymaga poprawy.",
     hint: "Co się nie zgadza (nieobowiązkowo)", back: "Wycofaj", done: "Gotowe", sent: "U lidera zespołu", answered: "Jest decyzja",
     answerTitle: "Jest decyzja lidera zespołu", kept: "Bez zmian.", changed: "Odpowiedź poprawiono.",
     tooLong: "Notatka może mieć najwyżej 500 znaków.", control: "Notatka zawiera znak, którego nie może zachować, na przykład podział wiersza lub tabulator.",

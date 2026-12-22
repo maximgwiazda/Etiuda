@@ -64,8 +64,8 @@ const ROWS = {
     cap: "wersja na tym komputerze", built: "z {DATE}",
     head: "Co nowego w tej wersji",
     items: [
-      ["Nowe wydania katalogu.", "Gdy lider zespołu opublikuje nowe wydanie, wczytuje się ono między rozmowami, nigdy w trakcie rozmowy, a stanowisko pokazuje potem, co się zmieniło."],
-      ["Podpis lidera zespołu.", "Etiuda Desk sprawdza podpis lidera zespołu na każdym wydaniu i oznacza plik zmieniony po podpisaniu."],
+      ["Nowe wersje katalogu.", "Gdy lider zespołu opublikuje nową wersję, wczytuje się ona między rozmowami, nigdy w trakcie rozmowy, a stanowisko pokazuje potem, co się zmieniło."],
+      ["Podpis lidera zespołu.", "Etiuda Desk sprawdza podpis lidera zespołu na każdej wersji i oznacza plik zmieniony po podpisaniu."],
       ["Oś czasu.", "Spacja przenosi od odpowiedzi do osi czasu bieżącej rozmowy: widać ostatnią wysłaną odpowiedź w całości i to, co może po niej nastąpić. Ponowna spacja wraca do odpowiedzi."],
       ["Kolejne odpowiedzi pod {KEY1} do {KEY4}.", "Po każdej wysłanej odpowiedzi czekają do czterech następnych, każda pod własnym klawiszem: najpierw te z katalogu, potem te z praktyki tego stanowiska."],
     ],

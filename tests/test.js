@@ -2331,11 +2331,11 @@ function deskMarkTests() {
   const EN_EVAL_LEAD = "Evaluation copy published without a licence.";
   const EN_EVAL_BODY = "Ask the team leader for a licensed revision.";
   const PL_EVAL_LEAD = "Egzemplarz próbny opublikowany bez licencji.";
-  const PL_EVAL_BODY = "Należy poprosić lidera zespołu o wydanie objęte licencją.";
+  const PL_EVAL_BODY = "Należy poprosić lidera zespołu o wersję katalogu objętą licencją.";
   const EN_NEWER_LEAD = "Published from a Studio version its licence does not cover.";
   const EN_NEWER_BODY = "Ask the team leader for a licensed revision.";
   const PL_NEWER_LEAD = "Opublikowano w wersji Studia, której licencja nie obejmuje.";
-  const PL_NEWER_BODY = "Należy poprosić lidera zespołu o wydanie objęte licencją.";
+  const PL_NEWER_BODY = "Należy poprosić lidera zespołu o wersję katalogu objętą licencją.";
   const EN_EVAL = EN_EVAL_LEAD + " " + EN_EVAL_BODY;
   const PL_EVAL = PL_EVAL_LEAD + " " + PL_EVAL_BODY;
   const EN_NEWER = EN_NEWER_LEAD + " " + EN_NEWER_BODY;

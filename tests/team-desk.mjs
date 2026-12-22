@@ -1024,7 +1024,7 @@ try {
         globalThis.removeEventListener = was.remove;
       }
       const STRANDED_EN = "The team's keys were replaced while this computer was away, so it can no longer open the team's catalog. Sign in again in the browser to get the new ones. The team leader needs to do nothing. Until then it shows the last revision it received.";
-      const STRANDED_PL = "Klucze zespołu zostały wymienione, gdy ten komputer był nieobecny, więc nie może on już otworzyć katalogu zespołu. Aby otrzymać nowe, należy zalogować się ponownie w przeglądarce. Lider zespołu nie musi nic robić. Do tego czasu pokazuje ostatnie otrzymane wydanie.";
+      const STRANDED_PL = "Klucze zespołu zostały wymienione, gdy ten komputer był nieobecny, więc nie może on już otworzyć katalogu zespołu. Aby otrzymać nowe, należy zalogować się ponownie w przeglądarce. Lider zespołu nie musi nic robić. Do tego czasu pokazuje ostatnią otrzymaną wersję.";
       const seenAsks = asked.filter(a => a[0] === "stranded-seen");
       check(shown.en === STRANDED_EN && shown.gone === true && shown.pl === STRANDED_PL && seenAsks.length === 1 && seenAsks[0][1] === T
         && shown.again === "Zaloguj się ponownie" && shown.signIns === 1 && state === "seen" && shown.hidden === true && shown.stays === true,
