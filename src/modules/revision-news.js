@@ -77,28 +77,11 @@ function newsSeen(){
   if(n && n.unread){ n.unread=false; keepNewsNow(n); }
 }
 
-/* THE WORDS THAT MOVED in one language's text, a few either side. A comma is no part of the word before it, and two changes with only a
-   space between them are told as one. `null` where nothing moved. */
+/* THE WORDS THAT MOVED in one language's text, a few either side. `null` where nothing moved. */
 const clean=s=>String(s||"").replace(/,? ?\{[A-Z_]+\}/g,"").replace(/^[\s.,]+/,"").replace(/\s*\n+\s*/g," ");
-function movedWords(a,b){
-  const cut=s=>String(s).match(/\s+|[^\s.,;:!?]+|[.,;:!?]/g)||[];
-  const ops=wordDiff(cut(a).join(" \u0001"),cut(b).join(" \u0001")).map(o=>({op:o.op, text:o.text.replace(/ \u0001|\u0001/g,"")}));
-  const out=[];
-  let d="", x="";
-  const flush=()=>{ if(d) out.push({op:"del",text:d}); if(x) out.push({op:"ins",text:x}); d=x=""; };
-  ops.forEach((o,k)=>{
-    if(!o.text) return;
-    if(o.op!=="same"){ if(o.op==="del") d+=o.text; else x+=o.text; return; }
-    const nx=ops[k+1];
-    if((d||x) && nx && /^\s+$/.test(o.text)){ d+=o.text; x+=o.text; return; }
-    flush(); out.push(o);
-  });
-  flush();
-  return out;
-}
 /* {ops, before, after}: `before` and `after` say that words were left out there, so the ends of the excerpt fade. */
 function excerpt(a,b){
-  const ops=movedWords(clean(a),clean(b)), at=ops.findIndex(o=>o.op!=="same");
+  const ops=wordDiff(clean(a),clean(b)), at=ops.findIndex(o=>o.op!=="same");
   if(at<0) return null;
   const out={ops:[], before:false, after:false};
   if(at){

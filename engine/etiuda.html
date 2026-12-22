@@ -20221,9 +20221,42 @@ What is typed here stays in this browser.`;
     }
     return "";
   }
+  var SPACES = /^[^\S\n]+$/;
+  var SHORT_WORD = /^[^\S\n]+[^\s.,;:!?]{1,3}[^\S\n]+$/;
+  function phraseRuns(ops) {
+    const out = [];
+    let d = "", x = "";
+    const flush = () => {
+      if (d) out.push({ op: "del", text: d });
+      if (x) out.push({ op: "ins", text: x });
+      d = x = "";
+    };
+    ops.forEach((o, k) => {
+      if (o.op !== "same") {
+        if (o.op === "del") d += o.text;
+        else x += o.text;
+        return;
+      }
+      let struck = !!d, added = !!x, n = k + 1;
+      for (; n < ops.length && ops[n].op !== "same"; n++) {
+        if (ops[n].op === "del") struck = true;
+        else added = true;
+      }
+      if ((d || x) && n > k + 1 && (SPACES.test(o.text) || struck && added && SHORT_WORD.test(o.text))) {
+        d += o.text;
+        x += o.text;
+        return;
+      }
+      flush();
+      out.push(o);
+    });
+    flush();
+    return out;
+  }
   var EDITION_DIFF_CAP = 25e4;
   function wordDiff(a, b) {
-    const A = String(a == null ? "" : a).match(/\s+|\S+/g) || [], B = String(b == null ? "" : b).match(/\s+|\S+/g) || [];
+    const words = (s2) => String(s2 == null ? "" : s2).match(/\s+|[^\s.,;:!?]+|[.,;:!?]/g) || [];
+    const A = words(a), B = words(b);
     let s = 0, ea = A.length, eb = B.length;
     while (s < ea && s < eb && A[s] === B[s]) s++;
     while (ea > s && eb > s && A[ea - 1] === B[eb - 1]) {
@@ -20264,7 +20297,7 @@ What is typed here stays in this browser.`;
       while (j < m) put2("ins", b2[j++]);
     }
     put2("same", A.slice(ea).join(""));
-    return out;
+    return phraseRuns(out);
   }
 
   // src/modules/revision-news.js
@@ -20358,37 +20391,8 @@ What is typed here stays in this browser.`;
     }
   }
   var clean = (s) => String(s || "").replace(/,? ?\{[A-Z_]+\}/g, "").replace(/^[\s.,]+/, "").replace(/\s*\n+\s*/g, " ");
-  function movedWords(a, b) {
-    const cut = (s) => String(s).match(/\s+|[^\s.,;:!?]+|[.,;:!?]/g) || [];
-    const ops = wordDiff(cut(a).join(" "), cut(b).join(" ")).map((o) => ({ op: o.op, text: o.text.replace(/ \u0001|\u0001/g, "") }));
-    const out = [];
-    let d = "", x = "";
-    const flush = () => {
-      if (d) out.push({ op: "del", text: d });
-      if (x) out.push({ op: "ins", text: x });
-      d = x = "";
-    };
-    ops.forEach((o, k) => {
-      if (!o.text) return;
-      if (o.op !== "same") {
-        if (o.op === "del") d += o.text;
-        else x += o.text;
-        return;
-      }
-      const nx = ops[k + 1];
-      if ((d || x) && nx && /^\s+$/.test(o.text)) {
-        d += o.text;
-        x += o.text;
-        return;
-      }
-      flush();
-      out.push(o);
-    });
-    flush();
-    return out;
-  }
   function excerpt(a, b) {
-    const ops = movedWords(clean(a), clean(b)), at = ops.findIndex((o) => o.op !== "same");
+    const ops = wordDiff(clean(a), clean(b)), at = ops.findIndex((o) => o.op !== "same");
     if (at < 0) return null;
     const out = { ops: [], before: false, after: false };
     if (at) {

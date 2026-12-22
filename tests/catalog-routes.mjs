@@ -798,6 +798,14 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     w.filter(o => o.op !== "same").map(o => o.op + ":" + o.text).join(" ") === "del:18 ins:19"
     && pairs.every(p => { const ops = ED.wordDiff(p[0], p[1]); return joined(ops, "del") === p[0] && joined(ops, "ins") === p[1]; }),
     w.map(o => o.op + ":" + o.text).join("|"));
+  const changed = (a, b) => ED.wordDiff(a, b).filter(o => o.op !== "same").map(o => o.op + ":" + o.text).join("|");
+  const phrase = ["It is a day behind this week. Wait.", "It is two days behind until 6 January. Wait."];
+  const across = changed("send by post at noon", "ship by rail at noon"), added = changed("We go now.", "Now we go there now.");
+  check("45b changed words with spaces or one short word between them are one struck run and one added, and an addition strikes nothing",
+    changed(phrase[0], phrase[1]) === "del:a day|ins:two days|del:this week|ins:until 6 January"
+    && across === "del:send by post|ins:ship by rail" && added.indexOf("del:go") < 0
+    && [phrase, ["send by post at noon", "ship by rail at noon"]].every(p => { const ops = ED.wordDiff(p[0], p[1]); return joined(ops, "del") === p[0] && joined(ops, "ins") === p[1]; }),
+    [changed(phrase[0], phrase[1]), across, added].join(" // "));
   const ovB = () => JSON.stringify(PK.pack.overrides["c-b"] || null);
   fresh(); land(next(d => bodyIs(d, "c-b", "my edit")));
   check("46 an edition that took the agent's edit word for word leaves no edit behind, and nothing for the desk's own file",
@@ -999,7 +1007,7 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   const d2 = EM.editionDiffHtml("Hello " + IT.FILL_A + "Anna Kowal" + IT.FILL_B + ", it came.", filled, marks, words);
   const d3 = EM.editionDiffHtml("Hi there.", "Hello " + IT.FILL_A + "Anna Kowal" + IT.FILL_B + " there.", marks, words);
   check("53f a filled token inside or beside a change keeps every span whole: marked spans close round it",
-    nests(d2) && nests(d3) && d3.indexOf('<span class="fillx"><ins class="e-ins">Anna Kowal</ins></span>') > -1 && d2.indexOf("Monday.") > -1, d3);
+    nests(d2) && nests(d3) && d3.indexOf('<span class="fillx"><ins class="e-ins">Anna Kowal</ins></span>') > -1 && d2.indexOf("Monday</ins>.") > -1, d3);
   check("53F THE CONTROL: a block the edition did not change gives nothing to mark", EM.editionDiffHtml(filled, filled, marks, words) === null, "same text");
   /* A MARK KEPT BEFORE THE EDITION'S NAME WAS SPLIT holds it as `v`: read back as the name it would be given now, on the
      changed card's badge and on the edition's pill, both drawn by their own modules. */

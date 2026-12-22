@@ -83,12 +83,30 @@ function editionNoteText(c,ui){
   }
   return "";
 }
-/* WORD BY WORD, the spaces kept as tokens of their own so the two sides join back to their texts.
+/* A PHRASE AT A TIME: changes with only spaces between them, or one short word, are one struck run and one added. The short word is
+   taken in only where something is struck and something added round it, so an addition never reads as a removal. */
+const SPACES=/^[^\S\n]+$/, SHORT_WORD=/^[^\S\n]+[^\s.,;:!?]{1,3}[^\S\n]+$/;
+function phraseRuns(ops){
+  const out=[];
+  let d="", x="";
+  const flush=()=>{ if(d) out.push({op:"del",text:d}); if(x) out.push({op:"ins",text:x}); d=x=""; };
+  ops.forEach((o,k)=>{
+    if(o.op!=="same"){ if(o.op==="del") d+=o.text; else x+=o.text; return; }
+    let struck=!!d, added=!!x, n=k+1;
+    for(;n<ops.length && ops[n].op!=="same";n++){ if(ops[n].op==="del") struck=true; else added=true; }
+    if((d||x) && n>k+1 && (SPACES.test(o.text) || (struck && added && SHORT_WORD.test(o.text)))){ d+=o.text; x+=o.text; return; }
+    flush(); out.push(o);
+  });
+  flush();
+  return out;
+}
+/* WORD BY WORD, spaces and punctuation kept as tokens of their own so the two sides join back to their texts.
    What the common prefix and suffix leave is compared by the longest common run; past the cap the
    middle is said to have changed whole, which is true and costs nothing. */
 const EDITION_DIFF_CAP=250000;
 function wordDiff(a,b){
-  const A=String(a==null?"":a).match(/\s+|\S+/g)||[], B=String(b==null?"":b).match(/\s+|\S+/g)||[];
+  const words=s=>String(s==null?"":s).match(/\s+|[^\s.,;:!?]+|[.,;:!?]/g)||[];
+  const A=words(a), B=words(b);
   let s=0, ea=A.length, eb=B.length;
   while(s<ea && s<eb && A[s]===B[s]) s++;
   while(ea>s && eb>s && A[ea-1]===B[eb-1]){ ea--; eb--; }
@@ -111,7 +129,7 @@ function wordDiff(a,b){
     while(j<m) put("ins",b2[j++]);
   }
   put("same",A.slice(ea).join(""));
-  return out;
+  return phraseRuns(out);
 }
 
 export {
