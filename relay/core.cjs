@@ -469,13 +469,11 @@ const CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "mark", "iss
    issued, until and the signing key's id, one a line. A change there is a change here, or no certificate opens the door. */
 /* A CERTIFICATE'S MARKS, the one place they are named: each a field present only as true and signed as its line after the key id, in
    this order, as the service's seatCertBytes signs them; without any the bytes are as before. `strict` says whether certWhy (the door
-   and the strict arm) takes the mark; the ordinary arm takes every mark here. A new mark is a row. `member` marks a following Studio's
-   certificate for its member key: taken at a hello as a desk's would be, and refused at the door (byDoor), which only desks knock at.
+   and the strict arm) takes the mark; the ordinary arm takes every mark here. A new mark is a row.
    `lead` marks a lead seat's certificate, the one kind the relay takes wherever it asks a lead's (leadMarked); taken elsewhere as any. */
 const CERT_MARKS = [
   { field: "pooled", line: "pooled", strict: true },
   { field: "deskOnly", line: "desk-only", strict: false },
-  { field: "member", line: "member", strict: true },
   { field: "lead", line: "lead", strict: true },
 ];
 /* A FURTHER FIELD, one this relay does not know, is ignored, and the signature still covers it: certBytes signs each after the marks
@@ -487,8 +485,8 @@ const CERT_MORE_NAME = /^[A-Za-z][A-Za-z0-9]{0,31}$/;
 const CERT_MUST_MAX = 16;
 const certMore = c => Object.keys(c).filter(k => CERT_FIELDS.indexOf(k) < 0 && !CERT_MARKS.some(m => m.field === k)).sort();
 const certUnderstood = k => CERT_FIELDS.indexOf(k) > -1 || k === "must" || CERT_MARKS.some(m => m.field === k);
-/* Whether a certificate carries the signed lead seat's mark; certWhy still judges it. A certificate without it is a desk's or a member's,
-   or a lead's from a service before the mark, and is no lead's here. */
+/* Whether a certificate carries the signed lead seat's mark; certWhy still judges it. A certificate without it is a desk's, and is no
+   lead's here. */
 const leadMarked = c => plain(c) && c.lead === true;
 function certBytes(c) {
   const lines = [c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig.keyId];
@@ -1000,12 +998,11 @@ function createCore(deps) {
     out.end = cert.until; /* plant:seat-session-cap */
     return out;
   }
-  /* What a session keeps of the certificate its hello carried: its delegated signer, and that a following Studio's member key carried it. */
+  /* What a session keeps of the certificate its hello carried: its delegated signer among it. */
   function seatOf(cert, deskPub) {
     const signer = plain(cert) && plain(cert.via) && plain(cert.via.key) ? cert.via.key.pub : null;
     const seat = { pub: deskPub, licence: cert.licence, issued: cert.issued, until: cert.until, pooled: cert.pooled === true };
     if (is(HEX64, signer)) seat.signer = signer; /* plant:seat-signer */
-    if (cert.member === true) seat.member = true; /* plant:seat-member */
     return seat;
   }
 
@@ -1079,7 +1076,7 @@ function createCore(deps) {
      days past it, where before that allowance it stopped there. */
   /* THE LEAD'S CERTIFICATE. On a team that holds a licence, each signed call that changes the team (devices, invites, door, a handover)
      carries `seat`, a current certificate for the lead's key of that licence, so a lead's control ends with its seat. Only a lead seat's
-     certificate counts, marked so by the service (leadMarked); a desk seat's, a member's and one from before the mark do not, and a
+     certificate counts, marked so by the service (leadMarked); a desk seat's and one from before the mark do not, and a
      desk-only one is refused on its shape (certWhy). Two allowances take one that has run out: past the team's grant, a take-away
      (`takeAway`: a list that only removes, a call that only drops, the door closed), on to the team's sweep, 90 days past a paid end and
      30 past a trial's; and while a paid team works past its paid end, any call but a handover, on a certificate that ran to that end
@@ -2189,7 +2186,6 @@ function createCore(deps) {
      the lead removed asks again only on a certificate issued since (backSince), and its request alone lets nobody in. */
   function byDoor(team, rt, b, from) {
     if (entriesShut()) return later();
-    if (plain(b.door) && b.door.member === true) return no("not-enrolled"); /* plant:door-member */
     /* The key's id in its k- form alone, as every desk entry takes it (deskKeyMatches) and doorSealKey binds it. */
     let named = true;
     named = deskKeyMatches(b.key, b.pub); /* plant:door-key-form */

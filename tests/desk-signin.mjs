@@ -105,7 +105,7 @@ const NAMES = ["SIGNIN_PROVIDERS", "signinOffered", "signinNonce", "signinAuthor
 NAMES.push("SIGNIN_TRACE_ASKED", "signinTraceLine", "signinTraceSaid");
 NAMES.push("signinLanding", "signinLandingHtml", "signinLandingCsp", "SIGNIN_LAND_MS");
 NAMES.push("signinAccessFor", "signinClaims", "signinPinOk");
-NAMES.push("signinJoinOf", "signinJoinSettle", "signinMoveOk");
+NAMES.push("signinJoinOf", "signinJoinSettle", "signinKnockOwed", "signinMoveOk");
 NAMES.push("signinWorks", "signinViewOf", "signinClockObserve", "signinClockRead", "signinClockText", "signinClockBytes", "signinVerified");
 NAMES.push("signinBuyOf", "signinBuyKept");
 NAMES.push("signinLeftOf", "signinLeftSeen");
@@ -263,9 +263,9 @@ function delegation(over, signer) {
 }
 const VIA = delegation();
 /* A desk-only licence's certificate carries deskOnly: true, signed as the line "desk-only" after the key id; any other has neither.
-   Each further field, outside the ten and the four marks, is signed after them as its name, "=" and its value's JSON with keys sorted,
+   Each further field, outside the ten and the three marks, is signed after them as its name, "=" and its value's JSON with keys sorted,
    one a line in name order (Studio's src/desk-seat.mjs certBytes), written here from that interface. */
-const CERT_KNOWN = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig", "pooled", "deskOnly", "member", "lead"];
+const CERT_KNOWN = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig", "pooled", "deskOnly", "lead"];
 const certBytesOf = c => Buffer.from("etiuda-seat-certificate\n" + [c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig.keyId]
   .concat(c.pooled === true ? ["pooled"] : []).concat(c.deskOnly === true ? ["desk-only"] : [])
   .concat(Object.keys(c).filter(k => CERT_KNOWN.indexOf(k) < 0).sort().map(k => k + "=" + canonOf(c[k]))).join("\n"), "utf8");
@@ -3692,8 +3692,8 @@ CASES.certMore = s => {
   const stripped = Object.assign({}, mustOther); delete stripped.must;
   const parts = [ok(extra), ok(Object.assign({}, extra, { region: "us-east" })), ok(Object.assign(cert(), { region: "eu-west" })), ok(mustOther),
     ok(stripped), ok(cert({ must: ["deskOnly", "until"], deskOnly: true })), ok(cert({ must: "region" })), ok(cert({ must: [3] })),
-    ok(cert({ "re-gion": 1 })), ok(cert({ member: true })), ok(cert({ lead: true })), ok(cert({ pooled: true, until: NOW + 3600000, region: "eu-west" }))];
-  return JSON.stringify(parts) === JSON.stringify([true, false, false, false, false, true, false, false, false, false, false, true])
+    ok(cert({ "re-gion": 1 })), ok(cert({ lead: true })), ok(cert({ pooled: true, until: NOW + 3600000, region: "eu-west" }))];
+  return JSON.stringify(parts) === JSON.stringify([true, false, false, false, false, true, false, false, false, false, true])
     || (console.log("    certMore " + JSON.stringify(parts)), false);
 };
 /* THE SHARED VECTORS (ds22m): certificates the service's seatCertBytes signed in Studio (tools/seat-cert-vectors.mjs), under a test root
@@ -3909,7 +3909,7 @@ CASES.doorsFile = s => {
 CASES.knockFile = s => {
   const back = h => s.signinFileRead(s.signinFileText({ held: h })).held, team = "t-0123456789abcdef", lead = "ef".repeat(32);
   const owed = back(heldOf({ joinKnock: { team, lead } })).joinKnock;
-  return !!owed && JSON.stringify(owed) === JSON.stringify({ team, lead }) && !("joinKnock" in back(heldOf({ joinKnock: team })))
+  return !!owed && JSON.stringify(owed) === JSON.stringify({ team, lead }) && back(heldOf({ joinKnock: { team, lead, over: 7 } })).joinKnock.over === 7 && !("joinKnock" in back(heldOf({ joinKnock: team })))
     && !("joinKnock" in back(heldOf({ joinKnock: { team: "t-xyz", lead } }))) && !("joinKnock" in back(heldOf({ joinKnock: { team, lead: "EF".repeat(32) } })))
     && !("joinKnock" in back(heldOf({ joinKnock: { team } }))) && !("joinKnock" in back(heldOf({ joinKnock: 7 }))) && !("joinKnock" in back(heldOf({})));
 };
@@ -7675,7 +7675,7 @@ if (!PLANTS_OFF) {
     "const doors = signinDoorsOk(j.doors, packed), signed = doors.length > 0;"], "doorsSigned");
   await plant("dsp109", ["if (signinDoorsSigned(doors, sig, out.held.cert)) Object.assign(out.held, { doors: doors, doorsSig: sig }); /* plant:file-doors-signed */",
     "Object.assign(out.held, { doors: doors, doorsSig: sig });"], "doorsFile");
-  await plant("dsjkp1", ["if (out.held && h.joinKnock && /^t-[0-9a-f]{16}$/.test(String(h.joinKnock.team)) && /^[0-9a-f]{64}$/.test(String(h.joinKnock.lead))) out.held.joinKnock = { team: String(h.joinKnock.team), lead: String(h.joinKnock.lead) }; /* plant:knock-file */", ""], "knockFile");
+  await plant("dsjkp1", ["if (out.held && h.joinKnock && /^t-[0-9a-f]{16}$/.test(String(h.joinKnock.team)) && /^[0-9a-f]{64}$/.test(String(h.joinKnock.lead))) out.held.joinKnock = Object.assign({ team: String(h.joinKnock.team), lead: String(h.joinKnock.lead) }, Number.isSafeInteger(h.joinKnock.over) ? { over: h.joinKnock.over } : {}); /* plant:knock-file */", ""], "knockFile");
   await plantWire("dsp110", ["  if (!signinDoorsSigned(held.doors, held.doorsSig, held.cert)) return []; /* plant:door-shown-signed */\n", ""], "doorsShownSigned");
   /* The page's half, imported again with the line planted. */
   const plantPage = async (id, swap, name) => {

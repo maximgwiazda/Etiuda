@@ -6716,8 +6716,9 @@ async function main() {
        A catalog written by somebody else than the leader moved it: the authors route and its byte form, the author-end notice's fields, and
        one refusal, author-ended (403).
        What the leader passes on to such an author moved it: the passed and passed/item routes, and the byte forms of the call and the answer.
-       The leader's own signature of each item, and the answer naming the text it answers, moved it: one byte form more, and one longer. */
-    const WIRE_SHA = "de7139dd2f8c1d3aa0ccf3b4f06fd793192d2a3088a4a9921985782469363137";
+       The leader's own signature of each item, and the answer naming the text it answers, moved it: one byte form more, and one longer.
+       The "member" mark's row gone from CERT_MARKS moved it: no Studio joins another leader's team, so no certificate carries it. */
+    const WIRE_SHA = "0a41f746e9aaeada1ca2ff2cf8254c9114e76ed2430857f657332d9d7a0807be";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));

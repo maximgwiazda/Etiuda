@@ -11,6 +11,7 @@ import { dismissStandingUndo, offerUndo, t, tc, translateTree } from "./ui-lang.
 import { hooks } from "./hooks.js";
 import { eLayer } from "./storage.js";
 import { esc } from "./esc.js";
+import { statusPlace } from "./status-text.js";
 import { cssEsc } from "./css-esc.js";
 import { modalEl, modalCard, $, focusKey, sameControl, originOf, wireFocusRing } from "./dom.js";
 
@@ -952,12 +953,14 @@ function edMarks(){
 }
 /* How many of the corner's buttons stand, as a body class a screen's page keeps clear by: a :has() on the body would restyle
    the whole document whenever one comes or goes. */
+let cornerN=-1;
 function syncCornerClass(){
   const body=typeof document!=="undefined" ? document.body : null;
   if(!body || !body.classList) return;
   const n=["edFab","addCardFab"].filter(id=>{ const el=document.getElementById(id); return !!el && !el.hidden; }).length;
   body.classList.toggle("corner-1", n===1);
   body.classList.toggle("corner-2", n===2);
+  if(cornerN!==n){ cornerN=n; statusPlace(); } /* a line standing at the foot ends short of the buttons as they now are */
 }
 /* ---- THE SHOWCASE: every minimised editor at ED_SHOW_S, side by side over the dim, the last used ringed, the ones showing hidden
    meanwhile. A press on one, its digit, or Enter on the ringed one brings that one back; a short Esc or a press on the dim leaves. */

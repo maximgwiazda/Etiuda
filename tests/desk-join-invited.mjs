@@ -28,6 +28,7 @@
  * own, is drawn in the invitation's row with its Join and its own words: in the panel, the bubble and Account on a desk with no team, in Account
  * alone, with what the Join takes the desk off, on a desk on another team. (dji31) Its Join asks the shell at once, by place, with no confirm.
  * (dji32) A Join refused as cannot-join has a sentence of its own, English and Polish, and any other refusal keeps the general one.
+ * (dji33) A knock still owed goes unpaid once this desk is on that team by any way, or a later join, move or order takes the person elsewhere.
  *
  * THE SHELL'S HALF IS SLICED from shell/main.js, as tests/desk-buy.mjs slices it; the page's half is imported, and drawn again by the
  * built page (engine/etiuda.html) in headless Chrome for dji1 and the bubble. No window, no provider, no service reached.
@@ -57,8 +58,8 @@ const MANAGE = fs.readFileSync(path.join(ROOT, "src", "modules", "manage.js"), "
 const MENUS = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js"), "utf8");
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const SHELL_PLANTS = 42, PAGE_PLANTS = 36;
-const EXPECTED = 35 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
+const SHELL_PLANTS = 43, PAGE_PLANTS = 36;
+const EXPECTED = 36 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -114,7 +115,7 @@ try {
 let KNOCK = "", knockSliced = "";
 try {
   KNOCK = [lineOf("const SIGNIN_ASKED_MAX ="), lineOf("const SIGNIN_CONFIRM_MS ="), fnOf("function signinAskedOf("), lineOf("const signinAskedWords ="), fnOf("function signinWordsOf("),
-    fnOf("function signinSettleSeat("), fnOf("function signinConfirmedOf("), fnOf("function signinConfirmKnock("), fnOf("function signinLeads("), fnOf("function signinJoinKnockOf("),
+    fnOf("function signinSettleSeat("), fnOf("function signinConfirmedOf("), fnOf("function signinConfirmKnock("), fnOf("function signinKnockOwed("), fnOf("function signinKnockGone("), fnOf("function signinLeads("), fnOf("function signinJoinKnockOf("),
     fnOf("function signinJoinKnockNow(")].join("\n");
 } catch (e) { knockSliced = e.message; }
 const RENEW_NOW = (() => { try { return fnOf("async function signinRenewNow("); } catch { return ""; } })();
@@ -134,10 +135,10 @@ function shellOf(view, io) {
     signinView: () => view || {}, buyManaged: () => false, ORDER_PAGE: "https://etiuda.dev", shellWords: () => ({ lang: "en" }),
     /* The knock's world, an illustration: every door of a standing certificate is offered, so only the owed knock's own mark stops a second one. */
     signinState: () => io, signinSave: () => { if (io) io.saved++; }, signinDoorsShown: h => (h && h.cert ? (h.doors || []).map((d, n) => ({ n })) : []),
-    signinDoorJoin: n => { if (io) io.joins.push(n); }, sendJoin: () => { if (io) io.told++; }, theWindow: null };
+    signinDoorJoin: n => { if (io) io.joins.push(n); }, teamPinStands: t => !!io && (io.on || []).includes(t), teamJoin: io && io.join ? { team: io.join } : null, sendJoin: () => { if (io) io.told++; }, theWindow: null };
   const names = Object.keys(env);
   const api = new Function(...names, text + "\nreturn { signinInvitedOf, signinInvitedWords, signinInvitedView, signinJoinWaitKept, signinJoinBytes, signinJoinBody, signinJoinOf,"
-    + " signinJoinSettle, signinOfferedView, signinOfferSettle, signinOfferSaid, signinServiceAsk, storeServiceAt, orderAddress, buyAddress" + (KNOCK ? ", signinSettleSeat, signinConfirmedOf, signinJoinKnockOf, signinJoinKnockNow" : "") + " };")(...names.map(n => env[n]));
+    + " signinJoinSettle, signinOfferedView, signinOfferSettle, signinOfferSaid, signinServiceAsk, storeServiceAt, orderAddress, buyAddress" + (KNOCK ? ", signinSettleSeat, signinConfirmedOf, signinJoinKnockOf, signinJoinKnockNow, signinKnockGone" : "") + " };")(...names.map(n => env[n]));
   return Object.assign(api, { posted });
 }
 const keys = crypto.generateKeyPairSync("ed25519");
@@ -1005,14 +1006,30 @@ CASES.ownPress = async () => {
   if (off.length) console.log("    (" + off.join("; ") + ")");
   return asked.join() === "1,1,1,1,1,1" && !off.length;
 };
-/* dji29: a vouched Join's debt beside an order naming its team goes with no knock and stays gone; an order naming another team leaves it. The
-   order read keeps `invited` only where it is true. */
+/* dji29: a vouched Join's debt beside an order naming its team goes with no knock and stays gone once the door is shown, and stands while it is
+   not; an order elsewhere that stood when the Join was made leaves it. The order read keeps `invited` only where it is true. */
 CASES.knockMoved = () => {
   const S = shellOf(), door = { team: TEAM, lead: LEAD_KEY, rt: "1".repeat(32) }, held = to => ({ cert: {}, doors: [door], joinKnock: { team: TEAM, lead: LEAD_KEY }, orders: { joining: { team: to, name: "", leader: "", at: 5 }, off: [] } });
-  const io = { held: held(TEAM), saved: 0, joins: [], told: 0 }, T = shellOf(null, io), took = T.signinJoinKnockNow(), other = S.signinJoinKnockOf(held(OTHER_TEAM), [{ n: 0 }]);
+  const io = { held: held(TEAM), saved: 0, joins: [], told: 0 }, T = shellOf(null, io), took = T.signinJoinKnockNow(), other = S.signinJoinKnockOf(S.signinJoinSettle(Object.assign(held(OTHER_TEAM), { invited: S.signinInvitedOf(ANSWER_INVITED), asked: [], joinKnock: undefined }), 0, "accepted"), [{ n: 0 }]);
+  const early = Object.assign(held(TEAM), { doors: [] }), first = S.signinJoinKnockOf(early, []), own = Object.assign(held(TEAM), { own: [{ team: TEAM }] }), led = S.signinJoinKnockOf(own, [{ n: 0 }]);
   const read = new Function(lineOf("const SIGNIN_OFF_MAX =") + "\n" + fnOf("function signinOrdersOf(") + "\nreturn signinOrdersOf;")(), j = { team: TEAM, name: "Front desk", leader: "Ada", at: 5 };
   return took === false && !io.held.joinKnock && io.saved === 1 && io.joins.length === 0 && !!io.held.orders.joining && other.n === 0
+    && first.n === -1 && first.held === early && led.n === 0 && !led.held.joinKnock
     && read({ joining: Object.assign({ invited: true }, j) }).joining.invited === true && !("invited" in read({ joining: Object.assign({ invited: 1 }, j) }).joining);
+};
+
+/* dji33: the desk is on the team, or a request of its stands there: the debt goes with nothing knocked, and that team's door shown again later is not
+   knocked. An order elsewhere given after the Join ends it, and so does any join or move this desk begins (each asks it where it begins). */
+CASES.knockGone = () => {
+  const door = { team: TEAM, lead: LEAD_KEY, rt: "1".repeat(32) }, held = () => ({ cert: {}, doors: [door], joinKnock: { team: TEAM, lead: LEAD_KEY } });
+  const walk = (over, orders) => { const io = Object.assign({ held: Object.assign(held(), orders ? { orders } : {}), saved: 0, joins: [], told: 0 }, over), first = shellOf(null, io).signinJoinKnockNow();
+    const gone = !io.held.joinKnock; Object.assign(io, { on: [], join: "" }); delete io.held.orders;
+    return first === false && gone && shellOf(null, io).signinJoinKnockNow() === false && !io.joins.length; };
+  const io = { held: held(), saved: 0, joins: [], told: 0 };
+  shellOf(null, io).signinKnockGone();
+  const asks = [fnOf("function signinDoorJoin("), fnOf("function signinMoveNow(")].map(t => { const at = t.indexOf("signinKnockGone();"); return at > 0 && at < t.indexOf("teamJoin = {"); });
+  const other = shellOf(null, { held: held(), saved: 0, joins: [], told: 0, on: [OTHER_TEAM] }).signinJoinKnockNow();
+  return walk({ on: [TEAM] }) && walk({ join: TEAM }) && walk({}, { joining: { team: OTHER_TEAM, name: "", leader: "", at: 5 }, off: [] }) && !("joinKnock" in io.held) && io.saved === 1 && asks.every(Boolean) && other === true;
 };
 
 /* ---- the run -------------------------------------------------------------------------------------------------------------- */
@@ -1056,6 +1073,7 @@ check(await run("pageOfferedKinds"), "dji25 a row passed to the owner says its J
 check(await run("pageOfferUnreached"), "dji26 an offered row's Join that reached nobody keeps the row and says the service was not reached");
 check(await run("leaves"), "dji28 an invitation to someone on another team says on its row and on its confirm which team the Join takes them off, whole sentences where a name is not kept, English and Polish; any other invitation says nothing of it");
 check(await run("joinCannot"), "dji32 a Join answered cannot-join is read as itself, the invitation taken off, and says that this account cannot join this team and nothing was changed, English and Polish; any other refusal keeps the general sentence");
+check(await run("knockGone"), "dji33 a knock still owed goes unpaid once the desk is on that team or asking there, once a later order names another team, and once any join or move begins; that team's door shown afterwards is not knocked");
 check(await run("ownDrawn"), "dji30 a team the account leads is drawn in the invitation's row with its own heading, line and Join, in the panel and Account on a desk with no team, several under one heading; on another team in Account alone with what the Join takes this desk off, a whole sentence for each name not kept, English and Polish");
 check(!!built && built.own === true && await run("ownPress"), "dji31 its Join, in the bubble too, asks the shell at once by place with no confirm; a refusal is said in words that name no invitation, and goes with the next act");
 check(await run("knockMoved"), "dji29 a Join that moved the person owes no knock once the order names the team, and the order keeps that an invitation made it");
@@ -1096,11 +1114,12 @@ if (!PLANTS_OFF && !sliced) {
     "const d = team ? (shown || []).find(x => held.doors[x.n]) : null;"], "knockNone", "knock-team loosened: another team's door would be knocked");
   await plantShell("djp22", ["delete out.joinKnock; /* plant:knock-once */", ""], "knockNoMore", "knock-once cut: every renewal after would knock again");
   await plantShell("djp25", ["else if (said === \"accepted\") delete out.joinKnock; /* plant:knock-accepted */", ""], "knockNoMore", "knock-accepted cut: an accepted Join without a team would still owe another team's knock");
-  await plantShell("djp23", ["if ((said === \"waiting\" || said === \"accepted\") && inv.team && inv.lead.key) out.joinKnock = { team: inv.team, lead: inv.lead.key }; /* plant:join-knock */", ""], "knockOnce", "join-knock cut: a waiting Join would owe no knock");
-  await plantShell("djp31", ["if ((said === \"waiting\" || said === \"accepted\") && inv.team && inv.lead.key) out.joinKnock = { team: inv.team, lead: inv.lead.key }; /* plant:join-knock */", "if (said === \"waiting\" && inv.team && inv.lead.key) out.joinKnock = { team: inv.team, lead: inv.lead.key };"], "knockAccepted", "join-knock without accepted: a failed renewal after Join would lose its knock");
+  await plantShell("djp23", ["if ((said === \"waiting\" || said === \"accepted\") && inv.team && inv.lead.key) out.joinKnock = signinKnockOwed(held, inv.team, inv.lead.key); /* plant:join-knock */", ""], "knockOnce", "join-knock cut: a waiting Join would owe no knock");
+  await plantShell("djp31", ["if ((said === \"waiting\" || said === \"accepted\") && inv.team && inv.lead.key) out.joinKnock = signinKnockOwed(held, inv.team, inv.lead.key); /* plant:join-knock */", "if (said === \"waiting\" && inv.team && inv.lead.key) out.joinKnock = signinKnockOwed(held, inv.team, inv.lead.key);"], "knockAccepted", "join-knock without accepted: a failed renewal after Join would lose its knock");
   await plantShell("djp32", ["if ((said === \"waiting\" || said === \"accepted\") && !inv.team && !inv.lead.key) out.joinConfirm = { licence: inv.licence, at: Number.isSafeInteger(now) ? now : Date.now() }; /* plant:join-confirm */", ""], "knockConfirmed", "join-confirm cut: a confirmed request would never knock");
   await plantShell("djp36", ["if ((said === \"waiting\" || said === \"accepted\") && !inv.team && !inv.lead.key) out.joinConfirm = { licence: inv.licence, at: Number.isSafeInteger(now) ? now : Date.now() }; /* plant:join-confirm */", "if (said === \"waiting\" && !inv.team && !inv.lead.key) out.joinConfirm = { licence: inv.licence };"], "knockOffered", "join-confirm only on waiting: a press completing an offered Accept would never knock");
   await plantShell("djp37", ["if (out.joinConfirm && !(now - out.joinConfirm.at <= SIGNIN_CONFIRM_MS)) delete out.joinConfirm; /* plant:confirm-ends */", ""], "knockConfirmLapse", "confirm-ends cut: a wait long past its request would still knock");
+  await plantShell("djp86", ["const gone = !!team && (on === true || (!!want && want.team !== team && want.at !== k.over)); /* plant:knock-gone */", "const gone = false;"], "knockGone", "knock-gone cut: a desk taken off the team later would knock at it with no press");
   await plantShell("djp33", ["if (ans.cert) signinConfirmKnock(out, ans.confirmed); /* plant:confirm-settle */", ""], "knockConfirmed", "confirm-settle cut: the answer naming the door would knock nothing");
   await plantShell("djp34", ["if (!c || !confirmed || confirmed.licence !== c.licence) return; /* plant:confirm-licence */", "if (!c || !confirmed) return;"], "knockConfirmed", "confirm-licence loosened: a door on another licence would be knocked");
   await plantShell("djp35", ["if (!/^t-[0-9a-f]{16}$/.test(String(v.team)) || !/^[0-9a-f]{64}$/.test(String(v.key))) return null; /* plant:confirmed-shape */", ""], "knockConfirmed", "confirmed-shape cut: a door out of shape would be kept");

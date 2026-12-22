@@ -156,6 +156,7 @@ function statusProblem(key,m,route){
 }
 
 export {
+  place as statusPlace,
   statusEvent,
   statusSignature,
   statusProblem

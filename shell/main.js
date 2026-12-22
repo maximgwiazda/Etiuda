@@ -10763,9 +10763,9 @@ function signinDeskBody(provider, idToken, desk, seed, t, sign, accessToken, poo
 /* The store's routes at the licence service, beside signin/desk wherever the service is, the sign-in lab's included. */
 function storeServiceAt(route) { return SIGNIN_SERVICE.replace(/signin\/desk$/, route); }
 async function signinServiceAsk(fetchFn, url, body, ms) {
-  if ([SIGNIN_SERVICE, SIGNOUT_SERVICE, storeServiceAt("store/grant"), storeServiceAt("store/end"), storeServiceAt("store/keys"), storeServiceAt("ask")].indexOf(String(url)) < 0) throw new Error("the licence service's door takes signin/desk, signout/desk, store/grant, store/end, store/keys and ask only"); /* plant:service-host */
+  if ([SIGNIN_SERVICE, SIGNOUT_SERVICE, storeServiceAt("store/grant"), storeServiceAt("store/end"), storeServiceAt("store/keys"), storeServiceAt("person/picture"), storeServiceAt("ask")].indexOf(String(url)) < 0) throw new Error("the licence service's door takes signin/desk, signout/desk, store/grant, store/end, store/keys, ask and person/picture only"); /* plant:service-host */
   const bytes = Buffer.from(JSON.stringify(body), "utf8");
-  if (bytes.length > SIGNIN_BODY_MAX) throw new Error("the body is longer than it may be");
+  if (bytes.length > (String(url) === storeServiceAt("person/picture") ? PICTURE_BODY_MAX : SIGNIN_BODY_MAX)) throw new Error("the body is longer than it may be");
   return signinPost(fetchFn, String(url), bytes, "application/json", SIGNIN_SERVICE_MAX, ms);
 }
 /* THE DESK'S SIGN OUT at the service, through the same door: one POST to signout/desk, {desk, t, sig} and no other names, `sig` the
@@ -10803,10 +10803,10 @@ async function signoutAsk(io, deskKey, now) {
    A FURTHER FIELD, one this desk does not know, is ignored, and the signature still covers it: each is signed after the marks as its
    name, "=" and its value's canonJson, one a line in name order. The trap: a field that RESTRICTS what the holder may do must never be
    ignored by an older build, so the service names any such field in `must`, signed like any other, and a certificate whose `must`
-   names a field this desk does not understand is no seat. No `must` requires nothing. `member` and `lead` mark a Studio's
-   certificates, never a desk's, and stay refused here. */
+   names a field this desk does not understand is no seat. No `must` requires nothing. `lead` marks a Studio's
+   certificate, never a desk's, and is refused here. */
 /* deskOnly remains accepted in signed certificates from earlier services, but is no longer read for behaviour. */
-const SIGNIN_CERT_MARKS = ["pooled", "deskOnly", "member", "lead"];
+const SIGNIN_CERT_MARKS = ["pooled", "deskOnly", "lead"];
 const SIGNIN_CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig"];
 /* The person is named by `mark` (64 hex, the service's keyed hash of their code), never the code; a certificate carrying `code` is refused. */
 const SIGNIN_CERT_UNDERSTOOD = SIGNIN_CERT_FIELDS.concat(SIGNIN_CERT_MARKS, ["must"]);
@@ -10854,7 +10854,7 @@ function signinCertJudged(c, deskKey) {
       && SIGNIN_CERT_FIELDS.every(has)
       && (!has("pooled") || c.pooled === true) /* plant:cert-pooled-field */
       && (!has("deskOnly") || c.deskOnly === true) /* plant:cert-desk-only-field */
-      && !has("member") && !has("lead")
+      && !has("lead")
       && more.every(k => SIGNIN_MORE_NAME.test(k)) /* plant:cert-more-ignored */
       && Array.isArray(must) && must.length <= 16 && must.every(k => typeof k === "string") && new Set(must).size === must.length
     && c.kind === "etiuda-seat-certificate" && c.format === 1 && /^[0-9a-f]{32}$/.test(String(c.licence))
@@ -11102,7 +11102,7 @@ function signinJoinSettle(held, n, said, now) {
   if (!out.invited.length) delete out.invited;
   if (said === "waiting") Object.assign(out, { joinWait: lead }, lead === "-" || asked.indexOf(lead) >= 0 ? {} : { asked: asked.concat([lead]).slice(0, 8) }); /* plant:join-wait */
   /* The knock a Join owes at its team's door under its lead's key, kept past an accepted or waiting Join until a renewal hands that door (signinJoinKnockOf). */
-  if ((said === "waiting" || said === "accepted") && inv.team && inv.lead.key) out.joinKnock = { team: inv.team, lead: inv.lead.key }; /* plant:join-knock */
+  if ((said === "waiting" || said === "accepted") && inv.team && inv.lead.key) out.joinKnock = signinKnockOwed(held, inv.team, inv.lead.key); /* plant:join-knock */
   else if (said === "accepted") delete out.joinKnock; /* plant:knock-accepted */
   /* An invitation naming no team and no key (one the provider does not vouch) owes its knock only once a later answer names the door its
      confirmation seated (signinConfirmedOf): until then the Join is a request waiting for the lead, and knocks nothing. A press answered
@@ -11141,27 +11141,39 @@ function signinConfirmedOf(v, cert) {
 function signinConfirmKnock(out, confirmed) {
   const c = out.joinConfirm && typeof out.joinConfirm === "object" ? out.joinConfirm : null;
   if (!c || !confirmed || confirmed.licence !== c.licence) return; /* plant:confirm-licence */
-  out.joinKnock = { team: confirmed.team, lead: confirmed.key };
+  out.joinKnock = signinKnockOwed(out, confirmed.team, confirmed.key);
   delete out.joinConfirm;
 }
 /* Whether this account leads `team`, by the teams its seat names as theirs (`own`). */
 function signinLeads(held, team) { return Array.isArray(held.own) && held.own.some(x => x.team === team); }
+/* The knock owed at the door of `team` under `lead`: `over` is the time of an order elsewhere that stood when the Join was made. */
+function signinKnockOwed(held, team, lead) {
+  const o = held && held.orders && held.orders.joining;
+  return Object.assign({ team: team, lead: lead }, o && o.team !== team ? { over: o.at } : {});
+}
+/* A knock still owed goes once a join or a move of this desk begins: it brings the desk to that team, or takes the person elsewhere. */
+function signinKnockGone() {
+  const h = signinState().held;
+  if (h && h.joinKnock) { delete h.joinKnock; signinSave(); }
+}
 /* The door a Join left waiting is owed, once the seat it waited for hands it: its place among the doors `shown`, and `held` without the
    debt, so it is knocked once; -1 and `held` as it was where no door of that team under the inviting lead's key is shown. Two leads'
    doors may name one team id, so the team alone picks none. Where the Join moved the person, the order that names the team brings this
-   desk there (signinMoveNow, signinOrderNow), so the debt goes without a knock; but at the door shown of a team this account leads, which no
-   order joins, the knock is the person's press. */
-function signinJoinKnockOf(held, shown) {
+   desk there (signinMoveNow, signinOrderNow), so at the door shown the debt goes without a knock; but at that of a team this account leads,
+   which no order joins, the knock is the person's press. An order that came before the door pays nothing. The debt goes unpaid where this desk
+   is `on` that team already, or a later order takes the person elsewhere. */
+function signinJoinKnockOf(held, shown, on) {
   const k = held && held.joinKnock && typeof held.joinKnock === "object" ? held.joinKnock : {};
   const team = typeof k.team === "string" ? k.team : "", lead = typeof k.lead === "string" ? k.lead : "";
   const want = held && held.orders && held.orders.joining;
   const d = team && lead ? (shown || []).find(x => held.doors[x.n] && held.doors[x.n].team === team && held.doors[x.n].lead === lead) : null; /* plant:knock-team */
-  if (team && want && want.team === team && !(d && signinLeads(held, team))) {
+  const gone = !!team && (on === true || (!!want && want.team !== team && want.at !== k.over)); /* plant:knock-gone */
+  if (!d && !gone) return { n: -1, held: held };
+  if (gone || (want && want.team === team && !signinLeads(held, team))) {
     const paid = Object.assign({}, held);
     delete paid.joinKnock;
     return { n: -1, held: paid };
   }
-  if (!d) return { n: -1, held: held };
   const out = Object.assign({}, held);
   delete out.joinKnock; /* plant:knock-once */
   return { n: d.n, held: out };
@@ -11637,7 +11649,7 @@ function signinFileRead(text, packed) {
   if (out.held) Object.assign(out.held, signinAskedWords(signinAskedOf(Array.isArray(h.asked) ? h.asked.map(n => ({ lead: { name: n } })) : null))); /* plant:asked-file */
   if (out.held) Object.assign(out.held, signinInvitedWords(signinInvitedOf(h.invited)), signinJoinWaitKept(h, out.held) ? { joinWait: h.joinWait } : {});
   if (out.held && h.joinConfirm && /^[0-9a-f]{32}$/.test(String(h.joinConfirm.licence)) && Number.isSafeInteger(h.joinConfirm.at) && h.joinConfirm.at > 0) out.held.joinConfirm = { licence: String(h.joinConfirm.licence), at: h.joinConfirm.at }; /* plant:confirm-file */
-  if (out.held && h.joinKnock && /^t-[0-9a-f]{16}$/.test(String(h.joinKnock.team)) && /^[0-9a-f]{64}$/.test(String(h.joinKnock.lead))) out.held.joinKnock = { team: String(h.joinKnock.team), lead: String(h.joinKnock.lead) }; /* plant:knock-file */
+  if (out.held && h.joinKnock && /^t-[0-9a-f]{16}$/.test(String(h.joinKnock.team)) && /^[0-9a-f]{64}$/.test(String(h.joinKnock.lead))) out.held.joinKnock = Object.assign({ team: String(h.joinKnock.team), lead: String(h.joinKnock.lead) }, Number.isSafeInteger(h.joinKnock.over) ? { over: h.joinKnock.over } : {}); /* plant:knock-file */
   if (out.held && h.org && typeof h.org === "object") out.held.org = { tid: SIGNIN_TENANT.test(String(h.org.tid)) ? String(h.org.tid).toLowerCase() : "", /* plant:org-file */
     hd: typeof h.org.hd === "string" && h.org.hd.length <= 253 ? h.org.hd.toLowerCase() : "" };
   if (out.held && out.held.cert) {
@@ -11651,6 +11663,10 @@ function signinFileRead(text, packed) {
   if (d.licenceManaged === true) out.licenceManaged = true;
   /* When Microsoft last refused this desk's sign-in for the picture's scope: asked without it until PICTURE_OFF_MS has passed. */
   if (Number.isSafeInteger(d.pictureOff) && d.pictureOff > 0) out.pictureOff = d.pictureOff; /* plant:picture-off-file */
+  const sentAs = /^[0-9a-f]{64}:(?:none|[0-9a-f]{64})$/;
+  if (sentAs.test(String(d.pictureSent))) out.pictureSent = String(d.pictureSent); /* plant:picture-sent-file */
+  const w = d.pictureWait;
+  if (w && sentAs.test(String(w.sent)) && Number.isSafeInteger(w.until)) out.pictureWait = { sent: String(w.sent), until: w.until }; /* plant:picture-wait-file */
   return out;
 }
 /* THE FILE'S MARK: as signin.json is written this desk's key signs the certificate's signature, the code and the revocation list the
@@ -11689,7 +11705,8 @@ function signinFileHeld(store, text, deskKey) {
 function signinFileText(s) {
   const revoked = signinRevokedNext(s.revoked || null, s.held ? s.held.revoked : null);
   return JSON.stringify(Object.assign({ format: 2, held: s.held ? Object.assign({}, s.held, { revoked: undefined }) : null }, s.out ? { out: s.out } : {},
-    revoked ? { revoked } : {}, s.licenceManaged ? { licenceManaged: true } : {}, s.pictureOff > 0 ? { pictureOff: s.pictureOff } : {}), null, 1) + "\n";
+    revoked ? { revoked } : {}, s.licenceManaged ? { licenceManaged: true } : {}, s.pictureOff > 0 ? { pictureOff: s.pictureOff } : {},
+    s.pictureSent ? { pictureSent: s.pictureSent } : {}, s.pictureWait ? { pictureWait: s.pictureWait } : {}), null, 1) + "\n";
 }
 
 /* The sign-in's wiring: the person's click, the browser, the service, seat.json, the quiet renewal and what the page is told.
@@ -12122,6 +12139,7 @@ function signinDoorJoin(n, chose) {
   /* The teams this desk was taken off are left once the request is written (signinDoorLeaves), so Cancel before then puts every pin
      back; where machine policy holds one, the press changes nothing. */
   if (inviteStays(d.team)) return Object.assign({}, joinView(), { refused: "door" });
+  if (typeof signinKnockGone === "function") signinKnockGone(); /* plant:knock-gone-join */
   const nonce = crypto.randomBytes(32).toString("hex");
   const before = inviteBeforeFor(d.team, teamJoin);
   const pins = !teamPins[d.team] || (typeof orderUnpins === "function" && orderUnpins(held, d)); /* the key it is pinned under is this door's */
@@ -12197,7 +12215,7 @@ async function signinJoinNow(n, own) {
   try { res = body ? await signinIo({ loop: null }).serviceAsk(storeServiceAt("ask"), body) : null; } catch { res = null; }
   const said = signinJoinOf(res);
   if (signinState().held !== held) return { refused: "join" };
-  if (mine) st.held = said === "accepted" ? Object.assign({}, held, { joinKnock: { team: mine.team, lead: mine.key } }) : held;
+  if (mine) st.held = said === "accepted" ? Object.assign({}, held, { joinKnock: signinKnockOwed(held, mine.team, mine.key) }) : held;
   else st.held = signinOfferSettle(held, n, said);
   signinSave();
   if (said === "accepted") {
@@ -12211,7 +12229,8 @@ async function signinJoinNow(n, own) {
 /* After a renewal: the knock a waiting Join owes, at the door of its team the renewal handed, as an accepted Join knocks; the debt is
    written gone before the knock, so no later renewal knocks again. True where it knocked. */
 function signinJoinKnockNow() {
-  const s = signinState(), k = signinJoinKnockOf(s.held, signinDoorsShown(s.held, Date.now()));
+  const s = signinState(), owed = s.held && s.held.joinKnock ? s.held.joinKnock.team : "";
+  const k = signinJoinKnockOf(s.held, signinDoorsShown(s.held, Date.now()), !!owed && (teamPinStands(owed) || (!!teamJoin && teamJoin.team === owed)));
   if (k.held !== s.held) { s.held = k.held; signinSave(); }
   if (k.n < 0) return false;
   signinDoorJoin(k.n, true);
@@ -12286,6 +12305,7 @@ function signinMoveNow(ordered) {
   }
   const me = branchIdentity(true);
   if (!me) return false;
+  if (typeof signinKnockGone === "function") signinKnockGone(); /* plant:knock-gone-move */
   /* A move not yet settled is superseded, never dropped: every team it would have let go, and its own new team, is let go at this
      move's settle, and the desk goes on showing the team it showed. */
   const prior = teamMove && !teamMove.held ? teamMove : null, shows = prior ? (prior.shows || prior.from) : from;
@@ -13056,7 +13076,8 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       if (got.pictureDropped) { signinState().pictureOff = Date.now(); signinSave(); } /* plant:picture-off-keep */
       signinFlush();
       if ((ans.ok || ans.reason === "full") && typeof signinNameTake === "function") signinNameTake(got.idToken);
-      if ((ans.ok || ans.reason === "full") && typeof signinPictureTake === "function") signinPictureTake(p.id, got).catch(() => false); /* plant:picture-signin */
+      if (ans.ok || ans.reason === "full") { delete signinState().pictureSent; delete signinState().pictureWait; } /* plant:picture-resend */
+      if ((ans.ok || ans.reason === "full") && typeof signinPictureTake === "function") signinPictureTake(p.id, got, true).catch(() => false); /* plant:picture-signin */
       if (ans.ok && ans.cert) {
         storeEndAgain().catch(() => false); storeLeaveNow(null);
         await storeStartSeated(); /* plant:start-before-told */
@@ -13130,6 +13151,7 @@ function signinLeave(s, me, sent) {
   if (typeof storeTabsTurn === "function") storeTabsTurn(); /* before another account's sign-in goes on */
   if (typeof signinNameForget === "function") signinNameForget(); /* plant:name-forget-leave */
   if (typeof signinPictureKeep === "function") signinPictureKeep(null); /* plant:picture-forget-leave */
+  delete s.pictureSent; delete s.pictureWait;
   if (typeof signinRelaySeatClear === "function") signinRelaySeatClear("out"); /* plant:relay-seat-leave */
   storeForget();
   /* Signed out, the account's organisation no longer stands in for this desk: Buy, which needs no sign-in, is offered again. */
@@ -13424,18 +13446,129 @@ function signinPictureType(b) {
   if (b.length > 12 && b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP") return "webp";
   return "";
 }
+/* THE ACCOUNT'S PICTURE AT THE LICENCE SERVICE (person/picture), shown beside the person's name in their leaders' lists: cut square from
+   its middle at PICTURE_SIDE, a JPEG within PICTURE_SEND_MAX, signed by the desk's key over the service's bytes (requests.mjs
+   personPictureBytes). ONLY WHAT A LOOK AT THE PROVIDER HAS JUST FOUND IS SENT, with the time of that look, so a failed look sends nothing and
+   an older picture never replaces a newer one. It is sent only where it differs from the one the service last answered for (pictureSent: this
+   key and the SHA-256 sent, or "none"), so a desk and a Studio of one person never send back and forth; each sign-in sends it again. */
+const PICTURE_SIDE = 96, PICTURE_SEND_MAX = 8192, PICTURE_BODY_MAX = 12 * 1024, PICTURE_WAIT_DAY = 24 * 60 * 60 * 1000;
+const PICTURE_SEND_LINE = "etiuda-licence-person-picture";
+function personPictureBytes(o) {
+  return Buffer.from(PICTURE_SEND_LINE + "\n" + [o.from, o.hash, o.key, o.at, o.t].map(String).join("\n"), "utf8");
+}
+/* APP0 of sixteen bytes naming JFIF, which has room for no thumbnail; the segment at `at`, ending at `end`. */
+const jfifAt = (b, at, end) => b[at + 1] === 0xe0 && end - at === 18 && b[at + 4] === 0x4a && b[at + 5] === 0x46 && b[at + 6] === 0x49 && b[at + 7] === 0x46 && b[at + 8] === 0;
+/* What a sender makes of an encoder's JPEG before it hashes it: SOI, one JFIF APP0 if there is one, the tables, the frame, the scans and
+   EOI, every other segment dropped and nothing kept after the end. Null for what is no whole JPEG. Nothing is decoded or encoded. */
+function pictureNormalise(b) {
+  if (!(b instanceof Uint8Array) || b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null;
+  const kept = [b.subarray(0, 2)];
+  let at = 2, scan = false, jfif = false;
+  while (at + 1 < b.length) {
+    const m = b[at + 1];
+    if (b[at] !== 0xff || m === 0x00 || (m >= 0xd0 && m <= 0xd7)) { /* a scan's own bytes */
+      if (!scan) return null;
+      let end = at + (b[at] === 0xff ? 2 : 1);
+      while (end < b.length && b[end] !== 0xff) end++;
+      kept.push(b.subarray(at, end));
+      at = end;
+      continue;
+    }
+    if (m === 0xff) { at++; continue; }
+    if (m === 0xd9) {
+      kept.push(b.subarray(at, at + 2));
+      const out = new Uint8Array(kept.reduce((n, x) => n + x.length, 0));
+      kept.reduce((n, x) => (out.set(x, n), n + x.length), 0);
+      return out;
+    }
+    const end = at + 2 + ((b[at + 2] << 8) | b[at + 3]);
+    if (!(end >= at + 4) || end > b.length) return null;
+    const first = !jfif && jfifAt(b, at, end);
+    if (first || [0xc0, 0xc1, 0xc2, 0xc4, 0xda, 0xdb, 0xdd].includes(m)) kept.push(b.subarray(at, end)); /* plant:picture-normalised */
+    jfif = jfif || first;
+    scan = scan || m === 0xda;
+    at = end;
+  }
+  return null;
+}
+/* Null where there is none to be had: a GIF or a WebP is read by no nativeImage, and the service is then told there is none. */
+function signinPictureSmall(url) {
+  const img = nativeImage.createFromBuffer(Buffer.from(url.slice(url.indexOf(",") + 1), "base64"));
+  if (img.isEmpty()) return null;
+  const { width, height } = img.getSize(), side = Math.min(width, height);
+  const square = img.crop({ x: Math.floor((width - side) / 2), y: Math.floor((height - side) / 2), width: side, height: side })
+    .resize({ width: PICTURE_SIDE, height: PICTURE_SIDE, quality: "best" });
+  for (const q of [85, 70, 55, 40, 25]) {
+    /* What the encoder writes beside the picture is dropped before it is hashed or signed. */
+    const jpeg = pictureNormalise(square.toJPEG(q)); /* plant:picture-small-normalised */
+    if (jpeg && jpeg.length <= PICTURE_SEND_MAX) return Buffer.from(jpeg);
+  }
+  return null;
+}
+let signinPictureSharing = Promise.resolve();
+/* Sends what a look found for `who` (`url`, or null for an account with none) after any send before it; never rejects, true where the
+   service kept it. */
+function signinPictureShare(who, url, at) {
+  signinPictureSharing = signinPictureSharing.then(() => signinPictureSend(who, url, at)).catch(() => false);
+  return signinPictureSharing;
+}
+function signinPictureShared() { return signinPictureSharing; }
+/* A refusal waited out: the picture it was for is fetched again and sent. */
+function signinPictureDue() { const w = signinState().pictureWait; return !!w && !(w.until > Date.now()); }
+async function signinPictureSend(who, url, fetched) {
+  const s = signinState(), held = s.held, me = held ? signinIdentity(false) : null;
+  if (!me || storeWho(held) !== who) return false; /* plant:picture-account */
+  const small = url ? signinPictureSmall(url) : null, t = Date.now(), at = Math.min(fetched, t);
+  const hash = small ? crypto.createHash("sha256").update(small).digest("hex") : "-";
+  const sent = me.key + ":" + (small ? hash : "none");
+  if (s.pictureSent === sent || (s.pictureWait && s.pictureWait.sent === sent && !signinPictureDue())) return false; /* plant:picture-send-once */
+  const sig = String(signinSign(personPictureBytes({ from: "desk", hash, key: me.key, at, t })) || ""); /* plant:picture-signed */
+  let j = null;
+  try {
+    const res = await signinServiceAsk((u, init) => deskFetch(u, init), storeServiceAt("person/picture"), { from: "desk", key: me.key, picture: small ? small.toString("base64") : "", at, t, sig });
+    j = JSON.parse(Buffer.from(res && res.bytes || []).toString("utf8"));
+  } catch { j = null; }
+  if (storeWho(signinState().held) !== who) return false;
+  if (j && j.ok === true) {
+    /* Kept, or not to be: either way answered, and asked again only at the next sign-in. */
+    signinState().pictureSent = sent; /* plant:picture-answered */
+    delete signinState().pictureWait;
+    signinSave();
+    return j.kept === true;
+  }
+  /* Refused: nothing for a day. */
+  if (j && j.ok === false && j.reason !== "slow-down" && j.reason !== "unavailable") {
+    signinState().pictureWait = { sent, until: Date.now() + PICTURE_WAIT_DAY }; /* plant:picture-wait */
+    signinSave();
+    return false;
+  }
+  /* Not answered: nothing to say of it, so the next look fetches again. */
+  const k = signinPictureRead();
+  if (url && k && k.url === url) signinPictureKeep(Object.assign({}, k, { source: "" })); /* plant:picture-refetch */
+  return false;
+}
 /* The picture of `provider`'s account just seated or renewed, `got` the sign-in's {idToken, pictureToken}: asked only where there is one to
-   ask (Google's only where its address is new); true where what is kept changed. Never rejects. */
-async function signinPictureTake(provider, got) {
+   ask (Google's only where its address is new), and what a look finds is sent; true where what is kept changed. Never rejects. */
+async function signinPictureTake(provider, got, signingIn) {
   try {
     const held = signinState().held, who = held && held.provider === provider ? storeWho(held) : "";
     if (!who) return false;
     let url = "", headers = {};
     if (provider === "google") {
       const c = signinClaims(String(got && got.idToken || "")) || {};
+      /* Google's token at a sign-in naming the account and no picture says there is none; a renewal's says nothing. */
+      if (signingIn && c.picture === undefined && ["name", "given_name", "family_name", "profile", "locale"].some((n) => typeof c[n] === "string" && !!c[n])) { /* plant:picture-google-none */
+        const had = !!signinPictureNow(held);
+        signinPictureKeep(null);
+        signinPictureShare(who, null, Date.now());
+        if (had) tellSignin();
+        return had;
+      }
       url = typeof c.picture === "string" && PICTURE_GOOGLE.test(c.picture) ? c.picture : "";
       const k = signinPictureRead();
-      if (!url || (k && k.who === who && k.source === url)) return false; /* plant:picture-new-only */
+      /* A sign-in naming the address already kept is a look at it: sent with this time. */
+      if (signingIn && url && k && k.who === who && k.source === url) { signinPictureShare(who, k.url, Date.now()); return false; } /* plant:picture-same-address */
+      if (!url || (k && k.who === who && k.source === url && !signinPictureDue())) return false; /* plant:picture-new-only */
     } else if (provider === "microsoft" && got && typeof got.pictureToken === "string" && got.pictureToken) {
       url = PICTURE_GRAPH;
       headers = { authorization: "Bearer " + got.pictureToken };
@@ -13450,10 +13583,12 @@ async function signinPictureTake(provider, got) {
     if (provider === "microsoft" && res.status !== 200 && res.status !== 429 && (res.status < 500 || res.status === 501)) res = await ask(PICTURE_GRAPH_PLAIN); /* plant:picture-fallback */
     const bytes = res.status === 200 ? await signinPictureBytes(res) : null;
     if (storeWho(signinState().held) !== who) return false;
-    if (res.status === 404 && provider === "microsoft") { const had = !!signinPictureNow(held); signinPictureKeep(null); if (had) tellSignin(); return had; } /* plant:picture-none */
+    if (res.status === 404 && provider === "microsoft") { const had = !!signinPictureNow(held); signinPictureKeep(null); signinPictureShare(who, null, Date.now()); if (had) tellSignin(); return had; } /* plant:picture-none */
     const type = bytes ? signinPictureType(bytes) : ""; /* plant:picture-type */
     if (!type) return false;
-    signinPictureKeep({ who: who, provider: provider, source: provider === "google" ? url : "graph", url: "data:image/" + type + ";base64," + bytes.toString("base64") });
+    const data = "data:image/" + type + ";base64," + bytes.toString("base64");
+    signinPictureKeep({ who: who, provider: provider, source: provider === "google" ? url : "graph", url: data });
+    signinPictureShare(who, data, Date.now()); /* plant:picture-share */
     tellSignin();
     return true;
   } catch { return false; }
