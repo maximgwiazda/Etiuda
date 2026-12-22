@@ -539,7 +539,7 @@ try {
     const onCard = (await cardFace(p, PLAIN)).text.indexOf(MARK) > -1;
     await p.evaluate(() => window.openManage());
     await sleep(600);
-    const inLibrary = await p.evaluate(MARK => ({ rows: document.querySelectorAll(".lw-tok").length, has: document.body.innerText.indexOf(MARK) > -1 }), MARK);
+    const inLibrary = await p.evaluate(MARK => ({ rows: document.querySelectorAll(".lw-var").length, has: document.body.innerText.indexOf(MARK) > -1 }), MARK);
     check(onCard && !inLibrary.has, "cr14 the Library shows the reply's own words while a conversation holds a paraphrase of them", { onCard, inLibrary });
     await p.close();
   }

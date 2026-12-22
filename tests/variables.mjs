@@ -640,15 +640,25 @@ try {
     /* The empty places read in words now ("your name", "role"), and {NAME}'s as the customer's name. */
     const NW = s => typeof s !== "string" ? s : [["your name|Twoje imię", "AGENT"], ["role|rola|ROLA", "ROLE"], ["NAME|IMIĘ I NAZWISKO", "PAX"]]
       .reduce((t, p) => t.replace(new RegExp("\\u0003(?:" + p[0] + ")\\u0004", "g"), "\u0003" + p[1] + "\u0004"), s);
+    /* The other empty places read in lower-case words too: the old build's mark is rewritten to the word this tree must say, in the same
+       language, and each rewrite is counted. */
+    const SAID = [["INIT", "your initials"], ["INICJAŁY", "Twoje inicjały"], ["GREET", "greeting"], ["POWITANIE", "powitanie"],
+      ["DAYPART", "time of day"], ["PORA DNIA", "pora dnia"], ["GENDER", "gender"], ["PŁEĆ", "płeć"], ["ACTION", "action"], ["CZYNNOŚĆ", "czynność"]];
+    const said = {};
+    const NL = s => typeof s !== "string" ? s : SAID.reduce((t, p) => t.split("\u0003" + p[0] + "\u0004").join("\u0003" + p[1] + "\u0004"), s);
+    const count = s => SAID.forEach(p => { if (typeof s === "string") said[p[1]] = (said[p[1]] || 0) + s.split("\u0003" + p[0] + "\u0004").length - 1; });
+    const rewritten = () => Object.values(said).reduce((n, x) => n + x, 0);
     try { a = JSON.parse(was.stdout).map(NP).map(NS).map(NW); b = JSON.parse(now.stdout).map(NP).map(NS).map(NW); c = JSON.parse(team.stdout).map(NP).map(NS).map(NW); } catch (e) { /* counted below */ }
+    a.forEach(count);
+    a = a.map(NL);
     /* And a reply opening with a name nobody typed: the old tree left its comma, this one takes it and capitalises. */
     const diff = a.findIndex((x, i) => {
       let old = gridOwn(a, i);
       if (old.startsWith(", ") && !b[i].startsWith(", ")) old = b[i].charAt(0) === old.charAt(2) ? old.slice(2) : old.charAt(2).toUpperCase() + old.slice(3);
       return old !== b[i];
     });
-    check(a.length > 1000 && a.length === b.length && diff < 0,
-      "9a " + a.length + " fills of " + BASE + " and " + b.length + " of this tree, every one the text " + BASE + " wrote for that card at Etiuda's own address"
+    check(a.length > 1000 && a.length === b.length && diff < 0 && rewritten() > 0,
+      "9a " + a.length + " fills of " + BASE + " and " + b.length + " of this tree, every one the text " + BASE + " wrote for that card at Etiuda's own address, its " + rewritten() + " old empty places read as the words " + JSON.stringify(said)
       + (diff < 0 ? "" : ": the first to differ, " + JSON.stringify([gridOwn(a, diff), b[diff]])) + (was.stderr ? " " + was.stderr.slice(0, 200) : ""));
     const moved = a.filter((x, i) => x !== c[i]).length;
     check(moved > 0 && c.length === a.length, "9b CONTROL: the same grid under a team's address differs in " + moved + " fills, so 9a can see a change");

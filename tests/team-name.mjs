@@ -216,8 +216,8 @@ const W = {
     libNone: "Ada's team: everyone on the team works from the same revision.",
     seat: "A seat on the team Sales desk; it renews by itself.", seatNone: "A seat on a team; it renews by itself." },
   /* MOVED: "Zespół Ady"; a team never renamed is named by the lead's full name, in Polish after a colon where it stands alone. */
-  pl: { of: "Zespół: Ada", led: "Prowadzi Ada", tile: "Sales desk, prowadzi Ada", lib: "Sales desk, prowadzi Ada: cały zespół pracuje na tym samym wydaniu.",
-    libNone: "Zespół, który prowadzi Ada: wszyscy pracują na tym samym wydaniu.",
+  pl: { of: "Zespół: Ada", led: "Prowadzi Ada", tile: "Sales desk, prowadzi Ada", lib: "Sales desk, prowadzi Ada: cały zespół pracuje na tej samej wersji.",
+    libNone: "Zespół, który prowadzi Ada: wszyscy pracują na tej samej wersji.",
     seat: "Miejsce w zespole: Sales desk; odnawia się samo.", seatNone: "Miejsce w zespole; odnawia się samo." },
 };
 /* The team's own row of the Teams page (the one whose Leave names TEAM), and the label it opens with. */

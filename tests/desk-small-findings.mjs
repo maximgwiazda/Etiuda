@@ -26,7 +26,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const SF11_SETTINGS_GAP = 16, SF11_LIBRARY_GAP = 16;
+const SF11_SETTINGS_GAP = 28, SF11_LIBRARY_GAP = 28;
 const EXPECTED = 69;   /* All sections' columns and the found block's name: 64 before; the shield: fh42e retired, 65 before;  before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -274,7 +274,7 @@ try {
     check(Math.abs(r.mt.labelLeft - r.mt.secLeft) <= 1 && Math.abs(r.mt.btnRight - r.mt.gridRight) <= 1,
       "sf11i the reset row's words start at the sections' left edge and its button ends at their right edge", r.mt);
     check(r.settingsGap === SF11_SETTINGS_GAP && r.libraryGap === SF11_LIBRARY_GAP,
-      "sf11j Settings' and the Library's left panel feet stand where they stood: the foot buttons' distance from the window's foot is unchanged", r);
+      "sf11j Settings' and the Library's left panel feet stand above the status text as Maintenance's does: 28px from the window's foot", r);
   }
 
   /* sf7 and sf21: the action buttons (findings 7 and 21). A button that arrives joins from the left and none that stood moves; the stack
@@ -702,8 +702,9 @@ try {
         if (b.right > p.right + 0.5 || b.left < p.left - 0.5) out.push((el.textContent || el.className).trim().slice(0, 30) + " " + Math.round(b.left) + ".." + Math.round(b.right) + " in " + Math.round(p.left) + ".." + Math.round(p.right));
       });
       const root = document.documentElement;
-      const cols = [...sec.querySelectorAll(".ec-pn")].map(pn => {
-        const heads = [...pn.querySelectorAll(".ec-cols > span")].map(s => s.getBoundingClientRect().left);
+      /* One row of column names over every panel. */
+      const cols = [...sec.querySelectorAll(".ec-pn[data-ec-panel]")].map(pn => {
+        const heads = [...sec.querySelectorAll("#mgCatList > .ec-cols > span")].map(s => s.getBoundingClientRect().left);
         const cells = [...pn.querySelectorAll(".ec-row")].map(r => [".ec-name", ".ec-edn", ".ec-cnt"].map(s => { const c = r.querySelector(s); return c && c.getBoundingClientRect().width ? c.getBoundingClientRect().left : null; }));
         return { heads, cells };
       });
@@ -731,16 +732,16 @@ try {
     const wide = await catDataRun("", "team", "dark", 1280);
     check(catDataColsOk(wide), "sf31a at 1280 px each catalog panel's column headings start where that column's cells start in every row, on a team", wide.cols);
   }
-  /* sf32: the acts of a panel line up at both edges, as on the designer's sheet: Export and Eject together span what See what changed
-     spans below them, and every single act takes that width too. Read on the fullest page (Export and Eject, teammates' See what changed,
-     Load, Load and Remove from list), English and Polish, dark and light, at 1280 and at 546. */
+  /* sf32: the acts of a panel line up down the column, at their right edge where they stand beside the row and at their left edge
+     where they stand under it. Read on the fullest page (Export and Eject, teammates' See what changed, Load, Load and Remove
+     from list), English and Polish, dark and light, at 1280 and at 546. */
   const actsLine = r => !r.missing && r.acts.length >= 2 && r.acts.some(p => p.some(a => a[2] >= 2)) && r.acts.every(p => p.length < 2
-    || p.every(a => Math.abs(a[0] - p[0][0]) <= 0.5 && Math.abs(a[1] - p[0][1]) <= 0.5));
+    || p.every(a => Math.abs(a[1] - p[0][1]) <= 0.5) || p.every(a => Math.abs(a[0] - p[0][0]) <= 0.5));
   {
     const seen = [];
     for (const lang of ["en", "pl"]) for (const theme of ["dark", "light"]) for (const w of [1280, 546]) seen.push([lang + " " + theme + " " + w, await catDataRun("", "full", theme, w, lang)]);
     check(seen.every(([, r]) => actsLine(r)),
-      "sf32a within each catalog panel every row's acts start and end at the same pixel, Export and Eject together as wide as each single act, in English and Polish, dark and light, at 1280 and 546",
+      "sf32a within each catalog panel every row's acts line up down the column, in English and Polish, dark and light, at 1280 and 546",
       seen.filter(([, r]) => !actsLine(r)).map(([k, r]) => [k, r.acts]));
   }
   domPlants.push(["sf32b lifting plant:ec-acts-span turns sf32a red", async lab => {

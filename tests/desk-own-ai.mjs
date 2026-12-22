@@ -13,7 +13,7 @@
  * THE PAGE'S PART runs the built engine in headless Chrome, beside a stand-in host that answers as the shell would:
  *   db1 the one row's states, each in its own words in English and Polish, with no choice of model, no fields and no test
  *   db2 the one switch tells the shell for suggestions and search alike, and the line says nothing goes out while it is off
- *   db2u a switch whose write failed shows what holds, says it could not be saved, and holds off
+ *   db2u a switch turned off whose write failed holds off, and says it could not be saved and will be on again after a restart
  *   db3 the mark beside the search box is there only while the organisation's model ranks and the switch is on, its words
  *       shed under 720 px with its sentence kept in its title, and says when the shell has paused its asks or says the
  *       service is usually slower than 4 seconds (`slow`, from shell/desk-ai.cjs)
@@ -306,7 +306,7 @@ try {
     const box = document.getElementById("setBody"), r = box && box.querySelector('[data-row="aiuse"]');
     const line = r && r.querySelector(".set-label small:not(.set-unsaved)"), pill = box && box.querySelector(".ai-state");
     const on = r && r.querySelector(".set-seg button.on");
-    return { label: r ? r.querySelector(".set-label").firstChild.textContent : "", line: line ? line.textContent : "", on: on ? on.getAttribute("data-val") : "",
+    return { label: r ? r.querySelector(".set-label").firstChild.textContent : "", line: line ? line.innerText.replace(/\s*\n\s*/g, " ") : "", on: on ? on.getAttribute("data-val") : "",
       unsaved: r && r.querySelector(".set-unsaved") ? r.querySelector(".set-unsaved").textContent : "",
       pill: pill && getComputedStyle(pill).display !== "none" ? pill.textContent : "",
       gone: !box.querySelector('[data-row="orgmodel"], .om-fields, #omTest, [data-row="aisuggest"], [data-row="aisearch"]') };
@@ -315,17 +315,18 @@ try {
   const lang2 = async l => { await page.evaluate(x => { localStorage.setItem("eUiLang", x); try { setUiLang(x); } catch (e) {} }, l); };
   const OK_OUTCOME = { ranking: "organisation", failures: 0, pausedUntil: 0, slow: false, why: "" };
   const failedAs = why => ({ ranking: "builtin", failures: 1, pausedUntil: 0, slow: false, why });
-  const SENT = "The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to api.openai.com, and nowhere else.";
+  const SENT = "Suggestions and search send text to api.openai.com, as the organisation has set.";
+  const HERE = "Suggestions and search work on this computer.";
   const STATES = [
-    ["the built-in model, no service set", BUILTIN, OK_OUTCOME, {}, "The built-in model works on this computer only.", "Ready, on this computer"],
+    ["the built-in model, no service set", BUILTIN, OK_OUTCOME, {}, HERE, "Ready, on this computer"],
     ["set by the organisation", ORG_ON, OK_OUTCOME, {}, SENT, "Ready, at api.openai.com"],
     ["not reachable", ORG_ON, failedAs("unreached"), {}, [SENT, "api.openai.com cannot be reached, so the built-in model ranks on this computer."], ""],
     ["refusing", ORG_ON, failedAs("refused"), {}, [SENT, "api.openai.com is refusing the requests, so the built-in model ranks on this computer."], ""],
     ["not reachable, no built-in", ORG_ON, failedAs("unreached"), { model: false }, [SENT, "api.openai.com cannot be reached, so search and suggestions match words only."], ""],
     ["refusing, no built-in", ORG_ON, failedAs("refused"), { model: false }, [SENT, "api.openai.com is refusing the requests, so search and suggestions match words only."], ""],
-    ["set incompletely", Object.assign({}, ORG_ON, { ready: false, host: "" }), OK_OUTCOME, {}, "Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer.", "Ready, on this computer"],
-    ["a key with no service", Object.assign({}, ORG_ON, { ready: false, host: "", keyNoService: true }), OK_OUTCOME, {}, "The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it.", "Ready, on this computer"],
-    ["a value ignored", Object.assign({}, ORG_ON, { ready: false, host: "", ignored: ["AiEndpoint"] }), OK_OUTCOME, {}, "Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: AiEndpoint", "Ready, on this computer"],
+    ["set incompletely", Object.assign({}, ORG_ON, { ready: false, host: "" }), OK_OUTCOME, {}, HERE, "Ready, on this computer"],
+    ["a key with no service", Object.assign({}, ORG_ON, { ready: false, host: "", keyNoService: true }), OK_OUTCOME, {}, [HERE, "The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it."], "Ready, on this computer"],
+    ["a value ignored", Object.assign({}, ORG_ON, { ready: false, host: "", ignored: ["AiEndpoint"] }), OK_OUTCOME, {}, [HERE, "Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: AiEndpoint"], "Ready, on this computer"],
   ];
   const runDb1 = async () => {
     const problems = [];
@@ -369,7 +370,7 @@ try {
     await press("off");
     const off = await rowNow(), offTold = await told(), mark = await markNow(page);
     if (offTold !== "ai:false,search:false") problems.push("off told the shell " + offTold);
-    if (off.on !== "off" || off.line !== "Off, it matches words only." || off.pill !== "Switched off" || mark.there) problems.push("off " + JSON.stringify([off, mark.there]));
+    if (off.on !== "off" || off.line !== "Suggestions and search by meaning are off." || off.pill !== "Switched off" || mark.there) problems.push("off " + JSON.stringify([off, mark.there]));
     if (await page.evaluate(() => localStorage.getItem("eAiOff")) !== "1") problems.push("off not stored");
     await openAi();
     if ((await rowNow()).on !== "off") problems.push("the page drawn again shows it on");
@@ -377,7 +378,7 @@ try {
     await press("on");
     const on = await rowNow(), onTold = await told();
     if (onTold !== "ai:true,search:true" || on.on !== "on" || on.line.indexOf("api.openai.com") < 0 || !(await markNow(page)).there) problems.push("on " + JSON.stringify([onTold, on]));
-    check(!problems.length, "db2 the one switch tells the shell for suggestions and search alike, and off the line says it matches words only and no "
+    check(!problems.length, "db2 the one switch tells the shell for suggestions and search alike, and off the line says they are off and no "
       + "mark stands: " + (problems.join("; ") || "off, drawn again, on"));
   }
   {
@@ -386,7 +387,7 @@ try {
     await page.evaluate(() => { window.__setItem = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new Error("full"); }; });
     await press("off");
     const off = await rowNow(), offTold = await told();
-    if (off.on !== "off" || off.unsaved !== "That setting could not be saved." || offTold !== "ai:false,search:false") problems.push("off " + JSON.stringify([off, offTold]));
+    if (off.on !== "off" || off.unsaved !== "That setting could not be saved. It will be on again after a restart." || offTold !== "ai:false,search:false") problems.push("off " + JSON.stringify([off, offTold]));
     await page.evaluate(() => { Storage.prototype.setItem = window.__setItem; });
     await press("on"); await press("off"); await press("on");
     if ((await rowNow()).unsaved) problems.push("said after a write that landed");
@@ -437,15 +438,15 @@ try {
   {
     const problems = [];
     const LOCAL = /this computer|your computer|leaves|never kept|never sent|not sent|nothing is sent|sends nothing|sending nothing|stays|kept here|local/i;
-    const LOCAL_PL = /tym komputerze|tego komputera|twoim komputerze|nie opuszcza|nie jest wysyłan|niewysyłan|nie wysyła|nie trafia|zostaje|pozostaje|przechowywan|lokaln/i;
+    const LOCAL_PL = /tym komputerze|tego komputera|twoim komputerze|(?<!\p{L})(?:nie opuszcza|nie jest wysyłan|niewysyłan|nie wysyła|nie trafia)|zostaje|pozostaje|przechowywan|lokaln/iu;
     const SUBJECT = /model|message|search|selected words|words selected/i, SUBJECT_PL = /model|wiadomoś|wyszuk|zaznaczony tekst na tym|tekście zaznaczonym/i;
     /* The lede, the card's Runs line and the switch's line while the built-in model ranks. */
     const CLAIMS = ["The model that suggests scenarios and searches by meaning, and what it does on this computer.", "The model runs on this computer's processor.",
-      "The built-in model works on this computer only."];
+      "Suggestions and search work on this computer."];
     /* True whenever they are drawn, and not drawn while the organisation's model ranks and answers: the unavailable card, the
        pause's line, the too-slow line ("the built-in model's order stands"), the incomplete setting's line, a failed ask's. */
     const TRUE_WHEN_DRAWN = ["The built-in model is not available on this computer.", "{HOST} has not answered three times in a row, so the built-in model ranks on this computer",
-      "{HOST} usually takes more than 4 seconds to answer", "Until the service, its address, the model and the key are filled in",
+      "{HOST} usually takes more than 4 seconds to answer",
       "{HOST} cannot be reached, so the built-in model", "{HOST} is refusing the requests, so the built-in model"];
     /* The person's own switch for rewording says only that, turned off, nothing is sent by Reword or Your own words?; it is drawn only
        where the organisation's model is in force (db9). */
@@ -653,7 +654,7 @@ try {
     if (!/is refusing the requests/.test(failedRow.line) || failedRow.pill) problems.push("a refusal heard while open " + JSON.stringify(failedRow));
     await ranked(page, OK_OUTCOME); await sleep(100);
     const back = await rowNow();
-    if (back.line.indexOf("are sent to api.openai.com") < 0 || back.pill !== "Ready, at api.openai.com") problems.push("an answer heard while open " + JSON.stringify(back));
+    if (back.line.indexOf("send text to api.openai.com") < 0 || back.pill !== "Ready, at api.openai.com") problems.push("an answer heard while open " + JSON.stringify(back));
     check(!problems.length, "db6 an outcome heard while the page is open changes the line and the pill: " + (problems.join("; ") || "refused, answered"));
   }
 
@@ -940,7 +941,6 @@ try {
    says them (the English in a t() call), so a changed word on either side fails here. */
 {
   const ROWS = [
-    ["Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer.", "Dopóki usługa, jej adres, model i klucz nie są uzupełnione, kolejność ustala model wbudowany na tym komputerze."],
     ["The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it.", "Organizacja ustawiła klucz usługi AI bez wskazania usługi, więc nie można z niej korzystać. Może ją wskazać dział IT organizacji."],
   ];
   const table = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");

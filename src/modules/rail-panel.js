@@ -1,7 +1,7 @@
 import { COL_GAP, COL_FLOOR, colBoxWidth, colMode, remPx } from "./columns.js";
 import { scheduleCutScan } from "./cut-text.js";
 import { syncFactsGeometry } from "./facts.js";
-import { lsDel, lsGet, lsSet } from "./storage.js";
+import { lsDel, lsGet, lsPut, lsSet } from "./storage.js";
 import { t, toast } from "./ui-lang.js";
 import { pageScrollY, pageScroller } from "./page-scroll.js";
 import { $ } from "./dom.js";
@@ -514,10 +514,11 @@ function toggleRail(){
   schedulePillsCollapse();
   toast(railWanted() ? "Scenario panel shown" : "Scenario panel hidden");
 }
+/* False where the lock could not be saved: nothing moves and the caller says why. */
 function toggleRailLock(){
-  lsSet("eRailLock", railLocked() ? "0" : "1");
+  const lock=!railLocked();
   // Pinning implies the panel should be preferred on.
-  if(railLocked() && !railWanted()) lsSet("eRail","1");
+  if(!lsPut(lock && !railWanted() ? {eRailLock:"1", eRail:"1"} : {eRailLock: lock?"1":"0"})) return false;
   syncRailLayout();
   hooks.drawIntentRail();
   hooks.render();
@@ -530,6 +531,7 @@ function toggleRailLock(){
                     : "Scenario panel locked off - hold Ctrl to show it")
     : (railWanted() ? "Scenario panel unlocked - may auto-hide, width draggable"
                     : "Scenario panel unlocked - hover the left edge to show it"));
+  return true;
 }
 function syncRailPinBtn(){
   const btn=$("#railPinBtn");

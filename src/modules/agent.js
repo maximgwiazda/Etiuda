@@ -1,4 +1,4 @@
-import { lsSet, lsGet, lsDel, nsGet } from "./storage.js";
+import { lsSet, lsGet, lsDel, lsTry, nsGet } from "./storage.js";
 import { pax, roleSel } from "./dom.js";
 import { cardTitle } from "./card-model.js";
 import { syncGenderGlyph } from "./gender-drum.js";
@@ -41,7 +41,8 @@ function agentName(){ const v=lsGet(E_AGENT_KEY); return v!=null?String(v):""; }
 /* The signed-in account's own name in full, kept by the shell beside the reply name and gone with the account. */
 function accountName(){ const v=lsGet("eAccountName"); return v!=null?String(v).trim():""; }
 function accountAddress(){ const v=lsGet("eAccountAddress"); return v!=null?String(v).trim():""; }
-function setAgentName(v){ lsSet(E_AGENT_KEY,String(v||"")); renderFillsSoon(); }
+/* A name the desk could not save is taken back, and the replies and the field that asked follow. */
+function setAgentName(v){ lsTry(E_AGENT_KEY,String(v||""),()=>{ renderFillsSoon(); hooks.nameRefused(); }); renderFillsSoon(); }
 function readAgentAuto(){
   const raw=lsGet(E_AGENT_AUTO_KEY);
   if(!raw || raw==="typed") return null;
@@ -53,7 +54,7 @@ function readAgentAuto(){
 }
 /* Typing or clearing the field makes it the agent's own, so neither renewal nor another sign-in replaces it. */
 function typeAgentName(v){
-  lsSet(E_AGENT_AUTO_KEY,"typed"); /* plant:agent-type-mark */
+  lsTry(E_AGENT_AUTO_KEY,"typed",()=>{}); /* plant:agent-type-mark */
   setAgentName(v);
 }
 function agentNameNote(){

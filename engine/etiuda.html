@@ -3494,6 +3494,10 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
    Variable (Win11); older systems snap to 400 - degrades to plainer, never to broken. */
 .about-in{padding:6px 4px}
 .about-in .acc-note{font:12.5px var(--sans);letter-spacing:0;text-transform:none;opacity:1}
+/* In a narrow window the licence fold's title and its line wrap, the line below the title; at full width both stay on one. */
+.about-in details.acc>summary{flex-wrap:wrap}
+.about-in details.acc>summary .acc-title{white-space:normal;flex:0 1 auto;min-width:0;max-width:calc(100% - 24px)}
+.about-in details.acc>summary .acc-note{white-space:normal;padding-left:24px}
 .about-top{display:flex;align-items:center;gap:12px;margin:0 0 2px}
 .about-name{font-weight:350;font-size:37px;letter-spacing:.8px;line-height:1.1}
 /* The header's pairing, one size up. Reuses .brand-tile, so the svg spans the box and its viewBox sets the
@@ -3950,7 +3954,6 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 /* text-wrap:balance across the short descriptions: a last line holding two words reads as
    unfinished, and evening the halves fixes every translation at once - hand-tuning sentence
    length would have to be redone in each language and again at every rewording. */
-.set-label small.set-unsaved{color:var(--warn)}
 .set-label small{display:block;margin-top:2px;font:12.5px var(--sans);color:var(--dim);
   line-height:1.45;text-wrap:balance}
 .set-ctl{flex:0 0 auto}
@@ -4258,6 +4261,11 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 :root[data-hand=pointer] .sx-nav:hover :is(.sx-sec,.sx-maint):focus-visible:not(:hover):not(.on){background:transparent}
 :root[data-hand=keys] .sx-nav :is(.sx-sec,.sx-maint):hover:not(:focus-visible):not(.on){background:transparent}
 .sx-foot{margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
+/* The rail ends above the status text: a strip holds that room at any window height, and rows scroll behind it. With the gap it
+   is the 28px the lists leave below their last row. */
+.sx-nav{padding-bottom:0}
+.sx-nav::after{content:"";flex:0 0 26px;position:sticky;bottom:0;background:var(--header-bg)}
+@media (max-width:660px){.sx-nav::after{flex-basis:43px}} /* there the credit takes two lines */
 /* THE ROW AT THE RAIL'S FOOT is a row like those above it, Studio's: its icon, its words, and its keys plain at the right. */
 .sx-maint{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:0;border-radius:var(--radius-sm);
   background:transparent;color:var(--ink);font:13.5px var(--sans);text-align:left}
@@ -4474,6 +4482,21 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   .sx:not(.lm) .set-row{padding-left:12px;padding-right:12px}
   .sx:not(.lm) .set-seg button{padding-left:4px;padding-right:4px}
 }
+/* ---------- The Desk's set pages: the Library, Settings and Maintenance ---------- */
+/* One set of measures for all three: heading, card, group label, row and button. A page's own rules add only what differs. */
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page{padding:16px 14px 32px}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page>h2{font:300 30px/34.5px var(--sans-display);margin:0 0 4px}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page :is(.lede,.mt-sub){font:13.5px/20px var(--sans);color:var(--dim)}
+:is(.sx:not(.lm) .sx-block>h3,.sx.lm-lib .sx-page details.manage-sec>summary h3){font:350 21px/26px var(--sans-display);letter-spacing:0;text-transform:none}
+/* A group's label and a table's column names. */
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page :is(.sx-group>h3,.sx-lookside>h3,.sc-group>h3,.mt-sec h3,.ai-facts dt,.sc-sep,.ec-group,.lw-head,.lw-ihead){font:600 11.5px/16px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page :is(.sx-card,.sgn-top,.mt-sec,.mt-h){border-radius:var(--radius)}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page :is(.set-row,.sc-row){box-sizing:border-box;min-height:43px;padding:10px 18px}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page :is(.set-label,.sc-label){font:600 14px/20px var(--sans)}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page :is(.set-label,.sc-label) small{font:400 13px/19px var(--sans);color:var(--dim);margin-top:0}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page .btn{flex:0 0 auto;height:30px;min-height:30px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;font:600 12.5px/16px var(--sans);border-radius:8px}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page .btn:not(.primary):not(.danger){border-color:var(--line-strong);background:var(--panel)}
+:is(.sx:not(.lm),.sx.lm-lib,.sx.lm-mt) .sx-page .btn:not(.primary):not(.danger):not([disabled]):is(:hover,:focus-visible){color:var(--accent);background:var(--accent-soft)}
 /* ---------- Library and Maintenance, in the Settings shell ---------- */
 /* Their own selectors, so a search bar restored on every screen tab can land beside them.
    The header hide stays the layered rule it is; nothing here fights it. */
@@ -4494,21 +4517,28 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx.lm-lib.is-all details.manage-sec[data-mg="catmac"]{container-name:lwtree}
 .sx.lm-lib.is-all details.manage-sec>summary{display:flex;padding:0;margin:0 0 10px;width:fit-content}
 .sx.lm-lib.is-all details.manage-sec>summary .acc-tw{display:none}
-.sx.lm-lib.is-all details.manage-sec>summary h3{font:600 15px/1.3 var(--sans);letter-spacing:0;text-transform:none}
 .sx.lm-lib.is-all details.manage-sec:not(.team-off)>summary h3{color:var(--ink)}
 .sx.lm-lib.is-all details.manage-sec:not(.team-off)>summary:hover h3{color:var(--accent)}
-.sx.lm-lib.is-all details[data-mg="catmac"]>.manage-secbody,
-.sx.lm-lib.is-all details[data-mg="intents"]>.manage-secbody{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-sm)}
-.sx.lm-lib.is-all details[data-mg="catmac"]>.manage-secbody .cat-new,
-.sx.lm-lib.is-all details[data-mg="intents"]>.manage-secbody .cat-new{padding:0 12px 12px}
+.sx.lm-lib :is(.sx-page .manage-sec>summary .mg-count){font:13px/19px var(--sans);font-variant-numeric:tabular-nums}
+.sx.lm-lib.is-find #libPage>.sx-card{background:none;border:0;box-shadow:none;overflow:visible}
+.sx.lm-lib.is-find #libPage details.manage-sec+details.manage-sec:not([hidden]){margin-top:26px}
+.sx.lm-lib.is-find details.manage-sec>summary{margin:0 0 10px}
+/* A list stands on a table's ground; clip, never hidden, so its column names stay stuck to the page. */
+.sx.lm-lib:is(.is-all,.is-find) details:is([data-mg="catmac"],[data-mg="intents"])>.manage-secbody,
+.sx.lm-lib:not(.is-all):not(.is-find) #libPage>.sx-card:has(details:is([data-mg="catmac"],[data-mg="intents"]):not([hidden])){
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:clip;padding:0}
+.sx.lm-lib #libPage details .cat-new{margin:0!important;padding:10px 18px;border-top:1px solid var(--line);gap:8px}
 .sx.lm-lib .mg-data-acts>.set-row:first-child{border-top:1px solid var(--line)}
 .sx.lm-lib .manage-secbody{padding-top:0}
 .sx.lm-lib .sx-page details.manage-sec .manage-secbody{display:block}
-.sx.lm-lib .sx-card .mg-cat-row{padding:6px 12px 6px 10px;border-top:1px solid var(--line)}
+.sx.lm-lib .sx-card .mg-cat-row{min-height:43px;padding:4px 18px 4px 12px;border-top:1px solid var(--line);border-radius:0;
+  background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+.sx.lm-lib .sx-card .mg-cat-row:hover{background:color-mix(in srgb,var(--ink) 7%,var(--panel))}
 .sx.lm-lib .sx-card .mg-cat:first-child>.mg-cat-row{border-top:0}
-.sx.lm-lib .sx-card .mg-cat-body{padding:0 0 6px 30px}
-.sx.lm-lib .sx-card .mg-int{padding-top:8px;padding-bottom:8px;border-top:1px solid var(--line)}
-.sx.lm-lib .sx-card .mg-int:first-of-type{border-top:0}
+.sx.lm-lib .sx-card .mg-cat-body{padding:0;gap:0}
+.sx.lm-lib .mg-cat-row .mg-tw{width:22px;height:26px}
+.sx.lm-lib .mg-cat-row :is(.mg-cat-lab2,.mg-cat-fixed){font:600 14.5px/20px var(--sans)}
+.sx.lm-lib .mg-cat-row .mg-cat-n{font:13px/19px var(--sans);font-variant-numeric:tabular-nums;opacity:1;color:var(--dim)}
 /* Finding 4: Library Categories & cards tree with columns (4F) */
 .sx.lm-lib .sx-card:has(.mg-tree){overflow:visible;container:lwtree / inline-size}
 .mg-tree{min-width:0;--cols:minmax(250px,330px) minmax(120px,1fr) 84px 112px 200px 124px 110px 124px}
@@ -4522,32 +4552,35 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 /* A reply a search leaves out stays out: the grid above is !important and would draw it over its hidden mark. */
 .mg-cat-body .manage-row.mg-card[hidden]{display:none!important}
 .lw-head{
-  padding:9px 12px 9px 10px;font:600 11.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
-  border-bottom:1px solid var(--line-strong);position:sticky;top:-24px;background:var(--panel);z-index:3;user-select:none
+  box-sizing:border-box;min-height:35px;padding:6px 18px 6px 12px;border-bottom:1px solid var(--line);
+  position:sticky;top:-16px;background:var(--panel);z-index:3;user-select:none
 }
+.lw-head>:first-child{padding-left:30px}
 .lw-head .lw-c,.lw-head .lw-nm{color:var(--dim)!important;font:inherit!important;cursor:default}
 .lw-head [data-sort-col]{cursor:default}
 .lw-head [data-sort-col]:hover,.lw-head [data-sort-col]:focus-visible{color:var(--ink)!important}
 .lw-sort-line{
   padding:6px 12px;font:12.5px var(--sans);color:var(--accent);background:var(--accent-soft);border-bottom:1px solid var(--line);
-  position:sticky;top:15px;z-index:2
+  position:sticky;top:19px;z-index:2
 }
 .lw-nm{display:flex;align-items:center;gap:6px;min-width:0}
 .lw-nm input{min-width:40px;flex:1 1 auto}
 .mg-cat-body .manage-row.mg-card{
-  padding:1px 12px 1px 10px!important;margin:0!important;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)
+  min-height:43px;padding:5px 18px 5px 12px!important;margin:0!important;border-top:1px solid var(--line);border-radius:0;
+  background:var(--panel);content-visibility:auto;contain-intrinsic-size:auto 43px
 }
-.mg-cat-body .mg-card-lab{padding-left:34px;white-space:nowrap;overflow:hidden;font-size:13px}
-.sx.lm-lib .sx-card .mg-cat-row{background:color-mix(in srgb,var(--ink) 2.5%,transparent)}
-.lw-c{min-width:0;white-space:nowrap;overflow:hidden;font:13px var(--sans);color:var(--ink)}
-.lw-c.op{color:var(--dim)}
+.mg-cat-body .manage-row.mg-card:hover{background:color-mix(in srgb,var(--ink) 3%,var(--panel))}
+.mg-cat-body .mg-card-lab{padding-left:30px;white-space:nowrap;overflow:hidden;font:600 14px/20px var(--sans)}
+.lw-c{min-width:0;white-space:nowrap;overflow:hidden;font:13px/19px var(--sans);color:var(--ink)}
+.lw-c.op{color:var(--dim);font:14px/20px var(--sans)}
+.lw-c.in{color:var(--dim)}
 .lw-c.us{display:flex;align-items:center;gap:7px;font-variant-numeric:tabular-nums}
 .lw-c.us em{height:5px;border-radius:3px;background:var(--accent);opacity:.75;flex:none}
-.lw-lang{font:600 10.5px var(--sans);font-style:normal;border:1px solid var(--line-strong);border-radius:5px;padding:0 4px;margin-right:4px;color:var(--dim)}
-.lw-src{font:600 11px var(--sans);font-style:normal;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:1px 7px}
+.lw-lang{font:600 10.5px/14px var(--sans);letter-spacing:.04em;font-style:normal;border:1px solid var(--line-strong);border-radius:4px;padding:0 4px;margin-right:4px;color:var(--dim)}
+.lw-src{display:inline-block;font:600 12.5px/22px var(--sans);font-style:normal;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:0 9px}
 .lw-c u{text-decoration:none;color:var(--dim);opacity:.7}
 .lw-c b{font:600 11px var(--sans);color:var(--dim)}
-.lw-tok{font-family:var(--mono);color:inherit}
+.lw-c u.lw-var{opacity:1;color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:3px}
 .mg-cat-acts,.mg-card .cacts{justify-self:end}
 
 @container lwtree (max-width: 1560px){
@@ -4589,39 +4622,40 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   }
   .lw-c.sr,.lw-c.st,.lw-c.lg,.lw-c.us{display:none!important}
 }
+/* Under 700px (All sections, a narrow window) the lesser columns fold under the title. */
 @container lwtree (max-width: 700px){
-  .lw-head,.sx.lm-lib .sx-card .mg-cat-row,.mg-cat-body .manage-row.mg-card{
-    grid-template-columns:minmax(160px,260px) minmax(100px,1fr) 124px!important
-  }
-  .lw-c.sr,.lw-c.st,.lw-c.lg,.lw-c.us,.lw-c.in{display:none!important}
-  .mg-cat-body .mg-card-lab{padding-left:22px}
-}
-@container lwtree (max-width: 560px){
-  .lw-head,.sx.lm-lib .sx-card .mg-cat-row,.mg-cat-body .manage-row.mg-card{
-    grid-template-columns:minmax(0,1fr) auto!important;gap:0 6px!important
-  }
-  .lw-c.sr,.lw-c.st,.lw-c.lg,.lw-c.us,.lw-c.op,.lw-c.in{display:none!important}
-  .lw-head .lw-ac{display:none!important}
-  .mg-cat-body .mg-card-lab{padding-left:22px}
+  .sx.lm-lib .sx-card .lw-head{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important}
+  .sx.lm-lib .sx-card .lw-head>:not(.lw-h-nm):not(.lw-h-ac){display:none!important}
+  .sx.lm-lib .sx-card .mg-cat-row{display:flex!important;gap:8px!important}
+  .sx.lm-lib .sx-card .mg-cat-row>.lw-c{display:none!important}
+  .sx.lm-lib .sx-card .mg-cat-row>.mg-cat-acts{margin-left:auto;flex:0 0 auto}
+  .sx.lm-lib .sx-card .mg-cat-row>.lw-nm{flex:1 1 0}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card{display:flex!important;flex-wrap:wrap;gap:0 8px!important;padding-top:10px!important;padding-bottom:10px!important}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card[hidden]{display:none!important}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.lw-nm{order:1;flex:1 1 0}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.cacts{order:2;flex:0 0 auto;margin-left:auto}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card::after{content:"";order:3;flex:0 0 100%}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.lw-c{order:4;display:block!important;flex:0 0 auto;max-width:100%}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.lw-c:empty{display:none!important}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.lw-c.op{flex:1 1 140px;padding-left:30px;font:13px/19px var(--sans)}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.lw-c.in{max-width:45%}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.lw-c.us{display:flex!important}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.lw-c.sr:not(:has(.lw-src)){display:none!important}
+  .sx.lm-lib .mg-cat-body .mg-card-lab{white-space:normal}
 }
 @container lwtree (max-width: 420px){
-  .mg-cat-body .manage-row.mg-card{
-    grid-template-columns:minmax(0,1fr)!important;padding-top:5px!important
-  }
-  .sx.lm-lib .sx-card .mg-cat-body{padding-left:0}
-  .mg-cat-body .mg-card-lab{padding-left:26px;white-space:normal}
-  .sx.lm-lib .sx-card .mg-cat-row{grid-template-columns:minmax(0,1fr)!important}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.lw-nm{flex:1 1 100%}
+  .sx.lm-lib .mg-cat-body .manage-row.mg-card>.cacts{order:5}
+  .sx.lm-lib .sx-card .mg-cat-row{flex-wrap:wrap}
   .mg-cat-row .mg-cat-lab2,.mg-cat-row .mg-cat-fixed{white-space:pre-wrap;overflow-wrap:anywhere;max-width:none}
-  .mg-card .cacts{justify-self:end}
 }
 
 /* Finding 4: Library Intents width and linked cards (4E) */
 .sx.lm-lib .sx-card:has(.mg-intents){overflow:visible;container-type:inline-size}
-.lw-ihead{position:sticky;top:-24px;z-index:3;background:var(--panel);
-  display:flex;gap:8px;padding:9px 4px 9px 30px;
-  font:600 11.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
-  border-bottom:1px solid var(--line-strong);user-select:none;box-sizing:border-box;border-radius:var(--radius-sm) var(--radius-sm) 0 0}
-.lw-ih-int{flex:0 0 284px}
+.lw-ihead{position:sticky;top:-16px;z-index:3;background:var(--panel);min-height:35px;
+  display:flex;align-items:center;gap:8px;padding:6px 18px 6px 12px;
+  border-bottom:1px solid var(--line);user-select:none;box-sizing:border-box}
+.lw-ih-int{flex:0 0 298px;box-sizing:border-box;padding-left:24px}
 .lw-ih-cards{flex:1 1 0;min-width:0}
 .lw-ih-acts{flex:0 0 118px}
 /* The row's cell stands the buttons' margin and a gap from them, six pixels further than the heading's gap. */
@@ -4631,19 +4665,22 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 /* The date steps aside where the chips would keep under 520px beside it: the list's date-aside, set by
    markChipOverflow in manage.js from the row's width, since a box width cannot say how wide the buttons are. */
 .sx.lm-lib .mg-intents.date-aside .lw-ih-date,.sx.lm-lib .mg-intents.date-aside .manage-row.mg-int .lw-date{display:none!important}
-.sx.lm-lib .mg-intents .manage-row.mg-int{display:flex;align-items:center;flex-wrap:nowrap;gap:6px;padding:8px 4px;border-top:1px solid var(--line);box-sizing:border-box}
+.sx.lm-lib .mg-intents .manage-row.mg-int{display:flex;align-items:center;flex-wrap:nowrap;gap:8px;min-height:43px;padding:5px 18px 5px 12px;
+  border-radius:0;border-top:1px solid var(--line);box-sizing:border-box;background:var(--panel);content-visibility:auto;contain-intrinsic-size:auto 43px}
+.sx.lm-lib .mg-intents .manage-row.mg-int:hover{background:color-mix(in srgb,var(--ink) 3%,var(--panel))}
 .sx.lm-lib .mg-intents .manage-row.mg-int:first-of-type{border-top:0}
 .sx.lm-lib .mg-intents .manage-row.mg-int .cat-slot{flex:0 0 16px}
 .sx.lm-lib .mg-intents .manage-row.mg-int .mg-int-t{flex:0 0 250px;min-width:250px;max-width:250px;white-space:nowrap;overflow:hidden}
-.sx.lm-lib .mg-intents .manage-row.mg-int .mg-int-n{flex:0 0 26px;text-align:right;font:600 11px var(--mono);opacity:.65;cursor:default}
+.sx.lm-lib .mg-intents .manage-row.mg-int .mg-int-n{flex:0 0 26px;text-align:right;font:13px/19px var(--sans);font-variant-numeric:tabular-nums;color:var(--dim);opacity:1;cursor:default}
+.sx.lm-lib .mg-intents .manage-row.mg-int .mg-int-t{font:600 14px/20px var(--sans)}
 .sx.lm-lib .mg-intents .manage-row.mg-int .lw-mid{flex:1 1 0;min-width:0;display:flex;gap:6px;overflow:hidden;align-items:center}
 /* The fade means there is more, so only a closed row whose chips overflow wears it. */
 .sx.lm-lib .mg-intents .manage-row.mg-int.chips-fade .lw-mid{
   -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 60px),#0000);
   mask-image:linear-gradient(90deg,#000 calc(100% - 60px),#0000)}
 .sx.lm-lib .mg-intents .manage-row.mg-int .lw-chip{flex:none;font:12.5px var(--sans);color:var(--dim);
-  border:1px solid var(--line);border-radius:7px;padding:1px 8px;white-space:nowrap;background:var(--bg);
-  cursor:default;line-height:20px;height:24px;box-sizing:border-box;outline:none}
+  border:1px solid var(--line);border-radius:999px;padding:0 9px;white-space:nowrap;background:color-mix(in srgb,var(--ink) 5%,var(--panel));
+  cursor:default;line-height:20px;height:22px;box-sizing:border-box;outline:none}
 .sx.lm-lib .mg-intents .manage-row.mg-int .lw-chip:hover{border-color:var(--line-strong);color:var(--ink);background:var(--panel)}
 .sx.lm-lib .mg-intents .manage-row.mg-int .lw-chip:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .sx.lm-lib .mg-intents .manage-row.mg-int .lw-empty-chips{font:12.5px var(--sans);color:var(--dim);opacity:.7;padding:2px 0;white-space:nowrap;flex:none}
@@ -4668,93 +4705,131 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx.lm-lib .mg-intents.chips-narrow .manage-row.mg-int.chips-open .lw-mid{
   order:1;flex:1 0 calc(100% - 22px);width:calc(100% - 22px);margin-left:22px}
 
-@container (max-width: 520px){
-  .lw-ihead,.sx.lm-lib .mg-intents .manage-row.mg-int .lw-mid,.sx.lm-lib .mg-intents .manage-row.mg-int .lw-more{display:none!important}
-  .sx.lm-lib .mg-intents .manage-row.mg-int .mg-int-t{flex:1 1 auto!important;min-width:0!important;max-width:none!important}
-  .sx.lm-lib .mg-intents .manage-row.mg-int .cacts{margin-left:auto!important}
+/* Under 700px a scenario's linked replies go under its name. */
+@container (max-width: 700px){
+  .sx.lm-lib .sx-card .lw-ih-int{flex:0 0 auto}
+  .sx.lm-lib .sx-card :is(.lw-ih-date,.lw-ih-acts){display:none}
+  .sx.lm-lib .mg-intents .manage-row.mg-int{display:grid;grid-template-columns:16px minmax(0,max-content) auto minmax(0,1fr) auto;column-gap:8px;row-gap:3px;padding-top:10px;padding-bottom:10px}
+  .sx.lm-lib .mg-intents .manage-row.mg-int[hidden]{display:none}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .cat-slot{grid-area:1/1;align-self:center}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .mg-int-t{grid-area:1/2;max-width:none!important;min-width:0!important;white-space:normal!important;overflow-wrap:anywhere}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .mg-int-n{grid-area:1/3;text-align:left}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .lw-mid{grid-area:2/2/3/5}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .lw-more:not([hidden]){grid-area:2/5;justify-self:end}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .lw-date{display:none!important}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .cacts{grid-area:1/5;justify-self:end;margin:0!important}
 }
 @container (max-width: 420px){
-  .sx.lm-lib .mg-intents .manage-row.mg-int{flex-wrap:wrap!important}
-  .sx.lm-lib .mg-intents .manage-row.mg-int .mg-int-t{flex:1 1 calc(100% - 60px)!important;min-width:0!important;
-    white-space:normal!important;overflow-wrap:anywhere}
-  .sx.lm-lib .mg-intents .manage-row.mg-int .cacts{flex:0 0 100%!important;justify-content:flex-end!important;margin-top:2px;margin-left:0!important}
+  .sx.lm-lib .mg-intents .manage-row.mg-int{grid-template-columns:16px minmax(0,1fr) auto}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .lw-mid{grid-area:2/2/3/3}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .lw-more:not([hidden]){grid-area:2/3}
+  .sx.lm-lib .mg-intents .manage-row.mg-int .cacts{grid-area:3/2/4/4}
 }
 .sx.lm-lib .sx-card .ec-list{margin:0}
 /* CATALOG & DATA IS PANELS, each a Settings group 14px apart: the catalogs' (catalog-offer.js ecPanelHtml), or the one in their place
    when there are none (.ec-void), and On this computer (.ec-here). The Library's card around them is only a frame (the ROLE rule
    below). The list is one grid of five tracks, and each panel, its body and each row a subgrid of it, so the columns line up in any
    language and from one panel to the next. The rule for width is the panels' own width: under 720px a row stacks its parts. */
-#mgCatList{display:grid;grid-template-columns:minmax(0,1.25fr) fit-content(12em) minmax(0,1.2fr) max-content max-content;column-gap:16px;row-gap:14px;
+#mgCatList{display:grid;grid-template-columns:minmax(0,1.25fr) fit-content(12em) minmax(0,1.2fr) max-content max-content;column-gap:16px;row-gap:0;
   container-type:inline-size;--ec-glyph:16px}
+#mgCatList:not(:has(>.ec-void)){background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--card-shadow);overflow:clip}
+:root:not([data-theme=light]) #mgCatList:not(:has(>.ec-void)){box-shadow:none}
 #mgCatList>*{grid-column:1/-1;min-width:0}
 #mgCatList>.ec-pn:not(.ec-void),#mgCatList .ec-body{display:grid;grid-template-columns:subgrid}
-.sx.lm-lib .ec-here{margin-top:14px;container-type:inline-size}
+#mgCatList>.ec-pn:not(.ec-void){border:0;border-radius:0;box-shadow:none;background:none}
+.sx.lm-lib .ec-here{margin-top:14px;container-type:inline-size;border-radius:var(--radius)}
+.sx.lm-lib .ec-here>.ec-group{padding:12px 18px 8px}
+.sx.lm-lib .ec-here .set-row{min-height:43px;padding:10px 18px}
 .ec-pn{position:relative}
 .ec-pn>.ec-group{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:0;padding:12px 16px 10px}
-.ec-pn>.ec-group small{font:400 12px/1.4 var(--sans);letter-spacing:0;text-transform:none;color:var(--dim)}
+.ec-pn>.ec-group small{font:13px/19px var(--sans);letter-spacing:0;text-transform:none;color:var(--dim);min-width:0}
 .ec-pn>.ec-group small.ec-privhint{flex-basis:100%}
+/* A group of catalogs opens and shuts by its whole row, shaded as a category's is. */
+#mgCatList .ec-pn>.ec-group{align-items:center;gap:2px 10px;min-height:43px;box-sizing:border-box;padding:8px 18px 8px 12px;
+  background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+#mgCatList .ec-pn+.ec-pn>.ec-group{border-top:1px solid var(--line)}
+#mgCatList .ec-group .ec-privhint{padding-left:32px}
+#mgCatList .ec-tw{box-sizing:border-box;width:22px;height:26px;margin:0;padding:0;border:0;border-radius:6px;background:none;color:inherit;
+  display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+#mgCatList .ec-tw:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#mgCatList .ec-tw::before{content:"";width:6px;height:6px;border-right:1.6px solid;border-bottom:1.6px solid;transform:rotate(45deg);margin-top:-3px}
+#mgCatList .ec-folded .ec-tw::before{transform:rotate(-45deg);margin:0 0 0 -3px}
+#mgCatList .ec-folded>.ec-body{display:none}
 .ec-body{grid-column:1/-1}
-.ec-cols{grid-column:1/-1;display:grid;grid-template-columns:subgrid;padding:0 16px 8px;font:11.5px var(--sans);color:var(--dim);user-select:none}
-#mgCatList .ec-row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;column-gap:16px;align-items:center;margin:0;padding:13px 16px;
-  border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;font-size:13px}
+.ec-cols{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;column-gap:16px;min-height:35px;box-sizing:border-box;
+  padding:0 18px;border-bottom:1px solid var(--line);font:600 11.5px/16px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim);user-select:none}
+.ec-cols>:first-child{padding-left:32px}
+#mgCatList .ec-row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;column-gap:16px;align-items:center;margin:0;padding:10px 18px;min-height:43px;
+  border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;font:13px/19px var(--sans);font-variant-numeric:tabular-nums}
 #mgCatList .ec-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 #mgCatList .ec-row.is-loaded,#mgCatList .ec-row.ec-tint{background:color-mix(in srgb,var(--go) 7%,transparent)}
-#mgCatList .ec-row .ec-name{grid-column:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+#mgCatList .ec-row .ec-name{grid-column:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding-left:32px}
 #mgCatList .ec-row .ec-title{flex-wrap:wrap;gap:4px 8px}
-#mgCatList .ec-row .ec-name b{display:inline;font:600 13.5px var(--sans);white-space:normal;overflow:visible;overflow-wrap:anywhere}
+#mgCatList .ec-row .ec-name b{display:inline;font:600 14px/20px var(--sans);white-space:normal;overflow:visible;overflow-wrap:anywhere}
 #mgCatList .ec-row .ec-ext{font-weight:400;color:var(--dim)}
-#mgCatList .ec-row .ec-name>small{display:flex;align-items:flex-start;margin:0;color:var(--dim);font-size:12px;line-height:1.4}
+#mgCatList .ec-row .ec-name>small{display:flex;align-items:flex-start;margin:0;color:var(--dim);font:13px/19px var(--sans)}
 #mgCatList .ec-row .ec-name>small>.ic{margin-top:1px}
-#mgCatList .ec-row .ec-meta{display:contents}
+#mgCatList .ec-row .ec-meta{display:contents;font:13px/19px var(--sans);font-variant-numeric:tabular-nums}
 #mgCatList .ec-row .ec-sep,#mgCatList .ec-row .ec-par{display:none}
-#mgCatList .ec-row .ec-edn{grid-column:2;min-width:0;font:12.5px/1.4 var(--mono);color:var(--ink)}
-#mgCatList .ec-row .ec-date{display:block;font:11.5px/1.4 var(--sans);color:var(--dim)}
-#mgCatList .ec-row .ec-cnt{grid-column:3;min-width:0;color:var(--dim);font-size:12.5px;line-height:1.4;text-wrap:balance}
-#mgCatList .ec-row .ec-whose{grid-column:4;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:0;color:var(--dim);font-size:12.5px}
+#mgCatList .ec-row .ec-edn{grid-column:2;min-width:0;color:var(--ink)}
+#mgCatList .ec-row .ec-date{display:block;color:var(--dim);font-size:13px}
+#mgCatList .ec-row .ec-cnt{grid-column:3;min-width:0;color:var(--dim);text-wrap:balance}
+#mgCatList .ec-row .ec-whose{grid-column:4;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:0;color:var(--dim)}
 #mgCatList .ec-row:has(.ec-team) .ec-whose{flex-direction:column;align-items:flex-start}
-#mgCatList .ec-row .ec-acts{grid-column:-2/-1;display:flex;align-items:center;justify-content:flex-end;gap:8px}
-/* The acts line up at both edges down the column: each row's buttons share out its width, the column being as wide as the widest row's. */
-#mgCatList .ec-row .ec-acts>.btn{flex:1 1 auto;justify-content:center} /* plant:ec-acts-span */
-#mgCatList .ec-row .ec-team{font-size:12.5px}
+#mgCatList .ec-row .ec-acts{grid-column:-2/-1;display:flex;align-items:center;justify-content:flex-end;gap:8px} /* plant:ec-acts-span */
+#mgCatList .ec-row .ec-team{font:13px/19px var(--sans)}
 #mgCatList .ec-row .ec-sig{display:inline-flex;align-items:center;margin-left:10px;color:var(--dim)} /* plant:ec-sig-name */
 #mgCatList .ec-row .ec-sig.none{display:none}
 #mgCatList .ec-row .ec-sig .ec-key{width:20px;height:20px}
-#mgCatList .ec-row .ec-copyline{display:block;color:var(--dim);font-size:12px}
-#mgCatList .ec-row .btn.ec-act{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;font-size:12.5px;white-space:nowrap}
-#mgCatList .ec-inuse{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font:600 11.5px/1.3 var(--sans);color:var(--go);white-space:nowrap}
+#mgCatList .ec-row .ec-copyline{display:block;color:var(--dim);font:13px/19px var(--sans)}
+#mgCatList .ec-row .btn.ec-act{padding:0 10px;white-space:nowrap}
+#mgCatList .ec-row .btn.ec-act .ic{width:14px;height:14px}
+#mgCatList .ec-row .ec-tag{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font:12.5px/16px var(--sans);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+#mgCatList .ec-inuse{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font:600 12.5px/16px var(--sans);color:var(--go);white-space:nowrap}
 /* A teammate's file hangs under the catalog it grew from as one block with it: no rule above, the name indented, the desk glyph and its
    bubble beside the name. One with no catalog of its own here stands at the foot of its panel. */
-#mgCatList .ec-row.ec-desk{margin:0;padding:8px 16px;border-top:0;border-style:solid}
+#mgCatList .ec-row.ec-desk{margin:0;border-style:solid}
 #mgCatList .ec-row.ec-desk::before{display:none}
-#mgCatList .ec-row.ec-desk .ec-name{padding-left:22px}
-#mgCatList .ec-row.ec-desk .ec-title b{font-weight:500;font-size:13px;color:var(--dim)}
+#mgCatList .ec-row.ec-desk .ec-name{padding-left:54px}
+#mgCatList .ec-row.ec-desk .ec-title b{color:var(--dim)}
 #mgCatList .ec-row.ec-desk .ec-who{color:var(--dim)}
-#mgCatList .ec-row.ec-desk.ec-alone{padding:11px 16px;border-top:1px solid var(--line)}
-#mgCatList .ec-row.ec-desk.ec-alone .ec-name{padding-left:0}
+#mgCatList .ec-row.ec-desk.ec-alone .ec-name{padding-left:32px}
 /* NOTHING HERE YET: the panel stands in the catalogs' place, and the Load catalog file row below gives way to its button. */
 .ec-void{display:flex;align-items:center;gap:16px;padding:22px 20px}
 .ec-void-ic{flex:0 0 auto;width:28px;height:28px;color:var(--dim)}
 .ec-void-words{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
-.ec-void-words b{font:600 15px var(--sans);color:var(--ink)}
-.ec-void-words small{font-size:12.5px;color:var(--dim);overflow-wrap:anywhere}
+.ec-void-words b{font:400 17px/22px var(--sans-display);color:var(--ink)}
+.ec-void-words small{font:13px/19px var(--sans);color:var(--dim);overflow-wrap:anywhere}
 .ec-void .ec-acts{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:8px}
 .sx.lm-lib .manage-secbody:has(>#mgCatList>.ec-void) .mg-data-acts>.set-row[data-row="load"]{display:none}
 .ec-pn code.open-folder{font:12px var(--mono);color:var(--ink);overflow-wrap:anywhere;cursor:pointer}
 .ec-pn code.open-folder:hover,.ec-pn code.open-folder:focus-visible{text-decoration:underline}
 .ec-here .set-label{min-width:0}
 .ec-here .ec-place code{font:12.5px var(--mono);color:var(--ink)}
+/* Under 720px: the name, its facts under it, the acts at the right; under 520px the acts go under too. */
 @container (max-width:719px){
-  .ec-pn .ec-cols{display:none}
-  #mgCatList{display:flex;flex-direction:column} #mgCatList>.ec-pn:not(.ec-void),#mgCatList .ec-body{display:block} #mgCatList .ec-row{display:flex;flex-direction:column;align-items:stretch;gap:6px} /* plant:ec-panel-fold */
+  .ec-cols{display:flex;justify-content:space-between}
+  .ec-cols>:not(:first-child){display:none}
+  #mgCatList .ec-group small{flex:1 1 100%;padding-left:32px}
+  #mgCatList .ec-row{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:2px} /* plant:ec-panel-fold */
+  #mgCatList .ec-row .ec-name{grid-column:1;gap:2px}
+  #mgCatList .ec-row .ec-meta{display:block;grid-column:1;padding-left:32px}
   #mgCatList .ec-row .ec-edn:empty,#mgCatList .ec-row .ec-cnt:empty,#mgCatList .ec-row .ec-whose:empty{display:none}
-  #mgCatList .ec-row .ec-date{display:inline}
-  #mgCatList .ec-row .ec-par{display:inline}
-  #mgCatList .ec-row .ec-acts{justify-content:flex-start;flex-wrap:wrap}
+  #mgCatList .ec-row .ec-edn,#mgCatList .ec-row .ec-cnt,#mgCatList .ec-row .ec-date,#mgCatList .ec-row .ec-par{display:inline}
+  #mgCatList .ec-row .ec-sep{display:inline;color:var(--dim)}
+  #mgCatList .ec-row .ec-whose{grid-column:1;padding-left:32px}
+  #mgCatList .ec-row .ec-acts{grid-column:2;grid-row:1/span 3;align-self:center}
+  #mgCatList .ec-row.ec-desk .ec-meta{padding-left:54px}
+  #mgCatList .ec-row.ec-desk.ec-alone .ec-meta{padding-left:32px}
   .ec-void{flex-wrap:wrap}
   .ec-void-words{flex-basis:calc(100% - 44px)}
   .ec-void .ec-acts{flex-basis:100%;padding-left:44px}
   .ec-here .set-row{grid-template-columns:28px minmax(0,1fr)}
   .ec-here .set-row>.set-ctl{grid-column:2;justify-content:flex-start}
+}
+@container (max-width:519px){
+  #mgCatList .ec-row{grid-template-columns:minmax(0,1fr)}
+  #mgCatList .ec-row .ec-acts{grid-column:1;grid-row:auto;justify-content:flex-start;flex-wrap:wrap;padding-left:32px;margin-top:4px}
 }
 /* Finding 3: ROLE suggestions width and layout (3B) */
 .sx.lm-lib.is-all .sx-card:has(details.manage-sec),
@@ -4811,7 +4886,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 }
 .sx.lm-lib .mg-tree,.sx.lm-lib .mg-intents{max-height:none;overflow:visible;border:0;padding:0;background:none;
   box-shadow:none;margin:0}
-.sx.lm-lib .sx-page :is(.mg-tree,.mg-intents){background:var(--bg)}
+.sx.lm-lib .sx-page :is(.mg-tree,.mg-intents){background:var(--panel)}
 .sx.lm-mt .mt-sub{margin:0 0 20px;font-size:14px}
 .sx.lm-mt[data-page="health"] #mtLede{display:none}
 .sx.lm-mt:not([data-page="health"]) .mt-sub,
@@ -4836,10 +4911,9 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx.lm-mt[data-page="layout"] .mt-sec[data-mt-sec="Scenario panel"],
 .sx.lm-mt[data-page="state"] .mt-sec[data-mt-sec="Changes on this desk"]{display:block}
 .sx.lm-mt:not([data-page="storage"]) .mt-reset{display:none}
-.sx.lm-mt .mt-reset{grid-template-columns:minmax(0,1fr) auto;margin-top:16px;padding-left:0;padding-right:0}
+.sx.lm-mt .sx-page .mt-reset{grid-template-columns:minmax(0,1fr) auto}
 .sx.lm-mt .mt-reset .set-label{grid-column:1}
 .sx.lm-mt .mt-reset .set-ctl{grid-column:2}
-.sx.lm-mt .sx-nav{padding-bottom:28px}
 .sx.lm-mt .mt-sec h3{margin:0;padding:12px 16px 4px;font:600 12px var(--sans);letter-spacing:.06em}
 .sx.lm-mt .mt-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:baseline;
   padding:10px 16px;border-top:1px solid var(--line);font:13.5px var(--sans)}
@@ -5567,6 +5641,67 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
    a percentage resolves against the containing block. The max() is the whole guard: below
    the width where 105ch fits it returns the 44px floor, so narrow windows are untouched. */
 .txt{padding-right:max(44px,calc(100% - 105ch - 41px))}
+/* ---------- Settings and Maintenance: what the set pages' block does not say ---------- */
+:is(.sx:not(.lm),.sx.lm-mt) .sx-page :is(.lede,.mt-sub){margin:0 0 14px}
+.sx:not(.lm) .sx-page>.lede:has(+.sx-all){margin-bottom:26px}
+.sx.lm-mt[data-page="health"] #mtLede{display:none}
+.sx:not(.lm) .sx-page>h2.sx-found{margin-bottom:26px}
+.sx:not(.lm) .sx-block>h3{margin:0 0 10px}
+.sx:not(.lm) .sx-all,.sx.lm-lib.is-all #libPage>.sx-card:has(>details.manage-sec){gap:26px 14px}
+.sx:not(.lm) .sx-group>h3,.sx:not(.lm) .sx-lookside>h3,.sx:not(.lm) .sc-group>h3{margin:0 0 8px}
+.sx:not(.lm) .sc-sep small{font:400 13px/19px var(--sans);letter-spacing:0;text-transform:none;display:block;margin-top:4px}
+.sx:not(.lm) .sx-tiles .sx-card>.set-row,.sx:not(.lm) .sx-tiles .sx-card>.set-row:first-child{border-radius:var(--radius);min-height:0}
+.sx:not(.lm) .sx-tiles .sx-card:has(>.sc-list:not(.sc-groups)){border-radius:var(--radius)}
+.sx:not(.lm) .sc-groups .sc-card{border-radius:var(--radius)}
+.sx:not(.lm) .sx-tiles .sx-card{gap:14px}
+.sx:not(.lm) .sx-group,.sx:not(.lm) .sx-block .sx-group{margin:0 0 14px}
+.sx:not(.lm) .sx-group>.sx-card.sx-more{margin-top:14px}
+.sx:not(.lm) .sx-look{column-gap:14px}
+.sx:not(.lm) .sc-group{margin:0 0 14px}
+.sx:not(.lm) .sx-page .sgn-top{padding:14px 18px;margin:0 0 14px}
+.sx:not(.lm) .sgn-top .sgn-you>.set-row{min-height:0;padding:0}
+.sx:not(.lm) .sx-tiles .sx-card.sx-tri>.set-row[data-row=checked]{padding-top:4px;padding-bottom:4px}
+.sx:not(.lm) .sx-page .sc-note,.sx:not(.lm) .sx-page .sx-note{font:13px/19px var(--sans)}
+.sx:not(.lm) .sx-page .sgn-id b,.sx:not(.lm) .sx-page .set-row:has(>[data-team-row])>.set-label{font:400 17px/22px var(--sans-display)}
+.sx:not(.lm) .sx-page .sgn-id small{font:13px/19px var(--sans)}
+.sx:not(.lm) .sx-page .set-ctl :is(select,input[type=text]){height:30px;box-sizing:border-box;border-radius:8px}
+.sx:not(.lm) .sx-page .set-ctl select{padding-top:0;padding-bottom:0}
+.sx:not(.lm) .sx-tiles .sx-card:has(.about-in){grid-template-columns:minmax(0,1fr)}
+/* A long combination keeps inside its key, and every key is one size: the button is as wide as its keys need. */
+.sx:not(.lm) .sx-page .set-seg{min-height:30px;border-radius:8px}
+.sx:not(.lm) .sx-page .sc-row .sc-binds{width:auto;max-width:none;min-width:max-content}
+.sx:not(.lm) .sx-page .sc-row .sc-bind,.sx:not(.lm) .sx-page .sc-row .sc-bind.sc-long{flex:0 0 auto;min-width:75px;min-height:30px;box-sizing:border-box;border-radius:8px;font-size:12px;padding:6px 9px}
+.sx:not(.lm) .sx-page .ai-state{height:22px;padding:0 9px;font:600 12.5px/16px var(--sans)}
+:is(.sx:not(.lm),.sx.lm-mt) .sx-page :is(.sgn-val,.set-ctl,.mt-row,.mt-tab,.mt-h small){font-variant-numeric:tabular-nums}
+.sx:not(.lm) .sx-page .sgn-val{font:13px/19px var(--sans);color:var(--dim)}
+.sx:not(.lm) .sx-page .ai-model{padding:14px 18px}
+.sx:not(.lm) .sx-page .ai-name{font:400 17px/22px var(--sans-display)}
+.sx:not(.lm) .sx-page .ai-facts>div{padding:10px 18px}
+.sx:not(.lm) .sx-page .ai-facts dd{font:13px/19px var(--sans)}
+.sx.lm-mt .mt-health{gap:14px;margin:0 0 14px}
+.sx.lm-mt .mt-h{padding:10px 18px}
+.sx.lm-mt .mt-h b{font:600 14px/20px var(--sans)}
+.sx.lm-mt .mt-h small{font:13px/19px var(--sans)}
+.sx.lm-mt .mt-grid{column-gap:14px}
+.sx.lm-mt .mt-sec{margin:0 0 14px}
+.sx.lm-mt[data-page="find"] .mt-grid{row-gap:14px}
+.sx.lm-mt[data-page="find"] .mt-sec.mt-hit{margin:0}
+.sx.lm-mt .mt-sec h3{margin:0;padding:12px 18px 6px}
+.sx.lm-mt .mt-row{min-height:43px;box-sizing:border-box;align-items:center;padding:10px 18px;font:13px/19px var(--sans)}
+.sx.lm-mt .mt-row .v{font:13px/19px var(--sans)}
+.sx.lm-mt .mt-row .v.rf-path{font:12px/19px var(--mono)}
+.sx.lm-mt .mt-tab{padding:10px 18px;font:13px/19px var(--sans)}
+.sx.lm-mt .mt-tab .h{font:600 11.5px/19px var(--sans)}
+.sx.lm-mt .sx-page .mt-reset{padding:14px 0 10px;margin-top:0}
+/* A setting that could not be saved says so in its own row. */
+.sx:not(.lm) .sx-page :is(.set-label,.sc-label) small.set-unsaved{display:block;color:#c22b2b;font:13px/19px var(--sans)}
+:root:not([data-theme=light]) .sx:not(.lm) .sx-page :is(.set-label,.sc-label) small.set-unsaved{color:#ff8a80}
+@container sxpage (max-width:480px){.sx:not(.lm) .set-row{padding-left:12px;padding-right:12px}
+  /* A key too long to stand beside its words goes under them. */
+  .sx:not(.lm) .sx-page .sc-row{flex-wrap:wrap;padding-left:12px;padding-right:12px}
+  .sx:not(.lm) .sx-page .sc-row .sc-label{flex:1 1 160px}}
+.sx:not(.lm) .sx-block .sx-group:last-child{margin-bottom:0}
+.sx:not(.lm) .sx-page .sgn-say+.sgn-provs{margin-top:10px}
 }
 </style>
 <!-- THE FLIP'S HOLD: enabled by theme.js for a theme press's own two frames and disabled otherwise.
@@ -7578,12 +7713,15 @@ What is typed here stays in this browser.`;
     eResetClear: () => eResetClear,
     eResetKey: () => eResetKey,
     eSaveTrouble: () => eSaveTrouble,
+    eSaveWhy: () => eSaveWhy,
     eWhenStored: () => eWhenStored,
     layerNsOf: () => layerNsOf,
     lsDel: () => lsDel,
     lsGet: () => lsGet,
     lsKeys: () => lsKeys,
+    lsPut: () => lsPut,
     lsSet: () => lsSet,
+    lsTry: () => lsTry,
     lyDel: () => lyDel,
     lyGet: () => lyGet,
     lySet: () => lySet,
@@ -7634,6 +7772,8 @@ What is typed here stays in this browser.`;
     "startTour",
     "tourActive",
     "openSettings",
+    "nameRefused",
+    "toastUnsaved",
     "cardOrderTouched",
     "railDecorate",
     "drawIntentRail",
@@ -7760,7 +7900,8 @@ What is typed here stays in this browser.`;
   var eDeskCarried = /* @__PURE__ */ new Map();
   var eDeskSeen = 0;
   var eDeskBehind = /* @__PURE__ */ new Map();
-  function deskPatchSend(all) {
+  var eDeskTrying = /* @__PURE__ */ new Map();
+  function deskPatchSend(all, mine) {
     const n = ++eDeskSent, keys = new Set(eDeskOwed), out = {}, took = {};
     if (all) eDeskCarried.forEach((m, k) => keys.add(k));
     eDeskOwed.clear();
@@ -7776,8 +7917,21 @@ What is typed here stays in this browser.`;
       p = false;
     }
     const heard = (ok) => keys.forEach((k) => {
+      const tried = eDeskTrying.get(k);
+      if (tried && ok) tried.held = out[k];
       if (eDeskCarried.get(k) !== n) return;
       eDeskCarried.delete(k);
+      if (!ok && mine && mine.has(k)) return;
+      if (tried && !ok) {
+        if (eDeskOwed.has(k)) return;
+        eDeskTrying.delete(k);
+        if (tried.held === null) delete E_DESK.map[k];
+        else E_DESK.map[k] = tried.held;
+        storedHeard(n, k, false);
+        tried.refused();
+        return;
+      }
+      if (tried && !eDeskOwed.has(k)) eDeskTrying.delete(k);
       if (!ok) eDeskOwed.add(k);
       noteSave(ok, k);
       storedHeard(n, k, ok);
@@ -7789,10 +7943,10 @@ What is typed here stays in this browser.`;
     Promise.resolve(p).then((ok) => heard(ok !== false), () => heard(false));
     return true;
   }
-  function deskSave() {
+  function deskSave(mine) {
     eDeskDue = false;
     if (E_DESK.unread) return false;
-    if (E_DESK.patch) return deskPatchSend(true);
+    if (E_DESK.patch) return deskPatchSend(true, mine);
     const n = ++eDeskSent;
     let ok;
     try {
@@ -7800,7 +7954,7 @@ What is typed here stays in this browser.`;
     } catch (e) {
       ok = false;
     }
-    deskHeard(n, ok);
+    if (ok || !mine) deskHeard(n, ok);
     return ok;
   }
   function deskHeard(n, ok) {
@@ -8071,6 +8225,71 @@ What is typed here stays in this browser.`;
     if (ok || !own) noteSave(ok, k);
     return ok;
   }
+  function lsPut(changes) {
+    if (eWiping) return false;
+    const keys = Object.keys(changes).filter((k) => changes[k] !== null || eUnsaved || lsGet(k) !== null), was = {};
+    if (!keys.length) return true;
+    keys.forEach((k) => {
+      was[k] = lsGet(k);
+    });
+    const put2 = (to, set2, del2) => keys.forEach((k) => {
+      if (to[k] === null) del2(k);
+      else set2(k, String(to[k]));
+    });
+    if (E_DESK) {
+      if (E_DESK.unread) return false;
+      const mine = new Set(keys.filter((k) => !eDeskOwed.has(k) && !eDeskCarried.has(k) && !(eUnsaved && eUnsaved.has(k))));
+      const set2 = (k, v) => {
+        E_DESK.map[k] = v;
+      }, del2 = (k) => {
+        delete E_DESK.map[k];
+      };
+      put2(changes, set2, del2);
+      keys.forEach((k) => eDeskOwed.add(k));
+      if (deskSave(mine)) return true;
+      put2(was, set2, del2);
+      return false;
+    }
+    if (!E_LS_OK) {
+      put2(changes, (k, v) => {
+        E_MEM[k] = v;
+      }, (k) => {
+        delete E_MEM[k];
+      });
+      return true;
+    }
+    const set = (k, v) => localStorage.setItem(k, v), del = (k) => localStorage.removeItem(k);
+    try {
+      put2(changes, set, del);
+      return true;
+    } catch (e) {
+      try {
+        put2(was, set, del);
+      } catch (x) {
+      }
+      return false;
+    }
+  }
+  function lsTry(k, v, refused) {
+    if (eWiping) return;
+    if (E_DESK && !E_DESK.unread && E_DESK.patch) {
+      const t2 = eDeskTrying.get(k) || { held: k in E_DESK.map ? E_DESK.map[k] : null };
+      t2.refused = refused;
+      eDeskTrying.set(k, t2);
+      E_DESK.map[k] = String(v);
+      eDeskOwed.add(k);
+      deskSoon();
+      return;
+    }
+    if (!lsPut({ [k]: v })) refused();
+  }
+  function eSaveWhy() {
+    try {
+      return E_DESK && typeof E_DESK.host.saveWhy === "function" ? String(E_DESK.host.saveWhy() || "") : "";
+    } catch (e) {
+      return "";
+    }
+  }
   function lsDel(k) {
     if (eHandedOver) return;
     if (E_DESK && E_DESK.unread) {
@@ -8268,10 +8487,12 @@ What is typed here stays in this browser.`;
     toastHtml: () => toastHtml,
     toastRefusal: () => toastRefusal,
     toastSerial: () => toastSerial,
+    toastUnsaved: () => toastUnsaved,
     translateChrome: () => translateChrome,
     translateTree: () => translateTree,
     uiLang: () => uiLang,
-    uiLangKnown: () => uiLangKnown
+    uiLangKnown: () => uiLangKnown,
+    unsavedWords: () => unsavedWords
   });
 
   // src/modules/cut-text.js
@@ -8845,7 +9066,7 @@ What is typed here stays in this browser.`;
     if (!all.length) return;
     const top = -CUT_MARGIN, bottom = innerHeight + CUT_MARGIN, live = [];
     for (let i = 0; i < all.length; i++) {
-      const el = all[i], card = el.closest ? el.closest(".card") : null;
+      const el = all[i], card = el.closest ? el.closest(".card,.lm-lib .manage-row") : null;
       if (card) {
         const r = card.getBoundingClientRect();
         if (r.bottom < top || r.top > bottom) continue;
@@ -9005,6 +9226,30 @@ What is typed here stays in this browser.`;
     "maintenance␟this start": "to uruchomienie",
     "maintenance␟after a crash": "po awarii",
     "maintenance␟last crash": "ostatnia awaria",
+    "maintenance␟browser storage": "pamięć przeglądarki",
+    "maintenance␟session storage": "pamięć sesji",
+    "maintenance␟saved under": "zapisywane pod",
+    "maintenance␟screen scaling": "skalowanie ekranu",
+    "maintenance␟background blur": "rozmycie tła",
+    "maintenance␟high contrast colours": "kolory o wysokim kontraście",
+    "maintenance␟{LIST} (primary {LANG})": "{LIST} (główny: {LANG})",
+    "maintenance␟≤640 tight fills": "≤640 ciaśniejsze wypełnienia",
+    "maintenance␟≤560 strip clipped": "≤560 przycięty pasek",
+    "maintenance␟desktop": "pełny układ",
+    "maintenance␟{H} of {S} from y {Y}": "{H} z {S} od y {Y}",
+    "maintenance␟{W}px  (fits {N} at {F}px)": "{W}px  (mieści {N} po {F}px)",
+    "maintenance␟{P}px  ({O}px past the reading cap)": "{P}px  ({O}px ponad szerokość czytania)",
+    "maintenance␟{N} KB in {K} keys": "{N} KB, kluczy: {K}",
+    "maintenance␟{N} copies, {D} days": "kopie: {N}, dni: {D}",
+    "maintenance␟{N} copies, {D} days since {DATE}": "kopie: {N}, dni: {D}, od {DATE}",
+    "maintenance␟restored from {DATE}": "przywrócona z {DATE}",
+    "maintenance␟supported": "obsługiwane",
+    "maintenance␟NOT SUPPORTED": "NIEOBSŁUGIWANE",
+    "maintenance␟on (system)": "wł. (system)",
+    "maintenance␟on (system, and Animations off)": "wł. (system, a Animacje wyłączone)",
+    "maintenance␟on (Animations off)": "wł. (Animacje wyłączone)",
+    "maintenance␟{N}px window (met)": "okno {N}px (spełniony)",
+    "maintenance␟{N}px window (not met - panel auto-hides)": "okno {N}px (niespełniony, panel chowa się sam)",
     "maintenance␟ordinary": "zwykłe",
     "maintenance␟desk backup": "kopia zapasowa danych",
     "maintenance␟not needed": "niepotrzebna",
@@ -9023,10 +9268,10 @@ What is typed here stays in this browser.`;
     "maintenance␟columns": "kolumny",
     "maintenance␟reply / text width": "szerokość odpowiedzi / tekstu",
     "maintenance␟right padding": "prawy margines wewnętrzny",
-    "INIT": "INICJAŁY",
-    "GREET": "POWITANIE",
-    "ACTION": "CZYNNOŚĆ",
-    "DAYPART": "PORA DNIA",
+    "your initials": "Twoje inicjały",
+    "greeting": "powitanie",
+    "action": "czynność",
+    "time of day": "pora dnia",
     "Scenario panel locked - open, and fixed width": "Panel sytuacji zablokowany: zawsze otwarty, o stałej szerokości",
     "Scenario panel locked off - hold Ctrl to show it": "Panel sytuacji ukryty na stałe; pokazuje się po przytrzymaniu Ctrl",
     "Scenario panel unlocked - may auto-hide, width draggable": "Panel sytuacji odblokowany: może się chować, a jego szerokość można zmieniać przeciąganiem",
@@ -9098,10 +9343,10 @@ What is typed here stays in this browser.`;
     "Catalog files are read from {PATH}": "Pliki katalogów są wczytywane z folderu {PATH}",
     "Open folder": "Otwórz folder",
     "In use": "W użyciu",
-    "Published by the team leader. The whole team uses the same revision.": "Publikuje lider zespołu. Cały zespół korzysta z tego samego wydania.",
-    "{TEAM}, led by {LEAD}: everyone on the team works from the same revision.": "{TEAM}, prowadzi {LEAD}: cały zespół pracuje na tym samym wydaniu.",
-    "{LEAD}'s team: everyone on the team works from the same revision.": "Zespół, który prowadzi {LEAD}: wszyscy pracują na tym samym wydaniu.",
-    "{TEAM}: everyone on the team works from the same revision.": "{TEAM}: cały zespół pracuje na tym samym wydaniu.",
+    "Published by the team leader. The whole team uses the same revision.": "Publikuje lider zespołu. Cały zespół korzysta z tej samej wersji.",
+    "{TEAM}, led by {LEAD}: everyone on the team works from the same revision.": "{TEAM}, prowadzi {LEAD}: cały zespół pracuje na tej samej wersji.",
+    "{LEAD}'s team: everyone on the team works from the same revision.": "Zespół, który prowadzi {LEAD}: wszyscy pracują na tej samej wersji.",
+    "{TEAM}: everyone on the team works from the same revision.": "{TEAM}: cały zespół pracuje na tej samej wersji.",
     "Your own; one marked Private is never sent to the team.": "Własne; katalog oznaczony jako Prywatny nigdy nie trafia do zespołu.",
     "Signed by the team leader": "Podpis lidera zespołu",
     "Not signed": "Bez podpisu",
@@ -9114,10 +9359,10 @@ What is typed here stays in this browser.`;
     "This file is not signed by the team leader.": "Ten plik nie jest podpisany przez lidera zespołu.",
     "Catalog files in {FOLDER} appear here.": "Tu pojawiają się pliki katalogów z folderu {FOLDER}.",
     "Signed by {NAME}, the team leader": "Podpis lidera zespołu: {NAME}",
-    "Not signed by the team leader. Ask {NAME} for a signed revision.": "Brak podpisu lidera zespołu. Podpisane wydanie może przekazać lider zespołu: {NAME}.",
-    "Not signed by the team leader. Ask the team leader for a signed revision.": "Brak podpisu lidera zespołu. Należy poprosić lidera zespołu o podpisane wydanie.",
-    "Changed after signing. Ask {NAME} for a new revision.": "Zmieniono po podpisaniu. Nowe wydanie może przekazać lider zespołu: {NAME}.",
-    "Changed after signing. Ask the team leader for a new revision.": "Zmieniono po podpisaniu. Należy poprosić lidera zespołu o nowe wydanie.",
+    "Not signed by the team leader. Ask {NAME} for a signed revision.": "Brak podpisu lidera zespołu. Podpisaną wersję może przekazać lider zespołu: {NAME}.",
+    "Not signed by the team leader. Ask the team leader for a signed revision.": "Brak podpisu lidera zespołu. Należy poprosić lidera zespołu o podpisaną wersję.",
+    "Changed after signing. Ask {NAME} for a new revision.": "Zmieniono po podpisaniu. Nową wersję może przekazać lider zespołu: {NAME}.",
+    "Changed after signing. Ask the team leader for a new revision.": "Zmieniono po podpisaniu. Należy poprosić lidera zespołu o nową wersję.",
     "Changed since signing": "Zmieniony po podpisaniu",
     "Unknown signature": "Nieznany podpis",
     "This computer does not recognise the signature.": "Ten komputer nie rozpoznaje podpisu.",
@@ -9127,6 +9372,10 @@ What is typed here stays in this browser.`;
     "Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.": "Usuwa ten katalog z listy na tym stanowisku. Plik, z którego pochodzi, zostaje na swoim miejscu, a zmiany wprowadzone tutaj są zachowane.",
     "Choose the folder Etiuda Desk reads catalog files from": "Wybierz folder, z którego Etiuda Desk czyta pliki katalogów",
     "That setting could not be saved.": "Nie udało się zapisać tego ustawienia.",
+    "Not saved. The disk is full.": "Nie zapisano. Dysk jest pełny.",
+    "Not saved. There is no permission to write the file.": "Nie zapisano. Brak uprawnień do zapisu pliku.",
+    "Not saved. Another program is holding the file.": "Nie zapisano. Plik jest używany przez inny program.",
+    "It will be on again after a restart.": "Po ponownym uruchomieniu programu ustawienie będzie znowu włączone.",
     "{FILE} is not a catalog file Etiuda can read.": "{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać.",
     "It holds no list of replies.": "Nie zawiera listy odpowiedzi.",
     "It holds no replies.": "Nie zawiera żadnej odpowiedzi.",
@@ -9137,7 +9386,7 @@ What is typed here stays in this browser.`;
     "This reply uses {OLD}, which Etiuda no longer fills, so it cannot be kept as it is. Decline it, and ask {NAME}, who shared it, to mend it and share it again.": "Ta odpowiedź zawiera {OLD}, której Etiuda już nie wypełnia, więc nie można jej zachować w tej postaci. Należy ją odrzucić i poprosić osobę, która ją udostępniła ({NAME}), o poprawienie i ponowne udostępnienie.",
     "This reply uses {OLD}, which Etiuda no longer fills, so it cannot be kept as it is. Decline it, and ask the person who shared it to mend it and share it again.": "Ta odpowiedź zawiera {OLD}, której Etiuda już nie wypełnia, więc nie można jej zachować w tej postaci. Należy ją odrzucić i poprosić osobę, która ją udostępniła, o poprawienie i ponowne udostępnienie.",
     "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.": "{OLD} nie jest już zmienną. Poza polskim nic jej nie zastępuje, więc należy ją usunąć.",
-    "This revision needs Etiuda Desk {VERSION} or newer, so it is kept but not used yet, and the one in use stays as it is. Once a newer Etiuda Desk is installed, it is offered here.": "To wydanie wymaga Etiudy Desk w wersji {VERSION} lub nowszej, więc zostało zachowane, ale nie jest jeszcze używane, a obecne wydanie działa dalej bez zmian. Po zainstalowaniu nowszej wersji Etiudy Desk nowe wydanie pojawi się tutaj.",
+    "This revision needs Etiuda Desk {VERSION} or newer, so it is kept but not used yet, and the one in use stays as it is. Once a newer Etiuda Desk is installed, it is offered here.": "Ta wersja katalogu wymaga Etiudy Desk w wersji {VERSION} lub nowszej, więc została zachowana, ale nie jest jeszcze używana, a obecna wersja działa dalej bez zmian. Po zainstalowaniu nowszej wersji Etiudy Desk nowa wersja katalogu pojawi się tutaj.",
     "{FILE} could not be read.": "Nie udało się odczytać pliku {FILE}.",
     "This computer has no permission to read {FILE}. A copy in a readable folder, such as Documents, can be chosen instead.": "Brak uprawnień do odczytu pliku {FILE}. Można wybrać kopię z dostępnego folderu, na przykład z Dokumentów.",
     "{FILE} is no longer where it was. Choose it again from its new place.": "Pliku {FILE} nie ma już w tym miejscu. Należy wybrać go ponownie z nowej lokalizacji.",
@@ -9183,7 +9432,7 @@ What is typed here stays in this browser.`;
     "Engine": "Silnik",
     "Catalog": "Katalog",
     "Catalogs": "Katalogi",
-    "Revision": "Wydanie",
+    "Revision": "Wersja",
     "Contents": "Zawartość",
     "Sharing": "Udostępnianie",
     "The catalog in use, and the others this desk holds.": "Katalog w użyciu i pozostałe, które ma to stanowisko.",
@@ -9349,15 +9598,15 @@ What is typed here stays in this browser.`;
     "Advanced": "Zaawansowane",
     "Favourites": "Ulubione",
     "Sample catalog": "Przykładowy katalog",
-    "Evaluation copy published without a licence. Ask the team leader for a licensed revision.": "Egzemplarz próbny opublikowany bez licencji. Należy poprosić lidera zespołu o wydanie objęte licencją.",
-    "Published from a Studio version its licence does not cover. Ask the team leader for a licensed revision.": "Opublikowano w wersji Studia, której licencja nie obejmuje. Należy poprosić lidera zespołu o wydanie objęte licencją.",
+    "Evaluation copy published without a licence. Ask the team leader for a licensed revision.": "Egzemplarz próbny opublikowany bez licencji. Należy poprosić lidera zespołu o wersję katalogu objętą licencją.",
+    "Published from a Studio version its licence does not cover. Ask the team leader for a licensed revision.": "Opublikowano w wersji Studia, której licencja nie obejmuje. Należy poprosić lidera zespołu o wersję katalogu objętą licencją.",
     "the version on this computer": "wersja na tym komputerze",
     "Built on {DATE}": "z {DATE}",
     "New in this version": "Co nowego w tej wersji",
-    "The team's catalog in revisions.": "Nowe wydania katalogu.",
-    "When the team leader publishes a new revision, it loads between conversations, never during one, and the desk then shows what changed.": "Gdy lider zespołu opublikuje nowe wydanie, wczytuje się ono między rozmowami, nigdy w trakcie rozmowy, a stanowisko pokazuje potem, co się zmieniło.",
+    "The team's catalog in revisions.": "Nowe wersje katalogu.",
+    "When the team leader publishes a new revision, it loads between conversations, never during one, and the desk then shows what changed.": "Gdy lider zespołu opublikuje nową wersję, wczytuje się ona między rozmowami, nigdy w trakcie rozmowy, a stanowisko pokazuje potem, co się zmieniło.",
     "Signed by the team leader.": "Podpis lidera zespołu.",
-    "Etiuda Desk checks the team leader's signature on every revision and marks a file changed after signing.": "Etiuda Desk sprawdza podpis lidera zespołu na każdym wydaniu i oznacza plik zmieniony po podpisaniu.",
+    "Etiuda Desk checks the team leader's signature on every revision and marks a file changed after signing.": "Etiuda Desk sprawdza podpis lidera zespołu na każdej wersji i oznacza plik zmieniony po podpisaniu.",
     "The timeline.": "Oś czasu.",
     // placeholder: the line below, shortened with its English for a timeline without the history
     "Space turns from the replies to the timeline of the conversation in front: the last reply sent, whole, and what can follow it. Space again brings the replies back.": "Spacja przenosi od odpowiedzi do osi czasu bieżącej rozmowy: widać ostatnią wysłaną odpowiedź w całości i to, co może po niej nastąpić. Ponowna spacja wraca do odpowiedzi.",
@@ -9420,7 +9669,7 @@ What is typed here stays in this browser.`;
     "Gender, read from the name. A click or the wheel changes it.": "Płeć odczytana z imienia. Kliknięcie lub kółko myszy ją zmienia.",
     "Gender, nonbinary while the name leaves it open. A click or the wheel changes it.": "Płeć niebinarna, dopóki imię tego nie rozstrzyga. Kliknięcie lub kółko myszy ją zmienia.",
     "Gender, set by hand. A new name is read afresh.": "Płeć ustawiona ręcznie. Nowe imię zostanie odczytane od nowa.",
-    "GENDER": "PŁEĆ",
+    "gender": "płeć",
     "Previous reply": "Poprzednia odpowiedź",
     "Next reply": "Następna odpowiedź",
     "Previous category": "Poprzednia kategoria",
@@ -9469,19 +9718,19 @@ What is typed here stays in this browser.`;
     "Blue ring: a supporting category": "Niebieska obwódka: kategoria wspierająca",
     "Older catalog file found": "Znaleziono starszy plik katalogu",
     "Load it anyway": "Wczytaj mimo to",
-    "This revision is older than the one in use on this desk, so some of its replies may be out of date.": "To wydanie jest starsze niż to, którego się tu używa, więc część odpowiedzi może być nieaktualna.",
-    "By its own revision number, this file is older than the catalog in use on this desk.": "Według własnego numeru wydania ten plik jest starszy niż katalog używany na tym stanowisku.",
-    "Open the older revision": "Otwórz starsze wydanie",
-    "Keep the newer one": "Zostaw nowsze",
+    "This revision is older than the one in use on this desk, so some of its replies may be out of date.": "Ta wersja jest starsza niż ta, której się tu używa, więc część odpowiedzi może być nieaktualna.",
+    "By its own revision number, this file is older than the catalog in use on this desk.": "Według własnego numeru wersji ten plik jest starszy niż katalog używany na tym stanowisku.",
+    "Open the older revision": "Otwórz starszą wersję",
+    "Keep the newer one": "Zostaw nowszą",
     "This file comes from outside the team.": "Ten plik pochodzi spoza zespołu.",
     "Updated catalog file found": "Jest nowszy plik katalogu",
     "That file matches the catalog you already have.": "Ten plik jest taki sam jak wczytany katalog.",
     "Your own replies and edits are kept.": "Własne odpowiedzi i zmiany zostają.",
-    "Load the new revision": "Wczytaj nowe wydanie",
+    "Load the new revision": "Wczytaj nową wersję",
     "You have {E}.": "Wczytane: {E}.",
     "You have rev {R}.": "Wczytane: wersja {R}.",
     "rev {R}": "wersja {R}",
-    "Note for this revision": "Notatka do tego wydania",
+    "Note for this revision": "Notatka do tej wersji",
     "{N} changed": "{N} zmieniona",
     "few␟{N} changed": "{N} zmienione",
     "many␟{N} changed": "{N} zmienionych",
@@ -9511,7 +9760,7 @@ What is typed here stays in this browser.`;
     "It comes back with your star and your edits.": "Wróci z gwiazdką i własnymi zmianami.",
     "and {N} more": "i {N} więcej",
     "Show the differences": "Pokaż różnice",
-    "What is new in revision {E}": "Co nowego w wydaniu {E}",
+    "What is new in revision {E}": "Co nowego w wersji {E}",
     "What is new in rev {R}": "Co nowego w wersji {R}",
     "Was": "Było",
     "Becomes": "Będzie",
@@ -9627,18 +9876,18 @@ What is typed here stays in this browser.`;
     "Changed by the team. Your own wording is in use.": "Zmienione przez zespół. W użyciu jest własna treść.",
     "The team's text is in use: {TITLE}": "W użyciu jest treść zespołu: {TITLE}",
     "Your own wording stays in use: {TITLE}": "W użyciu zostaje własna treść: {TITLE}",
-    "Revision {E} is waiting to be loaded. The offer is under the catalog's name.": "Wydanie {E} czeka na wczytanie. Propozycja jest pod nazwą katalogu.",
+    "Revision {E} is waiting to be loaded. The offer is under the catalog's name.": "Wersja {E} czeka na wczytanie. Propozycja jest pod nazwą katalogu.",
     "Rev {R} is waiting to be loaded. The offer is under the catalog's name.": "Wersja {R} czeka na wczytanie. Propozycja jest pod nazwą katalogu.",
     "Note from the team leader": "Notatka od lidera zespołu",
-    "Changed in revision {E}": "Zmieniona w wydaniu {E}",
+    "Changed in revision {E}": "Zmieniona w wersji {E}",
     "Changed in rev {R}": "Zmieniona w wersji {R}",
-    "New in revision {E}": "Nowa w wydaniu {E}",
+    "New in revision {E}": "Nowa w wersji {E}",
     "New in rev {R}": "Nowa w wersji {R}",
     "Changes in {E}": "Zmiany w {E}",
     "Changes in rev {R}": "Zmiany w wersji {R}",
-    "Only the replies changed or added in revision {E}": "Tylko odpowiedzi zmienione lub dodane w wydaniu {E}",
+    "Only the replies changed or added in revision {E}": "Tylko odpowiedzi zmienione lub dodane w wersji {E}",
     "Only the replies rev {R} changed or added": "Tylko odpowiedzi zmienione lub dodane w wersji {R}",
-    "Replies changed or added in revision {E}: {N}.": "Odpowiedzi zmienione lub dodane w wydaniu {E}: {N}.",
+    "Replies changed or added in revision {E}: {N}.": "Odpowiedzi zmienione lub dodane w wersji {E}: {N}.",
     "Replies rev {R} changed or added: {N}.": "Odpowiedzi zmienione lub dodane w wersji {R}: {N}.",
     "before:": "wcześniej:",
     "now:": "teraz:",
@@ -9793,15 +10042,15 @@ What is typed here stays in this browser.`;
     "In an editor: open the one after it": "W edytorze: otwiera następną pozycję",
     "Editor: previous language": "Edytor: poprzedni język",
     "Switch between the desk and the editor": "Przełącz między odpowiedziami a edytorem",
-    "A newer revision changed this reply while it was open. Save keeps what is written here, and Reset takes the new revision's.": "Nowe wydanie zmieniło tę odpowiedź, gdy była otwarta. Zapisz zachowa to, co jest tutaj, a Przywróć weźmie wersję z nowego wydania.",
+    "A newer revision changed this reply while it was open. Save keeps what is written here, and Reset takes the new revision's.": "Gdy ta odpowiedź była otwarta, zmieniła ją nowa wersja. Zapisz zachowa to, co jest tutaj, a Przywróć weźmie treść z nowej wersji.",
     "This reply is no longer in the catalog, so nothing here can be saved. The text can still be copied.": "Tej odpowiedzi nie ma już w katalogu, więc niczego tu nie da się zapisać. Tekst można nadal skopiować.",
     "This reply is no longer in the catalog. Create adds it as your own.": "Tej odpowiedzi nie ma już w katalogu. Utwórz doda ją jako własną.",
     "This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.": "Ta odpowiedź zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
-    "A newer revision changed this scenario while it was open. Save keeps what is written here, and Reset takes the new revision's.": "Nowe wydanie zmieniło tę sytuację, gdy była otwarta. Zapisz zachowa to, co jest tutaj, a Przywróć weźmie wersję z nowego wydania.",
+    "A newer revision changed this scenario while it was open. Save keeps what is written here, and Reset takes the new revision's.": "Gdy ta sytuacja była otwarta, zmieniła ją nowa wersja. Zapisz zachowa to, co jest tutaj, a Przywróć weźmie treść z nowej wersji.",
     "This scenario is no longer in the catalog, so nothing here can be saved. The text can still be copied.": "Tej sytuacji nie ma już w katalogu, więc niczego tu nie da się zapisać. Tekst można nadal skopiować.",
     "This scenario is no longer in the catalog. Create adds it as your own.": "Tej sytuacji nie ma już w katalogu. Utwórz doda ją jako własną.",
     "This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.": "Ta sytuacja zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
-    "A newer revision changed this category while it was open. Save keeps what is written here, and Reset takes the new revision's.": "Nowe wydanie zmieniło tę kategorię, gdy była otwarta. Zapisz zachowa to, co jest tutaj, a Przywróć weźmie wersję z nowego wydania.",
+    "A newer revision changed this category while it was open. Save keeps what is written here, and Reset takes the new revision's.": "Gdy ta kategoria była otwarta, zmieniła ją nowa wersja. Zapisz zachowa to, co jest tutaj, a Przywróć weźmie treść z nowej wersji.",
     "This category is no longer in the catalog, so nothing here can be saved. The text can still be copied.": "Tej kategorii nie ma już w katalogu, więc niczego tu nie da się zapisać. Tekst można nadal skopiować.",
     "This category is no longer in the catalog. Create adds it as your own.": "Tej kategorii nie ma już w katalogu. Utwórz doda ją jako własną.",
     "This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.": "Ta kategoria zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
@@ -10065,7 +10314,6 @@ What is typed here stays in this browser.`;
     "Installing Etiuda Desk {VERSION} or newer opens them as they were.": "Po zainstalowaniu Etiudy Desk w wersji {VERSION} lub nowszej otworzą się bez zmian.",
     "This desk's settings were saved by a newer Etiuda Desk, so this version leaves them untouched and does not start over.": "Ustawienia tego stanowiska zapisała nowsza wersja Etiudy Desk, więc ta wersja zostawia je nietknięte i nie zaczyna od nowa.",
     "Installing the newest Etiuda Desk opens them as they were.": "Po zainstalowaniu najnowszej wersji Etiudy Desk otworzą się bez zmian.",
-    "Could not save shortcuts": "Nie udało się zapisać skrótów",
     "Could not save the catalog, perhaps because the browser's storage is full.": "Nie udało się zapisać katalogu; możliwe, że pamięć przeglądarki jest pełna.",
     "Could not save the catalog file, because Etiuda Desk cannot write {FILE}.": "Nie udało się zapisać pliku katalogu: Etiuda Desk nie może zapisywać do {FILE}.",
     "This browser is not storing anything, so a catalog cannot be kept here": "Ta przeglądarka niczego nie zapisuje, więc nie można tu zachować katalogu",
@@ -10266,8 +10514,9 @@ What is typed here stays in this browser.`;
     "Off, it matches words only.": "Wyłączone dopasowuje tylko słowa.",
     /* The organisation's model (board 992): the copywriter's words, but for the lines marked as placeholders. */
     "The model that ranks search and suggestions": "Model, który ustala kolejność wyszukiwania i propozycji",
-    "The built-in model works on this computer only.": "Wbudowany model działa wyłącznie na tym komputerze.",
-    "The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.": "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych odpowiedzi trafiają do {HOST} i nigdzie indziej.",
+    "Suggestions and search by meaning are off.": "Propozycje i wyszukiwanie według znaczenia są wyłączone.",
+    "Suggestions and search send text to {HOST}, as the organisation has set.": "Propozycje i wyszukiwanie wysyłają tekst do {HOST}, zgodnie z ustawieniem organizacji.",
+    "Suggestions and search work on this computer.": "Propozycje i wyszukiwanie działają na tym komputerze.",
     "Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: {NAME}": "Zasady grupy ustawiają dla usługi AI wartość, której Etiuda Desk nie może użyć, więc zostaje pominięta: {NAME}",
     "Another OpenAI-compatible service": "Usługa zgodna z OpenAI",
     "Model": "Model",
@@ -10283,7 +10532,6 @@ What is typed here stays in this browser.`;
     "{HOST} has not answered three times in a row, so the built-in model ranks on this computer, sending nothing, and the desk asks {HOST} again in a minute.": "{HOST} nie odpowiedział trzy razy z rzędu, więc kolejność ustala model wbudowany na tym komputerze, niczego nie wysyłając, a stanowisko zapyta {HOST} ponownie za minutę.",
     "organisation's model not answering, word matches only": "model organizacji nie odpowiada, tylko dopasowanie słów",
     "{HOST} has not answered three times in a row, so the search matches words alone, and the desk asks {HOST} again in a minute.": "{HOST} nie odpowiedział trzy razy z rzędu, więc wyszukiwanie dopasowuje tylko słowa, a stanowisko zapyta {HOST} ponownie za minutę.",
-    "Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer.": "Dopóki usługa, jej adres, model i klucz nie są uzupełnione, kolejność ustala model wbudowany na tym komputerze.",
     // placeholder: the copywriter's, this line, which her words do not cover
     "General": "Ogólne",
     "Notifications": "Powiadomienia",
@@ -10431,7 +10679,7 @@ What is typed here stays in this browser.`;
     "comes with Etiuda Desk": "dołączony do Etiudy Desk",
     "This file has changed since it was signed.": "Ten plik zmienił się od czasu podpisania.",
     "This file is signed with a key this computer does not know.": "Ten plik podpisano kluczem, którego nie zna ten komputer.",
-    "The catalog loaded now is signed, and this revision is not.": "Wczytany teraz katalog jest podpisany, a to wydanie nie.",
+    "The catalog loaded now is signed, and this revision is not.": "Wczytany teraz katalog jest podpisany, a ta wersja nie.",
     "The customer's name goes here as the chat gives it, surname and capitals included, and every reply greets them by first name, in Polish in the vocative (ANNA KOWALSKA becomes <b>Anno</b>). The wheel beside it chooses who in the team this reply names.": "Tu wkleja się imię klienta prosto z czatu, z nazwiskiem i wielkimi literami, a każda odpowiedź zwraca się do tej osoby po imieniu, po polsku w wołaczu (ANNA KOWALSKA zamienia się w <b>Anno</b>). Kółko obok wybiera osobę z zespołu, którą wymienia ta odpowiedź.",
     "The customer's name": "Imię klienta",
     "The customer's name goes here as the chat gives it, surname and capitals included, and every reply greets them by first name, in Polish in the vocative (ANNA KOWALSKA becomes <b>Anno</b>).": "Tu wkleja się imię klienta prosto z czatu, z nazwiskiem i wielkimi literami, a każda odpowiedź zwraca się do tej osoby po imieniu, po polsku w wołaczu (ANNA KOWALSKA zamienia się w <b>Anno</b>).",
@@ -10504,7 +10752,7 @@ What is typed here stays in this browser.`;
     "The team leader": "Lider zespołu",
     "{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.": "Lider zespołu widzi każdy katalog używany na tym stanowisku, razem z treścią, i zmiany wprowadzone w nim tutaj: zarówno katalogi osobiste, jak i zespołowe.",
     "The team leader's Studio can copy any of them at any time, without asking here. A team catalog's copy is encrypted for the team, a personal catalog's for the team leader alone.": "Studio lidera zespołu może w każdej chwili skopiować każdy z nich bez pytania na tym stanowisku. Kopia katalogu zespołowego jest szyfrowana dla zespołu, a osobistego tylko dla lidera zespołu.",
-    "The team leader's Studio lists this desk by name, unless the organisation hides names, with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog.": "Studio lidera zespołu pokazuje to stanowisko z imieniem agenta, chyba że organizacja ukrywa imiona, wraz z katalogiem, wydaniem i okresem zliczania. Katalog Prywatny nie jest pokazywany. Stanowisko pozostaje na liście także wtedy, gdy przestaje się zgłaszać. Liczby użycia są szyfrowane i doliczane do sum zespołu, z wyjątkiem katalogu Prywatnego.",
+    "The team leader's Studio lists this desk by name, unless the organisation hides names, with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog.": "Studio lidera zespołu pokazuje to stanowisko z imieniem agenta, chyba że organizacja ukrywa imiona, wraz z katalogiem, wersją i okresem zliczania. Katalog Prywatny nie jest pokazywany. Stanowisko pozostaje na liście także wtedy, gdy przestaje się zgłaszać. Liczby użycia są szyfrowane i doliczane do sum zespołu, z wyjątkiem katalogu Prywatnego.",
     "Private hides this catalog from the team leader.": "Oznaczenie Prywatny ukrywa ten katalog przed liderem zespołu.",
     "Otherwise the team leader sees its name and whether it is in use, and can take a copy without asking.": "Bez niego lider zespołu widzi nazwę katalogu i to, czy jest używany, a także może bez pytania pobrać jego kopię.",
     "This desk left {TEAM} on {DATE}. Join it again?": "To stanowisko opuściło zespół {TEAM} dnia {DATE}. Dołączyć ponownie?",
@@ -10708,16 +10956,17 @@ What is typed here stays in this browser.`;
     "Sign out on one of them, then select Try again. A computer unused for 30 days also gives up its place.": "Należy wylogować się na jednym z nich, a potem wybrać Spróbuj ponownie. Komputer nieużywany przez 30 dni również zwalnia miejsce.",
     "This account's organisation has not allowed Etiuda at its sign-in provider.": "Organizacja tego konta nie dopuściła Etiudy u swojego dostawcy logowania.",
     "Your organisation no longer gives this account access to Etiuda.": "Organizacja nie przyznaje już temu kontu dostępu do Etiudy.",
-    "This desk keeps its catalog and works with it as before, but new revisions from the team no longer reach it. The organisation's IT department can give access again.": "To stanowisko zachowuje swój katalog i działa z nim jak dotąd, ale nowe wydania od zespołu już do niego nie trafiają. Dostęp może przywrócić dział IT organizacji.",
-    "This desk keeps its catalog and works with it as before, but new revisions from the team no longer reach it. To ask for access: {CONTACT}.": "To stanowisko zachowuje swój katalog i działa z nim jak dotąd, ale nowe wydania od zespołu już do niego nie trafiają. W sprawie dostępu: {CONTACT}.",
+    "This desk keeps its catalog and works with it as before, but new revisions from the team no longer reach it. The organisation's IT department can give access again.": "To stanowisko zachowuje swój katalog i działa z nim jak dotąd, ale nowe wersje od zespołu już do niego nie trafiają. Dostęp może przywrócić dział IT organizacji.",
+    "This desk keeps its catalog and works with it as before, but new revisions from the team no longer reach it. To ask for access: {CONTACT}.": "To stanowisko zachowuje swój katalog i działa z nim jak dotąd, ale nowe wersje od zespołu już do niego nie trafiają. W sprawie dostępu: {CONTACT}.",
     "This account's sign-in needs renewing.": "Logowanie tego konta wymaga odnowienia.",
-    "This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new revisions back.": "To stanowisko zachowuje swój katalog i działa z nim jak dotąd. Po ponownym zalogowaniu się w części Konto nowe wydania od zespołu znów zaczną docierać.",
+    "This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new revisions back.": "To stanowisko zachowuje swój katalog i działa z nim jak dotąd. Po ponownym zalogowaniu się w części Konto nowe wersje od zespołu znów zaczną docierać.",
     "Its IT department can allow it; another account can be used meanwhile.": "Może to zmienić jej dział IT; do tego czasu można użyć innego konta.",
     "To ask for access: {CONTACT}. Another account can be used meanwhile.": "W sprawie dostępu: {CONTACT}. Do tego czasu można użyć innego konta.",
     "No Etiuda licence has a seat for this account.": "Żadna licencja Etiudy nie ma miejsca dla tego konta.",
     "Signed in. A seat needs a team leader's invitation by email, or a purchase. Another account can be used instead.": "Zalogowano. Miejsce w licencji wymaga zaproszenia od lidera zespołu na adres e-mail albo zakupu. Można też użyć innego konta.",
     "Signed in. A seat needs a team leader's invitation by email. Another account can be used instead.": "Zalogowano. Miejsce w licencji wymaga zaproszenia od lidera zespołu na adres e-mail. Można też użyć innego konta.",
     "The sign-in service cannot be reached just now.": "Usługa logowania jest teraz nieosiągalna.",
+    "The folder cannot be reached just now.": "Folder jest teraz niedostępny.",
     "Etiuda Desk keeps working with the catalog it has. Last checked {WHEN}.": "Etiuda Desk działa dalej na katalogu, który już ma. Ostatnie sprawdzenie: {WHEN}.",
     "service not reached just now": "usługa chwilowo nieosiągalna",
     "Use another account": "Użyj innego konta",
@@ -10875,8 +11124,8 @@ What is typed here stays in this browser.`;
     "Private": "Prywatny",
     "The team leader sees nothing of this catalog: its name, revision, content, the changes made here, or that it is used. Marking it Private withdraws what this desk shared of it. What the team leader's Studio already received stays there.": "Lider zespołu nie widzi niczego z tego katalogu: nazwy, wersji, treści, zmian wprowadzonych na tym stanowisku ani tego, że jest tu używany. Oznaczenie jako Prywatny wycofuje to, co stanowisko z niego udostępniło. To, co Studio lidera zespołu już otrzymało, pozostaje w Studiu.",
     "This catalog is no longer private: the team leader can now see it, its content and this desk's changes to it.": "Ten katalog nie jest już prywatny: lider zespołu może teraz widzieć ten katalog, jego treść i zmiany wprowadzone w nim na tym stanowisku.",
-    "Newest revision {E}, published {WHEN}. Team message: {AGE}.": "Najnowsze wydanie {E}, opublikowane {WHEN}. Wiadomość zespołu: {AGE}.",
-    "No revision is published for this team yet. The first opens here automatically.": "Ten zespół nie ma jeszcze opublikowanego wydania. Pierwsze otworzy się tu automatycznie.",
+    "Newest revision {E}, published {WHEN}. Team message: {AGE}.": "Najnowsza wersja {E}, opublikowana {WHEN}. Wiadomość zespołu: {AGE}.",
+    "No revision is published for this team yet. The first opens here automatically.": "Ten zespół nie ma jeszcze opublikowanej wersji. Pierwsza otworzy się tu automatycznie.",
     /* The copywriter's words, board 989: a network that refuses the relay's push socket, on the team's row and its hover. */
     "On this network the team's updates arrive about once a minute, not live.": "W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.",
     "This network blocks the live connection. Etiuda Desk checks for updates about once a minute instead.": "Ta sieć blokuje połączenie na żywo. Etiuda Desk sprawdza aktualizacje mniej więcej co minutę.",
@@ -10884,19 +11133,19 @@ What is typed here stays in this browser.`;
     "This team uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates.": "Ten zespół korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu.",
     "{TEAM} uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates.": "Zespół {TEAM} korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu.",
     "Ask the team leader for a new invitation.": "Należy poprosić lidera zespołu o nowe zaproszenie.",
-    "Another catalog of the team has a newer revision.": "Inny katalog zespołu ma nowsze wydanie.",
-    "Other catalogs of the team with a newer revision: {N}.": "Inne katalogi zespołu z nowszym wydaniem: {N}.",
+    "Another catalog of the team has a newer revision.": "Inny katalog zespołu ma nowszą wersję.",
+    "Other catalogs of the team with a newer revision: {N}.": "Inne katalogi zespołu z nowszą wersją: {N}.",
     "At the request of the team leader's Studio, a copy of the catalog in use here was sent to the team.": "Na prośbę Studia lidera zespołu przesłano zespołowi kopię katalogu używanego na tym stanowisku.",
     "At the request of the team leader's Studio, a copy of the catalog in use here was sent to the team leader alone.": "Na prośbę Studia lidera zespołu przesłano kopię katalogu używanego na tym stanowisku wyłącznie liderowi zespołu.",
     /* The copywriter's words: said where a catalog is marked private or the lead's switch goes off. */
     "The copy of this catalog shared with the team has been withdrawn. What the team leader has already opened cannot be withdrawn.": "Kopia tego katalogu udostępniona zespołowi została wycofana. Tego, co zostało już otwarte przez lidera zespołu, nie można wycofać.",
     /* The copywriter's words: the copy the relay channel kept beside the team's edition. */
-    "{FILE} was not sent to the team: the team's revision had changed in the meantime, from another computer or from an earlier send of this one. It is kept beside the catalog in the team's folder on this computer, and can be opened and published again if it is the revision wanted.": "Pliku {FILE} nie wysłano zespołowi: wydanie zespołu zmieniło się w międzyczasie, z innego komputera albo po wcześniejszym wysłaniu z tego. Plik zostaje obok katalogu w folderze zespołu na tym komputerze; można go otworzyć i opublikować ponownie, jeśli to właściwe wydanie.",
+    "{FILE} was not sent to the team: the team's revision had changed in the meantime, from another computer or from an earlier send of this one. It is kept beside the catalog in the team's folder on this computer, and can be opened and published again if it is the revision wanted.": "Pliku {FILE} nie wysłano zespołowi: wersja zespołu zmieniła się w międzyczasie, z innego komputera albo po wcześniejszym wysłaniu z tego. Plik zostaje obok katalogu w folderze zespołu na tym komputerze; można go otworzyć i opublikować ponownie, jeśli to właściwa wersja.",
     "More files kept the same way: {N}.": "Więcej plików zachowanych w ten sam sposób: {N}.",
     /* The copywriter's words */
     "Notify the team leader.": "Należy powiadomić lidera zespołu.",
     "The team's keys were replaced while this computer was away, so it can no longer open the team's catalog.": "Klucze zespołu zostały wymienione, gdy ten komputer był nieobecny, więc nie może on już otworzyć katalogu zespołu.",
-    "Sign in again in the browser to get the new ones. The team leader needs to do nothing. Until then it shows the last revision it received.": "Aby otrzymać nowe, należy zalogować się ponownie w przeglądarce. Lider zespołu nie musi nic robić. Do tego czasu pokazuje ostatnie otrzymane wydanie.",
+    "Sign in again in the browser to get the new ones. The team leader needs to do nothing. Until then it shows the last revision it received.": "Aby otrzymać nowe, należy zalogować się ponownie w przeglądarce. Lider zespołu nie musi nic robić. Do tego czasu pokazuje ostatnią otrzymaną wersję.",
     "Next replies": "Kolejne odpowiedzi",
     "Commits the firm": "Zobowiązuje firmę",
     "Does not commit the firm": "Nie zobowiązuje firmy",
@@ -10946,7 +11195,7 @@ What is typed here stays in this browser.`;
     "Your edits are saved on this computer.": "Zmiany są zapisane na tym komputerze.",
     "Your own replies": "Własne odpowiedzi",
     "Your edits to it come back when it is loaded again": "Własne zmiany w tym katalogu wrócą po jego ponownym wczytaniu",
-    "In the team's revision": "W wydaniu zespołu",
+    "In the team's revision": "W wersji zespołu",
     "At {DESK}": "{DESK}",
     "Back to the Library": "Wróć do Biblioteki",
     "Take this text": "Przejmij tę treść",
@@ -10959,7 +11208,7 @@ What is typed here stays in this browser.`;
     "Add {CAT} as a category of this desk": "Dodaj {CAT} jako kategorię tego stanowiska",
     "Drop it on one of your categories.": "Upuść odpowiedź na jedną ze swoich kategorii.",
     "Drop it on one of your categories, or on + to add {CAT}.": "Upuść odpowiedź na jedną ze swoich kategorii albo na +, aby dodać kategorię {CAT}.",
-    "That team member's replies match the team's revision.": "Odpowiedzi tego członka zespołu są takie same jak w wydaniu zespołu.",
+    "That team member's replies match the team's revision.": "Odpowiedzi tego członka zespołu są takie same jak w wersji zespołu.",
     "The name on this desk": "Imię na tym stanowisku",
     "{NAME} comes from your account: the first name and the first letter of the surname. Replies that sign with your name use it. It can be changed here at any time.": "{NAME} pochodzi z konta: to imię i pierwsza litera nazwiska. Ta nazwa trafia do odpowiedzi podpisywanych imieniem. Można ją zmienić tutaj w dowolnej chwili.",
     "{NAME} is the name on your account. Replies that sign with your name use it. It can be changed here at any time.": "{NAME} to nazwa z konta. Trafia do odpowiedzi podpisywanych imieniem. Można ją zmienić tutaj w dowolnej chwili.",
@@ -11224,6 +11473,13 @@ What is typed here stays in this browser.`;
   }
   function toastRefusal(m) {
     toast(m, TOAST_REFUSAL_MS, true);
+  }
+  function unsavedWords(why, untilRestart) {
+    const said2 = why === "full" ? t("Not saved. The disk is full.") : why === "denied" ? t("Not saved. There is no permission to write the file.") : why === "held" ? t("Not saved. Another program is holding the file.") : t("That setting could not be saved.");
+    return untilRestart ? said2 + " " + t("It will be on again after a restart.") : said2;
+  }
+  function toastUnsaved() {
+    toastRefusal(unsavedWords(eSaveWhy()));
   }
   var T_CTX = "␟";
   function tc(ctx, en) {
@@ -13843,6 +14099,7 @@ What is typed here stays in this browser.`;
     eAiFacts: () => eAiFacts,
     eAiModel: () => eAiModel,
     eAiOn: () => eAiOn,
+    eAiRelease: () => eAiRelease,
     eAiSet: () => eAiSet,
     eAsk: () => eAsk,
     eAskOnce: () => eAskOnce,
@@ -15136,13 +15393,10 @@ What is typed here stays in this browser.`;
       const c = scMap[d.id];
       if (!chordsEqual(c, d.def)) out[d.id] = cloneChord(c);
     });
-    try {
-      if (Object.keys(out).length) lsSet("eShortcuts", JSON.stringify(out));
-      else lsDel("eShortcuts");
-    } catch (err) {
-      toastRefusal(t("Could not save shortcuts"));
-    }
-    syncShortcutTitles();
+    const held2 = lsPut({ eShortcuts: Object.keys(out).length ? JSON.stringify(out) : null });
+    if (held2) syncShortcutTitles();
+    else loadShortcuts();
+    return held2;
   }
   function scChord(id) {
     if (scMap && scMap[id]) return scMap[id];
@@ -15963,10 +16217,14 @@ What is typed here stays in this browser.`;
     const flag = now && now.flag || due.flag;
     return eds.length || Object.keys(facts).length || flag ? Object.assign({ editors: eds, facts }, flag ? { flag } : {}) : null;
   }
+  var typingGive = null;
   function giveTypingDue(back) {
-    const t2 = typingDue;
-    typingDue = null;
-    if (t2 && typeof back === "function") back(t2);
+    typingGive = back || typingGive;
+    if (typingDue && typeof typingGive === "function") {
+      const t2 = typingDue;
+      typingDue = null;
+      typingDue = typingGive(t2) || null;
+    }
     clearTimeout(tabSaveTimer);
     tabSaveTimer = setTimeout(saveTabSession, 250);
   }
@@ -17464,7 +17722,10 @@ What is typed here stays in this browser.`;
     return v != null ? String(v).trim() : "";
   }
   function setAgentName(v) {
-    lsSet(E_AGENT_KEY, String(v || ""));
+    lsTry(E_AGENT_KEY, String(v || ""), () => {
+      renderFillsSoon();
+      hooks.nameRefused();
+    });
     renderFillsSoon();
   }
   function readAgentAuto() {
@@ -17478,7 +17739,8 @@ What is typed here stays in this browser.`;
     }
   }
   function typeAgentName(v) {
-    lsSet(E_AGENT_AUTO_KEY, "typed");
+    lsTry(E_AGENT_AUTO_KEY, "typed", () => {
+    });
     setAgentName(v);
   }
   function agentNameNote() {
@@ -17817,9 +18079,13 @@ What is typed here stays in this browser.`;
       case "NAME":
         return t("customer's name");
       case "GENDER":
-        return t("GENDER");
+        return t("gender");
+      case "INIT":
+        return t("your initials");
       case "GREET":
-        return t("GREET");
+        return t("greeting");
+      case "DAYPART":
+        return t("time of day");
       case "PAX":
         return t("customer's name");
       case "NAME_VOCATIVE":
@@ -17835,6 +18101,8 @@ What is typed here stays in this browser.`;
         return t("your name");
       case "ROLE":
         return t("role");
+      case "ACTION":
+        return t("action");
     }
     return name;
   }
@@ -17971,7 +18239,7 @@ What is typed here stays in this browser.`;
     if (!nameless) s = s.replace(/\{NAME\}/g, () => M2(formatPaxName(X.pax), t("customer's name")));
     else if (mark) s = s.replace(/\{NAME\}/g, () => MISS(t("customer's name")));
     else without("NAME");
-    s = s.replace(/\{GREET\}/g, () => M2(greeting(L, X), t("GREET")));
+    s = s.replace(/\{GREET\}/g, () => M2(greeting(L, X), varMark("GREET")));
     s = s.replace(/\{DAYPART:([^}]*)\}/g, (_, body) => {
       const parts2 = String(body).split("|");
       const p = dayPart(X);
@@ -17979,7 +18247,7 @@ What is typed here stays in this browser.`;
       if (parts2.length >= 3) pick = parts2[p];
       else if (parts2.length === 2) pick = parts2[p === 2 ? 1 : 0];
       else pick = parts2[0];
-      return M2(pick == null ? "" : pick, t("DAYPART"));
+      return M2(pick == null ? "" : pick, varMark("DAYPART"));
     });
     let n = formatPaxName(X.pax);
     const address = (primaryVar, fallbackVar) => {
@@ -18020,7 +18288,7 @@ What is typed here stays in this browser.`;
       s = s.replace(/\{AGENT\}/g, mark ? MISS(t("your name")) : "");
     }
     if (s.includes("{INIT}") && !a.init) noteBlank("INIT", false, X);
-    s = s.replace(/\{INIT\}/g, () => M2(a.init, t("INIT")));
+    s = s.replace(/\{INIT\}/g, () => M2(a.init, varMark("INIT")));
     const w = String(X.role || "").trim();
     if (w) s = s.replace(/\{ROLE\}/g, () => M2(w, t("role")));
     else {
@@ -18028,7 +18296,7 @@ What is typed here stays in this browser.`;
       s = s.replace(/([ \t]*)\{ROLE\}[ \t]*(?=[,.;:!?])/g, (_, sp) => mark ? (sp ? " " : "") + MISS(t("role")) : "");
       s = s.replace(/\{ROLE\}\s*/g, mark ? MISS(t("role")) + " " : "");
     }
-    s = s.replace(/\{ACTION\}/g, () => M2(commentPartCmt(L, noActionText(L), X), t("ACTION")));
+    s = s.replace(/\{ACTION\}/g, () => M2(commentPartCmt(L, noActionText(L), X), varMark("ACTION")));
     s = s.replace(/\{SCENARIO_NOMINATIVE\}/g, () => {
       const topic = commentPartTopic(L, X);
       if (!topic) noteBlank("SCENARIO_NOMINATIVE", false, X);
@@ -19383,10 +19651,14 @@ What is typed here stays in this browser.`;
     return !aiDeskShut && !aiOffHere && lsGet(E_AI_OFF_KEY) !== "1";
   }
   function eAiSet(on) {
-    const held2 = lsSet(E_AI_OFF_KEY, on ? "0" : "1", true);
+    const held2 = lsPut({ [E_AI_OFF_KEY]: on ? "0" : "1" });
+    if (!held2 && on) return false;
     aiOffHere = !on && !held2;
     eTellAi();
     return held2;
+  }
+  function eAiRelease() {
+    aiOffHere = false;
   }
   function eAiModel() {
     const st = eAsk("aiState");
@@ -21875,6 +22147,7 @@ What is typed here stays in this browser.`;
     const team = typeof v.team === "string" ? v.team : "";
     return {
       team,
+      away: v.away === true,
       private: Array.isArray(v.private) ? v.private.map(String) : [],
       listed: Array.isArray(v.listed) ? v.listed.map(String) : [],
       teamCatalogPins: Array.isArray(v.teamCatalogPins) ? v.teamCatalogPins.map(String) : []
@@ -26939,7 +27212,7 @@ What is typed here stays in this browser.`;
   }
   function edWinOf(kind2, entry) {
     if (entry == null) return null;
-    return edWins.filter((r) => r.kind === kind2 && edWinEntry(r) === entry)[0] || null;
+    return edWins.filter((r) => r.kind === kind2 && r.at === eLayer() && edWinEntry(r) === entry)[0] || null;
   }
   function edFrontHist(rec) {
     edHist = edHist.filter((r) => r !== rec);
@@ -27213,18 +27486,31 @@ What is typed here stays in this browser.`;
     return out;
   }
   function edTypingBack(list2, open2) {
+    const waits = [];
     (Array.isArray(list2) ? list2 : []).forEach((h) => {
-      if (!h || h.at !== eLayer() || !open2 || typeof open2[h.kind] !== "function" || !h.typed || !Array.isArray(h.typed.fields)) return;
+      if (!h || !open2 || typeof open2[h.kind] !== "function" || !h.typed || !Array.isArray(h.typed.fields)) return;
+      const later = () => {
+        h.waits = true;
+        waits.push(h);
+      };
+      if (h.at !== eLayer()) {
+        later();
+        return;
+      }
       const was = { fields: h.typed.fields, keys: h.typed.keys || [], segs: h.typed.segs || [] };
       const base = h.base && Array.isArray(h.base.fields) ? h.base : null;
       let line;
       try {
         line = open2[h.kind](h.entry);
       } catch (e) {
+        later();
         return;
       }
       const on = line ? null : h.entry;
-      if (modalEl.hidden || edPlaceKind !== h.kind || String(edEntry == null ? "" : edEntry) !== String(on == null ? "" : on)) return;
+      if (modalEl.hidden || edPlaceKind !== h.kind || String(edEntry == null ? "" : edEntry) !== String(on == null ? "" : on)) {
+        later();
+        return;
+      }
       if (line) {
         edAsNew(was, line);
         return;
@@ -27239,6 +27525,7 @@ What is typed here stays in this browser.`;
         refreshDialogReset();
       }
     });
+    return waits;
   }
   function edDirtyWins() {
     const out = [];
@@ -29154,14 +29441,15 @@ What is typed here stays in this browser.`;
     toast(railWanted() ? "Scenario panel shown" : "Scenario panel hidden");
   }
   function toggleRailLock() {
-    lsSet("eRailLock", railLocked() ? "0" : "1");
-    if (railLocked() && !railWanted()) lsSet("eRail", "1");
+    const lock = !railLocked();
+    if (!lsPut(lock && !railWanted() ? { eRailLock: "1", eRail: "1" } : { eRailLock: lock ? "1" : "0" })) return false;
     syncRailLayout();
     hooks.drawIntentRail();
     hooks.render();
     syncLayoutPrefs();
     schedulePillsCollapse();
     toast(railLocked() ? railWanted() ? "Scenario panel locked - open, and fixed width" : "Scenario panel locked off - hold Ctrl to show it" : railWanted() ? "Scenario panel unlocked - may auto-hide, width draggable" : "Scenario panel unlocked - hover the left edge to show it");
+    return true;
   }
   function syncRailPinBtn() {
     const btn = $("#railPinBtn");
@@ -30596,7 +30884,10 @@ What is typed here stays in this browser.`;
         if (b) {
           e.preventDefault();
           e.stopPropagation();
-          toggleRailLock();
+          if (!toggleRailLock()) {
+            toastUnsaved();
+            return;
+          }
           b.classList.remove("e-lock-shut", "e-lock-open");
           void b.offsetWidth;
           b.classList.add(railLocked() ? "e-lock-shut" : "e-lock-open");
@@ -41508,8 +41799,12 @@ What is typed here stays in this browser.`;
     btn.onclick = () => {
       const nx = shownTheme() === "dark" ? "light" : "dark";
       paintTheme(nx);
-      lsSet("eTheme", nx);
       noteRoll();
+      lsTry("eTheme", nx, () => {
+        applyTheme();
+        noteRoll();
+        hooks.toastUnsaved();
+      });
     };
   }
 
@@ -41607,7 +41902,11 @@ What is typed here stays in this browser.`;
   function mtReadings() {
     const S = mtSafe, r = [];
     const sec = (title) => r.push({ sec: title });
-    const row2 = (k, v, warn, panelOnly) => r.push({ k, v, warn: !!warn, panelOnly: !!panelOnly });
+    const fill2 = (s, f) => Object.keys(f || {}).reduce((o, k) => o.split("{" + k + "}").join(String(f[k])), s);
+    const row2 = (k, v, warn, panelOnly) => {
+      const f = typeof v === "function" ? v : null;
+      r.push({ k, v: f ? S(() => f(fill2)) : v, said: f ? S(() => f((s, o) => fill2(tc("maintenance", s), o))) : null, warn: !!warn, panelOnly: !!panelOnly });
+    };
     sec("Engine");
     row2("version", S(() => E_VERSION));
     row2("running from", S(() => location.protocol === "file:" ? "file://" : location.origin));
@@ -41626,7 +41925,7 @@ What is typed here stays in this browser.`;
     if (!edName || edName.e || edName.r == null) row2("date", edName === void 0 ? "unavailable" : edName && edName.e || "-");
     row2("replies / texts", S(() => cards.length + " / " + catalogMacroCount({ cards })));
     row2("scenarios / categories", S(() => intentOrder.length + " / " + Object.keys(CATS).length));
-    row2("content languages", S(() => CONTENT_LANGS.join(", ") + " (primary " + CONTENT_LANGS[0] + ")"));
+    row2("content languages", (say) => say("{LIST} (primary {LANG})", { LIST: CONTENT_LANGS.join(", "), LANG: CONTENT_LANGS[0] }));
     row2("showing", S(() => lang));
     row2("replies in one language", S(() => {
       const others = CONTENT_LANGS.slice(1);
@@ -41650,29 +41949,29 @@ What is typed here stays in this browser.`;
     row2("signature", S(() => mtSignature()));
     sec("Layout");
     row2("window", S(() => innerWidth + " x " + innerHeight));
-    row2("layout rungs", S(() => {
+    row2("layout rungs", (say) => {
       const a = [];
-      if (matchMedia("(max-width:640px)").matches) a.push("≤640 tight fills");
-      if (matchMedia("(max-width:560px)").matches) a.push("≤560 strip clipped");
-      return a.length ? a.join(", ") : "desktop";
-    }));
-    row2("scroll region", S(() => {
+      if (matchMedia("(max-width:640px)").matches) a.push(say("≤640 tight fills"));
+      if (matchMedia("(max-width:560px)").matches) a.push(say("≤560 strip clipped"));
+      return a.length ? a.join(", ") : say("desktop");
+    });
+    row2("scroll region", (say) => {
       const sc = pageScroller();
       if (!sc) return "-";
       const r2 = sc.getBoundingClientRect();
-      return Math.round(r2.height) + " of " + sc.scrollHeight + " from y " + Math.round(r2.top);
-    }));
+      return say("{H} of {S} from y {Y}", { H: Math.round(r2.height), S: sc.scrollHeight, Y: Math.round(r2.top) });
+    });
     row2("locked open", S(() => railLocked() ? "scenario panel" : "nothing"));
     row2("columns", S(() => {
       const n = colCount();
       return n + " (" + colMode() + ")";
     }));
-    row2("list width", S(() => {
+    row2("list width", (say) => {
       if (!list) return "-";
       const w = Math.round(list.getBoundingClientRect().width);
       const f = Math.round(COL_FLOOR * remPx());
-      return w + "px  (fits " + Math.max(1, Math.floor((w + COL_GAP) / (f + COL_GAP))) + " at " + f + "px)";
-    }));
+      return say("{W}px  (fits {N} at {F}px)", { W: w, N: Math.max(1, Math.floor((w + COL_GAP) / (f + COL_GAP))), F: f });
+    });
     row2("reply / text width", S(() => {
       const el = list && list.querySelector(".card .txt");
       if (!el) return "-";
@@ -41686,32 +41985,32 @@ What is typed here stays in this browser.`;
       p.remove();
       return Math.round(w) + "px / " + Math.round(w - pl - pr) + "px (" + Math.round((w - pl - pr) / ch) + "ch)";
     }));
-    row2("right padding", S(() => {
+    row2("right padding", (say) => {
       const el = list && list.querySelector(".card .txt");
       if (!el) return "-";
       const pr = parseFloat(getComputedStyle(el).paddingRight) || 0;
       const over = Math.max(0, Math.round(pr - 44));
-      return Math.round(pr) + "px" + (over ? "  (" + over + "px past the reading cap)" : "");
-    }, false));
+      return over ? say("{P}px  ({O}px past the reading cap)", { P: Math.round(pr), O: over }) : Math.round(pr) + "px";
+    });
     sec("Storage");
     {
       const lsBad = S(() => E_LS_OK) === "false", ssBad = S(() => E_SS_OK) === "false";
       const desk2 = S(() => eDeskFileShown()), trouble = eSaveTrouble();
       if (desk2 !== "-") row2("desk file", desk2);
-      else row2("localStorage", lsBad ? "IN-MEMORY ONLY - edits last only until this tab closes" : "OK", lsBad);
+      else row2("browser storage", lsBad ? "IN-MEMORY ONLY - edits last only until this tab closes" : "OK", lsBad);
       row2("last saved", S(() => eLastSaved() ? dateWords(eLastSaved(), { time: true }) : ""));
       if (trouble) row2("not saved since", S(() => dateWords(trouble.since, { time: true })), true);
-      row2("sessionStorage", ssBad ? "IN-MEMORY ONLY" : "OK", ssBad);
+      row2("session storage", ssBad ? "IN-MEMORY ONLY" : "OK", ssBad);
     }
-    row2("local memory used", S(() => {
+    row2("local memory used", (say) => {
       const ks = lsKeys();
       let n = 0;
       ks.forEach((k) => {
         n += (k.length + String(lsGet(k) || "").length) * 2;
       });
-      return Math.max(1, Math.round(n / 1024)) + " KB in " + ks.length + " keys";
-    }));
-    row2("namespace", S(() => E_NS));
+      return say("{N} KB in {K} keys", { N: Math.max(1, Math.round(n / 1024)), K: ks.length });
+    });
+    row2("saved under", S(() => E_NS));
     sec("Desk");
     row2("catalog folder", S(() => eHost() ? eHomeless(eCatalogFolder(), eDeskHome()) : ""));
     row2("tour", S(() => tourActive() ? "under way" : tourDueAtBoot() ? "offered at the next start" : "seen or declined"));
@@ -41720,31 +42019,35 @@ What is typed here stays in this browser.`;
       const l = themeTrace().filter((x) => x[1] === "lost").pop();
       return l ? dateWords(l[4] || l[0], { time: true }) + ", " + l[2] + (l[3] != null ? " (" + l[3] + ")" : "") : "";
     }));
-    row2("desk backup", S(() => mtDeskBackup(eDeskRefused())), mtDeskBackup(eDeskRefused()) !== "not needed");
-    row2("statistics", S(() => {
+    row2("desk backup", (say) => {
+      const word = mtDeskBackup(eDeskRefused());
+      const at = word.indexOf("restored from ");
+      return at === 0 ? say("restored from {DATE}", { DATE: word.slice(14) }) : say(word);
+    }, mtDeskBackup(eDeskRefused()) !== "not needed");
+    row2("statistics", (say) => {
       const days = Object.keys(pack.days || {}).length;
       let n = 0;
       Object.values(pack.useCounts || {}).forEach((v) => {
         n += +v || 0;
       });
-      return n + " copies, " + days + " days" + (pack.daysSince ? " since " + pack.daysSince : "");
-    }));
+      return pack.daysSince ? say("{N} copies, {D} days since {DATE}", { N: n, D: days, DATE: pack.daysSince }) : say("{N} copies, {D} days", { N: n, D: days });
+    });
     sec("Display");
-    row2("device pixel ratio", S(() => window.devicePixelRatio));
-    row2("backdrop-filter", S(() => CSS.supports("backdrop-filter", "blur(1px)") || CSS.supports("-webkit-backdrop-filter", "blur(1px)") ? "supported" : "NOT SUPPORTED"));
-    row2("reduced motion", S(() => {
+    row2("screen scaling", S(() => window.devicePixelRatio));
+    row2("background blur", (say) => say(CSS.supports("backdrop-filter", "blur(1px)") || CSS.supports("-webkit-backdrop-filter", "blur(1px)") ? "supported" : "NOT SUPPORTED"));
+    row2("reduced motion", (say) => {
       const os = mgSystemStill();
       const off = lsGet("eMotionOff") === "1";
-      if (os && off) return "on (system, and Animations off)";
-      if (os) return "on (system)";
-      if (off) return "on (Animations off)";
-      return "off";
-    }));
-    row2("forced colors", S(() => matchMedia("(forced-colors:active)").matches ? "ACTIVE" : "off"));
+      if (os && off) return say("on (system, and Animations off)");
+      if (os) return say("on (system)");
+      if (off) return say("on (Animations off)");
+      return say("off");
+    });
+    row2("high contrast colours", S(() => matchMedia("(forced-colors:active)").matches ? "ACTIVE" : "off"));
     sec("Scenario panel");
     row2("state", S(() => document.body.classList.contains("rail-on") ? "docked" : "hidden / overlay"));
     row2("panel width cap", S(() => railMaxWidth() + "px"));
-    row2("dock threshold", S(() => RAIL_DOCK_MIN + "px window (" + (innerWidth >= RAIL_DOCK_MIN ? "met" : "not met - panel auto-hides") + ")"));
+    row2("dock threshold", (say) => say(innerWidth >= RAIL_DOCK_MIN ? "{N}px window (met)" : "{N}px window (not met - panel auto-hides)", { N: RAIL_DOCK_MIN }));
     sec("Changes on this desk");
     row2("shortcuts rebound", S(() => {
       const raw = JSON.parse(lsGet("eShortcuts") || "null");
@@ -41970,7 +42273,8 @@ What is typed here stays in this browser.`;
         const th = (w) => '<span class="h">' + esc(tc("maintenance", w)) + "</span>";
         html += '<div class="mt-tab">' + th("") + x.tab.head.map(th).join("") + x.tab.rows.map((rw) => "<span>" + esc(tc("maintenance", rw[0])) + "</span>" + rw[1].map((v) => "<span>" + esc(String(v)) + "</span>").join("")).join("") + "</div>";
       } else {
-        html += '<div class="mt-row"><span class="k">' + esc(tc("maintenance", x.k)) + '</span><span class="v' + (x.warn ? " mt-warn" : "") + '">' + esc(tc("maintenance", x.v)) + "</span></div>";
+        const said2 = x.said != null ? x.said : tc("maintenance", x.v);
+        html += '<div class="mt-row"><span class="k">' + esc(tc("maintenance", x.k)) + '</span><span class="v' + (x.warn ? " mt-warn" : "") + (/\\|:\/\//.test(String(said2)) ? " rf-path" : "") + '">' + esc(said2) + "</span></div>";
       }
     });
     if (open2) html += "</div>";
@@ -44181,6 +44485,7 @@ What is typed here stays in this browser.`;
     eOfferCatalogAtBoot: () => eOfferCatalogAtBoot,
     eOfferCatalogDialog: () => eOfferCatalogDialog,
     eOfferPickedCatalog: () => eOfferPickedCatalog,
+    ecFind: () => ecFind,
     ecPanelHtml: () => ecPanelHtml,
     ecRowHtml: () => ecRowHtml,
     ecTeamSentence: () => ecTeamSentence,
@@ -44368,8 +44673,9 @@ What is typed here stays in this browser.`;
   function ecRowMain(row2) {
     return row2.querySelector("[data-ec-eject]") || row2.querySelector("[data-ec-load],[data-ec-kept-load]") || row2.querySelector("[data-ec-look]");
   }
+  var ecRowsShown = (box) => Array.from(box.querySelectorAll(".ec-row")).filter((r) => !r.closest("[hidden]") && !r.closest(".ec-folded"));
   function ecRowsRove(box, on) {
-    const rows = Array.from(box.querySelectorAll(".ec-row"));
+    const rows = ecRowsShown(box);
     const at = on && rows.indexOf(on) > -1 ? on : rows.find((r) => r.classList.contains("is-loaded")) || rows[0];
     rows.forEach((r) => {
       r.tabIndex = r === at ? 0 : -1;
@@ -44382,6 +44688,18 @@ What is typed here stays in this browser.`;
     box.addEventListener("focusin", (e) => {
       const r = e.target.closest && e.target.closest(".ec-row");
       if (r) ecRowsRove(box, r);
+    });
+    box.addEventListener("click", (e) => {
+      const head = e.target.closest && e.target.closest(".ec-pn[data-ec-panel]>.ec-group");
+      if (!head || ecMatch || e.target.closest("a,input,[data-tip]")) return;
+      const pn = head.parentNode, word = pn.getAttribute("data-ec-panel"), folded = !ecFolded.has(word);
+      if (folded) ecFolded.add(word);
+      else ecFolded.delete(word);
+      pn.classList.toggle("ec-folded", folded);
+      const tw = head.querySelector(".ec-tw");
+      if (tw) tw.setAttribute("aria-expanded", folded ? "false" : "true");
+      ecRowsRove(box, null);
+      if (!folded) markCutText(pn);
     });
     box.addEventListener("ec-file-act", (e) => {
       const r = e.target.closest && e.target.closest(".ec-row"), name = r ? r.getAttribute("data-ec-file") || "" : "", act = e.detail;
@@ -44414,7 +44732,7 @@ What is typed here stays in this browser.`;
         return;
       }
       if (["ArrowDown", "ArrowUp", "Home", "End"].indexOf(e.key) < 0) return;
-      const rows = Array.from(box.querySelectorAll(".ec-row")), n = rows.length, at = rows.indexOf(row2);
+      const rows = ecRowsShown(box), n = rows.length, at = rows.indexOf(row2);
       const to = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : Math.max(0, Math.min(n - 1, at + (e.key === "ArrowUp" ? -1 : 1)));
       e.preventDefault();
       e.stopPropagation();
@@ -44588,20 +44906,21 @@ What is typed here stays in this browser.`;
           teamHtml: share.teamHtml
         }) };
       });
+      const away = !!(content && content.away) && !off && heldFromLead() && onAt < 0 && deskOn < 0;
       if ((held2 || catalogLoaded() || (cards || []).length) && onAt < 0 && deskOn < 0) {
-        const share = rowShareParts(heldId, held2 && held2.pin, content);
+        const share = away ? { lockHtml: "", teamHtml: "" } : rowShareParts(heldId, held2 && held2.pin, content);
         const rowName = held2 || catalogLoaded() ? shownCatalogName(catalogFileName()) : t("Your own replies");
-        tops.unshift({ id: heldId, sha: String(held2 && held2.pin || ""), on: true, team: !!off, html: ecRowHtml({
+        tops.unshift({ id: heldId, sha: String(held2 && held2.pin || ""), on: true, team: !!off || away, html: ecRowHtml({
           name: rowName,
           stale: !!off,
           loaded: true,
           newer: false,
           ed: loadedEdnHtml(""),
           cnt: loadedMeta("", true)[1],
-          team: !!(share && share.team) || !!off,
+          team: !!(share && share.team) || !!off || away,
           trust: heldCatalogTrust(),
           print: heldCatalogPrint(),
-          extra: offLine + mineLine,
+          extra: (away ? ecNoteHtml(t("The folder cannot be reached just now.")) : offLine) + mineLine,
           lockHtml: off ? "" : share.lockHtml,
           teamHtml: off ? "" : share.teamHtml
         }) });
@@ -44647,11 +44966,12 @@ What is typed here stays in this browser.`;
       });
       ecKeyBubClose();
       closeTeamBubble("ePrivateBubble");
-      const rows = ecGroupedRows(tops, under, alone, sided || parts2.grouped || !!(content && content.team), !!(content && content.team));
-      box.innerHTML = rows.length ? rows.join("") : ecEmptyHtml();
+      const rows = ecGroupedRows(tops, under, alone, sided || parts2.grouped || !!(content && content.team) || away, !!(content && content.team) || away);
+      box.innerHTML = rows.length ? ecColsHtml(!!(content && content.team) || away || tops.some((x) => x.team)) + rows.join("") : ecEmptyHtml();
       const take = box.querySelector("button[data-ec-import]"), dirBtn = box.querySelector("button[data-ec-folder]");
       if (take) take.onclick = importCatalogHere;
       if (dirBtn) dirBtn.onclick = () => eOpenCatalogFolder();
+      if (ecMatch) ecApplyFind(box.closest(".manage-secbody") || box);
       markCutText(box);
       wireEcKeys(box);
       wireEcRows(box);
@@ -45498,7 +45818,7 @@ What is typed here stays in this browser.`;
     let hints = [];
     hints = marks && word !== "Team catalogs" ? [t("Private hides this catalog from the team leader."), t("Otherwise the team leader sees its name and whether it is in use, and can take a copy without asking.")] : [];
     const lead = hints.length && word === "Personal catalogs" ? [] : [word === "Team catalogs" ? ecTeamSentence() : t(EC_GROUP_SENTENCE.get(word))];
-    return '<div class="ec-group"><span>' + esc(t(word)) + "</span>" + lead.map((s) => "<small>" + esc(s) + "</small>").join("") + hints.map((s) => '<small class="ec-privhint">' + esc(s) + "</small>").join("") + "</div>";
+    return '<div class="ec-group"><button type="button" class="ec-tw" aria-expanded="' + (ecFolded.has(word) ? "false" : "true") + '" aria-label="' + esc(t(word)) + '"></button><span>' + esc(t(word)) + "</span>" + lead.map((s) => "<small>" + esc(s) + "</small>").join("") + hints.map((s) => '<small class="ec-privhint">' + esc(s) + "</small>").join("") + "</div>";
   }
   function ecTeamSentence() {
     const order = teamOrder(), on = teamLeads().filter((l) => l && !l.removed && !l.off && !(order && order.team === l.team));
@@ -45509,9 +45829,48 @@ What is typed here stays in this browser.`;
     const lead = String(on[0].lead || "");
     return (lead ? t("{TEAM}, led by {LEAD}: everyone on the team works from the same revision.") : t("{TEAM}: everyone on the team works from the same revision.")).replace(/\{TEAM\}|\{LEAD\}/g, (m) => m === "{TEAM}" ? name : lead);
   }
-  function ecPanelHtml(word, rows, share) {
+  function ecColsHtml(share) {
     const col = (w) => "<span>" + esc(t(w)) + "</span>";
-    return '<section class="sx-card ec-pn" data-ec-panel="' + esc(word) + '">' + ecGroupHtml(word, share) + '<div class="ec-body"><div class="ec-cols">' + col("Catalog") + col("Revision") + col("Contents") + (share ? col("Sharing") : "") + "</div>" + rows.join("") + "</div></section>";
+    return '<div class="ec-cols">' + col("Catalog") + col("Revision") + col("Contents") + (share ? col("Sharing") : "") + "</div>";
+  }
+  var ecFolded = /* @__PURE__ */ new Set();
+  function ecPanelHtml(word, rows, share) {
+    return '<section class="sx-card ec-pn' + (ecFolded.has(word) ? " ec-folded" : "") + '" data-ec-panel="' + esc(word) + '">' + ecGroupHtml(word, share) + '<div class="ec-body">' + rows.join("") + "</div></section>";
+  }
+  var ecMatch = null;
+  var ecRowText = (r) => Array.from(r.children).filter((c) => !c.classList.contains("ec-acts")).map((c) => c.textContent).join(" ");
+  function ecFind(sec, match) {
+    ecMatch = match;
+    return ecApplyFind(sec);
+  }
+  function ecApplyFind(sec) {
+    let hit = false;
+    const show2 = (el, on) => {
+      if (on) el.removeAttribute("hidden");
+      else el.setAttribute("hidden", "");
+    };
+    sec.querySelectorAll(".ec-pn").forEach((pn) => {
+      const title = pn.querySelector(":scope>.ec-group>span"), whole = !!ecMatch && !!title && ecMatch(title.textContent);
+      const rows = Array.from(pn.querySelectorAll(pn.classList.contains("ec-here") ? ".set-row" : ".ec-row"));
+      let any = false;
+      rows.forEach((r) => {
+        const on = !ecMatch || whole || ecMatch(pn.classList.contains("ec-here") ? r.textContent : ecRowText(r));
+        show2(r, on);
+        if (on) any = true;
+      });
+      const stands = !ecMatch || whole || any;
+      show2(pn, stands);
+      const word = pn.getAttribute("data-ec-panel");
+      if (word) pn.classList.toggle("ec-folded", !ecMatch && ecFolded.has(word));
+      if (word) {
+        const tw = pn.querySelector(".ec-tw");
+        if (tw) tw.setAttribute("aria-expanded", pn.classList.contains("ec-folded") ? "false" : "true");
+      }
+      if (ecMatch && stands) hit = true;
+    });
+    const cols = sec.querySelector(".ec-cols");
+    if (cols) show2(cols, !ecMatch || Array.from(sec.querySelectorAll(".ec-pn[data-ec-panel]")).some((p) => !p.hidden));
+    return hit;
   }
   function ecGroupedRows(tops, under, alone, grouped, onTeam2) {
     const withUnder = (k) => [tops[k].html].concat(under[k]);
@@ -46220,13 +46579,18 @@ What is typed here stays in this browser.`;
     let str = String(s || "").trim();
     return str.replace(/^(?:\{(?:GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME_NOMINATIVE)(?::[^{}]*)?\}[,\s.!?\-\u2013\u2014]*\s*)+/i, "");
   }
+  var MG_VAR_RE = /\{([A-Z][A-Z0-9_]*)(?::[^{}]*)?\}/g;
+  function varWords(name) {
+    const mark = varMark(name);
+    return mark !== name ? mark : t(name).toLowerCase().replace(/_/g, " ");
+  }
   function mgCardOpensWithText(m) {
     const l = cardLang(m);
     const ps = ownParts(m, l);
     const raw = ps && ps[0] || "";
     if (!raw) return "";
     const stripped = stripLeadingGreetingAndPax(raw);
-    return stripped.replace(/\s+/g, " ").replace(/\{([A-Z][A-Z0-9_]*)(?::([^{}]*))?\}/g, "$1").trim();
+    return stripped.replace(/\s+/g, " ").replace(MG_VAR_RE, (all, name) => varWords(name)).trim();
   }
   function mgCardOpensWithHtml(m) {
     const l = cardLang(m);
@@ -46235,7 +46599,7 @@ What is typed here stays in this browser.`;
     if (!raw) return "";
     const stripped = stripLeadingGreetingAndPax(raw);
     const escStr = esc(stripped.replace(/\s+/g, " ").trim());
-    return escStr.replace(/\{([A-Z][A-Z0-9_]*)(?::([^{}]*))?\}/g, (match, name) => '<span class="lw-tok">' + name + "</span>");
+    return escStr.replace(MG_VAR_RE, (all, name) => '<u class="lw-var">' + esc(varWords(name)) + "</u>");
   }
   function mgCardLangsText(m) {
     return CONTENT_LANGS.filter((code) => !!cardText(m, "body", code)).join(", ");
@@ -47025,6 +47389,7 @@ What is typed here stays in this browser.`;
         } else if (show2 && !off && key === "who") {
           d.querySelectorAll(".lw-name[data-wrow]").forEach((r) => r.removeAttribute("hidden"));
         }
+        if (key === "data") ecFind(d, null);
       } else {
         let hit = false;
         if (d.classList && d.classList.contains("team-off")) {
@@ -47069,6 +47434,8 @@ What is typed here stays in this browser.`;
             if (!q || libFold(name).indexOf(q) >= 0) r.removeAttribute("hidden");
             else r.setAttribute("hidden", "");
           });
+        } else if (key === "data") {
+          hit = ecFind(d, (s) => libFold(s).indexOf(q) >= 0);
         } else {
           hit = libFold(d.textContent).indexOf(q) >= 0;
         }
@@ -47215,6 +47582,9 @@ What is typed here stays in this browser.`;
       at.addEventListener("scroll", () => {
         if (libOn === "intents" || libOn === "all" || libFold(libQuery)) markChipOverflow({ scroll: true });
       }, { passive: true });
+      at.addEventListener("contentvisibilityautostatechange", (e) => {
+        if (!e.skipped && e.target.querySelectorAll) e.target.querySelectorAll(CUT_SEL).forEach(markCut);
+      }, true);
     }
   }
   var ICON_GRIP = '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="6" cy="4" r="1.2"/><circle cx="10" cy="4" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="10" cy="8" r="1.2"/><circle cx="6" cy="12" r="1.2"/><circle cx="10" cy="12" r="1.2"/></svg>';
@@ -48035,6 +48405,7 @@ What is typed here stays in this browser.`;
     applyPrefs: () => applyPrefs,
     hotkeyFromEvent: () => hotkeyFromEvent,
     hotkeyNoteSay: () => hotkeyNoteSay,
+    nameRefused: () => nameRefused,
     openSettings: () => openSettings,
     repaintScreen: () => repaintScreen,
     resetAllSettings: () => resetAllSettings,
@@ -48043,6 +48414,7 @@ What is typed here stays in this browser.`;
     settingsNavHtml: () => settingsNavHtml,
     settingsPageHtml: () => settingsPageHtml,
     settingsSections: () => settingsSections,
+    shortcutSaved: () => shortcutSaved,
     syncAiWords: () => syncAiWords,
     wireHotkeyRow: () => wireHotkeyRow,
     wireTeamRows: () => wireTeamRows
@@ -48085,7 +48457,7 @@ What is typed here stays in this browser.`;
   function hotkeyRowHtml() {
     if (!hotkeyHost()) return "";
     const st = hotkeyState();
-    return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">' + esc(t("Quick replies")) + '<small id="setHotkeyNote">' + esc(hotkeyNoteSay(st)) + '</small><div class="sgn-code" id="setHotkeyDoor"' + (st.desktop ? "" : " hidden") + "><code>" + esc(st.door) + '</code><button type="button" class="btn sgn-copy" id="setHotkeyCopy"><span>' + esc(t("Copy")) + "</span><span>" + esc(t("Copied")) + '</span></button></div></div><div class="sc-binds"><button type="button" class="sc-bind sc-long' + (st.accel ? "" : " sc-empty") + '" id="setHotkey" style="flex-basis:100%" title="' + esc(t("Click, then press the new combination")) + '">' + esc(hotkeyLabel(st.accel)) + "</button></div></div></div>";
+    return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow" data-row="hotkey"><div class="sc-label">' + esc(t("Quick replies")) + '<small id="setHotkeyNote">' + esc(hotkeyNoteSay(st)) + '</small><div class="sgn-code" id="setHotkeyDoor"' + (st.desktop ? "" : " hidden") + "><code>" + esc(st.door) + '</code><button type="button" class="btn sgn-copy" id="setHotkeyCopy"><span>' + esc(t("Copy")) + "</span><span>" + esc(t("Copied")) + '</span></button></div></div><div class="sc-binds"><button type="button" class="sc-bind sc-long' + (st.accel ? "" : " sc-empty") + '" id="setHotkey" style="flex-basis:100%" title="' + esc(t("Click, then press the new combination")) + '">' + esc(hotkeyLabel(st.accel)) + "</button></div></div></div>";
   }
   function syncHotkeyRow(box, now) {
     if (!box) return;
@@ -48116,13 +48488,13 @@ What is typed here stays in this browser.`;
       hotkeyListen(box, false);
       return;
     }
+    const was = hotkeyState().accel;
     Promise.resolve(h.setHotkey(want)).then((r) => {
       if (!(r && r.ok)) {
         if (!(r && r.why === "desktop")) toast(hotkeyWhy(r && r.why, want));
         return void 0;
       }
-      if (accel == null) lsDel(E_HOTKEY_KEY);
-      else lsSet(E_HOTKEY_KEY, accel, true);
+      if (!rowSaved("hotkey", lsPut({ [E_HOTKEY_KEY]: accel == null ? null : accel }))) return Promise.resolve(h.setHotkey(was)).then(() => void 0);
       toast(said2);
       return want;
     }).catch(() => void 0).then((now) => hotkeyListen(box, false, now));
@@ -48194,7 +48566,7 @@ What is typed here stays in this browser.`;
     if (l.relayElsewhere) notes.push(relayElsewhereNote(l));
     const named2 = teamNameOf(l);
     if (named2 && l.lead) notes.unshift(t("Led by {LEAD}").split("{LEAD}").join(l.lead));
-    return '<div class="set-row"><div class="set-label">' + (named2 ? "<span data-i18n-skip>" + esc(named2) + "</span>" : esc(teamTitle(l))) + notes.filter(Boolean).map((n) => typeof n === "object" ? '<small title="' + esc(n.tip) + '">' + esc(n.text) + "</small>" : "<small>" + esc(n) + "</small>").join("") + '</div><div class="set-ctl">' + (l.policy || l.waiting ? "" : '<button type="button" class="btn danger" data-leave-team="' + esc(l.team) + '">' + esc(t("Leave this team")) + "</button>") + "</div></div>";
+    return '<div class="set-row"><div class="set-label">' + (named2 ? "<span data-i18n-skip>" + esc(named2) + "</span>" : esc(teamTitle(l))) + notes.filter(Boolean).map((n) => typeof n === "object" ? '<small title="' + esc(n.tip) + '">' + esc(n.text) + "</small>" : "<small>" + esc(n) + "</small>").join("") + '</div><div class="set-ctl" data-team-row>' + (l.policy || l.waiting ? "" : '<button type="button" class="btn danger" data-leave-team="' + esc(l.team) + '">' + esc(t("Leave this team")) + "</button>") + "</div></div>";
   }
   var leaveHold = "";
   function leaveThisTeam(team, from) {
@@ -48517,9 +48889,7 @@ What is typed here stays in this browser.`;
     addEventListener("keydown", onEsc, true);
     el.querySelector("#eSyncDel").onclick = () => {
       shut2();
-      syncSet("everywhere").then(() => {
-        if (document.getElementById("setBody")) paintSettings();
-      });
+      syncSet("everywhere").then((s) => syncStored(s, false));
     };
     el.querySelector("#eSyncStay").onclick = shut2;
     try {
@@ -48703,20 +49073,22 @@ What is typed here stays in this browser.`;
     return rows.length ? [{ rows }] : [];
   }
   function aiUseLine(st) {
-    if (!eAiOn()) return t("Off, it matches words only.");
-    const built = aiBuiltinWorks();
-    if (orgRanks(st)) {
-      const why = orgWhy(), host = String(st.host || "");
-      const sent = t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.");
-      const failed = why === "unreached" ? built ? t("{HOST} cannot be reached, so the built-in model ranks on this computer.") : t("{HOST} cannot be reached, so search and suggestions match words only.") : why === "refused" ? built ? t("{HOST} is refusing the requests, so the built-in model ranks on this computer.") : t("{HOST} is refusing the requests, so search and suggestions match words only.") : "";
-      return (failed ? sent + " " + failed : sent).split("{HOST}").join(host);
-    }
-    const ignored = st && st.ignored || [];
-    if (st && ignored.length && (st.on || ignored.indexOf("DeskOrganisationModel") > -1))
-      return t("Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: {NAME}").split("{NAME}").join(ignored.join(", "));
-    if (st && st.on && st.keyNoService) return t("The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it.");
-    if (st && st.on) return t("Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer.");
-    return t("The built-in model works on this computer only.");
+    if (!eAiOn()) return t("Suggestions and search by meaning are off.");
+    if (!orgRanks(st)) return t("Suggestions and search work on this computer.");
+    const why = orgWhy(), built = aiBuiltinWorks();
+    const sent = t("Suggestions and search send text to {HOST}, as the organisation has set.");
+    const failed = why === "unreached" ? built ? t("{HOST} cannot be reached, so the built-in model ranks on this computer.") : t("{HOST} cannot be reached, so search and suggestions match words only.") : why === "refused" ? built ? t("{HOST} is refusing the requests, so the built-in model ranks on this computer.") : t("{HOST} is refusing the requests, so search and suggestions match words only.") : "";
+    return (failed ? sent + " " + failed : sent).split("{HOST}").join(String(st.host || ""));
+  }
+  function aiUsePolicy(st) {
+    const more = [];
+    if (!st) return more;
+    if (st.keyNoService) more.push(t("The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it."));
+    (st.ignored || []).forEach((n) => more.push(t("Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: {NAME}").split("{NAME}").join(String(n))));
+    return more;
+  }
+  function aiUseHtml(st) {
+    return [aiUseLine(st)].concat(aiUsePolicy(st)).map(esc).join("<br>");
   }
   function aiLede() {
     return eAiModel() && !orgRanks(orgModel()) ? t("The model that suggests scenarios and searches by meaning, and what it does on this computer.") : t("The model that ranks search and suggestions");
@@ -48727,7 +49099,7 @@ What is typed here stays in this browser.`;
     const lede = sxOn === "ai" && !sxQuery ? box.querySelector("p.lede") : null;
     if (lede) lede.textContent = aiLede();
     const st = orgModel(), line = box.querySelector('[data-row="aiuse"] .set-label small:not(.set-unsaved)');
-    if (line) line.textContent = aiUseLine(st);
+    if (line) line.innerHTML = aiUseHtml(st);
     const pill = box.querySelector(".ai-state");
     if (pill) {
       pill.textContent = aiStateText(st);
@@ -48780,9 +49152,15 @@ What is typed here stays in this browser.`;
     const card = aiCardHtml(st);
     if (card) groups.push({ head: t("Model"), cls: "ai-card", rows: [{ key: "aimodel", html: card }] });
     if (!eAiModel() && !orgRanks(st)) return groups;
-    return groups.concat([{ head: t("Uses"), rows: [
-      row("aiuse", "ai", t("Suggestions and search by meaning"), aiUseLine(st), onoff("aiuse", eAiOn(), "", ""))
-    ].concat(rw.at ? [
+    const use = row(
+      "aiuse",
+      "ai",
+      t("Suggestions and search by meaning"),
+      [aiUseLine(st)].concat(aiUsePolicy(st)).join(" "),
+      onoff("aiuse", eAiOn(), aiUseLine(st), t("Off, it matches words only."))
+    );
+    use.hintHtml = aiUseHtml(st);
+    return groups.concat([{ head: t("Uses"), rows: [use].concat(rw.at ? [
       /* The person's own switch for rewording: a row only where the organisation's model is in force, since it would turn nothing on or off
          elsewhere; its sentence names the address a reword goes to, the shell's one reading of it. */
       row(
@@ -49017,6 +49395,7 @@ What is typed here stays in this browser.`;
     const was = sxOn, had = !!sxQuery;
     sxOn = "";
     sxQuery = "";
+    forgetUnsaved();
     const host = settingsHost();
     if (had) screenFindChanged();
     const fk = focusKey(document.activeElement, host);
@@ -49033,6 +49412,7 @@ What is typed here stays in this browser.`;
     const had = !!sxQuery;
     sxOn = id;
     sxQuery = "";
+    forgetUnsaved();
     const host = settingsHost();
     if (had) screenFindChanged();
     const fk = focusKey(document.activeElement, host);
@@ -49140,6 +49520,7 @@ What is typed here stays in this browser.`;
     wirePage(box);
     translateTree(box);
     syncAgentNameBubble(box);
+    sayUnsaved();
     if (whyWas) syncWhyOpen(box.querySelector('[data-sync-act="why"]'));
     flowColumns(box.querySelector(".sx-all"));
   }
@@ -49164,7 +49545,10 @@ What is typed here stays in this browser.`;
     wireTeamRows(box);
     wireAccountRows(box);
     const nameBox = box.querySelector("#setAgentName");
-    if (nameBox) nameBox.oninput = () => typeAgentName(nameBox.value);
+    if (nameBox) nameBox.oninput = () => {
+      rowSaved("name", true);
+      typeAgentName(nameBox.value);
+    };
     const act = (id, fn) => {
       const b = box.querySelector(id);
       if (b) b.onclick = fn;
@@ -49182,17 +49566,20 @@ What is typed here stays in this browser.`;
           const seg3 = sbox.getAttribute("data-seg"), v = b.getAttribute("data-val"), on = v === "on";
           if (seg3 === "sync") {
             if (b.classList.contains("on")) return;
-            syncSet(on ? "on" : "here").then(() => {
-              if (document.getElementById("setBody")) paintSettings();
-            });
+            syncSet(on ? "on" : "here").then((s) => syncStored(s, on));
             return;
           }
           if (b.classList.contains("on")) return;
+          const now = sbox.querySelector("button.on"), was = now ? now.getAttribute("data-val") : "";
           sbox.querySelectorAll("button").forEach((x) => x.classList.remove("on"));
           b.classList.add("on");
+          const keep = (changes) => {
+            const held2 = lsPut(changes);
+            segStored(sbox, held2 ? v : was, v);
+            return held2;
+          };
           if (seg3 === "theme") {
-            if (v === "system") lsDel("eTheme");
-            else lsSet("eTheme", v);
+            if (!keep({ eTheme: v === "system" ? null : v })) return;
             applyTheme();
             if (v === "system") toast(t("Theme follows the system"));
           } else if (seg3 === "size") {
@@ -49202,20 +49589,20 @@ What is typed here stays in this browser.`;
               segStored(sbox, String(z.percent), v);
             }
           } else if (seg3 === "cols") {
-            nsSet("Cols", v);
+            if (!keep({ [nsKey("Cols")]: v })) return;
             rebuildRailMQ();
             syncRailLayout();
             render();
             syncDeskLook();
             toast(v === "auto" ? t("Columns fit the window") : v === "1" ? t("Single column") : t("Two columns"));
           } else if (seg3 === "motion") {
-            if (on) lsDel("eMotionOff");
-            else lsSet("eMotionOff", "1");
+            if (!keep({ eMotionOff: on ? null : "1" })) return;
             syncStill();
             toast(on ? t("Animations on") : t("Animations reduced"));
           } else if (seg3 === "aiuse") {
             const held2 = eAiSet(on);
             segStored(sbox, eAiOn() ? "on" : "off", v, held2);
+            if (!held2 && on) return;
             syncOrgMark();
             syncAiWords();
             if (eAiOn()) armSearch();
@@ -49239,7 +49626,7 @@ What is typed here stays in this browser.`;
             } catch (e) {
             }
           } else if (seg3 === "raillock") {
-            if (railLocked() !== on) toggleRailLock();
+            if (railLocked() !== on) segStored(sbox, toggleRailLock() ? v : was, v);
           } else if (seg3 === "startwin") {
             const host = closeHost();
             if (host) {
@@ -49247,17 +49634,16 @@ What is typed here stays in this browser.`;
                 host.setLoginItem(on);
               } catch (e) {
               }
-              let now = null;
+              let now2 = null;
               try {
-                now = host.loginItemState();
+                now2 = host.loginItemState();
               } catch (e) {
               }
-              if (now) segStored(sbox, now.openAtLogin ? "on" : "off", v);
+              if (now2) segStored(sbox, now2.openAtLogin ? "on" : "off", v);
             }
           } else if (seg3 === "closehow") {
             const quit = v === "quit";
-            if (quit) lsSet("eQuitOnClose", "1");
-            else lsDel("eQuitOnClose");
+            if (!keep({ eQuitOnClose: quit ? "1" : null })) return;
             const host = closeHost();
             if (host) {
               try {
@@ -49273,22 +49659,25 @@ What is typed here stays in this browser.`;
                 host.setTrayNotes(on);
               } catch (e) {
               }
-              let now = null;
+              let now2 = null;
               try {
-                now = host.trayNotesState();
+                now2 = host.trayNotesState();
               } catch (e) {
               }
-              if (now) segStored(sbox, now.on === false ? "off" : "on", v);
+              if (now2) segStored(sbox, now2.on === false ? "off" : "on", v);
             }
           } else if (seg3 === "notecatalog") {
-            if (on) lsDel("eNotifyCatalogOff");
-            else lsSet("eNotifyCatalogOff", "1");
+            keep({ eNotifyCatalogOff: on ? null : "1" });
           }
         };
       });
     });
     const ls = box.querySelector("#setUiLang");
     if (ls) ls.onchange = () => {
+      if (!rowSaved("uilang", lsPut({ eUiLang: ls.value }))) {
+        ls.value = uiLang();
+        return;
+      }
       setUiLang(ls.value);
       const name = (UI_LANGS.filter((l) => l.code === uiLang())[0] || {}).label || ls.value;
       const host = settingsHost();
@@ -49302,21 +49691,60 @@ What is typed here stays in this browser.`;
     };
     syncDeskLook();
   }
+  function syncStored(s, on) {
+    const why = s && s.on === on ? "" : eSaveWhy();
+    rowSaved("sync", !why, why);
+    if (document.getElementById("setBody")) paintSettings();
+  }
   function segStored(sbox, holds, asked, held2) {
-    const label2 = sbox.closest(".set-row").querySelector(".set-label"), was = label2.querySelector(".set-unsaved");
-    if (was) was.remove();
-    if (holds === asked && held2 !== false) return;
-    sbox.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.getAttribute("data-val") === holds));
-    label2.insertAdjacentHTML("beforeend", '<small class="set-unsaved" role="alert">' + esc(t("That setting could not be saved.")) + "</small>");
+    const ok = holds === asked && held2 !== false, row2 = sbox.getAttribute("data-seg");
+    if (!ok) sbox.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.getAttribute("data-val") === holds));
+    rowSaved(row2, ok, void 0, !ok && holds === "off" && (asked === "off" || !!(sxUnsaved.get(row2) || [])[1]));
+  }
+  var sxUnsaved = /* @__PURE__ */ new Map();
+  function forgetUnsaved() {
+    sxUnsaved.forEach(([, untilRestart], row2) => {
+      if (!untilRestart) sxUnsaved.delete(row2);
+    });
+  }
+  function sayUnsaved() {
+    const host = settingsHost(), box = host && host.querySelector("#setBody");
+    if (!box) return;
+    box.querySelectorAll(".set-unsaved").forEach((x) => x.remove());
+    sxUnsaved.forEach(([why, untilRestart], row2) => {
+      const label2 = box.querySelector('[data-row="' + row2 + '"] .set-label, [data-row="' + row2 + '"] .sc-label, [data-sc="' + row2 + '"] .sc-label');
+      if (label2) label2.insertAdjacentHTML("beforeend", '<small class="set-unsaved" role="alert">' + esc(unsavedWords(why, untilRestart)) + "</small>");
+    });
+  }
+  function rowSaved(row2, held2, why, untilRestart) {
+    if (held2) {
+      if (sxUnsaved.delete(row2)) sayUnsaved();
+      return true;
+    }
+    const cause = why === void 0 ? eSaveWhy() : why;
+    sxUnsaved.set(row2, [cause, !!untilRestart]);
+    sayUnsaved();
+    const host = settingsHost();
+    if (!(host && host.querySelector("#setBody .set-unsaved"))) toastRefusal(unsavedWords(cause, untilRestart));
+    return false;
+  }
+  function shortcutSaved(id, held2) {
+    return rowSaved(id, held2);
+  }
+  function nameRefused() {
+    const field = typeof document !== "undefined" ? document.getElementById("setAgentName") : null;
+    if (field) field.value = agentName();
+    rowSaved("name", false);
   }
   function paintKeysInline() {
     const host = settingsHost(), box = host && host.querySelector("#scListInline");
     const q = scFold(sxQuery).trim();
     if (box) wireShortcutsList(box, paintKeysInline, q && scFold(t("Keyboard shortcuts")).indexOf(q) >= 0 ? "" : q);
+    sayUnsaved();
   }
   function resetAllSettings() {
     const from = originOf(document.getElementById("setReset"));
-    const was = {};
+    const was = {}, gone = {};
     [
       "eTheme",
       "eMotionOff",
@@ -49337,13 +49765,14 @@ What is typed here stays in this browser.`;
       E_AI_OFF_KEY
     ].forEach((k) => {
       was[k] = lsGet(k);
-      try {
-        lsDel(k);
-      } catch (e) {
-      }
+      gone[k] = null;
     });
     was[nsKey("Cols")] = nsGet("Cols");
-    nsDel("Cols");
+    gone[nsKey("Cols")] = null;
+    const aiWas = eAiOn();
+    if (!rowSaved("reset", lsPut(gone))) return;
+    eAiRelease();
+    sxUnsaved.clear();
     const host = eHost();
     let loginWas = false, notesWere = true, bubbleWas = true;
     if (host && typeof host.loginItemState === "function") {
@@ -49386,17 +49815,16 @@ What is typed here stays in this browser.`;
       }
     }
     const rewordWas = rewordState().on;
-    if (!rewordWas) rewordSwitchSet(true);
+    let rewordHeld2 = true;
+    if (!rewordWas) rewordHeld2 = rewordSwitchSet(true);
     const sizeWas = eSizeState();
     eSizeShow((eSizeSet(100) || { percent: 100 }).percent);
     applyPrefs();
     repaintScreen();
+    shellKept({ login: false, notes: true, bubble: true, size: 100 }, { loginWas, notesWere, bubbleWas, sizeWas }, rewordHeld2);
     offerUndo("Settings reset", () => {
-      Object.keys(was).forEach((k) => {
-        const v = was[k];
-        if (v == null) lsDel(k);
-        else lsSet(k, v);
-      });
+      if (!rowSaved("reset", lsPut(was))) return;
+      if (!aiWas && eAiOn() && !eAiSet(false)) rowSaved("aiuse", false, void 0, true);
       if (host && typeof host.setLoginItem === "function") {
         try {
           host.setLoginItem(loginWas);
@@ -49419,10 +49847,34 @@ What is typed here stays in this browser.`;
         const z = eSizeSet(sizeWas.percent);
         if (z) eSizeShow(z.percent);
       }
-      if (!rewordWas) rewordSwitchSet(false);
+      let held2 = true;
+      if (!rewordWas) held2 = rewordSwitchSet(false);
       applyPrefs();
       repaintScreen();
+      shellKept({ login: loginWas, notes: notesWere, bubble: bubbleWas, size: sizeWas ? sizeWas.percent : null }, null, held2);
     }, null, from);
+  }
+  function shellKept(want, before, rewordHeld2) {
+    const host = eHost(), missed = [];
+    const read4 = (fn, pick) => {
+      try {
+        return host && typeof host[fn] === "function" ? pick(host[fn]()) : void 0;
+      } catch (e) {
+        return void 0;
+      }
+    };
+    const is = (held2, asked) => {
+      if (held2 !== void 0 && asked !== null && held2 !== asked) missed.push(true);
+    };
+    if (!before || before.loginWas !== want.login) is(read4("loginItemState", (s) => !!(s && s.openAtLogin)), want.login);
+    if (!before || before.notesWere !== want.notes) is(read4("trayNotesState", (s) => !(s && s.on === false)), want.notes);
+    if (!before || before.bubbleWas !== want.bubble) is(read4("trayBubbleState", (s) => !(s && s.on === false)), want.bubble);
+    if (!before || before.sizeWas && before.sizeWas.percent !== want.size) {
+      const z = eSizeState();
+      is(z ? z.percent : void 0, want.size);
+    }
+    if (!rewordHeld2) missed.push(true);
+    if (missed.length) rowSaved("reset", false);
   }
   function repaintScreen() {
     const host = settingsHost();
@@ -49509,7 +49961,9 @@ What is typed here stays in this browser.`;
     } else if (!screens.includes("settings")) {
       sxOn = "";
       sxQuery = "";
-    } else if (id === "all") {
+    }
+    if (!screens.includes("settings")) forgetUnsaved();
+    else if (id === "all") {
       sxOn = "";
       sxQuery = "";
     }
@@ -50906,9 +51360,9 @@ What is typed here stays in this browser.`;
         const d = SC_DEFS.find((x) => x.id === id);
         scTake(id, cloneChord(d.def));
         scStopCapture();
-        saveShortcuts();
+        const back = saveShortcuts();
         if (scRepaint) scRepaint();
-        toast("Back to the default");
+        if (shortcutSaved(id, back)) toast("Back to the default");
         return;
       }
       const fixedOwner = SC_DEFS.find((d) => d.fixed && chordsEqual(d.def, chord));
@@ -50918,9 +51372,9 @@ What is typed here stays in this browser.`;
       }
       scTake(id, chord);
       scStopCapture();
-      saveShortcuts();
+      const held2 = saveShortcuts();
       if (scRepaint) scRepaint();
-      toast(t("Saved {KEY}").replace("{KEY}", formatChord(chord)));
+      if (shortcutSaved(id, held2)) toast(t("Saved {KEY}").replace("{KEY}", formatChord(chord)));
     }, true);
   }
   function wireGlobalKeydown() {
@@ -51886,6 +52340,7 @@ What is typed here stays in this browser.`;
     maybeStartTour();
     if (teamJoinShown()) paintJoin();
     syncOrderKnown();
+    setTimeout(() => giveTypingDue(), 0);
   }
   function startForAnother() {
     try {
@@ -52824,9 +53279,10 @@ What is typed here stays in this browser.`;
   }
   var editorKinds = () => [CARD_KIND, SCENARIO_KIND, CATEGORY_KIND];
   function typingBack(t2) {
-    edTypingBack(t2.editors, Object.fromEntries(editorKinds().map((k) => [k.place, k.back])));
+    const waits = edTypingBack(t2.editors, Object.fromEntries(editorKinds().map((k) => [k.place, k.back])));
     factsTypingBack(t2.facts);
     flagTypingBack(t2.flag);
+    return waits.length ? { editors: waits } : null;
   }
 
   // src/main.js
@@ -52936,6 +53392,8 @@ What is typed here stays in this browser.`;
       drawIntentRail,
       cardOrderTouched,
       openSettings,
+      nameRefused,
+      toastUnsaved,
       syncAiWords,
       endTour,
       startTour,

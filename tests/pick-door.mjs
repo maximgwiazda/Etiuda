@@ -121,7 +121,7 @@ async function rowFor(SET, ST, lang, st) {
     globalThis.window.isSecureContext = true;
     Object.defineProperty(globalThis, "navigator", { configurable: true, value: { clipboard: { writeText: x => { copied = x; return Promise.resolve(); } } } });
     try { SET.wireHotkeyRow(box); if (copyBtn.onclick) await copyBtn.onclick(); } finally { delete globalThis.navigator; }
-    const row = (/<div class="sc-row" id="setHotkeyRow">[\s\S]*?<\/button><\/div><\/div><\/div>/.exec(h) || [""])[0];
+    const row = (/<div class="sc-row" id="setHotkeyRow"[^>]*>[\s\S]*?<\/button><\/div><\/div><\/div>/.exec(h) || [""])[0];
     const door = /<div class="sgn-code" id="setHotkeyDoor"( hidden)?><code>([^<]*)<\/code><button type="button" class="btn sgn-copy" id="setHotkeyCopy"><span>([^<]*)<\/span>/.exec(row);
     return { note: unesc((/<small id="setHotkeyNote">([^<]*)<\/small>/.exec(row) || [])[1] || ""),
       shown: !!door && !door[1], cmd: door ? unesc(door[2]) : "", copy: door ? door[3] : "", copied };

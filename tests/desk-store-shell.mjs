@@ -3844,7 +3844,7 @@ async function typingAsideScene(src) {
   return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
 }
 /* (ct7) TYPING OUTLIVES A DESK ENDED WITH NO CLOSE, as Windows ending or a kill leaves it: after a pause it is on the disk, sealed, no
-   conversation with it, and the next start hands it to its person's page. It is gone once the page holds none, and by a close confirmed;
+   conversation with it, and the next start hands it to its person's page. It is gone once the page holds none, and by a close confirmed, which keeps only what waits for another catalog;
    another account is handed none of it, and its person finds it again; a file that does not open is put by and stops nothing. */
 async function typingKilledScene(src) {
   const r = await renewScene(src), w = r.world, UD = r.shell.UD, at = path.join(UD, "typing.json"), out = {};
@@ -3893,6 +3893,13 @@ async function typingKilledScene(src) {
   fs.writeFileSync(at, Buffer.from(Buffer.from(JSON.stringify({ v: 1, who: "f".repeat(32), typing: TYPED })).map(b => b ^ 0x5a)));
   shell = await killed(shell);
   out.stranger = !typedAt(shell);
+  /* a close confirmed names the open editor alone: what waits for another catalog stays in the file */
+  const two = { editors: [Object.assign({}, TYPED.editors[0], { entry: "c2", waits: true }), TYPED.editors[0]], facts: TYPED.facts, flag: TYPED.flag };
+  shell.ipc.on["etiuda:session"](pageEvent(), "set", "eSessionTabs", JSON.stringify({ tabs: [{ id: "t1", pax: "" }], activeTabId: "t1", typing: two }));
+  await pause();
+  shell.T.closeAnswered({ etiudaCloseAsking: true, isDestroyed: () => false, close() {}, webContents: { id: 0 } }, "close");
+  const kept = there() ? JSON.parse(plainOf(fs.readFileSync(at))).typing : null;
+  out.waiting = !!kept && kept.editors.length === 1 && kept.editors[0].entry === "c2" && !kept.flag && !Object.keys(kept.facts).length;
   const s = shell.T.get().storeSyncing; if (s) s.stop();
   return { ok: Object.values(out).every(x => x === true), detail: brief(out) };
 }
@@ -4718,7 +4725,7 @@ const LEGS = [
   ["sa7", sharedComputerScene, "a managed, pooled computer people share, sync off by policy: each person in turn finds their own and nothing of the other's, and nothing leaves it"],
   ["ct1", tabsAsideScene, "A's open conversation goes aside sealed when B signs in, B's page sees none of it, and A's return has it, with the desk open throughout and with it quit before each sign-in"],
   ["ct6", typingAsideScene, "an editor's unsaved typing and a Quick facts draft go aside sealed with their person, B's page is handed none of it and A back is handed it, a quit between or not; a quit while signed in keeps the conversations and not the typing"],
-  ["ct7", typingKilledScene, "typing is on the disk after a pause, sealed and with no conversation, and a desk ended with no close hands it back at its next start; it is gone once saved or by a close confirmed, no other account is handed it, and a file that does not open is put by"],
+  ["ct7", typingKilledScene, "typing is on the disk after a pause, sealed and with no conversation, and a desk ended with no close hands it back at its next start; it is gone once saved or by a close confirmed, which keeps only what waits for another catalog, no other account is handed it, and a file that does not open is put by"],
   ["ct8", typingWaitsScene, "typing kept is left in place by a start with nobody seated and handed to its owner at theirs, another account's start in between included, and comes back once where it was sealed with the conversations too"],
   ["ct9", typingLateSeatScene, "a desk started with nobody seated keeps what is typed once someone signs in, and hands it back after it is ended with no close"],
   ["ct2", tabsUnopenedScene, "a conversation whose seal does not open stays in A's folder, which is not removed, and comes back at the first load that opens it"],
