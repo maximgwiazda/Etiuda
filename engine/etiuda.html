@@ -3088,6 +3088,8 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp .edp-head p{color:var(--edp-di);margin-top:2px;font-size:13.5px;text-wrap:pretty}
 .edp-head .btn{margin-top:3px;flex:none}
 .edp-hint{color:var(--edp-di);font-size:12.5px}
+.edp-use{background:color-mix(in srgb,var(--edp-rd) 7%,var(--edp-card));border-radius:12px;padding:11px 14px 6px}
+.edp-use>p{font-weight:600;margin-bottom:5px}
 .edp-sub{font-size:13px;font-weight:600}
 .edp-i{width:26px;height:26px;flex:none;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--edp-di);padding:0;cursor:default}
 .edp-i:hover:not(:disabled){background:color-mix(in srgb,var(--edp-in) 7%,transparent);color:var(--edp-in)}
@@ -3165,6 +3167,11 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp .mf .intent-pick label,.edp .intent-pick label{border-bottom:1px solid var(--edp-ln);border-radius:8px}
 .edp .me-tick{display:flex;align-items:center;gap:4px}
 .edp .me-tick>label{flex:1;min-width:0}
+/* Category: the preview, and the tick with its sentence. */
+.edp .ce-sup{display:flex;gap:10px;align-items:flex-start}
+.edp .ce-sup b{display:block;font-weight:550;font-size:14px}
+.edp .ce-sup small{color:var(--edp-di);font-size:13px}
+.edp .me-disc{width:26px;height:26px}
 /* Radios as a list: the shape of the text and the language it keeps to. */
 .edp .edp-radios{display:grid;gap:2px}
 .edp .edp-radio{display:flex;gap:12px;align-items:flex-start;width:100%;border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:10px;color:var(--edp-di);font:13.5px/1.4 var(--sans);cursor:default}
@@ -3679,22 +3686,6 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
    difference in behaviour: blue picks exactly one category, green picks any number. */
 .cat-pick.pick-one .cat-chip.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);
   box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}
-/* Dashed like every add affordance, drawn from the strip's own icon. No data-k, which
-   keeps bindCatPick's radio logic from mistaking it for a category. EQUAL padding round a
-   15px .ic gives a square; 6px lands it on 28px, the chips' own height. No cursor:pointer -
-   the whole app pins the arrow. */
-.cat-chip-add{display:inline-flex;align-items:center;justify-content:center;padding:6px;
-  line-height:0;border-style:dashed;border-color:var(--line-strong);background:transparent}
-.cat-chip-add:hover,.cat-chip-add:focus-visible{color:var(--accent);border-color:var(--accent);background:transparent}
-/* NOT .cat-new - that name belongs to the Manage tree's add ROW, and borrowing it
-   borrowed its sizing. The !important is load-bearing: .mf's field rule scores 0,4,1
-   against 0,3,1 here and otherwise dresses the caret as a full form field, swelling the
-   row. Same fight as the pill strip's .pill-new, settled the same way. */
-.cat-chip-new{padding:0!important;border-style:dashed;border-color:var(--line-strong);
-  background:transparent}
-.cat-pick .cat-chip-new input{background:transparent!important;border:0!important;
-  border-radius:999px!important;outline:none;color:var(--ink);font:inherit!important;
-  padding:6px 11px!important;width:130px!important;max-width:40vw}
 /* ---- Category editor: the icon grid and the colour swatches. The grid shows whole and never scrolls on its own: the
    editor grows to hold it, and a window too short for the editor scrolls the editor's body instead. */
 /* THE ICONS ARE STUDIO'S TILES (the designer's values): each glyph in a bordered tile 34px high, 6px apart, on a fixed grid
@@ -9740,6 +9731,14 @@ What is typed here stays in this browser.`;
     "Not saved yet": "Jeszcze niezapisane",
     "Saved": "Zapisano",
     "Create": "Utwórz",
+    "Left empty, a language shows the first one's name.": "Puste pole pokazuje nazwę z pierwszego języka.",
+    "Its replies suit every scenario: a greeting, a goodbye.": "Jej odpowiedzi pasują do każdej sytuacji: powitanie, pożegnanie.",
+    "not named yet": "jeszcze bez nazwy",
+    "own icon": "własna ikona",
+    "automatic": "automatyczny",
+    "A category needs a name.": "Kategoria musi mieć nazwę.",
+    "Not deleted: it holds {N}. Move or delete them first.": "Nie usunięto: zawiera {N}. Najpierw należy je przenieść lub usunąć.",
+    "Delete this category": "Usuń tę kategorię",
     "Names": "Nazwy",
     "Names the scenario in the list. It fills {SCENARIO_NOMINATIVE}.": "Nazwa sytuacji na liście. Wypełnia {SCENARIO_NOMINATIVE}.",
     "Reads after “help with”. It fills {SCENARIO_INSTRUMENTAL}.": "Czyta się po słowach „pomoc z”. Wypełnia {SCENARIO_INSTRUMENTAL}.",
@@ -9851,9 +9850,6 @@ What is typed here stays in this browser.`;
     "Built-in quick facts restored": "Przywrócono wbudowane szybkie fakty",
     "Selecting the text on the reply and pressing Ctrl+C copies this one; the browser kept the clipboard closed.": "Ten tekst można skopiować, zaznaczając go w odpowiedzi i naciskając Ctrl+C; przeglądarka nie dała dostępu do schowka.",
     "Selecting the text on the reply and pressing Ctrl+C copies this one; the clipboard would not take it just now.": "Ten tekst można skopiować, zaznaczając go w odpowiedzi i naciskając Ctrl+C; schowek tym razem go nie przyjął.",
-    "Some required fields are empty": "Uzupełnij wymagane pola",
-    "Title is required": "Wpisz tytuł",
-    "Text is required": "Wpisz treść",
     "Export is ready once the catalog holds a reply.": "Eksport będzie możliwy, gdy w katalogu pojawią się odpowiedzi.",
     "Changes since {TIME} are not saved.": "Zmiany od {TIME} nie są zapisane.",
     "Etiuda Desk cannot write {FILE}, so they last only until it closes. The next save that succeeds writes them all.": "Etiuda Desk nie może zapisać pliku {FILE}, więc zmiany przetrwają tylko do jej zamknięcia. Pierwszy udany zapis utrwali je wszystkie.",
@@ -9934,7 +9930,6 @@ What is typed here stays in this browser.`;
     "Clear scenarios": "Wyczyść sytuacje",
     "Clear all selected scenarios": "Wyczyść wszystkie wybrane sytuacje",
     "All categories": "Wszystkie kategorie",
-    "Pick a category": "Wybierz kategorię",
     "Show all categories; double-click to reset their order": "Pokaż wszystkie kategorie; kliknij dwukrotnie, aby przywrócić ich kolejność",
     "Filter by category; a green ring marks one that relates to the chosen scenario": "Filtruj według kategorii; zielona obwódka oznacza kategorię powiązaną z wybraną sytuacją",
     "Filter by category; a green ring marks one that relates to the chosen scenario, and {KEY} shows every row": "Filtruj według kategorii; zielona obwódka oznacza kategorię powiązaną z wybraną sytuacją, a {KEY} pokazuje wszystkie rzędy",
@@ -23876,6 +23871,26 @@ What is typed here stays in this browser.`;
     });
     edPanelDraw(p);
   }
+  function edPanelNotice(root, html) {
+    const p = panelOf(root);
+    if (!p) return;
+    const page = pagesOf(p).filter((g) => !g.hidden)[0];
+    if (!page) return;
+    Array.from(p.querySelectorAll(".edp-use")).forEach((x) => x.remove());
+    const box = p.ownerDocument.createElement("div");
+    box.className = "edp-use";
+    box.setAttribute("role", "alert");
+    box.setAttribute("data-i18n-skip", "");
+    box.innerHTML = html;
+    (page.querySelector(".edp-in") || page).prepend(box);
+    page.scrollTop = 0;
+    const away = (e) => {
+      if (box.contains(e.target)) return;
+      box.remove();
+      p.ownerDocument.removeEventListener("pointerdown", away, true);
+    };
+    p.ownerDocument.addEventListener("pointerdown", away, true);
+  }
 
   // src/modules/shortcuts-list.js
   var shortcuts_list_exports = {};
@@ -29771,7 +29786,6 @@ What is typed here stays in this browser.`;
   // src/modules/lang-tabs.js
   var lang_tabs_exports = {};
   __export(lang_tabs_exports, {
-    edReportMissing: () => edReportMissing,
     langEndonym: () => langEndonym,
     langFieldId: () => langFieldId,
     langFocus: () => langFocus,
@@ -29801,13 +29815,6 @@ What is typed here stays in this browser.`;
       if (fold && !fold.querySelector(".is-missing")) fold.classList.remove("mf-missing");
     };
     el.addEventListener(kind, clear);
-  }
-  function edReportMissing(items) {
-    if (!items.length) return false;
-    items.forEach((it) => it.mark());
-    items[0].land();
-    toast(items.length === 1 ? items[0].msg : "Some required fields are empty");
-    return true;
   }
   function langFocus(id, l) {
     const el = document.getElementById(id);
@@ -40955,463 +40962,6 @@ What is typed here stays in this browser.`;
     });
   }
 
-  // src/modules/editors.js
-  var CAT_ICON_NAME = {
-    notehead: () => tc("icon", "Note"),
-    beam: () => t("Two notes"),
-    sharp: () => t("Sharp"),
-    flat: () => t("Flat"),
-    natural: () => t("Natural"),
-    fermata: () => t("Fermata"),
-    staff: () => t("Staff"),
-    fork: () => t("Tuning fork"),
-    bubble: () => t("Speech bubble"),
-    shield: () => t("Shield"),
-    pause: () => t("Pause"),
-    clock: () => t("Clock"),
-    check: () => t("Tick"),
-    idcard: () => t("Identity card"),
-    link: () => t("Link"),
-    split: () => t("Split"),
-    plane: () => t("Plane"),
-    undo: () => t("Back arrow"),
-    card: () => t("Payment card"),
-    external: () => t("Arrow out"),
-    bolt: () => t("Lightning"),
-    doc: () => t("Document"),
-    bag: () => t("Bag"),
-    seat: () => tc("icon", "Seat"),
-    person: () => t("Person"),
-    child: () => t("Child"),
-    calendar: () => t("Calendar"),
-    pass: () => t("Ticket"),
-    access: () => t("Wheelchair"),
-    circles: () => t("Two circles"),
-    gift: () => t("Gift"),
-    lock: () => t("Lock"),
-    key: () => t("Key"),
-    car: () => t("Car"),
-    heart: () => t("Heart"),
-    note: () => t("Sticky note"),
-    star: () => t("Star"),
-    cat: () => t("Cat"),
-    paw: () => t("Paw"),
-    fish: () => t("Fish"),
-    parcel: () => t("Parcel"),
-    truck: () => t("Truck"),
-    broken: () => t("Broken"),
-    receipt: () => t("Receipt"),
-    brush: () => t("Brush"),
-    cup: () => t("Cup")
-  };
-  var catIconName = (k) => CAT_ICON_NAME[k] ? CAT_ICON_NAME[k]() : k;
-  var HUE_SAID = {
-    Blue: () => t("Blue"),
-    Orange: () => t("Orange"),
-    Green: () => t("Green"),
-    Red: () => t("Red"),
-    Violet: () => t("Violet"),
-    Pink: () => t("Pink"),
-    Magenta: () => t("Magenta"),
-    Cyan: () => t("Cyan")
-  };
-  var hueName = (i) => {
-    const n = E_HUE_NAMES[i];
-    return n && HUE_SAID[n] ? HUE_SAID[n]() : n || "Colour " + (i + 1);
-  };
-  function openCategoryEditor(k, fromPill) {
-    if (!k || k === "__orphan") return;
-    if (edAlreadyOpen("category", k)) return;
-    applyCatsToGlobal();
-    const leave = () => {
-      if (fromPill) closeModal();
-      else hooks.closeToLibrary();
-    };
-    const canDelete = !(cardCounts[k] || 0);
-    const isCustomCat = !!(pack.customCats && pack.customCats[k]) && !BASE_CATS[k];
-    const primary = CONTENT_LANGS[0] || "en";
-    let orig = pack.catLabels && pack.catLabels[k] || BASE_CATS[k] || pack.customCats && pack.customCats[k] || k;
-    const origFor = (l) => l === primary ? orig : pack[catPackKey(l, primary)] && pack[catPackKey(l, primary)][k] || catCatalogLabel(l, k);
-    const ownIc = (pack.catIcons || {})[k], ownCol = (pack.catColors || {})[k];
-    let iconKey = ownIc && ownIc === catIconKey(k) ? ownIc : "", slot = hueIsOffered(ownCol) ? ownCol | 0 : null, always = isAlwaysCat(k);
-    const shownIcon = () => iconKey || catIconAuto(k), shownSlot = () => slot == null ? catSlotAuto(k) : slot;
-    const iconGridKeys = () => iconKey && CAT_ICON_KEYS.indexOf(iconKey) < 0 ? CAT_ICON_KEYS.concat(iconKey) : CAT_ICON_KEYS;
-    const iconGrid = () => '<button type="button" class="ic-opt ic-auto' + (iconKey ? "" : " on") + '" data-ic="" aria-pressed="' + (iconKey ? "false" : "true") + '">' + esc(t("Automatic")) + "</button>" + iconGridKeys().map((key) => '<button type="button" class="ic-opt' + (key === iconKey ? " on" : "") + '" data-ic="' + esc(key) + '" title="' + esc(catIconName(key)) + '" aria-label="' + esc(catIconName(key)) + '" aria-pressed="' + (key === iconKey ? "true" : "false") + '"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(key) + "</svg></button>").join("");
-    const colGrid = () => '<button type="button" class="col-opt col-auto' + (slot == null ? " on" : "") + '" data-col="" aria-pressed="' + (slot == null ? "true" : "false") + '">' + esc(t("Automatic")) + "</button>" + E_HUE_CYCLE.map((i) => '<button type="button" class="col-opt' + (i === slot ? " on" : "") + '" data-col="' + i + '" style="--sw:var(--e-c' + i + ')" title="' + esc(hueName(i)) + '" aria-label="' + esc(hueName(i)) + '" aria-pressed="' + (i === slot ? "true" : "false") + '"><i></i></button>').join("");
-    openDialog({
-      back: fromPill ? null : () => hooks.closeToLibrary(),
-      title: "Edit category",
-      place: "category",
-      entry: k,
-      again: () => openCategoryEditor(k, fromPill),
-      subject: () => CATS[k] == null ? null : JSON.stringify([
-        CATS[k],
-        catIconKey(k),
-        catSlot(k),
-        isAlwaysCat(k),
-        CONTENT_LANGS.map((l) => (pack[catPackKey(l, primary)] || {})[k] || "")
-      ]),
-      name: () => CATS[k] || "",
-      resettable: () => !isCustomCat && categoryIsOverridden(k),
-      resetOn: "Discard your changes and restore the catalog's category.",
-      resetOff: isCustomCat ? "This is yours, so the catalog has no version to restore." : "Nothing to discard - this matches the catalog.",
-      nav: edNavHtml(),
-      body: '<div class="ce-preview" id="cePrev"></div>' + /* ONE BOX PER CONTENT LANGUAGE: a category can be named differently per language and the
-         format carries each. One box filled from the RESOLVED label meant editing under a
-         Polish interface wrote the Polish name into the primary slot and lost the primary
-         one. Every secondary box is optional - empty means "no separate name", falling back to
-         the primary one: the engine does not translate category names. */
-      langTabs() + CONTENT_LANGS.map((l, i) => langPane(
-        l,
-        i,
-        '<div class="mf"><label>Name</label><input id="' + langFieldId("ce", "name", l) + '" value="' + esc(origFor(l)) + '" autocomplete="off" spellcheck="false" placeholder="' + esc(i ? orig : "") + '" aria-label="' + esc(t("Category name")) + " (" + esc(langEndonym(l)) + ')"></div>'
-      )).join("") + '<div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">' + iconGrid() + '</div><input type="hidden" id="ceIcon" value="' + esc(iconKey) + '"></div><div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">' + colGrid() + '</div><input type="hidden" id="ceColour" value="' + (slot == null ? "" : slot) + '"></div><label class="ce-sup" title="' + esc(t("Make this a supporting category, relevant regardless of the scenario")) + '"><input type="checkbox" id="ceAlways"' + (always ? " checked" : "") + "><span>" + esc(t("Supporting category")) + "</span></label>",
-      /* DELETE LIVES HERE, not on the pill - there it could only appear on an empty
-         category, so an undeletable category simply had no control and nothing said why.
-         Always present, greyed with the reason in its tooltip - teaching the rule instead
-         of hiding it. Far left, away from Save, as the card editor places its own. */
-      actions: (() => {
-        const why = t(canDelete ? "Delete this category. It is empty, so nothing is lost." : "Move or delete the replies in this category first");
-        return '<div class="mf-left"><span title="' + esc(why) + '"><button type="button" class="btn danger mf-del" id="ceDelete"' + (canDelete ? "" : ' disabled aria-disabled="true"') + ' title="' + esc(why) + '">Delete</button></span><button type="button" class="btn mf-reset" id="ceReset">Reset</button></div>';
-      })() + '<button type="button" class="btn" id="ceCancel">Cancel</button><button type="button" class="btn primary" id="ceSave">Save</button>'
-    });
-    const own = (sel) => modalCard.querySelector(sel);
-    const nameEls = {};
-    CONTENT_LANGS.forEach((l) => {
-      nameEls[l] = own("#" + langFieldId("ce", "name", l));
-    });
-    const nameVal = (l) => nameEls[l] && typeof nameEls[l].value === "string" ? nameEls[l].value.trim() : "";
-    const ceStrip = own(".lang-tabs"), prevEl = own("#cePrev");
-    if (ceStrip) ceStrip.addEventListener("click", () => setTimeout(drawPrev, 0));
-    function drawPrev() {
-      const onTab = ceStrip && ceStrip.querySelector("button.on");
-      const cur = onTab && onTab.getAttribute("data-l") || primary;
-      const nm = nameVal(cur) || nameVal(primary) || orig;
-      const ic = '<svg class="cat-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(shownIcon()) + "</svg>";
-      prevEl.innerHTML = '<span class="pill" data-ec="' + shownSlot() + '">' + ic + '<span class="pill-lab">' + esc(nm) + '</span></span><span class="ccat" data-ec="' + shownSlot() + '">' + ic + esc(nm) + "</span>";
-    }
-    function markOn(sel, attr, val) {
-      modalCard.querySelectorAll(sel).forEach((b) => {
-        const on = b.getAttribute(attr) === String(val);
-        b.classList.toggle("on", on);
-        b.setAttribute("aria-pressed", on ? "true" : "false");
-      });
-    }
-    CONTENT_LANGS.forEach((l) => {
-      if (nameEls[l]) nameEls[l].oninput = drawPrev;
-    });
-    const icField = own("#ceIcon"), colField = own("#ceColour");
-    icField.oninput = () => {
-      iconKey = icField.value;
-      markOn("[data-ic]", "data-ic", iconKey);
-      drawPrev();
-    };
-    colField.oninput = () => {
-      slot = colField.value === "" ? null : +colField.value;
-      markOn("[data-col]", "data-col", colField.value);
-      drawPrev();
-    };
-    const hold = (field, v) => {
-      field.value = v;
-      field.oninput();
-    };
-    own("#ceIcons").onclick = (e) => {
-      const b = e.target.closest("[data-ic]");
-      if (b) hold(icField, b.getAttribute("data-ic"));
-    };
-    own("#ceCols").onclick = (e) => {
-      const b = e.target.closest("[data-col]");
-      if (b) hold(colField, b.getAttribute("data-col"));
-    };
-    const supBox = own("#ceAlways");
-    supBox.onchange = () => {
-      always = supBox.checked;
-    };
-    own("#ceCancel").onclick = leave;
-    const del = own("#ceDelete");
-    if (del && canDelete) del.onclick = () => {
-      if (removeCategory(k)) leave();
-    };
-    if (own("#ceReset")) own("#ceReset").onclick = () => {
-      const from = originOf(own("#ceReset"));
-      const was = packSnapshot();
-      resetCategory(k);
-      drawPills();
-      render();
-      drawIntentRail();
-      const back = packUndoFor(was);
-      offerUndo("Category reset", () => {
-        back();
-        applyCatsToGlobal();
-        drawPills();
-        render();
-        drawIntentRail();
-        if (document.getElementById("ceReset")) openCategoryEditor(k, fromPill);
-      }, null, from);
-      openCategoryEditor(k, fromPill);
-    };
-    own("#ceSave").onclick = () => {
-      if (!edCanSave()) return;
-      const nm = nameVal(primary);
-      if (nm && nm !== orig) {
-        pack.catLabels[k] = nm;
-        if (pack.customCats && pack.customCats[k]) pack.customCats[k] = nm;
-        orig = nm;
-      }
-      CONTENT_LANGS.slice(1).forEach((l) => {
-        const bag = catPackKey(l, primary), base = catCatalogLabel(l, k), v = nameVal(l);
-        if (!v || v === base) {
-          if (pack[bag]) delete pack[bag][k];
-        } else {
-          if (!pack[bag] || typeof pack[bag] !== "object") pack[bag] = {};
-          pack[bag][k] = v;
-        }
-      });
-      if (!pack.catIcons || typeof pack.catIcons !== "object") pack.catIcons = {};
-      if (!pack.catColors || typeof pack.catColors !== "object") pack.catColors = {};
-      if (iconKey) pack.catIcons[k] = iconKey;
-      else delete pack.catIcons[k];
-      if (slot != null) pack.catColors[k] = slot;
-      else delete pack.catColors[k];
-      const roleMoved = always !== isAlwaysCat(k);
-      if (roleMoved) setCatAlways(k, always);
-      savePack();
-      applyCatsToGlobal();
-      if (roleMoved) rebuildCards();
-      drawPills();
-      render();
-      refreshDialogChrome();
-      drawIntentRail();
-      toast("Category updated");
-      edMarkClean();
-    };
-    edWireNav(
-      (typeof catOrder !== "undefined" ? catOrder : []).filter((x) => CATS[x]),
-      k,
-      (kk) => openCategoryEditor(kk, fromPill)
-    );
-    drawPrev();
-    const firstEl = nameEls[primary];
-    if (firstEl && firstEl.focus) {
-      firstEl.focus();
-      try {
-        firstEl.select();
-      } catch (_) {
-      }
-    }
-  }
-  var IE_HINT = {
-    clause: { en: "e.g. (help with) booking a seat", pl: "np. (pomoc z) rezerwacją miejsca" },
-    topic: { en: "e.g. seat booking", pl: "np. rezerwacja miejsca" },
-    cmt: { en: "e.g. seat booked", pl: "np. zarezerwowano miejsce" }
-  };
-  function iePane(l, i, v, showComments) {
-    const id = (f) => langFieldId("ie", f, l);
-    const ph = (f) => esc((IE_HINT[f] || {})[l] || "");
-    const val = (f) => esc(v[intentFieldKey(f, l)] || "");
-    const field = (f, label2, hint) => '<div class="mf"><label>' + esc(t(label2)) + '</label><input id="' + id(f) + '" value="' + val(f) + '" autocomplete="off" placeholder="' + ph(f) + '"><small class="edp-hint">' + esc(t(hint)) + "</small></div>";
-    return langPane(
-      l,
-      i,
-      field("topic", "Nominative", "Names the scenario in the list. It fills {SCENARIO_NOMINATIVE}.") + field("clause", "Instrumental", "Reads after “help with”. It fills {SCENARIO_INSTRUMENTAL}.") + (showComments ? field("cmt", "Comment action", "What was done, for an internal comment. It fills {ACTION}.") : "")
-    );
-  }
-  function ieLinked(id) {
-    return id == null ? [] : (cards || []).filter((m) => m && normalizeCardIntents(m).indexOf(id) >= 0);
-  }
-  function ieUsedHtml(id) {
-    const list2 = ieLinked(id);
-    return '<div class="edp-head"><div><h3>' + esc(t("Linked replies")) + "</h3>" + (list2.length ? "<p>" + esc(t("Offered when this scenario is chosen. A press opens the reply's editor.")) + "</p>" : "") + "</div></div>" + (list2.length ? '<div class="edp-rows">' + list2.map((m) => {
-      const hue = catSlot(m.c);
-      return '<button type="button" class="edp-row" data-reply="' + esc(m.id) + '"><i class="me-disc" style="--c:var(--e-c' + (hue < 0 ? 0 : hue) + ')">' + catIconSvg(m.c, "cat-ic") + '</i><span class="edp-cut">' + esc(cardTitle(m)) + "</span></button>";
-    }).join("") + "</div>" : '<p class="edp-none">' + esc(t("No reply is linked yet. A reply is linked in its own editor, under Scenarios.")) + "</p>");
-  }
-  function openIntentEditor(idx, fromManage, onMade) {
-    const isNew = idx == null || idx === void 0 || idx === "";
-    let newId = null;
-    const i = isNew ? -1 : +idx;
-    const isCustom = !isNew && intentIsCustom(i);
-    const id = isNew ? null : intentIdAt(i);
-    if (edAlreadyOpen("intent", id)) return;
-    const backToManage = !!fromManage;
-    function doneIntentEditor() {
-      if (backToManage) hooks.closeToLibrary();
-      else closeModal();
-    }
-    const val = {};
-    intentStoreKeys().forEach((k) => {
-      val[k] = "";
-    });
-    if (!isNew) {
-      if (!Number.isInteger(i) || i < 0 || i >= intentCount()) {
-        toast("Scenario not found");
-        return;
-      }
-      intentStoreKeys().forEach((k) => {
-        val[k] = SW_STORE[k][i] || "";
-      });
-    }
-    const showComments = commentTokensInUse() || !!val.cmt || !(cards || []).length;
-    openDialog({
-      back: fromManage ? () => doneIntentEditor() : null,
-      title: isNew ? "New scenario" : "Edit scenario",
-      cls: "edp-card",
-      lead: '<i class="edp-kind">' + edpIcon("scenario") + "</i>",
-      place: "intent",
-      entry: id,
-      again: () => openIntentEditor(isNew ? null : intentIdxOfId(id), fromManage, onMade),
-      /* A reply linked or renamed elsewhere shows in the list. */
-      refresh: (root) => {
-        const box = root && root.querySelector ? root.querySelector('[data-page="used"] > .edp-in') : null;
-        if (box) box.innerHTML = ieUsedHtml(id);
-      },
-      subject: () => {
-        if (isNew) return "";
-        const at = intentIdxOfId(id);
-        return at < 0 ? null : JSON.stringify(intentStoreKeys().map((f) => SW_STORE[f][at] || ""));
-      },
-      name: () => {
-        const at = isNew ? -1 : intentIdxOfId(id);
-        return at > -1 ? intentNavName(at) : "";
-      },
-      resettable: () => !isNew && !isCustom && i > -1 && intentIsOverridden(i),
-      resetOn: "Discard your edits and restore the catalog wording.",
-      resetOff: isCustom || isNew ? "This is yours, so the catalog has no version to restore." : "Nothing to discard - this matches the catalog.",
-      nav: isNew ? "" : edNavHtml(),
-      /* No category picker. An intent's categories are not something to choose - they are what
-         the cards linked to this intent happen to be filed under, computed wherever they are
-         needed. The picker set a second, parallel value that could disagree with the cards, and
-         the disagreement was invisible until a pill rang green over a column of grey cards. */
-      body: edPanelHtml({ label: esc(t("Sections")), sections: [
-        { key: "names", label: "Names", icon: "name", body: langTabs() + CONTENT_LANGS.map((l, i2) => iePane(l, i2, val, showComments)).join("") },
-        { key: "used", label: "Linked replies", icon: "reply", body: ieUsedHtml(id) }
-      ] }),
-      actions: (
-        /* Same shape as the card editor: the two "undo my work" buttons together at the left, away
-           from Save. Delete is offered for BUILT-IN intents as well, which it was not - Manage
-           could already delete one, so the editor refusing was the surface disagreeing with
-           itself rather than a rule being enforced. */
-        '<span class="mf-left">' + (isNew ? "" : '<button type="button" class="btn danger mf-del" id="ieDelete" title="Delete this scenario">Delete</button>') + '<button type="button" class="btn mf-reset" id="ieReset">Reset</button></span><span class="edp-status" role="status" data-i18n-skip></span><button type="button" class="btn" id="ieCancel" title="Close without saving any change">Cancel</button><button type="button" class="btn primary" id="ieSave" title="Save this scenario on this computer">' + (isNew ? "Create" : "Save") + "</button>"
-      )
-    });
-    $("#ieCancel").onclick = () => dismissModal();
-    const panel = modalCard.querySelector(".edp");
-    const written = (l) => ["topic", "clause"].some((f) => String(($("#" + langFieldId("ie", f, l)) || {}).value || "").trim());
-    const says = () => {
-      const have = CONTENT_LANGS.filter(written), lack = have.length ? CONTENT_LANGS.filter((l) => !written(l)) : [];
-      const n = ieLinked(id).length;
-      return {
-        names: lack.length ? { text: t("No {L} text").replace("{L}", lack.map(edLangName).join(", ")), warn: true } : { text: have.length ? have.map(edLangName).join(", ") : t("not written yet") },
-        used: { text: n ? counted(n, "{N} reply", "{N} replies") : t("none yet") }
-      };
-    };
-    if (panel) {
-      edPanelWire(panel, {
-        says,
-        words: { unsaved: t("Not saved yet"), saved: t("Saved"), missing: t("Something is missing") },
-        shown: () => markCutText(panel),
-        drawn: () => {
-          edMarkTabs(panel, written);
-          markCutText(panel);
-        }
-      });
-      panel.addEventListener("click", (e) => {
-        const b = e.target.closest("[data-reply]");
-        if (b) hooks.openCardEditor(b.getAttribute("data-reply"));
-      });
-    }
-    if ($("#ieReset")) $("#ieReset").onclick = () => {
-      const from = originOf($("#ieReset")), was = packSnapshot();
-      delete pack.intentOverrides[id];
-      const back = packUndoFor(was);
-      savePack();
-      refreshAfterIntents();
-      doneIntentEditor();
-      offerUndo("Scenario reset", () => {
-        back();
-        savePack();
-        refreshAfterIntents();
-      }, null, from);
-    };
-    if ($("#ieDelete")) $("#ieDelete").onclick = () => {
-      if (removeIntent(id)) doneIntentEditor();
-    };
-    $("#ieSave").onclick = () => {
-      if (!edCanSave()) return;
-      const ieVal = (f, l) => {
-        const el = $("#" + langFieldId("ie", f, l));
-        return el ? el.value.trim() : null;
-      };
-      const next = {};
-      INTENT_TEXT_FIELDS.forEach((f) => CONTENT_LANGS.forEach((l) => {
-        const k = intentFieldKey(f, l), typed2 = ieVal(f, l);
-        next[k] = typed2 != null ? typed2 : f === "clause" ? "" : val[k];
-      }));
-      const primary = CONTENT_LANGS[0], clause = langFieldId("ie", "clause", primary);
-      const hasForm = next[intentFieldKey("clause", primary)] || next[intentFieldKey("topic", primary)];
-      if (!hasForm) {
-        const land = () => {
-          edLangTab(modalCard, primary);
-          const el = $("#" + clause);
-          if (el) el.focus();
-        };
-        edPanelMiss(modalCard, ["topic", "clause"].map((f, k) => {
-          const el = $("#" + langFieldId("ie", f, primary));
-          return { sec: "names", field: el, after: el && el.closest && el.closest(".field-wrap"), message: k ? "" : t("A scenario needs a name."), land };
-        }));
-        return;
-      }
-      if (isNew) {
-        newId = uid("ui:");
-        pack.intentCustom.push(Object.assign({ id: newId }, next));
-      } else if (isCustom) {
-        const ix = (pack.intentCustom || []).findIndex((x) => x.id === id);
-        if (ix < 0) {
-          toast("Scenario not found");
-          return;
-        }
-        pack.intentCustom[ix] = Object.assign({ id }, next);
-      } else {
-        const at = intentIdxOfId(id), own = {};
-        Object.keys(next).forEach((k) => {
-          if (next[k] !== String((BASE_STORE[k] || [])[at] || "").trim()) own[k] = next[k];
-        });
-        if (Object.keys(own).length) pack.intentOverrides[id] = own;
-        else delete pack.intentOverrides[id];
-      }
-      savePack();
-      refreshAfterIntents();
-      toast(isNew ? "Scenario added" : "Scenario saved");
-      if (isNew) {
-        const at = intentIdxOfId(newId);
-        if (at > -1) edReopen(() => {
-          openIntentEditor(at);
-          edPanelSaved(modalCard);
-        });
-        else doneIntentEditor();
-        if (onMade) onMade(newId);
-      } else {
-        edMarkClean();
-        edPanelSaved(modalCard);
-        refreshDialogChrome();
-      }
-    };
-    edWireNav(displayIntentRows().map((r) => r.idx), idx, (i2) => openIntentEditor(i2));
-    if (panel) edPanelDraw(panel);
-    const focusClause = () => {
-      const el = $("#" + langFieldId("ie", "clause", CONTENT_LANGS[0]));
-      if (el && el.focus) {
-        el.focus();
-        try {
-          el.select();
-        } catch (_) {
-        }
-      }
-    };
-    focusClause();
-    setTimeout(focusClause, 30);
-  }
-
   // src/modules/card-editor.js
   var card_editor_exports = {};
   __export(card_editor_exports, {
@@ -41664,7 +41214,7 @@ What is typed here stays in this browser.`;
       const hue = catSlot(k);
       return '<button type="button" class="cat-chip' + (on ? " on" : "") + '" data-k="' + esc(k) + '" aria-pressed="' + (on ? "true" : "false") + '"><i class="me-disc" style="--c:var(--e-c' + (hue < 0 ? 0 : hue) + ')">' + catIconSvg(k, "cat-ic") + '</i><b class="edp-cut">' + esc(CATS[k]) + "</b></button>";
     }).join("");
-    return chips + '<button type="button" class="cat-chip cat-chip-add" title="' + esc(t("Add a category")) + '" aria-label="' + esc(t("Add a category")) + '">' + ICON_PLUS + "</button>";
+    return chips;
   }
   function redrawPick(box, html) {
     if (!box || box._drawn === html) return false;
@@ -41679,7 +41229,7 @@ What is typed here stays in this browser.`;
   }
   function cardEditorRefresh(nx, root) {
     const box = edScopeEl(root, "meCatPick");
-    if (box && !box.querySelector(".cat-chip-new")) redrawPick(box, cardCatPickHtml(readCardCatPick(root)));
+    if (box) redrawPick(box, cardCatPickHtml(readCardCatPick(root)));
     const k = readCardCatPick(root), sum = edScopeEl(root, "meCatSum"), said2 = k ? esc(CATS[k] || k) : "";
     if (sum && said2 && sum._drawn !== said2) {
       sum.innerHTML = said2;
@@ -41687,6 +41237,7 @@ What is typed here stays in this browser.`;
     }
     if (edScopeEl(root, "meIntents")) refreshMeIntentList(readMeIntentIds(root), true, root);
     if (nx && typeof nx.refresh === "function") nx.refresh(root);
+    edPanelDraw(root || modalCard);
   }
   function readCardCatPick(root) {
     const box = edScopeEl(root, "meCatPick"), on = box && box.querySelector(".cat-chip.on[data-k]");
@@ -41696,12 +41247,6 @@ What is typed here stays in this browser.`;
     if (!box || box._catPickBound) return;
     box._catPickBound = 1;
     box.addEventListener("click", (e) => {
-      const addBtn = e.target.closest(".cat-chip-add");
-      if (addBtn && box.contains(addBtn)) {
-        e.preventDefault();
-        startChipCatAdd(box, addBtn);
-        return;
-      }
       const chip = e.target.closest(".cat-chip[data-k]");
       if (!chip || !box.contains(chip)) return;
       e.preventDefault();
@@ -41719,53 +41264,6 @@ What is typed here stays in this browser.`;
       const on = chip.classList.toggle("on");
       chip.setAttribute("aria-pressed", on ? "true" : "false");
     });
-  }
-  function startChipCatAdd(box, addEl) {
-    if (!box || box.querySelector(".cat-chip-new")) return;
-    const wrap = document.createElement("span");
-    wrap.className = "cat-chip cat-chip-new";
-    const inp = document.createElement("input");
-    inp.type = "text";
-    inp.spellcheck = false;
-    inp.autocomplete = "off";
-    inp.placeholder = t("New category");
-    wrap.appendChild(inp);
-    box.insertBefore(wrap, addEl);
-    addEl.hidden = true;
-    const finish = (ok) => {
-      const name = inp && inp.value ? inp.value.trim() : "";
-      wrap.remove();
-      addEl.hidden = false;
-      if (!ok || !name) return;
-      const key = ensureCustomCat(name);
-      box.innerHTML = box._drawn = cardCatPickHtml(key);
-      if (typeof box._onPick === "function") box._onPick(key);
-      rebuildCards();
-      toast("Category added");
-    };
-    inp.focus();
-    const refocus = () => {
-      const a = box.querySelector(".cat-chip-add");
-      if (a) a.focus();
-    };
-    inp.onkeydown = (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        e.stopPropagation();
-        finish(true);
-        refocus();
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        finish(false);
-        refocus();
-      }
-    };
-    inp.onblur = () => {
-      setTimeout(() => {
-        if (document.activeElement !== inp) finish(!!(inp.value && inp.value.trim()));
-      }, 0);
-    };
   }
   function intentPickHtml(selectedIds, preferCat) {
     const sel = new Set((selectedIds || []).map(String));
@@ -41873,8 +41371,8 @@ What is typed here stays in this browser.`;
     const one = $("#" + meFieldId("body", l)), alt = $("#meAlt");
     return alt && alt.checked && modalCard.querySelector('.lang-pane[data-l="' + l + '"] .me-bl-text') || one;
   }
-  function readMeLockLang() {
-    const on = $("#meLockSeg .on");
+  function readMeLockLang(root) {
+    const seg3 = edScopeEl(root, "meLockSeg"), on = seg3 && seg3.querySelector(".on");
     return on && on.dataset && on.dataset.v || "";
   }
   function meWords(s) {
@@ -41883,27 +41381,31 @@ What is typed here stays in this browser.`;
     const n = raw.split(/[\s,;]+/).filter(Boolean).length;
     return n === 1 ? t("1 word") : t("{N} words").replace("{N}", n);
   }
-  function meSays() {
-    const body = (l) => (($("#" + meFieldId("body", l)) || {}).value || "").trim();
+  function meValue(p, id) {
+    const el = edScopeEl(p, id);
+    return String(el && el.value || "").trim();
+  }
+  function meSays(p) {
+    const body = (l) => meValue(p, meFieldId("body", l));
     const have = CONTENT_LANGS.filter(body), lack = have.length ? CONTENT_LANGS.filter((l) => !body(l)) : [];
     const none = t("none yet");
-    const cat = readCardCatPick();
-    const ids = readMeIntentIds(modalCard);
+    const cat = readCardCatPick(p);
+    const ids = readMeIntentIds(p);
     const first = ids.length ? intentNavName(intentIdxOfId(ids[0])) : "";
     let next = [];
     try {
-      next = JSON.parse(($("#meNextIds") || {}).value || "[]");
+      next = JSON.parse(meValue(p, "meNextIds") || "[]");
     } catch (e) {
     }
-    const shape = ($("#meAlt") || {}).checked ? ($("#meSeq") || {}).checked ? "steps" : "alts" : "plain";
+    const shape = (edScopeEl(p, "meAlt") || {}).checked ? (edScopeEl(p, "meSeq") || {}).checked ? "steps" : "alts" : "plain";
     const n = shape === "plain" ? 0 : Math.max.apply(null, [2].concat(CONTENT_LANGS.map((l) => meSplit(body(l)).length)));
-    const lock = readMeLockLang();
+    const lock = readMeLockLang(p);
     return {
       content: lack.length ? { text: t("No {L} text").replace("{L}", lack.map(edLangName).join(", ")), warn: true } : { text: have.length ? have.map(edLangName).join(", ") : t("not written yet") },
       cat: { text: cat ? CATS[cat] || cat : none },
       scn: { text: ids.length ? (first || counted(1, "{N} scenario", "{N} scenarios")) + (ids.length > 1 ? " " + t("and {N} more").replace("{N}", ids.length - 1) : "") : none },
       next: { text: next.length ? counted(next.length, "{N} reply", "{N} replies") : none },
-      keys: { text: meWords(($("#me_k") || {}).value) || none },
+      keys: { text: meWords(meValue(p, "me_k")) || none },
       layout: { text: (shape === "plain" ? t("one text") : (shape === "steps" ? t("steps, {N}") : t("alternatives, {N}")).replace("{N}", n)) + (lock ? ", " + t("always {L}").replace("{L}", edLangName(lock)) : "") }
     };
   }
@@ -41994,7 +41496,11 @@ What is typed here stays in this browser.`;
           label: "Category",
           icon: "category",
           saysId: "meCatSum",
-          body: meHead(t("Category"), t("Where the reply stands among the others.")) + '<div class="cat-pick pick-one" id="meCatPick">' + cardCatPickHtml(m.c) + "</div>"
+          body: meHead(
+            t("Category"),
+            t("Where the reply stands among the others."),
+            '<button type="button" class="btn edp-small" id="meNewCat" data-i18n-skip>' + edpIcon("plus") + esc(t("New category")) + "</button>"
+          ) + '<div class="cat-pick pick-one" id="meCatPick">' + cardCatPickHtml(m.c) + "</div>"
         },
         {
           key: "scn",
@@ -42030,14 +41536,14 @@ What is typed here stays in this browser.`;
     const panel = modalCard.querySelector(".edp");
     let margin = null, text = null;
     const silenced = {};
-    const cardNow = () => Object.assign({}, m, { c: readCardCatPick() || startCat, lockLang: readMeLockLang() });
+    const cardNow = () => Object.assign({}, m, { c: readCardCatPick(panel) || startCat, lockLang: readMeLockLang(panel) });
     if (panel) {
       edPanelWire(panel, {
         says: meSays,
         words: { unsaved: t("Not saved yet"), saved: t("Saved"), missing: t("Something is missing") },
         shown: () => markCutText(panel),
         drawn: () => {
-          edMarkTabs(panel, (l) => !!(($("#" + meFieldId("body", l)) || {}).value || "").trim());
+          edMarkTabs(panel, (l) => !!meValue(panel, meFieldId("body", l)));
           markCutText(panel);
         }
       });
@@ -42074,7 +41580,16 @@ What is typed here stays in this browser.`;
         refreshMeIntentList(readMeIntentIds(root).concat(made), false, root);
         edPanelDraw(panel);
       };
+      const fileMade = (key) => {
+        if (!meCatBox) return;
+        meCatBox.innerHTML = meCatBox._drawn = cardCatPickHtml(key);
+        if (meCatBox._onPick) meCatBox._onPick(key);
+      };
       panel.addEventListener("click", (e) => {
+        if (e.target.closest("#meNewCat")) {
+          hooks.openCategoryEditor(null, true, fileMade);
+          return;
+        }
         const pen = e.target.closest("[data-open-scn]");
         if (pen) hooks.openIntentEditor(intentIdxOfId(pen.getAttribute("data-open-scn")));
         else if (e.target.closest("#meNewScn")) hooks.openIntentEditor(null, false, tickMade);
@@ -42100,11 +41615,12 @@ What is typed here stays in this browser.`;
         if (chip) chip.click();
       };
       meCatBox._onPick = (k) => {
+        const root = meCatBox.closest ? meCatBox.closest(".modal-card") : modalCard;
         catField.value = k;
-        edPanelUnmiss(modalCard, meCatBox);
-        refreshMeIntentList(readMeIntentIds());
+        edPanelUnmiss(root, meCatBox);
+        refreshMeIntentList(readMeIntentIds(root), false, root);
         if (text) text.see();
-        edPanelDraw(modalCard);
+        edPanelDraw(root);
       };
       bindCatPick(meCatBox, true);
     }
@@ -42309,6 +41825,515 @@ What is typed here stays in this browser.`;
     syncFavouritesMeta();
     drawPills();
     render();
+  }
+
+  // src/modules/editors.js
+  var CAT_ICON_NAME = {
+    notehead: () => tc("icon", "Note"),
+    beam: () => t("Two notes"),
+    sharp: () => t("Sharp"),
+    flat: () => t("Flat"),
+    natural: () => t("Natural"),
+    fermata: () => t("Fermata"),
+    staff: () => t("Staff"),
+    fork: () => t("Tuning fork"),
+    bubble: () => t("Speech bubble"),
+    shield: () => t("Shield"),
+    pause: () => t("Pause"),
+    clock: () => t("Clock"),
+    check: () => t("Tick"),
+    idcard: () => t("Identity card"),
+    link: () => t("Link"),
+    split: () => t("Split"),
+    plane: () => t("Plane"),
+    undo: () => t("Back arrow"),
+    card: () => t("Payment card"),
+    external: () => t("Arrow out"),
+    bolt: () => t("Lightning"),
+    doc: () => t("Document"),
+    bag: () => t("Bag"),
+    seat: () => tc("icon", "Seat"),
+    person: () => t("Person"),
+    child: () => t("Child"),
+    calendar: () => t("Calendar"),
+    pass: () => t("Ticket"),
+    access: () => t("Wheelchair"),
+    circles: () => t("Two circles"),
+    gift: () => t("Gift"),
+    lock: () => t("Lock"),
+    key: () => t("Key"),
+    car: () => t("Car"),
+    heart: () => t("Heart"),
+    note: () => t("Sticky note"),
+    star: () => t("Star"),
+    cat: () => t("Cat"),
+    paw: () => t("Paw"),
+    fish: () => t("Fish"),
+    parcel: () => t("Parcel"),
+    truck: () => t("Truck"),
+    broken: () => t("Broken"),
+    receipt: () => t("Receipt"),
+    brush: () => t("Brush"),
+    cup: () => t("Cup")
+  };
+  var catIconName = (k) => CAT_ICON_NAME[k] ? CAT_ICON_NAME[k]() : k;
+  var HUE_SAID = {
+    Blue: () => t("Blue"),
+    Orange: () => t("Orange"),
+    Green: () => t("Green"),
+    Red: () => t("Red"),
+    Violet: () => t("Violet"),
+    Pink: () => t("Pink"),
+    Magenta: () => t("Magenta"),
+    Cyan: () => t("Cyan")
+  };
+  var hueName = (i) => {
+    const n = E_HUE_NAMES[i];
+    return n && HUE_SAID[n] ? HUE_SAID[n]() : n || "Colour " + (i + 1);
+  };
+  function openCategoryEditor(k, fromPill, onMade) {
+    const isNew = k == null || k === "";
+    if (k === "__orphan") return;
+    if (!isNew && edAlreadyOpen("category", k)) return;
+    applyCatsToGlobal();
+    const leave = () => {
+      if (fromPill) closeModal();
+      else hooks.closeToLibrary();
+    };
+    const isCustomCat = !isNew && !!(pack.customCats && pack.customCats[k]) && !BASE_CATS[k];
+    const primary = CONTENT_LANGS[0] || "en";
+    let orig = isNew ? "" : pack.catLabels && pack.catLabels[k] || BASE_CATS[k] || pack.customCats && pack.customCats[k] || k;
+    const origFor = (l) => isNew ? "" : l === primary ? orig : pack[catPackKey(l, primary)] && pack[catPackKey(l, primary)][k] || catCatalogLabel(l, k);
+    const ownIc = isNew ? null : (pack.catIcons || {})[k], ownCol = isNew ? null : (pack.catColors || {})[k];
+    let iconKey = ownIc && ownIc === catIconKey(k) ? ownIc : "", slot = hueIsOffered(ownCol) ? ownCol | 0 : null, always = !isNew && isAlwaysCat(k);
+    const shownIcon = (name) => iconKey || (isNew ? catIconFor(name) || "bubble" : catIconAuto(k));
+    const shownSlot = () => slot != null ? slot : isNew ? E_HUE_CYCLE[0] : catSlotAuto(k);
+    const iconGridKeys = () => iconKey && CAT_ICON_KEYS.indexOf(iconKey) < 0 ? CAT_ICON_KEYS.concat(iconKey) : CAT_ICON_KEYS;
+    const iconGrid = () => '<button type="button" class="ic-opt ic-auto' + (iconKey ? "" : " on") + '" data-ic="" aria-pressed="' + (iconKey ? "false" : "true") + '">' + esc(t("Automatic")) + "</button>" + iconGridKeys().map((key) => '<button type="button" class="ic-opt' + (key === iconKey ? " on" : "") + '" data-ic="' + esc(key) + '" title="' + esc(catIconName(key)) + '" aria-label="' + esc(catIconName(key)) + '" aria-pressed="' + (key === iconKey ? "true" : "false") + '"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(key) + "</svg></button>").join("");
+    const colGrid = () => '<button type="button" class="col-opt col-auto' + (slot == null ? " on" : "") + '" data-col="" aria-pressed="' + (slot == null ? "true" : "false") + '">' + esc(t("Automatic")) + "</button>" + E_HUE_CYCLE.map((i) => '<button type="button" class="col-opt' + (i === slot ? " on" : "") + '" data-col="' + i + '" style="--sw:var(--e-c' + i + ')" title="' + esc(hueName(i)) + '" aria-label="' + esc(hueName(i)) + '" aria-pressed="' + (i === slot ? "true" : "false") + '"><i></i></button>').join("");
+    const head = (title, says2) => '<div class="edp-head"><div><h3>' + esc(title) + "</h3>" + (says2 ? "<p>" + esc(says2) + "</p>" : "") + "</div></div>";
+    const namesHtml = head(t("Name"), CONTENT_LANGS.length > 1 ? t("Left empty, a language shows the first one's name.") : "") + CONTENT_LANGS.map((l, i) => '<div class="mf"><label data-i18n-skip>' + esc(CONTENT_LANGS.length > 1 ? edLangName(l).replace(/^./, (c) => c.toUpperCase()) : t("Name")) + '</label><input id="' + langFieldId("ce", "name", l) + '" data-l="' + l + '" value="' + esc(origFor(l)) + '" autocomplete="off" spellcheck="false" placeholder="' + esc(i ? orig : "") + '" aria-label="' + esc(t("Category name")) + " (" + esc(langEndonym(l)) + ')"></div>').join("") + '<label class="ce-sup" title="' + esc(t("Make this a supporting category, relevant regardless of the scenario")) + '"><input type="checkbox" id="ceAlways"' + (always ? " checked" : "") + "><span><b>" + esc(t("Supporting category")) + "</b><small>" + esc(t("Its replies suit every scenario: a greeting, a goodbye.")) + "</small></span></label>";
+    const lookHtml = head(t("Appearance")) + '<div class="ce-preview" id="cePrev"></div><div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">' + iconGrid() + '</div><input type="hidden" id="ceIcon" value="' + esc(iconKey) + '"></div><div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">' + colGrid() + '</div><input type="hidden" id="ceColour" value="' + (slot == null ? "" : slot) + '"></div>';
+    openDialog({
+      back: fromPill ? null : () => hooks.closeToLibrary(),
+      title: isNew ? "New category" : "Edit category",
+      cls: "edp-card",
+      lead: '<i class="edp-kind">' + edpIcon("category") + "</i>",
+      place: "category",
+      entry: isNew ? null : k,
+      again: () => openCategoryEditor(k, fromPill, onMade),
+      subject: () => isNew ? "" : CATS[k] == null ? null : JSON.stringify([
+        CATS[k],
+        catIconKey(k),
+        catSlot(k),
+        isAlwaysCat(k),
+        CONTENT_LANGS.map((l) => (pack[catPackKey(l, primary)] || {})[k] || "")
+      ]),
+      name: () => isNew ? "" : CATS[k] || "",
+      resettable: () => !isNew && !isCustomCat && categoryIsOverridden(k),
+      resetOn: "Discard your changes and restore the catalog's category.",
+      resetOff: isCustomCat || isNew ? "This is yours, so the catalog has no version to restore." : "Nothing to discard - this matches the catalog.",
+      nav: isNew ? "" : edNavHtml(),
+      body: edPanelHtml({ label: esc(t("Sections")), sections: [
+        { key: "name", label: "Name", icon: "name", body: namesHtml },
+        { key: "look", label: "Appearance", icon: "look", body: lookHtml }
+      ] }),
+      /* DELETE LIVES HERE, not on the pill. It is never greyed: on a category holding replies it says why and lists them. */
+      actions: (isNew ? "" : '<span class="mf-left"><button type="button" class="btn danger mf-del" id="ceDelete" title="' + esc(t("Delete this category")) + '">Delete</button><button type="button" class="btn mf-reset" id="ceReset">Reset</button></span>') + '<span class="edp-status" role="status" data-i18n-skip></span><button type="button" class="btn" id="ceCancel">Cancel</button><button type="button" class="btn primary" id="ceSave">' + (isNew ? "Create" : "Save") + "</button>"
+    });
+    const own = (sel) => modalCard.querySelector(sel);
+    const nameEls = {};
+    CONTENT_LANGS.forEach((l) => {
+      nameEls[l] = own("#" + langFieldId("ce", "name", l));
+    });
+    const nameVal = (l) => nameEls[l] && typeof nameEls[l].value === "string" ? nameEls[l].value.trim() : "";
+    const prevEl = own("#cePrev");
+    function drawPrev() {
+      const nm = nameVal(primary) || orig || t("Category");
+      const ic = '<svg class="cat-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(shownIcon(nm)) + "</svg>";
+      prevEl.innerHTML = '<span class="pill" data-ec="' + shownSlot() + '">' + ic + '<span class="pill-lab">' + esc(nm) + '</span></span><span class="ccat" data-ec="' + shownSlot() + '">' + ic + esc(nm) + "</span>";
+    }
+    function markOn(sel, attr, val) {
+      modalCard.querySelectorAll(sel).forEach((b) => {
+        const on = b.getAttribute(attr) === String(val);
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    }
+    CONTENT_LANGS.forEach((l) => {
+      if (nameEls[l]) nameEls[l].oninput = drawPrev;
+    });
+    const icField = own("#ceIcon"), colField = own("#ceColour");
+    icField.oninput = () => {
+      iconKey = icField.value;
+      markOn("[data-ic]", "data-ic", iconKey);
+      drawPrev();
+    };
+    colField.oninput = () => {
+      slot = colField.value === "" ? null : +colField.value;
+      markOn("[data-col]", "data-col", colField.value);
+      drawPrev();
+    };
+    const hold = (field, v) => {
+      field.value = v;
+      field.oninput();
+      edPanelDraw(modalCard);
+    };
+    own("#ceIcons").onclick = (e) => {
+      const b = e.target.closest("[data-ic]");
+      if (b) hold(icField, b.getAttribute("data-ic"));
+    };
+    own("#ceCols").onclick = (e) => {
+      const b = e.target.closest("[data-col]");
+      if (b) hold(colField, b.getAttribute("data-col"));
+    };
+    const supBox = own("#ceAlways");
+    supBox.onchange = () => {
+      always = supBox.checked;
+    };
+    const panel = own(".edp");
+    const says = () => {
+      const first = CONTENT_LANGS.map(nameVal).find(Boolean);
+      return { name: { text: first || t("not named yet") }, look: { text: iconKey ? t("own icon") : t("automatic") } };
+    };
+    if (panel) {
+      edPanelWire(panel, {
+        says,
+        words: { unsaved: t("Not saved yet"), saved: t("Saved"), missing: t("Something is missing") },
+        shown: () => markCutText(panel),
+        drawn: () => markCutText(panel)
+      });
+      panel.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-reply]");
+        if (b) hooks.openCardEditor(b.getAttribute("data-reply"));
+      });
+    }
+    own("#ceCancel").onclick = () => dismissModal();
+    const del = own("#ceDelete");
+    if (del) del.onclick = () => {
+      const held2 = (cards || []).filter((m) => m && m.c === k);
+      if (held2.length || cardCounts[k]) {
+        edPanelNotice(modalCard, "<p>" + esc(t("Not deleted: it holds {N}. Move or delete them first.").replace("{N}", counted(held2.length || cardCounts[k], "{N} reply", "{N} replies"))) + '</p><div class="edp-rows">' + held2.map(edReplyRow).join("") + "</div>");
+        return;
+      }
+      if (removeCategory(k)) leave();
+    };
+    if (own("#ceReset")) own("#ceReset").onclick = () => {
+      const from = originOf(own("#ceReset"));
+      const was = packSnapshot();
+      resetCategory(k);
+      drawPills();
+      render();
+      drawIntentRail();
+      const back = packUndoFor(was);
+      offerUndo("Category reset", () => {
+        back();
+        applyCatsToGlobal();
+        drawPills();
+        render();
+        drawIntentRail();
+        if (document.getElementById("ceReset")) openCategoryEditor(k, fromPill);
+      }, null, from);
+      openCategoryEditor(k, fromPill);
+    };
+    own("#ceSave").onclick = () => {
+      if (!edCanSave()) return;
+      const nm = nameVal(primary);
+      if (!nm) {
+        const el = nameEls[primary];
+        edPanelMiss(modalCard, [{
+          sec: "name",
+          field: el,
+          after: el && el.closest && el.closest(".field-wrap"),
+          message: t("A category needs a name."),
+          land: () => {
+            if (el) el.focus();
+          }
+        }]);
+        return;
+      }
+      let key = k;
+      if (isNew) {
+        const had = Object.keys(CATS).find((x) => CATS[x].toLowerCase() === nm.toLowerCase());
+        key = ensureCustomCat(nm);
+        if (had) {
+          if (onMade) onMade(had);
+          edMarkClean();
+          leave();
+          return;
+        }
+      } else if (nm !== orig) {
+        pack.catLabels[k] = nm;
+        if (pack.customCats && pack.customCats[k]) pack.customCats[k] = nm;
+        orig = nm;
+      }
+      CONTENT_LANGS.slice(1).forEach((l) => {
+        const bag = catPackKey(l, primary), base = catCatalogLabel(l, key), v = nameVal(l);
+        if (!v || v === base) {
+          if (pack[bag]) delete pack[bag][key];
+        } else {
+          if (!pack[bag] || typeof pack[bag] !== "object") pack[bag] = {};
+          pack[bag][key] = v;
+        }
+      });
+      if (!pack.catIcons || typeof pack.catIcons !== "object") pack.catIcons = {};
+      if (!pack.catColors || typeof pack.catColors !== "object") pack.catColors = {};
+      if (iconKey) pack.catIcons[key] = iconKey;
+      else delete pack.catIcons[key];
+      if (slot != null) pack.catColors[key] = slot;
+      else delete pack.catColors[key];
+      const roleMoved = always !== isAlwaysCat(key);
+      if (roleMoved) setCatAlways(key, always);
+      savePack();
+      applyCatsToGlobal();
+      if (roleMoved || isNew) rebuildCards();
+      drawPills();
+      render();
+      drawIntentRail();
+      if (isNew) {
+        toast("Category added");
+        edMarkClean();
+        edReopen(() => {
+          openCategoryEditor(key, fromPill);
+          edPanelSaved(modalCard);
+        });
+        if (onMade) onMade(key);
+        return;
+      }
+      refreshDialogChrome();
+      toast("Category updated");
+      edMarkClean();
+      edPanelSaved(modalCard);
+    };
+    edWireNav(
+      (typeof catOrder !== "undefined" ? catOrder : []).filter((x) => CATS[x]),
+      k,
+      (kk) => openCategoryEditor(kk, fromPill)
+    );
+    drawPrev();
+    if (panel) edPanelDraw(panel);
+    const firstEl = nameEls[primary];
+    if (firstEl && firstEl.focus) {
+      firstEl.focus();
+      try {
+        firstEl.select();
+      } catch (_) {
+      }
+    }
+  }
+  function edReplyRow(m) {
+    const hue = catSlot(m.c);
+    return '<button type="button" class="edp-row" data-reply="' + esc(m.id) + '"><i class="me-disc" style="--c:var(--e-c' + (hue < 0 ? 0 : hue) + ')">' + catIconSvg(m.c, "cat-ic") + '</i><span class="edp-cut">' + esc(cardTitle(m)) + "</span></button>";
+  }
+  var IE_HINT = {
+    clause: { en: "e.g. (help with) booking a seat", pl: "np. (pomoc z) rezerwacją miejsca" },
+    topic: { en: "e.g. seat booking", pl: "np. rezerwacja miejsca" },
+    cmt: { en: "e.g. seat booked", pl: "np. zarezerwowano miejsce" }
+  };
+  function iePane(l, i, v, showComments) {
+    const id = (f) => langFieldId("ie", f, l);
+    const ph = (f) => esc((IE_HINT[f] || {})[l] || "");
+    const val = (f) => esc(v[intentFieldKey(f, l)] || "");
+    const field = (f, label2, hint) => '<div class="mf"><label>' + esc(t(label2)) + '</label><input id="' + id(f) + '" value="' + val(f) + '" autocomplete="off" placeholder="' + ph(f) + '"><small class="edp-hint">' + esc(t(hint)) + "</small></div>";
+    return langPane(
+      l,
+      i,
+      field("topic", "Nominative", "Names the scenario in the list. It fills {SCENARIO_NOMINATIVE}.") + field("clause", "Instrumental", "Reads after “help with”. It fills {SCENARIO_INSTRUMENTAL}.") + (showComments ? field("cmt", "Comment action", "What was done, for an internal comment. It fills {ACTION}.") : "")
+    );
+  }
+  function ieLinked(id) {
+    return id == null ? [] : (cards || []).filter((m) => m && normalizeCardIntents(m).indexOf(id) >= 0);
+  }
+  function ieUsedHtml(id) {
+    const list2 = ieLinked(id);
+    return '<div class="edp-head"><div><h3>' + esc(t("Linked replies")) + "</h3>" + (list2.length ? "<p>" + esc(t("Offered when this scenario is chosen. A press opens the reply's editor.")) + "</p>" : "") + "</div></div>" + (list2.length ? '<div class="edp-rows">' + list2.map(edReplyRow).join("") + "</div>" : '<p class="edp-none">' + esc(t("No reply is linked yet. A reply is linked in its own editor, under Scenarios.")) + "</p>");
+  }
+  function openIntentEditor(idx, fromManage, onMade) {
+    const isNew = idx == null || idx === void 0 || idx === "";
+    let newId = null;
+    const i = isNew ? -1 : +idx;
+    const isCustom = !isNew && intentIsCustom(i);
+    const id = isNew ? null : intentIdAt(i);
+    if (edAlreadyOpen("intent", id)) return;
+    const backToManage = !!fromManage;
+    function doneIntentEditor() {
+      if (backToManage) hooks.closeToLibrary();
+      else closeModal();
+    }
+    const val = {};
+    intentStoreKeys().forEach((k) => {
+      val[k] = "";
+    });
+    if (!isNew) {
+      if (!Number.isInteger(i) || i < 0 || i >= intentCount()) {
+        toast("Scenario not found");
+        return;
+      }
+      intentStoreKeys().forEach((k) => {
+        val[k] = SW_STORE[k][i] || "";
+      });
+    }
+    const showComments = commentTokensInUse() || !!val.cmt || !(cards || []).length;
+    openDialog({
+      back: fromManage ? () => doneIntentEditor() : null,
+      title: isNew ? "New scenario" : "Edit scenario",
+      cls: "edp-card",
+      lead: '<i class="edp-kind">' + edpIcon("scenario") + "</i>",
+      place: "intent",
+      entry: id,
+      again: () => openIntentEditor(isNew ? null : intentIdxOfId(id), fromManage, onMade),
+      /* A reply linked or renamed elsewhere shows in the list. */
+      refresh: (root) => {
+        const at = root || modalCard, box = at && at.querySelector ? at.querySelector('[data-page="used"] > .edp-in') : null;
+        if (box) box.innerHTML = ieUsedHtml(id);
+        edPanelDraw(at);
+      },
+      subject: () => {
+        if (isNew) return "";
+        const at = intentIdxOfId(id);
+        return at < 0 ? null : JSON.stringify(intentStoreKeys().map((f) => SW_STORE[f][at] || ""));
+      },
+      name: () => {
+        const at = isNew ? -1 : intentIdxOfId(id);
+        return at > -1 ? intentNavName(at) : "";
+      },
+      resettable: () => !isNew && !isCustom && i > -1 && intentIsOverridden(i),
+      resetOn: "Discard your edits and restore the catalog wording.",
+      resetOff: isCustom || isNew ? "This is yours, so the catalog has no version to restore." : "Nothing to discard - this matches the catalog.",
+      nav: isNew ? "" : edNavHtml(),
+      /* No category picker. An intent's categories are not something to choose - they are what
+         the cards linked to this intent happen to be filed under, computed wherever they are
+         needed. The picker set a second, parallel value that could disagree with the cards, and
+         the disagreement was invisible until a pill rang green over a column of grey cards. */
+      body: edPanelHtml({ label: esc(t("Sections")), sections: [
+        { key: "names", label: "Names", icon: "name", body: langTabs() + CONTENT_LANGS.map((l, i2) => iePane(l, i2, val, showComments)).join("") },
+        { key: "used", label: "Linked replies", icon: "reply", body: ieUsedHtml(id) }
+      ] }),
+      actions: (
+        /* Same shape as the card editor: the two "undo my work" buttons together at the left, away
+           from Save. Delete is offered for BUILT-IN intents as well, which it was not - Manage
+           could already delete one, so the editor refusing was the surface disagreeing with
+           itself rather than a rule being enforced. */
+        '<span class="mf-left">' + (isNew ? "" : '<button type="button" class="btn danger mf-del" id="ieDelete" title="Delete this scenario">Delete</button>') + '<button type="button" class="btn mf-reset" id="ieReset">Reset</button></span><span class="edp-status" role="status" data-i18n-skip></span><button type="button" class="btn" id="ieCancel" title="Close without saving any change">Cancel</button><button type="button" class="btn primary" id="ieSave" title="Save this scenario on this computer">' + (isNew ? "Create" : "Save") + "</button>"
+      )
+    });
+    $("#ieCancel").onclick = () => dismissModal();
+    const panel = modalCard.querySelector(".edp");
+    const field = (id2) => panel && (panel.querySelector("#" + id2) || panel.querySelector('[data-ed-id="' + id2 + '"]'));
+    const written = (l) => ["topic", "clause"].some((f) => String((field(langFieldId("ie", f, l)) || {}).value || "").trim());
+    const says = () => {
+      const have = CONTENT_LANGS.filter(written), lack = have.length ? CONTENT_LANGS.filter((l) => !written(l)) : [];
+      const n = ieLinked(id).length;
+      return {
+        names: lack.length ? { text: t("No {L} text").replace("{L}", lack.map(edLangName).join(", ")), warn: true } : { text: have.length ? have.map(edLangName).join(", ") : t("not written yet") },
+        used: { text: n ? counted(n, "{N} reply", "{N} replies") : t("none yet") }
+      };
+    };
+    if (panel) {
+      edPanelWire(panel, {
+        says,
+        words: { unsaved: t("Not saved yet"), saved: t("Saved"), missing: t("Something is missing") },
+        shown: () => markCutText(panel),
+        drawn: () => {
+          edMarkTabs(panel, written);
+          markCutText(panel);
+        }
+      });
+      panel.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-reply]");
+        if (b) hooks.openCardEditor(b.getAttribute("data-reply"));
+      });
+    }
+    if ($("#ieReset")) $("#ieReset").onclick = () => {
+      const from = originOf($("#ieReset")), was = packSnapshot();
+      delete pack.intentOverrides[id];
+      const back = packUndoFor(was);
+      savePack();
+      refreshAfterIntents();
+      doneIntentEditor();
+      offerUndo("Scenario reset", () => {
+        back();
+        savePack();
+        refreshAfterIntents();
+      }, null, from);
+    };
+    if ($("#ieDelete")) $("#ieDelete").onclick = () => {
+      if (removeIntent(id)) doneIntentEditor();
+    };
+    $("#ieSave").onclick = () => {
+      if (!edCanSave()) return;
+      const ieVal = (f, l) => {
+        const el = $("#" + langFieldId("ie", f, l));
+        return el ? el.value.trim() : null;
+      };
+      const next = {};
+      INTENT_TEXT_FIELDS.forEach((f) => CONTENT_LANGS.forEach((l) => {
+        const k = intentFieldKey(f, l), typed2 = ieVal(f, l);
+        next[k] = typed2 != null ? typed2 : f === "clause" ? "" : val[k];
+      }));
+      const primary = CONTENT_LANGS[0], clause = langFieldId("ie", "clause", primary);
+      const hasForm = next[intentFieldKey("clause", primary)] || next[intentFieldKey("topic", primary)];
+      if (!hasForm) {
+        const land = () => {
+          edLangTab(modalCard, primary);
+          const el = $("#" + clause);
+          if (el) el.focus();
+        };
+        edPanelMiss(modalCard, ["topic", "clause"].map((f, k) => {
+          const el = $("#" + langFieldId("ie", f, primary));
+          return { sec: "names", field: el, after: el && el.closest && el.closest(".field-wrap"), message: k ? "" : t("A scenario needs a name."), land };
+        }));
+        return;
+      }
+      if (isNew) {
+        newId = uid("ui:");
+        pack.intentCustom.push(Object.assign({ id: newId }, next));
+      } else if (isCustom) {
+        const ix = (pack.intentCustom || []).findIndex((x) => x.id === id);
+        if (ix < 0) {
+          toast("Scenario not found");
+          return;
+        }
+        pack.intentCustom[ix] = Object.assign({ id }, next);
+      } else {
+        const at = intentIdxOfId(id), own = {};
+        Object.keys(next).forEach((k) => {
+          if (next[k] !== String((BASE_STORE[k] || [])[at] || "").trim()) own[k] = next[k];
+        });
+        if (Object.keys(own).length) pack.intentOverrides[id] = own;
+        else delete pack.intentOverrides[id];
+      }
+      savePack();
+      refreshAfterIntents();
+      toast(isNew ? "Scenario added" : "Scenario saved");
+      if (isNew) {
+        const at = intentIdxOfId(newId);
+        if (at > -1) edReopen(() => {
+          openIntentEditor(at);
+          edPanelSaved(modalCard);
+        });
+        else doneIntentEditor();
+        if (onMade) onMade(newId);
+      } else {
+        edMarkClean();
+        edPanelSaved(modalCard);
+        refreshDialogChrome();
+      }
+    };
+    edWireNav(displayIntentRows().map((r) => r.idx), idx, (i2) => openIntentEditor(i2));
+    if (panel) edPanelDraw(panel);
+    const focusClause = () => {
+      const el = $("#" + langFieldId("ie", "clause", CONTENT_LANGS[0]));
+      if (el && el.focus) {
+        el.focus();
+        try {
+          el.select();
+        } catch (_) {
+        }
+      }
+    };
+    focusClause();
+    setTimeout(focusClause, 30);
   }
 
   // src/modules/manage.js
@@ -51520,7 +51545,8 @@ What is typed here stays in this browser.`;
         if (i == null || i >= 0) openIntentEditor(i);
       },
       category: (k) => {
-        if (k != null && CATS[k]) openCategoryEditor(k);
+        if (k == null) openCategoryEditor(null, true);
+        else if (CATS[k]) openCategoryEditor(k);
       }
     });
     factsTypingBack(t2.facts);

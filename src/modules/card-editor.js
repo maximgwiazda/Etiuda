@@ -9,7 +9,6 @@ import { edpIcon, edPanelHtml, edPanelWire, edPanelDraw, edPanelSaved, edPanelSh
 import { meSplit, meTextHtml, wireMeText } from "./me-text.js";
 import { edLangName, edLangTab, edMarkTabs } from "./ed-words.js";
 import { afterPaint } from "./motion.js";
-import { ICON_PLUS } from "./icons.js";
 import { intentNavName } from "./intent-text.js";
 import { langTabs, langPane, langFieldId, langFocus, langEndonym } from "./lang-tabs.js";
 import { lySet, eWhenStored } from "./storage.js";
@@ -48,13 +47,7 @@ function cardCatPickHtml(selected){
       return '<button type="button" class="cat-chip'+(on?" on":"")+'" data-k="'+esc(k)+'" aria-pressed="'+(on?"true":"false")+'">'+
         '<i class="me-disc" style="--c:var(--e-c'+(hue<0?0:hue)+')">'+catIconSvg(k,"cat-ic")+'</i><b class="edp-cut">'+esc(CATS[k])+'</b></button>';
     }).join("");
-  /* "+" last, after the categories, exactly where the pill strip puts its own. Without it the
-     only answer to "this card belongs somewhere that does not exist yet" was to abandon the
-     dialog, make the category in the strip, and come back - and the edit in progress was the
-     price. No data-k, so the radio logic below skips it; it is a control, not a category. */
-  return chips+
-    '<button type="button" class="cat-chip cat-chip-add" title="'+esc(t("Add a category"))+
-    '" aria-label="'+esc(t("Add a category"))+'">'+ICON_PLUS+'</button>';
+  return chips;
 }
 // Draws `box` again only where its markup differs from what this last drew, the focus kept on the same control.
 function redrawPick(box, html){
@@ -68,14 +61,15 @@ function redrawPick(box, html){
 function edScopeEl(root, id){
   return root ? (root.querySelector("#"+id) || root.querySelector('[data-ed-id="'+id+'"]')) : $("#"+id);
 }
-/* What the card editor shows of other entries follows them; the picks are kept, a category being named is left as it is. */
+/* What the card editor shows of other entries follows them; the picks are kept. */
 function cardEditorRefresh(nx, root){
   const box=edScopeEl(root, "meCatPick");
-  if(box && !box.querySelector(".cat-chip-new")) redrawPick(box, cardCatPickHtml(readCardCatPick(root))); /* plant:ce-chips-follow */
+  if(box) redrawPick(box, cardCatPickHtml(readCardCatPick(root))); /* plant:ce-chips-follow */
   const k=readCardCatPick(root), sum=edScopeEl(root, "meCatSum"), said=k ? esc(CATS[k]||k) : "";
   if(sum && said && sum._drawn!==said){ sum.innerHTML=said; sum._drawn=said; }
   if(edScopeEl(root, "meIntents")) refreshMeIntentList(readMeIntentIds(root), true, root);
   if(nx && typeof nx.refresh==="function") nx.refresh(root);
+  edPanelDraw(root||modalCard);
 }
 function readCardCatPick(root){
   const box=edScopeEl(root, "meCatPick"), on=box && box.querySelector(".cat-chip.on[data-k]");
@@ -89,8 +83,6 @@ function bindCatPick(box,single){
   if(!box||box._catPickBound) return;
   box._catPickBound=1;
   box.addEventListener("click",e=>{
-    const addBtn=e.target.closest(".cat-chip-add");
-    if(addBtn&&box.contains(addBtn)){ e.preventDefault(); startChipCatAdd(box,addBtn); return; }
     const chip=e.target.closest(".cat-chip[data-k]");
     if(!chip||!box.contains(chip)) return;
     e.preventDefault();
@@ -106,49 +98,6 @@ function bindCatPick(box,single){
     const on=chip.classList.toggle("on");
     chip.setAttribute("aria-pressed", on?"true":"false");
   });
-}
-
-/** Inline category creation - the pill strip's "+" contract: type, Enter accepts, Esc
- *  or an empty blur cancels. ACCEPTING SELECTS the new category - you are filing the
- *  card in front of you: the picker is redrawn from cardCatPickHtml(key), sorted with
- *  the selection moved in one step (safe: the click handler is delegated on the box).
- *  Single-select by construction; a multi-select picker would need its selection
- *  preserved across the redraw. STOPPROPAGATION IS NOT OPTIONAL: this input lives inside
- *  a modal - Escape would close the editor and lose the edit, and Enter can reach the
- *  dialog's default action. Both keys are handled and stopped. */
-function startChipCatAdd(box,addEl){
-  if(!box||box.querySelector(".cat-chip-new")) return;
-  const wrap=document.createElement("span");
-  wrap.className="cat-chip cat-chip-new";
-  const inp=document.createElement("input");
-  inp.type="text";
-  inp.spellcheck=false;
-  inp.autocomplete="off";
-  inp.placeholder=t("New category");
-  wrap.appendChild(inp);
-  box.insertBefore(wrap,addEl);
-  addEl.hidden=true;
-  const finish=ok=>{
-    const name=inp&&inp.value?inp.value.trim():"";
-    wrap.remove();
-    addEl.hidden=false;
-    if(!ok||!name) return;
-    const key=ensureCustomCat(name);
-    box.innerHTML=box._drawn=cardCatPickHtml(key);
-    if(typeof box._onPick==="function") box._onPick(key);
-    rebuildCards();          // the strip behind the dialog has to gain the pill too
-    toast("Category added");
-  };
-  inp.focus();
-  /* Re-queried rather than using the captured addEl: accepting redraws the picker, so the node
-     the closure holds is detached by then. On the cancel path nothing redraws and the query
-     finds the same button back again. */
-  const refocus=()=>{ const a=box.querySelector(".cat-chip-add"); if(a) a.focus(); };
-  inp.onkeydown=e=>{
-    if(e.key==="Enter"){ e.preventDefault(); e.stopPropagation(); finish(true); refocus(); }
-    else if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); finish(false); refocus(); }
-  };
-  inp.onblur=()=>{ setTimeout(()=>{ if(document.activeElement!==inp) finish(!!(inp.value&&inp.value.trim())); },0); };
 }
 
 function intentPickHtml(selectedIds, preferCat){
@@ -294,8 +243,8 @@ function meBodyBox(l){
   return (alt && alt.checked && modalCard.querySelector('.lang-pane[data-l="'+l+'"] .me-bl-text')) || one;
 }
 /** The pinned language the radios say, "" for the conversation's. */
-function readMeLockLang(){
-  const on=$("#meLockSeg .on");
+function readMeLockLang(root){
+  const seg=edScopeEl(root, "meLockSeg"), on=seg && seg.querySelector(".on");
   return (on && on.dataset && on.dataset.v) || "";
 }
 function meWords(s){
@@ -304,26 +253,27 @@ function meWords(s){
   const n=raw.split(/[\s,;]+/).filter(Boolean).length;
   return n===1 ? t("1 word") : t("{N} words").replace("{N}",n);
 }
-/* What each row of the panel holds, read from the fields. */
-function meSays(){
-  const body=l=>(($("#"+meFieldId("body",l))||{}).value||"").trim();
+/* What each row of the panel holds, read from the fields of panel `p`, which may be standing aside. */
+function meValue(p, id){ const el=edScopeEl(p, id); return String((el && el.value)||"").trim(); }
+function meSays(p){
+  const body=l=>meValue(p, meFieldId("body",l));
   const have=CONTENT_LANGS.filter(body), lack=have.length ? CONTENT_LANGS.filter(l=>!body(l)) : [];
   const none=t("none yet");
-  const cat=readCardCatPick();
-  const ids=readMeIntentIds(modalCard);
+  const cat=readCardCatPick(p);
+  const ids=readMeIntentIds(p);
   const first=ids.length ? intentNavName(intentIdxOfId(ids[0])) : "";
   let next=[];
-  try{ next=JSON.parse(($("#meNextIds")||{}).value||"[]"); }catch(e){}
-  const shape=($("#meAlt")||{}).checked ? (($("#meSeq")||{}).checked ? "steps" : "alts") : "plain";
+  try{ next=JSON.parse(meValue(p,"meNextIds")||"[]"); }catch(e){}
+  const shape=(edScopeEl(p,"meAlt")||{}).checked ? ((edScopeEl(p,"meSeq")||{}).checked ? "steps" : "alts") : "plain";
   const n=shape==="plain" ? 0 : Math.max.apply(null,[2].concat(CONTENT_LANGS.map(l=>meSplit(body(l)).length)));
-  const lock=readMeLockLang();
+  const lock=readMeLockLang(p);
   return {
     content:lack.length ? {text:t("No {L} text").replace("{L}",lack.map(edLangName).join(", ")), warn:true}
       : {text:have.length ? have.map(edLangName).join(", ") : t("not written yet")},
     cat:{text:cat ? (CATS[cat]||cat) : none},
     scn:{text:ids.length ? (first||counted(1,"{N} scenario","{N} scenarios"))+(ids.length>1 ? " "+t("and {N} more").replace("{N}",ids.length-1) : "") : none},
     next:{text:next.length ? counted(next.length,"{N} reply","{N} replies") : none},
-    keys:{text:meWords(($("#me_k")||{}).value) || none},
+    keys:{text:meWords(meValue(p,"me_k")) || none},
     layout:{text:(shape==="plain" ? t("one text") : (shape==="steps" ? t("steps, {N}") : t("alternatives, {N}")).replace("{N}",n))
       +(lock ? ", "+t("always {L}").replace("{L}",edLangName(lock)) : "")}
   };
@@ -414,7 +364,8 @@ function openCardEditor(id, presetCat, fromManage){
         body:'<input type="checkbox" id="meCommits" hidden'+(cardCommits(m)?" checked":"")+'>'
           +langTabs()+CONTENT_LANGS.map((l,i)=>meLangPanel(m,l,i)).join("")},
       {key:"cat", label:"Category", icon:"category", saysId:"meCatSum",
-        body:meHead(t("Category"), t("Where the reply stands among the others."))
+        body:meHead(t("Category"), t("Where the reply stands among the others."),
+            '<button type="button" class="btn edp-small" id="meNewCat" data-i18n-skip>'+edpIcon("plus")+esc(t("New category"))+'</button>')
           +'<div class="cat-pick pick-one" id="meCatPick">'+cardCatPickHtml(m.c)+'</div>'},
       {key:"scn", label:"Scenarios", icon:"scenario",
         body:meHead(t("Scenarios"), t("What the customer writes about. The reply is offered under each one ticked."),
@@ -452,10 +403,10 @@ function openCardEditor(id, presetCat, fromManage){
   let margin=null, text=null;
   const silenced={};
   /* The card as the fields now say it, for the customer's view: its category and the language it is kept to decide the words. */
-  const cardNow=()=>Object.assign({}, m, {c:readCardCatPick()||startCat, lockLang:readMeLockLang()});
+  const cardNow=()=>Object.assign({}, m, {c:readCardCatPick(panel)||startCat, lockLang:readMeLockLang(panel)});
   if(panel){
     edPanelWire(panel, {says:meSays, words:{unsaved:t("Not saved yet"), saved:t("Saved"), missing:t("Something is missing")},
-      shown:()=>markCutText(panel), drawn:()=>{ edMarkTabs(panel, l=>!!(($("#"+meFieldId("body",l))||{}).value||"").trim()); markCutText(panel); }});
+      shown:()=>markCutText(panel), drawn:()=>{ edMarkTabs(panel, l=>!!meValue(panel, meFieldId("body",l))); markCutText(panel); }});
     // The margin is wired again wherever the boxes it stands on are redrawn; what was answered stays answered.
     text=wireMeText(panel, {card:cardNow, changed:()=>edPanelDraw(panel),
       redrawn:()=>{ if(margin) margin.down(); margin=wireCardMargin(panel, base, silenced); }});
@@ -483,7 +434,13 @@ function openCardEditor(id, presetCat, fromManage){
       refreshMeIntentList(readMeIntentIds(root).concat(made), false, root);
       edPanelDraw(panel);
     };
+    const fileMade=key=>{
+      if(!meCatBox) return;
+      meCatBox.innerHTML=meCatBox._drawn=cardCatPickHtml(key);
+      if(meCatBox._onPick) meCatBox._onPick(key);
+    };
     panel.addEventListener("click",e=>{
+      if(e.target.closest("#meNewCat")){ hooks.openCategoryEditor(null, true, fileMade); return; }
       const pen=e.target.closest("[data-open-scn]");
       if(pen) hooks.openIntentEditor(intentIdxOfId(pen.getAttribute("data-open-scn")));
       else if(e.target.closest("#meNewScn")) hooks.openIntentEditor(null, false, tickMade);
@@ -510,12 +467,14 @@ function openCardEditor(id, presetCat, fromManage){
       const chip=Array.from(meCatBox.querySelectorAll(".cat-chip[data-k]")).find(c=>c.getAttribute("data-k")===catField.value);
       if(chip) chip.click();
     };
+    // The box's own window, which a category made from here may find standing aside.
     meCatBox._onPick=k=>{
+      const root=meCatBox.closest ? meCatBox.closest(".modal-card") : modalCard;
       catField.value=k;
-      edPanelUnmiss(modalCard, meCatBox);
-      refreshMeIntentList(readMeIntentIds());
+      edPanelUnmiss(root, meCatBox);
+      refreshMeIntentList(readMeIntentIds(root), false, root);
       if(text) text.see();
-      edPanelDraw(modalCard);
+      edPanelDraw(root);
     };
     bindCatPick(meCatBox, true);
   }

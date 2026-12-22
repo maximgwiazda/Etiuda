@@ -3088,6 +3088,8 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp .edp-head p{color:var(--edp-di);margin-top:2px;font-size:13.5px;text-wrap:pretty}
 .edp-head .btn{margin-top:3px;flex:none}
 .edp-hint{color:var(--edp-di);font-size:12.5px}
+.edp-use{background:color-mix(in srgb,var(--edp-rd) 7%,var(--edp-card));border-radius:12px;padding:11px 14px 6px}
+.edp-use>p{font-weight:600;margin-bottom:5px}
 .edp-sub{font-size:13px;font-weight:600}
 .edp-i{width:26px;height:26px;flex:none;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--edp-di);padding:0;cursor:default}
 .edp-i:hover:not(:disabled){background:color-mix(in srgb,var(--edp-in) 7%,transparent);color:var(--edp-in)}
@@ -3165,6 +3167,11 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp .mf .intent-pick label,.edp .intent-pick label{border-bottom:1px solid var(--edp-ln);border-radius:8px}
 .edp .me-tick{display:flex;align-items:center;gap:4px}
 .edp .me-tick>label{flex:1;min-width:0}
+/* Category: the preview, and the tick with its sentence. */
+.edp .ce-sup{display:flex;gap:10px;align-items:flex-start}
+.edp .ce-sup b{display:block;font-weight:550;font-size:14px}
+.edp .ce-sup small{color:var(--edp-di);font-size:13px}
+.edp .me-disc{width:26px;height:26px}
 /* Radios as a list: the shape of the text and the language it keeps to. */
 .edp .edp-radios{display:grid;gap:2px}
 .edp .edp-radio{display:flex;gap:12px;align-items:flex-start;width:100%;border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:10px;color:var(--edp-di);font:13.5px/1.4 var(--sans);cursor:default}
@@ -3679,22 +3686,6 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
    difference in behaviour: blue picks exactly one category, green picks any number. */
 .cat-pick.pick-one .cat-chip.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);
   box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}
-/* Dashed like every add affordance, drawn from the strip's own icon. No data-k, which
-   keeps bindCatPick's radio logic from mistaking it for a category. EQUAL padding round a
-   15px .ic gives a square; 6px lands it on 28px, the chips' own height. No cursor:pointer -
-   the whole app pins the arrow. */
-.cat-chip-add{display:inline-flex;align-items:center;justify-content:center;padding:6px;
-  line-height:0;border-style:dashed;border-color:var(--line-strong);background:transparent}
-.cat-chip-add:hover,.cat-chip-add:focus-visible{color:var(--accent);border-color:var(--accent);background:transparent}
-/* NOT .cat-new - that name belongs to the Manage tree's add ROW, and borrowing it
-   borrowed its sizing. The !important is load-bearing: .mf's field rule scores 0,4,1
-   against 0,3,1 here and otherwise dresses the caret as a full form field, swelling the
-   row. Same fight as the pill strip's .pill-new, settled the same way. */
-.cat-chip-new{padding:0!important;border-style:dashed;border-color:var(--line-strong);
-  background:transparent}
-.cat-pick .cat-chip-new input{background:transparent!important;border:0!important;
-  border-radius:999px!important;outline:none;color:var(--ink);font:inherit!important;
-  padding:6px 11px!important;width:130px!important;max-width:40vw}
 /* ---- Category editor: the icon grid and the colour swatches. The grid shows whole and never scrolls on its own: the
    editor grows to hold it, and a window too short for the editor scrolls the editor's body instead. */
 /* THE ICONS ARE STUDIO'S TILES (the designer's values): each glyph in a bordered tile 34px high, 6px apart, on a fixed grid

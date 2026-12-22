@@ -15,7 +15,7 @@ function typingBack(t){
   edTypingBack(t.editors, {
     card: id=>{ if(id==null || findCard(id)) openCardEditor(id); },
     intent: id=>{ const i=id==null ? null : intentIdxOfId(id); if(i==null || i>=0) openIntentEditor(i); },
-    category: k=>{ if(k!=null && CATS[k]) openCategoryEditor(k); }});
+    category: k=>{ if(k==null) openCategoryEditor(null,true); else if(CATS[k]) openCategoryEditor(k); }});
   factsTypingBack(t.facts);
 }
 
