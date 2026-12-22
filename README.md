@@ -9,8 +9,6 @@ Etiuda 2.x is being built in this repository, on `main`.
 
 Etiuda 1 is retired. Its source stays in `v1/`, under the MIT licence.
 
-`Etiuda.html` at the root is a redirect to `v1/Etiuda.html`.
-
 ## Running the prototype
 
 The first Electron prototype puts the engine in a desktop window.
