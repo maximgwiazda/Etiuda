@@ -380,7 +380,8 @@ function edViewOf(root, at){
 }
 /* An opener's second try at its first field gives way where the card already holds the caret, one put back among them. */
 function edFocusUnless(focus){
-  const at=document.activeElement;
+  const at=document.activeElement, p=modalCard.querySelector(".edp");
+  if(p && p.edNoCaret) return;
   if(!(at && ED_TEXT.test(at.tagName||"") && modalCard.contains(at))) focus();
 }
 function edViewBack(v){
@@ -1346,13 +1347,19 @@ function edAsNew(typed, line){
   top.prepend(p);
   translateTree(p);
 }
-/* The same for the editor in hand when a new revision takes its entry away: false where its kind gave no new one. */
+/* The same for the editor in hand when a new revision takes its entry away: false where its kind gave no new one. It comes while
+   the person may be typing, so the letters still to come go where they were in the first section, else into no field. */
 function edCarryToNew(){
-  const typed=edTyped(), restore=edActiveWin.restore, entry=edEntry;
+  const typed=edTyped(), view=edViewOf(modalCard, document.activeElement), restore=edActiveWin.restore, entry=edEntry;
   if(!restore) return false;
   const line=edSelfRedraw(()=>restore(entry));
-  if(line) edAsNew(typed, line);
-  return !!line;
+  if(!line) return false;
+  edAsNew(typed, line);
+  const p=modalCard.querySelector(".edp"), first=p && p.querySelector(".edp-nav > .edp-s");
+  if(p){ p.edNoCaret=true; p.edLastField=null; }   // the opener's own first field gives way, at its second try too
+  modalCard.focus({preventScroll:true});
+  if(view && first && view.sec===first.getAttribute("data-sec")) edViewBack(view);
+  return true;
 }
 /* ---- A KIND OF EDITOR is described by the module that draws it and named nowhere here. It opens with openDialog: place (its key,
    for its window and its kept typing), entry, title, name, lines {edition, gone, elsewhere}, subject, again, refresh and
