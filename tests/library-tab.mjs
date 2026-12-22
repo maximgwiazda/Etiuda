@@ -1017,6 +1017,34 @@ await checkAsync("L31 with sync on and a ledger that will merge, the clear's row
   return bad.length === 0 || bad.join(" | ").slice(0, 900);
 });
 
+await checkAsync("L38 on a desk that shares changes with a team leader, the clear's question says they go too, outside Details, EN and PL", async () => {
+  const RP = await import(MOD("repaint.js"));
+  const had = ST.lsGet("eUiLang"), wasIdentity = window.E_HOST.branchIdentity, wasWrite = window.E_HOST.writeBranch;
+  const said = { en: "The changes shared with the team leader are removed too, including any not yet reviewed.", pl: "Znikną też zmiany przekazane liderowi zespołu, także te jeszcze nieprzejrzane." };
+  window.E_HOST.branchIdentity = () => Promise.resolve(null);
+  window.E_HOST.writeBranch = () => Promise.resolve({ ok: true });
+  const bad = [];
+  try {
+    for (const lang of ["en", "pl"]) {
+      RP.setUiLang(lang); await settle();
+      MG.openManage();
+      host().querySelector('.sx-sec[data-lm="data"]').click();
+      host().querySelector("#mgWipe").click();
+      const ask = doc.querySelector("#eClearAsk");
+      const first = ask ? ask.querySelector("p").textContent : "", more = ask ? [...ask.querySelectorAll("details p")].map(p => p.textContent).join(" ") : "";
+      if (first.indexOf(said[lang]) < 0 || more.indexOf(said[lang]) >= 0) bad.push(lang + ": " + JSON.stringify({ first, more }));
+      if (ask) ask.querySelector("#eClearStay").click();
+      await settle();
+    }
+  } finally {
+    if (wasIdentity) window.E_HOST.branchIdentity = wasIdentity; else delete window.E_HOST.branchIdentity;
+    if (wasWrite) window.E_HOST.writeBranch = wasWrite; else delete window.E_HOST.writeBranch;
+    try { if (had == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", had); } catch (e) {}
+    try { RP.setUiLang(had === "pl" ? "pl" : "en"); } catch (e) {}
+  }
+  return bad.length === 0 || bad.join(" | ").slice(0, 900);
+});
+
 /* A CLEAR MADE WHILE THE LOOK IS NOT ON STILL TRAVELS: the ledger merges whatever the look says, so with a ledger the sync words stand through
    checking, resuming, a passing failure (offline, the service unreached), paused, lapsed, refused and a refused sign-in; with no ledger the old words stand. */
 await checkAsync("L33 with a ledger, the sync words stand while the look is checking, resuming, offline, paused, lapsed or refused; with no ledger, or no store, the old words", async () => {
