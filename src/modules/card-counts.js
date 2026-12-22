@@ -4,8 +4,8 @@ import { cardSearchScore } from "./card-score.js";
 import { intentAffinityGroups } from "./affinity.js";
 import { cardSearchTerms, dropCatalogVocab } from "./spell.js";
 import { dropIntentKeywords } from "./intent-text.js";
-import { cardCounts, cards, cats, intentIdxs, setCardCounts, editionView } from "./app-state.js";
-import { editionMarkOf } from "./edition-marks.js";
+import { cardCounts, cards, cats, intentIdxs, setCardCounts, editionView, editionOnly } from "./app-state.js";
+import { editionCurrent } from "./edition-marks.js";
 
 function recountMacros(){
   eSCountsKey=null; eSCatRank=null; eSCatRankKey=null;   // cards rebuilding; the memos are stale
@@ -98,7 +98,7 @@ function searchCatRank(){
    ruling that took the Favourites pill away, and for the same reason. */
 function cardInActiveCats(m,terms){
   // The edition pill is All narrowed to the cards the loaded edition marked.
-  if(!cats.length) return !(m&&m._hidden) && (!editionView || !!(m && editionMarkOf(m.id)));
+  if(!cats.length) return !(m&&m._hidden) && (!editionView || !!(m && editionCurrent(m.id) && (!editionOnly || editionOnly.has(String(m.id)))));
   if(m&&m._hidden && terms && terms.length) return false;
   return cats.some(k=>m.c===k);
 }

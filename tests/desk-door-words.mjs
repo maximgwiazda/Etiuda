@@ -18,7 +18,7 @@ const SETTINGS_PATH = path.join(ROOT, "src", "modules", "settings.js");
 const TEMPLATE_PATH = path.join(ROOT, "src", "template.html");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
-const CHECKS = 54, PLANTS = 70; /* - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
+const CHECKS = 57, PLANTS = 70; /* - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -123,7 +123,7 @@ const W = {
       "trial": (n, d) => [`Trial · until ${d}`, `Trial, day ${n} of 14`, true], /* was: `Etiuda's own trial, day ${n} of 14.` */
       "trial-wait": (n, d) => [`Trial · until ${d}`, tIn("en", "Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}.").split("{N}").join(n).split("{LEAD}").join(LEAD), true],
       "studio-trial": (d, s) => [`Trial · until ${s}`, `This account's one trial covers both Etiuda Desk and Etiuda Studio.`, true],
-      "own": (e) => [`Own licence · paid until ${e}`, `Own licence`, true], /* was: `This account's own licence.` */
+      "own": (e) => [`Own licence · paid until ${e}`, ``, true], /* was: `Own licence` under the name as well */
       "team": (e) => [`Team's licence · until ${e}`, `A seat on the team ${TEAM_NAME}; it renews by itself.`, true], /* was: ...it renews by itself, and the team's licence runs until ${e}. */
       "org": (e) => ["This account has a seat on its organisation's licence.", `It renews by itself; the licence runs until ${e}.`, false]
     },
@@ -173,7 +173,7 @@ const W = {
       "trial": (n, d) => [`Okres próbny · do ${d}`, `Okres próbny, dzień ${n} z 14`, true], /* was: `Własny okres próbny Etiudy, dzień ${n} z 14.` */
       "trial-wait": (n, d) => [`Okres próbny · do ${d}`, tIn("pl", "Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}.").split("{N}").join(n).split("{LEAD}").join(LEAD), true],
       "studio-trial": (d, s) => [`Okres próbny · do ${s}`, `Jeden okres próbny tego konta obejmuje zarówno Etiudę Desk, jak i Etiudę Studio.`, true],
-      "own": (e) => [`Własna licencja · opłacona do ${e}`, `Własna licencja`, true], /* was: `Własna licencja tego konta.` */
+      "own": (e) => [`Własna licencja · opłacona do ${e}`, ``, true], /* was: `Własna licencja` under the name as well */
       "team": (e) => [`Licencja zespołu · do ${e}`, `Miejsce w zespole: ${TEAM_NAME}; odnawia się samo.`, true], /* was: ...odnawia się samo, a licencja zespołu obowiązuje do ${e}. */
       "org": (e) => ["To konto ma miejsce w licencji swojej organizacji.", `Odnawia się samo; licencja obowiązuje do ${e}.`, false]
     },
@@ -290,8 +290,11 @@ const VIEWS = {
     offered: ["microsoft", "google"], signedIn: "microsoft", code: CODE, works: false, now: T_NOW,
     stoppedAt: T_UNTIL, ended: on === "trial" ? T_ENDED : 0,
     licenceManaged: on === "org",
-    holding: Object.assign({ on, ends: on === "trial" ? T_DESK_END : on === "studio-trial" ? T_STUDIO_END : T_ENDS }, on === "team" ? { lead: LEAD } : {})
+    holding: Object.assign({ on, ends: on === "trial" ? T_DESK_END : on === "studio-trial" ? T_STUDIO_END : T_UNTIL }, on === "team" ? { lead: LEAD } : {})
   }),
+  /* The certificate ran out after the last check while the seat's own end is far off: nothing has ended. */
+  unchecked: (on, extra) => Object.assign({ offered: ["microsoft", "google"], signedIn: "microsoft", code: CODE, works: false, now: T_UNTIL + 86400000,
+    at: T_NOW, stoppedAt: T_UNTIL, reached: false, online: false, seat: "lapsed", holding: Object.assign({ on, ends: T_ENDS }, on === "team" ? { lead: LEAD } : {}) }, extra || {}),
   working: (on, extra) => Object.assign({
     offered: ["microsoft", "google"], signedIn: "microsoft", code: CODE, works: true, now: T_NOW,
     trials: on === "studio-trial" ? { studio: T_STUDIO_END } : on === "trial" ? { desk: T_DESK_END } : null,
@@ -344,7 +347,9 @@ CASES.seamShape = (pg = P) => {
     /* Whether a freed seat ended with the person's removal from the licence (deskDoorLines says the designer's removal words); false in every other state. */
     removed: "boolean",
     /* The refusal "trial-full": the licence bought after the person's trial has no seat for them (deskDoorLines says the designer's lines). */
-    trialFull: "boolean"
+    trialFull: "boolean",
+    /* When the service last answered (deskDoorLines says since when a sign-in was not checked). */
+    at: "number"
   };
   const expectedKeys = Object.keys(expectedTypes).sort().join();
   hostOn(VIEWS.ended);
@@ -673,6 +678,7 @@ for (const lang of ["en", "pl"]) {
       const pTxt = textOf(pHtml);
       if (!pTxt.includes(pair[1]) || !pTxt.includes(w.check) || !pTxt.includes(w.acctSet)) return false;
       if (pHtml.includes("sgn-code")) return false;
+      if (!pair[1] && pHtml.includes("sgn-lede")) return false;
       /* A family seat is told by its short form in the foot and its line, with no heading; the organisation's keeps its heading and has no foot. */
       if (pair[2]) {
         if (footOf(pHtml) !== pair[0] || pHtml.includes("<h4>")) return false;
@@ -794,7 +800,7 @@ CASES.noName = (pg = P) => {
   const pl2 = textOf(doorHtml(pg, VIEWS.waiting, "pl", opt));
   const en3 = doorHtml(pg, VIEWS.trialOverOrg, "en", opt);
   const pl3 = doorHtml(pg, VIEWS.trialOverOrg, "pl", opt);
-  const stoppedTeam = Object.assign({}, VIEWS.stopped("team"), { holding: { on: "team", ends: T_ENDS } });
+  const stoppedTeam = Object.assign({}, VIEWS.stopped("team"), { holding: { on: "team", ends: T_UNTIL } });
   const en5 = textOf(doorHtml(pg, stoppedTeam, "en", opt));
   const pl5 = textOf(doorHtml(pg, stoppedTeam, "pl", opt));
   const en6 = textOf(panelHtml(pg, VIEWS.working("trial", { askLead: true }), "en", opt));
@@ -996,8 +1002,8 @@ CASES.noAskPanel = (pg = P) => {
    Buy, in any state and either language, and the copywriter's one sentence stands in its place where the person has no seat (the door's
    states and the ended panel); where one is set Buy draws as before and the sentence is not there. */
 /* Board 1017 moved this: it once said an invitation from the lead brings the seat and Check now looks again. */
-const NOBUY = { en: "Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here.",
-  pl: "W tej wersji Etiudy Desk zakup jest niedostępny. Miejsce w licencji daje zaproszenie od lidera zespołu, które pojawi się tutaj." };
+const NOBUY = { en: "A team leader's invitation gives a seat and appears here.",
+  pl: "Miejsce w licencji daje zaproszenie od lidera zespołu, które pojawi się tutaj." };
 const buyIn = (html) => /data-e-open="buy"/.test(html) || />(Buy|Kup)</.test(html);
 const buyHolds = (pg, render, later) => {
   for (const lang of ["en", "pl"]) for (const noTeam of [false, true]) for (const v of ASK_VIEWS()) {
@@ -1011,6 +1017,61 @@ const buyHolds = (pg, render, later) => {
 };
 CASES.noBuyDoor = (pg = P) => buyHolds(pg, doorHtml, (h) => h.includes("door-quiet"));
 CASES.noBuyPanel = (pg = P) => buyHolds(pg, panelHtml, (h) => h.includes("door-on-row"));
+
+/* A desk that could not check the sign-in says since when, and offers to sign in again or check now: never ended, never a purchase. */
+const UNCHECKED = { en: ["The sign-in has not been checked since ", "Connect to the internet, or sign in again.", "Sign in again", "Check now"],
+  pl: ["nie można było sprawdzić logowania.", "Potrzebne jest połączenie z internetem albo ponowne zalogowanie.", "Zaloguj się ponownie", "Sprawdź teraz"] };
+CASES.unchecked = (pg = P) => {
+  for (const lang of ["en", "pl"]) for (const on of ["own", "team", "org"]) {
+    const w = UNCHECKED[lang], v = VIEWS.unchecked(on), html = doorHtml(pg, v, lang), txt = textOf(html);
+    const since = lang === "en" ? w[0] + dayOf(T_NOW, lang) + "." : "Od " + dayOf(T_NOW, lang) + " " + w[0];
+    if (!txt.includes(since) || !txt.includes(w[1])) return false;
+    if (!new RegExp('class="btn primary" data-signin-act="another">' + w[2] + "<").test(html)) return false;
+    if (!new RegExp('class="btn" data-signin-act="check">' + w[3] + "<").test(html)) return false;
+    if (/data-e-open="buy"|wygas|ended|stopped on|zatrzyma|door-nobuy/.test(html) || !html.includes("data-door-save")) return false;
+    /* What the service itself refused, and a licence that did end, are said as before. */
+    for (const other of [{ ended: T_ENDED }, { holding: { on, ends: T_UNTIL } }, { refused: "removed" }, { seat: "none" }]) {
+      if (textOf(doorHtml(pg, VIEWS.unchecked(on, other), lang)).includes(w[1])) return false;
+    }
+  }
+  return true;
+};
+
+/* A seat refused with no request sent waits on nobody, and no sentence is drawn around a date that is not there. */
+const UNASKED = { en: { full: "Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.", none: "No Etiuda licence has a seat for this account.", bad: /request to join|Trial ended|stopped on|stopped:? \./ },
+  pl: { full: "Zalogowano. Licencja organizacji nie ma wolnego miejsca. Dostęp włączy się automatycznie, gdy miejsce się zwolni.", none: "Żadna licencja Etiudy nie ma miejsca dla tego konta.", bad: /o dołączenie|zakończył się|zatrzymała się/ } };
+CASES.undated = (pg = P) => {
+  const base = { offered: ["microsoft", "google"], signedIn: "microsoft", code: CODE, works: false, now: T_NOW };
+  for (const lang of ["en", "pl"]) {
+    const w = UNASKED[lang], text = v => textOf(doorHtml(pg, Object.assign({}, base, v), lang));
+    for (const refused of ["waiting", "full"]) {
+      const t = text({ refused });
+      if (!t.includes(w.full) || w.bad.test(t)) return false;
+    }
+    const none = text({ refused: "" });
+    if (!none.includes(w.none) || w.bad.test(none)) return false;
+    /* A request with no trial behind it is said without the trial, and a stop with no date without one. */
+    const asked = text({ askLead: true }), team = text({ holding: { on: "team", ends: T_ENDS, lead: LEAD } });
+    if (/Trial ended|zakończył się/.test(asked) || !team.includes(LEAD) || /stopped on|zatrzymała się :|\bon :/.test(team)) return false;
+  }
+  return true;
+};
+
+/* A door to a team the desk knows says the team and its leader; only a team it never knew is told by its relay and its lead's print. */
+CASES.doorNamed = (pg = P) => {
+  const PRINT = "0123456789abcdef", door = over => Object.assign({ n: 0, host: "relay.example.test", print: PRINT }, over);
+  const view = d => ({ offered: ["microsoft"], signedIn: "microsoft", code: CODE, seat: "held", reached: true, keeps: true, doors: [d] });
+  const want = { en: "Front desk, led by " + LEAD, pl: "Front desk, prowadzi " + LEAD };
+  for (const lang of ["en", "pl"]) {
+    const known = panelHtml(pg, view(door({ name: "Front desk", leadName: LEAD })), lang, { noTeam: true }), txt = textOf(known).replace(/\s+,/g, ",").replace(/\s+/g, " ");
+    if (!txt.includes(want[lang]) || known.includes(PRINT) || known.includes("relay.example.test")) return false;
+    const unnamed = panelHtml(pg, view(door({ leadName: LEAD })), lang, { noTeam: true });
+    if (!textOf(unnamed).includes(LEAD) || unnamed.includes(PRINT)) return false;
+    const never = panelHtml(pg, view(door({})), lang, { noTeam: true });
+    if (!never.includes(PRINT) || !never.includes("relay.example.test")) return false;
+  }
+  return true;
+};
 
 /* Run all checks. */
 const RUN_LIST = [
@@ -1062,6 +1123,9 @@ const RUN_LIST = [
   ["dd41", "noFamilyElsewhere", "licence line: the ended, waiting, trial-over and organisation panels carry no short-form foot, and the organisation's Seat row keeps an empty value"],
   ["dd78", "trialFullDoor", "door and panel (EN & PL): the refusal trial-full is the waiting state with the designer's sentence in place of the request to join, deskDoorState marks it, and a refusal this build does not know is told as before"],
   ["dd79", "trialFullAccount", "Account (EN & PL): the Etiuda Desk on this computer tile says the designer's sentence for trial-full, the wait's own words for waiting, and nothing new for an unknown refusal"],
+  ["dd80", "unchecked", "door (EN & PL): a certificate that ran out while the seat's own end is later says since when the sign-in was not checked, with Sign in again and Check now, never ended and never a purchase"],
+  ["dd81", "undated", "door (EN & PL): a seat refused with no request sent is said as no free seat, a company with no running licence as no seat for the account, and no sentence stands around a trial or a stop that has no date"],
+  ["dd82", "doorNamed", "panel (EN & PL): a door to a team the desk knows says its name and its leader, with no host and no print; a team it never knew keeps both"],
   ["dd34", "doorNotNoneWhenDue", "review 51 B2: deskDoorState never answers none while signed in and due (waiting, full, no licence, team seat marked by another key), and paintFirstSignin never draws the retired fallback (its old left column and Signing in; was: the Sign in to Etiuda heading, which every door now carries)"],
 ];
 
@@ -1184,13 +1248,13 @@ if (!PLANTS_OFF) {
     ["    if(buyOffered()) acts+=doorPress(t(\"Buy a licence\"), !checkFilled, \"buy\"); /* plant:door-buy-order */", "    if(true) acts+=doorPress(t(\"Buy a licence\"), !checkFilled, \"buy\");"],
     "noBuyDoor");
   await plant("ddp63", SIGNIN_PATH,
-    ["  const note=buyOffered() || managedFull || freed || replaced ? \"\" : '<p class=\"sgn-cap door-nobuy\">'", "  const note=true ? \"\" : '<p class=\"sgn-cap door-nobuy\">'"],
+    ["  const note=buyOffered() || managedFull || freed || replaced || unchecked ? \"\" : '<p class=\"sgn-cap door-nobuy\">'", "  const note=true ? \"\" : '<p class=\"sgn-cap door-nobuy\">'"],
     "noBuyDoor");
   await plant("ddp64", SIGNIN_PATH,
     ["const acts=[{act:\"check\", label:t(\"Check now\"), solid:true}].concat(buyOffered() ? [{act:\"buy\", label:t(\"Buy\")}] : [], [acct]); /* plant:panel-buy-order */", "const acts=[{act:\"check\", label:t(\"Check now\"), solid:true}, {act:\"buy\", label:t(\"Buy\")}, acct];"],
     "noBuyPanel");
   await plant("ddp65", SIGNIN_PATH,
-    ["nobuy:buyOffered() ? \"\" : t(\"Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here.\"), /* plant:panel-nobuy-line */", "nobuy:\"\","],
+    ["nobuy:buyOffered() ? \"\" : t(\"A team leader's invitation gives a seat and appears here.\"), /* plant:panel-nobuy-line */", "nobuy:\"\","],
     "noBuyPanel");
   await plant("ddp61", SIGNIN_PATH,
     ["const acts=[{act:\"check\", label:t(\"Check now\"), solid:true}].concat(buyOffered() ? [{act:\"buy\", label:t(\"Buy\")}] : [], [acct]); /* plant:panel-buy-order */", "const acts=[{act:\"ask\", label:t(\"Ask a team's lead…\"), solid:true}, {act:\"check\", label:t(\"Check now\")}, acct];"],
@@ -1204,7 +1268,7 @@ if (!PLANTS_OFF) {
     ["if(on===\"team\") return lead ? named(", "if(on===\"team\") return true ? named("],
     "noName");
   await plant("ddp21n", SIGNIN_PATH,
-    ["    lead ? fill(t(\"Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}", "    true ? fill(t(\"Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}"],
+    ["    lead ? fill(trial ? t(\"Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}", "    true ? fill(trial ? t(\"Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}"],
     "noName");
   await plant("ddp22n", SIGNIN_PATH,
     ["return [\"\", teamName ? fill(t(\"A seat on the team {TEAM}; it renews by itself.\")", "return [\"\", true ? fill(t(\"A seat on the team {TEAM}; it renews by itself.\")"],

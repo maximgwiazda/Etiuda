@@ -77,7 +77,7 @@ function resetAppState(){
   cards=[]; railSel=-1; railOrder=[]; railMarkIdx=-1; railMatch=null;
   railSortT=0; railSettled=true; railMarkUsed=false; catsDropArmed=false; pickRun=false; semiKind=null;
   catOrder=[]; cats=[]; shown=[]; entrySel=null; pendingScrollHit=false; intentIdxs=[]; intentText="";
-  cardCounts={}; dragState=null; suppressClick=false; swapLock=0; editionView=false;
+  cardCounts={}; dragState=null; suppressClick=false; swapLock=0; editionView=false; editionOnly=null;
 }
 function setRailSel(v){ railSel=v; }
 function setRailOrder(v){ railOrder=v; }
@@ -90,8 +90,11 @@ function setCatsDropArmed(v){ catsDropArmed=v; }
 function setPickRun(v){ pickRun=v; }
 function setSemiKind(v){ semiKind=v; }
 function setCatOrder(v){ catOrder=v; }
-function setCats(v){ cats=v; editionView=false; }
-function setEditionView(v){ editionView=!!v; }
+/* The replies the revision's view is narrowed to, or null for all it marked. */
+let editionOnly=null;
+function setEditionOnly(v){ editionOnly=v; }
+function setCats(v){ cats=v; editionView=false; editionOnly=null; }
+function setEditionView(v){ editionView=!!v; editionOnly=null; }
 /* NOTHING OF ANYBODY'S ON THE DESK: no cards at all and no category chosen. The empty
    screen is what this paints, and it is also when the folder's catalog is offered at boot,
    so the two read one definition and cannot drift apart about what empty means. */
@@ -123,6 +126,7 @@ export {
   semiKind,
   cats,
   editionView,
+  editionOnly,
   shown,
   entrySel,
   pendingScrollHit,
@@ -148,6 +152,7 @@ export {
   setCatOrder,
   setCats,
   setEditionView,
+  setEditionOnly,
   wholeThingEmpty,
   setShown,
   putEntrySel,

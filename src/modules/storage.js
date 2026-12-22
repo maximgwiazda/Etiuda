@@ -270,6 +270,8 @@ function eDeskNewer(){
     return (v && typeof v==="object" && Number.isInteger(v.schema)) ? { app:String(v.app||""), schema:v.schema } : null;
   }catch(e){ return null; }
 }
+/* True where the desk's file could not be read, or a later Etiuda saved it: what the person chose is then not known. */
+function eDeskShut(){ return !!(E_DESK && E_DESK.unread) || !!eDeskNewer(); }
 function eDeskRefusedSeen(kept){
   try{ if(E_DESK && typeof E_DESK.host.deskRefusedSeen==="function") E_DESK.host.deskRefusedSeen(String(kept||"")); }catch(e){}
 }
@@ -362,7 +364,7 @@ function nsDel(name){ lsDel(nsKey(name)); }
    catalog's own id and shows only while it is loaded, and what is made on the empty desk is loose,
    under this build's namespace. LAYER_KEYS is the whole layer; the rest of a namespace is the desk's. Shared and SharedOwn are
    read by nothing; a desk that holds them keeps them with the layer and clears them with it. */
-const LAYER_KEYS=["Pack","Stats","Days","CatOrder","IntentOrder","LinksAside","RequestsAside","LooseId","Shared","SharedOwn","SharedFile","EditionMarks","LeadNotes","Flags","FlagEnds"];
+const LAYER_KEYS=["Pack","Stats","Days","CatOrder","IntentOrder","LinksAside","RequestsAside","LooseId","Shared","SharedOwn","SharedFile","EditionMarks","News","LeadNotes","Flags","FlagEnds"];
 function layerNsOf(c){
   const id=c ? String(c.id||"").trim() : "";
   return id ? eNsFor(id) : E_NS;
@@ -422,6 +424,7 @@ export {
   eDeskHome,
   eHomeless,
   eDeskNewer,
+  eDeskShut,
   eDeskRefused,
   eDeskRefusedSeen,
   eNsFor,

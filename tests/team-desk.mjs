@@ -875,12 +875,18 @@ try {
         setAttribute(k, v) { this.attrs[k] = String(v); },
         appendChild(c) { c.parent = this; this.children.push(c); if (c.id) nodes.set(c.id, c); return c; },
         remove() { if (this.parent) this.parent.children = this.parent.children.filter(x => x !== this); if (this.id && nodes.get(this.id) === this) nodes.delete(this.id); this.parent = null; },
-        get firstChild() { return this.children[0] || null; } });
-      const textOf = e => (e.textContent || "") + (e.children || []).map(textOf).join("");
+        get firstChild() { return this.children[0] || null; },
+        /* What the revision's bubble asks of an element besides: markup kept as text, and its one button by index. */
+        get isConnected() { return !!this.parent; }, acts: {}, html: "",
+        set innerHTML(v) { this.html = String(v); }, get innerHTML() { return this.html; },
+        querySelector(sel) { const m = /data-rv-act="(\d+)"/.exec(sel); return m ? (this.acts[m[1]] = this.acts[m[1]] || { onclick: null, focus() {} }) : null; },
+        querySelectorAll: () => [], getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, addEventListener() {}, contains: () => false });
+      /* The bubble's title and line, its buttons left out. */
+      const said = e => e.html.replace(/<div class="tour-actions">.*$/, "").replace(/<[^>]+>/g, "").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
       const pause = ms => new Promise(r => setTimeout(r, ms));
       const was = { document: globalThis.document, host: window.E_HOST, add: globalThis.addEventListener, remove: globalThis.removeEventListener };
-      const LATER_EN = "Updates for this team are paused because its signature cannot be trusted. Notify the team leader. Notify the team leader.";
-      const TWO_PL = "Aktualizacje tego zespołu są wstrzymane. Należy powiadomić lidera zespołu. Należy powiadomić lidera zespołu.";
+      const LATER_EN = "Updates are pausedThe team's signature cannot be trusted. Notify the team leader.";
+      const TWO_PL = "Aktualizacje są wstrzymaneNależy powiadomić lidera zespołu.";
       const T = "t-" + crypto.randomBytes(4).toString("hex");
       const keyN = n => crypto.createHash("sha256").update("fork " + n).digest("hex");
       const asked = [];
@@ -899,20 +905,23 @@ try {
         const HK = await import(MOD("hooks.js"));
         HK.hooks.render = () => {};
         const ST = await import(MOD("storage.js")), page = TJ || await import(MOD("team-join.js"));
-        const notice = () => { const n = nodes.get("eTeamFork"); return n && n.children[0] ? textOf(n.children[0]) : ""; };
+        /* The one bubble at the catalog's name, at a gap, with nothing moving. */
+        const REV = await import(MOD("revision.js"));
+        REV.wireRevision({ atGap: () => true });
+        const notice = () => { const n = nodes.get("eRevNews"); return n ? said(n) : ""; };
+        ST.lsSet("eMotionOff", "1");
         ST.lsSet("eUiLang", "en");
         page.wireTeamJoin();
         await pause(30);
         out.firstShown = notice() === LATER_EN ? "shown" : notice();
-        const buttons = [];
-        (function walk(e) { if (e.tag === "button") buttons.push(e); for (const c of e.children || []) walk(c); })(nodes.get("eTeamFork") || { children: [] });
-        if (buttons.length) buttons[buttons.length - 1].onclick();
+        const open = nodes.get("eRevNews");
+        if (open && open.acts[0] && open.acts[0].onclick) open.acts[0].onclick();
         await pause(30);
         out.seenFirst = fork.seen;
-        out.downAfter = !nodes.get("eTeamFork");
+        out.downAfter = !nodes.get("eRevNews");
         took(view());
         await pause(30);
-        out.stays = !nodes.get("eTeamFork");
+        out.stays = !nodes.get("eRevNews");
         fork = { kind: "later", key: keyN(3), seen: false };
         took(view());
         await pause(30);
@@ -938,7 +947,7 @@ try {
          Said before: "the page shows the fork on the team's lasting notice in the copywriter's words, here one after the other in English and two at once in
          Polish, and a dismissal reaches the shell", through a folder team's shell. */
       check(d.firstShown === "shown" && d.pl === d.TWO_PL && d.asked.some(a => a[0] === "fork-seen" && a[1] !== undefined) && d.seenFirst === true,
-        "14by the page shows the fork on the team's lasting notice in the copywriter's words, one fork in English and another in Polish, and a dismissal reaches the shell"
+        "14by the page shows the fork in the bubble at the catalog's name, one fork in English and another in Polish, and closing it reaches the shell"
         + " as fork-seen for the team: English " + JSON.stringify(d.firstShown) + ", Polish " + JSON.stringify(d.pl) + ", asked fork-seen "
         + d.asked.filter(a => a[0] === "fork-seen").length + ", seen " + d.seenFirst);
       /* MOVED likewise. Said before: "a dismissed fork stays dismissed, and a second fork with a different key is said", with the second file landing after a restart. */

@@ -339,7 +339,7 @@ async function main() {
     ["unavailable, nothing sealed on this computer", { ...ON, line: "unavailable", why: "" }, "Not syncing", "Not available on this account: this computer cannot keep it locked for this Windows account. Everything works on this computer as before.", "none", false],
     ["taken off the account's list", { ...ON, line: "removed", on: false, why: "other" }, "Not syncing", "This computer no longer syncs: sync was turned off for it on another of this account's computers. What it already holds stays readable here. Turning sync on here again brings it back.", "switch", false],
     ["the set-aside did not finish", { ...ON, line: "ask", on: false }, "Not syncing", "Account sync did not complete. Etiuda Desk retries on next start and daily.", "none", false],
-    ["conflict", { ...ON, line: "conflict" }, "Syncing", "Edited on two computers. The newer change is active and the earlier version is kept.", "switch", true],
+    ["conflict", { ...ON, line: "conflict" }, "Syncing", "Changed on two computers. The newer change is in use.", "switch", true],
     ["paused", { ...ON, line: "paused", since: Date.UTC(2026, 10, 11, 12) }, "Not syncing", "Paused since 11 Nov" + Y26 + ". It resumes when this computer reaches our service.", "switch", true],
     ["the store's room full", { ...ON, line: "full" }, "Not syncing", "Sync is full, so new changes stay on this computer until something is removed.", "switch", true],
     ["no seat", { ...ON, line: "noseat" }, "Not syncing", "Sync paused until this account holds a seat.", "switch", true],
@@ -532,7 +532,7 @@ async function main() {
       await sleep(120);
       const painted = await p.evaluate(() => window.__st.opened || 0);
       const w = await whyOf(p), told = await p.evaluate(() => window.__st.opened || 0);
-      return { quiet, painted, why: w.text, told, ok: quiet === 0 && painted === 0 && w.text === "Edited on two computers. The newer change is active and the earlier version is kept." && told === 1 };
+      return { quiet, painted, why: w.text, told, ok: quiet === 0 && painted === 0 && w.text === "Changed on two computers. The newer change is in use." && told === 1 };
     } finally { await p.close(); }
   };
   {

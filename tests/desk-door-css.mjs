@@ -9,6 +9,7 @@
  * the built engine page and reads computed style and boxes in the page's own layout.
  *
  *   dc1 the band is 30px high, in English and in Polish, its words on one line
+ *   dc9 the scenario panel begins below the band, docked and not, at 760, 1280 and 1920, so none of the band's words are behind it
  *   dc2 the way on is filled accent with white words at rest and under the pointer on the full-screen door, and in state 4's
  *       panel, now the account bubble, the bubble's own white button with its blue words (was: filled accent with white words in the panel too)
  *   dc3 the way on, focused from the keyboard, is still filled, and the page's own 2px outline is drawn round it
@@ -39,7 +40,7 @@ const puppeteer = require("puppeteer-core");
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD_DIR = pathToFileURL(path.join(ROOT, "src", "modules")).href + "/";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const CHECKS = 8, PLANTS = 9;
+const CHECKS = 9, PLANTS = 10;
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 const PRIO = E.belowNormal();
@@ -165,6 +166,21 @@ async function measure(page) {
       return { h: r.height, w: r.width, vw: innerWidth, oneLine: s.height <= lh * 1.5, scrollOk: b.scrollWidth <= b.clientWidth + 1 };
     }, FIX.band[lang].replace(/&/g, "&amp;").replace(/</g, "&lt;")));
   }
+  /* The panel's top beside the band's foot, docked and not, as the window narrows and widens. */
+  out.clear = [];
+  for (const width of [760, 1280, 1920]) {
+    await page.setViewport({ width, height: 900, deviceScaleFactor: 1 });
+    await sleep(500);
+    out.clear.push(await page.evaluate(() => {
+      const foot = document.getElementById("doorBand").getBoundingClientRect().bottom, panel = document.getElementById("intentRail");
+      const top = () => panel.getBoundingClientRect().top, on = document.body.classList.contains("rail-on");
+      document.body.classList.add("rail-on"); const docked = top();
+      document.body.classList.remove("rail-on"); const undocked = top();
+      document.body.classList.toggle("rail-on", on);
+      return { foot, docked, undocked };
+    }));
+  }
+  await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
   await page.evaluate(() => { const b = document.getElementById("doorBand"); b.hidden = true; b.innerHTML = ""; });
 
   const putDoor = (html) => page.evaluate((h) => {
@@ -270,6 +286,7 @@ function readChecks(m) {
       && m.off.before && m.off.sameRow,
     dc6: panels.length === 2 && panels.every(p => p.rows && p.rows.n === 2 && p.rows.sameTop && near(p.rows.gap, 8, 0.5) && p.rows.inside
       && p.rows.below && p.rows.restN === 1),
+    dc9: !!m.clear && m.clear.length === 3 && m.clear.every(c => c.foot > 0 && c.docked >= c.foot && c.undocked >= c.foot) && m.clear,
     dc8: !!m.lone && m.lone.n === 1 && m.lone.primary && onBubble(m.lone, m.bub),
   };
 }
@@ -282,8 +299,9 @@ const DESCR = {
   dc5: "the offline box is a flex row: an 18px glyph at 70% opacity beside its words",
   dc8: "the account bubble's one act, Account settings, is the bubble's white primary with the bubble's words",
   dc6: "state 4's panel is two rows: Check now and Buy 8px apart inside the panel, Account settings under them, in both languages",
+  dc9: "the scenario panel begins below the band, docked and not, at every width",
 };
-const ORDER = ["dc1", "dc2", "dc3", "dc4", "dc5", "dc6", "dc8"];
+const ORDER = ["dc1", "dc2", "dc3", "dc4", "dc5", "dc6", "dc8", "dc9"];
 
 const scratch = [];
 try {
@@ -306,6 +324,7 @@ try {
       ["dcp5", "dc5", ".door-off-glyph{flex:none;margin-top:1px;opacity:.7}", ".door-off-glyph{flex:none;margin-top:1px}"],
       ["dcp6", "dc5", ".door-off{display:flex;gap:10px;", ".door-off{display:block;gap:10px;"],
       ["dcp7", "dc6", ".door-on-row{display:flex;gap:8px;flex-wrap:nowrap;margin-top:14px}", ".door-on-row{display:block;margin-top:14px}"],
+      ["dcp10", "dc9", "if(band && !band.hidden) bottom=Math.max(bottom, band.getBoundingClientRect().bottom);", ""],
       ["dcp9", "dc8", "const lone = d.acts && d.acts.length === 1", "const lone = false && d.acts.length === 1"],
       ["dcp8", "dc2", ".sgn-bub .btn.primary,.sgn-bub .btn.primary:not([disabled]):hover,.sgn-bub .btn.primary:not([disabled]):focus-visible{background:var(--bub-main,#fff);", ".sgn-bub .btn.primary,.sgn-bub .btn.primary:not([disabled]):hover,.sgn-bub .btn.primary:not([disabled]):focus-visible{background:var(--accent);"],
     ];

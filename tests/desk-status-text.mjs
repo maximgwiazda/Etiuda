@@ -215,7 +215,8 @@ const happens = (page, fn, ms) => page.waitForFunction(fn, { timeout: ms, pollin
 
 async function main() {
   const callers = problemCallers();
-  check(callers.n >= 4 && !callers.bad.length, "st13 every statusProblem call is a clearing one or names its route: a bubble that spoke it, or the live region", callers);
+  // At least the save trouble's two, or the scan has found nothing to read.
+  check(callers.n >= 2 && !callers.bad.length, "st13 every statusProblem call is a clearing one or names its route: a bubble that spoke it, or the live region", callers);
   /* The scan shown red on invented sources: a notice raised in another function covers nothing, one in the same function or in the call's own arguments does. */
   const toy = src => callsIn(src, "toy.js", { n: 0, bad: [] }).bad.length;
   check(toy('function a(){ eNotice("x",t,b,()=>{ statusProblem("k",m,"bubble"); }); }') === 0
@@ -388,16 +389,24 @@ async function main() {
       });
       check(heard[0] === "A problem nobody has spoken." && heard[1] === "", "st13 a problem handed no route is heard through the live region, and one a bubble has spoken is not heard twice", heard);
 
-      // st14: the wait for a newer Etiuda is a problem line, no button, heard once; the host saying none takes it down.
-      await page.evaluate(() => { document.getElementById("eSay").textContent = ""; window.__desk.newer({ name: "lamp.ec", version: "9.9.9" }); });
-      await sleep(400);
-      const nw = await page.evaluate(() => { const b = document.querySelector("#stxProblems .stx-bad"); return { want: window.eNeedsNewerLine("9.9.9"), text: b && b.textContent,
-        button: !!(b && b.querySelector("button, a")), say: document.getElementById("eSay").textContent, toast: document.getElementById("toast").classList.contains("show") }; });
+      // st14: the wait for a newer Etiuda is a word beside the catalog's name for as long as it lasts, and one bubble, heard as every
+      // bubble is (role="status"); the host saying there is none takes both down.
+      await page.evaluate(() => { window.__desk.newer({ name: "lamp.ec", version: "9.9.9" }); });
+      const stood = await happens(page, () => !!document.getElementById("eRevNews"), 6000);
+      const atName = () => page.evaluate(() => { const b = document.querySelector("#eRevNews:not(.e-gone)"), chip = document.querySelector("#catNow .cn-chip");
+        return { chip: chip && chip.offsetWidth > 0 ? chip.textContent : "", role: b ? b.getAttribute("role") : "", bubble: b ? b.innerText.replace(/\s+/g, " ").trim() : "",
+          line: !!document.querySelector("#stxProblems .stx-bad"), toast: document.getElementById("toast").classList.contains("show") }; });
+      const nw = await atName();
+      await page.evaluate(() => { const c = document.querySelector('#eRevNews [data-rv-act="0"]'); if (c) c.click(); window.__desk.newer({ name: "lamp.ec", version: "9.9.9" }); });
+      await sleep(1500);
+      const closed = await atName();
       await page.evaluate(() => { window.__desk.newer(null); });
-      await sleep(200);
-      const nwGone = await problemLine(page);
-      check(nw.text && nw.text === nw.want && !nw.button && nw.say === nw.want && !nw.toast && !nwGone,
-        "st14 the wait for a newer Etiuda stands as a problem line with its words and no button, is heard once, and goes when the host says there is none", { nw, nwGone });
+      await sleep(300);
+      const nwGone = await atName();
+      check(stood && nw.chip === "update needed" && nw.role === "status" && nw.bubble.indexOf("The next revision needs Etiuda Desk 9.9.9") === 0
+        && nw.bubble.indexOf("after Etiuda Desk is updated") > -1 && !nw.line && !nw.toast
+        && closed.chip === "update needed" && !closed.bubble && !nwGone.chip && !nwGone.bubble,
+        "st14 the wait for a newer Etiuda is a word beside the catalog's name for as long as it lasts and one bubble, said once, and both go when the host says there is none", { stood, nw, closed, nwGone });
     } catch (e) { check(false, "the scene crashed: " + String(e && e.message).slice(0, 160)); } finally { await page.close(); }
   }
   {
