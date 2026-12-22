@@ -85,7 +85,7 @@ const BASE_BOXES = {
   1: {
     card:       { w: 435.33, h: 66 },
     menu:       { w: 232, h: 201 },
-    dialog:     { w: 560, h: 673 },
+    dialog:     { w: 760, h: 620 },
     facts:      { w: 377.56, h: 806 },
     pills:      { w: 822, h: 156 },
     intentRail: { w: 228, h: 711 },
@@ -93,7 +93,7 @@ const BASE_BOXES = {
   2: {
     card:       { w: 435.33, h: 66 },
     menu:       { w: 232, h: 201 },
-    dialog:     { w: 560, h: 673 },
+    dialog:     { w: 760, h: 620 },
     facts:      { w: 377.56, h: 806 },
     pills:      { w: 822, h: 156 },
     intentRail: { w: 228, h: 711 },

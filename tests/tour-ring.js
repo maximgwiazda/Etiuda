@@ -1,9 +1,9 @@
 /* The tour's ring on the card editor, board 982 finding 2.
  *
- * On the step titled "A new reply", opening another section glides the editor. Once that
- * glide has ended and the ring has stopped moving, each edge of the ring sits 4px outside
- * the editor (that step's air), the four gaps within 2px of 4 and of each other, and the
- * bubble covers neither Save nor Cancel.
+ * On the step titled "A new reply", another section is opened; the editor keeps its size.
+ * Once the ring has stopped moving, each of its edges sits 4px outside the editor (that
+ * step's air), the four gaps within 2px of 4 and of each other, and the bubble covers
+ * neither Create nor Cancel.
  *
  * Headless Chrome, one window, the fixtures' catalog beside the engine. The day word is
  * set by the command that launches this file. A direct run only.
@@ -40,11 +40,8 @@ function main() {
     await reachNewCard(page);
     const found = await page.evaluate(() => {
       const card = document.getElementById("modalCard");
-      const folds = card ? [...card.querySelectorAll("details.mf-fold")] : [];
-      const fold = folds.find(d => !d.open && ((d.querySelector(".mf-lab") || {}).textContent || "").trim() === "Keywords")
-        || folds.find(d => !d.open);
-      if (!fold) return { error: "no closed section" };
-      const sum = fold.querySelector("summary");
+      const sum = card && card.querySelector('.edp-s[data-sec="keys"]');
+      if (!sum || sum.classList.contains("edp-on")) return { error: "no other section" };
       sum.scrollIntoView({ block: "center", inline: "nearest" });
       const r = sum.getBoundingClientRect();
       let hit = null;
@@ -54,7 +51,7 @@ function main() {
         if (el && (el === sum || sum.contains(el))) { hit = { x: x, y: y }; break; }
       }
       return {
-        lab: ((fold.querySelector(".mf-lab") || {}).textContent || "").trim().slice(0, 24),
+        lab: ((sum.querySelector(".edp-lab") || {}).textContent || "").trim().slice(0, 24),
         before: card.offsetHeight,
         hit: hit,
         x: r.left + 10,
@@ -62,30 +59,12 @@ function main() {
       };
     });
     if (found.error) throw new Error(found.error);
-    await page.evaluate(() => {
-      const card = document.getElementById("modalCard");
-      window.__ringSamples = [];
-      const t0 = performance.now();
-      window.__ringTimer = setInterval(() => {
-        const rect = card.getBoundingClientRect();
-        window.__ringSamples.push({
-          t: Math.round(performance.now() - t0),
-          scale: String(getComputedStyle(card).scale),
-          visual: Math.round(rect.height),
-          layout: card.offsetHeight
-        });
-      }, 40);
-    });
     let how = "pointer";
     if (found.hit) await page.mouse.click(found.hit.x, found.hit.y);
     else {
       how = "dispatched press";
       await page.evaluate(() => {
-        const card = document.getElementById("modalCard");
-        const folds = [...card.querySelectorAll("details.mf-fold")];
-        const fold = folds.find(d => !d.open && ((d.querySelector(".mf-lab") || {}).textContent || "").trim() === "Keywords")
-          || folds.find(d => !d.open);
-        const sum = fold.querySelector("summary");
+        const sum = document.querySelector('#modalCard .edp-s[data-sec="keys"]');
         const r = sum.getBoundingClientRect();
         sum.dispatchEvent(new PointerEvent("pointerdown", {
           bubbles: true, cancelable: true, pointerId: 1, pointerType: "mouse",
@@ -95,24 +74,9 @@ function main() {
       });
     }
     await sleep(520);
-    const sampled = await page.evaluate(() => {
-      clearInterval(window.__ringTimer);
-      const samples = window.__ringSamples || [];
-      const card = document.getElementById("modalCard");
-      const open = [...card.querySelectorAll("details.mf-fold")].filter(d => d.open)
-        .map(d => ((d.querySelector(".mf-lab") || {}).textContent || "").trim().slice(0, 24));
-      delete window.__ringSamples;
-      delete window.__ringTimer;
-      return { samples: samples, open: open };
-    });
-    const glide = (sampled.samples || []).find(s => {
-      const scale = s.scale;
-      const ident = scale === "none" || scale === "1" || scale === "1 1" || scale === "1 1 1";
-      return !ident || Math.abs(s.visual - s.layout) > 2;
-    });
-    if (!glide) throw new Error("the section did not glide (" + how + ", open now: " + (sampled.open || []).join(", ") + ")");
+    if (!(await page.$('#modalCard .edp-s[data-sec="keys"].edp-on'))) throw new Error("the section did not open (" + how + ")");
     const still = await waitHole(page);
-    if (!still) throw new Error("the ring did not settle after the glide");
+    if (!still) throw new Error("the ring did not settle after the section opened");
     const box = await page.evaluate(() => {
       const editor = document.getElementById("modalCard").getBoundingClientRect();
       const hole = document.getElementById("tourHole").getBoundingClientRect();
@@ -129,13 +93,13 @@ function main() {
         editor: { left: editor.left, top: editor.top, right: editor.right, bottom: editor.bottom, width: editor.width, height: editor.height },
         hole: { left: hole.left, top: hole.top, right: hole.right, bottom: hole.bottom, width: hole.width, height: hole.height },
         bubble: { left: left, top: top, right: left + bw, bottom: top + bh, width: bw, height: bh, side: bub.getAttribute("data-side") },
-        save: word("Save"),
+        save: word("Create"),
         cancel: word("Cancel"),
         after: document.getElementById("modalCard").offsetHeight,
         title: (document.getElementById("tourTitle") || {}).textContent || ""
       };
     });
-    const line = judge(box, found, how, glide, errs);
+    const line = judge(box, found, how, errs);
     console.log(line.text);
     exitCode = line.ok ? 0 : 1;
   })().catch(e => {
@@ -155,7 +119,7 @@ function overlaps(a, b) {
   return w > 0.5 && h > 0.5;
 }
 
-function judge(box, found, how, glide, errs) {
+function judge(box, found, how, errs) {
   const e = box.editor, h = box.hole;
   const gaps = {
     L: e.left - h.left,
@@ -166,18 +130,18 @@ function judge(box, found, how, glide, errs) {
   const vals = [gaps.L, gaps.T, gaps.R, gaps.B];
   const airOk = vals.every(g => Math.abs(g - AIR) <= SLOP);
   const agree = Math.max(...vals) - Math.min(...vals) <= SLOP;
-  const grew = Math.abs(box.after - found.before) >= 24;
+  const same = Math.abs(box.after - found.before) <= 1;
   const titleOk = box.title === "A new reply";
   const saveHit = overlaps(box.bubble, box.save);
   const cancelHit = overlaps(box.bubble, box.cancel);
-  const buttons = !box.save || !box.cancel ? "Save or Cancel was not on the editor" : (saveHit || cancelHit)
-    ? "bubble covers " + [saveHit ? "Save" : "", cancelHit ? "Cancel" : ""].filter(Boolean).join(" and ")
-    : "bubble covers neither Save nor Cancel";
+  const buttons = !box.save || !box.cancel ? "Create or Cancel was not on the editor" : (saveHit || cancelHit)
+    ? "bubble covers " + [saveHit ? "Create" : "", cancelHit ? "Cancel" : ""].filter(Boolean).join(" and ")
+    : "bubble covers neither Create nor Cancel";
   const gapText = "L " + round1(gaps.L) + " T " + round1(gaps.T) + " R " + round1(gaps.R) + " B " + round1(gaps.B);
-  const ok = airOk && agree && grew && titleOk && box.save && box.cancel && !saveHit && !cancelHit && errs.length === 0;
+  const ok = airOk && agree && same && titleOk && box.save && box.cancel && !saveHit && !cancelHit && errs.length === 0;
   const why = [];
   if (!titleOk) why.push("title is " + JSON.stringify(box.title));
-  if (!grew) why.push("editor height " + found.before + " to " + box.after);
+  if (!same) why.push("editor height " + found.before + " to " + box.after);
   if (!airOk || !agree) why.push("ring air " + gapText + " (want each within 2 of 4)");
   if (!box.save || !box.cancel || saveHit || cancelHit) why.push(buttons);
   if (errs.length) why.push("page error: " + errs[0]);
@@ -186,9 +150,7 @@ function judge(box, found, how, glide, errs) {
     + "; editor " + Math.round(e.width) + "x" + Math.round(e.height)
     + " ring " + Math.round(h.width) + "x" + Math.round(h.height)
     + "; section " + found.lab + " by " + how
-    + "; bubble side " + (box.bubble.side || "none")
-    + "; glide scale=" + glide.scale + " visual " + glide.visual + " layout " + glide.layout
-    + " at " + glide.t + "ms";
+    + "; bubble side " + (box.bubble.side || "none");
   return { ok: ok, text: text };
 }
 

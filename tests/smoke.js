@@ -2190,10 +2190,10 @@ const t0 = Date.now();
   await p.keyboard.press("Escape"); await settle(p, "s71 keyboard.press('Escape')");
   const edit = await p.evaluate(() => { const btn = [...document.querySelectorAll(".card .cacts button")].find(x => /edit|edytuj|full editor/i.test((x.title || "") + " " + (x.getAttribute("aria-label") || ""))); if (!btn) return false; btn.click(); return true; });
   await settle(p, "s72 const edit = evaluate(() => { const btn = [...document.querySelectorA...");
-  const ed = await p.evaluate(async () => { const ds = [...document.querySelectorAll("#modalCard details.mf-fold")]; const d = ds.find(x => !x.open) || ds[0]; if (!d) return { n: 0 };
-    const was = d.open; d.querySelector("summary").click(); await __smokeSettle(10000, "i54 const was = d.open; d.querySelector('summary').click()"); const s = document.getElementById("meSave"); if (s) s.click(); await __smokeSettle(10000, "i55 const s = document.getElementById('meSave'); if (s) s.cli...");
-    return { n: ds.length, toggled: d.open !== was, saved: !!s }; });
-  check(edit && ed.n > 0 && ed.toggled && ed.saved, "the card editor opens, a fold toggles, Save runs (" + ed.n + " folds)");
+  const ed = await p.evaluate(async () => { const ds = [...document.querySelectorAll("#modalCard .edp-s")]; const d = ds.find(x => !x.classList.contains("edp-on")); if (!d) return { n: 0 };
+    d.click(); await __smokeSettle(10000, "i54 d.click() on another section"); const moved = d.classList.contains("edp-on"); const s = document.getElementById("meSave"); if (s) s.click(); await __smokeSettle(10000, "i55 const s = document.getElementById('meSave'); if (s) s.cli...");
+    return { n: ds.length, moved: moved, saved: !!s }; });
+  check(edit && ed.n > 0 && ed.moved && ed.saved, "the card editor opens, another section opens, Save runs (" + ed.n + " sections)");
   await p.keyboard.press("Escape"); await settle(p, "s73 keyboard.press('Escape')");
   /* Board item 324. OPENING THE EDITOR IS NOT THE EDITOR FINDING THE CARD. openCardEditor falls
      back to an empty template when findCard() returns null, so every word of the check above is

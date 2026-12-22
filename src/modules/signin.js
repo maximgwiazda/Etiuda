@@ -884,6 +884,7 @@ function paintDoorBand(){
     if(!dot) btn.insertAdjacentHTML("beforeend", '<span class="door-btn-dot" aria-hidden="true"></span>');
     btn.title=band.tip;
   }else if(dot) dot.remove();
+  hooks.accountPainted();
 }
 /* THE DOOR'S CONTENT for the view `v`, whatever form draws it: {moment, ident, heading, line, say, calm, code, providers, cap, privacy, foot,
    acts: [{act, label, solid}]}; null where there is no door. The shell is separate from what it does: signinPanelHtml is the one
@@ -1682,6 +1683,7 @@ export {
   signinChanged,
   signinChoosingNow,
   signinOpenNow,
+  closeSigninPanel,
   signinClicks,
   signinInvitedHtml,
   signinInvitedLine,

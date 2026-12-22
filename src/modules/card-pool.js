@@ -25,7 +25,7 @@ function dropCardPool(){ cardPool=new Map(); }
 function patchCard(el,it){
   // className is assigned WHOLE: a class put on a card from outside the render dies at the next pick,
   // all but the deck's own, which the same render reads again: see deckCarry.
-  el.className="card"+(it.hidden?" is-hidden":"")+(it.folded?" is-folded":"")+(it.rw?" rw-on":"")+(it.hit?" intent-hit":"")
+  el.className="card"+(it.hidden?" is-hidden":"")+(it.folded?" is-folded":"")+(it.rw?" rw-on":"")+(it.busy?" rw-busy":"")+(it.hit?" intent-hit":"")
     +(it.catHit?" cat-hit":"")+(it.own?" in-own":"")+(it.dragging?" dragging":"")+deckCarry(el);
   el.setAttribute("title",it.dragTip);
   el.setAttribute("data-i",it.i);
@@ -37,8 +37,7 @@ function patchCard(el,it){
      would file every badge between the mark and the words it marks. */
   const anchor=head.querySelector(".cstamp")||head.querySelector(".ctitle");
   if(!anchor) return;
-  // The flag's mark follows the title and its stamp, and the badges follow the mark.
-  const after=head.querySelector(":scope>.cflag")||anchor;
+  const after=anchor;
   let hitB=head.querySelector(".cbadge.hit"), catB=head.querySelector(".cbadge.cat");
   if(it.hit && !hitB){ hitB=parseCardHtml(it.body().hitBadge); after.insertAdjacentElement("afterend",hitB); }
   else if(!it.hit && hitB){ hitB.remove(); hitB=null; }

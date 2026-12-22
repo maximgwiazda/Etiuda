@@ -1,7 +1,7 @@
 import { CONTENT_LANGS } from "./content-model.js";
 import { mgReduceMotion } from "./motion.js";
 import { formatActionChord } from "./shortcuts.js";
-import { t, toast } from "./ui-lang.js";
+import { t } from "./ui-lang.js";
 import { cssEsc } from "./css-esc.js";
 import { esc } from "./esc.js";
 
@@ -44,16 +44,6 @@ function markMissing(el, ev){
     if(fold && !fold.querySelector(".is-missing")) fold.classList.remove("mf-missing");
   };
   el.addEventListener(kind,clear);
-}
-/* ALL OF THEM, NOT THE FIRST: a form with two gaps was two rejected Saves, each teaching one.
-   Everything empty is marked; the dialog LANDS on the first, which is the one whose tab or
-   fold opens. With one gap the toast still names it - with several, only the marks can. */
-function edReportMissing(items){
-  if(!items.length) return false;
-  items.forEach(it=>it.mark());
-  items[0].land();
-  toast(items.length===1 ? items[0].msg : "Some required fields are empty");
-  return true;
 }
 /* Naming the tab as well as the box: a validation message about a field nobody can see is a
    dead end. Every caller is a failed Save, which is why it marks as well as lands. */
@@ -99,7 +89,6 @@ export {
   langPane,
   langFieldId,
   markMissing,
-  edReportMissing,
   langFocus,
   wireLangTabs,
   langEndonym
