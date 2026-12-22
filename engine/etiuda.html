@@ -4418,6 +4418,8 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .lw-head,.sx.lm-lib .sx-card .mg-cat-row,.mg-cat-body .manage-row.mg-card{
   display:grid!important;grid-template-columns:var(--cols)!important;align-items:center;gap:0 14px;box-sizing:border-box
 }
+/* A reply a search leaves out stays out: the grid above is !important and would draw it over its hidden mark. */
+.mg-cat-body .manage-row.mg-card[hidden]{display:none!important} /* plant:library-row-hidden */
 .lw-head{
   padding:9px 12px 9px 10px;font:600 11.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
   border-bottom:1px solid var(--line-strong);position:sticky;top:-24px;background:var(--panel);z-index:3;user-select:none
