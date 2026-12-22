@@ -82,6 +82,16 @@ function paintTheme(next){
 // The theme on screen, so a second press flips back whatever is still easing.
 function shownTheme(){ return document.documentElement.dataset.theme || systemTheme(); }
 function applyTheme(){ paintTheme(themeChoice() || systemTheme()); }
+/* Blur follows the system's transparency setting, live. A system that cannot be asked matches nothing, so the blur stays. */
+const FLAT_Q="(prefers-reduced-transparency: reduce)";
+function watchSystemGlass(){
+  try{
+    const mq=matchMedia(FLAT_Q);
+    const apply=()=>{ document.body.classList.toggle("glass-off",mq.matches); };
+    apply();
+    if(mq.addEventListener) mq.addEventListener("change",apply);
+  }catch(e){}
+}
 // The OS keeps the last word while nothing is stored, so the watch stands for the whole session.
 function watchSystemTheme(){
   try{
@@ -114,5 +124,6 @@ export {
   themeChoice,
   applyTheme,
   watchSystemTheme,
+  watchSystemGlass,
   wireThemeBtn
 };

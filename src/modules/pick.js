@@ -27,7 +27,7 @@ import { tourHeardPick, tourPickBubble, tourPickGo } from "./tour.js";
 import { hooks } from "./hooks.js";
 import { dockNow } from "./next-dock.js";
 import { setLang } from "./lang-seg.js";
-import { scChord, scChord2 } from "./shortcuts.js";
+import { scChord } from "./shortcuts.js";
 import { runShortcut } from "./run-shortcut.js";
 import { deskWorks } from "./signin.js";
 // The picker's answers: the desk's replies as a short list for the window the shell draws over the
@@ -335,8 +335,8 @@ function pickDeskPax(val){
 }
 /* The desk's own bindings for its tab keys, as the agent has set them, a cleared one included, for the picker to match. */
 function pickChords(){
-  const both=id=>[Object.assign({}, scChord(id)), Object.assign({}, scChord2(id))];
-  return { tabNext:both("tabNext"), tabPrev:both("tabPrev"), tabNew:both("tabNew") };
+  const one=id=>[Object.assign({}, scChord(id))];
+  return { tabNext:one("tabNext"), tabPrev:one("tabPrev"), tabNew:one("tabNew") };
 }
 /* The catalog the scorer reads, built when an opening asks for it and not kept. Hidden and
    deleted intents are left out. A card's links are ids, and a numeric link is the slot it names. */

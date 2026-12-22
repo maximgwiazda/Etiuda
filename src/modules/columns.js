@@ -15,11 +15,8 @@ import { deckSettle } from "./deck.js";
    someone working against an idle timer. NOT a grid of groups either: aligned rows are
    as tall as the taller group in them - 22% of the rendered area measured empty. */
 /* In rem, because the floor is a READING measure: how narrow a column may get before
-   its text stops being prose. Shown in px - what a person can hold against their own
-   window. The range is deliberately wider than anything sensible, so both ends can be
-   FELT rather than argued about; half-rem steps - fine enough to find an edge, coarse
-   enough that the slider does not wander. */
-const COL_FLOOR_MIN=12.5, COL_FLOOR_MAX=50, COL_FLOOR_STEP=0.5, COL_FLOOR_DEFAULT=22.5;   // rem
+   its text stops being prose. */
+const COL_FLOOR=22.5;   // rem
 const COL_SEP=".list-sep, .e-catsep, .e-favsep";
 const COL_GAP=14;
 let colLastN=0;
@@ -29,8 +26,7 @@ function colSetLastN(n){ colLastN=n; }
 
 /* A rem is 16px only while the root font-size is untouched - browser zoom, an OS text-size
    setting or a user stylesheet all move it. Reading it keeps the floor a READING measure rather
-   than a pixel count that quietly means something else on someone else's machine, and it keeps
-   the px figure beside the slider honest. */
+   than a pixel count that quietly means something else on someone else's machine. */
 /* KEPT FOR THE REST OF THE TASK: read after a render has rebuilt the list, the computed style
    recalculates every card first, so render() asks before it writes anything. */
 let remSeen=0;
@@ -42,10 +38,6 @@ function remPx(){
   return remSeen;
 }
 function colMode(){ const v=nsGet("Cols"); return (v==="1"||v==="2")?v:"auto"; }
-function colFloor(){
-  const n=+(nsGet("Floor")||COL_FLOOR_DEFAULT);
-  return (n>=COL_FLOOR_MIN && n<=COL_FLOOR_MAX) ? n : COL_FLOOR_DEFAULT;
-}
 /* Auto asks the reading measure how many fit, so the count follows the window rather than a
    number somebody has to keep right: one column on a laptop, two around 1920, three or four
    on an ultrawide, and never one too narrow to read. */
@@ -93,7 +85,7 @@ function colCount(){
   if(m==="2") return 2;
   const avail=colBoxWidth();
   if(!avail) return 1;
-  const px=colFloor()*remPx();
+  const px=COL_FLOOR*remPx();
   return Math.max(1, Math.floor((avail+COL_GAP)/(px+COL_GAP)));
 }
 
@@ -302,7 +294,7 @@ export {
   colSetLastN,
   remPx,
   colMode,
-  colFloor,
+  COL_FLOOR,
   colSetAvailW,
   wireColWidthWatch,
   wireColResize,
@@ -310,9 +302,6 @@ export {
   colCount,
   colPlan,
   applyCardColumns,
-  COL_FLOOR_MIN,
-  COL_FLOOR_MAX,
-  COL_FLOOR_STEP,
   COL_SEP,
   COL_GAP,
   colLastN,

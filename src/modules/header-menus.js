@@ -6,7 +6,7 @@ import { endPillNavPeek } from "./pill-nav-peek.js";
 import { measureShedNaturals, syncRowShed } from "./shed.js";
 import { $, focusRingOn } from "./dom.js";
 import { cutLeaves, dismissCopy } from "./motion.js";
-import { togglePills, pillsWanted, pillsLocked } from "./pills-box.js";
+import { togglePills, pillsWanted } from "./pills-box.js";
 import { toggleRail, railWanted, railLocked, syncRailPinBtn } from "./rail-panel.js";
 import { closeTabList, openTabList, tabInsertAnimating, wireTabListBeforeOpen } from "./tabs.js";
 import { t } from "./ui-lang.js";
@@ -323,9 +323,7 @@ function syncSettingsMenu(){
     // Avoid formatActionChord here during early boot (scReady may still be false).
     const hold=scReady?formatActionChord("expandPills"):"Hold Ctrl";
     pillsBtn.title = pillsWanted()
-      ? (pillsLocked()
-        ? t("Hide the category bar, which is locked fully expanded when shown")
-        : t("Hide the category bar, which {KEY} shows while it is hidden").replace("{KEY}",hold))
+      ? t("Hide the category bar, which {KEY} shows while it is hidden").replace("{KEY}",hold)
       : t("Show the category bar under the header.");
   }
   if(railBtn){
