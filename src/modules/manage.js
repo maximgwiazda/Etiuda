@@ -3,7 +3,7 @@ import { baseCard, cardCommits, cardTitle, findCard, cardLang, cardText, parts, 
 import { stampHtml } from "./card-chain.js";
 import { movedCardIds, cardOrderIdx, catSortIdx, ensureCardOrder, cardOrderTouched, moveCardWithin } from "./card-order.js";
 import { isAlwaysCat, setCatAlways } from "./cat-roles.js";
-import { importCatalogHere, catalogFileName } from "./catalog-file.js";
+import { importCatalogHere, catalogFileName, catalogEdited } from "./catalog-file.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { storedCatalog } from "./catalog.js";
 import { CATS, CONTENT_LANGS, tagChangedAt } from "./content-model.js";
@@ -1034,9 +1034,9 @@ let libQuery="";
 /* Built when asked, as Settings' sections are, so each name and lede is a literal t() call the
    strings legs count and the desk's language reaches. */
 const libFind=()=>t("Search the library");
-/* With no catalog in use, every section but All sections and Catalog & data stays greyed and inaccessible like Teams in
-   Settings, in its own place in the order. */
-const libHasCatalog=()=>catalogLoaded() || !!storedCatalog();
+/* With no catalog in use and nothing of the person's own, every section but All sections and Catalog & data stays greyed and
+   inaccessible like Teams in Settings, in its own place in the order. */
+const libHasCatalog=()=>catalogLoaded() || !!storedCatalog() || catalogEdited(); /* plant:library-own-opens */
 function libOffTitle(){ return ' title="'+esc(t("Needs a catalog"))+'"'; }
 const libSections=()=>{
   const noCat=!libHasCatalog();

@@ -516,7 +516,10 @@ function paintCatalogList(){
     const ownEntry=ownOf(heldId);
     const ownReached=!!(ownEntry && ownEntry.reached);
     const holdsEdits=deskBranchHolds();
-    const keptLine=t("Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.");
+    /* A desk on no team has nobody to send them to. */
+    const inTeam=!!(content && content.team) || teamLeads().some(l=>l && !l.removed);
+    const keptLine=!inTeam ? t("Your edits are saved on this computer.") /* plant:line-no-team */
+      : t("Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.");
     const mineLine=(ownEntry || holdsEdits)
       ? ecMineHtml(ownReached
           ? t("Your edits are with the team")
@@ -547,7 +550,9 @@ function paintCatalogList(){
        hundred visible cards is worse than useless. A colleague's file worked from is its own row. */
     if((held||catalogLoaded()||(cards||[]).length) && onAt<0 && deskOn<0){
       const share=rowShareParts(heldId,held&&held.pin,content);
-      tops.unshift({id:heldId, sha:String(held&&held.pin||""), on:true, team:!!off, html:ecRowHtml({ name:shownCatalogName(catalogFileName()), stale:!!off,
+      /* Where only the person's own replies are on screen the row is named for them, never as a catalog that is loaded. */
+      const rowName=held || catalogLoaded() ? shownCatalogName(catalogFileName()) : t("Your own replies"); /* plant:row-own-replies */
+      tops.unshift({id:heldId, sha:String(held&&held.pin||""), on:true, team:!!off, html:ecRowHtml({ name:rowName, stale:!!off,
         loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team)||!!off, trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:offLine+mineLine,
         lockHtml:off?"":share.lockHtml, teamHtml:off?"":share.teamHtml })});
     }

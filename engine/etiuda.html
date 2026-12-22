@@ -10639,6 +10639,8 @@ What is typed here stays in this browser.`;
     "A catalog of its own": "Osobny katalog",
     "Your edits are with the team": "Własne zmiany są już u zespołu",
     "Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.": "Zmiany są zapisane na tym komputerze i zostaną wysłane do zespołu, gdy będzie mógł je przyjąć. Aby przekazać je od razu, Eksportuj zapisze je w pliku katalogu dla lidera zespołu.",
+    "Your edits are saved on this computer.": "Zmiany są zapisane na tym komputerze.",
+    "Your own replies": "Własne odpowiedzi",
     "Your edits to it come back when it is loaded again": "Własne zmiany w tym katalogu wrócą po jego ponownym wczytaniu",
     "In the team's revision": "W wydaniu zespołu",
     "At {DESK}": "{DESK}",
@@ -42426,7 +42428,8 @@ What is typed here stays in this browser.`;
       const ownEntry = ownOf(heldId);
       const ownReached = !!(ownEntry && ownEntry.reached);
       const holdsEdits = deskBranchHolds();
-      const keptLine = t("Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.");
+      const inTeam = !!(content && content.team) || teamLeads().some((l) => l && !l.removed);
+      const keptLine = !inTeam ? t("Your edits are saved on this computer.") : t("Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.");
       const mineLine = ownEntry || holdsEdits ? ecMineHtml(ownReached ? t("Your edits are with the team") : keptLine, true) : "";
       const extraFor = (id, on) => on ? mineLine : id && id !== heldId && ownOf(id) ? ecMineHtml(t("Your edits to it come back when it is loaded again"), false) : "";
       const kept = listKept();
@@ -42465,8 +42468,9 @@ What is typed here stays in this browser.`;
       });
       if ((held2 || catalogLoaded() || (cards || []).length) && onAt < 0 && deskOn < 0) {
         const share = rowShareParts(heldId, held2 && held2.pin, content);
+        const rowName = held2 || catalogLoaded() ? shownCatalogName(catalogFileName()) : t("Your own replies");
         tops.unshift({ id: heldId, sha: String(held2 && held2.pin || ""), on: true, team: !!off, html: ecRowHtml({
-          name: shownCatalogName(catalogFileName()),
+          name: rowName,
           stale: !!off,
           loaded: true,
           newer: false,
@@ -44803,7 +44807,7 @@ What is typed here stays in this browser.`;
   var libOn = "all";
   var libQuery = "";
   var libFind = () => t("Search the library");
-  var libHasCatalog = () => catalogLoaded() || !!storedCatalog();
+  var libHasCatalog = () => catalogLoaded() || !!storedCatalog() || catalogEdited();
   function libOffTitle() {
     return ' title="' + esc(t("Needs a catalog")) + '"';
   }

@@ -1942,6 +1942,8 @@ UI_STRINGS.pl={
   "A catalog of its own":"Osobny katalog",
   "Your edits are with the team":"Własne zmiany są już u zespołu",
   "Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.":"Zmiany są zapisane na tym komputerze i zostaną wysłane do zespołu, gdy będzie mógł je przyjąć. Aby przekazać je od razu, Eksportuj zapisze je w pliku katalogu dla lidera zespołu.",
+  "Your edits are saved on this computer.":"Zmiany są zapisane na tym komputerze.",
+  "Your own replies":"Własne odpowiedzi",
   "Your edits to it come back when it is loaded again":"Własne zmiany w tym katalogu wrócą po jego ponownym wczytaniu",
   "In the team's revision":"W wydaniu zespołu",
   "At {DESK}":"{DESK}",

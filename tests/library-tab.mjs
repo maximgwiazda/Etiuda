@@ -1742,6 +1742,37 @@ await checkAsync("L29 when a catalog arrives, the greyed sections come back, eac
     || JSON.stringify({ before, after });
 });
 
+/* With no catalog, the person's own replies are managed as with one: the sections open, and the row on screen is theirs, saved here. */
+await checkAsync("L37 with no catalog and a reply of one's own, every section of the Library opens, and the desk's row is named for those replies and says they are saved on this computer, with no team to send them to", async () => {
+  if (wired) return wired;
+  const CB = await import(MOD("catalog-boot.js"));
+  const ST = await import(MOD("storage.js"));
+  const key = ST.nsKey("Catalog"), had = ST.lsGet(key), hadRebuild = H.hooks.rebuildCards;
+  let custom = null;
+  H.hooks.rebuildCards = RB.rebuildCards;
+  try {
+    ST.lsDel(key);
+    CB.applyBootCatalog();
+    custom = PK.pack.custom.slice();
+    PK.pack.custom = [{ id: "u:own", c: "gen", t: "Own", en: "A reply of my own." }];
+    PK.savePack();
+    RB.rebuildCards();
+    MG.openManage();
+    await settle(); await settle();
+    const rail = await libRail(), list = (host().querySelector("#mgCatList") || {}).textContent || "";
+    const ok = rail.every(r => !r.off) && list.includes("Your own replies") && list.includes("Your edits are saved on this computer.")
+      && !/Unnamed catalog|sent to the team/.test(list);
+    return ok || JSON.stringify({ off: rail.filter(r => r.off).map(r => r.key), list: list.slice(0, 300) });
+  } finally {
+    if (custom) { PK.pack.custom = custom; PK.savePack(); }
+    if (had == null) ST.lsDel(key); else ST.lsSet(key, had);
+    CB.applyBootCatalog();
+    H.hooks.rebuildCards = hadRebuild;
+    MG.openManage();
+    await settle();
+  }
+});
+
 /* Closing an editor leaves the person in the tab they are in: opened from the Library, minimised, the conversation clicked,
    brought back and closed there, by each way out: Cancel, the X or a short Esc, and the card editor's Cancel. */
 check("L30 an editor opened from the Library and closed in a conversation leaves that conversation in front", () => {
