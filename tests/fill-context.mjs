@@ -134,7 +134,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 82;
+const EXPECTED = 86;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -508,11 +508,26 @@ eq("mx02", ["ANNA Kowalska", "Anna KOWALSKA", "Ronald McDonald", "Sinéad O'Neil
   .map(pax => copyOf("{NAME}", "en", { pax })),
   ["Anna Kowalska", "Anna Kowalska", "Ronald McDonald", "Sinéad O'Neil", "Ludwig van der Berg", "Maria de la Cruz", "Otto Von Braun", "J.K. Rowling", "P. J. Smith"],
   "word by word: mixed words and uncapitalised particles stay, shouted words are set right");
+const dayGreet = { list: [{ name: "GREET", rules: [{ when: [], write: { en: "Good day", pl: "Dzień doberek" } }] }] };
+eq("gv01", [copyOf("{GREET} {NAME_VOCATIVE},", "en", Object.assign({ vars: dayGreet }, nameless)),
+  copyOf("{GREET}, {NAME_VOCATIVE}.", "en", Object.assign({ vars: dayGreet }, nameless)),
+  copyOf("{GREET} {NAME_VOCATIVE},", "pl", Object.assign({ vars: dayGreet }, nameless)),
+  copyOf("{GREET} {NAME_VOCATIVE},\nbye.", "en", Object.assign({ vars: { list: [{ name: "GREET", rules: [{ when: [], write: { en: "Good day!" } }] }] } }, nameless))],
+  ["Good day,", "Good day.", "Dzień doberek,", "Good day!\nbye."], "what a team's GREET writes is a greeting");
+eq("em01", ["Hi {NAME_VOCATIVE} 👋", "Thank you, {NAME_VOCATIVE} 😊", "Thank you, {NAME_VOCATIVE} :)", "Happy to help, {NAME_VOCATIVE} ;-)", "{GREET} {NAME_VOCATIVE} 👋"]
+  .map(t => copyOf(t, "en", nameless)), ["Hi 👋", "Thank you 😊", "Thank you :)", "Happy to help ;-)", "Good afternoon 👋"],
+  "an emoji or a smiley ends the name's place");
+eq("tt01", ["Hi Mr. {NAME_VOCATIVE},", "Dear Mr. {NAME_VOCATIVE},\nthanks.", "Hi Mr. {NAME_VOCATIVE}!", "Our contact is Dr. {NAME_VOCATIVE}, ok.",
+  "p. {NAME_VOCATIVE}, witamy.", "Kontakt: dr. {NAME_VOCATIVE}, tak.", "Prof. {NAME_VOCATIVE}, hello.", "To jest inż. {NAME_VOCATIVE}, dobrze.", "mgr. {NAME_VOCATIVE}, tak."]
+  .map(t => copyOf(t, "en", nameless)), new Array(9).fill("!name"), "a title's full stop ends no sentence");
 eq("pt01", [nameIn("Mr David Smith"), nameIn("Pani Anna Kowalska", "pl"), nameIn("SMITH, JOHN"), nameIn("Smith, John"), nameIn("Prof. dr Jane Doe"),
   nameIn("John Smith, Jr."), nameIn("Mr Smith"), nameIn("Pan Kowalski", "pl", { gender: "m" }),
   nameIn("Anna Kowalska, Jan Kowalski"), nameIn("van der Berg, Anna"), nameIn("SMITH, JOHN PAUL MR")],
   ["Hi David,", "Dzień dobry Anno,", "Hi John,", "Hi John,", "Hi Jane,", "Hi John,", "Hi Mr Smith,", "Dzień dobry Panie Kowalski,", "Hi Anna,", "Hi Anna,", "Hi John,"],
   "a leading title is dropped and SURNAME, FIRST is read first name first; a title before one word stays with it");
+eq("gr01", ["Hi there {NAME_VOCATIVE},", "Hello again {NAME_VOCATIVE},", "“{NAME_VOCATIVE}, your refund is sent.”", "({NAME_VOCATIVE}, one thing.)"]
+  .map(t => copyOf(t, "en", nameless)), ["Hi there,", "Hello again,", "“Your refund is sent.”", "(One thing.)"],
+  "a longer hello is a greeting, and an opening mark before the name is read through");
 eq("vd01", [nameIn("van der Berg"), nameIn("VAN DER BERG"), nameIn("Van Morrison"), say("{NAME_VOCATIVE}", "en", { pax: "van der Berg", vars: titled })],
   ["Hi van der Berg,", "Hi Van Der Berg,", "Hi Van,", "Mx van der Berg"], "a surname opening with a particle is not cut to the particle");
 /* ---- the DESK is unchanged -------------------------------------------------------------------------------------------------------------- */

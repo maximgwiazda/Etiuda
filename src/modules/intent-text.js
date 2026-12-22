@@ -260,13 +260,21 @@ function noteBlankWords(token,words,F,X){
 /* A MISSING CUSTOMER'S NAME FALLS OUT CLEANLY WHERE IT ONLY ADDRESSES THEM: after a greeting; after a comma, at a
    sentence's end; or opening a sentence, before a comma. The full name falls out after a greeting alone, and the
    genitive never. Anywhere else its place is a hole. */
-const HELLOS=["Hello","Hi","Hey","Welcome","Cześć","Hej","Witam","Witaj","Witamy"];
+const HELLOS=["Hello","Hi","Hey","Hi there","Hello there","Hello again","Hi again","Welcome","Cześć","Hej","Witam","Witaj","Witamy"];
 const BLOCK_END=new RegExp("<\\/?(?:"+BLOCK_TAGS+")\\b[^<>]*>","gi");
 const plainLines=s=>s.replace(BLOCK_END,"\n").replace(/<[^<>]*>/g,"");
+/* A team's own GREET words greet too. A title's or an abbreviation's full stop ends no sentence; an emoji or a smiley
+   ends the name's place as punctuation does. */
+const ABBREVIATED=/(?:^|[^\p{L}])(?:mr|mrs|ms|mx|dr|prof|st|p|pp|inż|mgr|hab|doc|ks|sz|mec|płk|np|tj|e\.g|i\.e)\.\s*$/iu;
+const MOOD="(?:\\p{Extended_Pictographic}|(?:[:;=]-?[()DPp]|<3)(?![\\p{L}\\p{N}]))";
+const GREETED_END=new RegExp("^\\s*(?:[,.!?…:;)]|"+MOOD+"|$)","u");
+const CLOSING_END=new RegExp("^\\s*(?:[.!?…]|,\\s*$|"+MOOD+"|$)","u");
 function greetedBy(before,X){
-  const words=HELLOS.concat(...Object.values(X.greet||{})).filter(Boolean)
+  const team=catalogVariable("GREET",X.vars||null);
+  const own=((team&&team.rules)||[]).flatMap(r=>Object.values((r&&r.write)||{})).map(w=>String(w).trim()).filter(w=>!w.includes("{"));
+  const words=HELLOS.concat(own, ...Object.values(X.greet||{})).filter(Boolean)
     .map(w=>String(w).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).sort((a,b)=>b.length-a.length);
-  return new RegExp("(?:^|[.!?…]\\s)\\s*(?:"+words.join("|")+")\\s*,?\\s*$","iu").test(before);
+  return new RegExp("(?:^|[.!?…]\\s)\\s*[\"“„‘«(]*(?:"+words.join("|")+")\\s*,?\\s*$","iu").test(before);
 }
 function dropName(s,token,X){
   const tok="{"+token+"}";
@@ -275,15 +283,17 @@ function dropName(s,token,X){
     let head=s.slice(0,at), tail=s.slice(at+tok.length);
     const before=plainLines(head).split("\n").pop(), after=plainLines(tail).split("\n")[0];
     const address=token!=="NAME" && token!=="NAME_GENITIVE";
-    const greeted=token!=="NAME_GENITIVE" && greetedBy(before,X) && /^\s*(?:[,.!?…:;)]|$)/.test(after);
-    const closing=address && /[^\s,]\s*,\s*$/.test(before) && /^\s*(?:[.!?…]|,\s*$|$)/.test(after);
-    const opening=address && /(?:^|[.!?…]["”’)]*\s)\s*$/.test(before) && /^\s*[,!]/.test(after);
+    const greeted=token!=="NAME_GENITIVE" && !ABBREVIATED.test(before) && greetedBy(before,X) && GREETED_END.test(after);
+    const closing=address && /[^\s,]\s*,\s*$/.test(before) && CLOSING_END.test(after);
+    const opening=address && !ABBREVIATED.test(before) && /(?:^|[.!?…]["”’)]*\s)\s*["“„‘«(]*$/.test(before) && /^\s*[,!]/.test(after);
     if(opening && !greeted){
       tail=tail.replace(/^\s*[,!]\s*/,"").replace(/^((?:<[^<>]*>|["'“„(])*)(\p{Ll})/u, (_,lead,c)=>lead+c.toLocaleUpperCase());
     } else {
       if(!greeted && !closing) hole=true;
       /* A full name's hole keeps its comma, the name being what the sentence is about. */
       if(token!=="NAME" || greeted) head=head.replace(/,?[ \t]*$/,"");
+      /* A greeting that ends its own sentence takes no comma after it. */
+      if(greeted && /[.!?…]$/.test(head)) tail=tail.replace(/^\s*,/,"");
     }
     s=head+tail;
   }
