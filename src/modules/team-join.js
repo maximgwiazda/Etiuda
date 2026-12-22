@@ -209,8 +209,8 @@ function orderRowName(o){ return orderNamed(o) || t("New team"); }
 function orderJoinTitle(o){ const n=orderNamed(o); return n ? orderFill(t("Joining {TEAM}"),{TEAM:n}) : t("Joining a team"); }
 function orderJoinNote(o){
   const who=leadFull(o.leader);
-  return who ? orderFill(t("The catalog arrives once {LEADER}'s Studio lets this computer in. Nothing is needed here."),{LEADER:who})
-    : t("The catalog arrives once the team leader's Studio lets this computer in. Nothing is needed here.");
+  return who ? orderFill(t("The catalog arrives once {LEADER}'s Studio lets this computer in."),{LEADER:who})
+    : t("The catalog arrives once the team leader's Studio lets this computer in.");
 }
 function orderLeavingNote(o){
   const n=orderNamed(o);
@@ -627,7 +627,7 @@ function confirmTeamName(o){
 /* A lead's Accept that waits for this account's press, the row's own sentence: who accepted and which team; one passed to the licence's
    owner says Join sends the request to the owner; one on no team names none, nothing standing in for it. */
 function offeredWho(lead, team, passed){
-  if(passed) return lead ? t("The request to join now goes to the licence owner: {OWNER}. Select Join to send it.").split("{OWNER}").join(lead) : t("The request to join now goes to the licence owner. Select Join to send it."); /* plant:confirm-passed */
+  if(passed) return lead ? t("This request needs the licence owner's approval: {OWNER}. Select Join to send it.").split("{OWNER}").join(lead) : t("This request needs the licence owner's approval. Select Join to send it."); /* plant:confirm-passed */
   if(!team) return lead ? t("{LEAD} has accepted this account's request.").split("{LEAD}").join(lead) : t("The team leader has accepted this account's request.");
   return (lead ? t("{LEAD} has accepted the request to join {TEAM}.").split("{LEAD}").join(lead) : t("The team leader has accepted the request to join {TEAM}.")).split("{TEAM}").join(team);
 }
@@ -716,7 +716,7 @@ function joinParts(){
     /* A door full for the moment: the desk asks again by itself and joins once there is room, with nothing to press but Cancel.
        Words: a placeholder for the copywriter. */
     if(j.invite.door===true && j.full===true) return {title:joiningTitle, /* plant:door-full-card */
-      line:t("The team's door is full for the moment. This computer asks again by itself and joins once there is room."),
+      line:t("The team cannot take more requests now. This computer will ask again."),
       body:meta, acts:[["cancel",t("Cancel the request")]]};
     let relayWait=t("The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.");
     if(j.invite.open!==true) relayWait=t("Waiting for the team leader to accept this desk. The team's catalog then opens automatically."); /* plant:wait-not-open */

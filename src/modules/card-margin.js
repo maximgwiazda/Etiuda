@@ -138,10 +138,10 @@ function marginWhat(name,known){
     case "NAME": return t("the customer's full name");
     case "AGENT": return t("the name customers see");
     case "INIT": return t("the initials of the name customers see");
-    case "ROLE": return t("who is on the chat");
-    case "SCENARIO_INSTRUMENTAL": return t("the chosen scenario in the instrumental");
+    case "ROLE": return t("the role of the person on the chat");
+    case "SCENARIO_INSTRUMENTAL": return t("the chosen scenario, worded for a sentence");
     case "ACTION": return t("what was done, for internal comments");
-    case "SCENARIO_NOMINATIVE": return t("the chosen scenario in the nominative");
+    case "SCENARIO_NOMINATIVE": return t("the chosen scenario's name");
     case "DAYPART": return t("words chosen by the time of day");
     case "GENDER": return t("words chosen by the customer's gender");
   }

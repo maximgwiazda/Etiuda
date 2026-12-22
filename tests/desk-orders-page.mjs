@@ -169,7 +169,7 @@ legs.op1 = async () => {
   const after = await bubble(page);
   await library(page);
   const r = (await rows(page)).find(x => x.tag === "joining"), head = await teamSaid(page);
-  check(head === GENERAL && told && !after && r && r.panel === "Team catalogs" && r.name === "Claims Porto" && r.note === "The catalog arrives once Marta Lis's Studio lets this computer in. Nothing is needed here." && r.acts.length === 0,
+  check(head === GENERAL && told && !after && r && r.panel === "Team catalogs" && r.name === "Claims Porto" && r.note === "The catalog arrives once Marta Lis's Studio lets this computer in." && r.acts.length === 0,
     "op1 Close is told to the shell and a restart says nothing again; Team catalogs has the row joining, with nothing to press", { told, after, r, head });
   await set(page, { view: { sealed: null, join: null, joined: null, leads: [] } });
   const gone = await rows(page);
@@ -179,7 +179,7 @@ legs.op1 = async () => {
 legs.op2 = async () => {
   const page = await desk(added(base({ files: [], boot: "", texts: {} })), { empty: true });
   const s = await page.evaluate(() => ({ bar: document.querySelector("#catNow .cn-none").textContent, card: (document.querySelector("#list .e-join") || {}).textContent || "", acts: [...document.querySelectorAll("#list .e-join button")].map(b => b.textContent) }));
-  check(s.bar === "Joining Claims Porto" && s.card.indexOf("Joining Claims Porto") >= 0 && s.card.indexOf("The catalog arrives once Marta Lis's Studio lets this computer in. Nothing is needed here.") >= 0 && s.acts.join() === "Load another catalog file",
+  check(s.bar === "Joining Claims Porto" && s.card.indexOf("Joining Claims Porto") >= 0 && s.card.indexOf("The catalog arrives once Marta Lis's Studio lets this computer in.") >= 0 && s.acts.join() === "Load another catalog file",
     "op2 with nothing loaded the bar and the empty desk say the team being joined, with nothing to cancel", s);
   await page.close();
 };
@@ -311,9 +311,9 @@ legs.op8 = async () => {
   await press(page, "#eoClose");
   await library(page);
   const all = await rows(page), old = all.find(x => x.use), next = all.find(x => x.tag === "dołączanie");
-  check(add && add.title === "Dodano do zespołu Claims Porto" && add.line === "Zmiana: administrator. Katalog zespołu pojawi się, gdy Studio lidera (Marta Lis) przyjmie ten komputer." && add.close === "Zamknij"
-    && mov && mov.title === "Przeniesiono do zespołu Claims Porto" && mov.line === "Zmiana: administrator. Do czasu pojawienia się katalogu zespołu Claims Porto w użyciu pozostaje Claims Lodz."
-    && old && old.tag === "bez aktualizacji" && old.note === "Odejście z zespołu: katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu Claims Porto." && next && next.note === "Katalog pojawi się, gdy Studio lidera (Marta Lis) przyjmie ten komputer. Nic tu nie trzeba robić.",
+  check(add && add.title === "Dodano do zespołu Claims Porto" && add.line === "Zmiany dokonał administrator. Katalog zespołu pojawi się, gdy Studio lidera (Marta Lis) przyjmie ten komputer." && add.close === "Zamknij"
+    && mov && mov.title === "Przeniesiono do zespołu Claims Porto" && mov.line === "Zmiany dokonał administrator. Do czasu pojawienia się katalogu zespołu Claims Porto w użyciu pozostaje Claims Lodz."
+    && old && old.tag === "bez aktualizacji" && old.note === "Odejście z zespołu: katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu Claims Porto." && next && next.note === "Katalog pojawi się, gdy Studio lidera (Marta Lis) przyjmie ten komputer.",
     "op8 the bubbles and rows in Polish", { add, mov, all });
   await page.close();
 };
@@ -372,12 +372,12 @@ legs.op10 = async () => {
   const W = { en: { added: "Added to a team", addedLine: "By an administrator. Its catalog arrives once the team leader's Studio lets this computer in.", moved: "Moved to another team",
     movedLine: "By an administrator. The current catalog stays in use until the new team's catalog arrives.", oldLine: "By an administrator. Claims Lodz stays in use until the new team's catalog arrives.",
     newLine: "By an administrator. The current catalog stays in use until Claims Porto's catalog arrives.", use: "The team's catalog is in use",
-    leaving: "Leaving: stays in use until the new team's catalog arrives.", row: "New team", joining: "Joining a team", note: "The catalog arrives once the team leader's Studio lets this computer in. Nothing is needed here.",
+    leaving: "Leaving: stays in use until the new team's catalog arrives.", row: "New team", joining: "Joining a team", note: "The catalog arrives once the team leader's Studio lets this computer in.",
     gone: "The team no longer includes this desk" },
-  pl: { added: "Dodano do zespołu", addedLine: "Zmiana: administrator. Katalog zespołu pojawi się, gdy Studio lidera przyjmie ten komputer.", moved: "Przeniesiono do innego zespołu",
-    movedLine: "Zmiana: administrator. Do czasu pojawienia się katalogu nowego zespołu w użyciu pozostaje obecny katalog.", oldLine: "Zmiana: administrator. Do czasu pojawienia się katalogu nowego zespołu w użyciu pozostaje Claims Lodz.",
-    newLine: "Zmiana: administrator. Do czasu pojawienia się katalogu zespołu Claims Porto w użyciu pozostaje obecny katalog.", use: "W użyciu jest katalog zespołu",
-    leaving: "Odejście z zespołu: katalog pozostaje w użyciu do czasu pojawienia się katalogu nowego zespołu.", row: "Nowy zespół", joining: "Dołączanie do zespołu", note: "Katalog pojawi się, gdy Studio lidera przyjmie ten komputer. Nic tu nie trzeba robić.",
+  pl: { added: "Dodano do zespołu", addedLine: "Zmiany dokonał administrator. Katalog zespołu pojawi się, gdy Studio lidera przyjmie ten komputer.", moved: "Przeniesiono do innego zespołu",
+    movedLine: "Zmiany dokonał administrator. Do czasu pojawienia się katalogu nowego zespołu w użyciu pozostaje obecny katalog.", oldLine: "Zmiany dokonał administrator. Do czasu pojawienia się katalogu nowego zespołu w użyciu pozostaje Claims Lodz.",
+    newLine: "Zmiany dokonał administrator. Do czasu pojawienia się katalogu zespołu Claims Porto w użyciu pozostaje obecny katalog.", use: "W użyciu jest katalog zespołu",
+    leaving: "Odejście z zespołu: katalog pozostaje w użyciu do czasu pojawienia się katalogu nowego zespołu.", row: "Nowy zespół", joining: "Dołączanie do zespołu", note: "Katalog pojawi się, gdy Studio lidera przyjmie ten komputer.",
     gone: "To stanowisko nie należy już do zespołu" } };
   for (const lang of ["en", "pl"]) {
     const w = W[lang], got = {}, bare = (st, over) => { const v = JSON.parse(JSON.stringify(st.view)); Object.assign(v.order, { name: "" }, over); v.leads.forEach(l => { l.name = ""; }); return { view: v }; };
@@ -413,9 +413,9 @@ legs.op10 = async () => {
 /* op11: the same move made by an invitation names no administrator, whichever names are kept, and on a computer that held no old team. */
 legs.op11 = async () => {
   const W = { en: [["Moved to Claims Porto", "Claims Lodz stays in use until Claims Porto's catalog arrives."], ["Moved to another team", "Claims Lodz stays in use until the new team's catalog arrives."],
-    ["Moved to Claims Porto", "The current catalog stays in use until Claims Porto's catalog arrives."], ["Added to Claims Porto", "The catalog arrives once Marta Lis's Studio lets this computer in. Nothing is needed here."]],
+    ["Moved to Claims Porto", "The current catalog stays in use until Claims Porto's catalog arrives."], ["Added to Claims Porto", "The catalog arrives once Marta Lis's Studio lets this computer in."]],
   pl: [["Przeniesiono do zespołu Claims Porto", "Do czasu pojawienia się katalogu zespołu Claims Porto w użyciu pozostaje Claims Lodz."], ["Przeniesiono do innego zespołu", "Do czasu pojawienia się katalogu nowego zespołu w użyciu pozostaje Claims Lodz."],
-    ["Przeniesiono do zespołu Claims Porto", "Do czasu pojawienia się katalogu zespołu Claims Porto w użyciu pozostaje obecny katalog."], ["Dodano do zespołu Claims Porto", "Katalog pojawi się, gdy Studio lidera (Marta Lis) przyjmie ten komputer. Nic tu nie trzeba robić."]] };
+    ["Przeniesiono do zespołu Claims Porto", "Do czasu pojawienia się katalogu zespołu Claims Porto w użyciu pozostaje obecny katalog."], ["Dodano do zespołu Claims Porto", "Katalog pojawi się, gdy Studio lidera (Marta Lis) przyjmie ten komputer."]] };
   for (const lang of ["en", "pl"]) {
     const page = await desk(base({}), { lang }), got = [];
     const say = async (order, leads) => { await set(page, { view: { sealed: null, join: null, joined: null, order: Object.assign({}, ORDER, { invited: true }, order), leads: leads || [row(OLD), row(NEW, { admitted: false, name: "" })] } }); const b = await bubble(page); got.push(b && [b.title, b.line]); };

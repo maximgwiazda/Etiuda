@@ -2714,7 +2714,7 @@ CASES.waitPage = async (s, page) => {
 const TF_EN = ["The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.",
   "The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer."];
 const TF_PL = ["Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca.",
-  "Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator. Praca zostaje na tym komputerze."];
+  "Właściciel licencji albo administrator może dodać miejsca lub ponownie przyjąć to konto. Praca zostaje na tym komputerze."];
 CASES.trialFullPage = async (s, page) => {
   const pg = page || P;
   if (!pg) return false;

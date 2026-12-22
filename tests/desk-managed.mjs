@@ -435,9 +435,9 @@ CASES.heldTo = async (s, set, pg) => {
    computer is managed; English and Polish. With no policy and nothing offered there is no door, as before. */
 const WAIT_ON = { on: true, shared: false, personal: false, provider: "", tenant: false, closed: true, contact: "", waiting: true };
 const WAIT_WORDS = { en: ["Waiting for the organisation's settings",
-  "Etiuda Desk could not yet read what the organisation's IT set for this computer, so signing in waits. It tries again by itself, every few seconds at first and then once a minute, and everything already on this computer works as before."],
+  "Etiuda Desk could not yet read what the organisation's IT set for this computer, so signing in waits. It keeps trying automatically."],
   pl: ["Oczekiwanie na ustawienia organizacji",
-  "Etiuda Desk nie mogła jeszcze odczytać tego, co dział IT organizacji ustawił dla tego komputera, więc logowanie czeka. Sama ponawia próbę, najpierw co kilka sekund, potem raz na minutę, a wszystko, co już jest na tym komputerze, działa jak dotąd."] };
+  "Etiuda Desk nie mogła jeszcze odczytać tego, co dział IT organizacji ustawił dla tego komputera, więc logowanie czeka. Próby są ponawiane automatycznie."] };
 CASES.waiting = async (s, set, pg) => {
   for (const lang of ["en", "pl"]) {
     const W = WAIT_WORDS[lang], d = await drawn({ offered: [], managed: WAIT_ON }, lang, set, pg), all = words(d.acct + d.door);

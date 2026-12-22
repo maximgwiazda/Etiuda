@@ -43,7 +43,13 @@ const OLD = /\b(?:cards?|kar(?:t(?!on)|c)[a-ząćęłńóśźż]*|intents?|inten
 
 /* Each entry is a whole shown string (English key or Polish value) and why it keeps the word. */
 const ALLOW = [
-  ["Otwiera stronę tego wydania", "a release of the program itself; a revision of a catalog is a 'wersja'"],
+  ["W karcie {TAB} jest jeszcze dawny tekst", "karta is a tab here, not a reply"],
+  ["Otwarte karty", "karta is a tab here, not a reply"],
+  ["Wszystkie otwarte karty", "karta is a tab here, not a reply"],
+  ["Kolejne kroki dotyczą rozmowy. Proszę kliknąć kartę rozmowy, aby przejść dalej.", "karta is a tab here, not a reply"],
+  ["Biblioteka ma własną kartę, obok rozmów. Jest w niej cały katalog.", "karta is a tab here, not a reply"],
+  ["Ustawienia też mają własną kartę. Nic tutaj nie zmienia odpowiedzi.", "karta is a tab here, not a reply"],
+  ["Otworzy się we własnej karcie, a przewodnik przejdzie tam razem z nią.", "karta is a tab here, not a reply"],
   ["TYLKO W PAMIĘCI: zmiany zostają do zamknięcia tej karty przeglądarki", "karta is a browser tab here, not a reply"],
   ["Przeglądarka nie przyjmuje ich do pamięci, być może z braku miejsca, więc przetrwają tylko do zamknięcia tej karty.", "karta is a browser tab here, not a reply"],
   ["Identity card", "an icon's name in the category editor: the object, not a reply"],

@@ -192,8 +192,8 @@ const TRUE_LINES = [
   ...[["signin", "a fresh sign-in"], ["store", "the store"], ["relay", "the relay"]].map(([why, by]) => ["refused for " + by, { line: "refused", why },
     "Sync paused: our service turned down this computer's last request. Retries on next start and daily.",
     "Synchronizacja wstrzymana: nasza usługa odrzuciła ostatnią prośbę tego komputera. Ponowna próba nastąpi przy następnym uruchomieniu i codziennie.", "switch"]),
-  ["unavailable, nothing sealed on this computer", { line: "unavailable", why: "" }, "Not available on this account: this computer cannot keep it locked for this Windows account. Everything works on this computer as before.",
-    "Niedostępna na tym koncie: ten komputer nie może przechowywać jej zamkniętej dla tego konta Windows. Na tym komputerze wszystko działa jak dotąd.", "none"],
+  ["unavailable, nothing sealed on this computer", { line: "unavailable", why: "" }, "Not available on this account: this computer cannot keep it locked for this Windows account.",
+    "Niedostępna na tym koncie: ten komputer nie może przechowywać jej zamkniętej dla tego konta Windows.", "none"],
 ];
 /* m4: every row of TRUE_LINES drawn in English (light) and Polish (dark); answers what differed. Each says Not syncing (Syncing for a look
    running or a new store under policy), its reason behind the press where it has one, and offers the delete only beside an On switch. */
@@ -336,7 +336,7 @@ async function main() {
     ["off everywhere, the end still owed", { ...ON, line: "ending", on: false }, "This computer only", "Off everywhere. The synced copy is deleted as soon as this computer reaches our service.", "switch", false],
     ["off here, the mark not yet written", { ...ON, line: "marking", on: false, why: "refused" }, "This computer only", "Off on this computer, but not yet everywhere: our service turned down this computer's last request, so your other computers have not been told. Etiuda Desk tries again by itself.", "switch", false],
     ["org-off", { ...ON, line: "org-off", on: false, held: true, say: "" }, "This computer only", "Your organisation has not turned this on.", "none", false],
-    ["unavailable, nothing sealed on this computer", { ...ON, line: "unavailable", why: "" }, "Not syncing", "Not available on this account: this computer cannot keep it locked for this Windows account. Everything works on this computer as before.", "none", false],
+    ["unavailable, nothing sealed on this computer", { ...ON, line: "unavailable", why: "" }, "Not syncing", "Not available on this account: this computer cannot keep it locked for this Windows account.", "none", false],
     ["taken off the account's list", { ...ON, line: "removed", on: false, why: "other" }, "Not syncing", "This computer no longer syncs: sync was turned off for it on another of this account's computers. What it already holds stays readable here. Turning sync on here again brings it back.", "switch", false],
     ["the set-aside did not finish", { ...ON, line: "ask", on: false }, "Not syncing", "Account sync did not complete. Etiuda Desk retries on next start and daily.", "none", false],
     ["conflict", { ...ON, line: "conflict" }, "Syncing", "Changed on two computers. The newer change is in use.", "switch", true],
@@ -437,7 +437,7 @@ async function main() {
     await page.close();
     const want = ["Usunąć zsynchronizowaną kopię?", "Zsynchronizowana kopia w naszej usłudze zostanie usunięta, a razem z nią jej klucz. Każdy komputer zachowa to, co ma. Komputer zalogowany później zacznie bez niej, chyba że inny komputer nadal ją synchronizuje. Odpowiedź usunięta przy wyłączonej synchronizacji może wrócić po jej ponownym włączeniu. Wtedy wystarczy usunąć ją jeszcze raz.", "Potwierdź", "Anuluj"];
     const ok = r1 && r1.title === "Synchronizacja między komputerami" && r1.state === "Synchronizacja nie działa" && r1.whyLabel === "Szczegóły"
-      && w1 && w1.text === "Niedostępna na tym koncie: ten komputer nie może przechowywać jej zamkniętej dla tego konta Windows. Na tym komputerze wszystko działa jak dotąd."
+      && w1 && w1.text === "Niedostępna na tym koncie: ten komputer nie może przechowywać jej zamkniętej dla tego konta Windows."
       && r2 && r2.state === "Synchronizacja działa" && !r2.why && r2.delLabel === "Usuń zsynchronizowaną kopię"
       && JSON.stringify(q) === JSON.stringify(want)
       && said.text.replace(/Zamknij$/, "").trim() === "Własne katalogi, zmiany i ustawienia będą teraz dostępne na każdym komputerze, na którym nastąpi zalogowanie. Można to wyłączyć w Koncie."

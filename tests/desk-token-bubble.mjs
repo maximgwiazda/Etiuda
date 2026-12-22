@@ -432,7 +432,7 @@ const pickRun = async (url, ui) => {
   return o;
 };
 
-const BORROW_I = "A scenario with no instrumental puts its nominative here.", BORROW_N = "A scenario with no nominative puts its instrumental here.";
+const BORROW_I = "A scenario with no wording for a sentence puts its name here.", BORROW_N = "A scenario with no name puts its wording for a sentence here.";
 const Z_EN = "Write a plain z before it in Polish; Etiuda turns it into ze where needed.";
 const LEAD = "In this catalog, for example:";
 const CLAUSE_EN = SCEN.map(t => t.clause.en), CLAUSE_PL = SCEN.map(t => t.clause.pl), TOPIC_EN = SCEN.map(t => t.topic.en);
@@ -441,21 +441,21 @@ const b2 = r => r.f1In.bub && r.f1In.name === "GREET" && r.f1Beside.bub && r.f1B
 const b3 = r => !r.typed.bub && !r.caret.bub && r.caret.active === "box";
 const b4 = r => r.r650.bub && !r.leftChip.bub && !r.leftBox.bub && !r.key.bub && !r.esc.bub && r.esc.editor && !r.scroll.bub;
 const b5 = r => r.focus.bub && r.focus.active === "box" && r.focus.focusables === 0 && r.focus.pe === "none" && !r.afterKey.bub && /x/.test(r.afterKey.value);
-const l1 = r => r.role.what === "Who is on the chat." && r.role.lead === LEAD && SAMPLE.role.indexOf(r.role.words) > -1;
+const l1 = r => r.role.what === "The role of the person on the chat." && r.role.lead === LEAD && SAMPLE.role.indexOf(r.role.words) > -1;
 const l2 = r => r.greet.what === "The greeting for the time of day." && r.greet.lead === "Now:" && SAMPLE.greet.en.indexOf(r.greet.words) > -1;
-const l3 = r => r.instEn.what === "The chosen scenario in the instrumental." && r.instEn.lead === LEAD && CLAUSE_EN.indexOf(r.instEn.words) > -1
+const l3 = r => r.instEn.what === "The chosen scenario, worded for a sentence." && r.instEn.lead === LEAD && CLAUSE_EN.indexOf(r.instEn.words) > -1
   && r.instEn.ex === LEAD + "help with " + r.instEn.words && JSON.stringify(r.instEn.rules) === JSON.stringify([BORROW_I])
-  && r.nomEn.what === "The chosen scenario in the nominative." && TOPIC_EN.indexOf(r.nomEn.words) > -1 && r.nomEn.ex === LEAD + r.nomEn.words
+  && r.nomEn.what === "The chosen scenario's name." && TOPIC_EN.indexOf(r.nomEn.words) > -1 && r.nomEn.ex === LEAD + r.nomEn.words
   && JSON.stringify(r.nomEn.rules) === JSON.stringify([BORROW_N])
   && CLAUSE_PL.indexOf(r.instPl.words) > -1 && /^pomoc z(e)?[ \u00a0]$/.test(r.instPl.ex.slice(LEAD.length, -r.instPl.words.length))
   && JSON.stringify(r.instPl.rules) === JSON.stringify([Z_EN, BORROW_I]);
 const l4 = r => r.picked && r.instEn.words === PICK.clause.en && r.nomEn.words === PICK.topic.en && r.instPl.words === PICK.clause.pl
   && r.instPl.ex === LEAD + "pomoc ze " + PICK.clause.pl && r.nomPl.words === PICK.topic.pl;
 const PL_LEAD = "W" + NB + "tym katalogu na przykład:";
-const l5 = r => r.picked && r.instPl.what === "Wybrana sytuacja w" + NB + "narzędniku." && r.instPl.lead === PL_LEAD
-  && JSON.stringify(r.instPl.rules) === JSON.stringify(["Wystarczy przed nią samo z: Etiuda sama zmieni je na ze, gdy trzeba.", "Sytuacja bez narzędnika wstawi tu swój mianownik."])
+const l5 = r => r.picked && r.instPl.what === "Wybrana sytuacja, w" + NB + "formie do zdania." && r.instPl.lead === PL_LEAD
+  && JSON.stringify(r.instPl.rules) === JSON.stringify(["Wystarczy przed nią samo z: Etiuda sama zmieni je na ze, gdy trzeba.", "Sytuacja bez formy do zdania wstawi tu swoją nazwę."])
   && r.instEn.words === PICK.clause.en && r.instEn.ex === PL_LEAD + "help with " + PICK.clause.en
-  && JSON.stringify(r.instEn.rules) === JSON.stringify(["Sytuacja bez narzędnika wstawi tu swój mianownik."])
+  && JSON.stringify(r.instEn.rules) === JSON.stringify(["Sytuacja bez formy do zdania wstawi tu swoją nazwę."])
   && r.greetPl.lead === "Teraz:" && SAMPLE.greet.pl.indexOf(r.greetPl.words) > -1;
 
 let browser = null, plantLab = "";

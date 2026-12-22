@@ -170,15 +170,15 @@ function signinStrandedWords(v){
   const offered=!!(v && (v.offered.length || v.signedIn)); /* plant:stranded-offered */
   return [t("This computer's profile did not keep this desk's key."),
     (c ? named(t("To ask for access: {CONTACT}."),"{CONTACT}",c) : t("The organisation's IT department can have the profile keep it."))
-      + " " + (offered ? t("Everything else on this desk works as before; only signing in waits.")
-        : t("Everything else on this desk works as before."))];
+      + " " + (offered ? t("Only signing in waits.")
+        : t("The rest of Etiuda Desk is available."))];
 }
 /* MACHINE POLICY HAS NOT ANSWERED (the shell's policyWaits): signing in waits for it, said in its own words and never as a managed
    computer. */
 function signinWaiting(v){ return !!(v && v.managed && v.managed.waiting); } /* plant:waiting-page */
 function signinWaitingWords(){ /* plant:waiting-words */
   return [t("Waiting for the organisation's settings"),
-    t("Etiuda Desk could not yet read what the organisation's IT set for this computer, so signing in waits. It tries again by itself, every few seconds at first and then once a minute, and everything already on this computer works as before.")];
+    t("Etiuda Desk could not yet read what the organisation's IT set for this computer, so signing in waits. It keeps trying automatically.")];
 }
 /* The reasons that sentence answers: a sign-in outside the pinned tenant always, and the organisation's refusals on a managed computer. */
 function signinRefusedHere(reason, v){
@@ -429,7 +429,7 @@ function signinSay(reason, v, p){
     case "stale": /* plant:stale-say */
       return [t("This computer's clock is more than five minutes out, so the sign-in service did not take the request."), t("Nothing changed. Once the clock is right, try again.")];
     case "unreached": case "signin-unreached": case "signin-timeout": case "signin-browser":
-      return [t("The sign-in service could not be reached."), t("Nothing changed: this computer is not signed in, and Etiuda Desk works as before.")];
+      return [t("The sign-in service could not be reached."), t("Nothing changed: this computer is not signed in.")];
     /* Where Managed is not set, decision 20 (b)'s words serve an account not assigned as they serve the organisation's refusal. */
     case "signin-notassigned":
     case "signin-notallowed": /* plant:unmanaged-contact */
@@ -466,7 +466,7 @@ function signinSay(reason, v, p){
     case "offline":
       return [t("The sign-in service cannot be reached just now."), named(t("Etiuda Desk keeps working with the catalog it has. Last checked {WHEN}."),"{WHEN}",signinWhen(v.at))];
     case "lapsed":
-      return [t("This desk's seat is due for renewal."), t("It renews by itself the next time the sign-in service answers. Everything on this desk works as before.")];
+      return [t("This desk's seat is due for renewal."), t("It renews automatically when the sign-in service next answers.")];
     case "ask":
       return [t("This computer could not renew its sign-in by itself."), t("Signing in again renews it.")];
     case "signin-preview":
@@ -1056,7 +1056,7 @@ function signinInvitedTeam(x){
 function signinOfferedLine(x){
   const day=x.until ? doorDay(x.until, Date.now()) : "", team=signinInvitedTeam(x);
   if(x.ended) return named(team ? named(t("The time to join {TEAM} ended on {DATE}."),"{TEAM}",team) : t("The time to join ended on {DATE}."),"{DATE}",day); /* plant:offered-ended-line */
-  if(x.passed) return x.lead ? named(t("The request to join now goes to the licence owner: {OWNER}. Select Join to send it."),"{OWNER}",x.lead) : t("The request to join now goes to the licence owner. Select Join to send it."); /* plant:offered-passed-line */
+  if(x.passed) return x.lead ? named(t("This request needs the licence owner's approval: {OWNER}. Select Join to send it."),"{OWNER}",x.lead) : t("This request needs the licence owner's approval. Select Join to send it."); /* plant:offered-passed-line */
   const line=team ? named(x.lead ? named(t("{LEAD} has accepted the request to join {TEAM}."),"{LEAD}",x.lead) : t("The team leader has accepted the request to join {TEAM}."),"{TEAM}",team)
     : x.lead ? named(t("{LEAD} has accepted this account's request."),"{LEAD}",x.lead) : t("The team leader has accepted this account's request."); /* plant:offered-teamless */
   return day ? line+" "+named(t("Join by {DATE}."),"{DATE}",day) : line;
@@ -1455,8 +1455,8 @@ function syncWantsSignin(s){ return !!s && ((s.line==="refused" || s.line==="mar
 /* The row's line, beside the feature's name; "alone", the bubble's, which names it. */
 function syncUnavailable(why, alone){
   if(why==="keyring") return t("Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer.")+" "+t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, makes it available."); /* plant:sync-keyring */
-  return named(alone ? t("Sync across computers is not available on this account: {REASON}. Everything works on this computer as before.")
-    : t("Not available on this account: {REASON}. Everything works on this computer as before."),"{REASON}",t("this computer cannot keep it locked for this Windows account"));
+  return named(alone ? t("Sync across computers is not available on this account: {REASON}.")
+    : t("Not available on this account: {REASON}."),"{REASON}",t("this computer cannot keep it locked for this Windows account"));
 }
 /* Taken off the account's list by the relay: "cap" (64 at most, this one longest without use) or "other" (another computer of the account). */
 function syncRemovedWords(why){

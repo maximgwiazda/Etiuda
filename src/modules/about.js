@@ -30,7 +30,7 @@ const EULA={en:"@EULA_EN@", pl:"@EULA_PL@"};
 const ABOUT_NEW=[
   {title:"The team's catalog in revisions.", body:"When the team leader publishes a new revision, it loads between conversations, never during one, and the desk then shows what changed."},
   {title:"Signed by the team leader.", body:"Etiuda Desk checks the team leader's signature on every revision and marks a file changed after signing."},
-  {title:"The timeline.", body:"Space turns from the replies to the timeline of the conversation in front: the last reply sent, whole, and what can follow it. Space again brings the replies back."},
+  {title:"Next replies.", body:"Space shows the next replies in the conversation in front: the last reply sent, whole, and what can follow it. Space again brings the replies back."},
   {title:"Next replies on {KEY1} to {KEY4}.", body:"After each reply sent, up to four that can follow wait one key each: the catalog's own first, then those this desk has learnt."}
 ];
 /* The build day as the page writes a day, empty for anything that is not a date, which is the source before a build has stamped it. */

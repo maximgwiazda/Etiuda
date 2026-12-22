@@ -523,7 +523,7 @@ try {
   check(dot.hidden && row.hidden && UP.updateAbout("2.0.0").lines[1] === "No version newer than this build has been published.",
     "u6n a build newer than every published note shows nothing, and About says No version newer than this build has been published., not that the check failed");
   onUpdate({ offer: "", look: "failed" });
-  const failLine = "Whether a newer version exists could not be checked just now. This one works as it is.";
+  const failLine = "Whether a newer version exists could not be checked just now.";
   check(dot.hidden && row.hidden && UP.updateAbout("2.0.0").lines[1] === failLine, "u6i a look that failed shows nothing but About's could-not-check line");
   onUpdate({ offer: "", look: "" });
   check(UP.updateAbout("2.0.0").lines[1] === failLine, "u6j before any look ends, About says the same line");

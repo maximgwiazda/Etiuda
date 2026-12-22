@@ -55,7 +55,7 @@ function tokenLines(inner, L, own, what, src){
       out.words=words;
       if(words && inst && TOK_FRAME[L]) out.pre=L==="pl" ? TOK_FRAME.pl.replace(/z$/,()=>zForm(words)) : TOK_FRAME[L];
       if(inst && L==="pl") out.rules.push(t("Write a plain z before it in Polish; Etiuda turns it into ze where needed.")); /* plant:tok-z-polish-tab */
-      out.rules.push(inst ? t("A scenario with no instrumental puts its nominative here.") : t("A scenario with no nominative puts its instrumental here."));
+      out.rules.push(inst ? t("A scenario with no wording for a sentence puts its name here.") : t("A scenario with no name puts its wording for a sentence here."));
       break;
     }
     case "GREET":

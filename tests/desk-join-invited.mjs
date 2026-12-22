@@ -434,7 +434,7 @@ CASES.pageInvited = (pg) => {
   if (!read.invited || read.invited.length !== 2) return false;
   const en = drawn(Object.assign({}, VIEWS.noteam, { invited: PAGE_INVITED }), "en", pg), pl = drawn(Object.assign({}, VIEWS.none, { invited: PAGE_INVITED }), "pl", pg);
   const joins = h => (String(h).match(/data-signin-act="join" data-signin-invite="(\d+)"/g) || []).map(s => s.replace(/\D+/g, "")).join();
-  const enLine = "Ada invites this account to join Front desk.", plLine = "Ada zaprasza to konto do zespołu. Zespół: Front desk.";
+  const enLine = "Ada invites this account to join Front desk.", plLine = "Ada zaprasza to konto do zespołu Front desk.";
   /* A team with no name of its own: the default from its lead, in an invitation, an Accept and its end; no team named, the line without one. */
   const UN = [{ n: 0, lead: "Nowak, Ada", team: "", id: TEAM, until: UNTIL }], OFF = [Object.assign({}, UN[0], { offered: true })], END = [Object.assign({}, OFF[0], { ended: true })];
   const LATE = [Object.assign({}, OFF[0], { lead: "" })];
@@ -618,7 +618,7 @@ CASES.nameless = async (pg) => {
   const twice = h => sentences(h).some(x => (x.toLowerCase().split("the team leader").length > 2) || (x.toLowerCase().split("lider zespołu").length > 2));
   const inv = [{ n: 0, lead: "", team: "Front desk", until: UNTIL }];
   const en = drawn(Object.assign({}, VIEWS.noteam, { invited: inv }), "en", pg), pl = drawn(Object.assign({}, VIEWS.none, { invited: inv }), "pl", pg);
-  const enRow = "This account is invited to join Front desk by its team leader.", plRow = "Lider zespołu zaprasza to konto do zespołu. Zespół: Front desk.";
+  const enRow = "This account is invited to join Front desk by its team leader.", plRow = "Lider zespołu Front desk zaprasza to konto do zespołu.";
   /* No names at all, as for an address not yet confirmed: the nameless line alone; the confirm says when the names appear. */
   const inv0 = [{ n: 0, lead: "", team: "", until: UNTIL }];
   const en0 = drawn(Object.assign({}, VIEWS.noteam, { invited: inv0 }), "en", pg), pl0 = drawn(Object.assign({}, VIEWS.none, { invited: inv0 }), "pl", pg);
@@ -762,7 +762,7 @@ CASES.pageOfferedKinds = async (pg, tj) => {
   const v = rows => Object.assign({}, VIEWS.noteam, { invited: rows });
   const pe = drawn(v(PAGE_PASSED), "en", pg), pp = drawn(v(PAGE_PASSED), "pl", pg), te = drawn(v(PAGE_TEAMLESS), "en", pg), tp = drawn(v(PAGE_TEAMLESS), "pl", pg);
   const ended = [Object.assign({}, PAGE_TEAMLESS[0], { ended: true })], ee = drawn(v(ended), "en", pg), ep = drawn(v(ended), "pl", pg);
-  const passedEn = "The request to join now goes to the licence owner: Olga. Select Join to send it.", passedPl = fill(tablePl("The request to join now goes to the licence owner: {OWNER}. Select Join to send it."), { "{OWNER}": "Olga" });
+  const passedEn = "This request needs the licence owner's approval: Olga. Select Join to send it.", passedPl = fill(tablePl("This request needs the licence owner's approval: {OWNER}. Select Join to send it."), { "{OWNER}": "Olga" });
   const teamlessEn = "Cleo has accepted this account's request.", teamlessPl = fill(tablePl("{LEAD} has accepted this account's request."), { "{LEAD}": "Cleo" });
   const endedPl = tablePl("The time to join ended on {DATE}.").split("{DATE}")[0];
   const noStandIn = h => !/ join Team\b|Zespół: Zespół|Team ended/.test(words(h));

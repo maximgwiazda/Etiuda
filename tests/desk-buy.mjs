@@ -309,13 +309,13 @@ CASES.paysPage = async () => {
     && words(no).indexOf("{CONTACT}") < 0 && words(no).indexOf("Seats are added to the subscription") < 0
     && yes.indexOf("http") < 0 && yes.indexOf(CODE) < 0 && /data-e-open="buy">Buy</.test(plain) && /data-e-open="buy">Buy</.test(outRow) && outRow.indexOf("already pays") < 0
     && lines["already-pays"].indexOf("A second payment from this account, of " + day("en-GB") + ", is held: the licence it already pays for takes more seats at Stripe instead, and the second payment is refunded.") >= 0
-    && lines.managed.indexOf("A payment from this account, of " + day("en-GB") + ", is held, because this account's organisation holds its Etiuda licence. It is refunded or attached by hand, and this line then goes by itself.") >= 0
-    && lines.review.indexOf("A payment from this account, of " + day("en-GB") + ", is held for a look by hand. It is refunded or attached to a licence, and this line then goes by itself.") >= 0
-    && lines.pending.indexOf("Stripe has not yet confirmed this account's payment of " + day("en-GB") + ". The licence comes by itself once it does.") >= 0
+    && lines.managed.indexOf("A payment from this account, of " + day("en-GB") + ", is under manual review, because its organisation already holds a licence. It will be refunded or attached to that licence.") >= 0
+    && lines.review.indexOf("A payment from this account, of " + day("en-GB") + ", is under manual review. It will be refunded or attached to a licence.") >= 0
+    && lines.pending.indexOf("Stripe has not yet confirmed the payment of " + day("en-GB") + ". The licence starts once it does.") >= 0
     && paddle.indexOf("Paddle has not yet confirmed") >= 0 && quiet === "" && managedHeld !== ""
     && /data-e-open="buy">Dodaj miejsca…</.test(plYes) && words(plYes).indexOf("To konto już płaci za licencję, więc ten przycisk otwiera jej subskrypcję w serwisie Stripe, gdzie dodaje się miejsca dla członków zespołu.") >= 0
     && !/<button/.test(plNo) && words(plNo).indexOf("To konto już płaci za licencję, więc nie można kupić drugiej.") >= 0
-    && plHeld.indexOf("Płatność z tego konta, z " + day("pl-PL") + ", jest wstrzymana do ręcznego sprawdzenia. Zostanie zwrócona albo przypisana do licencji, a wtedy ten wiersz sam zniknie.") >= 0;
+    && plHeld.indexOf("Płatność z tego konta z " + day("pl-PL") + " czeka na ręczne sprawdzenie. Zostanie zwrócona albo przypisana do licencji.") >= 0;
 };
 
 /* The service told an owner who is not the subscription's payer (`previousOwner`, `until`): Account's Buy row is the one line saying the licence is

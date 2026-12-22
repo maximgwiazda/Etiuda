@@ -21,7 +21,7 @@ const SC_DEFS=[
     def:{code:"Tab",key:"Tab",ctrl:1,alt:0,shift:1,meta:0},inField:1},
   {id:"tabNew",label:"New tab",hint:"Open a tab for a new customer",
     def:{code:"KeyT",key:"t",ctrl:1,alt:0,shift:0,meta:0},inField:1},
-  {id:"quickFacts",label:"Quick facts",hint:"Open or close the fees panel",
+  {id:"quickFacts",label:"Quick facts",hint:"Open or close quick facts",
     def:{code:"KeyQ",key:"q",ctrl:0,alt:1,shift:0,meta:0},inField:1},
   /* F10 is the desktop's own key for a window's menu, and the band's Menu is this window's.
      inField because the caret is in the search box most of the time, and a menu key that stood
@@ -30,11 +30,11 @@ const SC_DEFS=[
     def:{code:"F10",key:"F10",ctrl:0,alt:0,shift:0,meta:0},inField:1},
   {id:"focusPax",label:"Go to the customer's name",hint:"Puts the cursor in the customer's name field.",
     def:{code:"KeyP",key:"p",ctrl:0,alt:1,shift:0,meta:0},inField:1},
-  {id:"focusRole",label:"Focus ROLE",hint:"Edit the comment actor",
+  {id:"focusRole",label:"Role",hint:"Move the cursor to the role wheel",
     def:{code:"KeyR",key:"r",ctrl:0,alt:1,shift:0,meta:0},inField:1},
   {id:"toggleRail",label:"Toggle scenario panel",hint:"Show or hide the left scenario list",
     def:{code:"KeyI",key:"i",ctrl:0,alt:1,shift:0,meta:0},inField:1},
-  {id:"togglePills",label:"Toggle category pills",hint:"Show or hide the category bar",
+  {id:"togglePills",label:"Show or hide the category bar",hint:"Show or hide the category bar",
     def:{code:"KeyC",key:"c",ctrl:0,alt:1,shift:0,meta:0},inField:1},
   /* inField, because an editor puts the caret in a text box the moment it opens - a binding
      that stands down inside a field would never fire where these are used. Alt keeps them
@@ -72,10 +72,10 @@ const SC_DEFS=[
   /* inField so an empty search box still switches. Space is the lanes' key where no typing
      field, dialog, bubble, menu or ringed control holds the focus; a control wearing the
      keyboard's focus ring keeps Space for itself (lanesKeyFree). */
-  {id:"lanes",label:"Replies or the timeline",hint:"Switch between the replies and the timeline while nothing is being typed",
+  {id:"lanes",label:"Replies or next replies",hint:"Switch between the replies and the next replies while nothing is being typed",
     def:{code:"Space",key:" ",ctrl:0,alt:0,shift:0,meta:0},inField:1},
   {id:"expandPills",label:"Reveal / expand categories",
-    hint:"Hold Ctrl (Cmd on Mac): show the pills when hidden, or expand them past two rows",
+    hint:"Hold Ctrl (Cmd on Mac): show the category bar when hidden, or expand it past two rows",
     def:{code:"ControlLeft",key:"Control",ctrl:1,alt:0,shift:0,meta:0},inField:1,fixed:1,hold:1,
     display:"Hold Ctrl"},
   /* Ctrl+Shift+M: the desk's chord for Maintenance, freeing F2 for rename (board 965).
@@ -101,9 +101,9 @@ const SC_DEFS=[
   {id:"markBottom",label:"Bottom of the list",
     hint:"Move the mark to the bottom of its list, then across to the other one",
     def:{code:"ArrowDown",key:"ArrowDown",ctrl:0,alt:0,shift:1,meta:0},inField:0,fixed:1},
-  {id:"navPillLeft",label:"Previous category",hint:"Select the previous category pill (All, then the categories)",
+  {id:"navPillLeft",label:"Previous category",hint:"Select the previous category (All, then the categories)",
     def:{code:"ArrowLeft",key:"ArrowLeft",ctrl:0,alt:0,shift:0,meta:0},inField:0,fixed:1},
-  {id:"navPillRight",label:"Next category",hint:"Select the next category pill (All, then the categories)",
+  {id:"navPillRight",label:"Next category",hint:"Select the next category (All, then the categories)",
     def:{code:"ArrowRight",key:"ArrowRight",ctrl:0,alt:0,shift:0,meta:0},inField:0,fixed:1},
   {id:"navPillFirst",label:"First category",
     hint:"Select the first category, skipping All and any the search has emptied",

@@ -222,7 +222,7 @@ function leaveThisTeam(team, from){
     forgetTeamLead(team, repaint).then(v=>{
       if(v && !v.refused) return;
       const why=v && v.refused==="kept" ? catalogStoreRefusal(eDeskFileShown())+" " : "";
-      toastRefusal(why+t("This desk is still on the team."));
+      toastRefusal(why+t("This desk has not left the team."));
     });
   }, from);
 }
@@ -358,9 +358,9 @@ function buyPaysRow(v){
 /* A payment the service holds naming the account, newest, one line by its kind. The title is a placeholder (the copywriter gave the lines only). */
 const PAY_HELD_LINES={
   "already-pays":"A second payment from this account, of {DATE}, is held: the licence it already pays for takes more seats at {PROVIDER} instead, and the second payment is refunded.",
-  "managed":"A payment from this account, of {DATE}, is held, because this account's organisation holds its Etiuda licence. It is refunded or attached by hand, and this line then goes by itself.",
-  "review":"A payment from this account, of {DATE}, is held for a look by hand. It is refunded or attached to a licence, and this line then goes by itself.",
-  "pending":"{PROVIDER} has not yet confirmed this account's payment of {DATE}. The licence comes by itself once it does."
+  "managed":"A payment from this account, of {DATE}, is under manual review, because its organisation already holds a licence. It will be refunded or attached to that licence.",
+  "review":"A payment from this account, of {DATE}, is under manual review. It will be refunded or attached to a licence.",
+  "pending":"{PROVIDER} has not yet confirmed the payment of {DATE}. The licence starts once it does."
 };
 function payHeldRow(h){
   const line=PAY_HELD_LINES[h.kind];
@@ -796,7 +796,7 @@ function settingsSectionsNow(){
   return [
     {id:"account", icon:"user", name:t("Account"), lede:t("The signed-in account and its licence."), groups:accountGroups()},
     {id:"general", icon:"general", name:t("General"), lede:t("The language, and how Etiuda Desk starts and closes."), groups:generalGroups()},
-    {id:"appearance", icon:"appearance", name:t("Appearance"), lede:t("How the app looks and moves."), groups:appearanceGroups()},
+    {id:"appearance", icon:"appearance", name:t("Appearance"), lede:t("The app's appearance and animations."), groups:appearanceGroups()},
     {id:"keys", icon:"keys", name:t("Keyboard shortcuts"), lede:t("Every shortcut, and how to change it."), groups:keysGroups()},
     {id:"notifications", icon:"notifications", name:t("Notifications"), lede:t("What the app tells you, also while its window is closed."), groups:notificationsGroups()},
     {id:"ai", icon:"ai", name:t("AI"), lede:aiLede(), groups:aiGroups()},

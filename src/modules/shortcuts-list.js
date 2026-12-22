@@ -46,7 +46,7 @@ function shortcutsListHtml(q){
     return rows.length ? '<div class="sc-group"><h3>'+esc(t(g.head))+'</h3><div class="sx-card sc-card"><div class="sc-list sc-two">'+rows.map(row).join("")+'</div></div></div>' : "";
   }).join("");
   return body+(SC_DEFS.some(d=>d.fixed && scMatch(d,q)) ? '<div class="sc-sep">'+esc(t("Fixed keys"))+
-    '<small>'+esc(t("The grammar the rest stands on: Esc is how key capture itself cancels, arrows and Enter keep their native meanings, a held Ctrl is a hold, not a chord, and the size keys follow the system's own."))+'</small></div>' : "");
+    '<small>'+esc(t("These keys cannot be changed."))+'</small></div>' : "");
 }
 /* The capture state is the list's rather than the chord model's: what it is listening for. */
 var scCaptureId=null;

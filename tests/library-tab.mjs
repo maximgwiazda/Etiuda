@@ -1727,7 +1727,7 @@ await checkAsync("L25 the catalog rows read across in columns, each act a word, 
 
 /* The rail as the desk drew it: each button's section, read from its name by the string table's own word for each section,
    whether it is greyed and inaccessible, and which one is the page. */
-const LIB_SECS = { all: "All sections", data: "Catalog & data", catmac: "Categories & replies", intents: "Scenarios", who: "ROLE suggestions" };
+const LIB_SECS = { all: "All sections", data: "Catalog & data", catmac: "Categories & replies", intents: "Scenarios", who: "Roles" };
 async function libRail() {
   const UL = await import(MOD("ui-lang.js"));
   const byName = new Map(Object.entries(LIB_SECS).map(([k, w]) => [UL.t(w), k]));
