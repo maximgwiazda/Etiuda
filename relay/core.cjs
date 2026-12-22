@@ -106,8 +106,8 @@ const ADDRESSED_BYTES = 64 * 1024;
 const AUTHOR_PLACE = /^author:[0-9a-f]{32}$/;
 const AUTHOR_ROWS_MAX = 64, AUTHOR_ENDED_MAX = 512;
 /* What the leader passes on to such an author: sealed items, each addressed to one permission's author, bounded as an addressed item is. An answered
-   one keeps its answer alone. PASSED_ROWS bounds a team's rows, waiting and answered. */
-const PASSED_ROWS = 400, PASSED_SAID = ["yes", "no"], B64URL = /^[A-Za-z0-9_-]+$/;
+   one keeps its answer alone, sealed too. PASSED_ROWS bounds a team's rows, waiting and answered, and PASSED_SAID an answer's length. */
+const PASSED_ROWS = 400, PASSED_SAID = 256, B64URL = /^[A-Za-z0-9_-]+$/;
 const toOf = m => (m && typeof m.place === "string" && m.place.startsWith("to:") && isId(m.place.slice(3)) ? m.place.slice(3) : null);
 
 const is = (re, v) => typeof v === "string" && re.test(v);
@@ -176,7 +176,7 @@ const doorBytes = (rt, t, refs) => Buffer.from("etiuda-relay-door\n" + rt + "\n"
 const authorsBytes = (rt, t, authors) => Buffer.from("etiuda-relay-authors\n" + rt + "\n" + t + "\n" + canon({ authors }), "utf8");
 /* The lead's items for authors: `put` each named by its id, its permission's id and the hash of its sealed bytes, `take` the ids taken back. */
 const passedBytes = (rt, t, put, take) => Buffer.from("etiuda-relay-passed\n" + rt + "\n" + t + "\n" + canon({ put, take }), "utf8");
-/* An author's answer to one, signed by the author's key, so the lead's Studio reads it as the author's and not as the relay's word. */
+/* An author's answer to one, `said` sealed to the lead, signed by the author's key, so the lead's Studio reads it as the author's and not as the relay's word. */
 const passedAnswerBytes = (rt, offer, id, said) => Buffer.from("etiuda-relay-passed-answer\n" + rt + "\n" + offer + "\n" + id + "\n" + said, "utf8");
 /* A desk's hello at the door, under a line of its own so that an ordinary hello's signature opens no door. It binds the desk's
    box, which the lead's answer and the request's seal are made with. */
@@ -1473,13 +1473,14 @@ function createCore(deps) {
   function passedRows() {
     const now = clock(), out = [];
     for (const [k, m] of store.list("pass:")) {
-      if (now - (m.said ? m.saidAt : m.at) > KEEP_MS) { store.del(k); store.del("passct:" + m.id); } /* plant:passed-keep */
+      if (passedEnds(m) <= now) { store.del(k); store.del("passct:" + m.id); } /* plant:passed-keep */
       else out.push(m);
     }
     return out;
   }
   /* What the lead is told of each, and its author of those that wait. */
-  const passedView = m => ({ id: m.id, offer: m.offer, at: m.at, until: (m.said ? m.saidAt : m.at) + KEEP_MS, said: m.said || null, sig: m.sig || null });
+  const passedEnds = m => (m.said ? m.saidAt : m.at) + KEEP_MS;
+  const passedView = m => ({ id: m.id, offer: m.offer, at: m.at, until: passedEnds(m), said: m.said || null, sig: m.sig || null });
   const passedFor = rows => { const mine = new Set(rows.map(r => r.by.id)); return passedRows().filter(m => mine.has(m.offer) && !m.said).map(m => ({ id: m.id, offer: m.offer, at: m.at, size: m.size })); };
 
   /* THE LEAD PASSES SOMETHING ON TO THE AUTHOR OF A CATALOG, or takes it back. Signed by the lead over each item's id, permission and hash, fresh and
@@ -1523,8 +1524,8 @@ function createCore(deps) {
   }
 
   /* AN AUTHOR READS ONE ITEM, OR ANSWERS IT, on the session its hello opened: only what was passed on under a standing permission of its own key, one
-     at a time, and still nothing else of the team (sessionOf). An answer erases the text at once and is kept for the lead; a second answer that
-     says otherwise is refused. */
+     at a time, and still nothing else of the team (sessionOf). An answer erases the text at once and is kept for the lead, sealed: the relay is told
+     that one came and not which. The same one again changes nothing, and any other is refused. */
   function passedAct(rt, token, body) {
     const team = teamOf(rt), s = anySessionOf(token), b = bodyOf(body);
     if (!team || !s.ok) return s.ok ? no("not-enrolled") : s;
@@ -1537,7 +1538,7 @@ function createCore(deps) {
     const lic = teamLicence(), seat = s.seat, pub = row.by.author.public;
     if (lic === null || !plain(seat) || seat.licence !== lic || seat.pub !== pub || clock() >= seat.until || freedBefore(seat, pub)) return no("seat-lapsed"); /* plant:passed-seat */
     if (b.said === undefined) return m.said ? no("missing") : { ok: true, id: m.id, ct: store.get("passct:" + m.id) };
-    if (PASSED_SAID.indexOf(b.said) < 0 || !verified(pub, passedAnswerBytes(rt, m.offer, m.id, b.said), b.sig)) return no("bad-signature"); /* plant:passed-answer-sig */
+    if (!is(B64URL, b.said) || b.said.length > PASSED_SAID || !verified(pub, passedAnswerBytes(rt, m.offer, m.id, b.said), b.sig)) return no("bad-signature"); /* plant:passed-answer-sig */
     if (m.said) return m.said === b.said ? { ok: true, id: m.id } : no("superseded");
     store.atomic(() => {
       store.del("passct:" + m.id); /* plant:passed-erase */
@@ -3161,14 +3162,14 @@ function createCore(deps) {
     });
   }
   /* When the team's alarm should next ring: the instant it turns lapsed while that lies ahead, and then the sweep (a person's store has
-     none), or sooner the instant a removed desk is next due to be forgotten; or null with nothing to count from. */
+     none), or sooner the instant a removed desk is next due to be forgotten or an item passed on to an author is at its keep's end; or null with nothing to count from. */
   function alarmAt() {
     const team = store.get("team");
     if (!team) return null;
     const l = lapseOf(team, clock()), from = lapsedFrom(team);
     const lapse = from !== null && from > clock() ? from : l.swept;
-    const gone = goneDue();
-    return gone !== null && (lapse === null || gone < lapse) ? gone : lapse;
+    const gone = goneDue(), passes = store.list("pass:").map(([, m]) => passedEnds(m)); /* plant:passed-alarm */
+    return [gone, ...passes].reduce((next, at) => (at !== null && (next === null || at < next) ? at : next), lapse);
   }
   /* A desk taken off a team is forgotten GONE_KEEP_MS after its removal (its gone: row deleted), unless the standing door holds
      licence refs, at which the row keeps out a certificate that desk held before. */
@@ -3215,7 +3216,7 @@ function createCore(deps) {
   const hasTeam = rt => teamOf(rt) !== null;
 
   return { create, renew, lead, notice, devices, enrol, leave, whole, invites, door, authors, passed, passedAct, challenge, session, sessionOf, sessionByHash, since, blobFor, admit, judge, reserve, unreserve, commit,
-    prune, orphan, record, forget, sweepDue, heldObjects, wipe, alarmAt, forgetGone, nextLapse, lapseState, lapseGate, parseMeta, readGate, socketEnds, socketHears, hasTeam };
+    prune, orphan, record, forget, sweepDue, heldObjects, wipe, alarmAt, forgetGone, passedRows, nextLapse, lapseState, lapseGate, parseMeta, readGate, socketEnds, socketHears, hasTeam };
 }
 
 module.exports = {
@@ -3223,7 +3224,7 @@ module.exports = {
   SESSIONS_MAX, SESSION_SHARE, KEYS_MAX, SINCE_MAX, SINCE_ROWS_MAX, ROOT_PUB, GRANT_MAX_MS, WORK_AFTER_MS, READ_AFTER_MS, TRIAL_KEEP_MS, lapseOf, keptGrant, canon, createBytes, create2Bytes, devicesBytes, invitesBytes, helloBytes,
   LEAD_PREFIX, leadBytes, judgeLead,
   DOOR_REFS_MAX, DOOR_CERT_MAX, DOOR_LIVE_MAX, DOOR_MOVE_LIVE_MAX, DOOR_PER_PERSON, DOOR_PER_ADDRESS, DOOR_RATE_MAX, DOOR_RATE_MS, DOOR_UNSENT_MS, DOOR_TRY_SHARE, CERT_SPAN_MS, SEAT_MARGIN_MS, POOLED_GRACE_MS, SEAT_QUIET_MS, FREED_MAX,
-  doorBytes, doorHelloBytes, authorsBytes, passedBytes, passedAnswerBytes, PASSED_ROWS, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, wholeBytes, STORE_DEVICES_MAX,
+  doorBytes, doorHelloBytes, authorsBytes, passedBytes, passedAnswerBytes, PASSED_ROWS, PASSED_SAID, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, wholeBytes, STORE_DEVICES_MAX,
   STORE_GRANT_KIND, STORE_CERT_KIND, STORE_CERT_SPAN_MS, NOTICE_KIND, storeCertBytes, storeCertWhy, noticeBytes, noticeWhy,
   MOVE_KIND, MOVE_FIELDS, moveBytes, moveWhy,
   grantBytes, delegationBytes, revocationBytes, revokedKeysOf, acceptRevocations, grantWhy, grantOk, judgeCreate, isFresh, keyMatches, deskKeyMatches, deskIdOf, migrateDeskIds, MIGRATED, leadKeyMatches, parseMeta,

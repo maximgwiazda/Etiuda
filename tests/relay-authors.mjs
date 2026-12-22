@@ -438,6 +438,7 @@ console.log("\n11. what the leader passes on to the author");
     return call(w, "POST", "/t/" + w.rt + "/passed", { json: Object.assign({ put: x.swap ? put.map(i => Object.assign({}, i, { ct: ct("another text") })) : put, take: takes, t, sig }, x.seat === null ? {} : { seat: certOf(w, x.lead || w.lead) }) });
   };
   const item = (w, token, body) => call(w, "POST", "/t/" + w.rt + "/passed/item", { token, json: body });
+  const YES = ct("sealed yes"), NO = ct("sealed no!");
   const says = (w, by, id, word, o) => ({ id, said: word, sig: signHex((o && o.signer) || w.author, C.passedAnswerBytes(w.rt, (o && o.offer) || by.id, id, word)) });
 
   const { w, by } = await live(), one = idOf(), two = idOf();
@@ -454,7 +455,7 @@ console.log("\n11. what the leader passes on to the author");
   const second = keyPair(), OTHER_CATALOG = "c-other-lamps", by2 = permission(w, { author: second, catalog: OTHER_CATALOG });
   await post(w, [{ by, over: null }, { by: by2, over: null }]);
   const h2 = await hello(w, second);
-  check(h2.status === 200 && h2.json.passed.length === 0 && said(await item(w, h2.json.session, { id: one })) === "missing" && said(await item(w, h2.json.session, says(w, by, one, "yes", { signer: second }))) === "missing",
+  check(h2.status === 200 && h2.json.passed.length === 0 && said(await item(w, h2.json.session, { id: one })) === "missing" && said(await item(w, h2.json.session, says(w, by, one, YES, { signer: second }))) === "missing",
     "the author of another catalog of the team is told of none, reads none and answers none", h2.json);
 
   const no1 = { "signed by somebody else": await pass(w, [{ id: idOf(), offer: by.id }], [], { signer: w.author }), "a text swapped on the way": await pass(w, [{ id: idOf(), offer: by.id }], [], { swap: true }),
@@ -462,10 +463,10 @@ console.log("\n11. what the leader passes on to the author");
     "no certificate of the leader's seat": await pass(w, [{ id: idOf(), offer: by.id }], [], { seat: null }) };
   check(JSON.stringify(Object.values(no1).map(said)) === JSON.stringify(["bad-signature", "bad-signature", "replay-rev", "author-ended", "blob-size", "seat-lapsed"]), "none is taken: " + Object.keys(no1).join(", "), Object.values(no1).map(said));
 
-  const forged = await item(w, token, says(w, by, one, "yes", { signer: w.lead })), word = await item(w, token, Object.assign(says(w, by, one, "yes"), { said: "no" })), yes = await item(w, token, says(w, by, one, "yes")), twice = await item(w, token, says(w, by, one, "yes")), turned = await item(w, token, says(w, by, one, "no"));
-  check(said(forged) === "bad-signature" && said(word) === "bad-signature" && yes.status === 200 && twice.status === 200 && said(turned) === "superseded", "an answer is the author's own signed word, once", [forged, word, yes, twice, turned].map(said));
+  const forged = await item(w, token, says(w, by, one, YES, { signer: w.lead })), word = await item(w, token, Object.assign(says(w, by, one, YES), { said: NO })), yes = await item(w, token, says(w, by, one, YES)), twice = await item(w, token, says(w, by, one, YES)), turned = await item(w, token, says(w, by, one, NO)), long = await item(w, token, says(w, by, two, "a".repeat(C.PASSED_SAID + 1)));
+  check(said(forged) === "bad-signature" && said(word) === "bad-signature" && yes.status === 200 && twice.status === 200 && said(turned) === "superseded" && said(long) === "bad-signature", "an answer is the author's own signed word, sealed and short, once", [forged, word, yes, twice, turned, long].map(said));
   const heard = (await pass(w, [])).json.passed.find(p => p.id === one), kept = JSON.stringify([...w.R.stores.values()].map(s => s.list("")));
-  check(heard.said === "yes" && crypto.verify(null, C.passedAnswerBytes(w.rt, by.id, one, "yes"), crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(w.author.pub, "hex")]), format: "der", type: "spki" }), Buffer.from(heard.sig, "hex")),
+  check(heard.said === YES && crypto.verify(null, C.passedAnswerBytes(w.rt, by.id, one, YES), crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(w.author.pub, "hex")]), format: "der", type: "spki" }), Buffer.from(heard.sig, "hex")),
     "the leader hears it, under the author's signature", heard);
   check((kept.match(new RegExp(ct(), "g")) || []).length === 1 && said(await item(w, token, { id: one })) === "missing", "the answered text is erased at once, and the one still waiting is not", (kept.match(new RegExp(ct(), "g")) || []).length);
   await pass(w, [], [two]);
@@ -494,9 +495,14 @@ console.log("\n11. what the leader passes on to the author");
     await post(x.w, [{ by: permission(x.w, { epoch: 2, id: x.by.id }), over: null }]);
     const h3 = await hello(x.w, x.w.author);
     check(h3.json.passed.length === 1 && (await item(x.w, h3.json.session, { id })).json.ct === ct(), "a new team key keeps it: the permission is the same one, signed again");
-    x.w.R.clock.now += C.KEEP_MS + 1000;
-    await list(x.w, x.w.desk);
-    check(texts(x.w) === 0, "and one nobody answered goes after its thirty days, at the team's next look", texts(x.w));
+    /* Thirty days on with nobody of the team calling: the object's own alarm, rung as the runtime rings it. */
+    const from = x.w.R.clock.now, due = from + C.KEEP_MS;
+    while (x.w.R.clock.now < due - DAY) { x.w.R.clock.now += DAY; await x.w.R.ring(x.w.rt); }
+    const before = texts(x.w);
+    x.w.R.clock.now = due; await x.w.R.ring(x.w.rt);
+    check(before === 1 && texts(x.w) === 0, "and one nobody answered goes at thirty days, though the team is silent", [before, texts(x.w)]);
+    const y = await live(); await pass(y.w, [{ id: idOf(), offer: y.by.id }]); y.w.R.alarms.clear(); y.w.R.clock.now += C.KEEP_MS + 1000; await list(y.w, y.w.desk);
+    check(texts(y.w) === 0, "and at the team's next look, should the alarm have been missed", texts(y.w));
   }
 }
 console.log("\n" + (failed ? "relay-authors: " + failed + " of " + asserted + " assertions FAILED" : "relay-authors: all " + asserted + " assertions passed"));

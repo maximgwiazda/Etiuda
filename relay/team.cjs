@@ -471,7 +471,8 @@ function teamObject(deps) {
       return answer(n, r => ({ ok: true, what: r.what }));
     }
     if (what === "door") return answer(c.door(rt, body), r => ({ ok: true, refs: r.refs }));
-    if (what === "passed") return answer(c.passed(rt, body), r => ({ ok: true, passed: r.passed }));
+    /* What was passed on goes at the end of its keep whether or not anyone of the team calls: the alarm rings for it. */
+    if (what === "passed") { const r = c.passed(rt, body); if (r.ok) await arm(); return answer(r, x => ({ ok: true, passed: x.passed })); }
     if (what === "passed/item") return answer(c.passedAct(rt, bearer(request), body), r => (r.ct === undefined ? { ok: true, id: r.id } : { ok: true, id: r.id, ct: r.ct }));
     if (what === "authors") return answer(c.authors(rt, body), r => ({ ok: true, authors: r.authors, ended: r.ended }));
     /* A person's store: a computer enrols or leaves by itself; a computer the cap or the leave takes off loses its sockets as any removal. */
@@ -621,6 +622,7 @@ function teamObject(deps) {
     if (markEnd !== null && deps.clock() >= markEnd) { deps.store.atomic(() => { deps.store.del("swept"); deps.store.del("sweptAt"); }); return; } /* plant:swept-forget */
     if (markEnd !== null) { if (alarm) await alarm.set(markEnd); return; }
     c.forgetGone(); /* plant:gone-forget */
+    c.passedRows(); /* plant:passed-forget */
     closeEnded();
     if (c.lapseState() === "lapsed") closeWhere(() => true, "team-lapsed"); /* plant:lapse-close */
     await arm();
