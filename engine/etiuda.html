@@ -10456,7 +10456,7 @@ What is typed here stays in this browser.`;
     "Off on this computer. To end sync on your other computers too, sign in again in the browser.": "Wyłączona na tym komputerze. Aby zakończyć synchronizację także na pozostałych komputerach, należy zalogować się ponownie w przeglądarce.",
     "Sync starts after you sign in again in the browser. Changes made here meanwhile are kept, and are sent then.": "Synchronizacja ruszy po ponownym zalogowaniu się w przeglądarce. Zmiany wprowadzone tu w tym czasie zostają i zostaną wtedy wysłane.",
     "The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.": "Klucze do zsynchronizowanej kopii zostały wymienione na innym komputerze. Aby synchronizacja działała dalej, należy zalogować się ponownie w przeglądarce. Zmiany wprowadzone tutaj, a jeszcze niewysłane, zostają i zostaną wysłane po zalogowaniu.",
-    "Edited on two computers. The newer change is active and the earlier version is kept.": "Zmieniono na dwóch komputerach. Obowiązuje nowsza zmiana, a wcześniejszą zachowano.",
+    "Changed on two computers. The newer change is in use.": "Zmieniono na dwóch komputerach. W użyciu jest nowsza zmiana.",
     "Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.": "Własne katalogi, zmiany i ustawienia będą teraz dostępne na każdym komputerze, na którym nastąpi zalogowanie. Można to wyłączyć w Koncie.",
     "Not available on this account: {REASON}. Everything works on this computer as before.": "Niedostępna na tym koncie: {REASON}. Na tym komputerze wszystko działa jak dotąd.",
     "Sync across computers is not available on this account: {REASON}. Everything works on this computer as before.": "Synchronizacja między komputerami jest niedostępna na tym koncie: {REASON}. Na tym komputerze wszystko działa jak dotąd.",
@@ -35225,7 +35225,7 @@ What is typed here stays in this browser.`;
     if (s.line === "again" || s.line === "spent" || s.line === "refused") return syncPassing(s);
     if (s.line === "lapsed") return t("Sync paused while offline. Resumes when connected.");
     if (s.line === "paused") return named(t("Paused since {DATE}. It resumes when this computer reaches our service."), "{DATE}", dateWords(s.since));
-    if (s.line === "conflict") return t("Edited on two computers. The newer change is active and the earlier version is kept.");
+    if (s.line === "conflict") return t("Changed on two computers. The newer change is in use.");
     if (s.line === "full") return t("Sync is full, so new changes stay on this computer until something is removed.");
     if (s.line === "noseat") return t("Sync paused until this account holds a seat.");
     if (s.line === "ask") return t("Account sync did not complete. Etiuda Desk retries on next start and daily.");

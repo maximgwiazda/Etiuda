@@ -1512,7 +1512,7 @@ function syncLine(s, provider){
   /* A lapse with no reason known. */
   if(s.line==="lapsed") return t("Sync paused while offline. Resumes when connected.");
   if(s.line==="paused") return named(t("Paused since {DATE}. It resumes when this computer reaches our service."),"{DATE}",dateWords(s.since));
-  if(s.line==="conflict") return t("Edited on two computers. The newer change is active and the earlier version is kept.");
+  if(s.line==="conflict") return t("Changed on two computers. The newer change is in use.");
   if(s.line==="full") return t("Sync is full, so new changes stay on this computer until something is removed.");
   if(s.line==="noseat") return t("Sync paused until this account holds a seat.");
   if(s.line==="ask") return t("Account sync did not complete. Etiuda Desk retries on next start and daily.");
