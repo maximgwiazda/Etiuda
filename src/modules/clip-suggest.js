@@ -138,7 +138,7 @@ function buildProfiles(catalog) {
   const kwIntents = new Map();
   const titleIntents = new Map();
   for (const m of cards) {
-    if (m.allIntents || m.requests === true || m.requests === "all") continue;
+    if (m.requests === true || m.requests === "all") continue;
     const reqs = Array.isArray(m.requests) ? m.requests.map(String) : [];
     if (!reqs.length) continue;
     if (m.k) {
@@ -178,7 +178,7 @@ function buildProfiles(catalog) {
         }
       }
     }
-    const linked = cards.filter(m => !m.allIntents && m.requests !== true && (m.requests || []).map(String).indexOf(id) > -1);
+    const linked = cards.filter(m => m.requests !== true && (m.requests || []).map(String).indexOf(id) > -1);
     for (const m of linked) {
       if (m.k) {
         for (const w of splitWords(m.k)) {

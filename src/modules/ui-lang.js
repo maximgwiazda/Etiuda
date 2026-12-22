@@ -451,7 +451,6 @@ UI_STRINGS.pl={
   "Each category with its replies, its place in the order, and whether it supports every scenario.":"Każda kategoria z odpowiedziami, jej miejsce w kolejności i to, czy wspiera każdą sytuację.",
   "Favourites first, hidden scenarios at the foot.":"Najpierw ulubione, ukryte sytuacje na końcu.",
   "Scenarios: {N}.":"Sytuacje: {N}.",
-  "Replies linked to every scenario: {N}.":"Odpowiedzi powiązane ze wszystkimi sytuacjami: {N}.",
   "Replies in this category: {N}":"Odpowiedzi w tej kategorii: {N}",
   "Nothing in the Library matches this search.":"Nic w Bibliotece nie pasuje do tego wyszukiwania.",
   "Beside each, the replies linked to it.":"Przy każdej widać powiązane z nią odpowiedzi.",

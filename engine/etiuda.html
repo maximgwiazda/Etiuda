@@ -7631,7 +7631,7 @@ What is typed here stays in this browser.`;
   };
   var CARD_TEXT_FIELDS = Object.keys(CARD_FIELD_KEY);
   var CARD_PLAIN_FIELDS = ["lockLang"];
-  var CARD_FLAG_BOX = { alt: "meAlt", seq: "meSeq", allIntents: "meAllIntents", intentTop: "meIntentTop" };
+  var CARD_FLAG_BOX = { alt: "meAlt", seq: "meSeq" };
   var CARD_FLAGS = Object.keys(CARD_FLAG_BOX);
   var CARD_UNBOXED_FLAGS = ["commits"];
   var CARD_UNWRITTEN_FIELDS = ["retired", "from", "fromName", "fromAt", "ext"];
@@ -9550,7 +9550,6 @@ What is typed here stays in this browser.`;
     "Each category with its replies, its place in the order, and whether it supports every scenario.": "Każda kategoria z odpowiedziami, jej miejsce w kolejności i to, czy wspiera każdą sytuację.",
     "Favourites first, hidden scenarios at the foot.": "Najpierw ulubione, ukryte sytuacje na końcu.",
     "Scenarios: {N}.": "Sytuacje: {N}.",
-    "Replies linked to every scenario: {N}.": "Odpowiedzi powiązane ze wszystkimi sytuacjami: {N}.",
     "Replies in this category: {N}": "Odpowiedzi w tej kategorii: {N}",
     "Nothing in the Library matches this search.": "Nic w Bibliotece nie pasuje do tego wyszukiwania.",
     "Beside each, the replies linked to it.": "Przy każdej widać powiązane z nią odpowiedzi.",
@@ -12938,7 +12937,6 @@ What is typed here stays in this browser.`;
     if (c === v2Str(primary)) return "categories";
     return Object.prototype.hasOwnProperty.call(CAT_LABEL_KEY, c) ? CAT_LABEL_KEY[c] : "categories:" + c;
   }
-  var CARD_FLAGS2 = ["allIntents", "intentTop"];
   var V2_CARD_NAMED = [
     "id",
     "shelf",
@@ -13673,9 +13671,6 @@ What is typed here stays in this browser.`;
       } else if (c.bodyShape === "alts") {
         m.alt = 1;
       }
-      CARD_FLAGS2.forEach((f) => {
-        if (c[f]) m[f] = 1;
-      });
       if (c.lockLang) m.lockLang = v2Str(c.lockLang);
       const links = (Array.isArray(c.requests) ? c.requests : []).map((id) => idxOf[v2Str(id)]).filter((i) => i != null);
       if (links.length) m.intents = links;
@@ -13794,9 +13789,6 @@ What is typed here stays in this browser.`;
       card.bodyShape = shaped;
       const k = v2Str(m.k).trim();
       if (k) card.k = k;
-      CARD_FLAGS2.forEach((f) => {
-        if (m[f]) card[f] = true;
-      });
       if (m.lockLang) card.lockLang = v2Str(m.lockLang);
       if (m.retired) card.retired = true;
       if (m.commits) card.commits = true;
@@ -14235,7 +14227,7 @@ What is typed here stays in this browser.`;
     if (dropped.length)
       console.warn("Etiuda: supporting categories (roles.always) named but not defined by the catalog - ignored: " + dropped.join(", "));
     if (roles && roles.opener)
-      console.info("Etiuda: this catalog declares an opener category. That role was removed - a card marks itself as linked to every intent instead, so the declaration is ignored.");
+      console.info("Etiuda: this catalog declares an opener category. That role was removed, so the declaration is ignored.");
     refreshCatRoles();
   }
 
@@ -14261,8 +14253,6 @@ What is typed here stays in this browser.`;
     });
     if (m.alt) o.alt = 1;
     if (m.seq) o.seq = 1;
-    if (m.allIntents) o.allIntents = 1;
-    if (m.intentTop) o.intentTop = 1;
     if (Array.isArray(m.intents) && m.intents.length) o.intents = m.intents.slice();
     if (m.retired) o.retired = 1;
     if (m.commits) o.commits = 1;
@@ -14321,8 +14311,6 @@ What is typed here stays in this browser.`;
       });
       if (truthyFlag(rawM.alt)) entry.alt = 1;
       if (truthyFlag(rawM.seq)) entry.seq = 1;
-      if (truthyFlag(rawM.allIntents)) entry.allIntents = 1;
-      if (truthyFlag(rawM.intentTop)) entry.intentTop = 1;
       if (Array.isArray(rawM.intents) && rawM.intents.length) {
         entry.intents = rawM.intents.map((x) => {
           if (typeof x === "number" && Number.isFinite(x)) return x;
@@ -14481,7 +14469,6 @@ What is typed here stays in this browser.`;
   // src/modules/card-intent.js
   var card_intent_exports = {};
   __export(card_intent_exports, {
-    allIntentCardCount: () => allIntentCardCount,
     cardHitsAlwaysCat: () => cardHitsAlwaysCat,
     cardHitsSelectedIntent: () => cardHitsSelectedIntent,
     cardIntentLinks: () => cardIntentLinks,
@@ -14606,12 +14593,11 @@ What is typed here stays in this browser.`;
   }
   function cardIntentLinks(m) {
     if (!m || m._hidden) return null;
-    if (m.allIntents) return true;
     return normalizeCardIntents(m);
   }
   function cardLinksIntent(m, want) {
     const l = cardIntentLinks(m);
-    return l === true || !!l && l.indexOf(want) > -1;
+    return !!l && l.indexOf(want) > -1;
   }
   function cardHitsSelectedIntent(m) {
     if (!intentIdxs.length) return false;
@@ -14621,18 +14607,9 @@ What is typed here stays in this browser.`;
     return !!(intentIdxs.length && m && !m._hidden && isAlwaysCat(m.c) && !cardHitsSelectedIntent(m));
   }
   function intentHitRank(m) {
-    const hit = cardHitsSelectedIntent(m);
-    if (hit) {
-      if (isFavourite(m && m.id)) return 0;
-      if (m && m.intentTop) return 1;
-      return 2;
-    }
-    if (cardHitsAlwaysCat(m)) {
-      if (isFavourite(m && m.id)) return 3;
-      return 4;
-    }
-    if (isFavourite(m && m.id)) return 5;
-    return 6;
+    if (cardHitsSelectedIntent(m)) return isFavourite(m && m.id) ? 0 : 1;
+    if (cardHitsAlwaysCat(m)) return isFavourite(m && m.id) ? 2 : 3;
+    return isFavourite(m && m.id) ? 4 : 5;
   }
   function relevanceRank(m) {
     if (intentIdxs.length) return intentHitRank(m);
@@ -14683,9 +14660,6 @@ What is typed here stays in this browser.`;
       if (m && !m._hidden) new Set(normalizeCardIntents(m)).forEach((id) => n.set(id, (n.get(id) || 0) + 1));
     });
     return n;
-  }
-  function allIntentCardCount() {
-    return (cards || []).reduce((n, m) => n + (cardIntentLinks(m) === true ? 1 : 0), 0);
   }
 
   // src/modules/agent.js
@@ -23466,12 +23440,11 @@ What is typed here stays in this browser.`;
     return out;
   }
   function intentCatSets() {
-    const per = /* @__PURE__ */ new Map(), every = /* @__PURE__ */ new Set();
+    const per = /* @__PURE__ */ new Map();
     (cards || []).forEach((m) => {
       if (!m || !m.c || !CATS[m.c]) return;
       const l = cardIntentLinks(m);
-      if (l === true) every.add(m.c);
-      else if (l) l.forEach((id) => {
+      if (l) l.forEach((id) => {
         let s = per.get(id);
         if (!s) {
           s = /* @__PURE__ */ new Set();
@@ -23482,7 +23455,7 @@ What is typed here stays in this browser.`;
     });
     return (i, k) => {
       const s = per.get(intentIdAt(i));
-      return every.has(k) || !!(s && s.has(k));
+      return !!(s && s.has(k));
     };
   }
   function scrollRailTop() {
@@ -23686,8 +23659,6 @@ What is typed here stays in this browser.`;
         if (la === 0) {
           const sa = isFavourite(a && a.id) ? 0 : 1, sb = isFavourite(b && b.id) ? 0 : 1;
           if (sa !== sb) return sa - sb;
-          const ta = a && a.intentTop ? 0 : 1, tb = b && b.intentTop ? 0 : 1;
-          if (ta !== tb) return ta - tb;
           const aa2 = affinityOf(a), ab2 = affinityOf(b);
           if (aa2 !== ab2) return ab2 - aa2;
           return cardOrderIdx(a && a.id) - cardOrderIdx(b && b.id);
@@ -40580,9 +40551,7 @@ What is typed here stays in this browser.`;
       })(),
       roles: {
         always: ALWAYS_CATS.filter((k) => cats2[k])
-        /* `opener` is not written: the role no longer exists. An older build reading this
-           file simply finds none declared, which is the correct outcome - its cards carry
-           their own "linked to every intent" flag either way. */
+        /* `opener` is not written: the role no longer exists, and a reader finds none declared. */
       },
       /* No `cat`: nothing reads it to decide anything - it was written only so a catalog
          round-tripped, and an export from here does not carry it. */
@@ -43112,7 +43081,7 @@ What is typed here stays in this browser.`;
   function meLayoutHtml(m) {
     const shape = meShapeOf(m), pin = CONTENT_LANGS.indexOf(m.lockLang) > -1 ? m.lockLang : "";
     const tick2 = (id, on) => '<input type="checkbox" id="' + id + '" hidden' + (on ? " checked" : "") + ">";
-    return meHead(t("Layout and language")) + '<div class="edp-radios" role="radiogroup" data-i18n-skip aria-label="' + esc(t("Layout")) + '">' + meRadio('data-shape="plain"', shape === "plain", t("One text"), t("One press copies all of it.")) + meRadio('data-shape="alts"', shape === "alts", t("Alternatives"), t("Several ways to say it. The agent picks one.")) + meRadio('data-shape="steps"', shape === "steps", t("Steps"), t("Sent one after another. Each press copies the next.")) + "</div>" + tick2("meAlt", m.alt).replace('id="meAlt"', 'id="meAlt" data-me-alt') + tick2("meSeq", m.seq).replace('id="meSeq"', 'id="meSeq" data-me-seq') + tick2("meAllIntents", m.allIntents) + tick2("meIntentTop", m.intentTop) + (CONTENT_LANGS.length < 2 ? "" : '<h4 class="edp-sub">' + esc(t("Language")) + '</h4><div class="edp-radios" role="radiogroup" id="meLockSeg" data-i18n-skip aria-label="' + esc(t("Language")) + '">' + meRadio('data-v=""', !pin, t("The conversation's"), t("As every other reply.")) + CONTENT_LANGS.map((l) => meRadio('data-v="' + esc(l) + '"', pin === l, t("Always {L}").replace("{L}", edLangName(l)))).join("") + "</div>");
+    return meHead(t("Layout and language")) + '<div class="edp-radios" role="radiogroup" data-i18n-skip aria-label="' + esc(t("Layout")) + '">' + meRadio('data-shape="plain"', shape === "plain", t("One text"), t("One press copies all of it.")) + meRadio('data-shape="alts"', shape === "alts", t("Alternatives"), t("Several ways to say it. The agent picks one.")) + meRadio('data-shape="steps"', shape === "steps", t("Steps"), t("Sent one after another. Each press copies the next.")) + "</div>" + tick2("meAlt", m.alt).replace('id="meAlt"', 'id="meAlt" data-me-alt') + tick2("meSeq", m.seq).replace('id="meSeq"', 'id="meSeq" data-me-seq') + (CONTENT_LANGS.length < 2 ? "" : '<h4 class="edp-sub">' + esc(t("Language")) + '</h4><div class="edp-radios" role="radiogroup" id="meLockSeg" data-i18n-skip aria-label="' + esc(t("Language")) + '">' + meRadio('data-v=""', !pin, t("The conversation's"), t("As every other reply.")) + CONTENT_LANGS.map((l) => meRadio('data-v="' + esc(l) + '"', pin === l, t("Always {L}").replace("{L}", edLangName(l)))).join("") + "</div>");
   }
   function meFocusField(field, l) {
     langFocus(meFieldId(field, l), l);
@@ -43414,8 +43383,6 @@ What is typed here stays in this browser.`;
       const intentIds = keepUndrawnLinks(isNew ? null : findCard(id), readMeIntentIds());
       const alt = $("#meAlt").checked ? 1 : 0;
       const seq = alt && $("#meSeq") && $("#meSeq").checked ? 1 : 0;
-      const allIntents = $("#meAllIntents").checked ? 1 : 0;
-      const intentTop = $("#meIntentTop").checked ? 1 : 0;
       const lockLang = CONTENT_LANGS.length < 2 ? String((findCard(id) || {}).lockLang || "") : readMeLockLang();
       const commits = $("#meCommits") && $("#meCommits").checked ? 1 : 0;
       const need = [];
@@ -43482,7 +43449,7 @@ What is typed here stays in this browser.`;
         const entry = Object.assign(
           { id: isNew ? savedId = uid("u:") : id, c },
           text2,
-          { alt, seq, allIntents, intentTop, lockLang, commits, intents: intentsStored }
+          { alt, seq, lockLang, commits, intents: intentsStored }
         );
         carryUnwritten(entry, isNew ? null : pack.custom.find((x) => x && x.id === id));
         const own = nx.fields().next;
@@ -43508,8 +43475,6 @@ What is typed here stays in this browser.`;
           intents: intentsStored,
           alt: alt ? 1 : 0,
           seq: seq ? 1 : 0,
-          allIntents,
-          intentTop,
           lockLang,
           commits
         }, nx.fields());
@@ -46618,7 +46583,6 @@ What is typed here stays in this browser.`;
     return txt ? esc(txt) : "";
   }
   function mgCardIntentsText(m) {
-    if (m.allIntents) return t("every scenario");
     const links = normalizeCardIntents(m);
     if (!links.length) return "";
     const firstIdx = intentIdxFromId(links[0]);
@@ -46628,7 +46592,6 @@ What is typed here stays in this browser.`;
     return firstName;
   }
   function mgCardIntentsHtml(m) {
-    if (m.allIntents) return '<i class="lw-src">' + esc(t("every scenario")) + "</i>";
     const links = normalizeCardIntents(m);
     if (!links.length) return "";
     const firstIdx = intentIdxFromId(links[0]);
@@ -47258,9 +47221,6 @@ What is typed here stays in this browser.`;
         const fa = isFavourite(a.m.id) ? 0 : 1;
         const fb = isFavourite(b.m.id) ? 0 : 1;
         if (fa !== fb) return fa - fb;
-        const ta = a.m.intentTop ? 0 : 1;
-        const tb = b.m.intentTop ? 0 : 1;
-        if (ta !== tb) return ta - tb;
         const ca = catSortIdx(a.m.c);
         const cb = catSortIdx(b.m.c);
         if (ca !== cb) return ca - cb;
@@ -47473,9 +47433,7 @@ What is typed here stays in this browser.`;
     if (title) setGroundText(title, q ? String(libQuery || "").trim() : sec ? sec.name : "");
     if (lede) {
       const n = countEl && countEl.textContent ? countEl.textContent.trim() : "";
-      const every = sec && sec.key === "intents" ? allIntentCardCount() : 0;
-      const everyLine = every ? t("Replies linked to every scenario: {N}.").replace("{N}", every) + " " : "";
-      setGroundText(lede, !sec || q ? "" : sec.key === "catmac" && n ? n + ". " + sec.lede : sec.key === "intents" ? (n ? t("Scenarios: {N}.").replace("{N}", n) + " " : "") + everyLine + sec.lede : sec.lede);
+      setGroundText(lede, !sec || q ? "" : sec.key === "catmac" && n ? n + ". " + sec.lede : sec.key === "intents" ? (n ? t("Scenarios: {N}.").replace("{N}", n) + " " : "") + sec.lede : sec.lede);
     }
     libCountsShown(page, q, names);
     hugDottedGround(page.querySelector("#libPage") || page);
@@ -52502,7 +52460,7 @@ What is typed here stays in this browser.`;
     const kwIntents = /* @__PURE__ */ new Map();
     const titleIntents = /* @__PURE__ */ new Map();
     for (const m of cards2) {
-      if (m.allIntents || m.requests === true || m.requests === "all") continue;
+      if (m.requests === true || m.requests === "all") continue;
       const reqs = Array.isArray(m.requests) ? m.requests.map(String) : [];
       if (!reqs.length) continue;
       if (m.k) {
@@ -52548,7 +52506,7 @@ What is typed here stays in this browser.`;
           }
         }
       }
-      const linked = cards2.filter((m) => !m.allIntents && m.requests !== true && (m.requests || []).map(String).indexOf(id) > -1);
+      const linked = cards2.filter((m) => m.requests !== true && (m.requests || []).map(String).indexOf(id) > -1);
       for (const m of linked) {
         if (m.k) {
           for (const w of splitWords(m.k)) {
@@ -53001,8 +52959,7 @@ What is typed here stays in this browser.`;
       }
       const reqs = [];
       const links = cardIntentLinks(m);
-      if (links === true) {
-      } else if (Array.isArray(links)) {
+      if (Array.isArray(links)) {
         for (const id of links) if (id) reqs.push(id);
       }
       const card = { requests: reqs };

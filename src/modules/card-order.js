@@ -166,13 +166,10 @@ function cmpCardDisplay(a,b){
       const la=cardHitsSelectedIntent(a)?0:1, lb=cardHitsSelectedIntent(b)?0:1;
       if(la!==lb) return la-lb;
       if(la===0){
-        /* A STAR OUTRANKS "top of group": both are decisions, and the agent's own is the
-           nearer one. Affinity stays last - an inference orders what decisions left tied,
-           never overrules them. */
+        /* A STAR leads. Affinity stays last - an inference orders what a decision left tied,
+           never overrules it. */
         const sa=isFavourite(a&&a.id)?0:1, sb=isFavourite(b&&b.id)?0:1;
         if(sa!==sb) return sa-sb;
-        const ta=(a&&a.intentTop)?0:1, tb=(b&&b.intentTop)?0:1;
-        if(ta!==tb) return ta-tb;
         const aa=affinityOf(a), ab=affinityOf(b);
         if(aa!==ab) return ab-aa;
         return cardOrderIdx(a&&a.id)-cardOrderIdx(b&&b.id);
@@ -196,8 +193,8 @@ function cmpCardDisplay(a,b){
     const ra=relevanceRank(a), rb=relevanceRank(b);
     if(ra!==rb) return ra-rb;
     /* Within a band, the card most ABOUT the intent leads: affinity scores against the
-       selected label's own words. Precedence deliberate: intentTop, favourites, then
-       this - an inference does not overrule a decision. */
+       selected label's own words. Precedence deliberate: favourites, then this - an
+       inference does not overrule a decision. */
     const aa=affinityOf(a), ab=affinityOf(b);
     if(aa!==ab) return ab-aa;                       // higher affinity first
     return cardOrderIdx(a&&a.id)-cardOrderIdx(b&&b.id);

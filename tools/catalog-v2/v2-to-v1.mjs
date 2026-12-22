@@ -3,7 +3,7 @@
    back is a converter nobody can check. */
 
 import { isMarkerLine } from "./format.mjs";
-import { CARD_MAP, REQUEST_MAP, CARD_FLAGS } from "./v1-to-v2.mjs";
+import { CARD_MAP, REQUEST_MAP } from "./v1-to-v2.mjs";
 
 function str(v) { return String(v == null ? "" : v); }
 function unprefix(id) { return str(id).replace(/^[tc]-/, ""); }
@@ -87,7 +87,6 @@ function toV1(v2) {
     if (c.src) m.src = str(c.src);
     if (c.bodyShape === "steps") { m.alt = 1; m.seq = 1; }
     else if (c.bodyShape === "alts") { m.alt = 1; }
-    for (const f of CARD_FLAGS) { if (c[f]) m[f] = 1; }
     /* A format-1 desk needs firstOnly and paxVoc to fill {PAX} the way a 2.x desk fills {NAME_VOCATIVE} and {NAME_NOMINATIVE}. */
     let hasVoc = c.paxVoc != null && (+c.paxVoc) === 1;
     let hasNom = false;

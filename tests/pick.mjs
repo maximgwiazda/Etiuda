@@ -2891,7 +2891,7 @@ try {
     "6K the same 500 on a card that matches in its title does lift it, from " + tierBase + " to " + rIds(find("refund")));
 
   /* The intent band: a card unlinked to the chosen intent is never above a linked one. */
-  const banded = [{ id: "c-l1", c: "orders", t: "Refund one", allIntents: true, en: "Reply one." }, { id: "c-l2", c: "orders", t: "Refund two", allIntents: true, en: "Reply two." },
+  const banded = [{ id: "c-l1", c: "orders", t: "Refund one", intents: [0], en: "Reply one." }, { id: "c-l2", c: "orders", t: "Refund two", intents: [0], en: "Reply two." },
     { id: "c-u", c: "orders", t: "Refund three", en: "Reply three." }];
   deskOf([]); AS.setCards(banded.map(c => Object.assign({}, c))); AS.setIntentIdxs([0]); copies("c-u", 500);
   const br = find("refund");
@@ -3667,7 +3667,7 @@ try {
   openNow();
   trackFind("tier", "refund");
   if (ids(pickAnswer("find", { q: "refund" }).rows) !== "c-t1/0 c-t2/0 c-body/0") mismatches.push("tier order " + ids(pickAnswer("find", { q: "refund" }).rows));
-  const banded = [{ id: "c-l1", c: "orders", t: "Refund one", allIntents: true, en: "Reply one." }, { id: "c-l2", c: "orders", t: "Refund two", allIntents: true, en: "Reply two." },
+  const banded = [{ id: "c-l1", c: "orders", t: "Refund one", intents: [0], en: "Reply one." }, { id: "c-l2", c: "orders", t: "Refund two", intents: [0], en: "Reply two." },
     { id: "c-u", c: "orders", t: "Refund three", en: "Reply three." }];
   prep(banded);
   AS.setIntentIdxs([0]);

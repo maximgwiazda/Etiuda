@@ -16,11 +16,6 @@ const REQUEST_MAP = {
   action: { en: "cmt", pl: "cmtPl" },
   topic: { en: "topic", pl: "topicPl" }
 };
-/* Card flags format 2 does not rename. They are engine behaviour rather than shape, they are
-   spelled the same on both sides of the boundary, and renaming them would buy a second table
-   to keep true. */
-const CARD_FLAGS = ["allIntents", "intentTop"];
-
 function str(v) { return String(v == null ? "" : v); }
 function nonEmpty(map) { return Object.keys(map).length ? map : undefined; }
 
@@ -197,7 +192,6 @@ function toV2(v1, opts) {
       }
       card.body = body;
     }
-    for (const f of CARD_FLAGS) { if (m[f]) card[f] = true; }
     const lock = str(m.lockLang).trim();
     if (lock) {
       if (codes.indexOf(lock) > -1) card.lockLang = lock;
@@ -248,4 +242,4 @@ function toV2(v1, opts) {
   return { catalog: out, problems };
 }
 
-export { toV2, bodyToMarkers, CARD_MAP, REQUEST_MAP, CARD_FLAGS };
+export { toV2, bodyToMarkers, CARD_MAP, REQUEST_MAP };

@@ -36,8 +36,7 @@ function setCatAlways(k,on){
   savePack(); refreshCatRoles();
 }
 /** Record a catalog's declared roles (layer 2). Runs after its categories are installed, so CATS
- *  is the authority on what is real. `roles.opener` is read and discarded - that role was removed,
- *  and a card marks itself as linked to every intent instead. */
+ *  is the authority on what is real. `roles.opener` is read and discarded - that role was removed. */
 function eApplyRoles(roles){
   const real=k=>!!(k && CATS[k]);
   const want=(roles && Array.isArray(roles.always)) ? roles.always.map(String) : [];
@@ -46,8 +45,8 @@ function eApplyRoles(roles){
   if(dropped.length)
     console.warn("Etiuda: supporting categories (roles.always) named but not defined by the catalog - ignored: "+dropped.join(", "));
   if(roles && roles.opener)
-    console.info("Etiuda: this catalog declares an opener category. That role was removed - a "
-      +"card marks itself as linked to every intent instead, so the declaration is ignored.");
+    console.info("Etiuda: this catalog declares an opener category. That role was removed, so the "
+      +"declaration is ignored.");
   refreshCatRoles();
 }
 
