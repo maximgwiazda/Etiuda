@@ -101,9 +101,9 @@ function flipPills(before){
   const els=[], bs=[], moved=[], deltas=[], wEls=[], wStarts=[];
   pills.querySelectorAll(".pill").forEach(p=>{
     const k=pillKey(p), b=k!==undefined && before.get(k);
-    if(b){ els.push(p); bs.push(b); }
+    if(b && p.offsetWidth){ els.push(p); bs.push(b); }
   });
-  const kids=Array.prototype.slice.call(pills.children), tops=kids.map(c=>c.offsetTop);
+  const kids=Array.prototype.filter.call(pills.children, c=>c.offsetWidth>0), tops=kids.map(c=>c.offsetTop);
   const lines=pillLines();
   /* Width changes ride the same flip - a selection bolds the name, a recount changes the
      digits, and either snapping while neighbours slide reads as a glitch. 1.5px floor:

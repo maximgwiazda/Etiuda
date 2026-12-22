@@ -207,6 +207,8 @@ async function workingDesk(browser, url, open, seated = SEATED_VIEW(), name = ""
   } else if (open) {
     await page.evaluate(() => document.querySelector('#list .card [data-act="edit"]').click());
     await page.waitForSelector("#modalCard textarea", { visible: true, timeout: 10000 });
+    /* The editor takes the keyboard to its title a moment after it opens; typing begun before that would land there. */
+    await page.waitForFunction(() => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !!a.closest("#modalCard"); }, { timeout: 10000 });
     await page.focus("#modalCard textarea");
     await page.evaluate(() => document.querySelector("#modalCard textarea").setSelectionRange(0, 0));
     await page.keyboard.type("ZZZ");

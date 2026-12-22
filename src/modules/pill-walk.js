@@ -2,7 +2,7 @@ import { peekPillsForKey } from "./pill-nav-peek.js";
 import { captureRail, railEchoRedraw, railRelKeys } from "./rail-list.js";
 import { drawPills, scheduleTabSave } from "./tabs.js";
 import { pills } from "./dom.js";
-import { searchCounts } from "./card-counts.js";
+import { pillGone } from "./card-counts.js";
 import { cats, setCats, setPendingScrollHit, intentIdxs } from "./app-state.js";
 import { hooks } from "./hooks.js";
 
@@ -17,16 +17,9 @@ function listPillKeys(){
 }
 /** ←/→ cycle category filter like a plain click (single pill; All clears filter). */
 /* SHIFT IS THE SAME AXIS, ALL THE WAY - the compass's amplitude. The walkable set is
-   navPill's own, so a search that hides empty categories hides them here too; All is
-   skipped because "first category" means a category. */
+   navPill's own, the pills drawn; All is skipped because "first category" means a category. */
 function navPillEnd(dir){
-  let keys=listPillKeys();
-  if(!keys.length) return false;
-  const sc=searchCounts();
-  if(sc){
-    const live=keys.filter(k=>!k || (sc[k]||0)>0);
-    if(live.length>1) keys=live;
-  }
+  const keys=listPillKeys().filter(k=>!pillGone(k));
   const real=keys.filter(Boolean);
   if(!real.length) return false;
   const k=dir>0?real[real.length-1]:real[0];
@@ -42,16 +35,9 @@ function navPillEnd(dir){
   return true;
 }
 function navPill(dir){
-  let keys=listPillKeys();
+  // Only the pills drawn are walked.
+  const keys=listPillKeys().filter(k=>!pillGone(k));
   if(!keys.length) return false;
-  /* While a query is live, walk only the categories that contain matches - 25
-     categories and a two-hit query meant pressing through twenty empty ones. All stays
-     reachable always (empty key); the restriction drops if it would leave only All. */
-  const sc=searchCounts();
-  if(sc){
-    const live=keys.filter(k=>!k || (sc[k]||0)>0);
-    if(live.length>1) keys=live;
-  }
   let i;
   if(!cats.length) i=0; // All
   else {

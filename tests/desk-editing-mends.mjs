@@ -23,6 +23,8 @@
  *   facts-edition            an edited Quick facts takes the new edition's words in, keeping the desk's own
  *   facts-own, facts-none, facts-blank  only what the desk wrote stays of an edited Quick facts over a revision, and a clash is said
  *   facts-draft              an edit not yet saved takes the revision's words in at Save
+ *   facts-kept               one the desk was ended over, given back at its next start, takes in what a revision or the person's other
+ *                            computer changed meanwhile as it opens, and so does one left open as the change arrives
  * Plants: each deciding line lifted in a copy of the built page, or of src/modules/desk-stats.js, turns its check red.
  */
 import fs from "node:fs";
@@ -46,7 +48,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 33;
+const EXPECTED = 36;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -368,6 +370,12 @@ async function main() {
     check(lines.join("|") === "Fee 12|Old line|Desk open|End|New closing day|My own note",
       "facts-draft-" + way + " an edit not yet saved when a revision lands takes its words in at Save", lines);
   }
+  for (const by of ["computer", "revision", "live"]) {
+    const r = await factsKept(by), own = by === "revision" ? "Fee 12|Old line|Hours 9, typed|Desk open|End|New closing day|Mine one|Typed later"
+      : "Fee 10|Old line|Hours 8|Hours 9, typed|Desk open late|Call 111|End|Mine one|Typed later";
+    check(r.kept && (by === "live" || r.opened === own) && r.saved === own,
+      "facts-kept-" + by + " typing in Quick facts kept over the desk's end takes in what changed meanwhile, line by line, and Save writes nothing newer over", r);
+  }
   {
     const r = await factsOverEdition();
     check(r.fee && !r.oldFee && r.added && r.hours && r.own,
@@ -619,6 +627,41 @@ async function factsDraft(way) {
     await press(page, "factsSaveBtn");
     await settle(page);
     return factsNow(page);
+  });
+}
+
+/* Words of the person's own, saved, then typing over them the desk was ended with. Before it opens again the person's other computer has
+   changed the words through the store's sync, or the catalog is revised; "live" is the sync's change arriving under the open edit. */
+async function factsKept(by) {
+  return scene(firstLab, "etiuda.html", async page => {
+    const own = FIRST.concat("Mine one");
+    await openFactsEdit(page);
+    await typeFacts(page, own);
+    await press(page, "factsSaveBtn");
+    await settle(page);
+    await openFactsEdit(page);
+    await typeFacts(page, own.map(l => l === "Hours 9" ? "Hours 9, typed" : l).concat("Typed later"));
+    await page.evaluate(() => document.getElementById("factsEdit").dispatchEvent(new Event("input", { bubbles: true })));
+    await sleep(600);
+    const kept = await page.evaluate(() => (sessionStorage.getItem("eSessionTabs") || "").indexOf("Typed later") >= 0);
+    if (by !== "revision") await page.evaluate(text => {
+      const k = eLayer() + "Pack", p = JSON.parse(lsGet(k));
+      p.facts = text;
+      window.E_HOST.deskPatch(JSON.stringify({ [k]: JSON.stringify(p) }), true);
+      lsSet(k, JSON.stringify(p));
+    }, LINES(own.map(l => l === "Hours 9" ? "Hours 8" : l === "Desk open" ? "Desk open late" : l)));
+    if (by === "live") await page.evaluate(() => takeSyncedDesk([eLayer() + "Pack"]));
+    else {
+      await page.reload({ waitUntil: "load" });
+      await page.waitForFunction(() => document.querySelectorAll("#list .card").length > 0 && !document.querySelector(".e-launch-veil"), { timeout: 30000 });
+      await sleep(1200);
+      if (by === "revision") { await take(page, factsDoc(1, SECOND)); await settle(page); }
+      await page.evaluate(() => { if (!factsPanelOpen()) toggleFactsPanel(); if (!document.getElementById("factsPanel").classList.contains("editing")) document.getElementById("factsEditBtn").click(); });
+    }
+    const opened = await page.evaluate(() => document.getElementById("factsEdit").value.split("\n").join("|"));
+    await press(page, "factsSaveBtn");
+    await settle(page);
+    return { kept, opened, saved: (await factsNow(page)).join("|") };
   });
 }
 
