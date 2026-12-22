@@ -6715,8 +6715,9 @@ async function main() {
        Another person's certificate on an enrolled key added one refusal, other-person (403): its reason word and its STATUS row.
        A catalog written by somebody else than the leader moved it: the authors route and its byte form, the author-end notice's fields, and
        one refusal, author-ended (403).
-       What the leader passes on to such an author moved it: the passed and passed/item routes, and the byte forms of the call and the answer. */
-    const WIRE_SHA = "9993ad251ebaa4c99c807cec55c6e69ebe5a984166a055d4f04a831f45dc0f97";
+       What the leader passes on to such an author moved it: the passed and passed/item routes, and the byte forms of the call and the answer.
+       The leader's own signature of each item, and the answer naming the text it answers, moved it: one byte form more, and one longer. */
+    const WIRE_SHA = "de7139dd2f8c1d3aa0ccf3b4f06fd793192d2a3088a4a9921985782469363137";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));
