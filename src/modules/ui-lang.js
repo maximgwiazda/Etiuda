@@ -1282,6 +1282,7 @@ UI_STRINGS.pl={
   "Not sent: 100 of your flags still wait for an answer.":"Nie wysłano: 100 zgłoszeń czeka jeszcze na odpowiedź.",
   "Not sent: the flag could not be saved on this computer.":"Nie wysłano: nie udało się zapisać zgłoszenia na tym komputerze.",
   "The note was not saved: this computer refused it. The flag itself was sent.":"Nie zapisano notatki na tym komputerze. Samo zgłoszenie zostało wysłane.",
+  "The note was not sent: the team leader has already answered.":"Nie wysłano notatki: lider zespołu już odpowiedział.",
   "Change the note":"Zmień notatkę",
   "The team leader has corrected this reply.":"Lider zespołu poprawił tę odpowiedź.",
   "The team leader has looked and left it as it is.":"Lider zespołu sprawdził i zostawił bez zmian.",

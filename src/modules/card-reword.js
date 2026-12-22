@@ -113,8 +113,8 @@ function rewordStart(id,act,how){
   if(!m || !h || typeof h.reword!=="function") return;
   const L=cardLang(m), from=cardText(m,"body",L); /* plant:reword-card-raw */
   if(!from) return;
+  /* A paraphrase that stands is replaced only by a new one: a failure or Cancel leaves it. */
   const conv=rewordConv();
-  REWORDED.delete(id);
   const n=rewordRunKeep(id, {act:act, how:how||"", state:"wait"}, conv);
   const mine=()=>{ const x=rewordRun(id,conv); return !!x && x.n===n; };
   const fail=r=>{ if(!mine()) return; rewordRunKeep(id, {act:act, how:how||"", state:"fail", why:rewordWhy(r)}, conv); hooks.rebuildCards(); };

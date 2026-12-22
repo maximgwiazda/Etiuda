@@ -301,8 +301,10 @@ function previewCardHtml(v2Card){
     +'<p class="e-share-pbody">'+escFilled(fill(body,{id:""},true))+'</p></div>';
 }
 
-/* Keep as my own: null where it was not kept, else what takes it back. */
+/* Keep as my own: null where it was not kept, "had" where it already is, else what takes it back. */
 async function keepShared(cur, say){
+  /* A quit while the Undo stands offers a kept reply again. The desk's own replies are written before the file the shell reads. */
+  if((pack.custom||[]).some(c=>c && c.from && c.from.desk===cur.from && c.from.card===(cur.card && cur.card.id))) return "had";
   /* Refused before the host keeps anything, as a picked file writing a former spelling is. */
   const refused=sharedReplyRefusal(cur.card, cur.fromName); /* plant:share-keep-refusal */
   if(refused){ say(refused); return null; }
@@ -310,6 +312,7 @@ async function keepShared(cur, say){
   const catalogId=(sc && sc.id) || "";
   const opened=JSON.stringify({ from: cur.from, team: cur.team, card: JSON.stringify(cur.card) });
   const res=await shareKeepCard(opened, catalogId);
+  if(res && res.already) return "had";
   if (!res || res.ok !== true || !res.card) { /* plant:share-verdict-first */
     say((res && res.reason) ? String(res.reason) : t("This reply could not be kept just now.")); return null;
   }
@@ -359,16 +362,15 @@ async function keepShared(cur, say){
 /* An answer's Undo takes it back and shows the reply again; once the Undo has passed, `gone` tells the service. */
 function answered(cur, said, takeBack, gone){
   answeredIds.add(cur.id);
-  let done=false;
+  /* Sent once, and only while it still waits. */
   const lapse=async ()=>{
-    if(done) return;
-    done=true; pendingDrops.delete(lapse);
+    if(!pendingDrops.delete(lapse)) return;
     try{ await gone(); }catch(_){}
   };
   pendingDrops.add(lapse);
   paintShareMark();
   offerUndo(t(said).split("{TITLE}").join(replyTitle(cur.card||{})), ()=>{
-    done=true; pendingDrops.delete(lapse);
+    pendingDrops.delete(lapse);
     takeBack();
     answeredIds.delete(cur.id);
     inboxItems=[cur].concat(inboxItems.filter(x=>x.id!==cur.id));
@@ -376,6 +378,9 @@ function answered(cur, said, takeBack, gone){
     if(closeShareIn) redrawShareIn(); else if(!desk.signinOpen()) openInboxBubble();
   }, lapse);
 }
+
+/* The desk changes hands: what still waits is the last person's and is not sent. */
+function forgetAnswers(){ pendingDrops.clear(); }
 
 function openInboxBubble(){
   if(closeShareIn) closeShareIn();
@@ -447,11 +452,19 @@ function openInboxBubble(){
       catch(_){ say(t("This reply could not be kept just now.")); }
       if(!back) return;
       busy=false;
-      answered(cur, "Kept as your own: {TITLE}", back, async ()=>{
+      const tell=async ()=>{
         inboxItems=inboxItems.filter(x=>x.id!==cur.id);
         try{ await shareKeptNote(cur.from, cur.card && cur.card.id); }catch(_){}
         await shareDropItem(cur.id);
-      });
+      };
+      if(back==="had"){
+        /* Nothing was added, so there is nothing to undo. */
+        answeredIds.add(cur.id);
+        toast(t("Kept as your own: {TITLE}").split("{TITLE}").join(replyTitle(cur.card||{})));
+        paintShareMark();
+        tell().catch(()=>{});
+      }
+      else answered(cur, "Kept as your own: {TITLE}", back, tell);
       if(closeShareIn===close) renderItem();
     };
   };
@@ -543,6 +556,7 @@ function wireCardShare(with_){
 }
 
 export {
+  forgetAnswers,
   shareOfferedNow,
   cardIsShareable,
   shareSig,

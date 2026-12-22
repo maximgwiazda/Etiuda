@@ -36,6 +36,7 @@ import { syncOrderKnown, paintJoin, teamJoinShown } from "./team-join.js";
 import { render } from "./render.js";
 import { E_CATALOG_STORE } from "./catalog.js";
 import { mgRefreshAround } from "./manage.js";
+import { forgetAnswers } from "./card-share.js";
 
 function restartDesk(){
   const wasScreen=screenOn;
@@ -86,6 +87,7 @@ function restartDesk(){
    aside by now, so nothing this page still holds of it is written to the desk. */
 function startForAnother(){
   try{ dropTyping(); }catch(e){}
+  forgetAnswers();
   try{ dropConversations(); }catch(e){} /* plant:another-drops-conversations */
   eDeskHandOver(DESK_OWNER_KEY); /* plant:handed-over-silent */
   location.reload();

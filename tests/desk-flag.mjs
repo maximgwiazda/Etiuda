@@ -11,7 +11,7 @@
  *       below the reply's words, and its words do not select
  *   f3  the note is saved however the bubble is left: Enter, Esc, Done, a press elsewhere, the card's own button, another
  *       conversation, another card's bubble, and typing kept over a restart; a break or a tab is a space; a note the computer
- *       refuses is said; Take it back removes the flag with an Undo that brings it back with its note
+ *       refuses is said; the one press that leaves it still copies; Take it back removes the flag with an Undo that brings it back with its note
  *   f4  sent: the button lit, and under the reply one line with the note, Change the note and Take it back; a click on the lit
  *       button opens the note again
  *   f5  answered, each outcome: the line says so until it is closed; a card the edition took away shows nothing
@@ -42,7 +42,7 @@ console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " +
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const STILLS = process.env.DESK_FLAG_STILLS ? path.resolve(process.env.DESK_FLAG_STILLS) : "";
-const EXPECTED = 137;
+const EXPECTED = 138;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -105,6 +105,8 @@ async function boot(pageUrl, { lang = "en", theme = "light", offered = true } = 
     } catch (e) {}
     /* The shell's half, stood in: a desk with a key, a file it may write, and whether a flag made now would reach a lead. */
     window.__flagWrites = [];
+    window.__clip = [];
+    try { Object.defineProperty(navigator, "clipboard", { value: { writeText: async (s) => { window.__clip.push(s); } }, configurable: true }); } catch (e) {}
     window.E_HOST = {
       onPickAsk() {},
       branchIdentity: () => Promise.resolve({ id: "0123456789abcdef", key: "k".repeat(43), box: "b".repeat(43) }),
@@ -305,6 +307,16 @@ async function runOffered(pageUrl, lang, theme) {
       if (how === "tab") { await p.evaluate(() => closeActiveTab()); await sleep(250); }
       check(open && after.flag && after.flag.state === "sent" && after.flag.note === "Note kept by " + how && (how === "another" || !after.bubble),
         tag + "f3 the note is saved where the bubble is left by " + how, after);
+    }
+    if (lang === "en" && theme === "light") {
+      await clear(p, CARD);
+      await clickFlag(p, CARD);
+      await p.keyboard.type("Copy after this");
+      await p.evaluate(() => { window.__clip.length = 0; });
+      await p.click(txtSel(CARD));
+      await sleep(300);
+      const pressed = { clip: await p.evaluate(() => window.__clip.length), note: (await flagOf(p, CARD) || {}).note, bubble: !!(await bubNow(p)) };
+      check(pressed.clip === 1 && pressed.note === "Copy after this" && !pressed.bubble, tag + "f3 the one press that leaves the note also copies the reply pressed", pressed);
     }
     /* A restart takes the page away with the bubble standing: what is typed goes aside and is written when it comes back. */
     await clear(p, CARD);
@@ -569,7 +581,7 @@ try {
         red4 = { bubble: !!(await bubNow(p)), sent: !!(fl && fl.state === "sent") };
       } finally { await closePage(p); }
     }
-    const u5 = plant("plant-note", /if \(!back\) saveFlagNote\(id, note\.value\);/, "");
+    const u5 = plant("plant-note", /if \(!back\) saveFlagNote\(id, note\.value, f\.note\);/, "");
     let red5 = null;
     if (u5) {
       const p = await boot(u5, { offered: true });

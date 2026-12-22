@@ -9,6 +9,7 @@ import { cssEsc } from "./css-esc.js";
 import { t, toastRefusal, offerUndo } from "./ui-lang.js";
 import { replyLine, lineAct, lineShut, replyText } from "./reply-line.js";
 import { hooks } from "./hooks.js";
+import { eLayer } from "./storage.js";
 
 /* WHETHER A FLAG CAN BE MADE costs the shell a look at the catalog in use and the share, so it is asked once and kept:
    asked again after the desk starts again, when the window comes back to the front, and after a press it refused. */
@@ -78,6 +79,16 @@ function pressOnOwn(id, target){
   const b=buttonOf(id);
   return !!(b && b.contains(target));
 }
+/* A press that closed a bubble has yet to click: a redraw now would replace what is under the pointer. */
+function drawAfterPress(){
+  const up=()=>{
+    document.removeEventListener("pointerup",up,true);
+    document.removeEventListener("pointercancel",up,true);
+    setTimeout(()=>hooks.render(),0);
+  };
+  document.addEventListener("pointerup",up,true);
+  document.addEventListener("pointercancel",up,true);
+}
 /* One bubble at a time. Esc, its own close and a press anywhere outside it close it, and so does a view left behind or another
    bubble opening; `after` runs on every one of those ways once it has gone. */
 function flagBubble(id, html, origin, width, after){
@@ -100,7 +111,7 @@ function flagBubble(id, html, origin, width, after){
     document.removeEventListener("pointerdown",outside,true);
     dismissNode(el);
     after();
-    hooks.render();
+    if(how==="outside") drawAfterPress(); else hooks.render();
     const to=back && buttonOf(id);
     if(to) try{ to.focus({preventScroll:true}); }catch(e){}
   };
@@ -129,12 +140,14 @@ function withdrawFlag(id, typed){
     hooks.render();
   });
 }
-/* The note as typed, on the flag that stands: a line break or a tab, which the flag cannot keep, is a space. */
-function saveFlagNote(id, typed){
+/* The note as typed, on the flag that stands: a line break or a tab, which the flag cannot keep, is a space. An answered
+   flag keeps no note, so the typing is then measured against `was`, what the box opened with. */
+function saveFlagNote(id, typed, was){
   const f=cardFlag(id);
-  if(!f || f.state!=="sent") return;
+  if(!f) return;
   const v=String(typed).replace(/[\u0000-\u001f\u007f]+/g," ").trim().slice(0,500);
-  if(v===(f.note||"")) return;
+  if(v===((f.state==="sent" ? f.note : was)||"")) return;
+  if(f.state!=="sent"){ toastRefusal(t("The note was not sent: the team leader has already answered.")); return; }
   const got=flagNote(id, v);
   if(got && got.refused) toastRefusal(t("The note was not saved: this computer refused it. The flag itself was sent."));
 }
@@ -143,11 +156,11 @@ let noteBox=null;
 function flagTypingNow(){
   if(!noteBox || !noteBox.el.isConnected) return null;
   const f=cardFlag(noteBox.id), v=noteBox.el.value;
-  return f && f.state==="sent" && v.trim()!==(f.note||"") ? {card:noteBox.id, note:v} : null;
+  return f && v.trim()!==((f.state==="sent" ? f.note : noteBox.was)||"") ? {card:noteBox.id, note:v, at:noteBox.at} : null;
 }
-/* Typing kept over a restart is saved where it stood: the note of the flag it was typed for. */
+/* Typing kept over a restart is saved where it stood: the note of the flag it was typed for, in the catalog it was typed in. */
 function flagTypingBack(typed){
-  if(typed && typeof typed.card==="string" && typeof typed.note==="string") saveFlagNote(typed.card, typed.note);
+  if(typed && typed.at===eLayer() && typeof typed.card==="string" && typeof typed.note==="string") saveFlagNote(typed.card, typed.note);
 }
 /* The note to the team leader, written however the bubble is left. */
 function showFlagNote(id, again){
@@ -161,11 +174,11 @@ function showFlagNote(id, again){
     +'<button type="button" class="btn primary" data-flag="done">'+esc(t("Done"))+'</button></div>',
     ()=>replyText(id)||buttonOf(id), 372, ()=>{
       if(sentOpen===id) sentOpen="";
-      if(!back) saveFlagNote(id, note.value);
+      if(!back) saveFlagNote(id, note.value, f.note);
       noteBox=null;
     });
   note=b.el.querySelector(".e-flag-note");
-  noteBox={id:id, el:note};
+  noteBox={id:id, el:note, was:f.note||"", at:eLayer()};
   note.addEventListener("keydown",e=>{
     if(e.key!=="Enter" || e.isComposing) return;
     e.preventDefault();

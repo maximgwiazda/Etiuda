@@ -10080,6 +10080,7 @@ What is typed here stays in this browser.`;
     "Not sent: 100 of your flags still wait for an answer.": "Nie wysłano: 100 zgłoszeń czeka jeszcze na odpowiedź.",
     "Not sent: the flag could not be saved on this computer.": "Nie wysłano: nie udało się zapisać zgłoszenia na tym komputerze.",
     "The note was not saved: this computer refused it. The flag itself was sent.": "Nie zapisano notatki na tym komputerze. Samo zgłoszenie zostało wysłane.",
+    "The note was not sent: the team leader has already answered.": "Nie wysłano notatki: lider zespołu już odpowiedział.",
     "Change the note": "Zmień notatkę",
     "The team leader has corrected this reply.": "Lider zespołu poprawił tę odpowiedź.",
     "The team leader has looked and left it as it is.": "Lider zespołu sprawdził i zostawił bez zmian.",
@@ -19908,6 +19909,15 @@ What is typed here stays in this browser.`;
     const b = buttonOf(id);
     return !!(b && b.contains(target));
   }
+  function drawAfterPress() {
+    const up3 = () => {
+      document.removeEventListener("pointerup", up3, true);
+      document.removeEventListener("pointercancel", up3, true);
+      setTimeout(() => hooks.render(), 0);
+    };
+    document.addEventListener("pointerup", up3, true);
+    document.addEventListener("pointercancel", up3, true);
+  }
   function flagBubble(id, html, origin, width, after) {
     closeFlagBubbles();
     const el = document.createElement("div");
@@ -19929,7 +19939,8 @@ What is typed here stays in this browser.`;
       document.removeEventListener("pointerdown", outside, true);
       dismissNode(el);
       after();
-      hooks.render();
+      if (how === "outside") drawAfterPress();
+      else hooks.render();
       const to = back && buttonOf(id);
       if (to) try {
         to.focus({ preventScroll: true });
@@ -19961,11 +19972,15 @@ What is typed here stays in this browser.`;
       hooks.render();
     });
   }
-  function saveFlagNote(id, typed2) {
+  function saveFlagNote(id, typed2, was) {
     const f = cardFlag(id);
-    if (!f || f.state !== "sent") return;
+    if (!f) return;
     const v = String(typed2).replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 500);
-    if (v === (f.note || "")) return;
+    if (v === ((f.state === "sent" ? f.note : was) || "")) return;
+    if (f.state !== "sent") {
+      toastRefusal(t("The note was not sent: the team leader has already answered."));
+      return;
+    }
     const got = flagNote(id, v);
     if (got && got.refused) toastRefusal(t("The note was not saved: this computer refused it. The flag itself was sent."));
   }
@@ -19973,10 +19988,10 @@ What is typed here stays in this browser.`;
   function flagTypingNow() {
     if (!noteBox || !noteBox.el.isConnected) return null;
     const f = cardFlag(noteBox.id), v = noteBox.el.value;
-    return f && f.state === "sent" && v.trim() !== (f.note || "") ? { card: noteBox.id, note: v } : null;
+    return f && v.trim() !== ((f.state === "sent" ? f.note : noteBox.was) || "") ? { card: noteBox.id, note: v, at: noteBox.at } : null;
   }
   function flagTypingBack(typed2) {
-    if (typed2 && typeof typed2.card === "string" && typeof typed2.note === "string") saveFlagNote(typed2.card, typed2.note);
+    if (typed2 && typed2.at === eLayer() && typeof typed2.card === "string" && typeof typed2.note === "string") saveFlagNote(typed2.card, typed2.note);
   }
   function showFlagNote(id, again) {
     const f = cardFlag(id) || {}, hint = t("What looks wrong? (optional)");
@@ -19988,12 +20003,12 @@ What is typed here stays in this browser.`;
       372,
       () => {
         if (sentOpen === id) sentOpen = "";
-        if (!back) saveFlagNote(id, note.value);
+        if (!back) saveFlagNote(id, note.value, f.note);
         noteBox = null;
       }
     );
     note = b.el.querySelector(".e-flag-note");
-    noteBox = { id, el: note };
+    noteBox = { id, el: note, was: f.note || "", at: eLayer() };
     note.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" || e.isComposing) return;
       e.preventDefault();
@@ -20064,6 +20079,7 @@ What is typed here stays in this browser.`;
   var card_share_exports = {};
   __export(card_share_exports, {
     cardIsShareable: () => cardIsShareable,
+    forgetAnswers: () => forgetAnswers,
     openInboxBubble: () => openInboxBubble,
     paintShareMark: () => paintShareMark,
     shareButtonHtml: () => shareButtonHtml,
@@ -23626,6 +23642,7 @@ What is typed here stays in this browser.`;
     return '<div class="e-share-preview" data-i18n-skip><b class="e-share-ptitle">' + mark + "<span>" + esc(title) + '</span></b><p class="e-share-pbody">' + escFilled(fill(body, { id: "" }, true)) + "</p></div>";
   }
   async function keepShared(cur, say) {
+    if ((pack.custom || []).some((c) => c && c.from && c.from.desk === cur.from && c.from.card === (cur.card && cur.card.id))) return "had";
     const refused = sharedReplyRefusal(cur.card, cur.fromName);
     if (refused) {
       say(refused);
@@ -23635,6 +23652,7 @@ What is typed here stays in this browser.`;
     const catalogId = sc && sc.id || "";
     const opened = JSON.stringify({ from: cur.from, team: cur.team, card: JSON.stringify(cur.card) });
     const res = await shareKeepCard(opened, catalogId);
+    if (res && res.already) return "had";
     if (!res || res.ok !== true || !res.card) {
       say(res && res.reason ? String(res.reason) : t("This reply could not be kept just now."));
       return null;
@@ -23701,11 +23719,8 @@ What is typed here stays in this browser.`;
   }
   function answered(cur, said2, takeBack, gone) {
     answeredIds.add(cur.id);
-    let done = false;
     const lapse = async () => {
-      if (done) return;
-      done = true;
-      pendingDrops.delete(lapse);
+      if (!pendingDrops.delete(lapse)) return;
       try {
         await gone();
       } catch (_) {
@@ -23714,7 +23729,6 @@ What is typed here stays in this browser.`;
     pendingDrops.add(lapse);
     paintShareMark();
     offerUndo(t(said2).split("{TITLE}").join(replyTitle(cur.card || {})), () => {
-      done = true;
       pendingDrops.delete(lapse);
       takeBack();
       answeredIds.delete(cur.id);
@@ -23723,6 +23737,9 @@ What is typed here stays in this browser.`;
       if (closeShareIn) redrawShareIn();
       else if (!desk.signinOpen()) openInboxBubble();
     }, lapse);
+  }
+  function forgetAnswers() {
+    pendingDrops.clear();
   }
   function openInboxBubble() {
     if (closeShareIn) closeShareIn();
@@ -23813,14 +23830,21 @@ What is typed here stays in this browser.`;
         }
         if (!back) return;
         busy = false;
-        answered(cur, "Kept as your own: {TITLE}", back, async () => {
+        const tell2 = async () => {
           inboxItems = inboxItems.filter((x) => x.id !== cur.id);
           try {
             await shareKeptNote(cur.from, cur.card && cur.card.id);
           } catch (_) {
           }
           await shareDropItem(cur.id);
-        });
+        };
+        if (back === "had") {
+          answeredIds.add(cur.id);
+          toast(t("Kept as your own: {TITLE}").split("{TITLE}").join(replyTitle(cur.card || {})));
+          paintShareMark();
+          tell2().catch(() => {
+          });
+        } else answered(cur, "Kept as your own: {TITLE}", back, tell2);
         if (closeShareIn === close) renderItem();
       };
     };
@@ -31967,7 +31991,6 @@ What is typed here stays in this browser.`;
     const L = cardLang(m), from = cardText(m, "body", L);
     if (!from) return;
     const conv = rewordConv();
-    REWORDED.delete(id);
     const n = rewordRunKeep(id, { act, how: how || "", state: "wait" }, conv);
     const mine = () => {
       const x = rewordRun(id, conv);
@@ -50886,6 +50909,7 @@ What is typed here stays in this browser.`;
       dropTyping();
     } catch (e) {
     }
+    forgetAnswers();
     try {
       dropConversations();
     } catch (e) {

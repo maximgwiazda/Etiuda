@@ -20,7 +20,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 52;
+const EXPECTED = 53;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -173,6 +173,7 @@ async function boot(pageUrl, { lang = "en", theme = "light", onTeam = true, inbo
         }
         if (op === "share-inbox") return Promise.resolve({ ok: true, items: window.__inbox.slice() });
         if (op === "share-keep") {
+          if (window.__keepMode === "already") return Promise.resolve({ ok: false, already: true, reason: "reply: this reply is already kept in that catalog" });
           if (window.__keepMode === "refuse") return Promise.resolve({ ok: false, reason: "reply: its category is not one this catalog has, so it has nowhere to sit" });
           const parsed = JSON.parse(a);
           const card = JSON.parse(parsed.card);
@@ -584,6 +585,28 @@ try {
         && kept[0].after.indexOf("share-keep") >= 0 && kept[0].after.indexOf("share-drop") < 0
         && declined.kept === 0 && declined.ops.indexOf("share-drop") >= 0,
         "1013k4 (" + lang + ") a Keep whose Undo has passed sends one receipt naming the sender and the card after the page's own write, and a decline sends none", { kept, declined });
+      await closePage(p);
+      await closePage(p2);
+    }
+    /* A quit while Keep's Undo stands: the reply is offered again at the next start, and Keep finds it held. */
+    if (lang === "en") {
+      const item = [{ id: "e".repeat(32), from: "k-1111111111111111", fromName: "Ewa Nowak", team: "t-0123456789abcdef", note: "",
+        card: { id: "u:shared-r", shelf: FIRST_SHELF, bodyShape: "plain", title: { en: "R" }, body: { en: "Body." } } }];
+      const held = (p) => p.evaluate(() => ({ copies: (pack.custom || []).filter((c) => c && c.from && c.from.card === "u:shared-r").length,
+        told: window.__calls.filter((c) => c.op === "share-kept" || c.op === "share-drop").map((c) => c.op), bub: !!document.querySelector(".e-share-in-bub") }));
+      const keepIt = async (p) => { await p.waitForSelector(".e-share-in-bub", { timeout: 8000 }); await p.click('.e-share-in-bub [data-share-in="keep"]'); await sleep(200); };
+      const p = await boot(url, { lang, onTeam: true, inbox: item });
+      await keepIt(p);
+      await p.reload({ waitUntil: "load" });
+      await keepIt(p);
+      const again = await held(p);
+      const p2 = await boot(url, { lang, onTeam: true, inbox: item });
+      await p2.evaluate(() => { window.__keepMode = "already"; });
+      await keepIt(p2);
+      const shell = await held(p2);
+      const told = (x) => x.told.join() === "share-kept,share-drop" && !x.bub;
+      check(again.copies === 1 && told(again) && shell.copies === 0 && told(shell),
+        "1013al2 (" + lang + ") a reply kept before a quit is not kept twice: by the desk's own replies or the shell's word, the sender is told and the item dropped", { again, shell });
       await closePage(p);
       await closePage(p2);
     }
