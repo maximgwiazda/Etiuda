@@ -12266,6 +12266,16 @@ What is typed here stays in this browser.`;
     const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
     const key = (v) => v && typeof v === "object" ? v.id != null ? "#" + v.id : null : JSON.stringify(v);
     const isMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+    const undone = (now, x, y) => {
+      if (![now, x, y].every((v) => v === void 0 || isMap(v))) return x;
+      const out = Object.assign({}, now);
+      Object.keys(Object.assign({}, x, y)).forEach((k) => {
+        if (same((x || {})[k], (y || {})[k]) || !same((now || {})[k], (y || {})[k])) return;
+        if (x && k in x) out[k] = x[k];
+        else delete out[k];
+      });
+      return Object.keys(out).some((k) => k !== "changedAt") ? out : void 0;
+    };
     Object.keys(Object.assign({}, a, b)).forEach((f) => {
       const x = a[f], y = b[f];
       if (same(x, y)) return;
@@ -12273,8 +12283,10 @@ What is typed here stays in this browser.`;
         const inY = new Set(y.map(key)), inX = new Set(x.map(key));
         const lost = x.map((v, i) => ({ v, i })).filter((o) => !inY.has(key(o.v)));
         const added = new Set(y.filter((v) => !inX.has(key(v))).map(key));
+        const before = new Map(x.map((v) => [key(v), v]));
+        const changed = new Map(y.filter((v) => before.has(key(v)) && !same(before.get(key(v)), v)).map((v) => [key(v), v]));
         steps.push(() => {
-          const l = (Array.isArray(pack[f]) ? pack[f] : []).filter((v) => !added.has(key(v)));
+          const l = (Array.isArray(pack[f]) ? pack[f] : []).filter((v) => !added.has(key(v))).map((v) => changed.has(key(v)) ? undone(v, before.get(key(v)), changed.get(key(v))) || before.get(key(v)) : v);
           lost.forEach((o) => {
             if (!l.some((w) => key(w) === key(o.v))) l.splice(Math.min(o.i, l.length), 0, o.v);
           });
@@ -12285,8 +12297,9 @@ What is typed here stays in this browser.`;
         steps.push(() => {
           if (!isMap(pack[f])) pack[f] = {};
           ks.forEach((k) => {
-            if (k in x) pack[f][k] = x[k];
-            else delete pack[f][k];
+            const v = undone(pack[f][k], x[k], y[k]);
+            if (v === void 0) delete pack[f][k];
+            else pack[f][k] = v;
           });
         });
       } else steps.push(() => {

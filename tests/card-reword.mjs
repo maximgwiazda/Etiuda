@@ -39,7 +39,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHOTS = process.env.CARD_SHOTS || "";
-const EXPECTED = 32;
+const EXPECTED = 34;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -369,6 +369,46 @@ try {
       + keys(ov) + " beside the editor's " + keys(ov2), { beforeHasIt: held.indexOf(MARK) > -1, otherCalls, after, ov, ov2 });
     check(washAfterApprove === 0 && washAfterEditor === 0 && clipAfterApprove === clip.length && washLeft < 3000,
       "cr5b Approve shows no green wash and copies nothing, as the editor's own save shows none: the second green box in c3 was the wash of the stand-in's earlier click on the card, still fading", { washAfterApprove, washAfterEditor, clipAfterApprove, clipBefore: clip.length, washLeftMs: washLeft });
+    await p.keyboard.press("Escape");
+    await sleep(200);
+
+    /* cr5d: a reply of the desk's own, approved and taken back. */
+    const press5 = async id => {
+      await openMenu(p, id);
+      await press(p, "shorter", { ok: true, text: (await raw(p, id)) + " " + MARK });
+      await p.click(cardSel(id) + ' .rw-ans button[data-rw="approve"]');
+      await sleep(250);
+    };
+    const undo5 = async () => {
+      const stood = await p.evaluate(() => { const b = document.getElementById("eUndoBtn"); if (b) b.click(); return !!b; });
+      await sleep(250);
+      return stood;
+    };
+    const OWN = "u:own-reword";
+    await p.evaluate((id, like) => {
+      window.pack.custom.push({ id, c: window.findCard(like).c, t: "Own reply", en: "My own words, as typed.", pl: "" });
+      window.savePack(); window.rebuildCards(); window.render();
+    }, OWN, PLAIN);
+    await sleep(150);
+    await press5(OWN);
+    const ownWas = await raw(p, OWN), ownStood = await undo5(), ownNow = await raw(p, OWN);
+    /* Its paraphrase stands proposed again; put away, so the legs below start from plain cards. */
+    const revert5 = async id => { await p.$eval(cardSel(id) + ' .rw-ans button[data-rw="revert"]', b => b.click()); await sleep(150); };
+    await revert5(OWN);
+    check(ownWas.indexOf(MARK) > -1 && ownStood && ownNow === "My own words, as typed.",
+      "cr5d Undo after Approve on a reply of the desk's own gives its earlier words back", { ownWas, ownStood, ownNow });
+    /* cr5e: an edit saved while the Undo stands is not lost by it. */
+    const teamWas = await raw(p, PLAIN2);
+    await press5(PLAIN2);
+    await p.evaluate(id => window.openCardEditor(id), PLAIN2);
+    await p.waitForSelector("#me_t_en", { timeout: 5000 });
+    await p.evaluate(() => { const f = document.getElementById("me_t_en"); f.value = "A title of my own"; f.dispatchEvent(new Event("input", { bubbles: true })); });
+    await p.click("#meSave");
+    await sleep(300);
+    const teamStood = await undo5(), teamNow = await raw(p, PLAIN2), teamOv = await overrideOf(p, PLAIN2);
+    await revert5(PLAIN2);
+    check(teamStood && teamNow === teamWas && !!teamOv && teamOv.t === "A title of my own",
+      "cr5e Undo after Approve restores what Approve changed, and keeps an edit of the same reply saved since", { teamStood, teamNow, teamOv });
     await p.keyboard.press("Escape");
     await sleep(200);
 
