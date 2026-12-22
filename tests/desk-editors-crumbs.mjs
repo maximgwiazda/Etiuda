@@ -577,6 +577,7 @@ try {
   await ty.keyboard.type("Typed here"); r23.facts = await carried();
   await ty.keyboard.press("Escape"); r23.factsEscaped = await carried();
   const r24 = {};
+  await ty.evaluate(() => closeFactsPanel()); /* or the first Escape is the panel's */
   await typeName("Typed again");
   await ty.evaluate(q => { const f = [...document.querySelectorAll(q)]; f[1].focus(); }, NAME);
   r24.typed = await carried("Typed again");
