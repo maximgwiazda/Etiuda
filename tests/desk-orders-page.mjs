@@ -372,12 +372,12 @@ legs.op10 = async () => {
   const W = { en: { added: "Added to a team", addedLine: "By an administrator. Its catalog arrives once the team leader's Studio lets this computer in.", moved: "Moved to another team",
     movedLine: "By an administrator. The current catalog stays in use until the new team's catalog arrives.", oldLine: "By an administrator. Claims Lodz stays in use until the new team's catalog arrives.",
     newLine: "By an administrator. The current catalog stays in use until Claims Porto's catalog arrives.", use: "The team's catalog is in use",
-    leaving: "Leaving: stays in use until the new team's catalog arrives.", row: "New team", joining: "Joining a team", note: "The catalog arrives once the team leader's Studio lets this computer in. Nothing is needed here.",
+    leaving: "Leaving: stays in use until the new team's catalog arrives.", row: "New team", joining: "Joining a team", note: "The catalog arrives once the team leader's Studio lets this computer in.",
     gone: "The team no longer includes this desk" },
-  pl: { added: "Dodano do zespołu", addedLine: "Zmiana: administrator. Katalog zespołu pojawi się, gdy Studio lidera przyjmie ten komputer.", moved: "Przeniesiono do innego zespołu",
+  pl: { added: "Dodano do zespołu", addedLine: "Zmiany dokonał administrator. Katalog zespołu pojawi się, gdy Studio lidera przyjmie ten komputer.", moved: "Przeniesiono do innego zespołu",
     movedLine: "Zmiana: administrator. Do czasu pojawienia się katalogu nowego zespołu w użyciu pozostaje obecny katalog.", oldLine: "Zmiana: administrator. Do czasu pojawienia się katalogu nowego zespołu w użyciu pozostaje Claims Lodz.",
     newLine: "Zmiana: administrator. Do czasu pojawienia się katalogu zespołu Claims Porto w użyciu pozostaje obecny katalog.", use: "W użyciu jest katalog zespołu",
-    leaving: "Odejście z zespołu: katalog pozostaje w użyciu do czasu pojawienia się katalogu nowego zespołu.", row: "Nowy zespół", joining: "Dołączanie do zespołu", note: "Katalog pojawi się, gdy Studio lidera przyjmie ten komputer. Nic tu nie trzeba robić.",
+    leaving: "Odejście z zespołu: katalog pozostaje w użyciu do czasu pojawienia się katalogu nowego zespołu.", row: "Nowy zespół", joining: "Dołączanie do zespołu", note: "Katalog pojawi się, gdy Studio lidera przyjmie ten komputer.",
     gone: "To stanowisko nie należy już do zespołu" } };
   for (const lang of ["en", "pl"]) {
     const w = W[lang], got = {}, bare = (st, over) => { const v = JSON.parse(JSON.stringify(st.view)); Object.assign(v.order, { name: "" }, over); v.leads.forEach(l => { l.name = ""; }); return { view: v }; };

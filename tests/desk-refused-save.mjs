@@ -39,9 +39,9 @@ async function leg(line, fn) {
   catch (e) { check(false, line, String(e && e.message || e)); }
 }
 
-const SAYS = { full: "Not saved. The disk is full.", denied: "Not saved. There is no permission to write the file.",
-  held: "Not saved. Another program is holding the file.", other: "That setting could not be saved." };
-const AGAIN = "It will be on again after a restart.";
+const SAYS = { full: "Not saved. The disk is full.", denied: "Not saved. There is no permission to write the settings file.",
+  held: "Not saved. The settings file is in use by another program.", other: "That setting could not be saved." };
+const AGAIN = "It will be on again when Etiuda Desk next starts.";
 
 const browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: "new",
   args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"] });

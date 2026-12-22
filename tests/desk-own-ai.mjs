@@ -387,7 +387,7 @@ try {
     await page.evaluate(() => { window.__setItem = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new Error("full"); }; });
     await press("off");
     const off = await rowNow(), offTold = await told();
-    if (off.on !== "off" || off.unsaved !== "That setting could not be saved. It will be on again after a restart." || offTold !== "ai:false,search:false") problems.push("off " + JSON.stringify([off, offTold]));
+    if (off.on !== "off" || off.unsaved !== "That setting could not be saved. It will be on again when Etiuda Desk next starts." || offTold !== "ai:false,search:false") problems.push("off " + JSON.stringify([off, offTold]));
     await page.evaluate(() => { Storage.prototype.setItem = window.__setItem; });
     await press("on"); await press("off"); await press("on");
     if ((await rowNow()).unsaved) problems.push("said after a write that landed");

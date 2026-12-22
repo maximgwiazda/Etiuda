@@ -1094,8 +1094,8 @@ try {
      and in Polish, with Cancel the request alone, since the desk asks again by itself; once the channel says the door is no longer full,
      the card is the plain waiting card again. The words are a placeholder for the copywriter. */
   {
-    const FULL_EN = "The team's door is full for the moment. This computer asks again by itself and joins once there is room.";
-    const FULL_PL = "Zespół chwilowo nie przyjmuje więcej próśb. Ten komputer sam zapyta ponownie i dołączy, gdy zwolni się miejsce.";
+    const FULL_EN = "The team cannot take more requests now. This computer will ask again.";
+    const FULL_PL = "Zespół nie przyjmuje teraz więcej próśb. Ten komputer ponowi prośbę.";
     const box = { opts: null };
     const stand = Object.assign({}, RelayChannel(), {
       createChannel: o => { box.opts = o; return { start: noop, stop: async () => {}, kick: noop, online: () => true }; }
@@ -1383,11 +1383,11 @@ try {
       "Lamp lead sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.",
       "The team leader's Studio can copy any of them at any time, without asking here. A team catalog's copy is encrypted for the team, a personal catalog's for the team leader alone.",
       "The team leader's Studio lists this desk by name, unless the organisation hides names, with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog."],
-    pl: ["Każdy katalog używany na tym stanowisku wraz z treścią i zmianami, do skopiowania przez lidera zespołu", "To stanowisko z imieniem agenta i liczbami, w sumach zespołu",
+    pl: ["Każdy katalog używany na tym stanowisku wraz z treścią i zmianami, do skopiowania przez lidera zespołu", "To stanowisko z imieniem konsultanta i liczbami, w sumach zespołu",
       "Nic z katalogu oznaczonego jako Prywatny, nawet tego, że jest używany",
       "Lider zespołu widzi każdy katalog używany na tym stanowisku, razem z treścią, i zmiany wprowadzone w nim tutaj: zarówno katalogi osobiste, jak i zespołowe.",
       "Studio lidera zespołu może w każdej chwili skopiować każdy z nich bez pytania na tym stanowisku. Kopia katalogu zespołowego jest szyfrowana dla zespołu, a osobistego tylko dla lidera zespołu.",
-      "Studio lidera zespołu pokazuje to stanowisko z imieniem agenta, chyba że organizacja ukrywa imiona, wraz z katalogiem, wersją i okresem zliczania. Katalog Prywatny nie jest pokazywany. Stanowisko pozostaje na liście także wtedy, gdy przestaje się zgłaszać. Liczby użycia są szyfrowane i doliczane do sum zespołu, z wyjątkiem katalogu Prywatnego."],
+      "Studio lidera zespołu pokazuje to stanowisko z imieniem konsultanta, chyba że organizacja ukrywa imiona, wraz z katalogiem, wersją i okresem zliczania. Katalog Prywatny nie jest pokazywany. Stanowisko pozostaje na liście także wtedy, gdy przestaje się zgłaszać. Liczby użycia są szyfrowane i doliczane do sum zespołu, z wyjątkiem katalogu Prywatnego."],
   };
   const discWhole = (html, lang) => { const yes = html.indexOf('data-join="invite"'); return DISC[lang].every(x => { const at = html.indexOf(escPage(x)); return at >= 0 && at < yes; }); };
   const discEn = DISC.en[0];
@@ -2782,7 +2782,7 @@ try {
     globalThis.getComputedStyle = () => ({ borderLeftWidth: "0px", paddingLeft: "0px", borderRightWidth: "0px", paddingRight: "0px" });
     document.querySelector = sel => (sel === "#toast" ? toast : qs(sel));
     document.getElementById = id => (id === "toast" ? toast : byId(id));
-    const STILL = "This desk is still on the team.";
+    const STILL = "This desk has not left the team.";
     const realWrite = fs.writeFileSync, realOpen = fs.openSync;
     const onDesk = () => !!(Dr.envelope().teamPins || {})[TEAM] && (Dr.envelope().teamBarred || []).indexOf(TEAM) < 0;
     const press = async () => {
@@ -4646,7 +4646,7 @@ check(regStand.held(), "rs1 every reg call was answered by the stand-in, the pol
     /* RETIRED, P2: the first row, "This computer can only read the team's folder, and joining needs permission to write there...", went with the folder join. */
     /* MOVED (the copywriter's words for the desk's own catalog folder, which is no team's): old EN "...where the team's folder should be..." and "...did not open the team's folder just now...", PL "folder zespołu" and "folderu zespołu"; new, "the catalog folder" / "folder z plikami katalogów". */
     ["src/modules/host.js", "Settings names a file where the catalog folder should be, so nothing was opened. The folder can be chosen again from the Library.", "W Ustawieniach wskazano plik tam, gdzie powinien być folder z plikami katalogów, więc niczego nie otwarto. Folder można wybrać ponownie w Bibliotece."],
-    ["src/modules/host.js", "This computer did not open the catalog folder just now. Clicking the link again tries again.", "Ten komputer nie otworzył teraz folderu z plikami katalogów. Można spróbować ponownie, klikając ten sam odnośnik."],
+    ["src/modules/host.js", "This computer did not open the catalog folder just now. Clicking the link again tries again.", "Ten komputer nie otworzył teraz folderu z plikami katalogów. Można spróbować ponownie, klikając ten sam link."],
     ["src/modules/manage.js", "These changes stay on this desk until Etiuda Desk closes; when it opens again, the catalog is as delivered.", "Zmiany zostają na tym stanowisku do zamknięcia Etiudy Desk; po ponownym uruchomieniu katalog jest taki, jak został dostarczony."]
   ];
   /* Said in a t() call: as its one literal, or as an arm of a conditional that is t()'s whole argument, t(a ? "..." : "...").

@@ -558,7 +558,7 @@ function paintCatalogList(){
       const copy=ecCopyHtml(f), meta=on?loadedMeta(stamp,true):ecMeta(stamp,f,true), edn=ecEdnHtml(editionNameOf({version:f.edition, rev:f.rev}),f.mtime);
       const share=rowShareParts(String(f.id||""),f.sha,content);
       return {id:f.id, sha:f.sha, on:on, team:team || (on && !!off), html:ecRowHtml({ name:f.name, stale:stale, file:f.name, builtIn:f.builtIn===true, own:f.own===true, changes:on ? !!(ownEntry||holdsEdits||catalogEdited()) : !!(f.id && ownOf(f.id)), mtime:f.mtime, loaded:on, newer:!none && at>0 && f.mtime>at,
-        empty:none, sample:!!f.sample, ed:on?loadedEdnHtml(edn):edn, cnt:none ? esc(t("No replies in it")) : meta[1], copy:copy?'<small class="ec-copyline">'+copy+'</small>':"", team:f.leadSigned===true, trust:on?heldCatalogTrust():"", print:on?heldCatalogPrint():"", extra:note+extraFor(f.id,on)+adoptFor(f.id,f.leadSigned===true),
+        empty:none, sample:!!f.sample, ed:on?loadedEdnHtml(edn):edn, cnt:none ? esc(t("No replies")) : meta[1], copy:copy?'<small class="ec-copyline">'+copy+'</small>':"", team:f.leadSigned===true, trust:on?heldCatalogTrust():"", print:on?heldCatalogPrint():"", extra:note+extraFor(f.id,on)+adoptFor(f.id,f.leadSigned===true),
         lockHtml:share.lockHtml, teamHtml:share.teamHtml })};
     });
     /* THE CATALOG IN USE ALWAYS HAS A ROW, even where no file in the folder is it: a browser's

@@ -266,7 +266,7 @@ CASES.page = async (s, pg) => {
   const en = drawn(Object.assign({ managed: M({ stranded: true }) }, base), "en", pg), pl = drawn(Object.assign({ managed: M({ stranded: true }) }, base), "pl", pg);
   const contact = drawn(Object.assign({ managed: M({ stranded: true, contact: "Service desk, ext. 4400" }) }, base), "en", pg);
   const opens = drawn(Object.assign({ managed: M({}) }, base), "en", pg);
-  const H = "This computer's profile did not keep this desk's key.", IT = "The organisation's IT department can have the profile keep it.", ON = "Everything else on this desk works as before; only signing in waits.";
+  const H = "This computer's profile did not keep this desk's key.", IT = "The organisation's IT department can have the profile keep it.", ON = "Only signing in waits.";
   const both = x => words(x.door) + " | " + words(x.acct);
   return en.moment === "stranded" && both(en).split(H).length === 3 && both(en).indexOf(IT + " " + ON) >= 0 && (en.d.acts || []).length === 0
     && en.door.indexOf("data-e-open=\"signin\"") < 0 && en.acct.indexOf("data-e-open=\"signin\"") < 0
@@ -317,7 +317,7 @@ CASES.strandedSurface = (s, pg, main, set) => {
   if (/data-row="(?:team|signin|code|seat|buy|checked|sync)"|data-signin-act="/.test(yDrawn.acct)) return false;
   const noProv = { offered: [], managed: M({ stranded: true }) };
   if (P.signinShown(P.signinRead(noProv)) !== true) return false;
-  const B5 = { en: "Everything else on this desk works as before.", pl: "Wszystko inne na tym stanowisku działa jak dotąd." };
+  const B5 = { en: "The rest of Etiuda Desk is available.", pl: "Pozostała część Etiudy Desk jest dostępna." };
   for (const lang of ["en", "pl"]) {
     const d = drawn(noProv, lang, P, ST);
     if (d.moment !== "stranded" || d.acct.indexOf("data-signin-stranded") < 0) return false;
@@ -325,7 +325,7 @@ CASES.strandedSurface = (s, pg, main, set) => {
     if (/only signing in waits|czeka tylko logowanie/.test(words(d.door) + words(d.acct))) return false;
   }
   const withProvPl = drawn(outStranded, "pl", P, ST);
-  return words(withProvPl.door).indexOf("Wszystko inne na tym stanowisku działa jak dotąd; czeka tylko logowanie.") >= 0;
+  return words(withProvPl.door).indexOf("Czeka tylko logowanie.") >= 0;
 };
 
 /* ---- the run ------------------------------------------------------------------------------------------------------------- */
@@ -376,7 +376,7 @@ if (!PLANTS_OFF && S) {
   }
   /* The page: the stranded words dropped. */
   for (const [id, swap] of [["dpp8", ["function signinStranded(v){ return !!(v && v.managed && v.managed.stranded); } /* plant:np-page */", "function signinStranded(v){ return false; }"]],
-    ["dpp9", ["      + \" \" + (offered ? t(\"Everything else on this desk works as before; only signing in waits.\")\n        : t(\"Everything else on this desk works as before.\"))];", "      ];"]]]) {
+    ["dpp9", ["      + \" \" + (offered ? t(\"Only signing in waits.\")\n        : t(\"The rest of Etiuda Desk is available.\"))];", "      ];"]]]) {
     let red = false;
     try {
       if (SIGNIN.split(swap[0]).length !== 2) throw new Error("anchor");

@@ -8697,7 +8697,7 @@ const CARD_B = {
     if (IDS.join() !== QUIET.join()) return "the strip draws " + IDS.join(",");
     if (IDS.some(id => html.indexOf('data-mt-h="' + id + '"') < 0)) return "tiles missing";
     if (["team", "start", "crash"].some(id => html.indexOf('data-mt-h="' + id + '"') >= 0)) return "a tile with nothing to report is drawn";
-    if (html.indexOf("What this computer reports, and ways to set things right.") < 0) return "subtitle";
+    if (html.indexOf("Computer details and recovery tools.") < 0) return "subtitle";
     if (html.indexOf("Readings") < 0) return "readings heading";
     if (html.indexOf("Open the log folder") >= 0) return "log folder was built";
     if (typeof MN.openMaintenanceModal === "function") return "rescue window is still there";
@@ -8706,7 +8706,7 @@ const CARD_B = {
       const plHost = { innerHTML: "", querySelector() { return null; } };
       def.render(plHost, () => {});
       const pl = plHost.innerHTML;
-      const want = ["Odczyty", "Zapisywanie", "Katalog", "Co raportuje ten komputer i jak przywrócić porządek."];
+      const want = ["Odczyty", "Zapisywanie", "Katalog", "Dane komputera i narzędzia naprawcze."];
       const full = MN.mtHealthHtml(FULL);
       const miss = want.filter(w => pl.indexOf(w) < 0).concat(["Ostatnie uruchomienie", "Ostatnia awaria", "Zespół"].filter(w => full.indexOf(w) < 0));
       if (pl.indexOf("Obserwacja pliku") >= 0) return "the file watch tile is still drawn";

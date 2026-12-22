@@ -919,7 +919,7 @@ try {
     const namePl = await readStep("pl", "name");
     check(
       norm(nameEn.bodyHtml) === "First, the name customers see. Replies that introduce you use it. It can be changed at any time in Settings, under Account." &&
-      norm(namePl.bodyHtml) === "Na pocz\u0105tek imi\u0119, kt\u00f3re widz\u0105 klienci. U\u017cywaj\u0105 go odpowiedzi, w kt\u00f3rych si\u0119 przedstawiasz. Mo\u017cna je zmieni\u0107 w ka\u017cdej chwili w Ustawieniach, w cz\u0119\u015bci Konto.",
+      norm(namePl.bodyHtml) === "Na początek imię, które widzą klienci. Wstawia je każda odpowiedź, w której konsultant się przedstawia. Można je zmienić w każdej chwili w Ustawieniach, w części Konto.",
       "6.6a (en/pl) name step points to Settings, under Account",
       { nameEn, namePl }
     );
@@ -928,7 +928,7 @@ try {
     const libPl = await readStep("pl", "libraryRail");
     check(
       norm(libEn.bodyHtml) === "Its parts are on the left: <b>Categories &amp; replies</b>, <b>Scenarios</b>, <b>ROLE suggestions</b> and <b>Catalog &amp; data</b>, where a catalog is loaded and your own improvements go out as a file for whoever keeps the wording." &&
-      norm(libPl.bodyHtml) === "Jej cz\u0119\u015bci s\u0105 po lewej: <b>Kategorie i odpowiedzi</b>, <b>Sytuacje</b>, <b>Podpowiedzi ROLE</b> oraz <b>Katalog i dane</b>, gdzie wczytuje si\u0119 katalog i sk\u0105d wysy\u0142a si\u0119 w\u0142asne poprawki, jako plik dla osoby, kt\u00f3ra dba o tre\u015b\u0107.",
+      norm(libPl.bodyHtml) === "Jej części są po lewej: <b>Kategorie i odpowiedzi</b>, <b>Sytuacje</b>, <b>Role</b> oraz <b>Katalog i dane</b>, gdzie wczytuje się katalog i skąd wysyła się własne poprawki, jako plik dla osoby, która dba o treść.",
       "6.6b (en/pl) libraryRail names exact four parts in bold",
       { libEn, libPl }
     );

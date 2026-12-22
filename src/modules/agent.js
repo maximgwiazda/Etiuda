@@ -103,7 +103,7 @@ function bringOutRoleWheel(){
   if(!document.body.classList.contains("role-waits")) return false;
   document.body.classList.remove("role-waits");
   lsSet("eRoleSeen","1");
-  toast(t("Beside the customer's name there is now a wheel: it chooses who in the team this reply names."),TOAST_HAND_MS);
+  toast(t("Beside the customer's name there is now a wheel: it sets the role of the person on the chat, for internal comments."),TOAST_HAND_MS);
   return true;
 }
 /** Runs `go` now, or once the question is answered, for the conversation it was asked in. Escape answers nothing and copies nothing,
@@ -194,7 +194,7 @@ function askAgentName(raw,then,anchor){
   wrap.setAttribute("role","dialog");
   wrap.setAttribute("aria-labelledby","eAgentTitle");
   wrap.innerHTML='<h3 id="eAgentTitle">How should your replies be signed?</h3>'
-    +'<p>Customers see it at the foot of every reply. It can be changed at any time in Settings.</p>'
+    +'<p>Customers see it in replies that introduce the agent. It can be changed at any time in Settings.</p>'
     +nameFieldHtml("eAgentInp","eAgentPrev")
     +'<div class="tour-actions">'
     +'<button type="button" class="btn" id="eAgentNo">Later</button>'

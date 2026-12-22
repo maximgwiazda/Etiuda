@@ -206,7 +206,7 @@ try {
     window.E_HOST = { catalogFolder: "C:/lab/catalogs", catalogFiles: () => Promise.resolve(rows) };
   };
   const said = [];
-  for (const [lang, words] of [["en", "No replies in it"], ["pl", "Nie zawiera odpowiedzi"]]) {
+  for (const [lang, words] of [["en", "No replies"], ["pl", "Nie zawiera odpowiedzi"]]) {
     const bare = await boot(true, emptyHost, p => p.evaluateOnNewDocument(l => { try { localStorage.setItem("eUiLang", l); } catch (e) {} }, lang));
     await bare.evaluate(() => window.openManage());
     await bare.waitForSelector('#mgCatList .ec-row[data-ec-file="bare.ec"]', { timeout: 15000 });

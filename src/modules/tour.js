@@ -299,7 +299,7 @@ const TOUR_STEPS=[
     tab:"chat",
     title:()=>wheelShown() ? "Customer name and role" : "The customer's name",
     body:()=>wheelShown()
-      ? "The customer's name goes here as the chat gives it, surname and capitals included, and every reply greets them by first name, in Polish in the vocative (ANNA KOWALSKA becomes <b>Anno</b>). The wheel beside it chooses who in the team this reply names."
+      ? "The customer's name goes here as the chat gives it, surname and capitals included, and every reply greets them by first name, in Polish in the vocative (ANNA KOWALSKA becomes <b>Anno</b>). The wheel beside it sets the role of the person on the chat, for internal comments."
       : "The customer's name goes here as the chat gives it, surname and capitals included, and every reply greets them by first name, in Polish in the vocative (ANNA KOWALSKA becomes <b>Anno</b>).",
     pad:6
   },
@@ -503,7 +503,7 @@ const TOUR_STEPS=[
     side:"right",
     pad:6,
     title:"Library",
-    body:"Its parts are on the left: <b>Categories & replies</b>, <b>Scenarios</b>, <b>ROLE suggestions</b> and <b>Catalog & data</b>, where a catalog is loaded and your own improvements go out as a file for whoever keeps the wording."
+    body:"Its parts are on the left: <b>Categories & replies</b>, <b>Scenarios</b>, <b>Roles</b> and <b>Catalog & data</b>, where a catalog is loaded and your own improvements go out as a file for whoever keeps the wording."
   },
   {
     id:"libraryList",

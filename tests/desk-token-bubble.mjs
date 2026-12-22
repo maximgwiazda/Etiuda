@@ -432,7 +432,7 @@ const pickRun = async (url, ui) => {
   return o;
 };
 
-const BORROW_I = "A scenario with no instrumental puts its nominative here.", BORROW_N = "A scenario with no nominative puts its instrumental here.";
+const BORROW_I = "A scenario with no wording for a sentence puts its name here.", BORROW_N = "A scenario with no name puts its wording for a sentence here.";
 const Z_EN = "Write a plain z before it in Polish; Etiuda turns it into ze where needed.";
 const LEAD = "In this catalog, for example:";
 const CLAUSE_EN = SCEN.map(t => t.clause.en), CLAUSE_PL = SCEN.map(t => t.clause.pl), TOPIC_EN = SCEN.map(t => t.topic.en);
@@ -453,9 +453,9 @@ const l4 = r => r.picked && r.instEn.words === PICK.clause.en && r.nomEn.words =
   && r.instPl.ex === LEAD + "pomoc ze " + PICK.clause.pl && r.nomPl.words === PICK.topic.pl;
 const PL_LEAD = "W" + NB + "tym katalogu na przykład:";
 const l5 = r => r.picked && r.instPl.what === "Wybrana sytuacja w" + NB + "narzędniku." && r.instPl.lead === PL_LEAD
-  && JSON.stringify(r.instPl.rules) === JSON.stringify(["Wystarczy przed nią samo z: Etiuda sama zmieni je na ze, gdy trzeba.", "Sytuacja bez narzędnika wstawi tu swój mianownik."])
+  && JSON.stringify(r.instPl.rules) === JSON.stringify(["Wystarczy przed nią samo z: Etiuda sama zmieni je na ze, gdy trzeba.", "Sytuacja bez formy do zdania wstawi tu swoją nazwę."])
   && r.instEn.words === PICK.clause.en && r.instEn.ex === PL_LEAD + "help with " + PICK.clause.en
-  && JSON.stringify(r.instEn.rules) === JSON.stringify(["Sytuacja bez narzędnika wstawi tu swój mianownik."])
+  && JSON.stringify(r.instEn.rules) === JSON.stringify(["Sytuacja bez formy do zdania wstawi tu swoją nazwę."])
   && r.greetPl.lead === "Teraz:" && SAMPLE.greet.pl.indexOf(r.greetPl.words) > -1;
 
 let browser = null, plantLab = "";
