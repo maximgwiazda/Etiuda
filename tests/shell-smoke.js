@@ -168,6 +168,7 @@ const step = async (label, body, opts) => {
  *     The same anchored grep returns 128 here.
  *   - 130: 1a0 and 5f0 are the two sites added, the shell's own line naming the event that showed the window, on an
  *     ordinary launch and on the refused pin's. The same anchored grep returns 130 here.
+ *   - 130: 1k and 1k2 are the two sites added, a start whose desk.json another program holds. The same anchored grep returns 130 here.
  *
  *     THE METHOD FIRST WRITTEN HERE DID NOT SURVIVE THIS PARAGRAPH, corrected 2026-09-20 under
  *     board item 630. It was `grep -n "check(" | grep -v "const check = "`, said to return 111
@@ -186,7 +187,7 @@ const step = async (label, body, opts) => {
  * it is what the count now sees: a mismatch is NO VERDICT, exit 78, not a tally.
  */
 const PHASE_MAJORS = ["0", "1", "2", "3", "5", "6", "7"];
-const EXPECTED = KEEP ? null : 128;
+const EXPECTED = KEEP ? null : 130;
 /* 1g3 may record NOT RUN instead of calling its check (board 655). NOT RUN only when an early
    sample, taken straight after connect, was on a display and not iconic, and the late sample
    is iconic. iconic is the window pickWindow chose. Already iconic at the early sample is a
@@ -1034,6 +1035,51 @@ const placeEc = (dir, from, as, minutesOld) => {
     "1h4 and its Restart, clicked, reloads the desk, which boots again (" + againUp + "), closes the recovery window and"
     + " takes its page's file away: clicked " + clickedRestart + ", file " + boxFile + " still there: " + (!!boxFile && fs.existsSync(boxFile)));
   await s.stop();
+  });
+  /* ---- 1k: a start whose desk.json another program holds ---------------------------------------
+     A real exclusive handle, taken before the launch and let go once the waiting window is read. That window closes before the desk's own
+     opens, so for a moment the app has none: that it stays alive through it is what no stand-in shows. */
+  await step("[1k/7] a desk file held at the start", async () => {
+  phase("[1k/7] a desk file held at the start");
+  const udK = newUserData("heldfile", withFixture), fileK = path.join(udK, "desk.json"), wasK = fs.readFileSync(fileK);
+  const holder = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+    "$f=[IO.File]::Open($env:HELD_FILE,'Open','ReadWrite','None');[Console]::Out.WriteLine('held');[Console]::In.ReadLine()|Out-Null;$f.Close()"],
+    { env: Object.assign({}, process.env, { HELD_FILE: fileK }), stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
+  live.add(holder.pid);
+  await new Promise((ok, no) => { holder.stdout.once("data", ok); holder.once("exit", () => no(new Error("desk.json could not be held"))); });
+  port++;
+  const saidK = [], childK = E.shellLaunch("tests/shell-smoke.js", path.join(APPDIR, "Etiuda Desk.exe"), ["--remote-debugging-port=" + port, "--user-data-dir=" + udK],
+    { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv() });
+  live.add(childK.pid);
+  for (const out of [childK.stdout, childK.stderr]) out.on("data", d => saidK.push(String(d).trim()));
+  const bK = await E.connectShell({ port, child: childK, said: saidK, beforeExit: () => { killPid(childK.pid); killPid(holder.pid); } });
+  const pageK = async (re, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(250)) { const x = (await bK.pages()).find(q => re.test(q.url())); if (x) return x; } return null; };
+  const boxK = await pageK(/etiuda-recovery-\d+\.html$/, 20000);
+  let seenK = null;
+  if (boxK) {
+    const c = await boxK.target().createCDPSession();
+    try {
+      const { root } = await c.send("DOM.getDocument", { depth: -1 }), html = (await c.send("DOM.getOuterHTML", { nodeId: root.nodeId })).outerHTML;
+      seenK = { h1: (/<h1>([^<]*)<\/h1>/.exec(html) || [])[1], file: (/<p>([^<]*)<\/p>/.exec(html) || [])[1], links: (html.match(/<a href="\?answer-\d"/g) || []).length };
+    } catch (x) { seenK = { err: x.message }; }
+    await c.detach().catch(() => {});
+  }
+  const deskShut = !(await bK.pages()).some(x => /etiuda\.html/.test(x.url()));
+  check(!!seenK && /^Etiuda Desk (could not read its saved file|nie mogła odczytać swojego pliku z zapisanymi danymi)\.$/.test(String(seenK.h1)) && path.basename(String(seenK.file)) === "desk.json" && seenK.links === 2 && deskShut,
+    "1k a desk whose desk.json another program holds opens no page and asks in a window of its own, which names the file: " + JSON.stringify(seenK) + ", the desk's page shut: " + deskShut);
+  holder.stdin.write("\n"); holder.stdin.end();
+  await new Promise(r => { if (holder.exitCode !== null) r(); else { holder.once("exit", r); setTimeout(r, 5000); } });
+  live.delete(holder.pid);
+  const deskK = await pageK(/etiuda\.html/, 30000);
+  let upK = false;
+  for (let i = 0; i < 60 && deskK && !upK; i++) { upK = await deskK.evaluate(() => typeof window.E_VERSION === "string").catch(() => false); if (!upK) await sleep(250); }
+  const goneK = !(await bK.pages()).some(x => /etiuda-recovery-/.test(x.url())), keysK = deskKeys(udK), askedK = JSON.parse(wasK).keys;
+  const keptK = Object.keys(askedK).every(k => keysK[k] === askedK[k]);
+  check(upK && goneK && keptK && childK.exitCode === null,
+    "1k2 the handle let go, the window that asked closes and the desk opens on its own file, the app alive between the two: opened " + upK + ", the asking window gone " + goneK + ", what desk.json held kept " + keptK + ", exit code " + childK.exitCode);
+  try { bK.disconnect(); } catch (x) { /* the app has gone */ }
+  killPid(childK.pid);
+  await sleep(1000);
   });
   await step("[2/7] the catalog on screen", async () => {
   phase("[2/7] the catalog on screen");

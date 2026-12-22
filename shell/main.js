@@ -14545,7 +14545,7 @@ function storeTabsTaken(dir) {
   if (storeTabsNote(app.getPath("userData")).who && (!left || whole)) storeTabsForget();
   if (storeTabsLeft()) return;
   if (!tabsSpent() && !fs.existsSync(copy)) return;
-  tabsSpend(); /* plant:tabs-taken-spent */
+  tabsSpend();
   pendingSavedTabs = "";
 }
 /* KEPT 30 DAYS, since they can hold customers' details: tabs-at.json beside them, {format: 1, at, who?, removed?}, `at` the

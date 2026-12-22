@@ -1,6 +1,6 @@
 /* A FILE ANOTHER PROGRAM HOLDS FOR A MOMENT (a virus scanner, a backup) IS NEITHER DAMAGED NOR ABSENT: its read is refused with EBUSY,
  * EPERM or EACCES. Every store the Desk reads whole and later writes whole is held here in turn, and what it holds must be there after.
- *   node tests/held-files.mjs [channel start stores sync reset]      exit code is the number of failed checks, capped at 63
+ *   node tests/held-files.mjs [channel start stores sync reset tabs history plants], or plants <mark>...      exit code is the number of failed checks, capped at 63
  * The hold is a stand-in on node:fs that throws the code for named files; one leg takes a real exclusive handle, on Windows. shell/main.js
  * is evaluated whole under a stub electron, as tests/desk-store-faults.mjs does. Node builtins only, no window, one scratch folder. */
 process.removeAllListeners("warning");
@@ -23,8 +23,9 @@ const CHANNEL = nodeRequire(path.join(ROOT, "shell", "relay", "channel.cjs"));
 const LEGS = process.argv.slice(2);
 const wanted = name => !LEGS.length || LEGS.includes(name);
 
-let asserted = 0, failed = 0;
+let asserted = 0, failed = 0, reds = null;
 function check(ok, line) {
+  if (reds) { if (!ok) reds.push(line); return; } /* a planted leg's own word, judged by plantLegs */
   asserted++;
   if (ok) console.log("  ok   " + line);
   else { failed++; console.log("  FAIL " + line); }
@@ -114,7 +115,7 @@ function channelLeg() {
 }
 
 /* ---- the shell, evaluated whole under a stub electron ---- */
-const MAIN = shellText(ROOT);
+let MAIN = shellText(ROOT), resetFile = path.join(ROOT, "shell", "desk-reset.cjs");
 const TAIL = "\ncreateWindow = () => { __test.opened++; };\n__test.T = { patchDesk, readDesk, branchIdentity, deskTurnFor, deskSetPut, signinState, signinSave, storeState, storeSave,"
   + " keys: () => deskKeys, owner: () => deskOwner, pub: () => (deskBranch ? deskBranch.sign.pub : \"\"), refused: () => deskRefused, openedWith: () => openedWith, forgetSignin: () => { signinPinStamp = \"other\"; } };";
 function boot(ud, o) {
@@ -151,7 +152,7 @@ function boot(ud, o) {
   return { T: holder.T, X: holder, said, asked, quits, on, ask, opened: () => holder.opened };
 }
 const rest = ms => new Promise(r => setTimeout(r, ms));
-async function until(test, ms = 6000) { for (const end = Date.now() + ms; Date.now() < end;) { if (test()) return true; await rest(20); } return test(); }
+async function until(test, ms = reds ? 1000 : 6000) { for (const end = Date.now() + ms; Date.now() < end;) { if (test()) return true; await rest(20); } return test(); }
 const TEAM = "team-" + "a".repeat(16), PUB = "c".repeat(64), WHO_A = "a".repeat(32), WHO_B = "b".repeat(32);
 /* A desk whose last work is newer than its backup: a card, and the floors a team file and a catalog are judged by. */
 function deskSeeded() {
@@ -496,6 +497,15 @@ async function tabsLeg() {
     N.ask("etiuda:session", "set", "eSessionTabs", talk("t2", "other"));
     const wrote = N.T.write(), theirs = inFile(ud);
     check(own === "earlier" && stuck && copy && other === "" && gone && wrote === true && theirs === "other", "conversations read and not removed reach nobody else's page after a switch, go once they can, and a later quit keeps its own: " + brief({ own, stuck, copy, other, gone, wrote, theirs })); }
+  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json");
+    saved(ud, "t1", "earlier");
+    const S = boot(ud, { main: MAIN.replace("const HELD_AGAIN_MS = 5000;", "const HELD_AGAIN_MS = 100;"), tail: more });
+    S.ask("etiuda:desk");
+    hold(at, "EPERM", Infinity, ["unlinkSync"]);
+    S.ask("etiuda:session", "get", "eSessionTabs");
+    release();
+    const gone = await until(() => !fs.existsSync(at) && !fs.existsSync(path.join(ud, "tabs-spent")), 1500);
+    check(gone, "conversations read and not removed go by themselves once they can, and their mark with them: " + brief({ gone })); }
   /* The same desk's quit writes over them, and what it wrote is the next start's. */
   { const ud = scratch("tabs"), at = path.join(ud, "tabs.json");
     saved(ud, "t1", "earlier");
@@ -658,7 +668,7 @@ async function storesLeg() {
 
 /* ---- a Reset finished at the start ---- */
 async function resetLeg() {
-  const M = nodeRequire(path.join(ROOT, "shell", "desk-reset.cjs")), MARK = M.MARKER_NAME;
+  const M = nodeRequire(resetFile), MARK = M.MARKER_NAME;
   /* A desk of `now`'s, with a Reset staged by `who` and one card kept in its file. */
   const staged = (who, now) => {
     const ud = scratch("reset"), folder = scratch("catalogs"), o = { userData: ud, holdsLock: true, defaultCatalog: folder, defaultDeskRoot: folder, ownerOf: () => "" };
@@ -751,6 +761,45 @@ async function resetLeg() {
     check(src !== MAIN && first.ok === false && !fs.existsSync(d.mark), "a Reset stopped while its marker is held goes once the marker reads: " + brief({ first })); }
 }
 
+/* ---- the plants: a deciding line undone in a copy of its file, under which its leg must name the red; none under ETIUDA_PLANTS=off ---- */
+async function plantLegs() {
+  const legs = { start: startLeg, tabs: tabsLeg, reset: resetLeg }, main = MAIN, file = resetFile, reset = fs.readFileSync(file, "utf8");
+  const stray = () => {}; /* a planted start may throw where the leg does not hear it; its missing window is the red */
+  process.on("unhandledRejection", stray);
+  const PLANTS = [
+    ["start-held-waits", "start", "if (e && e.held) return e;", "", "a desk held at the start (EBUSY) waits"],
+    ["tabs-held", "tabs", "if (e.held) { if (file === tabsFile()) tabsUnread = true; return null; }", "", "conversations held as the page loads are not written over"],
+    ["tabs-spent", "tabs", "tabsSpentHere || fs.existsSync(tabsSpentAt())", "false", "conversations read and not removed reach nobody else's page"],
+    ["tabs-spent-kept", "tabs", "fs.writeFileSync(tabsSpentAt(), \"\")", "void 0", "conversations read and not removed reach nobody else's page"],
+    ["tabs-spent-again", "tabs", "if (tabsSpent()) tabsSpend();", "", "conversations read and not removed reach nobody else's page"],
+    ["tabs-spend-read", "tabs", "if (!keep && file === tabsFile()) tabsSpend();", "if (!keep && file === tabsFile()) { try { fs.unlinkSync(file); } catch (e) {} }", "conversations read and not removed go by themselves"],
+    ["tabs-unmark", "tabs", "if (file === tabsFile() && tabsSpent() && !tabsUnmark()) return false;", "", "a quit keeps what is open over conversations read and not removed"],
+    ["tabs-note-stays", "tabs", "if (!tabsSpend()) return;", "tabsSpend();", "the note saying whose copy it is goes only once"],
+    ["reset-mark-again", "reset", "if (resetNotice && ", "if (false && ", "a Reset whose marker was held at the start waits"],
+    ["reset-leave-first", "reset", "try { resetLeaveRead(); }", "try { }", "a Reset pressed while what an earlier one owes is held"],
+    ["reset-pass-held", "reset", "if (e.held) return heldPass(user, doc, e); throw e;", "facts = facts || { setting: \"\", ids: [], place: null };", "a Reset does not run while the file naming whose desk"],
+    ["reset-owner-held", "reset", "if (e.held) throw e; return \"\";", "return \"\";", "a set-aside folder whose owner is held stops the pass"],
+    ["reset-held-waits", "reset", "doc.held === true || (owes && doc.held !== false)", "owes && doc.held !== false", "a Reset that met a held file waits at every start"],
+    ["reset-held-kept", "reset", "!!doc && writeMarker(user, Object.assign({}, doc, { held: true, unread: file }))", "!!doc", "a Reset that met a held file waits at every start"],
+  ];
+  for (const [mark, leg, from, to, red] of PLANTS.filter(p => LEGS.length < 2 || LEGS.includes(p[0]))) {
+    const inMain = !reset.includes("/* plant:" + mark + " */"), src = inMain ? main : reset;
+    const lines = src.split("\n"), at = lines.findIndex(l => l.includes("/* plant:" + mark + " */")), ready = at >= 0 && lines[at].split(from).length === 2;
+    if (ready) {
+      lines[at] = lines[at].replace(from, () => to);
+      if (inMain) MAIN = lines.join("\n");
+      else { resetFile = path.join(scratch("plant"), "desk-reset.cjs"); fs.writeFileSync(resetFile, lines.join("\n").replace("path.join(__dirname, \"sync\", \"sync.cjs\")", () => brief(path.join(ROOT, "shell", "sync", "sync.cjs")))); }
+      reds = [];
+      try { await legs[leg](); } catch (e) { reds.push("threw " + (e && e.message)); }
+      release();
+    }
+    const got = reds || [];
+    reds = null; MAIN = main; resetFile = file;
+    check(ready && got.some(l => l.startsWith(red)), "plant " + mark + " turns its leg red: " + (ready ? brief(got.map(l => l.slice(0, 60))) : "its line was not found"));
+  }
+  process.removeListener("unhandledRejection", stray);
+}
+
 if (wanted("channel")) channelLeg();
 if (wanted("reset")) await resetLeg();
 if (wanted("stores")) await storesLeg();
@@ -758,6 +807,7 @@ if (wanted("history")) historyLeg();
 if (wanted("tabs")) await tabsLeg();
 if (wanted("sync")) await syncLeg();
 if (wanted("start")) await startLeg();
+if (wanted("plants") && process.env.ETIUDA_PLANTS !== "off") await plantLegs();
 
 try { fs.rmSync(WORK, { recursive: true, force: true }); } catch { /* the system clears it */ }
 console.log("\n" + asserted + " asserted, " + failed + " failed");
