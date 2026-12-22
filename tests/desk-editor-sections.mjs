@@ -17,6 +17,7 @@
  *   es11 the Undo of a removed alternative puts back that one alone, keeping what was typed since
  *   es12 typing for an entry gone from the catalog opens as a new entry, with the line at the top of its first section
  *   es13 typing made over one team's catalog opens nothing after another team's is taken
+ *   es14 and it comes back once when its own catalog is on screen again, what was typed in the other kept apart
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -30,7 +31,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 13;
+const EXPECTED = 14;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -386,9 +387,24 @@ try {
   if (await j.$("#ecYes")) await j.click("#ecYes");
   await sleep(2000);
   const there = await j.evaluate(() => ({ layer: eLayer(), editors: [...document.querySelectorAll("#modal .modal-card .edp")].length }));
+  /* The words typed into each editor, after what its catalog gave the box. */
+  const inBoxes = () => j.evaluate(() => [...document.querySelectorAll("#modal .modal-card")].map(c => c.querySelector('#me_k, [data-ed-id="me_k"]'))
+    .filter(Boolean).map(e => (e.value.match(/quay|lantern|harbour/g) || []).join("+")).sort().join());
+  const turnTo = async doc => { await E.seedCatalog(j, doc); await j.evaluate(c => activateCatalog(parseCatalogFile(c), {}), doc); await sleep(1500); };
+  await j.evaluate(id => openCardEditor(id), ids[0]); await sleep(300);
+  await go(j, "keys"); await j.type("#modalCard #me_k", " harbour"); await sleep(700);
+  await turnTo(SEED_CATALOG);
+  const atSwitch = await inBoxes();
+  await j.reload({ waitUntil: "load" });
+  await j.waitForFunction(() => !!document.querySelector("#modalCard .edp"), { timeout: 8000 }).catch(() => {}); await sleep(2000);
+  const atStart = await inBoxes();
+  await turnTo(JSON.stringify(elsewhere));
+  const inOther = await inBoxes();
   await j.close();
   check(/quay/.test(aside.held) && /lantern/.test(aside.held) && there.layer === aside.layer && there.editors === 0,
     "es13 typing made over one team's catalog opens nothing in another's", { held: aside.held.length, there });
+  check(atSwitch === "harbour,lantern,quay" && atStart === "lantern,quay" && inOther === "harbour,lantern,quay",
+    "es14 typing waits for its own catalog and comes back there once, at the switch or the start, beside what was typed in the other", { atSwitch, atStart, inOther });
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
