@@ -218,7 +218,8 @@ function varMark(name){
     case "NAME": return t("customer's name");
     case "GENDER": return t("gender");
     case "INIT": return t("your initials");
-    case "GREET": return t("GREET");
+    case "GREET": return t("greeting");
+    case "DAYPART": return t("time of day");
     case "PAX": return t("customer's name");
     case "NAME_VOCATIVE": return t("customer's name");
     case "NAME_GENITIVE": return t("customer's name (genitive)");
@@ -388,7 +389,7 @@ function fill(s,m,mark,inL,X){
   if(!nameless) s=s.replace(/\{NAME\}/g, ()=>M(formatPaxName(X.pax),t("customer's name")));
   else if(mark) s=s.replace(/\{NAME\}/g, ()=>MISS(t("customer's name")));
   else without("NAME");
-  s=s.replace(/\{GREET\}/g, ()=>M(greeting(L,X),t("GREET")));
+  s=s.replace(/\{GREET\}/g, ()=>M(greeting(L,X),varMark("GREET")));
   /* {DAYPART:day|evening} - or three parts for morning|afternoon|evening. The engine
      supplies the DECISION and the catalog every word: phrasing belongs to the desk, and
      Polish needs case agreement with the preceding verb, so both fragments are written in
@@ -402,7 +403,7 @@ function fill(s,m,mark,inL,X){
     if(parts.length>=3) pick=parts[p];
     else if(parts.length===2) pick=parts[p===2?1:0];
     else pick=parts[0];
-    return M(pick==null?"":pick,t("DAYPART"));
+    return M(pick==null?"":pick,varMark("DAYPART"));
   });
   /* Two separate decisions. WHICH name: a surname reads wrong on a card that addresses the
      passenger, right on one that identifies them on the booking. WHAT FORM: only the FIRST

@@ -9046,9 +9046,9 @@ What is typed here stays in this browser.`;
     "maintenance␟reply / text width": "szerokość odpowiedzi / tekstu",
     "maintenance␟right padding": "prawy margines wewnętrzny",
     "your initials": "Twoje inicjały",
-    "GREET": "POWITANIE",
+    "greeting": "powitanie",
     "ACTION": "CZYNNOŚĆ",
-    "DAYPART": "PORA DNIA",
+    "time of day": "pora dnia",
     "Scenario panel locked - open, and fixed width": "Panel sytuacji zablokowany: zawsze otwarty, o stałej szerokości",
     "Scenario panel locked off - hold Ctrl to show it": "Panel sytuacji ukryty na stałe; pokazuje się po przytrzymaniu Ctrl",
     "Scenario panel unlocked - may auto-hide, width draggable": "Panel sytuacji odblokowany: może się chować, a jego szerokość można zmieniać przeciąganiem",
@@ -17844,7 +17844,9 @@ What is typed here stays in this browser.`;
       case "INIT":
         return t("your initials");
       case "GREET":
-        return t("GREET");
+        return t("greeting");
+      case "DAYPART":
+        return t("time of day");
       case "PAX":
         return t("customer's name");
       case "NAME_VOCATIVE":
@@ -17996,7 +17998,7 @@ What is typed here stays in this browser.`;
     if (!nameless) s = s.replace(/\{NAME\}/g, () => M2(formatPaxName(X.pax), t("customer's name")));
     else if (mark) s = s.replace(/\{NAME\}/g, () => MISS(t("customer's name")));
     else without("NAME");
-    s = s.replace(/\{GREET\}/g, () => M2(greeting(L, X), t("GREET")));
+    s = s.replace(/\{GREET\}/g, () => M2(greeting(L, X), varMark("GREET")));
     s = s.replace(/\{DAYPART:([^}]*)\}/g, (_, body) => {
       const parts2 = String(body).split("|");
       const p = dayPart(X);
@@ -18004,7 +18006,7 @@ What is typed here stays in this browser.`;
       if (parts2.length >= 3) pick = parts2[p];
       else if (parts2.length === 2) pick = parts2[p === 2 ? 1 : 0];
       else pick = parts2[0];
-      return M2(pick == null ? "" : pick, t("DAYPART"));
+      return M2(pick == null ? "" : pick, varMark("DAYPART"));
     });
     let n = formatPaxName(X.pax);
     const address = (primaryVar, fallbackVar) => {
