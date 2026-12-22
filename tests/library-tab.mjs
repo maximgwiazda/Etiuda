@@ -1761,7 +1761,7 @@ await checkAsync("L27 with no catalog loaded, the order stays, All sections and 
       && rail[0].lm === "all" && !rail[0].off && rail[0].page
       && rail[1].lm === "data" && !rail[1].off && !rail[1].page
       && rail.slice(2).every(r => r.off && !r.page)
-      && shown.join(",") === "data,catmac,intents,who";
+      && shown.join(",") === "data";
     return ok || JSON.stringify({ rail, shown });
   } finally {
     if (had == null) ST.lsDel(key); else ST.lsSet(key, had);
