@@ -711,10 +711,10 @@ const DOOR_LESS_GLYPH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 /* A managed computer has no trial, no owner and no invitation with one Join, so its list says what holds there. */
 function doorPoints(v){
   if(signinManaged(v)) return [t("The sign-in is checked at etiuda.dev."),
-    t("The organisation's Etiuda administrator and the leader of a team you join or ask to join see your name and work address. Other team leaders and people on your team see the name only. Without a role or team, both are deleted 30 days after the last sign-in."),
+    t("The organisation's Etiuda administrator and the leader of a team you join or ask to join see your name, work address and picture. Other team leaders and people on your team see the name only. Without a role or team, all three are deleted 30 days after the last sign-in."),
     t("The organisation holds the licence. Its IT department gives access by assigning an Etiuda role.")];
   return [t("The sign-in is checked at etiuda.dev."),
-    t("The licence's owner and administrators, and the leader of a team this account joins or asks to join, see its name and email address. Other team leaders and people on the same team see the name only."),
+    t("The licence's owner and administrators, and the leader of a team this account joins or asks to join, see its name, email address and picture. Other team leaders and people on the same team see the name only."),
     t("If the account has no licence, signing in starts a 14-day trial."),
     t("A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically.")];
 }
@@ -926,7 +926,7 @@ function signinDoorOf(v){
     }
     return {moment:"before", heading:t("Sign in to Etiuda"),
       line:t("Sign in to use your licence on this computer."),
-      providers:v.offered, cap:signinCapHolds(v) ? t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.") : "", privacy:t("This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see both. Other team leaders and people on the same team see the name only."),
+      providers:v.offered, cap:signinCapHolds(v) ? t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.") : "", privacy:t("This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name, address and picture. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see all three. Other team leaders and people on the same team see the name only."),
       foot:""};
   }
   const told=signinTold(v), toldDoor=()=>({moment:told.kind, ident, say:told.say, providers:told.providers ? v.offered : undefined, acts:told.acts.concat([acct])});
