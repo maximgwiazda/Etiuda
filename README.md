@@ -7,9 +7,7 @@ Named for the etude: the short study you practise until it plays itself.
 
 Etiuda 2.x is being built in this repository, on `main`.
 
-Etiuda 1 is retired. Its source stays in `v1/`, under the MIT licence, with its whole history
-behind it. The older `etiuda-v1` repository now redirects here and keeps the 1.x history and
-every 1.x tag.
+Etiuda 1 is retired. Its source stays in `v1/`, under the MIT licence.
 
 `Etiuda.html` at the root is a redirect to `v1/Etiuda.html`.
 
@@ -169,5 +167,3 @@ began as the finished 1.16.7 engine, carried here so the prototype had something
 
 Etiuda 1.x is MIT and stays MIT. `v1/` carries its own `LICENSE`, and the directory is the
 boundary: a file under `v1/` is MIT, a file anywhere else is under the licence at the root.
-The 1.x history and every 1.x tag are kept in the `etiuda-v1` repository, which now redirects
-here.

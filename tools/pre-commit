@@ -60,8 +60,8 @@ say() { echo "etiuda scan: $*" >&2; }
 # reports from it, so printing the offending line would carry the secret out through the log.
 report() { say "$1"; sed 's/^/  /' "$2" >&2; fail=1; }
 
-# PUBLISHED 1.x CONTENT. v1/ is Etiuda 1.16.7, imported whole from etiuda-v1 with its own MIT
-# history. That product has been public since it was written, demo catalog and all, so the
+# PUBLISHED 1.x CONTENT. v1/ is Etiuda 1.16.7, imported whole with its own MIT
+# licence. That product has been public since it was written, demo catalog and all, so the
 # SHAPES it wears are not leaks: its sample catalog declares a catalog payload the way every
 # catalog does, and its README documents the format with a worked example. The path rule and
 # rule 1, which judge shape, stop at this directory.
