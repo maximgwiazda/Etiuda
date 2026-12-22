@@ -4524,7 +4524,7 @@ const CARD_B = {
       try { pl2 = [MG.marginHeading(f), MG.marginHeading(g)].join(" | "); }
       finally { if (had == null) UILANG_STORE.lsDel("eUiLang"); else UILANG_STORE.lsSet("eUiLang", had); }
       return eq(en + " || " + pl2, '"Polski" still has the earlier text | Perhaps {NAME_VOCATIVE}, the customer\'s name?'
-        + ' || W zakładce "Polski" jest jeszcze dawny tekst | Może chodzi o {NAME_VOCATIVE}, czyli imię klienta?');
+        + ' || W karcie "Polski" jest jeszcze dawny tekst | Może chodzi o {NAME_VOCATIVE}, czyli imię klienta?');
     });
   check("card-margin.js", "1007mg11 a catalog's variable named like a place in the sentence is shown as typed: the heading and the bubble fill each place once, in both languages",
     () => {

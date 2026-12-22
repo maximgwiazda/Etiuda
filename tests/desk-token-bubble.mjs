@@ -452,7 +452,7 @@ const l3 = r => r.instEn.what === "The chosen scenario in the instrumental." && 
 const l4 = r => r.picked && r.instEn.words === PICK.clause.en && r.nomEn.words === PICK.topic.en && r.instPl.words === PICK.clause.pl
   && r.instPl.ex === LEAD + "pomoc ze " + PICK.clause.pl && r.nomPl.words === PICK.topic.pl;
 const PL_LEAD = "W" + NB + "tym katalogu na przykład:";
-const l5 = r => r.picked && r.instPl.what === "Wybrana sytuacja w" + NB + "narzędniku." && r.instPl.lead === PL_LEAD
+const l5 = r => r.picked && r.instPl.what === "Wybrana sytuacja, w" + NB + "formie do zdania." && r.instPl.lead === PL_LEAD
   && JSON.stringify(r.instPl.rules) === JSON.stringify(["Wystarczy przed nią samo z: Etiuda sama zmieni je na ze, gdy trzeba.", "Sytuacja bez formy do zdania wstawi tu swoją nazwę."])
   && r.instEn.words === PICK.clause.en && r.instEn.ex === PL_LEAD + "help with " + PICK.clause.en
   && JSON.stringify(r.instEn.rules) === JSON.stringify(["Sytuacja bez formy do zdania wstawi tu swoją nazwę."])
