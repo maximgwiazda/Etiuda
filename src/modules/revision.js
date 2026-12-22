@@ -213,6 +213,11 @@ function tick(){
   }
   if(due || up()){ timer=setTimeout(tick,TICK_MS); if(timer && timer.unref) timer.unref(); }
 }
+/* A bubble of this piece's up, or about to open: what else would open by itself waits. */
+function revisionDue(){
+  const news=newsNow(), block=blockNow();
+  return up() || (!shut && ((!!news && news.unread && worth(news)) || (!!block && !block.read)));
+}
 /* A key typed or a press anywhere else folds a bubble that opened by itself; it opens again only after the next conversation. */
 function fold(e){
   if(!up() || pressed || !e.isTrusted) return;
@@ -349,6 +354,7 @@ const revisionBubbleUp=()=>up();
 
 export {
   wireRevision,
+  revisionDue,
   paintRevisionName,
   revisionBlocked,
   revisionLanded,

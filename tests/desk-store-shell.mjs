@@ -3805,13 +3805,13 @@ async function tabsLeftScene(src) {
   const qs = Q.get().storeSyncing; if (qs) qs.stop();
   return { ok: Object.values(out).every(Boolean), detail: brief(Object.assign(out, { how: asked.join() })) };
 }
-/* (ct6) WHAT A PERSON HAD TYPED GOES ASIDE WITH THEM: an editor's unsaved typing and a Quick facts draft ride in the page's session beside
+/* (ct6) WHAT A PERSON HAD TYPED GOES ASIDE WITH THEM: an editor's unsaved typing, a Quick facts draft and a flag's note ride in the page's session beside
    the conversations (src/modules/tabs.js heldTypingNow), sealed into the person's folder. B's page is handed none of it and A back is
    handed it, with the desk quit and started before each sign-in or not; a session holding the typing alone goes aside too. A quit while
    signed in seals the conversations without the typing, as the close question says. */
-const TYPED = { editors: [{ kind: "card", entry: "c1", typed: { fields: ["ZZZ"], keys: ["meT"], segs: [] }, base: { fields: [""], keys: ["meT"], segs: [] }, sig: "s" }], facts: { "e~": "QQDRAFT" } };
+const TYPED = { editors: [{ kind: "card", entry: "c1", typed: { fields: ["ZZZ"], keys: ["meT"], segs: [] }, base: { fields: [""], keys: ["meT"], segs: [] }, sig: "s" }], facts: { "e~": "QQDRAFT" }, flag: { card: "c1", note: "QQNOTE" } };
 const pageTyped = (shell, pax) => shell.ipc.on["etiuda:session"](pageEvent(), "set", "eSessionTabs", JSON.stringify({ tabs: [{ id: "t1", pax }], activeTabId: "t1", typing: TYPED }));
-const typedAt = shell => { const e = pageEvent(); shell.ipc.on["etiuda:host"](e); const t = String((e.returnValue.session || {}).eSessionTabs || ""); return /ZZZ/.test(t) && /QQDRAFT/.test(t); };
+const typedAt = shell => { const e = pageEvent(); shell.ipc.on["etiuda:host"](e); const t = String((e.returnValue.session || {}).eSessionTabs || ""); return /ZZZ/.test(t) && /QQDRAFT/.test(t) && /QQNOTE/.test(t); };
 async function typingAsideScene(src) {
   const out = {};
   for (const quit of [false, true]) {
@@ -3839,7 +3839,7 @@ async function typingAsideScene(src) {
   const after = await quitAndStart(src, q.shell, q.world), e = pageEvent();
   after.ipc.on["etiuda:host"](e);
   const text = String((e.returnValue.session || {}).eSessionTabs || "");
-  out.seatedQuit = { ok: /Ann/.test(text) && !/ZZZ|QQDRAFT/.test(text), kept: /Ann/.test(text), typed: /ZZZ|QQDRAFT/.test(text) };
+  out.seatedQuit = { ok: /Ann/.test(text) && !/ZZZ|QQDRAFT|QQNOTE/.test(text), kept: /Ann/.test(text), typed: /ZZZ|QQDRAFT|QQNOTE/.test(text) };
   const sq = after.T.get().storeSyncing; if (sq) sq.stop();
   return { ok: Object.values(out).every(x => x.ok), detail: brief(out) };
 }

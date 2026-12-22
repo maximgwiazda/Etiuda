@@ -3371,7 +3371,10 @@ function keepSharedCard(opened, catalogId) {
   const gate = branchGate(doc);
   if (gate.none) return no("reply: that catalog is private on this desk, so a shared reply is not kept in it"); /* plant:keep-private */
   if (gate.hold) return no("reply: this desk cannot write that catalog's file just now");
-  if (doc.cards.some(c => !!c && !!c.from && c.from.desk === sender && c.from.card === card.id)) return { ok: false, already: true, reason: "reply: this reply is already kept in that catalog" }; /* plant:keep-twice */
+  /* Kept already only where these are the words kept, in every language of that file: a corrected reply is kept anew. */
+  const codes = (Array.isArray(doc.langs) ? doc.langs : []).map(l => String((l && l.code) || ""));
+  const wordsOf = c => JSON.stringify(["title", "body", "note"].map(f => codes.map(code => String((c[f] && c[f][code]) || ""))));
+  if (doc.cards.some(c => !!c && !!c.from && c.from.desk === sender && c.from.card === card.id && wordsOf(c) === wordsOf(card))) return { ok: false, already: true, reason: "reply: this reply is already kept in that catalog" }; /* plant:keep-twice */
   /* The file must still read clean, and the format has no card without a shelf, so a card whose shelf or request tags this catalog
      lacks, or with no words in the primary language, is refused rather than written (catalog-v2 v2Problems says each of these). */
   const tagKind = {};
@@ -14214,15 +14217,17 @@ function tabsWork(text) {
   return (s && Array.isArray(s.tabs) ? s.tabs : []).filter(t => t && (said(t.pax) || said(t.intentBox) || said(t.intentText) || any(t.cats) || any(t.intentIdxs)
     || said(t.customName) || any(t.path) || any(t.log)));
 }
-/* Whether a session, as text or read, carries what its person typed and has not saved: an editor's typing or a Quick facts draft. */
+/* Whether a session, as text or read, carries what its person typed and has not saved: an editor's typing, a Quick facts draft or a
+   flag's note. */
 function tabsTyped(s) {
   if (typeof s === "string") try { s = JSON.parse(s); } catch { return false; }
   const t = s && s.typing;
-  return !!t && typeof t === "object" && ((Array.isArray(t.editors) && t.editors.length > 0) || (!!t.facts && typeof t.facts === "object" && Object.keys(t.facts).length > 0));
+  return !!t && typeof t === "object" && ((Array.isArray(t.editors) && t.editors.length > 0) || (!!t.facts && typeof t.facts === "object" && Object.keys(t.facts).length > 0) || !!(t.flag && typeof t.flag.note === "string"));
 }
 function typingJoin(a, b) {
   const eds = x => (x && Array.isArray(x.editors) ? x.editors : []), facts = x => (x && x.facts && typeof x.facts === "object" ? x.facts : {});
-  return { editors: eds(a).concat(eds(b).filter(x => !eds(a).some(y => JSON.stringify(y) === JSON.stringify(x)))), facts: Object.assign({}, facts(b), facts(a)) };
+  const flag = (a && a.flag) || (b && b.flag);
+  return Object.assign({ editors: eds(a).concat(eds(b).filter(x => !eds(a).some(y => JSON.stringify(y) === JSON.stringify(x)))), facts: Object.assign({}, facts(b), facts(a)) }, flag ? { flag } : {});
 }
 /* A session holding work: a conversation with something in it, or typing not saved. */
 const tabsHeld = text => tabsWork(text).length > 0 || tabsTyped(text);

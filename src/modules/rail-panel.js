@@ -472,6 +472,10 @@ function bindRailHit(){
       applyRailPeek();
     }, 80);
   }
+  /* Leaving and coming back to the search field re-reads a search peek. */
+  const searchMoved=e=>{ if(e.target===$("#intent")) setTimeout(applyRailPeek,0); };
+  addEventListener("focusin", searchMoved);
+  addEventListener("focusout", searchMoved);
   hit.addEventListener("pointerenter",enterRailZone);
   hit.addEventListener("pointerleave",leaveRailZone);
   if(rail){
@@ -562,7 +566,10 @@ function applyRailPeek(){
      so it ignores suppression too. Derived from the mark rather than latched: the peek lasts
      exactly as long as the mark sits on an intent, which is also why it arrives with the
      resort - markSurface withholds that mark until the query has settled. */
-  const searching = !!railQuery()
+  /* And only while the search is being worked at: left, it takes the panel with it, with no grace. */
+  const rail=$("#intentRail");
+  const worked = document.activeElement===$("#intent") || !!(rail && (rail.matches(":hover") || rail.contains(document.activeElement)));
+  const searching = worked && !!railQuery()
     && markSurface()==="intent";
   const show=!!(modifierHeld || railTouchOpen || searching || (railEdgeHover && !suppressed));
   /* THE REACH. A search peek ends when the mark leaves the intents, and hovering a macro moves
@@ -571,7 +578,7 @@ function applyRailPeek(){
      it, stay among the cards and it goes. The grace is the search peek's alone - a released
      Ctrl is a decision, and a decision is not a journey. */
   if(show){ clearTimeout(railReachT); railReachT=0; railSearchPeek=searching; }
-  else if(railSearchPeek && document.body.classList.contains("rail-peek")){
+  else if(railSearchPeek && worked && document.body.classList.contains("rail-peek")){
     if(!railReachT) railReachT=setTimeout(()=>{
       railReachT=0; railSearchPeek=false; applyRailPeek();
     },RAIL_REACH_MS);

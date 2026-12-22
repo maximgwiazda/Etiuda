@@ -407,7 +407,7 @@ const TOUR_STEPS=[
     when:cardEditorOpen,
     pad:4,
     title:"A new reply",
-    body:()=>t("A blank reply: the text in both languages, a title and a category. <b>Save</b> keeps it, and <b>Cancel</b> leaves nothing behind.")
+    body:()=>t("A blank reply: the text in both languages, a title and a category. <b>Create</b> keeps it, and <b>Cancel</b> leaves nothing behind.")
       +" "+t("The tour carries on once this window is closed.")
   },
   {

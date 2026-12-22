@@ -1,29 +1,29 @@
-/* Reword on a card: the button, the menu, the reworded card, Approve and Revert, on the desk's own page.
+/* Reword on a card: the button, the menu, the line under the reply, the reworded card, Save and Put back, on the desk's own page.
  *
  *   node tests/card-reword.mjs          CARD_SHOTS=<folder> also writes a still of each state, light and dark
  *
  * Headless Chrome on the built engine page and the shipped sample catalog, its host stood in for: aiState names the service
  * (or none) and reword records every request and answers as a test says. No leg starts the desk app or reaches a network.
  *   cr1 without the service named no card has the button; with it, the button is the first of every card's own
- *   cr2 the menu is the family's blue bubble from that button, above it, its pointer on the button, saying that the reply
- *       changes only if the result is approved; nothing is sent by opening it
+ *   cr2 the menu is the family's blue bubble below the reply's words, covering none of them; nothing is sent by opening it
  *   cr3 a press sends one request: the act and the card's own text in the language shown, its names as the catalog writes
- *       them ({NAME_VOCATIVE}) and never the customer's name the card shows filled in
- *   cr4 the reworded card: the chip with the act and "Not saved.", its slabs' line dashed, the words shown filled, Approve and
- *       Revert at its lower right; a click on it copies what is on screen
- *   cr5 before Approve the reworded words are in no store the page writes (local and session storage, every host call but
+ *       them ({NAME_VOCATIVE}) and never the customer's name the card shows filled in; the menu closes at it
+ *   cr4 the reworded card: its slabs' line dashed, the words shown filled with the new ones tinted, the line under the reply
+ *       with the act, "not saved", Put back, Another try and Save; a click on the reply copies what is on screen
+ *   cr5 before Save the reworded words are in no store the page writes (local and session storage, every host call but
  *       the clipboard's own-text note, the console); after it they are the person's edit, the "mod" mark on, stored with the
- *       same fields the card's editor stores for an edit of the same field
- *   cr6 Revert shows the card as it was, and nothing is stored
+ *       same fields the card's editor stores for an edit of the same field; the Undo gives the paraphrase back
+ *   cr6 Put back shows the card as it was, and nothing is stored; Another try asks again for the same act
  *   cr7 the shapes: a card of steps keeps its steps or is refused and said; a result that lost a name filled in is refused
- *   cr8 a failure says which in the menu, and the card stays as it was
- *   cr9 Approve and Revert are interface (not selectable); the menu's acts and field take the keyboard
- *   cr12 the fourth act, More compassionate, is offered between Friendlier and More formal and sends its own act; a refusal at the press
- *       says nothing was sent and changes nothing; without the service named there is no button to reach it; in Polish it reads as the designer set it
+ *   cr8 waiting and each failure say their own line under the reply, with Cancel or Try again, and the card stays as it was
+ *   cr9 the line's acts are interface (not selectable); the menu's acts and field take the keyboard
+ *   cr12 the fourth act, More compassionate, is offered between Friendlier and More formal and sends its own act; a refusal at
+ *       the press is said and changes nothing; without the service named there is no button to reach it
  *   cr11 in the dark theme the reworded slab wears one line (and cr4b: a render that patches the card keeps the rewording)
+ *   cr14 the Library's rows read the reply's own words, whatever a conversation has paraphrased
  *   cr10 the plants, each on a copy of the built page: the names check lifted, the parts check lifted, the filled text sent,
- *       the patched class without the rewording, the dark rule set aside, a placeholder put back, the card's buttons let go while the menu stands,
- *       and the rewording written to storage at once, each turning its leg red
+ *       the patched class without the rewording, the dark rule set aside, a placeholder put back, the card's buttons let go
+ *       while the menu stands, and the rewording written to storage at once, each turning its leg red
  * ETIUDA_PLANTS=off skips cr10 with NOT RUN lines.
  */
 import fs from "node:fs";
@@ -39,7 +39,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHOTS = process.env.CARD_SHOTS || "";
-const EXPECTED = 37;
+const EXPECTED = 40;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -59,30 +59,16 @@ function pageFile(text, name) {
 }
 const URL0 = pageFile(ENGINE, "etiuda.html");
 const HOST = "ai.mirabelka.example";
-/* The copywriter's lines, section 3 of her file, character for character, {ADDRESS} filled with HOST. */
-const TAIL = { en: "The reply is as it was.", pl: "Ta odpowiedź pozostała bez zmian." };
+/* The line's words as the drawing gives them. */
+const WAITS = { en: { shorter: "Making it shorter…", compassionate: "Making it more compassionate…" },
+  pl: { shorter: "Skracanie…", compassionate: "Dodawanie empatii…" } };
 const WORDS = {
-  en: { wait: "Waiting for the service at " + HOST + "…", late: "The service at " + HOST + " did not answer in time. " + TAIL.en,
-    busy: "The service at " + HOST + " is busy; a later try may go through. " + TAIL.en, none: "No result came back from " + HOST + ". " + TAIL.en,
-    refused: "The result lost a name this reply fills in, or one of its steps, so it is not shown. The reply is as it was; another try may keep them.",
-    paused: "The service at " + HOST + " failed three times in a row, so Etiuda Desk waits before asking it again; nothing was sent. " + TAIL.en,
-    toolong: "These words are over 4000 characters, more than can be sent, so nothing was sent. " + TAIL.en,
-    switch: "Paraphrasing and translation are turned off on this computer, so nothing was sent. The reply is as it was.",
-    model: "The organisation's model is no longer set, so nothing was sent. " + TAIL.en,
-    unavail: "Paraphrasing and translation are not available just now, so nothing was sent. The reply is as it was.",
-    empty: "The result came back empty, so it is not shown. The reply is as it was; another try may do better.",
-    nowords: "One of this reply's alternatives came back with no words, so the result is not shown. The reply is as it was; another try may do better." },
-  pl: { wait: "Oczekiwanie na usługę pod adresem " + HOST + "…", late: "Usługa pod adresem " + HOST + " nie przysłała wyniku na czas. " + TAIL.pl,
-    busy: "Usługa pod adresem " + HOST + " jest zajęta; późniejsza próba może się udać. " + TAIL.pl,
-    none: "Z adresu " + HOST + " nie nadszedł wynik. " + TAIL.pl,
-    refused: "W wyniku zabrakło nazwy, którą odpowiedź wypełnia, albo jednego z jej kroków, więc nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może je zachować.",
-    paused: "Usługa pod adresem " + HOST + " zawiodła trzy razy z rzędu, więc Etiuda Desk odczeka, zanim znów się do niej zwróci; nic nie zostało wysłane. " + TAIL.pl,
-    toolong: "Tekst ma ponad 4000 znaków, więcej, niż można wysłać, więc nic nie zostało wysłane. " + TAIL.pl,
-    switch: "Parafrazowanie i tłumaczenie są wyłączone na tym komputerze, więc nic nie zostało wysłane. Ta odpowiedź pozostała bez zmian.",
-    model: "Model organizacji nie jest już ustawiony, więc nic nie zostało wysłane. " + TAIL.pl,
-    unavail: "Parafrazowanie i tłumaczenie są teraz niedostępne, więc nic nie zostało wysłane. Ta odpowiedź pozostała bez zmian.",
-    empty: "Wynik nadszedł pusty, więc nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może się udać.",
-    nowords: "Jeden z wariantów odpowiedzi wrócił bez treści, więc wynik nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może się udać." } };
+  en: { silent: "The paraphrasing service did not answer.", busy: "The paraphrasing service is busy. Try again in a moment.",
+    toolong: "Too long to paraphrase: the limit is 4000 characters.", off: "Paraphrasing is not available now.",
+    lost: "The result lost a name or a part of the reply, so it is not shown.", again: "Try again", cancel: "Cancel" },
+  pl: { silent: "Usługa parafrazowania nie odpowiedziała.", busy: "Usługa parafrazowania jest zajęta. Można spróbować za chwilę.",
+    toolong: "Tekst jest za długi do sparafrazowania. Limit to 4000 znaków.", off: "Parafrazowanie jest teraz niedostępne.",
+    lost: "Wynik zgubił imię albo część odpowiedzi, więc nie jest pokazany.", again: "Spróbuj ponownie", cancel: "Anuluj" } };
 const NAME = "Wiktoria Planted";
 const MARK = "Zephyrquill";
 const PLAIN = "c-orders-thank-you-for-a-first-order", PLAIN2 = "c-damaged-a-new-one-on-its-way", STEPS = "c-returns-packing-the-piece", ALTS = "c-availability-when-it-will-arrive";
@@ -154,16 +140,22 @@ async function press(p, act, answer) {
   await sleep(120);
 }
 const raw = (p, id, L) => p.evaluate((id, L) => window.cardText(window.findCard(id), "body", L || "en"), id, L);
-/* A result the shape check refuses, and what the menu then says: the line under the menu's acts, then the menu closed again. */
-async function shapeSays(p2, id, text) {
-  if (await p2.$("#eReword")) { await p2.keyboard.press("Escape"); await sleep(200); }
-  await openMenu(p2, id);
-  await press(p2, "shorter", { ok: true, text });
-  const t = await p2.evaluate(() => (document.querySelector("#eReword .rw-bline") || {}).textContent || "");
-  await p2.keyboard.press("Escape");
-  await sleep(150);
-  return t;
+/* The line under a reply: what it says and what it offers, null where there is none. */
+const lineOf = (p, id) => p.evaluate(sel => {
+  const l = document.querySelector(sel + " > .e-line");
+  if (!l) return null;
+  return { kind: l.className.replace("e-line ", ""), say: l.querySelector(".e-line-say").textContent.trim(), act: (l.querySelector(".e-line-say b") || {}).textContent || "",
+    acts: [...l.querySelectorAll("[data-line]")].map(b => b.getAttribute("data-line")), words: [...l.querySelectorAll(".e-line-t, .btn")].map(b => b.textContent) };
+}, cardSel(id));
+const lineClick = async (p, id, act) => { await p.$eval(cardSel(id) + ' > .e-line [data-line="' + act + '"]', b => b.click()); await sleep(150); };
+/* One whole request from the menu, answered as told; returns the line it leaves. */
+async function ask(p, id, answer, act) {
+  if (await lineOf(p, id)) { const l = await lineOf(p, id); if (l.acts.indexOf("stop") > -1) await lineClick(p, id, "stop"); else if (l.acts.indexOf("back") > -1) await lineClick(p, id, "back"); }
+  await openMenu(p, id);
+  await press(p, act || "shorter", answer);
+  return lineOf(p, id);
 }
+const says = async (p, id, answer) => { const l = await ask(p, id, answer); return l ? l.say : ""; };
 /* The alternatives card's own result but for its first part, which comes back as its mark line alone. */
 async function noWordsOf(p2) {
   const body = await raw(p2, ALTS);
@@ -173,14 +165,13 @@ const sent = p => p.evaluate(() => window.__calls.filter(c => c.indexOf("reword 
 const cardFace = (p, id) => p.evaluate(sel => {
   const c = document.querySelector(sel);
   if (!c) return null;
-  const txt = [...c.querySelectorAll(":scope > .txt")], ans = c.querySelector(".rw-ans"), b = [...c.querySelectorAll(".rw-ans button")];
-  const cr = c.getBoundingClientRect(), last = txt[txt.length - 1];
-  return { on: c.classList.contains("rw-on"), chip: (c.querySelector(".rw-badge") || {}).textContent || "", unsaved: (c.querySelector(".rw-unsaved") || {}).textContent || "",
-    tip: (c.querySelector(".rw-unsaved") || { title: "" }).title, dashed: txt.length > 0 && txt.every(x => getComputedStyle(x).borderTopStyle === "dashed"),
+  const txt = [...c.querySelectorAll(":scope > .txt")], line = c.querySelector(":scope > .e-line-done"), last = txt[txt.length - 1];
+  const b = line ? [...line.querySelectorAll("[data-line]")] : [];
+  return { on: c.classList.contains("rw-on"), dashed: txt.length > 0 && txt.every(x => getComputedStyle(x).borderTopStyle === "dashed"),
     text: txt.map(x => x.textContent).join("\n"), blocks: txt.length, mod: !!c.querySelector(".cbadge.ed"),
-    buttons: b.map(x => x.textContent), right: b.length ? Math.round(cr.right - b[b.length - 1].getBoundingClientRect().right) : null,
-    below: b.length && last ? b[0].getBoundingClientRect().top >= last.getBoundingClientRect().bottom - 1 : false,
-    leftHalf: b.length ? b[0].getBoundingClientRect().left > cr.left + cr.width / 2 : false,
+    tinted: [...c.querySelectorAll(":scope > .txt .e-ins")].map(x => x.textContent).join("|"), struck: c.querySelectorAll(":scope > .txt del").length,
+    act: line ? line.querySelector(".e-line-say b").textContent : "", say: line ? line.querySelector(".e-line-say").textContent : "",
+    buttons: b.map(x => x.textContent), below: !!line && !!last && line.getBoundingClientRect().top >= last.getBoundingClientRect().bottom - 1,
     us: b.length ? getComputedStyle(b[0]).userSelect : "", first: (c.querySelector(".cacts button") || { dataset: {} }).dataset.act || "" };
 }, cardSel(id));
 /* Every store the page writes, as one text. */
@@ -242,19 +233,18 @@ try {
     await openMenu(p, PLAIN);
     const menu = await p.evaluate(sel => {
       const el = document.getElementById("eReword"), b = document.querySelector(sel + ' .cacts [data-act="reword"]');
-      const r = el.getBoundingClientRect(), br = b.getBoundingClientRect(), tip = el.querySelector(".bub-tip").getBoundingClientRect();
+      const r = el.getBoundingClientRect(), tr = document.querySelector(sel + " > .txt").getBoundingClientRect(), tip = el.querySelector(".bub-tip").getBoundingClientRect();
       const cx = tip.left + tip.width / 2;
-      return { side: el.getAttribute("data-side"), above: r.bottom <= br.top, pointed: cx >= br.left - 1 && cx <= br.right + 1, blue: el.classList.contains("bub"),
+      return { side: el.getAttribute("data-side"), below: r.top >= tr.bottom - 1, pointed: cx >= tr.left - 1 && cx <= tr.right + 1, blue: el.classList.contains("bub"),
         title: el.querySelector("h3").textContent, acts: [...el.querySelectorAll("button[data-rw-act]")].map(x => x.textContent),
-        field: el.querySelector("#eRewordHow").placeholder, line: el.querySelector(".rw-bline").textContent,
+        field: el.querySelector("#eRewordHow").placeholder, goOff: el.querySelector("[data-rw-go]").disabled,
         cancel: [...el.querySelectorAll(".tour-actions button.primary")].map(x => x.textContent), expanded: b.getAttribute("aria-expanded") };
     }, cardSel(PLAIN));
     await shotCard(p, PLAIN, "c1-menu-light", true);
     const before = await sent(p);
-    check(menu.side === "above" && menu.above && menu.pointed && menu.blue && menu.title === "Paraphrase" && menu.acts.join() === "Shorter,Friendlier,More natural,More compassionate,More formal"
-      && menu.field === "Or say how, then Enter" && menu.line === "The reply itself changes only if you approve the result."
-      && menu.cancel.join() === "Cancel" && menu.expanded === "true" && before.length === 0,
-      "cr2 the menu is the blue bubble above the button, its pointer on it, in the copywriter's words, saying the reply changes only on approval; opening it sends nothing", { menu, before });
+    check(menu.side === "below" && menu.below && menu.pointed && menu.blue && menu.title === "Paraphrase this reply" && menu.acts.join() === "Shorter,Friendlier,More natural,More compassionate,More formal"
+      && menu.field === "Or say how" && menu.goOff && menu.cancel.join() === "Cancel" && menu.expanded === "true" && before.length === 0,
+      "cr2 the menu is the blue bubble below the reply's words, covering none of them, with Go off until words are typed; opening it sends nothing", { menu, before });
 
     /* cr2b the icon, drawn on the 24 grid as the Edit pencil beside it is: the lines stroked as the pencil's body is, the
        sparkle filled in the accent tone as the pencil's tip is, with no stroke */
@@ -271,39 +261,25 @@ try {
       && ic.rw.accentFill === ic.edit.accentFill && ic.rw.accentFill !== "none" && ic.rw.accentStroke === "none",
       "cr2b the Reword icon is drawn on the Edit pencil's 24 grid, its lines with the pencil's class, size, stroke width, colour and caps, its sparkle filled in the pencil tip's tone with no stroke", ic);
 
-    /* cr2c while any bubble from the button stands, the card keeps its buttons out, so the bubble points at a visible button: the pointer
-       moved off the card, with the keyboard's focus in the bubble, in the menu, while waiting and after a refusal; released when it closes */
+    /* cr2c while the menu stands the card keeps its buttons out with the pointer gone; a choice closes it and they are let go */
     const heldNow = () => p.evaluate(sel => {
       const c = document.querySelector(sel), ca = c.querySelector(":scope > .chead .cacts"), b = ca.querySelector('[data-act="reword"]'), el = document.getElementById("eReword");
-      const br = b.getBoundingClientRect(), tip = el ? el.querySelector(".bub-tip").getBoundingClientRect() : null, cx = tip ? tip.left + tip.width / 2 : -1;
-      return { hover: c.matches(":hover"), within: c.matches(":focus-within"), opacity: getComputedStyle(ca).opacity, width: Math.round(ca.getBoundingClientRect().width), btn: Math.round(br.width),
-        tipOnButton: !!el && br.width > 0 && cx >= br.left - 1 && cx <= br.right + 1, open: b.getAttribute("aria-expanded") };
+      return { hover: c.matches(":hover"), opacity: getComputedStyle(ca).opacity, width: Math.round(ca.getBoundingClientRect().width),
+        menu: !!el && !el.classList.contains("e-gone"), open: b.getAttribute("aria-expanded") };
     }, cardSel(PLAIN));
-    const holds = [];
     await p.mouse.move(4, 4);
     await sleep(500);
-    holds.push(["menu", await heldNow()]);
+    const holding = await heldNow();
     await p.evaluate(() => { window.__answer = () => new Promise(() => {}); });
-    await p.click('#eReword button[data-rw-act="shorter"]');
-    await p.mouse.move(4, 4);
-    await sleep(500);
-    holds.push(["waiting", await heldNow()]);
-    await p.keyboard.press("Escape");
-    await sleep(150);
-    await openMenu(p, PLAIN);
-    await press(p, "shorter", { ok: false, why: "unreached" });
-    await p.mouse.move(4, 4);
-    await sleep(500);
-    holds.push(["refusal", await heldNow()]);
-    await p.keyboard.press("Escape");
-    await sleep(150);
+    await p.$eval('#eReword button[data-rw-act="shorter"]', b => b.click());
     await p.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
     await p.mouse.move(4, 4);
     await sleep(500);
-    const freed = await heldNow();
-    check(holds.every(([, h]) => !h.hover && h.opacity === "1" && h.width > 0 && h.btn > 0 && h.tipOnButton && h.open === "true")
-      && freed.opacity === "0" && freed.width === 0 && freed.open === "false",
-      "cr2c while the menu, its waiting line or its refusal stands the card keeps its buttons out with the pointer gone, the bubble's tip on the Reword button; closed, they go back to waiting for the pointer", { holds, freed });
+    const freed = await heldNow(), waiting = await lineOf(p, PLAIN);
+    check(!holding.hover && holding.opacity === "1" && holding.width > 0 && holding.menu && holding.open === "true"
+      && !freed.menu && freed.open === "false" && freed.opacity === "0" && !!waiting && waiting.say === WAITS.en.shorter,
+      "cr2c the card keeps its buttons out while the menu stands; the choice closes the menu, lets them go and leaves the line under the reply", { holding, freed, waiting });
+    await lineClick(p, PLAIN, "stop");
     await openMenu(p, PLAIN);
 
     /* cr3 */
@@ -325,34 +301,34 @@ try {
     /* A click on a block washes it green for a moment (pops.js), a fixed overlay left where the block was; the stand-in waits it out,
        so the Approve below is not shot with that wash still fading over the card's old place. */
     const washLeft = await p.evaluate(async () => { const t0 = performance.now(); while (document.querySelector(".e-copy-wash") && performance.now() - t0 < 3000) await new Promise(r => setTimeout(r, 20)); return Math.round(performance.now() - t0); });
-    check(f.on && f.chip === "Paraphrased: Shorter" && f.unsaved === "Not saved." && f.tip === "Shown until Etiuda Desk is next opened, unless you approve it." && f.dashed
-      && f.text.indexOf(MARK) > -1 && f.text.indexOf(NAME.split(" ")[0]) > -1 && f.text.indexOf("{NAME_VOCATIVE}") < 0 && f.buttons.join() === "Approve,Revert"
-      && f.right !== null && f.right <= 4 && f.below && f.leftHalf && menuGone && clip.length === 1 && clip[0].indexOf(MARK) > -1 && clip[0].indexOf(NAME.split(" ")[0]) > -1,
-      "cr4 the reworded card: the chip and \"Not saved.\", its slabs dashed, the words filled, Approve and Revert at its lower right; a click copies what is on screen", { f, clip, menuGone });
+    check(f.on && f.act === "Shorter" && /not saved$/.test(f.say) && f.dashed && f.tinted === MARK && f.struck === 0
+      && f.text.indexOf(MARK) > -1 && f.text.indexOf(NAME.split(" ")[0]) > -1 && f.text.indexOf("{NAME_VOCATIVE}") < 0 && f.buttons.join() === "Put back,Another try,Save"
+      && f.below && menuGone && clip.length === 1 && clip[0].indexOf(MARK) > -1 && clip[0].indexOf(NAME.split(" ")[0]) > -1,
+      "cr4 the reworded card: its slabs dashed, the words filled and the new one tinted, the line under it with Put back, Another try and Save; a click copies what is on screen", { f, clip, menuGone });
 
     /* cr4b: a render that keeps the card's node (an intent picked, a search typed) patches its class whole; the rewording stays. */
     await p.evaluate(() => window.render());
     await sleep(120);
     const kept4 = await cardFace(p, PLAIN);
-    check(kept4.on && kept4.dashed && kept4.chip === "Paraphrased: Shorter" && kept4.buttons.join() === "Approve,Revert",
-      "cr4b a render that keeps the card's node and patches its class leaves the rewording standing, dashed, with its chip and answers", kept4);
+    check(kept4.on && kept4.dashed && kept4.act === "Shorter" && kept4.buttons.join() === "Put back,Another try,Save",
+      "cr4b a render that keeps the card's node and patches its class leaves the rewording standing, dashed, with its line", kept4);
 
     /* cr5 */
     const held = await stores(p);
     const otherCalls = await p.evaluate(MARK => window.__calls.filter(c => c.indexOf(MARK) > -1), MARK);
-    await p.click(cardSel(PLAIN) + ' .rw-ans button[data-rw="approve"]');
-    await sleep(200);
+    await lineClick(p, PLAIN, "keep-rw");
+    await sleep(50);
     const washAfterApprove = await p.evaluate(() => document.querySelectorAll(".e-copy-wash").length), clipAfterApprove = await p.evaluate(() => window.__clip.length);
     const after = await cardFace(p, PLAIN), kept = await stores(p), ov = await overrideOf(p, PLAIN);
     await shotCard(p, PLAIN, "c3-approved-light");
-    /* Approve is taken back from its own bar: the card's earlier words return with the paraphrase proposed again. */
+    /* Save is taken back from its own bar: the card's earlier words return with the paraphrase standing again. */
     const bar = await p.evaluate(() => { const b = document.getElementById("eUndoBtn"); const u = document.getElementById("eUndo"), t = u ? u.textContent : ""; if (b) b.click(); return t; });
     await sleep(250);
     const back = { ov: await overrideOf(p, PLAIN), face: await cardFace(p, PLAIN) };
-    check(bar.indexOf("Reply saved") > -1 && !back.ov && back.face.on && back.face.buttons.join() === "Approve,Revert",
-      "cr5c Approve says \"Reply saved\" with an Undo, which gives the earlier words back and proposes the paraphrase again", { bar, back });
-    await p.click(cardSel(PLAIN) + ' .rw-ans button[data-rw="approve"]');
-    await sleep(200);
+    check(bar.indexOf("Saved as your wording: ") > -1 && bar.indexOf("{TITLE}") < 0 && !back.ov && back.face.on && back.face.buttons.join() === "Put back,Another try,Save",
+      "cr5c Save says whose wording it is, with an Undo that gives the earlier words back and the paraphrase again", { bar, back });
+    await lineClick(p, PLAIN, "keep-rw");
+    await sleep(50);
     /* The editor's own save of the same field on another card, for the shape of what it stores. */
     await p.evaluate(id => window.openCardEditor(id), PLAIN2);
     await p.waitForSelector("#me_body_en", { timeout: 5000 });
@@ -365,10 +341,10 @@ try {
     const keys = o => Object.keys(o || {}).sort().join(",");
     check(held.indexOf(MARK) < 0 && otherCalls.length === 0 && !after.on && after.mod && after.text.indexOf(MARK) > -1 && kept.indexOf(MARK) > -1
       && ov && ov.en === rewordOf(body) && ov2 && keys(ov).split(",").every(k => ("," + keys(ov2) + ",").indexOf("," + k + ",") > -1) && ov2.en === edited,
-      "cr5 before Approve the words are in no store the page writes; after it they are the person's edit with the \"mod\" mark, stored as the editor stores an edit of that field (an override against the catalog, dated), no field the editor would not: "
+      "cr5 before Save the words are in no store the page writes; after it they are the person's edit with the \"mod\" mark, stored as the editor stores an edit of that field (an override against the catalog, dated), no field the editor would not: "
       + keys(ov) + " beside the editor's " + keys(ov2), { beforeHasIt: held.indexOf(MARK) > -1, otherCalls, after, ov, ov2 });
     check(washAfterApprove === 0 && washAfterEditor === 0 && clipAfterApprove === clip.length && washLeft < 3000,
-      "cr5b Approve shows no green wash and copies nothing, as the editor's own save shows none: the second green box in c3 was the wash of the stand-in's earlier click on the card, still fading", { washAfterApprove, washAfterEditor, clipAfterApprove, clipBefore: clip.length, washLeftMs: washLeft });
+      "cr5b Save shows no green wash and copies nothing, as the editor's own save shows none: the second green box in c3 was the wash of the stand-in's earlier click on the card, still fading", { washAfterApprove, washAfterEditor, clipAfterApprove, clipBefore: clip.length, washLeftMs: washLeft });
     await p.keyboard.press("Escape");
     await sleep(200);
 
@@ -376,8 +352,8 @@ try {
     const press5 = async id => {
       await openMenu(p, id);
       await press(p, "shorter", { ok: true, text: (await raw(p, id)) + " " + MARK });
-      await p.click(cardSel(id) + ' .rw-ans button[data-rw="approve"]');
-      await sleep(250);
+      await lineClick(p, id, "keep-rw");
+      await sleep(100);
     };
     const undo5 = async () => {
       const stood = await p.evaluate(() => { const b = document.getElementById("eUndoBtn"); if (b) b.click(); return !!b; });
@@ -393,10 +369,10 @@ try {
     await press5(OWN);
     const ownWas = await raw(p, OWN), ownStood = await undo5(), ownNow = await raw(p, OWN);
     /* Its paraphrase stands proposed again; put away, so the legs below start from plain cards. */
-    const revert5 = async id => { await p.$eval(cardSel(id) + ' .rw-ans button[data-rw="revert"]', b => b.click()); await sleep(150); };
+    const revert5 = async id => { await lineClick(p, id, "back"); };
     await revert5(OWN);
     check(ownWas.indexOf(MARK) > -1 && ownStood && ownNow === "My own words, as typed.",
-      "cr5d Undo after Approve on a reply of the desk's own gives its earlier words back", { ownWas, ownStood, ownNow });
+      "cr5d Undo after Save on a reply of the desk's own gives its earlier words back", { ownWas, ownStood, ownNow });
     /* cr5e: an edit saved while the Undo stands is not lost by it. */
     const teamWas = await raw(p, PLAIN2);
     await press5(PLAIN2);
@@ -408,7 +384,7 @@ try {
     const teamStood = await undo5(), teamNow = await raw(p, PLAIN2), teamOv = await overrideOf(p, PLAIN2);
     await revert5(PLAIN2);
     check(teamStood && teamNow === teamWas && !!teamOv && teamOv.t === "A title of my own",
-      "cr5e Undo after Approve restores what Approve changed, and keeps an edit of the same reply saved since", { teamStood, teamNow, teamOv });
+      "cr5e Undo after Save restores what Save changed, and keeps an edit of the same reply saved since", { teamStood, teamNow, teamOv });
     await p.keyboard.press("Escape");
     await sleep(200);
 
@@ -419,74 +395,72 @@ try {
     await press(p, "friendlier", { ok: true, text: body2.split("\n\n").map(x => rewordOf(x, "Kindly")).join("\n\n") });
     const stepsOn = await cardFace(p, STEPS);
     await shotCard(p, STEPS, "c4-steps-reworded-light");
-    await p.click(cardSel(STEPS) + ' .rw-ans button[data-rw="revert"]');
-    await sleep(150);
+    const askedOnce = (await sent(p)).length;
+    await lineClick(p, STEPS, "again");
+    const anew = (await sent(p)).slice(askedOnce), anewFace = await cardFace(p, STEPS);
+    check(anew.length === 1 && anew[0].act === "friendlier" && anew[0].words === body2 && anewFace.on,
+      "cr6b Another try asks once more for the same act, on the reply's own words", { anew, on: anewFace.on });
+    await lineClick(p, STEPS, "back");
     const reverted = await cardFace(p, STEPS), s1 = await stores(p);
     check(stepsOn.on && stepsOn.blocks >= 2 && stepsOn.text.indexOf("Kindly") > -1 && !reverted.on && reverted.text.indexOf("Kindly") < 0 && s1.indexOf("Kindly") < 0
       && reverted.blocks === stepsOn.blocks,
-      "cr6 a card of steps reworded keeps its steps, and Revert shows it as it was with nothing stored", { stepsOn: { on: stepsOn.on, blocks: stepsOn.blocks }, reverted: { on: reverted.on, blocks: reverted.blocks } });
+      "cr6 a card of steps reworded keeps its steps, and Put back shows it as it was with nothing stored", { stepsOn: { on: stepsOn.on, blocks: stepsOn.blocks }, reverted: { on: reverted.on, blocks: reverted.blocks } });
 
     /* cr7 */
-    await openMenu(p, STEPS);
-    await press(p, "shorter", { ok: true, text: body2.replace(/\n\s*\n/g, " ").replace(/\[step\] ?/g, "") + " " + MARK });
-    const merged = await p.evaluate(() => (document.querySelector("#eReword .rw-bline") || {}).textContent || "");
+    const merged = await says(p, STEPS, { ok: true, text: body2.replace(/\n\s*\n/g, " ").replace(/\[step\] ?/g, "") + " " + MARK });
     const mergedFace = await cardFace(p, STEPS);
-    await shotCard(p, STEPS, "c5-refused-light", true);
-    await p.keyboard.press("Escape");
-    await sleep(150);
+    await shotCard(p, STEPS, "c5-refused-light");
     const body3 = await raw(p, PLAIN2);
-    await openMenu(p, PLAIN2);
-    await press(p, "formal", { ok: true, text: body3.replace("{NAME_VOCATIVE}", NAME) });
-    const lost = await p.evaluate(() => (document.querySelector("#eReword .rw-bline") || {}).textContent || "");
+    const lost = await says(p, PLAIN2, { ok: true, text: body3.replace("{NAME_VOCATIVE}", NAME) });
     const lostFace = await cardFace(p, PLAIN2);
-    const REFUSED = WORDS.en.refused;
-    check(merged === REFUSED && !mergedFace.on && lost === REFUSED && !lostFace.on,
+    check(merged === WORDS.en.lost && !mergedFace.on && lost === WORDS.en.lost && !lostFace.on,
       "cr7 a result that merged a card's steps, and one that wrote the customer's name in place of {NAME_VOCATIVE}, are refused and said, the card as it was", { merged, lost });
-
-    /* cr7b the two refusals her table gave a sentence of their own, in English */
-    const enShape = { empty: await shapeSays(p, PLAIN2, "   "), nowords: await shapeSays(p, ALTS, await noWordsOf(p)) };
-    check(enShape.empty === WORDS.en.empty && enShape.nowords === WORDS.en.nowords,
-      "cr7b an empty result and a step that came back with no words are each refused with a sentence of their own, character for character", enShape);
-    await openMenu(p, PLAIN2);
+    const enShape = { empty: await says(p, PLAIN2, { ok: true, text: "   " }), nowords: await says(p, ALTS, { ok: true, text: await noWordsOf(p) }) };
+    check(enShape.empty === WORDS.en.lost && enShape.nowords === WORDS.en.lost,
+      "cr7b an empty result and a step that came back with no words are each refused and said", enShape);
 
     /* cr8 */
-    const said = async (p2, answer) => { await press(p2, "shorter", answer); return p2.evaluate(() => (document.querySelector("#eReword .rw-bline") || {}).textContent || ""); };
-    const lines = async (p2, id, W) => {
+    const lines = async (p2, id, L) => {
+      const W = WORDS[L];
+      await ask(p2, id, null);
       await p2.evaluate(() => { window.__answer = () => new Promise(() => {}); });
-      await p2.click('#eReword button[data-rw-act="shorter"]');
-      await sleep(80);
-      const wait = await p2.evaluate(() => (document.querySelector("#eReword .rw-bline") || {}).textContent || "");
-      await p2.keyboard.press("Escape");
-      await sleep(120);
       await openMenu(p2, id);
-      const late = await said(p2, { ok: false, why: "late" });
-      const busy = await said(p2, { ok: false, why: "busy" });
-      const none2 = await said(p2, { ok: false, why: "unreached" });
-      const answer = await said(p2, { ok: false, why: "answer" });
-      const nothing = {};
-      for (const k of ["paused", "toolong", "switch", "model", "unavailable", "refused", "off"]) nothing[k] = await said(p2, { ok: false, why: k });
-      return { wait, late, busy, none2, answer, nothing, ok: wait === W.wait && late === W.late && busy === W.busy && none2 === W.none && answer === W.none
-        && nothing.paused === W.paused && nothing.toolong === W.toolong && nothing.switch === W.switch && nothing.model === W.model
-        && nothing.unavailable === W.unavail && nothing.refused === W.unavail && nothing.off === W.unavail
-        && Object.values(nothing).every(x => x.indexOf("No result came back") < 0 && x.indexOf("Z adresu") < 0) };
+      await p2.$eval('#eReword button[data-rw-act="shorter"]', b => b.click());
+      await sleep(100);
+      const wait = await lineOf(p2, id);
+      await lineClick(p2, id, "stop");
+      const got = {};
+      for (const k of ["late", "busy", "unreached", "answer", "paused", "toolong", "switch", "model", "unavailable", "refused", "off"]) {
+        const l = await ask(p2, id, { ok: false, why: k });
+        got[k] = l ? [l.say, l.acts.join()] : null;
+      }
+      const want = { late: [W.silent, "again,stop"], busy: [W.busy, "again,stop"], unreached: [W.silent, "again,stop"], answer: [W.silent, "again,stop"], paused: [W.busy, "again,stop"],
+        toolong: [W.toolong, "stop"], switch: [W.off, "stop"], model: [W.off, "stop"], unavailable: [W.off, "stop"], refused: [W.off, "stop"], off: [W.off, "stop"] };
+      return { wait, got, ok: !!wait && wait.say === WAITS[L].shorter && wait.words.join() === W.cancel && JSON.stringify(got) === JSON.stringify(want) };
     };
-    const enL = await lines(p, PLAIN2, WORDS.en);
+    const enL = await lines(p, PLAIN2, "en");
     const lateFace = await cardFace(p, PLAIN2);
     check(enL.ok && !lateFace.on,
-      "cr8 each failure the build tells apart says its own sentence in the menu, as the copywriter wrote it (waiting, late, busy, every other), and the card stays as it was", enL);
+      "cr8 waiting offers Cancel; each failure says its own line under the reply, with Try again where asking again can help; the card stays as it was", enL);
+    await ask(p, PLAIN2, { ok: false, why: "busy" });
+    const tried = (await sent(p)).length;
+    await p.evaluate(a => { window.__answer = a; }, { ok: true, text: rewordOf(body3, "Again") });
+    await lineClick(p, PLAIN2, "again");
+    const retried = (await sent(p)).slice(tried), retriedFace = await cardFace(p, PLAIN2);
+    check(retried.length === 1 && retried[0].act === "shorter" && retriedFace.on && retriedFace.text.indexOf("Again") > -1,
+      "cr8c Try again asks for the same act once more, and its result stands in the reply", { retried, on: retriedFace.on });
+    await lineClick(p, PLAIN2, "back");
 
     /* cr8b the same, and the refusal, in Polish */
     const plp = await desk({ lang: "pl" });
-    await openMenu(plp, PLAIN2);
-    const plL = await lines(plp, PLAIN2, WORDS.pl);
-    await press(plp, "formal", { ok: true, text: (await raw(plp, PLAIN2)).replace("{NAME_VOCATIVE}", NAME) });
-    const plRefused = await plp.evaluate(() => (document.querySelector("#eReword .rw-bline") || {}).textContent || "");
-    const plShape = { empty: await shapeSays(plp, PLAIN2, "   "), nowords: await shapeSays(plp, ALTS, await noWordsOf(plp)) };
-    check(plL.ok && plRefused === WORDS.pl.refused && plShape.empty === WORDS.pl.empty && plShape.nowords === WORDS.pl.nowords,
-      "cr8b the same sentences, the refusal and the two more (an empty result, a step with no words), character for character in Polish under the Polish interface", { plL, plRefused, plShape });
+    const plL = await lines(plp, PLAIN2, "pl");
+    const plRefused = await says(plp, PLAIN2, { ok: true, text: (await raw(plp, PLAIN2)).replace("{NAME_VOCATIVE}", NAME) });
+    check(plL.ok && plRefused === WORDS.pl.lost,
+      "cr8b the same lines and the refusal in Polish under the Polish interface", { plL, plRefused });
     await plp.close();
 
     /* cr9 */
+    await openMenu(p, PLAIN2);
     await p.focus("#eRewordHow");
     await p.keyboard.type("in one sentence");
     await p.evaluate(a => { window.__answer = a; }, { ok: true, text: rewordOf(body3, "Briefly") });
@@ -494,8 +468,8 @@ try {
     await sleep(150);
     const own = (await sent(p)).pop();
     const ownFace = await cardFace(p, PLAIN2);
-    check(own && own.act === "own" && own.how === "in one sentence" && ownFace.on && ownFace.chip === "Paraphrased as described" && ownFace.us === "none",
-      "cr9 the field takes the person's own words of how and Enter sends them; the chip says so; Approve and Revert are interface", { own, chip: ownFace.chip, us: ownFace.us });
+    check(own && own.act === "own" && own.how === "in one sentence" && ownFace.on && ownFace.act === "As described" && ownFace.us === "none",
+      "cr9 the field takes the person's own words of how and Enter sends them; the line says so; its acts are interface", { own, act: ownFace.act, us: ownFace.us });
     await p.close();
   }
 
@@ -509,7 +483,8 @@ try {
     const rowsOf = q => q.evaluate(() => { const bs = [...document.querySelectorAll("#eReword button[data-rw-act]")], tops = {};
       bs.forEach(b => { const r = b.getBoundingClientRect(); (tops[Math.round(r.top)] = tops[Math.round(r.top)] || []).push(b); });
       const one = Math.min(...bs.map(b => b.getBoundingClientRect().height)), field = document.getElementById("eRewordHow").getBoundingClientRect(), box = document.getElementById("eReword").getBoundingClientRect();
-      return { rows: Object.values(tops).map(r => r.length), lastFull: (() => { const l = bs[bs.length - 1].getBoundingClientRect(), g = bs[0].parentElement.getBoundingClientRect(); return Math.abs(l.width - g.width) < 1; })(), wrapped: bs.some(b => b.getBoundingClientRect().height > one + 2 || b.scrollWidth > b.clientWidth), inside: bs.every(b => { const r = b.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right; }),
+      const g = bs[0].parentElement.getBoundingClientRect();
+      return { rows: Object.values(tops).map(r => r.length), filled: Object.values(tops).every(r => Math.abs(r[r.length - 1].getBoundingClientRect().right - g.right) < 1), wrapped: bs.some(b => b.getBoundingClientRect().height > one + 2 || b.scrollWidth > b.clientWidth), inside: bs.every(b => { const r = b.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right; }),
         fieldClipped: field.width <= 0 || (() => { const el = document.getElementById("eRewordHow"), cs = getComputedStyle(el), c = document.createElement("canvas").getContext("2d");
           c.font = cs.font; return c.measureText(el.placeholder).width > el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); })() }; });
     const enRows = await rowsOf(p);
@@ -518,7 +493,7 @@ try {
     const on = await cardFace(p, PLAIN);
     await openMenu(p, PLAIN2);
     await press(p, "compassionate", { ok: false, why: "switch" });
-    const line = await p.evaluate(() => (document.querySelector("#eReword .rw-bline") || {}).textContent || "");
+    const line = (await lineOf(p, PLAIN2) || {}).say;
     const refused = await cardFace(p, PLAIN2);
     await p.close();
     const none = await desk({ host: "" });
@@ -526,42 +501,47 @@ try {
     await none.close();
     check(acts.map(a => a.act).join() === "shorter,friendlier,natural,compassionate,formal" && acts[3].text === "More compassionate"
       && req.length === 1 && JSON.stringify(req[0]) === JSON.stringify({ act: "compassionate", words: body, how: "", to: "" })
-      && on.on && on.chip === "Paraphrased: More compassionate" && line === WORDS.en.switch && !refused.on
+      && on.on && on.act === "More compassionate" && line === WORDS.en.off && !refused.on
       && off.buttons === 0 && !off.menu && off.calls === 0,
-      "cr12 the card's menu offers More compassionate between Friendlier and More formal and sends the act compassionate with the card's own text; a refusal says nothing was sent and leaves the card; without the service named no button leads to it",
-      { acts, req, chip: on.chip, line, refused: refused.on, off });
+      "cr12 the card's menu offers More compassionate between Friendlier and More formal and sends the act compassionate with the card's own text; a refusal is said and leaves the card; without the service named no button leads to it",
+      { acts, req, act: on.act, line, refused: refused.on, off });
     const pl = await desk({ lang: "pl" });
     await openMenu(pl, PLAIN);
     const plRows = await rowsOf(pl);
-    const plLine = await pl.evaluate(() => (document.querySelector("#eReword .rw-bline") || {}).textContent || "");
     const plTitle = await pl.evaluate(() => (document.querySelector("#eReword h3") || {}).textContent || "");
     const plActs = await pl.evaluate(() => [...document.querySelectorAll("#eReword button[data-rw-act]")].map(x => x.textContent));
     await press(pl, "compassionate", { ok: true, text: rewordOf(await raw(pl, PLAIN), "Delikatnie") });
     const plOn = await cardFace(pl, PLAIN);
     await pl.close();
-    const two = r => r.rows.join() === "2,2,1" && r.lastFull && !r.wrapped && r.inside && !r.fieldClipped;
-    check(two(enRows) && two(plRows),
-      "cr12c the five tones lie in two columns, the fifth across the full width rather than alone on half a row, no label wrapped or outside the bubble and the field's placeholder whole, in English and in Polish", { enRows, plRows });
-    check(plLine === "Odpowiedź zmieni się tylko po zatwierdzeniu wyniku." && plTitle === "Sparafrazuj" && plActs[3] === "Bardziej empatycznie" && plActs[2] === "Bardziej naturalnie" && plOn.on && plOn.chip === "Sparafrazowano: Bardziej empatycznie",
-      "cr12b in Polish the tones read Bardziej naturalnie and Bardziej empatycznie, in the menu and in the chip (Sparafrazowano: ...), as the designer set them", { plActs, chip: plOn.chip, plLine, plTitle });
+    const whole = r => r.filled && !r.wrapped && r.inside && !r.fieldClipped;
+    check(whole(enRows) && whole(plRows),
+      "cr12c the five tones fill their rows, no label wrapped or outside the bubble and the field's placeholder whole, in English and in Polish", { enRows, plRows });
+    check(plTitle === "Sparafrazuj tę odpowiedź" && plActs[3] === "Bardziej empatycznie" && plActs[2] === "Bardziej naturalnie" && plOn.on && plOn.act === "Bardziej empatycznie" && /niezapisane$/.test(plOn.say),
+      "cr12b in Polish the tones read as the designer set them, in the menu and in the line under the reply", { plActs, act: plOn.act, say: plOn.say, plTitle });
   }
 
-  /* cr13 the result lines and the opener's name, in both languages */
+  /* cr13 the opener's name, in both languages */
   {
     const seen = {};
     for (const lang of ["en", "pl"]) {
       const p = await desk(lang === "pl" ? { lang: "pl" } : {});
-      seen[lang] = await p.evaluate(() => {
-        const txt = h => { const d = document.createElement("div"); d.innerHTML = h; return (d.querySelector(".rw-badge") || {}).textContent; };
-        const b = document.querySelector('#list .card .cacts [data-act="reword"]');
-        return [txt(rewordChipHtml({ act: "shorter" })), txt(rewordChipHtml({ act: "natural" })), txt(rewordChipHtml({ act: "own" })), txt(rewordChipHtml({ act: "spelling" })),
-          txt(rewordChipHtml({ act: "translate", to: "de" })), txt(rewordChipHtml({ act: "translate", to: "qx" })), b ? b.title : "", b ? b.getAttribute("aria-label") : ""];
-      });
+      seen[lang] = await p.evaluate(() => { const b = document.querySelector('#list .card .cacts [data-act="reword"]'); return b ? b.title + "|" + b.getAttribute("aria-label") : ""; });
       await p.close();
     }
-    check(seen.en.join("|") === "Paraphrased: Shorter|Paraphrased: More natural|Paraphrased as described|Spelling fixed|Translated: German|Translated: QX|Paraphrase|Paraphrase"
-      && seen.pl.join("|") === "Sparafrazowano: Krócej|Sparafrazowano: Bardziej naturalnie|Sparafrazowano według opisu|Poprawiono pisownię|Przetłumaczono: Niemiecki|Przetłumaczono: QX|Sparafrazuj|Sparafrazuj",
-      "cr13 the result lines read Paraphrased: {tone}, Paraphrased as described, Spelling fixed and Translated: {language} (the language named in the interface language, a nameless code in capitals), and the card's opener is named Paraphrase, in English and in Polish", seen);
+    check(seen.en === "Paraphrase|Paraphrase" && seen.pl === "Sparafrazuj|Sparafrazuj", "cr13 the card's opener is named Paraphrase, in English and in Polish", seen);
+  }
+
+  /* cr14: what is no conversation reads the reply's own words. */
+  {
+    const p = await desk({});
+    await openMenu(p, PLAIN);
+    await press(p, "shorter", { ok: true, text: rewordOf(await raw(p, PLAIN)) });
+    const onCard = (await cardFace(p, PLAIN)).text.indexOf(MARK) > -1;
+    await p.evaluate(() => window.openManage());
+    await sleep(600);
+    const inLibrary = await p.evaluate(MARK => ({ rows: document.querySelectorAll(".lw-tok").length, has: document.body.innerText.indexOf(MARK) > -1 }), MARK);
+    check(onCard && !inLibrary.has, "cr14 the Library shows the reply's own words while a conversation holds a paraphrase of them", { onCard, inLibrary });
+    await p.close();
   }
 
   /* cr11: in the dark theme the reworded slab wears one line, its own dashed border, the glass rim set aside; stills for the designer. */
@@ -668,8 +648,8 @@ try {
     ["stored", "rwKept.set(rwAt(id, conv), Object.assign({}, r, { n: ++rewordN }));", "rwKept.set(rwAt(id, conv), Object.assign({}, r, { n: ++rewordN })); lsSet(\"eRewordPlant\", JSON.stringify(r));"],
     ["patched", "(it.rw ? \" rw-on\" : \"\")", "\"\""],
     ["rim", ":root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}", ""],
-    ["words", "No result came back from {ADDRESS}. The reply is as it was.", "No answer from {ADDRESS}. The card is as it was."],
-    ["chipline", "t(\"Paraphrased: {ACT}\")", "t(\"Reworded: {ACT}\")"],
+    ["words", "[\"The paraphrasing service did not answer.\", true]", "[\"No answer.\", true]"],
+    ["line", "choiceHtml(m, _L) + rewordLineHtml(m)", "choiceHtml(m, _L)"],
     ["natural", "[\"natural\", \"More natural\"], ", ""],
     ["compass", "[\"compassionate\", \"More compassionate\"], ", ""],
     ["held", ",.card:has([data-act=reword][aria-expanded=true])>.chead .cacts", ""],
@@ -678,7 +658,7 @@ try {
     const what = "cr10 " + name + ": the plant on a copy of the built page turns its leg red";
     if (PLANTS_OFF) { skip(what + " (ETIUDA_PLANTS=off)"); continue; }
     const n = ENGINE.split(from).length - 1;
-    if (n !== (name === "words" ? 2 : 1)) { check(false, what, { anchorFound: n }); continue; }
+    if (n !== 1) { check(false, what, { anchorFound: n }); continue; }
     const p = await desk({ url: pageFile(ENGINE.split(from).join(to), "etiuda-" + name + ".html") });
     let red = false, said = null;
     if (name === "names") {
@@ -697,16 +677,16 @@ try {
       await p.mouse.move(4, 4);
       await sleep(500);
       said = await p.evaluate(sel => getComputedStyle(document.querySelector(sel + " > .chead .cacts")).opacity, cardSel(PLAIN)); red = said === "0";
-    } else if (name === "chipline") {
+    } else if (name === "line") {
       const b = await raw(p, PLAIN);
       await openMenu(p, PLAIN); await press(p, "shorter", { ok: true, text: rewordOf(b) });
-      said = (await cardFace(p, PLAIN)).chip; red = said !== "Paraphrased: Shorter";
+      said = await lineOf(p, PLAIN); red = said === null;
     } else if (name === "compass" || name === "natural") {
       await openMenu(p, PLAIN);
       said = await p.evaluate(() => [...document.querySelectorAll("#eReword button[data-rw-act]")].map(x => x.textContent)); red = said.indexOf(name === "natural" ? "More natural" : "More compassionate") < 0;
     } else if (name === "words") {
       await openMenu(p, PLAIN); await press(p, "shorter", { ok: false, why: "unreached" });
-      said = await p.evaluate(() => (document.querySelector("#eReword .rw-bline") || {}).textContent || ""); red = said !== WORDS.en.none;
+      said = (await lineOf(p, PLAIN) || {}).say; red = said !== WORDS.en.silent;
     } else if (name === "stored") {
       const b = await raw(p, PLAIN);
       await openMenu(p, PLAIN); await press(p, "shorter", { ok: true, text: rewordOf(b) });
