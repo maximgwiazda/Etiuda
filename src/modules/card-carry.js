@@ -1,12 +1,15 @@
-import { BASE_M, BASE_CATS, catalogCardId, pack, rebuildBaseCards, savePack } from "./pack.js";
+import { BASE_M, BASE_CATS, catalogCardId, keepBasesFrom, pack, rebuildBaseCards, savePack } from "./pack.js";
+import { editionNameOf, storedCatalog } from "./catalog.js";
+import { dropRestoredMark } from "./edition-marks.js";
+import { dropNews } from "./revision-news.js";
 import { intentIdAt, BASE_STORE } from "./intent-id.js";
 import { CONTENT_LANGS, intentFieldKey } from "./content-model.js";
 import { uid } from "./ids.js";
 import { lyGet, lySet, ssGet, ssSet, ssDel } from "./storage.js";
 import { catalogCountsLine, sayAfterLoad, toast } from "./ui-lang.js";
 import { CAT_LABELS_PL } from "./icons.js";
-import { CARD_BOOL_FLAGS } from "./card-fields.js";
-import { splitPartsRaw } from "./card-model.js";
+import { CARD_BOOL_FLAGS, cardFieldKey } from "./card-fields.js";
+import { baseCard, splitPartsRaw } from "./card-model.js";
 import { editionFieldKeys } from "./edition-changes.js";
 import { v2AltLabel, v2BracketLines, v2PlainMarker } from "./catalog-v2.js";
 
@@ -20,6 +23,8 @@ let bootStars=0, bootKept=0;
 function renameCard(from,to){
   const ov=pack.overrides||{};
   if(ov[from]!=null){ if(ov[to]==null) ov[to]=ov[from]; delete ov[from]; }
+  const q=pack.unanswered||{};
+  if(q[from]!=null){ if(q[to]==null) q[to]=q[from]; delete q[from]; }
   ID_LISTS.forEach(n=>{
     if(!Array.isArray(pack[n])) return;
     pack[n]=pack[n].map(x=>x===from?to:x).filter((x,i,a)=>a.indexOf(x)===i);
@@ -207,6 +212,8 @@ function rescueEdits(alive,pin,lost){
     pack.custom.push(own);
     delete ov[id];
     delete bases[id];
+    // Their words are now a reply of their own, so no team text stands against them.
+    delete (pack.unanswered||{})[id];
     renameCard(id,own.id);
     alive.add(own.id);
     kept++;
@@ -225,11 +232,12 @@ function keepOwnShelves(cats){
 }
 /* THE CARDS WHOSE NEW TEXT THE AGENT TOOK in the offer, kept against the catalog object the offer
    was about, which is the object its load is handed. Nothing is written before that load. */
-const takenFor=new WeakMap();
+const takenFor=new WeakMap(), keptFor=new WeakMap();
+const setOf=(map,c)=>{ let s=map.get(c); if(!s){ s=new Set(); map.set(c,s); } return s; };
 function takeTeamText(c,id,on){
-  let s=takenFor.get(c);
-  if(!s){ s=new Set(); takenFor.set(c,s); }
-  if(on) s.add(String(id)); else s.delete(String(id));
+  setOf(takenFor,c)[on?"add":"delete"](String(id));
+  // Keep mine, pressed in the panel, answers the question the load would otherwise ask.
+  setOf(keptFor,c)[on?"delete":"add"](String(id));
 }
 function teamTextTaken(c,id){ const s=takenFor.get(c); return !!s && s.has(String(id)); }
 /* THE SHAPE AN EDIT'S WORDS WERE WRITTEN IN: what the edit names, else what the card it was written against had; a labelled
@@ -258,6 +266,46 @@ function keepShape(o,m,b,shape,bodies,left,took,all){
   }
   return JSON.stringify(o)!==was;
 }
+/* THE OPEN QUESTION a changed reply raises over their wording (choices.js): per body field still theirs and not what the team wrote, the
+   text it was written over, kept from the first revision that moved it, so a later one asks about the newest text and loses none of it. */
+function noteChoice(c,id,o,b,m,bodyKeys,same,answered){
+  const q=pack.unanswered||(pack.unanswered={}), rec=q[id];
+  if(answered){ delete q[id]; return false; }
+  const left=bodyKeys.filter(k=>o[k]!=null && !same(k,o[k],m[k]));
+  const moved=left.filter(k=>b && !same(k,b[k],m[k]));
+  if(!left.length){ delete q[id]; return false; }
+  const was={};
+  left.forEach(k=>{
+    // A language back to the text their words were written over asks nothing more.
+    if(rec && k in rec.was){ if(!same(k,rec.was[k],m[k])) was[k]=rec.was[k]; }
+    else if(moved.indexOf(k)>-1) was[k]=String(b[k]==null?"":b[k]);
+  });
+  if(!Object.keys(was).length){
+    delete q[id];
+    // Where every language asked about is back and nothing else differs, the reply is not a changed one for this agent.
+    if(rec && Object.keys(rec.was).every(k=>same(k,rec.was[k],m[k])) && dropRestoredMark(id,m)) dropNews(id);
+    return false;
+  }
+  const name=moved.length || !rec ? editionNameOf(c||storedCatalog()) : rec;
+  const next={was:was, r:name.r, e:name.e||""};
+  if(JSON.stringify(next)===JSON.stringify(rec)) return false;
+  q[id]=next;
+  return true;
+}
+/* THE TEAM'S TEXT TAKEN for the one language asked about (choices.js). Another still asked about whose words are word for word what
+   stood before holds the team's old text, kept there for a shape, and goes too. What words of theirs remain settle the shape as a
+   load with a take does (keepShape). */
+function takeAsked(id,key,rec){
+  const o=(pack.overrides||{})[id], m=baseCard(id);
+  if(!o || !m) return;
+  const b=(pack.editBases||{})[id]||m, all=CONTENT_LANGS.map(l=>cardFieldKey("body",l)).filter(Boolean);
+  const bodies=all.filter(k=>k in o), shape=bodies.length ? editShape(o,b,bodies) : null;
+  Object.keys(rec.was).forEach(k=>{
+    if(k===key || o[k]===rec.was[k]){ delete o[k]; delete rec.was[k]; }
+  });
+  if(shape) keepShape(o,m,b,shape,bodies,bodies.filter(k=>k in o),true,all);
+  if(!Object.keys(o).some(k=>k!=="changedAt")) delete pack.overrides[id];
+}
 /* AFTER A MERGE, each of this desk's edits is read against the edition arriving: a field it now holds
    as the agent wrote it is dropped, so a later change of the lead's reaches this desk; one the lead
    changed otherwise stays the agent's unless the offer took the team's text; an own card the edition
@@ -284,6 +332,7 @@ function settleEdits(c,list,was){
       if(same(k,o[k],m[k]) || (took && text.has(k) && b && !same(k,b[k],m[k]))){ delete o[k]; moved++; }
     });
     if(shape && keepShape(o,m,b,shape,bodies,bodies.filter(k=>k in o),took,bodyKeys)) moved++; /* plant:edit-keeps-shape */
+    if(noteChoice(c,id,o,b,m,bodyKeys,same,took || (!!keptFor.get(c) && keptFor.get(c).has(id)))) moved++; /* plant:choice-noted */
     // The date stays with what is left of the edit, and alone is no edit.
     if(!Object.keys(o).some(k=>k!=="changedAt")){ delete ov[id]; moved++; }
   });
@@ -365,6 +414,7 @@ function tellCarried(){
 export {
   carryCardLayer,
   carryAtBoot,
+  takeAsked,
   takeTeamText,
   teamTextTaken
 };

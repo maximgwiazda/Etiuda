@@ -129,13 +129,16 @@ import * as pick from "./modules/pick.js";
 import * as nextDock from "./modules/next-dock.js";
 import * as lanes from "./modules/lanes.js";
 import * as editionMarksMod from "./modules/edition-marks.js";
+import * as choices from "./modules/choices.js";
+import * as revisionNews from "./modules/revision-news.js";
+import * as revision from "./modules/revision.js";
 import * as screenTabs from "./modules/screen-tabs.js";
 import * as searchMeaning from "./modules/search-meaning.js";
 import * as orgModelMod from "./modules/org-model.js";
 import * as proxyAsk from "./modules/proxy-ask.js";
 import * as signin from "./modules/signin.js";
 import * as typingAside from "./modules/typing-aside.js";
-Object.assign(globalThis, bubble, icons, stock, polish, contentModel, words, greeting, cardFields, cardFlag, cardFlagDesk, cardShare, catRoles, env, cardModel, cardBlocks, storage, columns, spell, scoring, affinity, intentText, maintenance, shortcuts, cardOrder, catalog, catalogV2, collapse, tour, editors, catalogFile, cardCarry, langTabs, cardEditor, cardMargin, cardChain, macrosJson, tabs, motion, fifth, manage, settings, cardSearch, listPointer, facts, uiLang, railList, personalPack, shed, favourites, railPanel, paint, searchMarks, emptyMark, launchMarkMod, dialog, headerMenus, cardScore, searchBox, keydown, catalogOffer, catalogHistory, teamJoin, editionChangesMod, editionPanel, deskLook, catalogTrustMod, pops, recency, onOpen, localMemory, shortcutsList, pillState, catIdentity, catRelevance, about, pillNavPeek, cardIntent, pageScroll, entryWalk, intentId, cssEsc, pillWalk, catalogBoot, catSet, esc, copyEntry, cardNode, intentClear, escapeLadder, cardBody, pool, roleDrum, roleTurn, variables, genderDrum, genderTurn, fieldClear, cutText, dom, theme, cardCounts, rebuild, render, mark, intentPick, notePane, cardReword, deck, pillsBar, langSeg, repaint, pillsBox, agent, ids, browserSuggest, runShortcut, appState, host, hookSlots, restart, pick, nextDock, lanes, editionMarksMod, screenTabs, searchMeaning, orgModelMod, proxyAsk, statusText, typingAside);
+Object.assign(globalThis, bubble, icons, stock, polish, contentModel, words, greeting, cardFields, cardFlag, cardFlagDesk, cardShare, catRoles, env, cardModel, cardBlocks, storage, columns, spell, scoring, affinity, intentText, maintenance, shortcuts, cardOrder, catalog, catalogV2, collapse, tour, editors, catalogFile, cardCarry, langTabs, cardEditor, cardMargin, cardChain, macrosJson, tabs, motion, fifth, manage, settings, cardSearch, listPointer, facts, uiLang, railList, personalPack, shed, favourites, railPanel, paint, searchMarks, emptyMark, launchMarkMod, dialog, headerMenus, cardScore, searchBox, keydown, catalogOffer, catalogHistory, teamJoin, editionChangesMod, editionPanel, deskLook, catalogTrustMod, pops, recency, onOpen, localMemory, shortcutsList, pillState, catIdentity, catRelevance, about, pillNavPeek, cardIntent, pageScroll, entryWalk, intentId, cssEsc, pillWalk, catalogBoot, catSet, esc, copyEntry, cardNode, intentClear, escapeLadder, cardBody, pool, roleDrum, roleTurn, variables, genderDrum, genderTurn, fieldClear, cutText, dom, theme, cardCounts, rebuild, render, mark, intentPick, notePane, cardReword, deck, pillsBar, langSeg, repaint, pillsBox, agent, ids, browserSuggest, runShortcut, appState, host, hookSlots, restart, pick, nextDock, lanes, editionMarksMod, screenTabs, searchMeaning, orgModelMod, proxyAsk, statusText, typingAside, choices, revision, revisionNews);
 
 /* These are replaced wholesale rather than filled in place, so the monolith has to read the
    binding rather than the copy taken above, before any catalog existed. A name mutated in place
@@ -201,6 +204,7 @@ Object.defineProperty(globalThis, "semiKind", { get: () => appState.semiKind, se
 Object.defineProperty(globalThis, "catOrder", { get: () => appState.catOrder, set: v => appState.setCatOrder(v) });
 Object.defineProperty(globalThis, "cats", { get: () => appState.cats, set: v => appState.setCats(v) });
 Object.defineProperty(globalThis, "editionView", { get: () => appState.editionView, set: v => appState.setEditionView(v) });
+Object.defineProperty(globalThis, "editionOnly", { get: () => appState.editionOnly, set: v => appState.setEditionOnly(v) });
 Object.defineProperty(globalThis, "shown", { get: () => appState.shown, set: v => appState.setShown(v) });
 Object.defineProperty(globalThis, "entrySel", { get: () => appState.entrySel, set: v => appState.putEntrySel(v) });
 Object.defineProperty(globalThis, "pendingScrollHit", { get: () => appState.pendingScrollHit, set: v => appState.setPendingScrollHit(v) });

@@ -1,7 +1,7 @@
 import { intentFieldKey, CONTENT_LANGS } from "./content-model.js";
 import { resetAppState } from "./app-state.js";
 import { resetIntentIds, intentIdAt } from "./intent-id.js";
-import { pack, resetPack, savePack } from "./pack.js";
+import { keepBasesFrom, pack, resetPack, savePack } from "./pack.js";
 import { dropCardPool } from "./card-pool.js";
 import { forgetRowNaturals } from "./shed.js";
 import { eForgetRecency } from "./recency.js";
@@ -46,6 +46,7 @@ function carryEdition(c){
   pack.cardOrder=(pack.cardOrder||[]).filter(id=>alive.has(id));
   cardOrderTouched();
   savePack();
+  keepBasesFrom((c && c.cards)||[]);
   const mapIntent=oldIdx=>{
     const id=intentIdAt(oldIdx);
     if(!id) return -1;

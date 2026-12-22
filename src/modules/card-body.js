@@ -10,6 +10,8 @@ import { escFilled, fill, FILL_A, FILL_B, FILL_M_A, FILL_M_B } from "./intent-te
 import { cardFieldKey } from "./card-fields.js";
 import { editionMarkOf, editionWasText, editionDiffHtml } from "./edition-marks.js";
 import { editionSaid } from "./catalog.js";
+import { wordDiff } from "./edition-changes.js";
+import { choiceHtml } from "./choices.js";
 import { intentOrder, intentIsAway } from "./intent-id.js";
 import { movedCardIds } from "./card-order.js";
 import { railActive } from "./rail-panel.js";
@@ -113,16 +115,17 @@ function cardBodyHtml(m,i,ctx){
          +' - '+esc(t("switch to {LANG} to use it").replace("{LANG}",other.toUpperCase()))+'.</div>';
     }
     if(rw) cardH+=rewordAnswersHtml(rw);
+    cardH+=choiceHtml(m,_L);
     // In-card chips only when the side rail is off - otherwise the left panel is the list.
     const sws=(lang==="pl"?(m.swpl||m.sw):(m.sw||m.swpl));
     if(sws && !railActive()) cardH+=swapStripHtml(sws);
     cardH+='</div>';
   return {cardH:cardH, hitBadge:hitBadge, catBadge:catBadge};
 }
-/* UNDER THE EDITION PILL a changed card shows, block by block, the words it had struck beside the words it has now:
-   only where the catalog's own text is on screen and splits into as many blocks as before. null where not. */
+/* A changed card marks its new words until it is next copied; under the edition pill the words it had stand struck beside them. Only where
+   the catalog's own text is on screen and splits into as many blocks as before, and outside the pill not where most of it is new. */
 function editionDiffParts(m,L,ps){
-  if(!editionView || m._overridden) return null;
+  if(m._overridden) return null;
   const key=cardFieldKey("body",L), was=key?editionWasText(m.id,key):null;
   if(was==null) return null;
   const old=parts(Object.assign({},m,{[key]:was}),L);
@@ -130,7 +133,11 @@ function editionDiffParts(m,L,ps){
   const words={del:t("before:")+" ", ins:t("now:")+" "};
   // The markers escFilled() turns into spans, mapped the same way.
   const marks=[[FILL_A,'<span class="fillx">'],[FILL_B,"</span>"],[FILL_M_A,'<span class="fillmiss">'],[FILL_M_B,"</span>"]];
-  return ps.map((p,i)=>editionDiffHtml(fill(old[i],m,true),fill(p,m,true),marks,words));
+  const html=ps.map((p,i)=>editionDiffHtml(fill(old[i],m,true),fill(p,m,true),marks,words));
+  if(editionView) return html;
+  const ops=wordDiff(String(was),String(m[key]||"")), size=k=>ops.filter(o=>o.op===k).reduce((n,o)=>n+o.text.length,0);
+  if(size("ins")>size("same")) return null;
+  return html.map(h=>h && h.replace(/<del class="e-del">[\s\S]*?<\/del>/g,""));
 }
 /* The card list is outside the language sweep, so every word here goes through t() as it is drawn. */
 function swapStripHtml(sws){

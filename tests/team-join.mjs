@@ -2644,7 +2644,7 @@ try {
   /* The offer's wait, read from the page rather than copied here, so a change of that wait is the same change here. */
   const UNDO_WAIT = +((/const UNDO_MS=(\d+)/.exec(fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8")) || [])[1] || 0);
   const LEAVE_EN = "This desk will leave the team. Its catalogs stay here, with no new revisions.";
-  const LEAVE_PL = "To stanowisko opuści zespół. Katalogi zespołu zostaną tutaj, bez nowych wydań.";
+  const LEAVE_PL = "To stanowisko opuści zespół. Katalogi zespołu zostaną tutaj, bez nowych wersji.";
   /* Pin, sealed keys, bar, the leave's day and the name the row shows. One JSON, one sha256, so "exactly" is a hash
      and not a glance. `armed` is a pin and keys present and the team not yet barred: a hash of two empty desks matches
      and proves nothing. */

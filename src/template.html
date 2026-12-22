@@ -653,7 +653,12 @@ body.e-scrolled header{box-shadow:var(--header-shadow-on,0 4px 18px rgba(15,23,4
 .cat-now.is-waiting .cn-name,.cat-now.is-private .cn-name{min-width:0}
 .cat-now .cn-lock{flex:none;display:inline-flex;align-items:center;color:rgba(var(--band-ink-rgb),.58)}
 .cat-now .cn-lock .ic{width:14px;height:14px}
-.cat-now.is-waiting:focus-visible{outline:2px solid var(--band-ink);outline-offset:2px;border-radius:3px}
+.cat-now.is-waiting:focus-visible,.cat-now.is-live:focus-visible{outline:2px solid var(--band-ink);outline-offset:2px;border-radius:3px}
+/* The name as the door to what a revision brought, and the word beside it while something stands in the way. */
+.cat-now.is-live{display:flex;align-items:center;gap:7px;max-width:min(46ch,34vw);cursor:default}
+.cat-now.is-live .cn-name{min-width:0}
+.cat-now.is-live:hover .cn-name{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.cat-now .cn-chip{flex:none;font:600 11.5px/16px var(--sans);padding:1px 8px;border-radius:999px;color:var(--band-ink);background:rgba(var(--band-ink-rgb),.2)}
 /* The file arriving: a sheet that travels onto the name and goes into the dot. */
 .e-ed-sheet{position:fixed;z-index:300;width:22px;height:28px;margin:-14px 0 0 -11px;border-radius:3px;
   background:var(--panel-raised);pointer-events:none;
@@ -692,7 +697,7 @@ body.e-host.e-max .win-g-max{display:none}
 body.e-host .row{app-region:drag;-webkit-app-region:drag;user-select:none}
 body.e-host .row button,body.e-host .row input,body.e-host .row .tab,body.e-host .row .menu{
   app-region:no-drag;-webkit-app-region:no-drag}
-body.e-host .row .cat-now.is-waiting,body.e-host .row .cat-now .cn-lock{app-region:no-drag;-webkit-app-region:no-drag}
+body.e-host .row .cat-now.is-waiting,body.e-host .row .cat-now.is-live,body.e-host .row .cat-now .cn-lock{app-region:no-drag;-webkit-app-region:no-drag}
 
 /* ---- THE BACKDROP. A material is composited behind the window and shows only where the
    window leaves pixels unpainted, so under e-backdrop the band's strip is the one place
@@ -4857,6 +4862,53 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .bub-ask p{margin:0 0 8px;font-size:13.5px;line-height:1.5;color:var(--bub-dim);text-wrap:balance}
 .bub-ask b{color:var(--bub-ink);font-weight:600}
 .bub-ask code{font:12px var(--mono);color:var(--bub-ink);overflow-wrap:anywhere}
+/* THE REVISION'S BUBBLE: a title, who sent it, their note, the replies this desk uses with the words that moved, and what stays. */
+.bub-ask.e-rv{width:380px;max-width:calc(100vw - 24px);max-height:calc(100vh - 120px);overflow-y:auto}
+.e-rv h3{text-wrap:balance}
+.bub-ask .e-rv-sub,.bub-ask .e-rv-what{margin:0 0 10px;font-size:13px;line-height:18px;color:var(--bub-dim);text-wrap:wrap}
+.bub-ask .e-rv-what{color:var(--bub-ink);margin-top:-6px}
+.e-rv-note{margin:0 0 10px;padding:7px 11px;border-radius:8px;background:rgba(255,255,255,.14)}
+.e-rv-note small{display:block;font:600 11.5px/15px var(--sans);color:var(--bub-dim)}
+.bub-ask .e-rv-note p{margin:1px 0 0;font-size:13.5px;line-height:19px;color:var(--bub-ink);text-wrap:wrap}
+.e-rv-list{list-style:none;margin:0 0 6px;padding:0}
+.e-rv-list li+li{margin-top:2px}
+.e-rv-row{display:block;box-sizing:border-box;width:calc(100% + 16px);margin:0 -8px;padding:5px 8px;border:0;border-radius:8px;background:none;color:var(--bub-ink);font:13.5px/19px var(--sans);text-align:left}
+button.e-rv-row{cursor:default}
+button.e-rv-row:hover,button.e-rv-row:focus-visible{background:rgba(0,0,0,.16);outline:none}
+.e-rv-row b{font-weight:600}
+.e-rv-row .e-rv-x{display:block;color:var(--bub-dim)}
+.e-rv-row small{display:block;font-size:12.5px;line-height:17px;color:var(--bub-ink)}
+.e-rv-row del{text-decoration:line-through;text-decoration-thickness:1px;opacity:.8}
+.e-rv-row ins{text-decoration:none;color:var(--bub-ink);font-weight:600;background:rgba(255,255,255,.2);border-radius:3px;padding:0 3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.e-rv-row del+ins{margin-left:3px}
+/* Where words were left out, the excerpt fades at that end. */
+.e-rv-cut-l{-webkit-mask-image:linear-gradient(90deg,transparent,#000 3.5em);mask-image:linear-gradient(90deg,transparent,#000 3.5em);-webkit-box-decoration-break:slice}
+.e-rv-cut-r{-webkit-mask-image:linear-gradient(270deg,transparent,#000 3.5em);mask-image:linear-gradient(270deg,transparent,#000 3.5em)}
+.e-rv-tag{font:600 11.5px/15px var(--sans);font-style:normal;padding:0 7px;border:1px solid rgba(255,255,255,.55);border-radius:999px;margin-left:4px;white-space:nowrap}
+.e-rv-links{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 10px}
+.e-rv-link{appearance:none;border:0;background:none;padding:0;margin:0 0 10px;font:600 13.5px/19px var(--sans);color:var(--bub-ink);text-decoration:underline;text-underline-offset:3px;cursor:default}
+.e-rv-links .e-rv-link{margin:0}
+.e-rv-link:focus-visible{outline:2px solid var(--bub-ink);outline-offset:2px;border-radius:2px}
+.bub-ask .e-rv-kept{display:flex;align-items:center;gap:7px;margin:0 0 10px;font-size:13px;line-height:18px;color:var(--bub-ink)}
+.e-rv-kept .ic{width:15px;height:15px;flex:none;color:#d1fae5;stroke:currentColor}
+.bub-ask .e-rv-lost{margin:0 0 10px;font-size:13px;line-height:18px;color:var(--bub-ink);text-wrap:wrap}
+/* The revision's own view: its heading on the dots, one sentence whose parts narrow the list. */
+.e-rv-bar{grid-column:1/-1;column-span:all;box-sizing:border-box;margin:4px 0 16px;padding:0 2px}
+.e-rv-say{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font:13.5px/20px var(--sans);color:var(--dim)}
+.e-rv-say,.e-rv-barnote,.e-rv-gone{width:fit-content;background:var(--bg);border-radius:4px}
+.e-rv-rev{font:350 21px/28px var(--sans-display);margin-right:12px;color:var(--ink)}
+.e-rv-part{appearance:none;border:1px solid transparent;background:none;border-radius:999px;padding:2px 10px;font:inherit;color:var(--dim);cursor:default}
+.e-rv-part b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.e-rv-part:hover,.e-rv-part:focus-visible{background:var(--accent-soft)}
+.e-rv-part[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+.e-rv-part[aria-pressed=true] b{color:var(--accent)}
+.e-rv-barnote{margin:2px 0 1px;font:14.5px/20px var(--sans);color:var(--ink)}
+.e-rv-gone{list-style:none;margin:8px 0 2px;padding:0;font:13.5px/20px var(--sans)}
+.e-rv-gone li{padding:3px 0}.e-rv-gone b{font-weight:600}.e-rv-gone span{color:var(--dim)}.e-rv-gone small{display:block;font-size:12.5px;color:var(--dim)}
+.ed-group{display:flex;justify-content:space-between;padding:12px 8px 4px;font:600 12.5px/16px var(--sans);color:var(--dim)}
+.ed-group:first-child{padding-top:0}
+.e-rv-chev{width:11px;height:11px;margin-left:5px;vertical-align:-1px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.e-rv-part[aria-expanded=true] .e-rv-chev{transform:rotate(180deg)}
 .bub-ask:has(input,textarea,select){--bub-fit:0;width:min(340px,calc(100vw - 24px));max-width:none}
 .e-sync-said p{overflow-wrap:anywhere}
 .e-offer .ec-what{margin:0 0 8px;font-size:13.5px;color:var(--bub-ink)}
@@ -5008,16 +5060,6 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .e-notice{left:0;right:0;margin:0 auto;width:min(560px,calc(100vw - 24px));z-index:2147483646}
 .e-notice p{color:var(--bub-ink)}
 .e-notice p.e-notice-err{font:12px var(--mono);color:var(--bub-dim);overflow-wrap:anywhere}
-/* THE TEAM LEADER'S NOTES (lead-notes.js), hung as a notice is: the notes scroll between the pointer and Close, which stays in view. */
-.e-lead-note{--bub-fit:0;z-index:235;max-width:none;box-sizing:border-box;display:flex;flex-direction:column;max-height:min(440px,calc(100vh - 76px))}
-.e-lead-note .eln-scroll{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -14px 10px;padding:0 14px;
-  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.45) transparent}
-.e-lead-note .eln-rev+.eln-rev{margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.2)}
-.e-lead-note .eln-passed::first-letter{text-transform:uppercase}
-.e-lead-note .eln-counts{margin:-2px 0 8px;font:12px var(--mono);color:var(--bub-dim)}
-.e-lead-note small{display:block;color:var(--bub-dim);font:600 10.5px var(--sans);letter-spacing:.6px;text-transform:uppercase}
-.e-lead-note .eln-note{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:wrap}
-.e-lead-note .tour-actions{flex:none}
 /* A field on the fill: paper, so what is typed reads as the reader's own. */
 .bub .e-name-inp,.bub .e-proxy-inp,.bub .e-reset-inp,.bub .rw-how{display:block;width:100%;box-sizing:border-box;margin:4px 0 0;padding:7px 9px;
   border:1px solid transparent;border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans)}
@@ -5033,6 +5075,19 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .rw-badge{padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}
 .rw-no{margin:-4px 0 10px;font-size:12.5px;line-height:1.45;color:var(--ink)}
 .rw-no+.rw-ans{margin-top:0}
+/* The team's new text under the agent's own wording, until they answer. */
+.e-own{margin:0 0 12px 14px;padding:9px 14px 10px;border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;background:var(--bg)}
+#list .card .txt:has(+ .e-own){margin-bottom:0}
+.e-own-h{font:600 12.5px/17px var(--sans);color:var(--dim)}
+.e-own-t{margin:3px 0 10px;font:14px/21px var(--sans);color:var(--ink);white-space:pre-line}
+.e-own .rw-ans{margin:0}
+.e-own .btn{border:1px solid var(--line-strong)}
+.e-own-t .fillmiss{color:var(--dim);text-decoration:underline dotted;text-underline-offset:3px}
+.e-own-t .fillx{text-decoration:underline dotted;text-underline-offset:3px}
+/* Under the larger replies of a short list the team's text is set as large as theirs. */
+#list.e-few .e-own{padding-left:20px}
+#list.e-few .e-own-h{font-size:13.5px}
+#list.e-few .e-own-t{font-size:16.5px;line-height:1.6}
 .rw-ans{display:flex;justify-content:flex-end;gap:8px;margin:-4px 0 10px}
 .bub .e-proxy-inp+.e-proxy-inp{margin-top:8px}
 .bub .e-proxy-inp:last-of-type{margin-bottom:10px}

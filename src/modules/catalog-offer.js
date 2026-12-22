@@ -19,7 +19,6 @@ import { placeBubble, hangBubble } from "./bubble.js";
 import { markCut, markCutText } from "./cut-text.js";
 import { cutLeaves, dismissNode, mgReduceMotion, M_MS, E_EASE, E_SPRING } from "./motion.js";
 import { catalogAwaitingLine, catalogCountsLine, dateWords, editionDay, t, toast, toastRefusal, offerUndo, uiLang } from "./ui-lang.js";
-import { statusEvent, statusProblem } from "./status-text.js";
 import { esc } from "./esc.js";
 import { cards, wholeThingEmpty } from "./app-state.js";
 import { totalMacroCount } from "./card-counts.js";
@@ -32,10 +31,13 @@ import { sxIcon } from "./sx-icons.js";
 import { teamOrder, orderRowName, orderJoinTitle, onHeldOff, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onJoinPainted, leadsNow, teamLeads, teamsUnheard, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
 import { V2_SIG_VALID, v2BracketLines, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
 import { editionChanges } from "./edition-changes.js";
-import { editionOfferHtml, openEditionPanel, repaintEditionRows, editionCountWords } from "./edition-panel.js";
+import { editionOfferHtml, openEditionPanel, repaintEditionRows } from "./edition-panel.js";
 import { editionMarksFrom, keepEditionMarks, putEditionMarksBack, editionSay } from "./edition-marks.js";
-import { leadNoteFound, leadNoteLoads, leadNotesAsked, leadNoteShown, openLeadNotes, syncLeadNotes } from "./lead-notes.js";
+import { leadNoteFound, leadNoteLoads, leadNotesAsked } from "./lead-notes.js";
+import { newsFrom, joinNews, keepNews, putNewsBack, newsFor } from "./revision-news.js";
+import { wireRevision, paintRevisionName, revisionBlocked, revisionLanded, offerNewsHtml } from "./revision.js";
 import { closeModal } from "./dialog.js";
+import { teamTextTaken } from "./card-carry.js";
 import { focusRingOn, originOf } from "./dom.js";
 import { deskName, deskKey, deskBase, deskChangeWords, openDeskLook } from "./desk-look.js";
 import { ICON_PERSON } from "./icons.js";
@@ -747,8 +749,10 @@ function underHeldKey(c){
    (`lower`) keeps saying it is older, by its own edition number and no more (review 16's finding 6). */
 function offerPlainly(wrap,lower){
   const warn=wrap.querySelector(".ec-warn"), title=wrap.querySelector("#ecTitle"), no=wrap.querySelector("#ecNo"), yes=wrap.querySelector("#ecYes");
-  if(warn && lower) warn.textContent=t("By its own revision number, this file is older than the catalog in use on this desk.");
+  const older=t("By its own revision number, this file is older than the catalog in use on this desk."), sub=wrap.querySelector(".e-rv-sub");
+  if(warn && lower) warn.textContent=older;
   else if(warn) warn.remove();
+  else if(sub && lower) sub.insertAdjacentHTML("afterend",'<p class="ec-warn">'+esc(older)+'</p>');
   if(title) title.textContent=t("Replace catalog?");
   if(no) no.textContent=t("Keep current");
   if(yes) yes.textContent=t("Confirm");
@@ -850,7 +854,11 @@ function eOfferCatalogDialog(c,src){
   const older=updating && !olderSure && !plain && datedEarlier;
   // What the edition changes stands where the counts would, which an update leaves equal so often.
   const changes=updating ? editionChanges(active,c,pack) : null;
-  const changeHtml=changes ? editionOfferHtml(c,active,changes) : "";
+  /* ANOTHER REVISION OF THE CATALOG IN USE, KNOWN FOR SURE, is asked about in the revision's own drawing (revision.js).
+     One not verified under the held key keeps the plain question. */
+  const dressed=updateSure || olderSure;
+  const news=dressed ? offerNewsHtml(c,active,changes,id=>teamTextTaken(c,id)) : null;
+  const changeHtml=changes && !dressed ? editionOfferHtml(c,active,changes) : "";
   // A NEW EDITION OF THE CATALOG IN USE: it waits at the name, and its load marks what it brought.
   let fresh=updating && !older && !olderSure && !plain, ed=fresh ? editionNameOf(c) : null;
   const n=(c.cards||[]).length,
@@ -858,10 +866,37 @@ function eOfferCatalogDialog(c,src){
         k=Object.keys(c.categories||{}).length;
   const trustHtml=line=>line?'<p class="ec-trust">'+esc(line)+'</p>':'';
   const wrap=document.createElement("div");
-  wrap.className="bub bub-ask e-offer";
+  wrap.className="bub bub-ask e-offer"+(dressed ? " e-rv" : "");
   wrap.id="eCatalogOffer";
   wrap.setAttribute("role","dialog");
   wrap.setAttribute("aria-labelledby","ecTitle");
+  const shownName=catalogShownName(String(src.file||""))||t("Unnamed catalog");
+  const trustLines=(src.offTeam?'<p class="ec-roster">'+esc(t("This file comes from outside the team."))+'</p>':'')
+    +bracketNoteHtml(c)
+    +trustHtml(trustOfferLine(trustSettled(c),updating,trustLed(c)));
+  if(dressed){
+    const day=editionNameOf(c).e, yours=editionNameOf(active);
+    // A file somebody pointed at says its folder too, as the line it was found by does.
+    const codes=src.asked ? String(src.foundHtml||"").match(/<code\b[\s\S]*?<\/code>/g) : null;
+    const folder=codes && codes.length>1 ? codes[codes.length-1] : "";
+    const where=[esc(shownName.replace(/\.ec$/i,""))].concat(day ? [esc(editionDay(day))] : []).join(", ")
+      +(folder ? esc(t(", in"))+" "+folder : "");
+    const have=yours.e ? t("You have rev {R} from {DATE}.").split("{DATE}").join(editionDay(yours.e)) : t("You have rev {R}.");
+    wrap.innerHTML='<h3 id="ecTitle">'+esc(t(revOlder ? "Older than yours: rev {R}" : "Rev {R} is ready to load").split("{R}").join(String(c.rev)))+'</h3>'
+      +'<p class="e-rv-sub">'+where+'. '+esc(have.split("{R}").join(String(active.rev)))+'</p>'
+      +'<p class="e-rv-what">'+esc(news.what)+'</p>'
+      +'<div class="ec-change">'+news.box+'</div>'
+      +(changes.items.length ? '<button type="button" class="e-rv-link" id="ecDiff">'+esc(changes.items.length<2 ? t("Compare the texts") : t("Show all: {N}").split("{N}").join(String(changes.items.length)))+'</button>' : '')
+      +trustLines+news.kept
+      +'<div class="tour-actions">'
+      /* Over an older file the filled button is the one that keeps the newer revision. */
+      +(revOlder
+        ? '<button type="button" class="btn" id="ecYes">'+esc(t("Load rev {R}").split("{R}").join(String(c.rev)))+'</button>'
+          +'<button type="button" class="btn primary" id="ecNo">'+esc(t("Keep rev {R}").split("{R}").join(String(active.rev)))+'</button>'
+        : '<button type="button" class="btn" id="ecNo">'+esc(t(replacing && !fresh ? "Keep current" : "Not now"))+'</button>'
+          +'<button type="button" class="btn primary" id="ecYes">'+esc(t("Load rev {R}").split("{R}").join(String(c.rev)))+'</button>')
+      +'</div>';
+  } else
   wrap.innerHTML=
     /* REPLACING IS THE MIRROR OF LOADING, ruled 2026-09-17: one catalog is being put down and
        another taken up, which the question asks and no sentence beneath it can improve on. The
@@ -896,9 +931,7 @@ function eOfferCatalogDialog(c,src){
        it - each half is translated where it is written, and the <code> stays between them. */
     +'<p class="ec-sub">'+src.foundHtml
     +(updating?' '+esc(t("Your own replies and edits are kept.")):'')+'</p>'
-    +(src.offTeam?'<p class="ec-roster">'+esc(t("This file comes from outside the team."))+'</p>':'')
-    +bracketNoteHtml(c)
-    +trustHtml(trustOfferLine(trustSettled(c),updating,trustLed(c)))
+    +trustLines
     // Only a file nobody asked for, which may arrive mid-chat: the promise that the chat can go on.
     +(fresh && !src.asked ? '<p class="ec-holds">'+esc(t("This desk carries on as it is until the update is loaded."))+'</p>' : '')
     +'<div class="tour-actions">'
@@ -923,7 +956,7 @@ function eOfferCatalogDialog(c,src){
       if(over>0) box.style.maxHeight=Math.max(96,box.offsetHeight-over)+"px";
     }
     placeBubble(wrap, (r && r.width) ? {top:r.top, left:r.left, width:r.width, height:r.height}
-      : {top:0, left:innerWidth-24, width:0, height:40}, {width:340});
+      : {top:0, left:innerWidth-24, width:0, height:40}, {width:dressed ? 380 : 340});
   };
   place();
   addEventListener("resize",place);
@@ -995,11 +1028,15 @@ function eOfferCatalogDialog(c,src){
     openEditionPanel({c:c, held:active, changes:changes,
       ed:editionNameOf(c), name:catalogShownName(src.file||"")||t("Unnamed catalog"),
       keep:answer("#ecNo"), load:answer("#ecYes"),
-      taken:()=>repaintEditionRows(wrap,c,active,changes),
+      taken:()=>{
+        if(!dressed){ repaintEditionRows(wrap,c,active,changes); return; }
+        const box=wrap.querySelector(".ec-change");
+        if(box) box.innerHTML=offerNewsHtml(c,active,changes,id=>teamTextTaken(c,id)).box;
+      },
       back:()=>{ closeModal(); if(library) hooks.openManage(); wrap.hidden=false; place(); diff.focus(); }});
   };
   // Only an act of somebody's takes the keyboard; a file found at boot leaves it in the search.
-  if(src.asked || src.reopened){ const yes=wrap.querySelector("#ecYes"); if(yes) yes.focus(); }
+  if(src.asked || src.reopened){ const first=wrap.querySelector(revOlder && dressed ? "#ecNo" : "#ecYes"); if(first) first.focus(); }
   // The offer takes no focus, so the ear is told where it is.
   if(arriving) editionSay(editionSaid(ed,t("Rev {R} is waiting to be loaded. The offer is under the catalog's name."),
     t("Revision {E} is waiting to be loaded. The offer is under the catalog's name.")));
@@ -1036,14 +1073,19 @@ function tryGap(){
 }
 /* The waiting revision loaded now, by the gap or by a press on the dot: taken off the wait first, so it loads and is said once, and
    judged again, so one no longer due (the held catalog not the team leader's, or a newer one loaded) loads nothing and the dot goes. */
-function loadLeadNow(){
+function loadLeadNow(pressed){
   const w=gapNext, held=storedCatalog();
   clearTimeout(gapTimer); gapTimer=0; gapNext=null;
-  if(!leadStillDue(w,held)){ paintCatWaiting(); return; } /* plant:lead-still-due */
-  acceptOffer(w.c,eCatalogSignature(w.c),w.src,{held:held, changes:editionChanges(held,w.c,pack), name:editionNameOf(w.c), told:true});
+  if(!leadStillDue(w,held)){ paintCatWaiting(); return; }
+  acceptOffer(w.c,eCatalogSignature(w.c),w.src,{held:held, changes:editionChanges(held,w.c,pack), name:editionNameOf(w.c), told:true, pressed:pressed===true});
 }
 function leadStillDue(w,held){
-  return !!w && !!held && heldFromLead() && (signedAsHeld(w.c) || signedByLead(w.c)) && eCatalogSignature(held)!==eCatalogSignature(w.c) && isCatalogUpdate(w.c,held) && +w.c.rev>(+held.rev||0);
+  return !!w && !!held && heldFromLead() && (signedAsHeld(w.c) || signedByLead(w.c)) && eCatalogSignature(held)!==eCatalogSignature(w.c) && isCatalogUpdate(w.c,held) && +w.c.rev>(+held.rev||0); /* plant:lead-still-due */
+}
+/* The revision waiting for a gap, judged again when the name asks: one no longer due is dropped, never shown as waiting. */
+function waitingNow(){
+  if(gapNext && !leadStillDue(gapNext,storedCatalog())){ clearTimeout(gapTimer); gapTimer=0; gapNext=null; }
+  return gapNext ? gapNext.c : null;
 }
 const up=n=>!!n && !n.hidden && !n.classList.contains("e-gone");
 /* THE CATALOG OF A TEAM AN ADMINISTRATOR'S ORDER BROUGHT, loaded with no press at the first gap between conversations, whatever is in use:
@@ -1108,23 +1150,19 @@ function atGap(){
    paint wears them, and taken back if the load did not land. What it brought is then said once and shown once.
    Whether it landed is read once accept has settled: Import's two routes load after a promise and return it. */
 function acceptOffer(c,sig,src,ed){
+  // What it means for this desk is read before the load settles the agent's own words.
+  const news=ed ? joinNews(newsFor(c), newsFrom(ed.held,c,ed.changes,ed.name)) : null;
   const marks=ed ? editionMarksFrom(ed.held,ed.changes,ed.name) : null;
-  const was=ed ? keepEditionMarks(c,marks) : null;
+  const was=ed ? keepEditionMarks(c,marks) : null, wasNews=ed ? keepNews(c,news) : null;
   if(ed && ed.told) leadNoteLoads(c,ed.changes.counts);
   Promise.resolve(src.accept(sig)).then(()=>{
     const now=storedCatalog(), landed=!!now && eCatalogSignature(now)===sig;
-    if(ed && !landed) putEditionMarksBack(c,was);
+    if(ed && !landed){ putEditionMarksBack(c,was); putNewsBack(c,wasNews); }
     if(landed && !(ed && ed.told)) leadNotesAsked(c);
     paintCatWaiting();
     if(!ed || !landed) return;
-    const counts=editionCountWords(ed.changes.counts);
-    // A load nobody pressed for is always said, and says whose it is: in its note's bubble where that stands now, else in the line.
-    const told=!!ed.told; /* plant:lead-next-told */
-    if(told && leadNoteShown(c.rev)){ if(marks) washEdition(marks); return; }
-    if(told) statusEvent(counts.length
-      ? editionSaid(ed.name,t("Rev {R} loaded from the team leader: {COUNTS}"),t("Revision {E} loaded from the team leader: {COUNTS}")).split("{COUNTS}").join(counts.join(", "))
-      : editionSaid(ed.name,t("Rev {R} loaded from the team leader."),t("Revision {E} loaded from the team leader.")));
-    else if(counts.length) toast(editionSaid(ed.name,t("Rev {R} loaded: {COUNTS}"),t("Revision {E} loaded: {COUNTS}")).split("{COUNTS}").join(counts.join(", ")));
+    revisionLanded(!ed.told || !!ed.pressed); /* plant:lead-next-told */
+    paintCatWaiting();
     if(marks) washEdition(marks);
   });
 }
@@ -1188,28 +1226,8 @@ function paintCatWaiting(){
   const held=storedCatalog();
   if(edWaiting && !(isCatalogUpdate(edWaiting.c,held) && eCatalogSignature(edWaiting.c)!==eCatalogSignature(held)
     && !catalogEditionOlder(edWaiting.c.version,held.version))) edWaiting=null;
-  const lead=gapNext ? gapNext.c : null;
-  const noted=syncLeadNotes(atGap,offerUp,paintCatWaiting) && !lead && !edWaiting;
-  let dot=el.querySelector(".cn-dot");
-  el.classList.toggle("is-waiting",!!(lead || edWaiting || noted));
-  if(!lead && !edWaiting && !noted){
-    if(dot) dot.remove();
-    ["role","tabindex","title","aria-label"].forEach(a=>el.removeAttribute(a));
-    el.onclick=el.onkeydown=null;
-    return;
-  }
-  if(!dot){ dot=document.createElement("span"); dot.className="cn-dot"; dot.setAttribute("aria-hidden","true"); el.insertBefore(dot,el.firstChild); }
-  const words=noted ? t("Note from the team leader")
-    : lead ? editionSaid(editionNameOf(lead),t("Load rev {R} from the team leader now"),t("Load revision {E} from the team leader now"))
-    : editionSaid(editionNameOf(edWaiting.c),t("Show rev {R}, waiting to be loaded"),t("Show revision {E}, waiting to be loaded"));
-  el.setAttribute("role","button");
-  el.setAttribute("tabindex","0");
-  el.setAttribute("title",words);
-  el.setAttribute("aria-label",words);
-  el.onclick=pressWaiting;
-  el.onkeydown=e=>{ if(e.key!=="Enter" && (e.key!==" " || !focusRingOn(el))) return; e.preventDefault(); e.stopPropagation(); if(!e.repeat) pressWaiting(); };
+  paintRevisionName(el);
 }
-function pressWaiting(){ if(gapNext) loadLeadNow(); else if(edWaiting) reopenWaiting(); else { openLeadNotes(true); paintCatWaiting(); } } /* plant:lead-press */
 function reopenWaiting(){
   const w=edWaiting, up=document.getElementById("eCatalogOffer");
   if(!w) return;
@@ -1588,7 +1606,16 @@ function takeHostCatalogFile(args){
   if(!c){ if(asked) refuseAskedFile(name,why||"parse",code); return; }
   eOfferCatalog(c,name,where,!!asked,!!asked,builtIn,notOnTeam==="off-roster");
 }
+/* What the revision's bubble needs of this module, handed over at boot. */
+function wireCatalogRevision(){
+  wireRevision({atGap:atGap, offerUp:offerUp, reopen:reopenWaiting, paint:paintCatWaiting,
+    loadNow:()=>loadLeadNow(true), /* plant:lead-press */
+    waiting:waitingNow, offered:()=>edWaiting ? edWaiting.c : null,
+    openCount:()=>{ snapshotActiveTab(); return tabs.filter(tabHasWork).length; },
+    leadName:()=>{ const l=teamLeads().find(x=>!x.removed && x.lead); return l ? leadFull(l.lead) : ""; }});
+}
 function wireHostCatalogWatch(){
+  wireCatalogRevision();
   // The notes nobody closed before this start, once the desk stands.
   setTimeout(paintCatWaiting,0);
   const h=(typeof window!=="undefined" && window.E_HOST)||null;
@@ -1605,8 +1632,9 @@ function wireHostCatalogWatch(){
   const newer=h.catalogNewer;
   /* That wait is a problem that stands in the status text, with no button, heard once through the live region the marks use;
      a host that says there is none any more takes it down, and a newer desk starting takes it with the page. */
-  if(newer && newer.version) setTimeout(()=>{ whenDoorLowers(()=>{ try{ statusProblem("newer",eNeedsNewerLine(newer.version),"say"); }catch(e){} }); },cold?2800:1400);
-  if(typeof h.onCatalogNewer==="function") h.onCatalogNewer(v=>{ if(v && v.version) whenDoorLowers(()=>statusProblem("newer",eNeedsNewerLine(v.version),"say")); else statusProblem("newer",""); });
+  const waitsForNewer=v=>revisionBlocked("newer", v && v.version ? {key:v.version, version:v.version} : null);
+  if(newer && newer.version) setTimeout(()=>{ whenDoorLowers(()=>{ try{ waitsForNewer(newer); }catch(e){} }); },cold?2800:1400);
+  if(typeof h.onCatalogNewer==="function") h.onCatalogNewer(v=>{ if(v && v.version) whenDoorLowers(()=>waitsForNewer(v)); else waitsForNewer(null); });
   eOnCatalogListing(onCatalogListing);
   if(typeof h.onPickStanding==="function") h.onPickStanding(setPickStanding);
   h.onCatalogFile((text,name,where,asked,why,builtIn,notOnTeam,code)=>{
@@ -1617,6 +1645,7 @@ export {
   paintCatalogList,
   eOfferCatalog,
   eOfferCatalogAtBoot,
+  acceptOffer,
   eOfferCatalogDialog,
   toastIfSameCatalog,
   eOfferPickedCatalog,

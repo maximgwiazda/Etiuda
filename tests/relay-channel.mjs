@@ -3202,9 +3202,14 @@ if (deskOn()) try {
       const mk = tag => ({ tag, id: "", className: "", textContent: "", type: "", children: [], attrs: {}, style: {}, parent: null, onclick: null,
         classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
         setAttribute(k, v) { this.attrs[k] = String(v); },
-        appendChild(c) { c.parent = this; this.children.push(c); if (c.id) nodes.set(c.id, c); if (c.id === "eTeamLapse") lapseMade++; return c; },
+        appendChild(c) { c.parent = this; this.children.push(c); if (c.id) nodes.set(c.id, c); if (c.id === "eRevNews") lapseMade++; return c; },
         remove() { if (this.parent) this.parent.children = this.parent.children.filter(x => x !== this); if (this.id && nodes.get(this.id) === this) nodes.delete(this.id); this.parent = null; },
-        get firstChild() { return this.children[0] || null; } });
+        get firstChild() { return this.children[0] || null; },
+        /* What the revision's bubble asks of an element besides: markup kept as text, and its one button by index. */
+        get isConnected() { return !!this.parent; }, acts: {}, html: "",
+        set innerHTML(v) { this.html = String(v); }, get innerHTML() { return this.html; },
+        querySelector(sel) { const m = /data-rv-act="(\d+)"/.exec(sel); return m ? (this.acts[m[1]] = this.acts[m[1]] || { onclick: null, focus() {} }) : null; },
+        querySelectorAll: () => [], getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, removeAttribute(k) { delete this.attrs[k]; }, addEventListener() {}, contains: () => false });
       const textOf = e => (e.textContent || "") + (e.children || []).map(textOf).join("");
       const was = { WebSocket: globalThis.WebSocket, document: globalThis.document, window: globalThis.window,
         add: globalThis.addEventListener, remove: globalThis.removeEventListener, style: globalThis.getComputedStyle };
@@ -3226,6 +3231,9 @@ if (deskOn()) try {
         const HK = await mod("hooks.js");
         HK.hooks.render = () => {};
         const ST = await mod("storage.js"), TJ = await mod("team-join.js"), SET = await mod("settings.js");
+        /* The bubble at the catalog's name, at a gap, with nothing moving. */
+        (await mod("revision.js")).wireRevision({ atGap: () => true });
+        ST.lsSet("eMotionOff", "1");
         TJ.wireTeamJoin();
         await wait(20);
 
@@ -3259,14 +3267,11 @@ if (deskOn()) try {
         };
         /* The shell's view handed to the page, as the push after a step hands it. */
         const feed = async d => { pageDesk = d; const v = await d.desk.ask("etiuda:team-join", "state"); took(v); await wait(10); return v; };
-        const notice = () => { const n = nodes.get("eTeamLapse"); return n && n.children[0] ? textOf(n.children[0]).trim() : ""; };
+        /* The bubble at the catalog's name: its title and line, its buttons left out. */
+        const notice = () => { const n = nodes.get("eRevNews"); return n ? n.html.replace(/<div class="tour-actions">.*$/, "").replace(/<[^>]+>/g, "").replace(/&#39;/g, "'").replace(/&amp;/g, "&").trim() : ""; };
         const settings = lang => { ST.lsSet("eUiLang", lang); const h = shownText(SET.settingsBodyHtml()); ST.lsSet("eUiLang", "en"); return h; };
         const dismiss = async () => {
-          const n = nodes.get("eTeamLapse");
-          /* Dismiss is the notice's last button, whatever language it was drawn in. */
-          const buttons = [];
-          (function walk(e) { if (e.tag === "button") buttons.push(e); for (const c of e.children || []) walk(c); })(n || { children: [] });
-          const b = buttons[buttons.length - 1] || null;
+          const n = nodes.get("eRevNews"), b = (n && n.acts[0] && n.acts[0].onclick) ? n.acts[0] : null;
           if (b) b.onclick();
           await wait(30);
           return !!b;
@@ -3277,6 +3282,9 @@ if (deskOn()) try {
            a member is told one line in every step, and the notices of the team leader are Studio's. */
         const LINE_EN = "The team is paused. The team leader has been notified.";
         const LINE_PL = "Zespół jest wstrzymany. Powiadomiono lidera zespołu.";
+        /* The same news in the bubble, whose title is that the updates are paused. */
+        const NOTE_EN = "Updates are pausedThe team leader has been notified.";
+        const NOTE_PL = "Aktualizacje są wstrzymanePowiadomiono lidera zespołu.";
         const TITLES = ["The team's relay is due for renewal", "The team's relay is read-only until renewed",
           "The team's relay has stopped", "The relay no longer holds the team's copy",
           "The relay does not know the team just now"];
@@ -3309,7 +3317,7 @@ if (deskOn()) try {
         ST.lsSet("eUiLang", "pl");
         await feed(trial);
         ST.lsSet("eUiLang", "en");
-        const trialPl = LINE_PL;
+        const trialPl = NOTE_PL;
         const trialNotice = notice(), trialMade = lapseMade - madeB, trialSetEn = settings("en"), trialSetPl = settings("pl");
         const trialRowEn = trialSetEn.indexOf(LINE_EN) >= 0 && trialSetEn.indexOf(TITLES[2]) < 0 && trialSetEn.indexOf("The licence or trial it came with") < 0;
         const trialRowPl = trialSetPl.indexOf(LINE_PL) >= 0;
@@ -3327,7 +3335,7 @@ if (deskOn()) try {
         const graceRow = await rowOf(paid);
         const madeC = lapseMade;
         await feed(paid);
-        const graceEn = LINE_EN;
+        const graceEn = NOTE_EN;
         const rowSays = (body) => { const h = settings("en"); return h.indexOf(LINE_EN) >= 0 && h.indexOf(body) < 0; };
         const graceNotice = notice(), graceMade = lapseMade - madeC;
         check(!!graceRow && !!graceRow.lapse && graceRow.lapse.step === "grace" && graceRow.lapse.until === BASE + 30 * DAYMS
@@ -3431,20 +3439,21 @@ if (deskOn()) try {
         const unmadeNoticeEn = notice();
         const unmadeSetEn = settings("en");
         const unmadeSetPl = settings("pl");
-        const up = document.getElementById("eTeamLapse");
+        const up = document.getElementById("eRevNews");
         if (up) up.remove();
         ST.lsSet("eUiLang", "pl");
         await feed(unmade);
+        await wait(700);
         const unmadeNoticePl = notice();
         ST.lsSet("eUiLang", "en");
         check(!!uRow && !!uRow.lapse && uRow.lapse.step === "unknown" && uRow.lapse.until === null
           && lapseMade - madeI === 2
-          && unmadeNoticeEn === LINE_EN
-          && unmadeNoticePl === LINE_PL
+          && unmadeNoticeEn === NOTE_EN
+          && unmadeNoticePl === NOTE_PL
           && unmadeSetEn.indexOf(LINE_EN) >= 0 && unmadeSetPl.indexOf(LINE_PL) >= 0,
           "978i a not-enrolled refusal with no stored lapse tells unknown, and Settings and notice say the one line in English and Polish (MOVED: the title and body): row "
-          + JSON.stringify(uRow && uRow.lapse) + ", notice en " + (unmadeNoticeEn === LINE_EN ? "match" : JSON.stringify(unmadeNoticeEn))
-          + ", notice pl " + (unmadeNoticePl === LINE_PL ? "match" : JSON.stringify(unmadeNoticePl))
+          + JSON.stringify(uRow && uRow.lapse) + ", notice en " + (unmadeNoticeEn === NOTE_EN ? "match" : JSON.stringify(unmadeNoticeEn))
+          + ", notice pl " + (unmadeNoticePl === NOTE_PL ? "match" : JSON.stringify(unmadeNoticePl))
           + ", settings en " + (unmadeSetEn.indexOf(LINE_EN) >= 0) + ", pl " + (unmadeSetPl.indexOf(LINE_PL) >= 0));
         await dismiss();
 
@@ -3500,7 +3509,7 @@ if (deskOn()) try {
         await hand(await viewWith(paid, { moveHeld: undefined, lapse: { step: "ended", until: null, readOnly: null, swept: null, seen: false } }));
         const endedNotice = notice(), endedEn = settings("en"), endedPl = settings("pl");
         const alone = (h, first, line) => h.indexOf(first) >= 0 && h.indexOf(line) < 0;
-        check(lapseMade - madeE === 1 && endedNotice === ENDED_EN && alone(endedEn, ENDED_EN, LINE_EN) && alone(endedPl, ENDED_PL, LINE_PL),
+        check(lapseMade - madeE === 1 && endedNotice === "Updates are paused" + ENDED_EN && alone(endedEn, ENDED_EN, LINE_EN) && alone(endedPl, ENDED_PL, LINE_PL),
           "978m a team ended on its relay and this desk not moved says only that the team has ended and its members were moved, on its row in English and Polish and once as a notice: notices "
           + (lapseMade - madeE) + ", text " + JSON.stringify(endedNotice) + ", settings en " + alone(endedEn, ENDED_EN, LINE_EN) + ", pl " + alone(endedPl, ENDED_PL, LINE_PL));
         await dismiss();

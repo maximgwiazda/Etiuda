@@ -25,7 +25,7 @@ function catalogKeep(){ return [E_CATALOG_STORE,E_CATALOG_KEY,nsKey("Sample"),ns
    the settings, the team and the licence live outside one. Of a layer it keeps what is not a change to the
    content: the counts, and the keys that name the desk's own file in the share. A field or key moves to the
    kept side by being added here. */
-const CLEAR_KEEP_LAYER=["Stats","Days","LooseId","Shared","SharedOwn","SharedFile","EditionMarks","LeadNotes"];
+const CLEAR_KEEP_LAYER=["Stats","Days","LooseId","Shared","SharedOwn","SharedFile","EditionMarks","News","LeadNotes"];
 const CLEAR_KEEP_PACK=["v","baseCards","useCounts","useAt","intentCounts","searchMisses","langs","days","dayIds","daysSince"];
 function packKept(raw,keep){
   let p=null;
