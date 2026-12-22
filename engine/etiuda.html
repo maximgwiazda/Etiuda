@@ -10076,6 +10076,7 @@ What is typed here stays in this browser.`;
     "Sending the latest changes…": "Wysyłanie najnowszych zmian…",
     "Type RESET to confirm.": "Do potwierdzenia trzeba wpisać RESET.",
     "Etiuda Desk is starting again as freshly installed.": "Etiuda Desk uruchamia się ponownie jak po świeżej instalacji.",
+    "The reset of Etiuda Desk did not finish. A file is perhaps in use by another program: {PATH}.": "Reset Etiudy Desk nie został dokończony. Być może pliku używa inny program: {PATH}.",
     "The reset of Etiuda Desk did not finish. Could not be removed, perhaps in use by another program or an open folder: {PATH}.": "Reset Etiudy Desk nie został dokończony. Nie udało się usunąć elementów, których być może używa inny program albo otwarty folder: {PATH}.",
     "Trying again finishes it once they are closed; stopping it keeps this desk as it is now.": "Ponowna próba dokończy reset po ich zamknięciu; przerwanie zostawi stanowisko w obecnym stanie.",
     "Try again": "Spróbuj ponownie",
@@ -42424,7 +42425,9 @@ What is typed here stays in this browser.`;
   };
   var RESET_OTHERS = "Nothing was reset: another account's work is still in place on this computer, and a reset now would delete it. Etiuda Desk tries to put it aside each time it starts, so restarting it and resetting again may work.";
   var RESET_MOVED = "The account's list of synced computers has just changed, so this computer is still on it and nothing was removed. Try again.";
-  var RESET_STOPS = { others: RESET_OTHERS, "list-moved": RESET_MOVED };
+  var RESET_UNREAD = "The reset of Etiuda Desk did not finish. A file is perhaps in use by another program: {PATH}.";
+  var RESET_STOPS = { others: RESET_OTHERS, "list-moved": RESET_MOVED, held: RESET_UNREAD };
+  var namesIn = (info) => info && Array.isArray(info.paths) ? info.paths.filter((p) => typeof p === "string" && p) : [];
   function resetDetails() {
     const h = eHost(), signed2 = signinNow().signedIn;
     let others = false;
@@ -42438,7 +42441,7 @@ What is typed here stays in this browser.`;
       syncClearKind() ? [t("The synced copy is kept while this account has a seat and for 90 days after it, or for 30 days after a trial. It comes back when the account signs in with a seat and sync on.")] : []
     ));
   }
-  function openResetConfirm(waits) {
+  function openResetConfirm(waits, info) {
     const el = resetAsk(
       "mt-reset-confirm",
       '<h3 id="eResetAskT">' + esc(t("Reset Etiuda Desk?")) + "</h3><p>" + esc(t("This removes the catalogs in Etiuda Desk's own folder, the team, settings, conversations and changes from this computer.")) + '</p><p class="mt-reset-warn" id="mtResetWarn">' + esc(t(RESET_WARNS[syncClearKind()])) + "</p>" + resetDetails() + "<label>" + esc(t("Type RESET to confirm.")) + '<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label><div class="tour-actions"><span id="mtResetSends" role="status"></span><button type="button" class="btn" id="mtResetCancel">' + esc(t("Cancel")) + '</button><button type="button" class="btn danger" id="mtResetGo" disabled>' + esc(t("Confirm")) + "</button></div>",
@@ -42449,7 +42452,7 @@ What is typed here stays in this browser.`;
     let sending2 = false, read4 = false;
     const hold = (why) => {
       if (RESET_STOPS[why]) {
-        warn.textContent = t(RESET_STOPS[why]);
+        warn.textContent = t(RESET_STOPS[why]).replace("{PATH}", namesIn(info).join(", "));
         return;
       }
       read4 = true;
@@ -42486,7 +42489,7 @@ What is typed here stays in this browser.`;
       const take = (r) => {
         if (r && r.ok) say();
         else if (r && r.reason === "unsent") openResetConfirm(r.waits || "unknown");
-        else if (r && RESET_STOPS[r.reason]) openResetConfirm(r.reason);
+        else if (r && RESET_STOPS[r.reason]) openResetConfirm(r.reason, r);
       };
       if (answer && typeof answer.then === "function") answer.then(take, () => {
       });
@@ -42529,8 +42532,7 @@ What is typed here stays in this browser.`;
   var RESET_LEFT = "The reset of Etiuda Desk did not finish. Could not be removed, perhaps in use by another program or an open folder: {PATH}.";
   var RESET_NEXT = "Trying again finishes it once they are closed; stopping it keeps this desk as it is now.";
   function unfinishedLine(info) {
-    const names = info && Array.isArray(info.paths) ? info.paths.filter((p) => typeof p === "string" && p) : [];
-    return t(RESET_LEFT).replace("{PATH}", names.join(", "));
+    return t(info && info.unread === true ? RESET_UNREAD : RESET_LEFT).replace("{PATH}", namesIn(info).join(", "));
   }
   function openUnfinishedReset(info) {
     const line = unfinishedLine(info);
@@ -42576,7 +42578,7 @@ What is typed here stays in this browser.`;
           done();
           return;
         }
-        if (r && r.notice && Array.isArray(r.paths)) openUnfinishedReset({ paths: r.paths });
+        if (r && r.notice && Array.isArray(r.paths)) openUnfinishedReset({ paths: r.paths, unread: r.unread === true });
       };
       if (answer && typeof answer.then === "function") answer.then(take, () => {
       });

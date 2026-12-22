@@ -967,6 +967,7 @@ UI_STRINGS.pl={
   "Sending the latest changes…":"Wysyłanie najnowszych zmian…",
   "Type RESET to confirm.":"Do potwierdzenia trzeba wpisać RESET.",
   "Etiuda Desk is starting again as freshly installed.":"Etiuda Desk uruchamia się ponownie jak po świeżej instalacji.",
+  "The reset of Etiuda Desk did not finish. A file is perhaps in use by another program: {PATH}.":"Reset Etiudy Desk nie został dokończony. Być może pliku używa inny program: {PATH}.",
   "The reset of Etiuda Desk did not finish. Could not be removed, perhaps in use by another program or an open folder: {PATH}.":"Reset Etiudy Desk nie został dokończony. Nie udało się usunąć elementów, których być może używa inny program albo otwarty folder: {PATH}.",
   "Trying again finishes it once they are closed; stopping it keeps this desk as it is now.":"Ponowna próba dokończy reset po ich zamknięciu; przerwanie zostawi stanowisko w obecnym stanie.",
   "Try again":"Spróbuj ponownie",

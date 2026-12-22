@@ -32,7 +32,7 @@ try {
   const tls = require("node:tls");
   tls.setDefaultCACertificates([...new Set([...tls.getCACertificates("default"), ...tls.getCACertificates("system")])]); /* plant:system-roots */
 } catch { /* the bundled roots stand */ }
-const { watchPage } = require(path.join(__dirname, "page-watch.cjs"));
+const { askInWindow, watchPage } = require(path.join(__dirname, "page-watch.cjs"));
 const { decideClose, showNotification: showNotificationOf, notifyFirstClose: notifyFirstCloseOf, setLoginItemSettings: setLoginItemSettingsOf, loginItemOn, setLinuxAutostart: setLinuxAutostartOf, linuxAutostartOn,
   createTray, buildTrayMenuTemplate, setJumpList: setJumpListOf, bubblePlace, APP_IDS } = require(path.join(__dirname, "tray.cjs"));
 /* The test build is a harness build for everything but a toast: harnessLaunch(true) reads it as a person's start, so a Test Service
@@ -97,7 +97,7 @@ function notifyFirstClose(opts) {
 const { scoreSuggestions, MESSAGE_MAX_CHARS, SUGGEST_LIMIT } = require(path.join(__dirname, "clip-suggest.cjs"));
 /* Which catalog files are carried or copied: the sync, the set-aside, Reset's warning, Reset's removal and keepCatalogCopy read the same. */
 const { CATALOG_RE: CATALOG_NAME_RE } = require(path.join(__dirname, "sync", "sync.cjs"));
-const { honourPendingReset, stageReset, keepsOthers, deliverResetNotice, retryPendingReset, stopPendingReset, LEAVE_NAME: RESET_LEAVE_NAME } = require(path.join(__dirname, "desk-reset.cjs"));
+const { honourPendingReset, holdPendingReset, stageReset, keepsOthers, deliverResetNotice, retryPendingReset, stopPendingReset, LEAVE_NAME: RESET_LEAVE_NAME } = require(path.join(__dirname, "desk-reset.cjs"));
 const deskAi = require(path.join(__dirname, "desk-ai.cjs"));
 /* THE EMBEDDED MODEL, where the package carries it beside the asar; a copy of the shell without these files suggests by words. */
 let embedLib = null;
@@ -1791,6 +1791,28 @@ function renamePatiently(from, to, tries = RENAME_RETRIES) {
     }
   }
 }
+/* A FILE ANOTHER PROGRAM HOLDS IS NEITHER A DAMAGED ONE NOR A MISSING ONE. Windows refuses its read with one of RENAME_BUSY's codes: it is
+   asked again for half a second and then thrown with `held` set, and a store that meets it writes nothing over the file and decides nothing
+   on an empty answer. Every store of the desk's own reads through here; a file missing or damaged is thrown as it came. */
+const READ_TRIES = 10;
+const HELD_AGAIN_MS = 5000;                    // what waits on a held file asks for it again after this
+let readTries = READ_TRIES;                    // one while the start waits, which asks again by itself (startWaits)
+function readOwn(file, enc) {
+  for (let i = 1; ; i++) {
+    try { return fs.readFileSync(file, enc); }
+    catch (e) {
+      if (RENAME_BUSY.indexOf(e.code) < 0) throw e; /* plant:read-held */
+      if (i >= readTries) { e.held = true; throw e; }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAIT_MS);
+    }
+  }
+}
+/* The JSON in it, null where there is none or it does not parse; thrown while it is held. */
+function readOwnJson(file) {
+  let text = "";
+  try { text = readOwn(file, "utf8"); } catch (e) { if (e.held) throw e; return null; }
+  try { return JSON.parse(text); } catch { return null; }
+}
 async function renamePatientlyAsync(from, to) {
   for (let i = 1; ; i++) {
     try { await fs.promises.rename(from, to); return; }
@@ -2091,13 +2113,14 @@ function statsSealKey(seal) { return seal.box + "\n" + seal.keyId; }
    the last answer was sealed to, until it names a box of its own. Said once. */
 function statsLastSeal() {
   if (statsSealedTo === null) {
-    try { statsSealedTo = JSON.parse(fs.readFileSync(deskTeamFile("stats-seal.json"), "utf8")); } catch { statsSealedTo = {}; }
+    try { statsSealedTo = readOwnJson(deskTeamFile("stats-seal.json")) || {}; } catch { return null; } /* held: asked again, and nothing is sealed meanwhile */
   }
   return statsSealedTo && typeof statsSealedTo === "object" ? statsSealedTo : {};
 }
 let statsBoxKeptSaid = "";
 function statsBoxKept(seal) {
   const last = statsLastSeal();
+  if (!last) return true; /* plant:stats-seal-held */
   let kept = false;
   kept = last.team === seal.team && last.box === seal.box && typeof last.keyId === "string" && last.keyId !== seal.keyId; /* plant:stats-box-kept */
   if (kept && statsBoxKeptSaid !== statsSealKey(seal)) {
@@ -2248,7 +2271,7 @@ function statsNamedLast() {
   if (statsWroteNamed) return statsWroteNamed.id;
   if (statsNamedKept === null) {
     let v = null;
-    try { v = JSON.parse(fs.readFileSync(deskTeamFile("stats-named.json"), "utf8")); } catch { v = null; }
+    try { v = readOwnJson(deskTeamFile("stats-named.json")); } catch { return ""; } /* held: the next pass asks again */ /* plant:stats-named-held */
     statsNamedKept = v && typeof v.id === "string" ? v.id : "";
   }
   return statsNamedKept;
@@ -2291,7 +2314,7 @@ function tryLiveStats(win) {
   if (statsHeld) { writeStatsAnswer(statsHeld); return; }
   /* A team file that names another box for the lead seals the answer again at once, its figures unchanged or not. */
   const now = statsSeal(), last = statsLastSeal();
-  if (now && now.seal && last.team === now.seal.team && last.box && last.box !== now.seal.box) askStats(win, "span"); /* plant:stats-box-reseal */
+  if (now && now.seal && last && last.team === now.seal.team && last.box && last.box !== now.seal.box) askStats(win, "span"); /* plant:stats-box-reseal */
 }
 
 /* ---- HPKE, RFC 9180 base mode: DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-128-GCM ----------
@@ -2938,7 +2961,7 @@ function deskSetFile(who, as) { return path.join(app.getPath("userData"), "Previ
    key is ever made in place of a key that is only held by another program. */
 function deskSetRead(file) {
   let d = null, text = "";
-  try { text = fs.readFileSync(file, "utf8"); } catch (e) { if (e.code === "ENOENT") return null; throw e; } /* plant:set-held */
+  try { text = readOwn(file, "utf8"); } catch (e) { if (e.code === "ENOENT") return null; throw e; } /* plant:set-held */
   try { d = JSON.parse(text); } catch { d = null; }
   return d && d.kind === DESK_SET_KIND && d.format === 1 && d.set && typeof d.set === "object" && !Array.isArray(d.set) ? d.set : {};
 }
@@ -2982,9 +3005,12 @@ function deskSetPut(turn, newer) {
   deskSetKeep(turn.who, turn.set); /* plant:set-home-first */
   keepUnkept();
   rotateDesk();
-  writeReplacing(deskFile(), JSON.stringify(Object.assign(next, turn.set, { owner: turn.who, keys: deskKeys })));
+  const text = JSON.stringify(Object.assign(next, turn.set, { owner: turn.who, keys: deskKeys }));
+  writeReplacing(deskFile(), text);
   deskSetForget();
-  deskKeys = readDesk();
+  /* By the text just written: a scanner opening the new file would refuse its read with the earlier set already forgotten, and the
+     next act would then make a new key over this one. */
+  deskKeys = readDesk(text); /* plant:set-read-back */
   deskWritten = true;
 }
 /* All this run holds for the set that left, so nothing of it is worked with, written or sent under the next one's key. */
@@ -3669,7 +3695,7 @@ function reloadLoadedCatalog() {
   try {
     const st = fs.statSync(file);
     if (!st.isFile() || st.size > LOADED_CATALOG_MAX || st.size < 1) return;
-    text = fs.readFileSync(file, "utf8");
+    text = readOwn(file, "utf8");
   } catch { return; }
   const doc = catalogDocIn(text);
   if (!doc || doc.kind !== "etiuda-catalog") return;
@@ -4237,7 +4263,7 @@ function answerKeepPut(name, text) {
     return false;
   }
 }
-function answerKeepGet(name) { try { return fs.readFileSync(answerKeepFile(name), "utf8"); } catch { return ""; } }
+function answerKeepGet(name) { try { return readOwn(answerKeepFile(name), "utf8"); } catch (e) { if (e.held) throw e; return ""; } }
 function answerKeepDrop(name) { try { fs.unlinkSync(answerKeepFile(name)); } catch { /* not kept */ } }
 function writeAnswer(use, pin, catalogDoc, toLead, askId) {
   const me = branchIdentity(true);
@@ -6072,10 +6098,10 @@ function inviteAccepted(j) {
   if (inv.rt && inv.inv) { /* plant:invite-spent-kept */
     try {
       const stateFile = relayMirrorOf(inv.rt) + ".json";
-      const st = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+      const st = JSON.parse(readOwn(stateFile, "utf8"));
       if (st && st.tokenUsedIds && st.tokenUsedIds[inv.inv] === true) return true;
       if (st && st.tokenUsed === true && (!st.tokenUsedIds || Object.keys(st.tokenUsedIds).length === 0)) return true;
-    } catch { /* mirror absent or damaged */ }
+    } catch (e) { if (e.held) return true; /* mirror absent or damaged; one held is taken as accepted, so the request is withdrawn */ }
   }
   return false;
 }
@@ -6090,9 +6116,9 @@ function requestSent(j) {
   if (known && (channelProgram.inviteSent(inv.inv) === true || channelProgram.replyLost(inv.inv) === true)) return true;
   if (inv.rt) {
     try {
-      const st = JSON.parse(fs.readFileSync(relayMirrorOf(inv.rt) + ".json", "utf8"));
+      const st = JSON.parse(readOwn(relayMirrorOf(inv.rt) + ".json", "utf8"));
       return !!st && ((st.invitedIds && st.invitedIds[inv.inv] === true) || (st.replyLostIds && st.replyLostIds[inv.inv] === true));
-    } catch { /* mirror absent or damaged */ }
+    } catch (e) { if (e.held) return true; /* mirror absent or damaged */ }
   }
   return !known;
 }
@@ -6979,7 +7005,8 @@ function relayRun() {
   const team = want.team, mirror = relayMirrorOf(want.rt);
   try { fs.mkdirSync(mirror, { recursive: true }); }
   catch (e) { teamSay("the folder for the team's files on this computer, " + mirror + ", could not be made - " + e.message); relayAt = ""; return null; }
-  relayChannel = RelayChannel().createChannel(signinRelaySeatIo(team, want.url, {
+  let made = null;
+  try { made = RelayChannel().createChannel(signinRelaySeatIo(team, want.url, {
     rt: want.rt, url: want.url, mirror: mirror, stateFile: mirror + ".json", write: writeReplacing,
     pin: () => { const now = pinFor(want) || pin; return { teamId: team, rt: want.rt, lead: { keyId: now.keyId, public: now.public } }; },
     me: () => {
@@ -7113,7 +7140,19 @@ function relayRun() {
     },
     request: relayRequest, connect: relayConnect,
     say: line => teamSay("team " + team + ": " + line),
-  }));
+  })); }
+  catch (e) {
+    relayAt = "";
+    signinRelaySeatIo(null);
+    if (!e.held) throw e;
+    /* Another program holds the channel's record: no channel opens on an empty one, and the record is asked for again. */
+    teamSay("team " + team + ": " + mirror + ".json is held by another program, so the server is not reached yet - " + e.message);
+    clearTimeout(relayTimer);
+    relayTimer = setTimeout(() => { relayTimer = null; relayRun(); }, HELD_AGAIN_MS); /* plant:relay-held-again */
+    if (relayTimer.unref) relayTimer.unref();
+    return null;
+  }
+  relayChannel = made;
   relayChannel.start();
   return relayChannel;
 }
@@ -7146,7 +7185,7 @@ function historyDir() {
 }
 function historyMarkRead(base) {
   if (historyMark !== undefined) return historyMark;
-  try { historyMark = JSON.parse(fs.readFileSync(path.join(base, "scoped.json"), "utf8")); } catch { historyMark = null; }
+  historyMark = readOwnJson(path.join(base, "scoped.json")); /* held, it throws, and whose the kept versions are is asked again */ /* plant:history-mark-held */
   if (!historyMark || typeof historyMark !== "object") historyMark = null;
   return historyMark;
 }
@@ -7241,12 +7280,13 @@ function historyEntryOk(v) {
 }
 /* The text a kept version holds, and a blob that does not match its own name throws. */
 function historyText(sha) {
-  const buf = zlib.gunzipSync(fs.readFileSync(historyBlob(sha)));
+  const buf = zlib.gunzipSync(readOwn(historyBlob(sha)));
   if (sha256Hex(buf) !== sha) throw new Error("the kept copy does not match its name");
   return buf.toString("utf8");
 }
 /* An index that will not read is made again from the blobs, which then belong to no file: nothing kept is lost to it.
-   Each is last seen at the rebuild, not at its copy's time, or the next save prunes every copy older than the days. */
+   Each is last seen at the rebuild, not at its copy's time, or the next save prunes every copy older than the days. A copy another
+   program holds stops it: left out of the index, the next sweep would delete it. */
 function historyRebuilt() {
   let names = [];
   try { names = fs.readdirSync(historyDir()); } catch { return []; }
@@ -7258,19 +7298,19 @@ function historyRebuilt() {
       const text = historyText(m[1]), st = fs.statSync(historyBlob(m[1])), at = Math.round(st.mtimeMs);
       out.push(Object.assign({ sha: m[1], path: "", size: Buffer.byteLength(text, "utf8"), gz: st.size, first: at, last: Date.now(),
         wrote: false }, historyFacts(text)));
-    } catch { /* a blob that does not open is left where it is */ }
+    } catch (e) { if (e.held) throw e; /* a blob that does not open is left where it is */ } /* plant:history-rebuild-held */
   }
   if (out.length) console.error("etiuda: the catalog history's index did not read, so it was made again from " + out.length + " kept copies");
   return out;
 }
+/* The index, thrown while another program holds it: nothing is kept, listed or swept until it reads. */
 function historyRead() {
   const dir = historyDir();
   if (historyIndex && historyIndexDir === dir) return historyIndex;
-  let doc = null;
-  try { doc = JSON.parse(fs.readFileSync(path.join(dir, HISTORY_INDEX), "utf8")); } catch { doc = null; }
+  const doc = readOwnJson(path.join(dir, HISTORY_INDEX)); /* plant:history-held */
+  const versions = doc && doc.kind === HISTORY_KIND && Array.isArray(doc.versions) ? doc.versions.filter(historyEntryOk) : historyRebuilt();
   historyIndexDir = dir;
-  historyIndex = { versions: doc && doc.kind === HISTORY_KIND && Array.isArray(doc.versions)
-    ? doc.versions.filter(historyEntryOk) : historyRebuilt() };
+  historyIndex = { versions: versions };
   return historyIndex;
 }
 /* Pure: which versions stay, by the rule at the head of this section. The cap counts each content once. */
@@ -7362,7 +7402,9 @@ function historyKeepFile(file) {
   return entry ? { entry: entry } : null;
 }
 function historyFind(sha, file) {
-  return historyRead().versions.find(v => v.sha === String(sha || "") && v.path === String(file || "")) || null;
+  let versions = [];
+  try { versions = historyRead().versions; } catch (e) { console.error("etiuda: the catalog history could not be read - " + e.message); }
+  return versions.find(v => v.sha === String(sha || "") && v.path === String(file || "")) || null;
 }
 /* What may be put back, and what may be put back over: a catalog with no signature and no seal. The desk never writes a
    catalog somebody signed, nor writes over one. */
@@ -7487,14 +7529,15 @@ let deskRestored = "";                         // when the backup this run opene
 let deskIsNew = false;                         // no desk file at all, nor a backup: a first run
 /* The items a backup gave, by hash (sync.cjs restoredOf), until the store's sync has taken back what the store holds past them (restoredBack);
    kept in store/restored.json meanwhile, so a run that merges nothing hands them to the next start. A file that does not read as one is
-   kept aside beside it, named by its bytes, and said to the page as a refused desk file is; the start goes on with no restore. */
+   kept aside beside it, named by its bytes, and said to the page as a refused desk file is; the start goes on with no restore. One that
+   another program holds is thrown, since a merge without it would publish what the backup lacks as removed. */
 const DESK_RESTORED_KIND = "etiuda-desk-restored";
 let deskFromBackup = null;
 let restoredUnread = "";                       // the copy this run kept of a restore file it could not read: every read of the desk says it
 function deskRestoredKept() {
   const file = storeSyncDir("restored.json");
   let buf;
-  try { buf = fs.readFileSync(file); } catch { return null; }
+  try { buf = readOwn(file); } catch (e) { if (e.held) throw e; return null; } /* plant:restored-held */
   let v = null;
   try { v = JSON.parse(buf.toString("utf8")); } catch { v = null; }
   const items = v && v.kind === DESK_RESTORED_KIND && v.format === 1 && v.items && typeof v.items === "object" && !Array.isArray(v.items) ? v.items : null;
@@ -7546,7 +7589,7 @@ function seeRefused(kept) {
 function keepUnkept() {
   if (deskNewer) throw new Error("desk.json was saved by a later Etiuda, so this version leaves it as it is"); /* plant:desk-newer-write */
   if (!deskUnkept) return;
-  noteRefused(keepAside(fs.readFileSync(deskUnkept)), deskRestored);
+  noteRefused(keepAside(readOwn(deskUnkept)), deskRestored);
   deskUnkept = "";
 }
 function settleRefused(refused, unread, live, doc) {
@@ -7564,8 +7607,18 @@ function settleRefused(refused, unread, live, doc) {
   if (restoredUnread) noteRefused(restoredUnread, "", true); /* plant:restored-unread-said */
 }
 /* The live file first, then the backups oldest-last, so a desk that will not parse costs the
-   last run's state rather than all of it. A refused file is left where it is and kept aside. */
-function readDesk() {
+   last run's state rather than all of it. A refused file is left where it is and kept aside. A file another program holds is none of
+   these: readDesk throws, `held` set, with what this run knew left as it was, so no older copy opens in its place and nothing is written.
+   `written` is the text this run has just put in the live file, taken for its read. */
+function readDesk(written) {
+  const was = { newer: deskNewer, savedAt: deskSavedAt, restored: deskRestored };
+  try { return deskFilesRead(written); }
+  catch (e) {
+    if (e && e.held) { deskNewer = was.newer; deskSavedAt = was.savedAt; deskRestored = was.restored; }
+    throw e;
+  }
+}
+function deskFilesRead(written) {
   deskNewer = null;
   deskSavedAt = {};
   const tried = [deskFile()];
@@ -7574,8 +7627,12 @@ function readDesk() {
   let unread = false;
   for (const file of tried) {
     let buf;
-    try { buf = fs.readFileSync(file); }
-    catch (e) { if (file === tried[0] && e.code !== "ENOENT") unread = true; continue; }
+    try { buf = file === tried[0] && typeof written === "string" ? Buffer.from(written, "utf8") : readOwn(file); }
+    catch (e) {
+      if (e.held) throw e; /* plant:desk-held */
+      if (file === tried[0] && e.code !== "ENOENT") unread = true;
+      continue;
+    }
     let keys = null, doc = null;
     try { doc = JSON.parse(buf.toString("utf8")); keys = migrateDesk(doc, DESK_MIGRATIONS, DESK_SCHEMA); } catch { keys = null; }
     if (!keys && deskFromLater(doc)) { deskNewer = { app: releaseOf(doc.app), schema: doc.schema }; break; } /* plant:desk-newer */
@@ -7585,7 +7642,8 @@ function readDesk() {
       continue;
     }
     deskRestored = (file === tried[0]) ? "" : String((doc && doc.saved) || "");
-    if (!deskFromBackup) deskFromBackup = deskRestoredKept(); /* plant:restored-kept */
+    if (!deskFromBackup) try { deskFromBackup = deskRestoredKept(); } /* plant:restored-kept */
+    catch (e) { if (typeof written !== "string") throw e; /* read at the next load */ }
     if (file !== tried[0] && !deskFromBackup) {
       deskFromBackup = SyncLib().restoredOf(keys); /* plant:restored-hashed */
       try { fs.mkdirSync(storeSyncDir(), { recursive: true }); writeReplacing(storeSyncDir("restored.json"), JSON.stringify({ kind: DESK_RESTORED_KIND, format: 1, items: deskFromBackup })); }
@@ -8043,7 +8101,12 @@ ipcMain.on("etiuda:desk", (e) => {
   if (!fromEngine(e)) { e.returnValue = null; return; }
   const id = e.sender.id;
   if (!deskGiven.has(id)) e.sender.once("destroyed", () => { deskGiven.delete(id); deskBridge().forget(id); });
-  deskKeys = readDesk();
+  /* Held, the desk is what this run last read or wrote there; with nothing read yet the page is told it could not be (storage.js eHostDesk). */
+  try { deskKeys = readDesk(); }
+  catch (x) {
+    console.error("etiuda: the desk could not be read - " + x.message);
+    if (!x.held || deskKeys === undefined) { e.returnValue = "unread"; return; } /* plant:desk-load-held */
+  }
   deskGiven.set(id, deskKeys);
   deskBridge().load(id);
   e.returnValue = JSON.stringify(deskKeys);
@@ -8068,9 +8131,42 @@ ipcMain.handle("etiuda:desk-patch", (e, text, took) =>
    is written and closing asks as ruled. The next start unlinks and restores every window's saved tabs. */
 const sessionHeld = new Map();
 let pendingSavedTabs = null;
+/* Saved conversations another program held when they were asked for: read again at each page's load and before each write, which adds them to
+   what is open. savedTabsLate is false while they are still held, and nothing is then written over them. */
+let tabsUnread = false;
+function savedTabsLate(keep) {
+  if (!tabsUnread || (!keep && storeTabsLeft())) return true; /* storeTabsBack reads the copy of whoever left itself */
+  const text = readSavedTabs(tabsFile(), keep);
+  if (text === null) return false;
+  pendingSavedTabs = text;
+  return true;
+}
 
 function tabsFile() {
   return path.join(app.getPath("userData"), "tabs.json");
+}
+/* tabs.json IS SPENT once its conversations are in a page or in another copy. A program that shares reading alone lets it be read and not
+   removed: it is then marked, by a file whose being there is the whole of it, handed to no page, asked to go until it has, and written over
+   by the next seal, which takes the mark away. */
+let tabsSpentHere = false, tabsSpentTimer = null;
+const tabsSpentAt = () => path.join(app.getPath("userData"), "tabs-spent");
+const tabsSpent = () => tabsSpentHere || fs.existsSync(tabsSpentAt()); /* plant:tabs-spent */
+function tabsUnmark() {
+  try { fs.unlinkSync(tabsSpentAt()); } catch (e) { if (e.code !== "ENOENT") return false; }
+  tabsSpentHere = false;
+  return true;
+}
+/* Answers whether it has gone. */
+function tabsSpend() {
+  clearTimeout(tabsSpentTimer);
+  let gone = true;
+  try { fs.unlinkSync(tabsFile()); } catch (e) { gone = e.code === "ENOENT"; }
+  if (gone && tabsUnmark()) return true;
+  tabsSpentHere = true;
+  if (!gone) try { fs.writeFileSync(tabsSpentAt(), ""); } catch (e) { console.error("etiuda: the saved tabs could not be marked as read - " + e.message); } /* plant:tabs-spent-kept */
+  tabsSpentTimer = setTimeout(() => { if (tabsSpent()) tabsSpend(); }, HELD_AGAIN_MS); /* plant:tabs-spent-again */
+  if (tabsSpentTimer.unref) tabsSpentTimer.unref();
+  return gone;
 }
 
 /* `file` the set-aside folder's own (storeTabsAside), else the quit's. What the person had typed in an editor or in Quick facts (the
@@ -8080,6 +8176,7 @@ function writeSavedTabs(win, file = tabsFile()) {
   /* plant:installer-keeps-draft */
   /* The copy of whoever left stands in this file: nobody signed in has that copy kept already, and another person's are not written over it. */
   if (file === tabsFile() && storeTabsLeftOther()) return storeTabsWait();
+  if (!savedTabsLate(true)) return false; /* plant:tabs-unread */
   const typed = !(file === tabsFile() && signinWorksNow());
   const typingOf = parsed => typed && tabsTyped(parsed) ? { typing: parsed.typing } : {};
   try {
@@ -8109,6 +8206,10 @@ function writeSavedTabs(win, file = tabsFile()) {
         } catch (_) {}
       }
     }
+    if (pendingSavedTabs) {
+      const late = JSON.parse(pendingSavedTabs);
+      windowSessions.push(Object.assign({ id: "late", tabs: late.tabs, activeTabId: late.activeTabId }, typingOf(late))); /* plant:tabs-late */
+    }
     if (windowSessions.length === 0) return "empty";
     if (!branchSealable()) return false;
     const payload = JSON.stringify({ v: 1, windows: windowSessions });
@@ -8117,6 +8218,7 @@ function writeSavedTabs(win, file = tabsFile()) {
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     if (file === tabsFile()) storeTabsCountAnew();
     writeReplacing(file, sealed);
+    if (file === tabsFile() && tabsSpent() && !tabsUnmark()) return false; /* still marked, it would be read by nobody */ /* plant:tabs-unmark */
     return true;
   } catch (e) {
     console.error("etiuda: saved tabs could not be written - " + e.message);
@@ -8124,13 +8226,16 @@ function writeSavedTabs(win, file = tabsFile()) {
   }
 }
 
+/* The conversations as one session's text, "" for none, null while another program holds the file. */
 function readSavedTabs(file = tabsFile(), keep = false) {
   /* plant:installer-restores-draft */
   /* The copy of whoever left is read by storeTabsBack alone, which knows whose it is. */
   if (!keep && file === tabsFile() && storeTabsLeft()) return "";
+  if (file === tabsFile() && tabsSpent()) { tabsSpend(); return ""; }
   try {
     if (!fs.existsSync(file)) return "";
-    const sealed = fs.readFileSync(file);
+    const sealed = readOwn(file);
+    if (file === tabsFile()) tabsUnread = false;
     let plain = "";
     try {
       plain = safeStorage.decryptString(sealed);
@@ -8168,12 +8273,14 @@ function readSavedTabs(file = tabsFile(), keep = false) {
       result = plain;
     }
     if (result) {
-      if (!keep) try { fs.unlinkSync(file); } catch (e) {}
+      if (!keep && file === tabsFile()) tabsSpend(); /* plant:tabs-spend-read */
+      else if (!keep) try { fs.unlinkSync(file); } catch (e) {}
       return result;
     }
     return "";
   } catch (e) {
     console.error("etiuda: saved tabs could not be read - " + e.message);
+    if (e.held) { if (file === tabsFile()) tabsUnread = true; return null; } /* plant:tabs-held */
     return "";
   }
 }
@@ -8210,7 +8317,7 @@ ipcMain.on("etiuda:session", (e, op, key, value) => {
     }
     const m = sessionHeld.get(id);
     if (op === "get") out = m.has(key) ? m.get(key) : null;
-    else if (op === "set" && typeof value === "string") { m.set(key, value); out = true; if (key === "eSessionTabs" && typeof storeTabsAgain === "function") storeTabsAgain(); }
+    else if (op === "set" && typeof value === "string") { m.set(key, key === "eSessionTabs" && typeof typingWith === "function" ? typingWith(value) : value); out = true; if (key === "eSessionTabs" && typeof storeTabsAgain === "function") storeTabsAgain(); }
     else if (op === "del") { m.delete(key); out = true; }
     else if (op === "clear") { m.clear(); out = true; }
     if (op !== "get" && (key === "eSessionTabs" || op === "clear") && typeof typingSoon === "function") typingSoon();
@@ -8441,7 +8548,7 @@ function closeNow(win) {
   win.etiudaCloseOk = true;
   /* The seal is written again first, for the screen may have moved since the question; where that write fails the first seal stands. */
   if ((win.etiudaQuitAsked && win.etiudaQuitSealed) || win.etiudaCloseSealed) {
-    try { if (writeSavedTabs(win) === "empty") fs.unlinkSync(tabsFile()); } catch { /* the first seal stands */ }
+    try { if (writeSavedTabs(win) === "empty") tabsSpend(); } catch { /* the first seal stands */ }
   }
   /* A quit calls app.quit itself, as the tray's Quit always did, so every window goes with it. */
   if (win.etiudaQuitAsked) { quitting = true; try { app.quit(); } catch { /* already leaving */ } return; }
@@ -8457,7 +8564,7 @@ function closeAnswered(win, a) {
   if (a === "stay") {
     clearTimeout(win.etiudaCloseWait); win.etiudaCloseWait = null; win.etiudaCloseAsking = false;
     /* Cancel keeps the program, so a seal written for the end of it must not outlive it to bring conversations back later. */
-    if ((win.etiudaQuitSealed || win.etiudaCloseSealed) && !storeTabsLeft()) { try { fs.unlinkSync(tabsFile()); } catch { /* none was written */ } }
+    if ((win.etiudaQuitSealed || win.etiudaCloseSealed) && !storeTabsLeft()) tabsSpend();
     win.etiudaQuitAsked = false; win.etiudaQuitSealed = false; win.etiudaCloseSealed = false;
     return;
   }
@@ -9009,7 +9116,7 @@ function resetWaitsNow() {
   const held = storeSyncHeld, here = goes && !storeApart() ? storeAsideFiles(raw) : [];
   if ((left && left.length) || leftOwn || storeAsides(storeSeatedWho()).length || held.some(h => h.startsWith("k:") || here.indexOf(h.slice(2)) >= 0)) return "some";
   /* A relay team's mirror is the catalog folder: the person's own catalogs, which the Reset takes, are not read for the sync. */
-  if (left === null || (held.indexOf("f:") >= 0 && here.some(n => !isTheSample(path.join(raw, n))))) return "unknown"; /* plant:reset-unknown-waits */
+  if (left === null || storeAsides(storeSeatedWho()).held || (held.indexOf("f:") >= 0 && here.some(n => !isTheSample(path.join(raw, n))))) return "unknown"; /* plant:reset-unknown-waits */
   return "";
 }
 /* The Reset's Confirm, sync on: what waits is sent for RESET_SEND_MS at most, and the page is told what still does. */
@@ -9047,6 +9154,8 @@ ipcMain.handle("etiuda:desk-reset", async (e, read) => {
   /* Nothing goes while something still waits to sync, until the person has read that it will be lost (`read`, after resetSend said so). */
   const waits = resetSyncOn() && !(read === true && !!who && resetRead === who) ? resetWaits() : "";
   if (waits) return { ok: false, reason: "unsent", waits: waits }; /* plant:reset-hold */
+  /* What an earlier Reset still owes is read before anything is sent: while its file is held, this one could not add to it. */
+  try { resetLeaveRead(); } catch (err) { return { ok: false, reason: "held", changed: false, paths: [path.basename(resetLeaveFile())] }; } /* plant:reset-leave-first */
   /* The store is left first, its sync stopped before: a cycle ending before the leave reaches the relay would send the place and let the note
      of it go. Where the list moves at each try nothing has been sent or removed yet, and nothing is. */
   const keys = storeLocal() || storeLeaveKeys();
@@ -9059,18 +9168,22 @@ ipcMain.handle("etiuda:desk-reset", async (e, read) => {
       resetLeaveAdd(owed);
       /* A Reset that then stops short keeps this computer's key, and it enrols again under it. */
       if (owed.store) storeAway(keys.rt, "left");
-    } catch { /* not kept: the reset goes on, as it did before it signed out first */ }
+    } catch (err) {
+      /* Held: nothing is staged, and the sync starts again. Refused in any other way, the reset goes on, as it did before it signed out first. */
+      if (RENAME_BUSY.indexOf(err.code) >= 0) { if (keys) storeTurn(); return { ok: false, reason: "held", changed: false, paths: [path.basename(resetLeaveFile())] }; }
+    }
     await Promise.race([resetLeaveAgain(), new Promise(r => { const tm = setTimeout(r, RESET_LEAVE_WAIT_MS); if (tm.unref) tm.unref(); })]);
   }
   const userData = app.getPath("userData");
   let catalogSetting = "";
   try {
-    const env = JSON.parse(fs.readFileSync(deskFile(), "utf8"));
+    const env = JSON.parse(readOwn(deskFile(), "utf8"));
     const keys = typeof env.keys === "string" ? JSON.parse(env.keys || "{}") : (env.keys || {});
     catalogSetting = String(keys[CATALOG_FOLDER_KEY] || "");
-  } catch (err) { catalogSetting = ""; }
+  } catch (err) { catalogSetting = err.held && deskKeys ? String(deskKeys[CATALOG_FOLDER_KEY] || "") : ""; }
   const staged = stageReset({ userData: userData, catalogSetting: catalogSetting, defaultCatalog: defaultCatalogFolder(), defaultDeskRoot: defaultDeskRoot(), who: who, apart: storeApart(), ownerOf: storeOwnerName });
   if (staged && staged.ok) {
+    resetNotice = null;
     try { setStartWithWindows(false); } catch (err) { /* start with Windows could not be changed */ }
     relaunchAfterReset();
   }
@@ -9090,8 +9203,21 @@ ipcMain.handle("etiuda:reset-retry", (e) => {
 ipcMain.handle("etiuda:reset-stop", (e) => {
   if (!fromEngine(e)) return { ok: false, reason: "refused" };
   resetNotice = null;
-  return stopPendingReset({ userData: app.getPath("userData"), holdsLock: true });
+  return resetStop();
 });
+/* A marker held at the start says that its Reset waits as soon as it reads, or the next start would run it over the work made since. */
+function resetMark() {
+  const again = setTimeout(() => {
+    if (resetNotice && !holdPendingReset({ userData: app.getPath("userData"), holdsLock: true })) resetMark(); /* plant:reset-mark-again */
+  }, HELD_AGAIN_MS);
+  if (again.unref) again.unref();
+}
+/* The Reset called off. A marker another program holds is asked for again until it goes, or the next start would run the Reset the person stopped. */
+function resetStop() {
+  const r = stopPendingReset({ userData: app.getPath("userData"), holdsLock: true });
+  if (r.reason === "held") { const again = setTimeout(resetStop, HELD_AGAIN_MS); if (again.unref) again.unref(); } /* plant:reset-stop-again */
+  return r;
+}
 /* THE LISTING IS SENT, not only asked for: once at boot, and again whenever the set of files in it, by place, id,
    edition and hash, changes, so a rename or a newer edition under another name reaches the page, which decides what
    it means. A date moving alone is no change, and nothing is sent while the folder does not answer. This is not
@@ -11701,6 +11827,21 @@ function signinLabHeld() {
    shipped table, so a sign-in held is kept for the answer to judge. A sign-in, renewal or sign out in flight finishes first.
    `managed` rides beside it, unwritten, for every caller. */
 let signinTableBase, signinPinStamp = "";
+/* signin.json's text, "" where there is none or it is too large. This program alone writes the file, so while another holds it the text it
+   last read or wrote there stands; with none yet it throws, `held` set, and nobody is taken for signed out. */
+let signinTextKept;
+function signinFileNow() {
+  const at = path.join(app.getPath("userData"), SIGNIN_FILE);
+  try {
+    let within = true;
+    within = fs.statSync(at).size <= SIGNIN_FILE_MAX; /* plant:file-max */
+    signinTextKept = within ? readOwn(at, "utf8") : "";
+  } catch (e) {
+    if (e.held && signinTextKept === undefined) throw e; /* plant:signin-held */
+    if (!e.held) signinTextKept = "";
+  }
+  return signinTextKept;
+}
 function signinState() {
   const managed = managedPolicy(), stamp = JSON.stringify(managed);
   const me = signinIdentity(false), key = me ? me.key : "";
@@ -11711,13 +11852,7 @@ function signinState() {
   if (signinTableBase === undefined) signinTableBase = SIGNIN_PROVIDERS;
   const pinned = signinPinTable(signinTableBase, managed);
   SIGNIN_PROVIDERS = managed.waiting === true ? signinTableBase : pinned; /* plant:signin-file-unpinned */
-  let text = "";
-  try {
-    const at = path.join(app.getPath("userData"), SIGNIN_FILE);
-    let within = true;
-    within = fs.statSync(at).size <= SIGNIN_FILE_MAX; /* plant:file-max */
-    text = within ? fs.readFileSync(at, "utf8") : "";
-  } catch { text = ""; }
+  const text = signinFileNow();
   signinStore = signinFileRead(text, SIGNIN_DESK_PACKED); /* plant:door-file-packed */
   const rawHeld = signinStore.held;
   signinStore = signinFileHeld(signinStore, text, me ? me.key : ""); /* plant:file-held */
@@ -11738,7 +11873,9 @@ function signinSaved(s) {
 function signinSave() {
   const clock = signinClockNow();
   try {
-    writeReplacing(path.join(app.getPath("userData"), SIGNIN_FILE), signinClockText(signinFileMarkText(signinFileText(signinSaved(signinState())), signinSign), signinClock, signinSign)); /* plant:file-mark-save */
+    const text = signinClockText(signinFileMarkText(signinFileText(signinSaved(signinState())), signinSign), signinClock, signinSign); /* plant:file-mark-save */
+    writeReplacing(path.join(app.getPath("userData"), SIGNIN_FILE), text);
+    signinTextKept = text;
     signinClockKept = clock.desk;
   } catch (e) { console.error("etiuda: the sign-in could not be kept - " + e.message); }
 }
@@ -12184,7 +12321,13 @@ function moveSettle(team) {
   moveUnkept = !leaves.every(x => keepTeamCatalogs(x, t.order && t.order.from && t.order.from.team === x ? t.order.from.name : ""));
   if (moveUnkept) return false;
   /* An administrator's move leaves the person's changes with the catalog they were made to; a team given another leader takes them along. */
-  const owed = !t.order && pinTrusted(t.shows || t.from) ? moveCarried(t) : []; /* plant:move-carry */
+  let owed = [];
+  try { if (!t.order && pinTrusted(t.shows || t.from)) owed = moveCarried(t); } /* plant:move-carry */
+  catch (e) {
+    console.error("etiuda: team " + (t.shows || t.from) + " is not left yet, the changes made there could not be read - " + e.message);
+    moveUnkept = true;
+    return false;
+  }
   for (const x of leaves) {
     try { forgetLead(x); } catch (e) { console.error("etiuda: a team this desk was moved from could not be left - " + e.message); } /* plant:move-forget */
   }
@@ -12211,7 +12354,8 @@ function keepTeamCatalogs(team, name) {
   const dir = relayMirrorOf(ch.rt), stopped = why => { console.error("etiuda: team " + team + " is not left yet, its catalog not kept - " + why); return false; };
   let names = [];
   try { names = fs.readdirSync(dir).filter(n => /\.ec$/i.test(n)); } catch (e) { if (e.code !== "ENOENT") return stopped(e.message); }
-  const file0 = teamTextChosen(dir).doc;
+  const chosen = teamTextChosen(dir), file0 = chosen.doc;
+  if (chosen.unreadable) return stopped("its team file could not be read"); /* an author's catalogs are known by it alone */
   const authors = file0 && teamWhole(file0) && file0.lead.public === pin.public ? RelayChannel().authorsOf(file0, String(ch.rt)) : [];
   const teams = doc => catalogSigValid(doc, pin.public, pin.keyId) || authors.some(a => a.catalog === doc.id && catalogSigValid(doc, a.public, a.keyId));
   for (const n of names) {
@@ -12452,7 +12596,8 @@ function moveHeldBack(t) {
   return false;
 }
 /* This desk's own working copies in the mirror the move showed, as [kind, stem, text, file], read before that team is let go: a team
-   envelope opened with the keys still held, a copy sealed to the old lead's box from the history this desk kept of it. */
+   envelope opened with the keys still held, a copy sealed to the old lead's box from the history this desk kept of it. Thrown while another
+   program holds one of them, since the team's keys go with it and nothing carries that copy later. */
 function moveCarried(t) {
   const ch = teamChannel[t.shows || t.from], me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "", out = [];
   if (!ch || ch.kind !== "relay" || !me) return out;
@@ -12464,7 +12609,7 @@ function moveCarried(t) {
     if (!/\.ec$/.test(name) || !/-[0-9a-f]{8}$/.test(stem) || !branchStemOk(stem)) continue;
     let d = null, text = "";
     try {
-      d = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"));
+      d = JSON.parse(readOwn(path.join(dir, name), "utf8"));
       if (d && d.kind === BRANCH_LEAD_KIND) {
         const at = path.resolve(path.join(dir, name));
         const v = historyRead().versions.filter(x => x.path === at).sort((x, y) => y.last - x.last)[0]; /* plant:move-carry-box */
@@ -12472,7 +12617,7 @@ function moveCarried(t) {
       } else if (d && d.kind === SEALED_KIND) text = teamOpen(d) || "";
       else text = JSON.stringify(d);
       d = text ? JSON.parse(text) : null;
-    } catch { d = null; }
+    } catch (e) { if (e.held) throw e; d = null; } /* plant:move-carry-held */
     if (!d || d.kind !== "etiuda-catalog" || !d.desk || d.desk.id !== me || d.id !== me + "-" + stem.slice(-8)) continue; /* plant:move-carry-mine */
     out.push(["copy", stem, text, path.resolve(path.join(dir, name))]);
   }
@@ -12487,11 +12632,11 @@ const ANSWER_STEM = "catalog-answer";
 function moveAnswerText(file, me, team) {
   let d = null, text = "";
   try {
-    d = JSON.parse(fs.readFileSync(file, "utf8"));
+    d = JSON.parse(readOwn(file, "utf8"));
     if (d && d.kind === ANSWER_LEAD_KIND) text = answerKeepGet("team-" + team);
     else if (d && d.kind === SEALED_KIND) text = teamOpen(d) || "";
     d = text ? JSON.parse(text) : null;
-  } catch { d = null; }
+  } catch (e) { if (e.held) throw e; d = null; }
   return d && d.kind === ANSWER_KIND && d.sig && d.sig.keyId === me ? text : ""; /* plant:move-answer-mine */
 }
 /* An answer owed to the new team goes as it is, its ask and team the old lead's, sealed to the new lead's box. Once the new team has an
@@ -12539,7 +12684,8 @@ function tryMoveOwed() {
       continue;
     }
     let text = "";
-    try { text = o.kind === "answer" ? answerKeepGet("owed-" + o.sha) : historyText(o.sha); } catch { text = ""; }
+    try { text = o.kind === "answer" ? answerKeepGet("owed-" + o.sha) : historyText(o.sha); }
+    catch (e) { if (e.held) { left.push(o); continue; } text = ""; } /* plant:move-owed-unread */
     if (!text) continue;
     let r = null;
     try { r = o.kind === "answer" ? moveAnswerOwed(text) : writeBranch(o.stem, text); } catch { r = { held: true }; }
@@ -12631,12 +12777,7 @@ function signinClockNow() {
   const wasClock = signinClock !== null, wasKey = signinClockKey;
   /* Read again whenever the desk's key is not the one it was read under, so an ask before the key exists loses no kept time. */
   if (signinClock === null || signinClockKey !== key) { /* plant:clock-key */
-    let text = "";
-    try {
-      const at = path.join(app.getPath("userData"), SIGNIN_FILE);
-      text = fs.statSync(at).size <= SIGNIN_FILE_MAX ? fs.readFileSync(at, "utf8") : "";
-    } catch { text = ""; }
-    signinClock = signinClockStart(signinClockRead(text, key), held, key, wall); /* plant:clock-kept-read */
+    signinClock = signinClockStart(signinClockRead(signinFileNow(), key), held, key, wall); /* plant:clock-kept-read */
     signinClockKey = key;
   }
   const seen = signinClock && Number.isFinite(signinClock.seen) ? signinClock.seen : null;
@@ -13007,9 +13148,13 @@ function signinOutAgain() {
 const RESET_LEAVE_KIND = "etiuda-reset-leave", RESET_LEAVE_WAIT_MS = 15 * 1000, RESET_LEAVE_MAX = 8;
 function resetLeaveFile() { return path.join(app.getPath("userData"), RESET_LEAVE_NAME); }
 /* The keys owed for, {desk, priv, out, store} each, a later reset's beside an earlier's still owed. */
+let resetLeaveText;
 function resetLeaveRead() {
+  /* This program alone writes the file: held by another, the text last read or written stands, and with none known it throws. */
+  try { resetLeaveText = readOwn(resetLeaveFile(), "utf8"); }
+  catch (e) { if (!e.held) resetLeaveText = ""; else if (resetLeaveText === undefined) throw e; } /* plant:leave-held */
   try {
-    const j = JSON.parse(fs.readFileSync(resetLeaveFile(), "utf8"));
+    const j = JSON.parse(resetLeaveText);
     if (!j || j.kind !== RESET_LEAVE_KIND || j.format !== 1 || !Array.isArray(j.owed)) return [];
     return j.owed.filter(x => x && /^[0-9a-f]{64}$/.test(String(x.desk)) && typeof x.priv === "string").slice(-RESET_LEAVE_MAX)
       .map(x => ({ desk: x.desk, priv: x.priv, out: x.out === true, store: typeof x.store === "string" ? x.store : "" }));
@@ -13017,8 +13162,10 @@ function resetLeaveRead() {
 }
 function resetLeaveWrite(list) {
   const owed = list.filter(x => x.out || x.store);
-  if (!owed.length) { try { fs.unlinkSync(resetLeaveFile()); } catch { /* gone already */ } return; }
-  writeReplacing(resetLeaveFile(), JSON.stringify({ kind: RESET_LEAVE_KIND, format: 1, owed: owed }));
+  if (!owed.length) { try { fs.unlinkSync(resetLeaveFile()); resetLeaveText = ""; } catch { /* gone already */ } return; }
+  const text = JSON.stringify({ kind: RESET_LEAVE_KIND, format: 1, owed: owed });
+  writeReplacing(resetLeaveFile(), text);
+  resetLeaveText = text;
 }
 function resetLeaveAdd(x) { resetLeaveWrite(resetLeaveRead().filter(y => y.desk !== x.desk).concat([x]).slice(-RESET_LEAVE_MAX)); }
 /* The store left before anything else of the reset, RESET_LEAVE_WAIT_MS at most, as storeLeaveJudged answers it. */
@@ -13394,7 +13541,8 @@ function storeHeld() {
   const last = s.last || s.who;
   let held = false;
   held = !!last && (last !== who || s.ask === who); /* plant:store-held */
-  if (!last && storeAsides(who).some(a => a.keys)) held = true; /* plant:held-fresh */
+  const asides = last ? [] : storeAsides(who);
+  if (asides.held || asides.some(a => a.keys)) held = true; /* plant:held-fresh */
   return held;
 }
 function storeMine() {
@@ -13423,10 +13571,11 @@ function storeMine() {
   return true;
 }
 let storeKept;
+/* store.json, read once a run; held, it throws, so no account, no switch turned off and nothing owed is taken for unset and written so. */
 function storeState() {
   if (storeKept !== undefined) return storeKept;
   let text = "";
-  try { text = fs.readFileSync(path.join(app.getPath("userData"), STORE_FILE), "utf8"); } catch { text = ""; }
+  try { text = readOwn(path.join(app.getPath("userData"), STORE_FILE), "utf8"); } catch (e) { if (e.held) throw e; text = ""; } /* plant:store-held-read */
   storeKept = storeFileRead(text);
   return storeKept;
 }
@@ -13619,16 +13768,29 @@ function storeSettle(look) {
   const until = storeNow.store && Number.isSafeInteger(storeNow.store.until) ? storeNow.store.until : 0;
   if (until && until !== s.until) { s.until = until; save = true; }
   if (save) storeSave();
-  const sync = storeSyncOf();
-  if (sync) sync.turn(look.state === "on" && wasEnded ? Object.assign({}, look, { ended: true }) : look); /* plant:store-sync-turn */
-  /* The ended mark goes only once the turn has set the ended store's ledger aside and saved: a stop before it, or no sync yet, leaves the
-     mark for the next look. */
-  if (sync && look.state === "on" && storeState().ended) { storeState().ended = false; storeSave(); } /* plant:store-ended-clear */
+  storeSyncTurn(look, wasEnded);
   /* What waits to be said once from the account control, until the page says it showed it (etiuda:store-said). */
   if (first.say || r.say) storeSay = first.say || r.say;
   storeAgainAfter(look); /* plant:store-again */
   tellStore();
   return storeNow;
+}
+/* The sync turned by a look. Where a file it starts from is held by another program it is turned again after HELD_AGAIN_MS, by the same look
+   while that is still the last one. */
+function storeSyncTurn(look, wasEnded) {
+  const at = storeNow;
+  try {
+    const sync = storeSyncMake();
+    if (sync) sync.turn(look.state === "on" && wasEnded ? Object.assign({}, look, { ended: true }) : look); /* plant:store-sync-turn */
+    /* The ended mark goes only once the turn has set the ended store's ledger aside and saved: a stop before it, or no sync yet, leaves the
+       mark for the next look. */
+    if (sync && look.state === "on" && storeState().ended) { storeState().ended = false; storeSave(); } /* plant:store-ended-clear */
+  } catch (e) {
+    if (!e.held) throw e;
+    console.error("etiuda: the store's sync waits, a file of it is held by another program - " + e.message);
+    const again = setTimeout(() => { if (storeNow === at && !quitting) storeSyncTurn(look, wasEnded); }, HELD_AGAIN_MS); /* plant:sync-turn-again */
+    if (again && again.unref) again.unref();
+  }
 }
 /* ---- what the page is told of sync, and its switch -------------------------------------------------------------------------
    storeRow's answer for the desk as it stands: the line, the switch, whether policy holds it, the reason, the pause's start, and what
@@ -13963,18 +14125,18 @@ function storeOwnerKeep(dir, o) {
   for (const k of ["keys", "files", "kept", "back"]) if (o[k] === true) marks[k] = true;
   writeReplacing(path.join(dir, STORE_OWNER_FILE), JSON.stringify(Object.assign({ format: 1, kind: STORE_OWNER_KIND, who: o.who, at: o.at }, marks)) + "\n");
 }
-/* The folder's owner, or null where it names none. One made before owner.json is read by its copy of store.json, only where that names
+/* The folder's owner, or null where it names none; thrown while another program holds the file that says. One made before owner.json is read by its copy of store.json, only where that names
    exactly one account: a copy naming two says nothing of whose the content is. */
 function storeOwnerOf(dir) {
   let text = null;
-  try { text = fs.readFileSync(path.join(dir, STORE_OWNER_FILE), "utf8"); } catch (e) { if (e.code !== "ENOENT") return null; }
+  try { text = readOwn(path.join(dir, STORE_OWNER_FILE), "utf8"); } catch (e) { if (e.held) throw e; if (e.code !== "ENOENT") return null; }
   if (text !== null) {
     let d = null;
     try { d = JSON.parse(text); } catch { return null; }
     if (!d || d.format !== 1 || d.kind !== STORE_OWNER_KIND || !/^[0-9a-f]{32}$/.test(String(d.who)) || !Number.isSafeInteger(d.at)) return null;
     return { who: d.who, at: d.at, keys: d.keys === true, files: d.files === true, kept: d.kept === true, back: d.back === true, legacy: false };
   }
-  try { text = fs.readFileSync(path.join(dir, STORE_FILE), "utf8"); } catch { return null; }
+  try { text = readOwn(path.join(dir, STORE_FILE), "utf8"); } catch (e) { if (e.held) throw e; return null; }
   const s = storeFileRead(text), named = [...new Set([s.who, s.last, s.ask].filter(Boolean))];
   if (named.length !== 1) return null; /* plant:aside-one-owner */
   const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2})\.(\d{2})/.exec(path.basename(dir));
@@ -13982,14 +14144,16 @@ function storeOwnerOf(dir) {
 }
 /* The account a set-aside folder names, or "", for the Reset (shell/desk-reset.cjs splitWork). */
 function storeOwnerName(dir) { const o = STORE_ASIDE_RE.test(path.basename(dir)) ? storeOwnerOf(dir) : null; return o ? o.who : ""; }
-/* The folders set aside for account `who`, those done with or those not, the latest first; a link is none (Dirent names it no directory). */
+/* The folders set aside for account `who`, those done with or those not, the latest first; a link is none (Dirent names it no directory).
+   `held` on the list where another program holds a folder's owner, so it may lack one of the account's. */
 function storeAsides(who, done) {
   const root = path.join(app.getPath("userData"), "Previous account"), out = [];
   let found = [];
   try { found = who ? fs.readdirSync(root, { withFileTypes: true }) : []; } catch { return out; }
   for (const e of found) {
     if (!e.isDirectory() || !STORE_ASIDE_RE.test(e.name)) continue;
-    const o = storeOwnerOf(path.join(root, e.name));
+    let o = null;
+    try { o = storeOwnerOf(path.join(root, e.name)); } catch (x) { if (!x.held) throw x; out.held = true; }
     if (o && o.who === who && o.back === (done === true)) out.push(Object.assign(o, { dir: path.join(root, e.name), n: +((/\((\d+)\)$/.exec(e.name) || [])[1] || 1) })); /* plant:aside-own-only */
   }
   return out.sort((a, b) => b.at - a.at || b.n - a.n);
@@ -14128,6 +14292,7 @@ function storeSetAside(begun, owner) {
     if (aside) { try { storeOwnerKeep(aside, { who: owner, at: at, back: back }); } catch { /* the disk is full or gone */ } }
     /* The folder goes only where every move back succeeded: what one could not put back is in it, whole. */
     if (aside && back) { try { fs.rmSync(aside, { recursive: true, force: true }); } catch {} } /* plant:aside-kept */
+    if ((!aside || back) && (e.held || RENAME_BUSY.indexOf(e.code) >= 0)) storeStartAgain();
     if (!aside || back) return { folder: "", kept: false };
     console.error("etiuda: what could not be put back is kept in " + aside);
     return { folder: aside, kept: true };
@@ -14144,22 +14309,23 @@ function storeBackOwed(who) {
 function storeBringBack(who) {
   for (const a of storeBackOwed(who)) {
     try { storeBackOne(a); }
-    catch (e) { console.error("etiuda: what was set aside in " + a.dir + " could not all be brought back - " + e.message); return false; }
+    catch (e) { console.error("etiuda: what was set aside in " + a.dir + " could not all be brought back - " + e.message); if (e.held || RENAME_BUSY.indexOf(e.code) >= 0) storeStartAgain(); return false; }
   }
+  if (storeAsides(who).held === true) { storeStartAgain(); return false; }
   return true;
 }
 /* What the folder's copy of desk.json says: {keys, doc}, keys {} where there is none, null where this version cannot read it; and the
    catalog folder it names. */
 function storeAsideDesk(dir) {
   let text = "";
-  try { text = fs.readFileSync(path.join(dir, "desk.json"), "utf8"); } catch (e) { if (e.code !== "ENOENT") throw e; }
+  try { text = readOwn(path.join(dir, "desk.json"), "utf8"); } catch (e) { if (e.code !== "ENOENT") throw e; }
   let doc = null, keys = text ? null : {};
   if (text) try { doc = JSON.parse(text); keys = migrateDesk(doc, DESK_MIGRATIONS, DESK_SCHEMA); } catch { keys = null; }
   const set = keys && keys[CATALOG_FOLDER_KEY];
   return { doc: doc || {}, keys: keys, raw: path.resolve(typeof set === "string" && set.trim() ? set.trim() : defaultCatalogFolder()) };
 }
 function storeAsideState(dir) {
-  try { return storeFileRead(fs.readFileSync(path.join(dir, STORE_FILE), "utf8")); } catch (e) { if (e.code !== "ENOENT") throw e; return storeFileRead(""); }
+  try { return storeFileRead(readOwn(path.join(dir, STORE_FILE), "utf8")); } catch (e) { if (e.code !== "ENOENT") throw e; return storeFileRead(""); }
 }
 /* The account's own choices and what it owes, as it left them: the store's keys, its refusals and its full room are read anew at the look. */
 const STORE_OWN_FIELDS = ["away", "off", "owed", "marked", "markWhy", "ended", "told", "until", "made", "listed", "said"];
@@ -14169,7 +14335,7 @@ function storeBackOne(a) {
   const own = fs.existsSync(store) && !fs.existsSync(storeSyncDir());
   /* An item this desk's own ledger names as removed was removed since, and is not brought back over it. */
   let ledger = {};
-  if (!own) try { ledger = JSON.parse(fs.readFileSync(storeSyncDir(STORE_SYNC_FILE), "utf8")).ledger || {}; } catch { ledger = {}; }
+  if (!own) ledger = (readOwnJson(storeSyncDir(STORE_SYNC_FILE)) || {}).ledger || {}; /* one held throws, and the folder waits for the next look */
   const gone = item => Object.prototype.hasOwnProperty.call(ledger, item) && !!ledger[item] && ledger[item].h === null; /* plant:back-gone */
   if (at > s.left) { s.left = at; if (!storeSave()) throw new Error("store.json could not be written"); }
   if (a.keys) {
@@ -14196,7 +14362,7 @@ function storeBackOne(a) {
     renamePatiently(store, storeSyncDir()); /* plant:back-store */
     /* The catalogs came along to another folder, so the sync reads that one as the folder it last read. */
     let rec = null;
-    try { rec = JSON.parse(fs.readFileSync(storeSyncDir(STORE_FOLDER_FILE), "utf8")); } catch { rec = null; }
+    try { rec = readOwnJson(storeSyncDir(STORE_FOLDER_FILE)); } catch { rec = null; }
     if (rec && place && typeof rec.folder === "string" && desk.raw !== raw && path.resolve(rec.folder) === desk.raw) storeSyncFolderKeep(Object.assign(rec, { folder: rawCatalogFolder() }));
   } else if (fs.existsSync(store)) a.kept = true;
   if (names.length && !place) { a.files = true; storeOwnerKeep(a.dir, a); return; }
@@ -14303,7 +14469,7 @@ function storeTabsOpen() { return [...sessionHeld.values()].some(m => tabsHeld(m
 /* The note on the copy of whoever left, or null where none stands; and the same where the account seated is not that person. */
 function storeTabsLeft() {
   const note = storeTabsNote(app.getPath("userData"));
-  return note.who && !note.removed && fs.existsSync(tabsFile()) ? note : null;
+  return note.who && !note.removed && fs.existsSync(tabsFile()) && !tabsSpent() ? note : null;
 }
 function storeTabsLeftOther() { const left = storeTabsLeft(); return !!left && !tabsIn && left.who !== storeWho(signinState().held); }
 /* The sign-in has ended and the copy waits for its owner, so closing the desk loses no conversation: the page holds that copy's, or none.
@@ -14316,7 +14482,8 @@ function storeTabsCountAnew() {
 }
 function storeTabsForget() {
   tabsIn = false;
-  for (const f of [tabsFile(), path.join(app.getPath("userData"), STORE_TABS_AT)]) try { fs.unlinkSync(f); } catch { /* none was there */ }
+  if (!tabsSpend()) return; /* the note says whose it is until it has gone */ /* plant:tabs-note-stays */
+  try { fs.unlinkSync(path.join(app.getPath("userData"), STORE_TABS_AT)); } catch { /* none was there */ }
 }
 /* At each word of the sign-in: one that has ended seals what its owner has open, once, and the owner seated again has the page's own. */
 function storeTabsTurn() {
@@ -14339,30 +14506,34 @@ function storeTabsTurn() {
 }
 /* The page's last save can follow the end of the sign-in: the copy takes it. */
 function storeTabsAgain() { if (tabsIn && !signinWorksNow() && storeTabsLeft() && storeTabsOpen() && writeSavedTabs() === true) typingGone(); }
-/* What the page holds for the person leaving, where it can be sealed and is not, stops the set-aside: the sign-in waits rather than the page
+/* What the page holds for the person leaving, where it can be sealed and is not, or their saved copy while another program holds it, stops the set-aside: the sign-in waits rather than the page
    putting it down unsealed. Where the system cannot seal, it goes with the page as the close question says. */
 function storeTabsAside(dir, owner) {
   const file = path.join(dir, STORE_TABS_FILE), note = storeTabsNote(app.getPath("userData"));
   let unsealed = null;
   try {
-    if (note.who === owner) {
-      if (storeTabsLeft()) fs.copyFileSync(tabsFile(), file);
+    if (note.who === owner && !tabsSpent()) {
+      if (storeTabsLeft()) writeReplacing(file, readOwn(tabsFile()));
       storeTabsNoteKeep(dir, note);
       typingGone();
       return;
     }
-    if (tabsWho === owner && storeTabsOpen()) {
+    if (tabsWho === owner && (storeTabsOpen() || pendingSavedTabs)) {
       if (writeSavedTabs(null, file) !== true) {
         if (branchSealable()) unsealed = new Error("the open conversations and typing could not be sealed");
         else console.error("etiuda: the open conversations could not be sealed, so they were not set aside");
       }
     } else if (pendingSavedTabs === null && fs.existsSync(tabsFile())) {
-      fs.copyFileSync(tabsFile(), file);
+      const sealed = readOwn(tabsFile());
+      writeReplacing(file, sealed);
       /* Reading takes the copy away, so one with no work in it leaves nothing to keep or to say; one that does not open stays. */
-      if (tabsHeld(readSavedTabs(file))) fs.copyFileSync(tabsFile(), file);
+      if (tabsHeld(readSavedTabs(file))) writeReplacing(file, sealed);
     }
     if (fs.existsSync(file)) { storeTabsNoteKeep(dir, { at: Date.now() }); typingGone(); }
-  } catch (e) { console.error("etiuda: the open conversations could not be set aside - " + e.message); }
+  } catch (e) {
+    if (e.held) unsealed = e; /* plant:tabs-aside-held */
+    else console.error("etiuda: the open conversations could not be set aside - " + e.message);
+  }
   if (unsealed) throw unsealed; /* plant:tabs-aside-unsealed */
 }
 /* A quit's file no page has read is the earlier account's: once in the folder it is not read into the next one's page. The copy of whoever
@@ -14373,8 +14544,8 @@ function storeTabsTaken(dir) {
   try { whole = !!left && fs.readFileSync(copy).equals(fs.readFileSync(tabsFile())); } catch { whole = false; }
   if (storeTabsNote(app.getPath("userData")).who && (!left || whole)) storeTabsForget();
   if (storeTabsLeft()) return;
-  if (pendingSavedTabs !== null || !fs.existsSync(copy)) return;
-  try { fs.unlinkSync(tabsFile()); } catch { /* none was there */ }
+  if (!tabsSpent() && !fs.existsSync(copy)) return;
+  tabsSpend();
   pendingSavedTabs = "";
 }
 /* KEPT 30 DAYS, since they can hold customers' details: tabs-at.json beside them, {format: 1, at, who?, removed?}, `at` the
@@ -14382,10 +14553,21 @@ function storeTabsTaken(dir) {
    (storeTabsUnsaid). Nothing else of a set has a limit. */
 const STORE_TABS_DAYS = 30;
 const STORE_TABS_AT = "tabs-at.json";
+/* The note in a folder, {} for none. While another program holds it the one this run last read or wrote stands; with none known, `held` is the
+   refusal, and the note is neither written anew nor taken as gone. */
+const storeTabsNotes = new Map();
 function storeTabsNote(dir) {
-  try { const d = JSON.parse(fs.readFileSync(path.join(dir, STORE_TABS_AT), "utf8")); return d && d.format === 1 ? d : {}; } catch { return {}; }
+  let d = null;
+  try { d = readOwnJson(path.join(dir, STORE_TABS_AT)); }
+  catch (e) { return storeTabsNotes.get(dir) || { held: e }; } /* plant:tabs-note-held */
+  const note = d && d.format === 1 ? d : {};
+  storeTabsNotes.set(dir, note);
+  return note;
 }
-function storeTabsNoteKeep(dir, note) { writeReplacing(path.join(dir, STORE_TABS_AT), JSON.stringify(Object.assign({ format: 1 }, note)) + "\n"); }
+function storeTabsNoteKeep(dir, note) {
+  writeReplacing(path.join(dir, STORE_TABS_AT), JSON.stringify(Object.assign({ format: 1 }, note)) + "\n");
+  storeTabsNotes.set(dir, Object.assign({ format: 1 }, note));
+}
 /* Every person's, at each start, each page's load and through the day, whoever is signed in. A time that cannot be read or lies ahead is
    written anew as now, so it neither removes at once nor keeps for good. */
 function storeTabsSweep() {
@@ -14397,6 +14579,7 @@ function storeTabsSweep() {
     if (!fs.existsSync(file)) continue;
     try {
       const note = storeTabsNote(dir), at = note.at;
+      if (note.held) continue; /* judged at the next sweep */
       if (!Number.isSafeInteger(at) || at <= 0 || at > now) storeTabsNoteKeep(dir, Object.assign({}, note, { at: now }));
       else if (now - at >= STORE_TABS_DAYS * 24 * 60 * 60 * 1000) {
         storeTabsNoteKeep(dir, Object.assign({}, note, { removed: now })); fs.unlinkSync(file);
@@ -14425,13 +14608,20 @@ function storeTabsBack(id) {
   storeTabsSweep();
   storeTabsTurn();
   const who = storeWho(signinState().held), m = sessionHeld.get(id), left = storeTabsLeft();
+  savedTabsLate(false);
+  if (m && pendingSavedTabs) {
+    const late = JSON.parse(pendingSavedTabs), here = m.get("eSessionTabs"), open = tabsHeld(here) ? JSON.parse(here) : { tabs: [] };
+    const typing = tabsTyped(open) || tabsTyped(late) ? typingJoin(open.typing, late.typing) : null;
+    m.set("eSessionTabs", JSON.stringify(Object.assign({ v: 1, tabs: late.tabs.map(t => (open.tabs.some(o => o.id === t.id) ? Object.assign({}, t, { id: t.id + "-late" }) : t)).concat(open.tabs), activeTabId: open.activeTabId || late.activeTabId }, typing ? { typing } : {})));
+    pendingSavedTabs = "";
+  }
   if (m && left && (!who || left.who === who) && !tabsWork(m.get("eSessionTabs")).length) {
     const text = readSavedTabs(tabsFile(), true);
     if (tabsHeld(text)) { m.set("eSessionTabs", text); tabsWho = left.who; tabsIn = true; storeTabsTurn(); }
   }
-  if (!signinWorksNow()) return;
+  if (!signinWorksNow() || storeHeld()) return; /* what the page holds is the earlier account's until its set-aside is made */
   tabsWho = who;
-  if (!who || !m || storeHeld() || storeState().who !== who) return;
+  if (!who || !m || storeState().who !== who) return;
   for (const a of storeTabsOf(who)) {
     const file = path.join(a.dir, STORE_TABS_FILE), text = readSavedTabs(file), back = tabsWork(text);
     if (back.length || tabsTyped(text)) {
@@ -14441,7 +14631,8 @@ function storeTabsBack(id) {
       m.set("eSessionTabs", JSON.stringify(Object.assign({ v: 1, tabs: tabs.length ? tabs : from.tabs, activeTabId: from.activeTabId }, typing ? { typing } : {})));
     }
     if (fs.existsSync(file)) continue;
-    if (!(storeTabsNote(a.dir).removed > 0)) storeTabsDone(a);
+    const note = storeTabsNote(a.dir);
+    if (!note.held && !(note.removed > 0)) storeTabsDone(a);
   }
 }
 /* What a page's load is told: whether the system can seal conversations, left out where the computer keeps no profile between sessions
@@ -14510,40 +14701,56 @@ function typingGone() {
 function typingLetGo() {
   let waits = [];
   try { waits = JSON.parse(typingNow || "{}").editors.filter(x => x && x.waits); } catch { /* none is held */ }
-  if (waits.length) { typingNow = JSON.stringify({ editors: waits, facts: {} }); typingWrite(); }
+  const late = typingLate && typingLate.who === tabsWho ? typingLate.typing : null; /* no page has shown it, so no question named it */
+  if (waits.length || late) { typingNow = JSON.stringify(typingJoin({ editors: waits, facts: {} }, late)); typingWrite(); }
   typingOver = true;
-  if (!waits.length) typingGone();
+  if (!waits.length && !late) typingGone();
 }
 /* At the run's first page: what an earlier run left typed goes into the session window `id` is about to be handed, for the account it is of
    and no other. With nobody seated it waits where it is for its owner. A file that does not open, or is another account's, is put by for
-   STORE_TABS_DAYS, and read again only for the account it is of; one held by another program waits for the next page. */
+   STORE_TABS_DAYS, and read again only for the account it is of. One held by another program is read again until it reads (typingLate). */
 function typingRead(name) {
-  const raw = fs.readFileSync(typingAt(name));
+  const raw = readOwn(typingAt(name));
   let d = null;
   try { d = JSON.parse(safeStorage.decryptString(raw)); } catch { return null; }
   return d && d.v === 1 && tabsTyped(d) ? d : null;
 }
-function typingBack(id) {
+/* What read only after the page had loaded, {who, typing}: joined to each session that page says, so a seal and typing.json hold both, and
+   the page's next load is handed them. */
+let typingLate = null, typingAgainTimer = null;
+function typingWith(text) {
+  if (!typingLate || typingLate.who !== tabsWho) return text;
+  let s = null;
+  try { s = JSON.parse(text || "null"); } catch { s = null; }
+  if (!s || !Array.isArray(s.tabs)) s = { v: 1, tabs: [], activeTabId: null };
+  s.typing = typingJoin(s.typing, typingLate.typing);
+  return JSON.stringify(s);
+}
+function typingAgain() {
+  clearTimeout(typingAgainTimer);
+  typingAgainTimer = setTimeout(() => { if (!typingOver) typingBack([...sessionHeld.keys()].pop(), true); }, HELD_AGAIN_MS);
+  if (typingAgainTimer.unref) typingAgainTimer.unref();
+}
+function typingBack(id, late) {
   typingOver = false;
+  if (!late) typingLate = null; /* the session handed over holds it */
   const m = sessionHeld.get(id);
   if (typingOpened || !m) return;
   for (const n of tabsWho ? [TYPING_UNREAD] : [TYPING_UNREAD, TYPING_FILE])
     try { if (Date.now() - fs.statSync(typingAt(n)).mtimeMs >= STORE_TABS_DAYS * 24 * 60 * 60 * 1000) fs.unlinkSync(typingAt(n)); } catch { /* none waits */ }
   if (!tabsWho) { typingOpened = !fs.existsSync(typingAt(TYPING_FILE)); return; } /* where none waits, whoever signs in later has theirs kept */
-  try { const by = fs.existsSync(typingAt(TYPING_FILE)) ? null : typingRead(TYPING_UNREAD); if (by && by.who === tabsWho) renamePatiently(typingAt(TYPING_UNREAD), typingAt(TYPING_FILE)); } catch { /* none was put by */ }
+  try { const by = fs.existsSync(typingAt(TYPING_FILE)) ? null : typingRead(TYPING_UNREAD); if (by && by.who === tabsWho) renamePatiently(typingAt(TYPING_UNREAD), typingAt(TYPING_FILE)); } catch (e) { if (e.held) { typingAgain(); return; } /* else none was put by */ }
   let kept = null;
-  try { kept = typingRead(TYPING_FILE); } catch (e) { typingOpened = !!e && e.code === "ENOENT"; return; }
+  try { kept = typingRead(TYPING_FILE); } catch (e) { typingOpened = !!e && e.code === "ENOENT"; if (e.held) typingAgain(); return; }
   typingOpened = true;
   if (!kept || kept.who !== tabsWho || (signinWorksNow() && !typingMine())) {
     try { renamePatiently(typingAt(TYPING_FILE), typingAt(TYPING_UNREAD)); } catch (e) { typingOpened = false; console.error("etiuda: the typing kept could not be put by - " + e.message); }
     return;
   }
-  let here = null;
-  try { here = JSON.parse(m.get("eSessionTabs") || "null"); } catch { here = null; }
-  if (!here || !Array.isArray(here.tabs)) here = { v: 1, tabs: [], activeTabId: null };
   typingNow = typingKept = JSON.stringify(kept.typing);
-  here.typing = typingJoin(here.typing, kept.typing);
-  m.set("eSessionTabs", JSON.stringify(here));
+  typingLate = { who: tabsWho, typing: kept.typing };
+  m.set("eSessionTabs", typingWith(m.get("eSessionTabs")));
+  if (late) typingSoon(); else typingLate = null;
   if (!signinWorksNow()) storeTabsTurn(); /* a sign-in that ended meanwhile seals it with the conversations */
 }
 /* The places a removal of the seated person's conversations is still to be said from; and when the last of them was, or 0. */
@@ -14560,6 +14767,15 @@ ipcMain.on("etiuda:tabs-removed-seen", (e) => { if (fromEngine(e)) storeTabsUnsa
    throughout, "" on a new desk, which has nothing to set aside, so a stop or a failure at any step leaves each part in one place, under its
    owner's name; the desk stays held (`ask`) and the next look goes on. "kept" where a set-aside failed and something stays in its folder. True where the desk now starts from this account. */
 let storeStarting = false, storeAsideSay = "";
+/* A set-aside or a return stopped by a held file is asked again after HELD_AGAIN_MS, then at gaps that double to STORE_START_MOST_MS, since
+   each try copies the desk's files. */
+const STORE_START_MOST_MS = 300000;
+let storeStartTimer = null, storeStartTries = 0;
+function storeStartAgain() {
+  clearTimeout(storeStartTimer);
+  storeStartTimer = setTimeout(() => { storeStartTimer = null; if (!quitting) storeTurn(); }, Math.min(HELD_AGAIN_MS * Math.pow(2, storeStartTries++), STORE_START_MOST_MS));
+  if (storeStartTimer.unref) storeStartTimer.unref();
+}
 async function storeStartNow() {
   const who = storeWho(signinState().held);
   if (storeStarting || !who) return false; /* plant:start-no-offer */
@@ -14578,7 +14794,9 @@ async function storeStartNow() {
     let set = null;
     if (held && owner !== who) { /* plant:start-owner */
       /* This account's own choices, read before anything moves and kept in the write that names it the owner, so no stop parts the two. */
-      const mineWas = storeAsides(who).find(a => a.keys), chosen = mineWas ? storeAsideState(mineWas.dir) : null;
+      const asides = storeAsides(who);
+      if (asides.held) { storeStartAgain(); return false; } /* plant:start-asides-held */
+      const mineWas = asides.find(a => a.keys), chosen = mineWas ? storeAsideState(mineWas.dir) : null;
       const last = s.last, raw = path.resolve(rawCatalogFolder()), left = storeFolderLeft(raw), theirs = s.apart !== raw;
       /* The catalog folder this account had, unless it held that one apart; a folder made before its owner was kept does not say whose the
          catalogs in a place others reach are. A folder left where it is holds the earlier account's, so any other account turns from it. */
@@ -14611,6 +14829,7 @@ async function storeStartNow() {
     if (held) try { storeFolderTurn(); } catch (e) { console.error("etiuda: " + e.message); return false; }
     if (!storeBringBack(who) && held) return false; /* plant:start-back */
     if (held) { s.ask = ""; storeSave(); } /* plant:start-who */
+    storeStartTries = 0;
     if (set) storeAsideSay = "start";
     /* A sign-in that waited on this set-aside is told now; at the sign-in itself the page is told once it ends. */
     if (set && !signinBusy) tellSignin();
@@ -14727,7 +14946,12 @@ function SyncLib() { return syncLayer || (syncLayer = require(path.join(__dirnam
 const STORE_SYNC_FILE = "sync.json", STORE_SYNC_MS = 2000;
 function storeSyncDir(...rest) { return path.join(app.getPath("userData"), "store", ...rest); }
 let storeSyncing = null, storeSyncTimer = null, storeKeptTold = -1;
+/* Null as well while another program holds the sync's state: an empty ledger would read every item removed since as new, and be written over it. */
 function storeSyncOf() {
+  try { return storeSyncMake(); }
+  catch (e) { if (!e.held) throw e; console.error("etiuda: the store's sync waits, its state is held by another program - " + e.message); return null; }
+}
+function storeSyncMake() {
   if (storeSyncing) return storeSyncing;
   const me = branchIdentity(false), priv = deskBranch ? openPrivate(deskBranch.sign.priv) : null;
   if (!me || !priv) return null;
@@ -14740,7 +14964,7 @@ function storeSyncOf() {
       onRemoved: () => { if (storeSyncing) storeAway(storeSyncing.state().rt, "left"); storeSyncStop(); storeTurn(); }, /* plant:store-on-removed */
       seatRenew: () => storeTurn(), say: line => console.log("etiuda: the store's sync: " + line) })),
     io: mirror => C.diskIO(mirror, writeReplacing),
-    load: () => { try { return JSON.parse(fs.readFileSync(storeSyncDir(STORE_SYNC_FILE), "utf8")); } catch { return null; } },
+    load: () => readOwnJson(storeSyncDir(STORE_SYNC_FILE)), /* plant:sync-state-held */
     save: s => {
       try { fs.mkdirSync(storeSyncDir(), { recursive: true }); writeReplacing(storeSyncDir(STORE_SYNC_FILE), JSON.stringify(s)); }
       catch (e) { console.error("etiuda: the store's sync state could not be kept - " + e.message); }
@@ -14750,7 +14974,7 @@ function storeSyncOf() {
     },
     aside: s => storeSyncAside(s), away: storeAwayNow, awayKept: storeAway, whole: keys => storeRelayWhole(keys, me),
     restored: () => deskFromBackup, restoredTaken: deskRestoredTaken,
-    local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
+    local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, waits: storeSyncWaits, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
     saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : storeFileSaved(item)), /* plant:saved-at-given */
     fold: process.platform === "win32" || process.platform === "darwin", /* plant:fold-given */
     pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
@@ -14809,27 +15033,29 @@ function storeSyncLocal() {
     try {
       const f = path.join(dir, n), st = fs.statSync(f);
       if (st.isFile()) found.push(n);
-      if (st.isFile() && st.size <= L.CATALOG_MAX) { files[n] = fs.readFileSync(f, "utf8"); if (isTheSample(f)) pristine.push("f:" + n); } /* plant:sync-pristine */
+      if (st.isFile() && st.size <= L.CATALOG_MAX) { files[n] = readOwn(f, "utf8"); if (isTheSample(f)) pristine.push("f:" + n); } /* plant:sync-pristine */
       else if (st.isFile()) held.push("f:" + n);
-    } catch { return null; }
+    } catch (e) { if (e.held) storeSyncWaits(e); return null; }
   }
   const rec = storeSyncAway(dir, found);
   if (!rec) return null;
   for (const n of rec.away) held.push("f:" + n); /* plant:sync-folder-held */
   /* A catalog still waiting in a set-aside folder of this account's is no removal. */
-  for (const a of storeAsides(s.who)) for (const n of storeAsideFiles(a.dir)) if (found.indexOf(n) < 0) held.push("f:" + n); /* plant:waiting-held */
+  const asides = storeAsides(s.who);
+  if (asides.held) { storeSyncWaits(new Error("the owner of a folder set aside")); return null; } /* plant:waiting-unread */
+  for (const a of asides) for (const n of storeAsideFiles(a.dir)) if (found.indexOf(n) < 0) held.push("f:" + n); /* plant:waiting-held */
   storeSyncMoved = rec.moved.map(n => "f:" + n);
   return L.localItems(deskKeys, files, held);
 }
 /* A catalog folder changed is never read as its catalogs removed: each catalog the earlier folder held, and the new one lacks, stays held
    (userData\store\folder.json: the folder last read, its catalog names, and those held) until a file of its name is in the folder read.
    Each catalog the new folder holds is named moved until a merge takes the list (storeSyncMovedTaken), so one that differs from the
-   store is judged as a joining computer's file (sync.cjs mergeOnce). {away, moved}, or null where the record could not be kept, so
-   nothing is merged without it. */
+   store is judged as a joining computer's file (sync.cjs mergeOnce). {away, moved}, or null where the record could not be kept or is
+   held by another program, so nothing is merged without it. */
 const STORE_FOLDER_FILE = "folder.json";
 function storeSyncAway(dir, names) {
   let was = null;
-  try { was = JSON.parse(fs.readFileSync(storeSyncDir(STORE_FOLDER_FILE), "utf8")); } catch { was = null; }
+  try { was = readOwnJson(storeSyncDir(STORE_FOLDER_FILE)); } catch (e) { storeSyncWaits(e); return null; } /* plant:sync-folder-unread */
   const ok = !!was && typeof was.folder === "string" && Array.isArray(was.names) && Array.isArray(was.away);
   const here = new Set(names), str = n => typeof n === "string" && !here.has(n);
   let away = ok ? was.away.filter(str) : [], moved = ok && Array.isArray(was.moved) ? was.moved.filter(n => typeof n === "string" && here.has(n)) : [];
@@ -14848,7 +15074,7 @@ function storeSyncFolderKeep(rec) {
 /* A merge's state holds the moved files named to it (sync.cjs createStoreSync merged): the record lets go of them. */
 function storeSyncMovedTaken(items) {
   let rec = null;
-  try { rec = JSON.parse(fs.readFileSync(storeSyncDir(STORE_FOLDER_FILE), "utf8")); } catch { return; }
+  try { rec = readOwnJson(storeSyncDir(STORE_FOLDER_FILE)); } catch { return; }
   if (!rec || !Array.isArray(rec.moved)) return;
   const left = rec.moved.filter(n => items.indexOf("f:" + n) < 0);
   if (left.length) rec.moved = left; else delete rec.moved;
@@ -14924,14 +15150,20 @@ function storeSyncFile(name, text) {
 /* A change on this desk, merged into its place a moment later, so a burst of writes is one merge; none while no account is seated or
    another's answer is owed, asked again when the moment comes (storeSyncCalm clears a waiting one at a sign out and an account's turn). */
 const storeSyncMay = () => !!storeSyncing && !!storeWho(signinState().held); /* plant:store-seated-merge */
-function storeSyncSoon() {
+function storeSyncSoon(ms) {
   if (!storeSyncing || storeHeld()) return; /* plant:store-held-merge */
   if (!storeSyncMay()) return;
   clearTimeout(storeSyncTimer);
-  storeSyncTimer = setTimeout(() => { storeSyncTimer = null; if (!storeSyncMay()) return; try { storeSyncing.merge(); } catch (e) { console.error("etiuda: the store's sync - " + e.message); } }, STORE_SYNC_MS);
+  storeSyncTimer = setTimeout(() => { storeSyncTimer = null; if (!storeSyncMay()) return; try { storeSyncing.merge(); } catch (e) { console.error("etiuda: the store's sync - " + e.message); } }, ms || STORE_SYNC_MS);
   if (storeSyncTimer.unref) storeSyncTimer.unref();
 }
 function storeSyncStop() { if (storeSyncing) storeSyncing.stop(); }
+/* A merge a held file stopped is made again after HELD_AGAIN_MS, with no change here to ask for it. */
+function storeSyncWaits(e) {
+  if (storeSyncTimer) return;
+  console.error("etiuda: the store's sync waits, a file of it is held by another program - " + e.message);
+  storeSyncSoon(HELD_AGAIN_MS);
+}
 function storeSyncCalm() { clearTimeout(storeSyncTimer); storeSyncTimer = null; }
 /* What the Account row reads: how many versions are kept here whose notice the person has not opened (etiuda:store-opened). */
 function storeSyncView() { return { kept: storeSyncing ? storeSyncing.state().kept.filter(k => !k.opened).length : 0 }; } /* plant:store-kept-opened */
@@ -15143,10 +15375,13 @@ async function fetchNote(fetchFn, url, ms) {
    published note, so nothing newer has been published), "failed" for anything else, "" before the first look ends. */
 const NOTE_FILE = "update-note.json", NOTE_FIRST_MS = 60 * 1000, NOTE_EVERY_MS = 60 * 60 * 1000;
 let noteKept, noteLook = "", noteTimer = null;
-function keptNote() {
+/* Held by another program the note is asked for again at the next need; `weighs` throws then, since a look must not keep a note it cannot
+   weigh against the one kept. */
+function keptNote(weighs) {
   if (noteKept !== undefined) return noteKept;
   let got = null;
-  try { got = readNote(fs.readFileSync(path.join(app.getPath("userData"), NOTE_FILE))); } catch { got = null; }
+  try { got = readNote(readOwn(path.join(app.getPath("userData"), NOTE_FILE))); }
+  catch (e) { if (e.held && weighs) throw e; if (e.held) return null; got = null; } /* plant:note-held */
   noteKept = got && got.note ? got.note : null;
   return noteKept;
 }
@@ -15163,7 +15398,7 @@ async function lookForNote(fetchFn) {
     const body = await fetchNote(fetchFn, NOTE_URL), got = readNote(body);
     const running = engineVersion(), built = engineBuilt();
     if (got.note && SEMVER_RE.test(running) && noteDay(built)) { /* plant:note-known-running */
-      const kept = keptNote();
+      const kept = keptNote(true);
       /* A look reads only when its note stands at or above the running version and was not released before this build:
          a past or lower note proves nothing of newer releases and must not be kept as a serial floor. */
       const proves = !versionAbove(running, got.note.version) && noteFreshForBuild(got.note, built);
@@ -15255,15 +15490,24 @@ const OPEN_SIZE = { width: 1280, height: 880 };
 function windowFile() { return path.join(app.getPath("userData"), "window.json"); }
 /* The place file also remembers whether the first-close toast has been shown, and whether tray
    notifications are on. A place write keeps those keys. A toast writes only after one was shown. */
-function readWindowMeta() {
+/* Held by another program, what this run last read or wrote there stands; with nothing known a read answers none and a write (`writes`) is
+   refused. */
+let windowMetaKept = null;
+function readWindowMeta(writes) {
   try {
-    const o = JSON.parse(fs.readFileSync(windowFile(), "utf8"));
-    return (o && typeof o === "object" && !Array.isArray(o)) ? o : {};
-  } catch { return {}; }
+    const o = readOwnJson(windowFile());
+    windowMetaKept = (o && typeof o === "object" && !Array.isArray(o)) ? o : {};
+  } catch (e) { if (writes && !windowMetaKept) throw e; } /* plant:window-held */
+  return windowMetaKept || {};
+}
+function writeWindowMeta(extra) {
+  const o = Object.assign({}, readWindowMeta(true), extra);
+  writeReplacing(windowFile(), JSON.stringify(o));
+  windowMetaKept = o;
 }
 function patchWindowMeta(extra) {
   try {
-    writeReplacing(windowFile(), JSON.stringify(Object.assign({}, readWindowMeta(), extra)));
+    writeWindowMeta(extra);
   } catch (e) { saveRefusedBy(e); console.error("etiuda: the window file could not be written - " + e.message); }
 }
 /* Pure, for tests/test.js. The saved rectangle on the work area it overlaps most, moved and cut
@@ -15287,10 +15531,8 @@ function windowPlace(saved, areas, primary, size) {
   };
 }
 function readWindowPlace() {
-  let saved = null;
-  try { saved = JSON.parse(fs.readFileSync(windowFile(), "utf8")); } catch { /* first launch, or unreadable */ }
   try {
-    return windowPlace(saved, screen.getAllDisplays().map(d => d.workArea), screen.getPrimaryDisplay().workArea, OPEN_SIZE);
+    return windowPlace(readWindowMeta(), screen.getAllDisplays().map(d => d.workArea), screen.getPrimaryDisplay().workArea, OPEN_SIZE);
   } catch (e) {
     console.error("etiuda: the displays could not be read - " + e.message);
     return Object.assign({ maximized: false }, OPEN_SIZE);
@@ -15304,11 +15546,7 @@ function saveWindowPlace(win, maximized, normal) {
   if (!win || win.isDestroyed()) return;
   const snapped = !maximized && !win.isMinimized() && typeof win.isSnapped === "function" && win.isSnapped();
   const b = normal || (snapped ? win.getBounds() : win.getNormalBounds());
-  const file = windowFile();
-  try {
-    writeReplacing(file, JSON.stringify(Object.assign({}, readWindowMeta(), {
-      x: b.x, y: b.y, width: b.width, height: b.height, maximized: !!maximized })));
-  } catch (e) { console.error("etiuda: the window's place could not be written - " + e.message); }
+  try { writeWindowMeta({ x: b.x, y: b.y, width: b.width, height: b.height, maximized: !!maximized }); } catch (e) { console.error("etiuda: the window's place could not be written - " + e.message); }
 }
 
 /* THE SIZE OF EVERYTHING, in fixed steps as a browser's zoom is: Ctrl with the wheel (the page asks), plus, minus or nought
@@ -15379,6 +15617,7 @@ const SHELL_WORDS = {
   en: { lang: "en", undo: "Undo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all",
         addWord: "Add to dictionary", gone: "Etiuda Desk stopped unexpectedly.", hung: "Etiuda Desk is not responding.",
         restart: "Restart", close: "Close Etiuda Desk", wait: "Wait",
+        unread: "Etiuda Desk could not read its saved file.", again: "Try again",
         relayElsewhereNone: "This team uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates. Ask the team leader for a new invitation.",
         relayElsewhere: "{TEAM} uses a service this version of Etiuda Desk does not support, so this desk no longer receives its updates. Ask the team leader for a new invitation.",
         teamOfLead: "{LEAD}'s team",
@@ -15402,6 +15641,7 @@ const SHELL_WORDS = {
   pl: { lang: "pl", undo: "Cofnij", cut: "Wytnij", copy: "Kopiuj", paste: "Wklej", selectAll: "Zaznacz wszystko",
         addWord: "Dodaj do słownika", gone: "Etiuda Desk niespodziewanie się zatrzymała.",
         hung: "Etiuda Desk nie odpowiada.", restart: "Uruchom ponownie", close: "Zamknij Etiudę Desk", wait: "Czekaj",
+        unread: "Etiuda Desk nie mogła odczytać swojego pliku z zapisanymi danymi.", again: "Spróbuj ponownie",
         relayElsewhereNone: "Ten zespół korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu. Należy poprosić lidera zespołu o nowe zaproszenie.",
         relayElsewhere: "Zespół {TEAM} korzysta z usługi, której ta wersja Etiudy Desk nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu. Należy poprosić lidera zespołu o nowe zaproszenie.",
         teamOfLead: "\u201E{LEAD}\u201D",
@@ -15427,6 +15667,10 @@ function shellWords() {
   if (deskKeys === undefined) deskKeys = readDesk();
   const stored = deskKeys.eUiLang;
   if (SHELL_WORDS[stored]) return SHELL_WORDS[stored];
+  return localeWords();
+}
+/* The system's language alone: the desk's own choice is not read yet, or names none. */
+function localeWords() {
   /* The page's navigator.languages is the locale, then the system's list, measured on Electron 44. */
   for (const tag of [app.getLocale()].concat(app.getPreferredSystemLanguages())) {
     const code = String(tag || "").toLowerCase().split("-")[0];
@@ -16802,6 +17046,14 @@ function pickFromArgv(args) {
    A file argument is offered and never loaded. */
 function onSecondInstance(argv) {
   const args = Array.isArray(argv) ? argv : [];
+  /* While the start waits there is no desk to hand anything to: a file is what this start then opens, and an installer's close ends it. */
+  if (startWaiting) {
+    const asked = ecFromArgv(args);
+    if (args.indexOf("--update-close") > -1) { try { app.quit(); } catch { /* already leaving */ } } /* plant:start-update-close */
+    else if (asked) openedWith = asked;
+    if (args.indexOf("--hidden") < 0 && !PLACED_ASIDE) showDesk(deskWindow());
+    return;
+  }
   if (args.indexOf("--update-close") > -1) {
     handleUpdateClose();
     return;
@@ -16879,7 +17131,8 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
       try { setStartWithWindows(false); } catch (err) { /* start with Windows could not be changed */ }
     }
     if (honoured && honoured.notice && Array.isArray(honoured.paths) && honoured.paths.length)
-      resetNotice = { paths: honoured.paths.slice() };
+      resetNotice = { paths: honoured.paths.slice(), unread: honoured.unread === true };
+    if (honoured && honoured.unmarked) resetMark();
   }
   catch (e) { console.error("etiuda: a pending reset could not be finished - " + (e && e.message)); }
   deskAiClearSaved();
@@ -16889,36 +17142,100 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
   /* The window waits on the folder's first answer, FOLDER_ASK_MS at most, rather than on a synchronous read of a share
      that is not there. */
   app.whenReady().then(() => {
-    dropSessionStorage(); hardenSession(); applyThemeSource();
-    try { deskSetSettle(); } catch (e) { console.error("etiuda: the desk's key could not be settled - " + e.message); }
-    try { storeFolderTurn(); } catch (e) { console.error("etiuda: " + e.message); } /* a turn the last run was stopped before */
-    storeTabsSweep();
-    const tabsDaily = setInterval(storeTabsSweep, 60 * 60 * 1000); /* hourly, since a day's timer stands still while the computer sleeps */
-    if (tabsDaily && tabsDaily.unref) tabsDaily.unref();
-    const dir = catalogFolder();
-    return askFolder(dir).then(ok => {
-      settleFolder(dir, ok);
-      ensureCatalogFolder();
-      trayHostShown(true);
-      createWindow();
-      armNoteLook();
-      armSigninRenew();
-      const asideAt = setTimeout(dropSetAside, 10000);
-      if (asideAt && asideAt.unref) asideAt.unref();
-      try { ensureTray(); } catch { /* the window still opens */ }
-      try { syncJumpList(); } catch { /* the jump list still stands */ }
-      hotkeyReady = true; syncHotkey();
-      // Asked for here: powerMonitor is not to be used before the app is ready.
-      require("electron").powerMonitor.on("resume", () => { resumeFromSleep(theWindow); proxyCheckedAt = 0; proxyRecheck(); });
-    });
+    dropSessionStorage(); hardenSession();
+    const held = startReads();
+    return held ? startWaits(held).then(read => (read ? openStart() : undefined)) : openStart(); /* plant:start-held */
+  });
+}
+/* THE START WAITS FOR A FILE ANOTHER PROGRAM HOLDS. The desk, the sign-in, the store's state and the saved conversations are read
+   before anything acts on them, and each stays in memory for the run. While one is held no page opens, no backup stands in for it and
+   nothing is written: it is asked for quietly for START_QUIET_MS, then a small window names it and offers Try again or Close, and goes by
+   itself once the file reads. The conversations keep nothing shut after that (`late`): the running desk reads them once it can and writes
+   nothing over them. Null where all have been read, else the refusal. */
+const START_AGAIN_MS = 250, START_QUIET_MS = 4000;
+let startWaiting = false;
+function startReads(late) {
+  try {
+    if (deskKeys === undefined) deskKeys = readDesk();
+    signinState(); storeState();
+    if (!late) {
+      const note = storeTabsNote(app.getPath("userData"));
+      if (note.held) throw note.held;
+      try { readOwn(tabsFile()); } catch (e) { if (e.held) throw e; } /* the conversations are read for good at the first page's load */
+    }
+    deskSetSettle();
+  } catch (e) {
+    if (e && e.held) return e; /* plant:start-held-waits */
+    console.error("etiuda: the desk's key could not be settled - " + (e && e.message));
+  }
+  return null;
+}
+/* The question of a start that waits, `file` named under it: the recovery window's, or the system's box where none can be drawn. Where neither
+   can, the desk closes rather than wait with nothing on screen. Answers the choice. */
+async function startAsk(w, file, signal) {
+  const r = await askInWindow(null, Object.assign({ title: "Etiuda Desk" }, w, { detail: file }), w.unread, [w.again, w.close], signal, pageWatchFor(null));
+  if (!r.undrawn) return r.response;
+  if (OFFSCREEN) return 1;
+  try { return (await dialog.showMessageBox({ type: "warning", title: "Etiuda Desk", message: w.unread, detail: file, buttons: [w.again, w.close], defaultId: 0, cancelId: 0, noLink: true, signal: signal })).response; }
+  catch (e) { console.error("etiuda: the start could not ask - " + e.message); return 1; }
+}
+/* True once every file has been read; false where the person closed the desk, or it is quitting. */
+async function startWaits(first) {
+  startWaiting = true;
+  readTries = 1; /* the wait is between the tries, so the window that asks answers at once */
+  const rest = ms => new Promise(r => setTimeout(r, ms));
+  let e = first;
+  console.error("etiuda: the start waits, another program holds a file of the desk's own - " + e.message);
+  try {
+    for (const until = Date.now() + START_QUIET_MS; e && !quitting && Date.now() < until;) { await rest(START_AGAIN_MS); e = startReads(); }
+    if (e) e = startReads(true);
+    while (e && !quitting) {
+      const ask = new AbortController(), file = String(e.path || "");
+      let answer = null;
+      const asked = startAsk(localeWords(), file, ask.signal).then(r => { answer = r; });
+      /* Another file held by then is asked about anew, under its own name. */
+      while (e && answer === null && !quitting && String(e.path || "") === file) { await Promise.race([asked, rest(START_AGAIN_MS)]); if (answer === null || answer === 0) e = startReads(true); }
+      ask.abort();
+      await asked;
+      if (answer === 1) { try { app.quit(); } catch { /* already leaving */ } return false; } /* plant:start-close */
+      if (e) await rest(START_AGAIN_MS);
+    }
+  } finally { readTries = READ_TRIES; }
+  return !quitting;
+}
+/* The start itself, once its files have been read. */
+function openStart() {
+  applyThemeSource();
+  try { storeFolderTurn(); } catch (e) { console.error("etiuda: " + e.message); } /* a turn the last run was stopped before */
+  storeTabsSweep();
+  const tabsDaily = setInterval(storeTabsSweep, 60 * 60 * 1000); /* hourly, since a day's timer stands still while the computer sleeps */
+  if (tabsDaily && tabsDaily.unref) tabsDaily.unref();
+  const dir = catalogFolder();
+  return askFolder(dir).then(ok => {
+    settleFolder(dir, ok);
+    ensureCatalogFolder();
+    trayHostShown(true);
+    createWindow();
+    startWaiting = false;
+    armNoteLook();
+    armSigninRenew();
+    const asideAt = setTimeout(dropSetAside, 10000);
+    if (asideAt && asideAt.unref) asideAt.unref();
+    try { ensureTray(); } catch { /* the window still opens */ }
+    try { syncJumpList(); } catch { /* the jump list still stands */ }
+    hotkeyReady = true; syncHotkey();
+    // Asked for here: powerMonitor is not to be used before the app is ready.
+    require("electron").powerMonitor.on("resume", () => { resumeFromSleep(theWindow); proxyCheckedAt = 0; proxyRecheck(); });
   });
 }
 
 app.on("activate", () => {
+  if (startWaiting) return;
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
 });
 
 app.on("window-all-closed", () => {
+  if (startWaiting) return; /* the window that asked has gone and the desk's own is not open yet */ /* plant:start-asks-only */
   if (process.platform !== "darwin") app.quit();
 });
 

@@ -5224,8 +5224,10 @@ function pageWatchTests() {
   eq("the reload comes once the old page has gone, marked, and that loss asks nothing", step(gone("killed")), ["reload marked"]);
   clock += 120000;
   eq("a loss a minute after the last counts as a first again", step(gone("crashed")), ["reload marked"]);
-  eq("the shell and its watch ask nothing in a system message box any more",
-    [/showMessageBox/.test(shell), /showMessageBox/.test(watchText)], [false, false]);
+  /* The one that stands is a start's that waits on a held file where no window of its own can be drawn: it would wait with nothing on screen. */
+  const boxAt = shell.indexOf("showMessageBox"), inAsk = shell.slice(shell.indexOf("async function startAsk("), boxAt);
+  eq("the shell and its watch ask nothing in a system message box, save a held start whose window could not be drawn",
+    [shell.split("showMessageBox").length - 1, /if \(!r\.undrawn\) return r\.response;/.test(inAsk) && !/\n\}/.test(inAsk), /showMessageBox/.test(watchText)], [1, true, false]);
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* the system cleans its own */ }
 }
 
@@ -5316,7 +5318,10 @@ function recoveryWindowTests() {
   const N = load(EN, false, false, Object.assign({}, fs, { writeFileSync() { throw new Error("refused"); } }));
   const n = N ? ask(N, EN.gone, [EN.restart, EN.close]) : { p: {} };
   eq("where its page cannot be written no window opens and the first choice is taken at once",
-    [made.length, n.p.value], [0, { response: 0 }]);
+    [made.length, n.p.value], [0, { response: 0, undrawn: true }]);
+  const L = load(Object.assign({}, EN, { detail: "C:\\Desk & more\\desk.json" }), false, false), l = ask(L, EN.gone, [EN.restart, EN.close]), ld = doc(l.w), T = load(Object.assign({}, EN, { detail: "x".repeat(260) }), false, false), t = ask(T, EN.gone, [EN.restart, EN.close]);
+  eq("a file the question is about is named under it, in a window as much taller as its lines",
+    [(/<p>([^<]*)<\/p>/.exec(ld) || [])[1], l.w.o.height > 112, t.w.o.height > l.w.o.height, /<p>/.test(d)], ["C:\\Desk &amp; more\\desk.json", true, true, false]);
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* the system cleans its own */ }
 }
 

@@ -396,6 +396,20 @@ function renamePatiently(from, to) {
     }
   }
 }
+/* A FILE ANOTHER PROGRAM HOLDS (a virus scanner, a backup) IS NEITHER A DAMAGED ONE NOR A MISSING ONE. Its read is refused with one of
+   RENAME_BUSY's codes, is asked again for half a second, and is then thrown with `held` set, so nothing is decided or written over it
+   as if it were empty; any other failure is thrown as it came. */
+const READ_TRIES = 10;
+function readPatiently(file, enc) {
+  for (let i = 1; ; i++) {
+    try { return fs.readFileSync(file, enc); }
+    catch (e) {
+      if (RENAME_BUSY.indexOf(e.code) < 0) throw e; /* plant:read-held */
+      if (i >= READ_TRIES) { e.held = true; throw e; }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAIT_MS);
+    }
+  }
+}
 /* Temp file then rename, as the shell writes a share. The shell passes its own writeReplacing in; this is the same act for
    a host that has none. The temp name is unique per write, fsynced before rename, and unlinked on failure. */
 let tempCount = 0;
@@ -427,6 +441,8 @@ function diskIO(root, writeFile) {
   return {
     root: base,
     read(rel) { const a = at(rel); if (!a) return null; try { return fs.readFileSync(a); } catch { return null; } },
+    /* The same for a caller that decides by what is not there: null only for a file that is missing or damaged, thrown while one is held. */
+    look(rel) { const a = at(rel); if (!a) return null; try { return readPatiently(a); } catch (e) { if (e.held) throw e; return null; } },
     write(rel, text) {
       const a = at(rel);
       if (!a) throw new Error("that path stays outside the mirror");
@@ -466,9 +482,11 @@ function diskIO(root, writeFile) {
   };
 }
 
+/* A channel's record as kept; null where there is none or it does not parse. Held, it throws, so no channel opens on an empty record and
+   writes that over what the file holds. */
 function readState(file) {
   if (!file) return null;
-  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
+  try { return JSON.parse(readPatiently(file, "utf8")); } catch (e) { if (e.held) throw e; return null; } /* plant:state-held */
 }
 
 /* ---- the program: judges, writes the mirror, says what it owes ---------------------------------------------------- */
@@ -682,6 +700,8 @@ function headEditions(list) {
 function createProgram(opts) {
   const o = opts || {};
   const io = o.io;
+  /* A mirror's file where an absence decides (diskIO's look); a host's own io without one is read as it reads. */
+  const lookAt = rel => (typeof io.look === "function" ? io.look(rel) : io.read(rel));
   const clock = typeof o.clock === "function" ? o.clock : Date.now;
   const say = typeof o.say === "function" ? o.say : () => {};
   const save = typeof o.save === "function" ? o.save : () => {};
@@ -1107,7 +1127,7 @@ function createProgram(opts) {
   function ownHeld(r, key) {
     const base = has(st.sent, key) ? st.sent[key] : null;
     if (base && !later(r, base)) return { ok: true, path: r.path, stale: true }; /* plant:own-older */
-    const now = io.read(r.path);
+    const now = lookAt(r.path);
     const have = now == null ? null : sha256(toBytes(now));
     const want = r.kind === "delete" ? null : sha256(Buffer.from(r.body, "utf8"));
     const sent = base && !base.del ? base.sha : null;
@@ -1185,6 +1205,11 @@ function createProgram(opts) {
         + rootSaid(orders.here) + ") was not sent, so a change made only here is no longer the team's");
   }
 
+  /* Whether the mirror has a file at `rel`; one that is held is there. */
+  function stands(rel) {
+    try { return lookAt(rel) != null; } catch (e) { if (e && e.held) return true; throw e; }
+  }
+
   /* Bytes of `rel` kept beside it under a sync client's conflict name, which the desk and Studio read as a copy of that file and
      not a second catalog; stopped by content hash, so they never go up, and said once. False where they could not be written. */
   function keepApart(rel, bytes) {
@@ -1194,7 +1219,7 @@ function createProgram(opts) {
     let copy = null;
     for (let n = 1; n <= 99 && !copy; n++) {
       const c = rel.slice(0, cut) + stem + " (conflicted copy" + day + (n > 1 ? " " + n : "") + ")" + ext;
-      if (io.read(c) == null && !has(st.applied, pathKey(c)) && !has(st.sent, pathKey(c))) copy = c;
+      if (!stands(c) && !has(st.applied, pathKey(c)) && !has(st.sent, pathKey(c))) copy = c;
     }
     if (!copy) return false;
     try { io.write(copy, bytes); }
@@ -1307,6 +1332,7 @@ function createProgram(opts) {
     try { doc = JSON.parse(r.body.replace(/^\uFEFF/, "")); } catch { doc = null; }
     const t = teamJudged(doc);
     if (!t.ok) return t;
+    lookAt(TEAM_NAME); /* a held file stops the landing here, before the pin or anything else has moved */
     /* Read under the pin before a handover moves it: under the new lead the mirror's file judges as nobody's. */
     let before = null;
     before = t.handed ? heldTeam() : null; /* plant:hold-before-move */
@@ -1356,9 +1382,10 @@ function createProgram(opts) {
     return t;
   }
 
-  /* The team file the mirror holds, judged under the pin, or null. */
+  /* The team file the mirror holds, judged under the pin, or null. Thrown while another program holds the file: what it says is then not
+     known, and the cycle asks again. */
   function heldTeam() {
-    const b = io.read(TEAM_NAME);
+    const b = lookAt(TEAM_NAME);
     return b ? judgedBytes(b) : null;
   }
   function judgedBytes(b) {
@@ -1457,11 +1484,16 @@ function createProgram(opts) {
     return out;
   }
 
+  /* `answer()`, or `held` while another program holds the mirror's file it reads. */
+  function whileHeld(held, answer) {
+    try { return answer(); } catch (e) { if (e && e.held) return held; throw e; }
+  }
   /* Whether this program holds the relay's current team file: the mirror's is the one it last sent or took as the relay's at the
      root, nothing of it is owed, and no lead blob at a newer epoch waits for a key. Its Studio moves the epoch, and posts a device
-     list, only then. */
-  function teamInStep() {
-    const bytes = io.read(TEAM_NAME);
+     list, only then; not while the file is held. */
+  function teamInStep() { return whileHeld(false, inStepNow); }
+  function inStepNow() {
+    const bytes = lookAt(TEAM_NAME);
     const sent = has(st.sent, pathKey(TEAM_NAME)) ? st.sent[pathKey(TEAM_NAME)] : null;
     if (bytes == null || !sent || sent.del || sent.owe === true || sent.sha !== sha256(toBytes(bytes))) return false;
     const held = heldTeam(), top = held ? held.epoch : 0;
@@ -1510,11 +1542,13 @@ function createProgram(opts) {
   }
 
   /* Whether this program is behind the relay's team file, and fetching what it needs: a lead blob at a newer epoch than the team file
-     it holds waits for its key, or the mirror's team file came through a desk's copy and its own blob at the root has not opened. */
-  function teamBehind() {
+     it holds waits for its key, or the mirror's team file came through a desk's copy and its own blob at the root has not opened.
+     Behind as well while the file is held, so nothing of the lead's goes out on a guess. */
+  function teamBehind() { return whileHeld(true, behindHere); }
+  function behindHere() {
     const held = heldTeam(), top = held ? held.epoch : 0;
     if (st.pending.some(p => isLeadKey(p.writer) && p.epoch > top)) return true;
-    const got = has(st.applied, pathKey(TEAM_NAME)) ? st.applied[pathKey(TEAM_NAME)] : null, bytes = io.read(TEAM_NAME);
+    const got = has(st.applied, pathKey(TEAM_NAME)) ? st.applied[pathKey(TEAM_NAME)] : null, bytes = lookAt(TEAM_NAME);
     return !!got && got.copy === true && bytes != null && got.sha === sha256(toBytes(bytes));
   }
 
@@ -2555,7 +2589,9 @@ function createProgram(opts) {
         if (a && !a.del && has(st.gone, a.writer)) continue; /* plant:reconcile-removed */
         const live = [a, s].filter(r => r && !r.del);
         if (!live.length || (s && s.owe === true) || live.some(r => listed.has(r.id))) continue;
-        const rel = here.get(key) || null, bytes = rel ? io.read(rel) : null;
+        const rel = here.get(key) || null;
+        let bytes = null;
+        try { bytes = rel ? lookAt(rel) : null; } catch (e) { if (e && e.held) continue; throw e; } /* plant:reconcile-held */
         let edited = false;
         edited = bytes != null && !live.some(r => r.sha === sha256(bytes)); /* plant:reconcile-edit */
         if (edited) continue;
@@ -2590,7 +2626,8 @@ function createProgram(opts) {
    the channel stops asking; seat() this desk's seat certificate or null, seatRenew() a promise that renews it (a hello waits for it
    seatRenewMs, a positive whole number of milliseconds, thirty seconds where absent, then goes on with the certificate in hand),
    and onSeat(state), "refused" or "open", as the relay refuses or takes it (seatHello); room(reason) after each upload, "" where it
-   was taken and the refusal's reason where it was not; clock. */
+   was taken and the refusal's reason where it was not; clock. Throws, `held` set, while another program holds stateFile: no channel is
+   made then, and the caller asks again. */
 function createChannel(opts) {
   const o = opts || {};
   const mirror = path.resolve(o.mirror);

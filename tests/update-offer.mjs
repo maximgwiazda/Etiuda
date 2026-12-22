@@ -102,6 +102,7 @@ function shellOf(o) {
     app: { getPath: () => ud },
     engineVersion: () => (opt.running === undefined ? "2.0.0" : opt.running),
     engineBuilt: () => (opt.built === undefined ? "2026-11-15" : opt.built),
+    readOwn: opt.readOwn || (f => fs.readFileSync(f)),
     writeReplacing: opt.writeReplacing || ((f, t) => fs.writeFileSync(f, t, "utf8")),
     theWindow: { isDestroyed: () => false, webContents: { send: (ch, v) => sent.push([ch, v]) } },
     PLACED_ASIDE: !!opt.aside,
