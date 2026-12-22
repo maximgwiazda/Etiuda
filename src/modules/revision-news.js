@@ -72,6 +72,14 @@ function putNewsBack(c,was){
   if(was==null) lsDel(key); else lsSet(key,was);
 }
 const newsFor=c=>read(lsGet(layerNsOf(c)+NEWS));
+/* A reply that is not a changed one after all leaves the news, and news left with nothing to tell is not owed. */
+function dropNews(id){
+  const n=newsNow();
+  if(!n || !n.items.some(x=>x.id===id)) return;
+  n.items=n.items.filter(x=>x.id!==id);
+  if(!n.items.length && !n.notes){ n.unread=false; n.owed=false; }
+  keepNewsNow(n);
+}
 function newsSeen(){
   const n=newsNow();
   if(n && n.unread){ n.unread=false; keepNewsNow(n); }
@@ -119,6 +127,7 @@ export {
   newsFrom,
   joinNews,
   newsNow,
+  dropNews,
   keepNewsNow,
   keepNews,
   putNewsBack,

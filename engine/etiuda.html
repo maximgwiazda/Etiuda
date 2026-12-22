@@ -20113,6 +20113,7 @@ What is typed here stays in this browser.`;
   var revision_news_exports = {};
   __export(revision_news_exports, {
     clean: () => clean,
+    dropNews: () => dropNews,
     goneTitle: () => goneTitle,
     joinNews: () => joinNews,
     keepNews: () => keepNews,
@@ -20383,6 +20384,16 @@ What is typed here stays in this browser.`;
     else lsSet(key, was);
   }
   var newsFor = (c) => read(lsGet(layerNsOf(c) + NEWS));
+  function dropNews(id) {
+    const n = newsNow();
+    if (!n || !n.items.some((x) => x.id === id)) return;
+    n.items = n.items.filter((x) => x.id !== id);
+    if (!n.items.length && !n.notes) {
+      n.unread = false;
+      n.owed = false;
+    }
+    keepNewsNow(n);
+  }
   function newsSeen() {
     const n = newsNow();
     if (n && n.unread) {
@@ -20481,6 +20492,7 @@ What is typed here stays in this browser.`;
   var edition_marks_exports = {};
   __export(edition_marks_exports, {
     EDITION_MARKS: () => EDITION_MARKS,
+    dropRestoredMark: () => dropRestoredMark,
     editionCurrent: () => editionCurrent,
     editionDiffHtml: () => editionDiffHtml,
     editionMarkOf: () => editionMarkOf,
@@ -20568,6 +20580,14 @@ What is typed here stays in this browser.`;
     if (was == null) lsDel(key);
     else lsSet(key, was);
     forgetEditionMarks();
+  }
+  function dropRestoredMark(id, m) {
+    const all = read2(lyGet(EDITION_MARKS)), mark = all && all.cards[id];
+    if (!mark) return true;
+    if (mark.k === "new" || !mark.was || Object.keys(mark.was).some((k) => String(m[k] == null ? "" : m[k]) !== mark.was[k])) return false;
+    delete all.cards[id];
+    keepMarksHere(Object.keys(all.cards).length ? JSON.stringify(all) : null);
+    return true;
   }
   function keepMarksHere(held2) {
     if (held2 == null) lyDel(EDITION_MARKS);
@@ -38693,11 +38713,13 @@ What is typed here stays in this browser.`;
     }
     const was = {};
     left.forEach((k) => {
-      if (rec && k in rec.was) was[k] = rec.was[k];
-      else if (moved.indexOf(k) > -1) was[k] = String(b[k] == null ? "" : b[k]);
+      if (rec && k in rec.was) {
+        if (!same(k, rec.was[k], m[k])) was[k] = rec.was[k];
+      } else if (moved.indexOf(k) > -1) was[k] = String(b[k] == null ? "" : b[k]);
     });
     if (!Object.keys(was).length) {
       delete q[id];
+      if (rec && Object.keys(rec.was).every((k) => same(k, rec.was[k], m[k])) && dropRestoredMark(id, m)) dropNews(id);
       return false;
     }
     const name = moved.length || !rec ? editionNameOf(c || storedCatalog()) : rec;

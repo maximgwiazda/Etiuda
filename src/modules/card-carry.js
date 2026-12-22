@@ -1,5 +1,7 @@
 import { BASE_M, BASE_CATS, catalogCardId, keepBasesFrom, pack, rebuildBaseCards, savePack } from "./pack.js";
 import { editionNameOf, storedCatalog } from "./catalog.js";
+import { dropRestoredMark } from "./edition-marks.js";
+import { dropNews } from "./revision-news.js";
 import { intentIdAt, BASE_STORE } from "./intent-id.js";
 import { CONTENT_LANGS, intentFieldKey } from "./content-model.js";
 import { uid } from "./ids.js";
@@ -274,10 +276,16 @@ function noteChoice(c,id,o,b,m,bodyKeys,same,answered){
   if(!left.length){ delete q[id]; return false; }
   const was={};
   left.forEach(k=>{
-    if(rec && k in rec.was) was[k]=rec.was[k];
+    // A language back to the text their words were written over asks nothing more.
+    if(rec && k in rec.was){ if(!same(k,rec.was[k],m[k])) was[k]=rec.was[k]; }
     else if(moved.indexOf(k)>-1) was[k]=String(b[k]==null?"":b[k]);
   });
-  if(!Object.keys(was).length){ delete q[id]; return false; }
+  if(!Object.keys(was).length){
+    delete q[id];
+    // Where every language asked about is back and nothing else differs, the reply is not a changed one for this agent.
+    if(rec && Object.keys(rec.was).every(k=>same(k,rec.was[k],m[k])) && dropRestoredMark(id,m)) dropNews(id);
+    return false;
+  }
   const name=moved.length || !rec ? editionNameOf(c||storedCatalog()) : rec;
   const next={was:was, r:name.r, e:name.e||""};
   if(JSON.stringify(next)===JSON.stringify(rec)) return false;
