@@ -1299,6 +1299,7 @@ function catalogChanged(win) {
   tryLiveStats(win);
   tryHeldBranches(); /* plant:changed-held */
   sendListing(win, false);
+  sendTeamSaid(win, false); /* plant:team-said-sent */
   sendJoin(win);
   offerNewerLead(win);
   if (now === catalogJson) return;
@@ -9384,6 +9385,27 @@ ipcMain.handle("etiuda:catalog-adopted", (e) => {
   heedTeam();
   return adoptedForPage();
 });
+/* WHAT THE TEAM'S SIGNED FILE SAYS OF CATALOGS SOMEBODY ELSE WRITES THERE: `authors` the ids of those whose author the leader lets write now, and
+   `answers` how the leader answered a flag of one, [{catalog, f, o}], since no edition of the leader's carries it out. Nothing from a file whose
+   lead this desk has not pinned for that team, and never which change was put aside: that is for the leader's own other computer. */
+const ANSWER_F_RE = /^[0-9a-f]{64}$/;
+function teamSaidForPage() {
+  const doc = folderTeamDoc(), pin = doc ? pinTrusted(doc.id) : null, none = { authors: [], answers: [] };
+  if (!doc || !pin || !doc.lead || pin.keyId !== doc.lead.keyId || pin.public !== doc.lead.public) return none; /* plant:team-said-pin */
+  return { authors: teamAuthors(doc).map(a => String(a.catalog)),
+    answers: (Array.isArray(doc.answers) ? doc.answers : []).filter(a => a && typeof a === "object" && typeof a.catalog === "string" && a.o === "kept" && ANSWER_F_RE.test(String(a.f || "")))
+      .map(a => ({ catalog: a.catalog, f: a.f, o: a.o })) };
+}
+ipcMain.on("etiuda:team-said", (e) => { e.returnValue = fromEngine(e) ? teamSaidForPage() : null; });
+/* The page is told when it changes, and asks: a team file lands with no edition. */
+let teamSaidSent = "";
+function sendTeamSaid(win, force) {
+  if (!win || win.isDestroyed()) return;
+  const key = JSON.stringify(teamSaidForPage());
+  if (!force && key === teamSaidSent) return;
+  teamSaidSent = key;
+  win.webContents.send("etiuda:team-said");
+}
 ipcMain.handle("etiuda:stats-write", (e, text, askId) => {
   if (!fromEngine(e)) return { ok: false };
   return writeStatsAnswer(String(text || ""), typeof askId === "string" ? askId : "");
@@ -16483,7 +16505,7 @@ function createWindow() {
   win.webContents.on("dom-ready", () => { sizeApply(win); }); /* plant:size-desk */
   win.webContents.on("did-finish-load", () => { sizeApply(win); });
   win.webContents.on("did-finish-load", () => { const lost = win.webContents.etiudaLost; if (lost) lost.back = true; });
-  win.webContents.on("did-finish-load", () => { setTimeout(() => { tryLiveStats(win); tryHeldBranches(); sendListing(win, true); handOpenedOffRoster(win); }, 0); });
+  win.webContents.on("did-finish-load", () => { setTimeout(() => { tryLiveStats(win); tryHeldBranches(); sendListing(win, true); sendTeamSaid(win, true); handOpenedOffRoster(win); }, 0); });
   win.webContents.on("did-finish-load", () => { proxyAskShow(); });
   win.webContents.on("did-finish-load", () => { setTimeout(warmSuggestSoon, EMBED_WARM_DELAY_MS); });
   win.webContents.once("did-finish-load", () => { dispatchColdStartArgs(win); });

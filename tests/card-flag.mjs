@@ -26,7 +26,7 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 89;
+const EXPECTED = 95;
 const PLANT_CHECKS = 13;
 const VECTORS = path.join(ROOT, "tests", "card-flag-vectors.json");
 
@@ -584,6 +584,27 @@ try {
   check(F.settleFlags({ cards: cardsNow }, { answered: answered }) === true, "answered ends the flags it names");
   check(F.cardFlag("c-a").outcome === "kept" && F.cardFlag("c-c").outcome === "changed", "each outcome is the one answered gave");
   F.flagSeen("c-a"); F.flagSeen("c-c");
+
+  /* A catalog somebody else writes: the leader's answer comes in the team's file, and a change of its words is its author's. */
+  const HOSTED = globalThis.window.E_HOST, BY = "by-another", nsBy = ST.layerNsOf({ id: BY }), was = ST.eLayer();
+  let teamSays = { authors: [BY], answers: [] };
+  globalThis.window.E_HOST = Object.assign(Object.create(HOSTED || null), { teamSaid: () => teamSays });
+  ST.setLayer(nsBy);
+  F.flagCard("c-a"); F.flagCard("c-b");
+  const [ba, bb] = F.flagFileList();
+  check(F.settleSaid() === false && F.flagFileList().length === 2, "with no answer in the team's file, nothing ends");
+  teamSays = { authors: [BY], answers: [{ catalog: "another", f: F.flagDigest(ba.r), o: "kept" }, { catalog: BY, f: F.flagDigest(ba.r), o: "kept" }] };
+  ST.setLayer(was);
+  check(F.settleSaid() === true && F.cardFlag("c-a") === null, "the leader's answer in the team's file ends the flag it names, in its own catalog's layer and no other");
+  ST.setLayer(nsBy);
+  check(F.cardFlag("c-a").outcome === "kept" && !F.cardFlag("c-a").author && F.cardFlag("c-b").state === "sent", "it says the leader left it as it is, and the other flag waits on", JSON.stringify([F.cardFlag("c-a"), F.cardFlag("c-b")]));
+  check(F.settleSaid() === false && F.flagFileList().length === 1, "the same answer read again ends nothing more");
+  F.settleFlags({ cards: [Object.assign({}, cardB, { en: "By its author." })] }, { id: BY }, nsBy);
+  check(F.cardFlag("c-b").outcome === "changed" && F.cardFlag("c-b").author === true, "words changed in a catalog somebody else writes are its author's change", JSON.stringify(F.cardFlag("c-b")));
+  teamSays = { authors: [], answers: [] }; F.flagSeen("c-b"); F.flagCard("c-b");
+  F.settleFlags({ cards: [Object.assign({}, cardB, { en: "By the leader." })] }, { id: BY }, nsBy);
+  check(F.cardFlag("c-b").outcome === "changed" && F.cardFlag("c-b").author === false, "and the leader's own once the author writes there no longer");
+  F.flagSeen("c-a"); F.flagSeen("c-b"); globalThis.window.E_HOST = HOSTED; ST.setLayer(was);
 
   F.flagCard("c-b");
   const mine = F.flagFileList()[0];

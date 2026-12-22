@@ -26,7 +26,7 @@ import { relayizeDesk, relayMirrorOf, relayMirrorProgram, relayChannelOf } from 
 import { shellText, shellMain, shellRequire, shellWrite } from "./shell-code.cjs";
 let LEAD_PIN = null;
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 148 + 4 + 2 + 7 - 1 - 9 + 1 + 1 + 1; /* 962s5u3k: + 1; 962s5k: + 1; fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
+const EXPECTED = 148 + 4 + 2 + 7 - 1 - 9 + 1 + 1 + 1 + 1; /* 962s5u3k: + 1; 962s5k: + 1; fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
 
 /* Moved: the joining words were one paragraph (JOIN_EN_WAS, JOIN_PL_WAS). The confirm now says them as three lines and the whole
    statement one press away, {LEAD} filled with the lead's name, and the old paragraph has left the table. */
@@ -2062,6 +2062,20 @@ try {
           && Array.isArray(a.theirs) && a.theirs.length === 0 && Array.isArray(a.unpinned) && a.unpinned.length === 0,
         "1015a the team file's adoptions reach the author's desk alone: its own entry for a catalog the team lists, none for a teammate, none from a lead it has not pinned ("
         + JSON.stringify({ mine: a.mine.length, theirs: a.theirs, unpinned: a.unpinned }) + ")");
+      /* What the leader answered about a catalog somebody else writes, and nothing of what was put aside; none from a lead this desk has not pinned. */
+      const said = async (name, who) => {
+        const d = await arm(name), F = H("flag");
+        put(d.share, "etiuda-team.json", textOf(sign({ format: 1, kind: "etiuda-team", id: d.team, channel: relayChannelOf(d.team), catalogs: ["harbour-board"],
+          lead: Object.assign({}, who, { box: BOX }), sealed: true, exportsSealed: false, epoch: 1, roster: [entry(d.D, d.me, d.key, d.team, 1)],
+          answers: [{ catalog: "harbour-board", f: F, o: "kept" }, { catalog: "harbour-board", n: "a".repeat(32) }, { catalog: "harbour-board", f: F, o: "other" }, { catalog: "harbour-board", f: "short", o: "kept" }, null] },
+        who === OTHER ? other.privateKey : lead.privateKey, who)));
+        syncMirror({ D: d.D, team: d.team, share: d.share, key: d.key });
+        await d.D.ask("etiuda:team-join", "content-said", d.team, "");
+        return { got: d.D.sync("etiuda:team-said"), F };
+      };
+      const by1 = await said("team-said", LEAD), by2 = await said("team-said-stranger", OTHER);
+      check(JSON.stringify(by1.got) === JSON.stringify({ authors: [], answers: [{ catalog: "harbour-board", f: by1.F, o: "kept" }] }) && JSON.stringify(by2.got) === JSON.stringify({ authors: [], answers: [] }),
+        "the leader's answers in the team file reach the page, a change put aside never does, and none come from a lead this desk has not pinned (" + JSON.stringify([by1.got, by2.got]) + ")");
       if (PLANTS_OFF) { skip("1015b lifting plant:adopted-desk turns 1015a red"); skip("1015c lifting plant:adopted-pin turns 1015a red"); }
       else {
         const pd = SRC.split("\n").map(l => l.indexOf("plant:adopted-desk") >= 0 ? "    /* plant:adopted-desk */" : l).join("\n");

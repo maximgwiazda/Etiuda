@@ -42,7 +42,7 @@ console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " +
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const STILLS = process.env.DESK_FLAG_STILLS ? path.resolve(process.env.DESK_FLAG_STILLS) : "";
-const EXPECTED = 138;
+const EXPECTED = 146;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -57,15 +57,15 @@ const ENGINE = at >= 0 ? path.resolve(argv[at + 1]) : E.ENGINE_PATH;
 
 const WORDS = {
   en: { button: "This looks wrong", title: "Sent to the team leader", again: "Note to the team leader",
-    line: "The answer comes with the team's next revision.", hint: "What looks wrong? (optional)", back: "Take it back", done: "Done",
+    line: "The answer is shown under the reply.", hint: "What looks wrong? (optional)", back: "Take it back", done: "Done",
     sent: "With the team leader", add: "Add a note", change: "Change the note", kept: "The team leader has looked and left it as it is.",
-    changed: "The team leader has corrected this reply.", taken: "Taken back from the team leader",
+    changed: "The team leader has corrected this reply.", author: "The catalog's author has changed this reply.", taken: "Taken back from the team leader",
     refused: "The note was not saved: this computer refused it. The flag itself was sent.",
     full: "Not sent: 100 of your flags still wait for an answer.", unwritten: "Not sent: the flag could not be saved on this computer." },
   pl: { button: "Coś się nie zgadza", title: "Przekazano liderowi zespołu", again: "Notatka do lidera zespołu",
-    line: "Odpowiedź przyjdzie z następną wersją katalogu.", hint: "Co się nie zgadza? (nieobowiązkowo)", back: "Wycofaj", done: "Gotowe",
+    line: "Wynik zgłoszenia pojawi się pod tą odpowiedzią.", hint: "Co się nie zgadza? (nieobowiązkowo)", back: "Wycofaj", done: "Gotowe",
     sent: "U lidera zespołu", add: "Dodaj notatkę", change: "Zmień notatkę", kept: "Lider zespołu sprawdził i zostawił bez zmian.",
-    changed: "Lider zespołu poprawił tę odpowiedź.", taken: "Wycofano od lidera zespołu",
+    changed: "Lider zespołu poprawił tę odpowiedź.", author: "Autor katalogu zmienił tę odpowiedź.", taken: "Wycofano od lidera zespołu",
     refused: "Nie zapisano notatki na tym komputerze. Samo zgłoszenie zostało wysłane.",
     full: "Nie wysłano: 100 zgłoszeń czeka jeszcze na odpowiedź.", unwritten: "Nie wysłano: nie udało się zapisać zgłoszenia na tym komputerze." },
 };
@@ -112,6 +112,8 @@ async function boot(pageUrl, { lang = "en", theme = "light", offered = true } = 
       branchIdentity: () => Promise.resolve({ id: "0123456789abcdef", key: "k".repeat(43), box: "b".repeat(43) }),
       writeBranch: (stem, text) => { window.__flagWrites.push(String(stem)); return Promise.resolve({ ok: true }); },
       branchReach: () => offered,
+      teamSaid: () => window.__teamSaid || null,
+      onTeamSaid: (fn) => { window.__teamMoved = fn; },
     };
     window.__booted = 1;
   }, lang, theme, offered);
@@ -419,6 +421,20 @@ async function runOffered(pageUrl, lang, theme) {
     const goneAfter = (sel) => p.evaluate((m, b) => ({ line: !!document.querySelector(m), lit: !!document.querySelector(b + ".on") }), lineSel(CARD), btnSel(CARD));
     const k2 = await goneAfter();
     check(!k2.line && !k2.lit && (await flagOf(p, CARD)) === null, tag + "f5 kept: once closed, the line and the lit button are gone", k2);
+
+    /* f5 where somebody else writes the catalog: the answer comes in the team's file with no edition, and a change of the words is its author's. */
+    await p.evaluate((id, cat) => { flagCard(id); const f = flagFileList().find((x) => x.card === id); window.__teamSaid = { authors: [cat], answers: [{ catalog: cat, f: flagDigest(f.r), o: "kept" }] }; window.__teamMoved(); }, CARD, SAMPLE.id);
+    await sleep(300);
+    const said5 = await lineNow(p, CARD);
+    check(!!said5 && said5.say === W.kept && said5.acts.join() === "seen", tag + "f5 the leader's answer arriving in the team's file alone turns the line into the outcome", said5);
+    await p.evaluate((id) => { flagSeen(id); flagCard(id); }, CARD);
+    await takeEdition(p, CATALOG, EDIT_CHANGED);
+    await sleep(300);
+    const by5 = await lineNow(p, CARD);
+    check(!!by5 && by5.say === W.author, tag + "f5 changed by the catalog's author: the line says who", by5);
+    await p.evaluate((id) => { flagSeen(id); window.__teamSaid = null; }, CARD);
+    await takeEdition(p, CATALOG, "");
+    await sleep(300);
 
     /* f5 changed. */
     await p.evaluate((id) => flagCard(id), CARD);

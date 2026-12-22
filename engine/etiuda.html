@@ -7683,6 +7683,7 @@ What is typed here stays in this browser.`;
     flagSha256: () => flagSha256,
     flagWordsHash: () => flagWordsHash,
     settleFlags: () => settleFlags,
+    settleSaid: () => settleSaid,
     unflagCard: () => unflagCard
   });
 
@@ -10466,7 +10467,7 @@ What is typed here stays in this browser.`;
     "Paraphrasing is not available now.": "Parafrazowanie jest teraz niedostępne.",
     "The paraphrasing service did not answer.": "Usługa parafrazowania nie odpowiedziała.",
     "Note to the team leader": "Notatka do lidera zespołu",
-    "The answer comes with the team's next revision.": "Odpowiedź przyjdzie z następną wersją katalogu.",
+    "The answer is shown under the reply.": "Wynik zgłoszenia pojawi się pod tą odpowiedzią.",
     "What looks wrong? (optional)": "Co się nie zgadza? (nieobowiązkowo)",
     "Taken back from the team leader": "Wycofano od lidera zespołu",
     "Not sent: 100 of your flags still wait for an answer.": "Nie wysłano: 100 zgłoszeń czeka jeszcze na odpowiedź.",
@@ -10475,6 +10476,7 @@ What is typed here stays in this browser.`;
     "The note was not sent: the team leader has already answered.": "Nie wysłano notatki: lider zespołu już odpowiedział.",
     "Change the note": "Zmień notatkę",
     "The team leader has corrected this reply.": "Lider zespołu poprawił tę odpowiedź.",
+    "The catalog's author has changed this reply.": "Autor katalogu zmienił tę odpowiedź.",
     "The team leader has looked and left it as it is.": "Lider zespołu sprawdził i zostawił bez zmian.",
     "The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it.": "Nie udało się zapisać zmiany na tym komputerze, więc zgłoszenia nie wycofano. Jeśli zostało już wysłane, lider zespołu nadal je widzi.",
     "Save": "Zapisz",
@@ -14144,6 +14146,7 @@ What is typed here stays in this browser.`;
     eOnCatalogCopy: () => eOnCatalogCopy,
     eOnCatalogListing: () => eOnCatalogListing,
     eOnFolderPick: () => eOnFolderPick,
+    eOnTeamSaid: () => eOnTeamSaid,
     eOpenCatalogFolder: () => eOpenCatalogFolder,
     eOpenPicker: () => eOpenPicker,
     eOpenedRefused: () => eOpenedRefused,
@@ -14158,6 +14161,7 @@ What is typed here stays in this browser.`;
     eSizeSet: () => eSizeSet,
     eSizeShow: () => eSizeShow,
     eSizeState: () => eSizeState,
+    eTeamSaid: () => eTeamSaid,
     eTellAi: () => eTellAi,
     eWriteBranch: () => eWriteBranch,
     noteCatalogFolderHold: () => noteCatalogFolderHold,
@@ -19562,6 +19566,21 @@ What is typed here stays in this browser.`;
       return false;
     }
   }
+  function eTeamSaid() {
+    const h = eHost();
+    let v = null;
+    if (h && typeof h.teamSaid === "function") try {
+      v = h.teamSaid();
+    } catch (e) {
+      v = null;
+    }
+    const list2 = (x) => Array.isArray(x) ? x : [];
+    return { authors: list2(v && v.authors).map(String), answers: list2(v && v.answers).filter((a) => a && typeof a === "object").map((a) => ({ catalog: String(a.catalog || ""), f: a.f, o: a.o })) };
+  }
+  function eOnTeamSaid(fn) {
+    const h = eHost();
+    if (h && typeof h.onTeamSaid === "function") h.onTeamSaid(fn);
+  }
   function eWriteBranch(stem, text) {
     if (!eHasBranch()) return Promise.resolve({ ok: false });
     try {
@@ -20142,7 +20161,7 @@ What is typed here stays in this browser.`;
     if (rec) return { state: "sent", note: typeof rec.note === "string" ? rec.note : "" };
     const end = readEnds()[id];
     if (end && (end.outcome === "changed" || end.outcome === "gone" || end.outcome === "kept"))
-      return { state: "answered", outcome: end.outcome, at: end.at };
+      return { state: "answered", outcome: end.outcome, at: end.at, author: end.by === "author" };
     return null;
   }
   function flagSeen(cardId) {
@@ -20185,7 +20204,7 @@ What is typed here stays in this browser.`;
     cards2.forEach((m) => {
       if (m && m.id != null) byId[String(m.id)] = m;
     });
-    const answered2 = answeredMap(doc && doc.answered);
+    const answered2 = answeredMap(doc && doc.answered), byAuthor = !!doc && eTeamSaid().authors.indexOf(String(catalog && catalog.id || doc.id || "")) >= 0;
     const ends = readEnds(ns);
     let moved = false;
     const keep = [];
@@ -20200,12 +20219,33 @@ What is typed here stays in this browser.`;
         return;
       }
       moved = true;
-      if (!ends[rec.card]) ends[rec.card] = { outcome, at: Date.now() };
+      if (!ends[rec.card]) ends[rec.card] = Object.assign({ outcome, at: Date.now() }, byAuthor && outcome === "changed" ? { by: "author" } : null);
     });
-    if (!moved) return false;
+    return moved && landEnds(ends, keep, ns);
+  }
+  function landEnds(ends, keep, ns) {
     if (!writeEnds(ends, ns)) return false;
     writeFlags(keep, ns);
     return true;
+  }
+  function settleSaid() {
+    const by = {};
+    eTeamSaid().answers.forEach((a) => {
+      (by[a.catalog] = by[a.catalog] || []).push({ f: a.f, o: a.o });
+    });
+    let any = false;
+    Object.keys(by).forEach((id) => {
+      const ns = layerNsOf({ id }), list2 = readFlags(ns), answered2 = list2.length ? answeredMap(by[id]) : null;
+      if (!answered2) return;
+      const ends = readEnds(ns), of = (rec) => answered2[flagDigest(rec.r)], keep = list2.filter((rec) => !of(rec));
+      if (keep.length === list2.length) return;
+      list2.forEach((rec) => {
+        if (of(rec) && !ends[rec.card]) ends[rec.card] = { outcome: of(rec), at: Date.now() };
+      });
+      if (landEnds(ends, keep, ns)) any = true;
+    });
+    if (any) tell();
+    return any;
   }
 
   // src/modules/card-flag-desk.js
@@ -20274,7 +20314,7 @@ What is typed here stays in this browser.`;
   }
   function flagSig(id) {
     const f = flagState(id);
-    return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
+    return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.author ? "a" : "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
   }
   function flagButtonHtml(id) {
     if (!flagOfferedNow()) return "";
@@ -20290,7 +20330,7 @@ What is typed here stays in this browser.`;
       ICON_FLAG + esc(t("With the team leader")) + (f.note ? ": <q>" + esc(f.note) + "</q>" : ""),
       lineAct("note", f.note ? t("Change the note") : t("Add a note")) + lineAct("unflag", t("Take it back"))
     );
-    return replyLine("e-line-ans", ICON_FLAG + esc(f.outcome === "changed" ? t("The team leader has corrected this reply.") : t("The team leader has looked and left it as it is.")), lineShut("seen"));
+    return replyLine("e-line-ans", ICON_FLAG + esc(f.outcome === "changed" ? f.author ? t("The catalog's author has changed this reply.") : t("The team leader has corrected this reply.") : t("The team leader has looked and left it as it is.")), lineShut("seen"));
   }
   function flagLineAct(id, act) {
     if (act === "note") {
@@ -20401,7 +20441,7 @@ What is typed here stays in this browser.`;
     let back = false, note = null;
     const b = flagBubble(
       id,
-      '<h3 id="eFlagT">' + esc(again ? t("Note to the team leader") : t("Sent to the team leader")) + "</h3><p>" + esc(t("The answer comes with the team's next revision.")) + '</p><input type="text" class="e-flag-note" maxlength="500" value="' + esc(f.note || "") + '" placeholder="' + esc(hint) + '" aria-label="' + esc(hint) + '" spellcheck="false" autocomplete="off"><div class="tour-actions"><button type="button" class="btn" data-flag="back">' + esc(t("Take it back")) + '</button><button type="button" class="btn primary" data-flag="done">' + esc(t("Done")) + "</button></div>",
+      '<h3 id="eFlagT">' + esc(again ? t("Note to the team leader") : t("Sent to the team leader")) + "</h3><p>" + esc(t("The answer is shown under the reply.")) + '</p><input type="text" class="e-flag-note" maxlength="500" value="' + esc(f.note || "") + '" placeholder="' + esc(hint) + '" aria-label="' + esc(hint) + '" spellcheck="false" autocomplete="off"><div class="tour-actions"><button type="button" class="btn" data-flag="back">' + esc(t("Take it back")) + '</button><button type="button" class="btn primary" data-flag="done">' + esc(t("Done")) + "</button></div>",
       () => replyText(id) || buttonOf(id),
       372,
       (pressing) => {
@@ -46100,6 +46140,7 @@ What is typed here stays in this browser.`;
   function wireHostCatalogWatch() {
     wireCatalogRevision();
     setTimeout(paintCatWaiting, 0);
+    eOnTeamSaid(settleSaid);
     const h = typeof window !== "undefined" && window.E_HOST || null;
     if (!h || typeof h.onCatalogFile !== "function") return;
     eCatalog();

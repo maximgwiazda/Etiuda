@@ -426,6 +426,18 @@ function eBranchReach(){
   if(!h || typeof h.branchReach!=="function") return false;
   try{ return h.branchReach()===true; }catch(e){ return false; }
 }
+/* What the team's signed file says of catalogs somebody else writes: {authors:[id], answers:[{catalog,f,o}]}. Nothing in a browser. */
+function eTeamSaid(){
+  const h=eHost();
+  let v=null;
+  if(h && typeof h.teamSaid==="function") try{ v=h.teamSaid(); }catch(e){ v=null; }
+  const list=x=>Array.isArray(x)?x:[];
+  return {authors:list(v&&v.authors).map(String), answers:list(v&&v.answers).filter(a=>a&&typeof a==="object").map(a=>({catalog:String(a.catalog||""), f:a.f, o:a.o}))};
+}
+function eOnTeamSaid(fn){
+  const h=eHost();
+  if(h && typeof h.onTeamSaid==="function") h.onTeamSaid(fn);
+}
 function eWriteBranch(stem,text){
   if(!eHasBranch()) return Promise.resolve({ok:false});
   try{
@@ -714,6 +726,8 @@ export {
   eBranchIdentity,
   eHasBranch,
   eBranchReach,
+  eTeamSaid,
+  eOnTeamSaid,
   eWriteBranch,
   E_CATALOG_FOLDER_KEY,
   eCatalogFile,

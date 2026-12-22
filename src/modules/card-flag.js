@@ -3,11 +3,11 @@
    and it carries no moment and no order but card id then r. An outcome stays beside the layer,
    with the moment it was learned, and never enters the file. Where the file would not reach a
    lead, no flag is made. */
-import { eLayer, lsGet, lsSet, lsDel } from "./storage.js";
+import { eLayer, layerNsOf, lsGet, lsSet, lsDel } from "./storage.js";
 import { cardLang, findCard } from "./card-model.js";
 import { cardFieldKey } from "./card-fields.js";
 import { v2Canonical, v2Mark } from "./catalog-v2.js";
-import { eHasBranch, eBranchReach } from "./host.js";
+import { eHasBranch, eBranchReach, eTeamSaid } from "./host.js";
 import { hooks } from "./hooks.js";
 
 const FLAG_CAP=100;
@@ -183,7 +183,7 @@ function cardFlag(cardId){
   if(rec) return {state:"sent", note:typeof rec.note==="string"?rec.note:""};
   const end=readEnds()[id];
   if(end&&(end.outcome==="changed"||end.outcome==="gone"||end.outcome==="kept"))
-    return {state:"answered", outcome:end.outcome, at:end.at};
+    return {state:"answered", outcome:end.outcome, at:end.at, author:end.by==="author"};
   return null;
 }
 function flagSeen(cardId){
@@ -222,14 +222,14 @@ function answeredMap(list){
 /* An edition has landed. A flag ends when that edition's words in its language no longer hash to
    seen, when the card is gone, or when answered names its f. The moment is kept only the first
    time, and a later edition of the same words does not move it. `ns` is the layer of the catalog that landed: flags made on another
-   catalog are that one's, and wait for it. */
+   catalog are that one's, and wait for it. Where somebody else writes the catalog, who changed the words is kept with the outcome. */
 function settleFlags(catalog,doc,ns){
   const list=readFlags(ns);
   if(!list.length) return false;
   const cards=(catalog&&Array.isArray(catalog.cards))?catalog.cards:[];
   const byId={};
   cards.forEach(m=>{ if(m&&m.id!=null) byId[String(m.id)]=m; });
-  const answered=answeredMap(doc&&doc.answered);
+  const answered=answeredMap(doc&&doc.answered), byAuthor=!!doc&&eTeamSaid().authors.indexOf(String((catalog&&catalog.id)||doc.id||""))>=0;
   const ends=readEnds(ns);
   let moved=false;
   const keep=[];
@@ -241,14 +241,33 @@ function settleFlags(catalog,doc,ns){
     else if(answered&&Object.prototype.hasOwnProperty.call(answered,flagDigest(rec.r))) outcome=answered[flagDigest(rec.r)];
     if(!outcome){ keep.push(rec); return; }
     moved=true;
-    if(!ends[rec.card]) ends[rec.card]={outcome:outcome, at:Date.now()};
+    if(!ends[rec.card]) ends[rec.card]=Object.assign({outcome:outcome, at:Date.now()}, byAuthor&&outcome==="changed"?{by:"author"}:null); /* plant:flag-by-author */
   });
-  if(!moved) return false;
-  /* The outcome lands before the flag goes: a refused outcome leaves the flag for the next edition to settle,
-     and a refused removal leaves a flag whose outcome is kept, with its first moment, at the next. */
+  return moved && landEnds(ends,keep,ns);
+}
+/* The outcome lands before the flag goes: a refused outcome leaves the flag for the next edition to settle,
+   and a refused removal leaves a flag whose outcome is kept, with its first moment, at the next. */
+function landEnds(ends,keep,ns){
   if(!writeEnds(ends,ns)) return false;
   writeFlags(keep,ns);
   return true;
+}
+/* THE LEADER'S ANSWER ABOUT A CATALOG SOMEBODY ELSE WRITES comes in the team's file and with no edition, so it ends a flag by its digest alone,
+   in the layer of the catalog it was made on, in view or not. */
+function settleSaid(){
+  const by={};
+  eTeamSaid().answers.forEach(a=>{ (by[a.catalog]=by[a.catalog]||[]).push({f:a.f,o:a.o}); });
+  let any=false;
+  Object.keys(by).forEach(id=>{
+    const ns=layerNsOf({id:id}), list=readFlags(ns), answered=list.length?answeredMap(by[id]):null; /* plant:flag-said-layer */
+    if(!answered) return;
+    const ends=readEnds(ns), of=rec=>answered[flagDigest(rec.r)], keep=list.filter(rec=>!of(rec));
+    if(keep.length===list.length) return;
+    list.forEach(rec=>{ if(of(rec)&&!ends[rec.card]) ends[rec.card]={outcome:of(rec), at:Date.now()}; });
+    if(landEnds(ends,keep,ns)) any=true;
+  });
+  if(any) tell();
+  return any;
 }
 
 export {
@@ -263,6 +282,7 @@ export {
   flagFileList,
   flagHolds,
   settleFlags,
+  settleSaid,
   flagWordsHash,
   flagDigest
 };
