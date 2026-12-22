@@ -123,7 +123,7 @@ const W = {
       "trial": (n, d) => [`Trial · until ${d}`, `Trial, day ${n} of 14`, true], /* was: `Etiuda's own trial, day ${n} of 14.` */
       "trial-wait": (n, d) => [`Trial · until ${d}`, tIn("en", "Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}.").split("{N}").join(n).split("{LEAD}").join(LEAD), true],
       "studio-trial": (d, s) => [`Trial · until ${s}`, `This account's one trial covers both Etiuda Desk and Etiuda Studio.`, true],
-      "own": (e) => [`Own licence · paid until ${e}`, `Own licence`, true], /* was: `This account's own licence.` */
+      "own": (e) => [`Own licence · paid until ${e}`, ``, true], /* was: `Own licence` under the name as well */
       "team": (e) => [`Team's licence · until ${e}`, `A seat on the team ${TEAM_NAME}; it renews by itself.`, true], /* was: ...it renews by itself, and the team's licence runs until ${e}. */
       "org": (e) => ["This account has a seat on its organisation's licence.", `It renews by itself; the licence runs until ${e}.`, false]
     },
@@ -173,7 +173,7 @@ const W = {
       "trial": (n, d) => [`Okres próbny · do ${d}`, `Okres próbny, dzień ${n} z 14`, true], /* was: `Własny okres próbny Etiudy, dzień ${n} z 14.` */
       "trial-wait": (n, d) => [`Okres próbny · do ${d}`, tIn("pl", "Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}.").split("{N}").join(n).split("{LEAD}").join(LEAD), true],
       "studio-trial": (d, s) => [`Okres próbny · do ${s}`, `Jeden okres próbny tego konta obejmuje zarówno Etiudę Desk, jak i Etiudę Studio.`, true],
-      "own": (e) => [`Własna licencja · opłacona do ${e}`, `Własna licencja`, true], /* was: `Własna licencja tego konta.` */
+      "own": (e) => [`Własna licencja · opłacona do ${e}`, ``, true], /* was: `Własna licencja` under the name as well */
       "team": (e) => [`Licencja zespołu · do ${e}`, `Miejsce w zespole: ${TEAM_NAME}; odnawia się samo.`, true], /* was: ...odnawia się samo, a licencja zespołu obowiązuje do ${e}. */
       "org": (e) => ["To konto ma miejsce w licencji swojej organizacji.", `Odnawia się samo; licencja obowiązuje do ${e}.`, false]
     },
@@ -678,6 +678,7 @@ for (const lang of ["en", "pl"]) {
       const pTxt = textOf(pHtml);
       if (!pTxt.includes(pair[1]) || !pTxt.includes(w.check) || !pTxt.includes(w.acctSet)) return false;
       if (pHtml.includes("sgn-code")) return false;
+      if (!pair[1] && pHtml.includes("sgn-lede")) return false;
       /* A family seat is told by its short form in the foot and its line, with no heading; the organisation's keeps its heading and has no foot. */
       if (pair[2]) {
         if (footOf(pHtml) !== pair[0] || pHtml.includes("<h4>")) return false;

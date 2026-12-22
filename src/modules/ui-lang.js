@@ -2109,7 +2109,6 @@ UI_STRINGS.pl={
   "The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.":"Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator. Praca zostaje na tym komputerze.",
   "This account's one trial covers both Etiuda Desk and Etiuda Studio.":"Jeden okres próbny tego konta obejmuje zarówno Etiudę Desk, jak i Etiudę Studio.",
   "Own licence · paid until {ENDS}":"Własna licencja · opłacona do {ENDS}",
-  "Own licence":"Własna licencja",
   "Team's licence · until {ENDS}":"Licencja zespołu · do {ENDS}",
   "A seat on the team {TEAM}; it renews by itself.":"Miejsce w zespole: {TEAM}; odnawia się samo.",
   "A seat on a team; it renews by itself.":"Miejsce w zespole; odnawia się samo.",
