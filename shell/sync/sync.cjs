@@ -567,11 +567,12 @@ function storeChannelOptions(keys, me, cert, mirrorRoot, pubOf) {
    moved() the catalog files found in a catalog folder changed to, and merged(list) told once a merge's state holds them (mergeOnce);
    apply(patch, copies) puts the merge's patch in place and keeps each
    copy for the person, answering the items it could not (unapplied); saved(item) when it was last saved here, if known; fold, whether the catalog folder's names fold case; pubOf and
-   canonBytes; now().
+   canonBytes; now(); waits(error), where given, told of each merge a file held by another program stopped, so the caller asks again.
    WHILE PAUSED nothing is lost: edits go on into the last store's mirror, which is this computer's outbox, and the channel, started
    again at the next look that is on, sends what waited and takes what came. A store the folder now names in place of the one this
    computer had (another computer's replace ended it) is adopted at that look, and this computer's whole place written into it, so
    every edit it holds reaches the new store. */
+const HELD_CODES = ["EPERM", "EACCES", "EBUSY"];
 function createStoreSync(o) {
   let ch = null, at = "", revNow = -1, keysNow = null, certNow = null, busy = false, reached = "";
   let state = (() => { const s = o.load(); return plain(s) && plain(s.ledger) && Array.isArray(s.kept) ? s : { rt: "", ledger: {}, kept: [] }; })();
@@ -666,7 +667,8 @@ function createStoreSync(o) {
       write(io, place);
       return r;
     } catch (e) {
-      if (e && e.held) return null; /* plant:sync-held */
+      /* Held, or its place refused as it was put there: what the desk decided is in the state, and the place follows at the next merge. */
+      if (e && (e.held || HELD_CODES.indexOf(e.code) >= 0)) { if (typeof o.waits === "function") o.waits(e); return null; } /* plant:sync-held */
       throw e;
     } finally { busy = false; }
   }
@@ -687,7 +689,7 @@ function createStoreSync(o) {
   }
   function write(io, own) {
     for (const rel of Object.keys(own)) {
-      const was = io.read(rel);
+      const was = look(io, rel);
       if (!was || was.toString("utf8") !== own[rel]) io.write(rel, own[rel]);
     }
     const mine = "desks/" + o.me.id + "/c/";
@@ -809,7 +811,7 @@ function createStoreSync(o) {
     /* A computer enrolled since is taken into the channel it has, by the list's new roster, not a new channel over the same mirror. */
     if (ch && at === look.keys.rt) {
       if (look.keys.rev !== revNow) { ch.program.loadTeamFile(storeTeamDoc(look.keys, o.pubOf, o.canonBytes)); revNow = look.keys.rev; }
-      ch.kick();
+      ch.start(); /* one already started takes it as a kick; one whose first turn stopped short of it starts */
       return;
     }
     stop();

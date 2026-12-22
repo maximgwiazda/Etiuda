@@ -321,13 +321,14 @@ async function startLeg() {
 }
 
 /* ---- the person's store: what this computer synced, and what waits ---- */
-function syncLeg() {
+async function syncLeg() {
   const RT = "a1b2c3d4e5f60718", OTHER = "k-" + "d".repeat(16);
   const keysOf = S => { const me = S.T.branchIdentity(true); return { rt: RT, s: "1".repeat(64), k: "2".repeat(64), url: "https://relay.test", rev: 1, devices: [{ id: me.id, pub: me.key, desk: me.id }, { id: OTHER, pub: "3".repeat(64), desk: OTHER }] }; };
-  const stand = c => Object.assign({}, CHANNEL, { createChannel: opts => { c.onHere = opts.onHere; if (c.held) throw Object.assign(new Error("held"), { code: "EBUSY", held: true }); c.made++; return { program: { loadTeamFile() {}, state: () => ({ sent: {} }) }, start() {}, kick() {}, stop: async () => {}, idle: async () => {} }; } });
+  const stand = c => Object.assign({}, CHANNEL, { createChannel: opts => { c.onHere = opts.onHere; if (c.held) throw Object.assign(new Error("held"), { code: "EBUSY", held: true }); c.made++; return { program: { loadTeamFile() {}, state: () => ({ sent: {} }) }, start() { c.started = (c.started || 0) + 1; }, kick() {}, stop: async () => {}, idle: async () => {} }; } });
   const more = "\n__test.T.syncOf = r => { relayLayer = r; return storeSyncOf(); }; __test.T.syncing = () => storeSyncing; __test.T.local = () => storeSyncLocal(); __test.T.turnBy = (r, look) => { relayLayer = r; storeNow = { state: look.state }; storeSyncTurn(look, false); };"
     + "\n__test.T.asides = w => storeAsides(w); __test.T.folder = () => storeSyncFolder(); __test.T.bring = w => storeBringBack(w);";
-  const shell = ud => { const S = boot(ud, { tail: more }), c = { made: 0 }; S.ask("etiuda:desk"); S.T.branchIdentity(true); fs.mkdirSync(S.T.folder(), { recursive: true }); return Object.assign(S, { c, layer: stand(c), look: { state: "on", made: true, store: { cert: true }, keys: keysOf(S) } }); };
+  const soon = MAIN.replace("const HELD_AGAIN_MS = 5000;", "const HELD_AGAIN_MS = 100;");
+  const shell = (ud, o) => { const S = boot(ud, Object.assign({ tail: more }, o)), c = { made: 0 }; S.ask("etiuda:desk"); S.T.branchIdentity(true); fs.mkdirSync(S.T.folder(), { recursive: true }); return Object.assign(S, { c, layer: stand(c), look: { state: "on", made: true, store: { cert: true }, keys: keysOf(S) } }); };
   /* A computer that has synced a card, its ledger naming it. */
   const synced = () => {
     const ud = scratch("sync"), S = shell(ud);
@@ -351,6 +352,25 @@ function syncLeg() {
     S.c.held = true;
     try { S.T.turnBy(S.layer, S.look); } catch (e) { err = err || e.code || e.message; }
     check(err === "" && S.c.made === 0 && S.said.filter(l => /held by another program/.test(l)).length === 2, "a look that finds the sync's state or its channel's record held waits and turns it later: " + brief({ err, made: S.c.made })); }
+  /* This computer's own place held at the run's first turn: the channel starts all the same, and the place is written once it can be. */
+  for (const ops of [READS, READS.concat("renameSync")]) {
+    const a = synced(), S = shell(a.ud, { main: soon, tail: more + "\nstoreWho = () => \"" + WHO_A + "\"; storeHeld = () => false;" });
+    S.T.patchDesk(JSON.stringify({ ePack: JSON.stringify({ custom: [{ id: "u1", t: "One" }, { id: "u2", t: "Two" }] }) }));
+    hold(a.own, "EPERM", Infinity, ops);
+    let err = "";
+    try { S.T.turnBy(S.layer, S.look); } catch (e) { err = e.code || e.message; }
+    const started = S.c.started || 0;
+    release();
+    const placed = await until(() => bytesOf(a.own).includes("Two"), 1500);
+    check(err === "" && started === 1 && placed, "a sync whose own place is held at its first turn starts, and places what is here once it can (" + ops.length + "): " + brief({ err, started, placed })); }
+  /* A set-aside stopped by a held file is made soon after, not at the next look an hour on. */
+  { const ud = scratch("sync"), S = shell(ud, { main: soon, tail: more + "\n__test.T.seatOther = w => { storeWho = () => w; storeMine = () => true; storeTurn = () => storeStartNow(); const s = storeState(); s.who = s.last = \"" + WHO_A + "\"; storeSave(); return storeStartNow(); };" });
+    S.T.patchDesk(JSON.stringify({ ePack: "theirs" }));
+    hold(path.join(ud, "desk.json"));
+    const first = await S.T.seatOther(WHO_B), was = S.T.storeState().who;
+    release();
+    const then = await until(() => S.T.storeState().who === WHO_B, 2500);
+    check(first === false && was === WHO_A && then && !S.T.keys().ePack, "a set-aside refused by a held file is asked again by itself: " + brief({ first, was: was === WHO_A, then })); }
   /* The other computer's file held: nothing merges, so nothing is judged as missing. */
   { const a = synced(), sync = a.S.T.syncing(), other = path.join(a.ud, "store", "mirror", RT, "desks", OTHER, "sync.json");
     fs.mkdirSync(path.dirname(other), { recursive: true });
@@ -736,7 +756,7 @@ if (wanted("reset")) await resetLeg();
 if (wanted("stores")) await storesLeg();
 if (wanted("history")) historyLeg();
 if (wanted("tabs")) await tabsLeg();
-if (wanted("sync")) syncLeg();
+if (wanted("sync")) await syncLeg();
 if (wanted("start")) await startLeg();
 
 try { fs.rmSync(WORK, { recursive: true, force: true }); } catch { /* the system clears it */ }

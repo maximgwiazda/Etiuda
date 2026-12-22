@@ -9170,7 +9170,7 @@ ipcMain.handle("etiuda:desk-reset", async (e, read) => {
       if (owed.store) storeAway(keys.rt, "left");
     } catch (err) {
       /* Held: nothing is staged, and the sync starts again. Refused in any other way, the reset goes on, as it did before it signed out first. */
-      if (RENAME_BUSY.indexOf(err.code) >= 0) { if (keys) storeTurn(); return { ok: false, reason: "held", changed: false, paths: [path.basename(resetLeaveFile())] }; } /* plant:reset-leave-kept */
+      if (RENAME_BUSY.indexOf(err.code) >= 0) { if (keys) storeTurn(); return { ok: false, reason: "held", changed: false, paths: [path.basename(resetLeaveFile())] }; }
     }
     await Promise.race([resetLeaveAgain(), new Promise(r => { const tm = setTimeout(r, RESET_LEAVE_WAIT_MS); if (tm.unref) tm.unref(); })]);
   }
@@ -14292,6 +14292,7 @@ function storeSetAside(begun, owner) {
     if (aside) { try { storeOwnerKeep(aside, { who: owner, at: at, back: back }); } catch { /* the disk is full or gone */ } }
     /* The folder goes only where every move back succeeded: what one could not put back is in it, whole. */
     if (aside && back) { try { fs.rmSync(aside, { recursive: true, force: true }); } catch {} } /* plant:aside-kept */
+    if ((!aside || back) && (e.held || RENAME_BUSY.indexOf(e.code) >= 0)) storeStartAgain();
     if (!aside || back) return { folder: "", kept: false };
     console.error("etiuda: what could not be put back is kept in " + aside);
     return { folder: aside, kept: true };
@@ -14308,9 +14309,10 @@ function storeBackOwed(who) {
 function storeBringBack(who) {
   for (const a of storeBackOwed(who)) {
     try { storeBackOne(a); }
-    catch (e) { console.error("etiuda: what was set aside in " + a.dir + " could not all be brought back - " + e.message); return false; }
+    catch (e) { console.error("etiuda: what was set aside in " + a.dir + " could not all be brought back - " + e.message); if (e.held || RENAME_BUSY.indexOf(e.code) >= 0) storeStartAgain(); return false; }
   }
-  return storeAsides(who).held !== true;
+  if (storeAsides(who).held === true) { storeStartAgain(); return false; }
+  return true;
 }
 /* What the folder's copy of desk.json says: {keys, doc}, keys {} where there is none, null where this version cannot read it; and the
    catalog folder it names. */
@@ -14618,7 +14620,7 @@ function storeTabsBack(id) {
     if (tabsHeld(text)) { m.set("eSessionTabs", text); tabsWho = left.who; tabsIn = true; storeTabsTurn(); }
   }
   if (!signinWorksNow() || storeHeld()) return; /* what the page holds is the earlier account's until its set-aside is made */
-  tabsWho = who; /* plant:tabs-who-late */
+  tabsWho = who;
   if (!who || !m || storeState().who !== who) return;
   for (const a of storeTabsOf(who)) {
     const file = path.join(a.dir, STORE_TABS_FILE), text = readSavedTabs(file), back = tabsWork(text);
@@ -14726,7 +14728,7 @@ function typingWith(text) {
 }
 function typingAgain() {
   clearTimeout(typingAgainTimer);
-  typingAgainTimer = setTimeout(() => { if (!typingOver) typingBack([...sessionHeld.keys()].pop(), true); }, HELD_AGAIN_MS); /* plant:typing-again */
+  typingAgainTimer = setTimeout(() => { if (!typingOver) typingBack([...sessionHeld.keys()].pop(), true); }, HELD_AGAIN_MS);
   if (typingAgainTimer.unref) typingAgainTimer.unref();
 }
 function typingBack(id, late) {
@@ -14765,6 +14767,15 @@ ipcMain.on("etiuda:tabs-removed-seen", (e) => { if (fromEngine(e)) storeTabsUnsa
    throughout, "" on a new desk, which has nothing to set aside, so a stop or a failure at any step leaves each part in one place, under its
    owner's name; the desk stays held (`ask`) and the next look goes on. "kept" where a set-aside failed and something stays in its folder. True where the desk now starts from this account. */
 let storeStarting = false, storeAsideSay = "";
+/* A set-aside or a return stopped by a held file is asked again after HELD_AGAIN_MS, then at gaps that double to STORE_START_MOST_MS, since
+   each try copies the desk's files. */
+const STORE_START_MOST_MS = 300000;
+let storeStartTimer = null, storeStartTries = 0;
+function storeStartAgain() {
+  clearTimeout(storeStartTimer);
+  storeStartTimer = setTimeout(() => { storeStartTimer = null; if (!quitting) storeTurn(); }, Math.min(HELD_AGAIN_MS * Math.pow(2, storeStartTries++), STORE_START_MOST_MS));
+  if (storeStartTimer.unref) storeStartTimer.unref();
+}
 async function storeStartNow() {
   const who = storeWho(signinState().held);
   if (storeStarting || !who) return false; /* plant:start-no-offer */
@@ -14784,7 +14795,7 @@ async function storeStartNow() {
     if (held && owner !== who) { /* plant:start-owner */
       /* This account's own choices, read before anything moves and kept in the write that names it the owner, so no stop parts the two. */
       const asides = storeAsides(who);
-      if (asides.held) return false; /* plant:start-asides-held */
+      if (asides.held) { storeStartAgain(); return false; } /* plant:start-asides-held */
       const mineWas = asides.find(a => a.keys), chosen = mineWas ? storeAsideState(mineWas.dir) : null;
       const last = s.last, raw = path.resolve(rawCatalogFolder()), left = storeFolderLeft(raw), theirs = s.apart !== raw;
       /* The catalog folder this account had, unless it held that one apart; a folder made before its owner was kept does not say whose the
@@ -14818,6 +14829,7 @@ async function storeStartNow() {
     if (held) try { storeFolderTurn(); } catch (e) { console.error("etiuda: " + e.message); return false; }
     if (!storeBringBack(who) && held) return false; /* plant:start-back */
     if (held) { s.ask = ""; storeSave(); } /* plant:start-who */
+    storeStartTries = 0;
     if (set) storeAsideSay = "start";
     /* A sign-in that waited on this set-aside is told now; at the sign-in itself the page is told once it ends. */
     if (set && !signinBusy) tellSignin();
@@ -14962,7 +14974,7 @@ function storeSyncMake() {
     },
     aside: s => storeSyncAside(s), away: storeAwayNow, awayKept: storeAway, whole: keys => storeRelayWhole(keys, me),
     restored: () => deskFromBackup, restoredTaken: deskRestoredTaken,
-    local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
+    local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, waits: storeSyncWaits, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
     saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : storeFileSaved(item)), /* plant:saved-at-given */
     fold: process.platform === "win32" || process.platform === "darwin", /* plant:fold-given */
     pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
@@ -15021,16 +15033,16 @@ function storeSyncLocal() {
     try {
       const f = path.join(dir, n), st = fs.statSync(f);
       if (st.isFile()) found.push(n);
-      if (st.isFile() && st.size <= L.CATALOG_MAX) { files[n] = fs.readFileSync(f, "utf8"); if (isTheSample(f)) pristine.push("f:" + n); } /* plant:sync-pristine */
+      if (st.isFile() && st.size <= L.CATALOG_MAX) { files[n] = readOwn(f, "utf8"); if (isTheSample(f)) pristine.push("f:" + n); } /* plant:sync-pristine */
       else if (st.isFile()) held.push("f:" + n);
-    } catch { return null; }
+    } catch (e) { if (e.held) storeSyncWaits(e); return null; }
   }
   const rec = storeSyncAway(dir, found);
   if (!rec) return null;
   for (const n of rec.away) held.push("f:" + n); /* plant:sync-folder-held */
   /* A catalog still waiting in a set-aside folder of this account's is no removal. */
   const asides = storeAsides(s.who);
-  if (asides.held) return null; /* plant:waiting-unread */
+  if (asides.held) { storeSyncWaits(new Error("the owner of a folder set aside")); return null; } /* plant:waiting-unread */
   for (const a of asides) for (const n of storeAsideFiles(a.dir)) if (found.indexOf(n) < 0) held.push("f:" + n); /* plant:waiting-held */
   storeSyncMoved = rec.moved.map(n => "f:" + n);
   return L.localItems(deskKeys, files, held);
@@ -15043,7 +15055,7 @@ function storeSyncLocal() {
 const STORE_FOLDER_FILE = "folder.json";
 function storeSyncAway(dir, names) {
   let was = null;
-  try { was = readOwnJson(storeSyncDir(STORE_FOLDER_FILE)); } catch { return null; } /* plant:sync-folder-unread */
+  try { was = readOwnJson(storeSyncDir(STORE_FOLDER_FILE)); } catch (e) { storeSyncWaits(e); return null; } /* plant:sync-folder-unread */
   const ok = !!was && typeof was.folder === "string" && Array.isArray(was.names) && Array.isArray(was.away);
   const here = new Set(names), str = n => typeof n === "string" && !here.has(n);
   let away = ok ? was.away.filter(str) : [], moved = ok && Array.isArray(was.moved) ? was.moved.filter(n => typeof n === "string" && here.has(n)) : [];
@@ -15138,14 +15150,20 @@ function storeSyncFile(name, text) {
 /* A change on this desk, merged into its place a moment later, so a burst of writes is one merge; none while no account is seated or
    another's answer is owed, asked again when the moment comes (storeSyncCalm clears a waiting one at a sign out and an account's turn). */
 const storeSyncMay = () => !!storeSyncing && !!storeWho(signinState().held); /* plant:store-seated-merge */
-function storeSyncSoon() {
+function storeSyncSoon(ms) {
   if (!storeSyncing || storeHeld()) return; /* plant:store-held-merge */
   if (!storeSyncMay()) return;
   clearTimeout(storeSyncTimer);
-  storeSyncTimer = setTimeout(() => { storeSyncTimer = null; if (!storeSyncMay()) return; try { storeSyncing.merge(); } catch (e) { console.error("etiuda: the store's sync - " + e.message); } }, STORE_SYNC_MS);
+  storeSyncTimer = setTimeout(() => { storeSyncTimer = null; if (!storeSyncMay()) return; try { storeSyncing.merge(); } catch (e) { console.error("etiuda: the store's sync - " + e.message); } }, ms || STORE_SYNC_MS);
   if (storeSyncTimer.unref) storeSyncTimer.unref();
 }
 function storeSyncStop() { if (storeSyncing) storeSyncing.stop(); }
+/* A merge a held file stopped is made again after HELD_AGAIN_MS, with no change here to ask for it. */
+function storeSyncWaits(e) {
+  if (storeSyncTimer) return;
+  console.error("etiuda: the store's sync waits, a file of it is held by another program - " + e.message);
+  storeSyncSoon(HELD_AGAIN_MS);
+}
 function storeSyncCalm() { clearTimeout(storeSyncTimer); storeSyncTimer = null; }
 /* What the Account row reads: how many versions are kept here whose notice the person has not opened (etiuda:store-opened). */
 function storeSyncView() { return { kept: storeSyncing ? storeSyncing.state().kept.filter(k => !k.opened).length : 0 }; } /* plant:store-kept-opened */
@@ -17140,7 +17158,7 @@ function startReads(late) {
   try {
     if (deskKeys === undefined) deskKeys = readDesk();
     signinState(); storeState();
-    if (!late) { /* plant:start-tabs-late */
+    if (!late) {
       const note = storeTabsNote(app.getPath("userData"));
       if (note.held) throw note.held;
       try { readOwn(tabsFile()); } catch (e) { if (e.held) throw e; } /* the conversations are read for good at the first page's load */
@@ -17158,7 +17176,7 @@ async function startAsk(w, file, signal) {
   const r = await askInWindow(null, Object.assign({ title: "Etiuda Desk" }, w, { detail: file }), w.unread, [w.again, w.close], signal, pageWatchFor(null));
   if (!r.undrawn) return r.response;
   if (OFFSCREEN) return 1;
-  try { return (await dialog.showMessageBox({ type: "warning", title: "Etiuda Desk", message: w.unread, detail: file, buttons: [w.again, w.close], defaultId: 0, cancelId: 0, noLink: true, signal: signal })).response; } /* plant:start-undrawn */
+  try { return (await dialog.showMessageBox({ type: "warning", title: "Etiuda Desk", message: w.unread, detail: file, buttons: [w.again, w.close], defaultId: 0, cancelId: 0, noLink: true, signal: signal })).response; }
   catch (e) { console.error("etiuda: the start could not ask - " + e.message); return 1; }
 }
 /* True once every file has been read; false where the person closed the desk, or it is quitting. */
