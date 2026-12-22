@@ -216,8 +216,8 @@
     "en": "Often asked",
     "pl": "Częste pytania"
    },
-   "icon": "bubble",
-   "hue": 5,
+   "icon": "person",
+   "hue": 6,
    "supporting": true
   },
   {

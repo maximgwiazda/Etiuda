@@ -45,7 +45,7 @@ window.PB_SAMPLE={
   "trade": "cup",
   "availability": "clock",
   "account": "key",
-  "often-asked": "bubble"
+  "often-asked": "person"
  },
  "colors": {
   "opening": 0,
@@ -65,7 +65,7 @@ window.PB_SAMPLE={
   "trade": 0,
   "availability": 1,
   "account": 2,
-  "often-asked": 5
+  "often-asked": 6
  },
  "roles": {
   "always": [
