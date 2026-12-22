@@ -41,6 +41,7 @@ async function leg(line, fn) {
 
 const SAYS = { full: "Not saved. The disk is full.", denied: "Not saved. There is no permission to write the file.",
   held: "Not saved. Another program is holding the file.", other: "That setting could not be saved." };
+const AGAIN = "It will be on again after a restart.";
 
 const browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: "new",
   args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"] });
@@ -77,7 +78,7 @@ async function launch(lang) {
       trayBubbleState: () => ({ on: h.bubble }),
       setTrayBubble: on => { if (h.fail) refuse(); else h.bubble = on; },
       aiState: () => ({ model: true, rewordAt: "api.example.test", rewordOn: h.reword }),
-      setReword: on => { if (h.fail) { refuse(); return false; } h.reword = on; return true; },
+      setReword: on => { if (h.fail) { refuse(); if (!on) h.reword = false; return false; } h.reword = on; return true; },
       setAi: on => { h.ai.push(on); }, setSearchAi: () => {},
       storeState: () => ({ shown: true, line: h.sync ? "on" : "off", on: h.sync }),
       storeSet: async what => { if (h.fail) refuse(); else h.sync = what === "on"; return null; },
@@ -155,14 +156,28 @@ await leg("rs2 Animations, Columns, Lock the scenario panel and When the window 
   return problems;
 });
 
-await leg("rs3 the two AI switches stay as stored when an off could not be saved, and the shell is told nothing", async () => {
+await leg("rs3 an AI switch turned off holds off though it could not be saved, and says it will be on after a restart; a refused on stays off", async () => {
   const problems = [];
-  await set(page, { ai: [] });
-  await segLeg(page, problems, "aiuse", "on", "off", "full", async (p, when) => {
-    const told = await page.evaluate(() => window.__h.ai.slice());
-    if (when === "refused" ? told.indexOf(false) > -1 : told.indexOf(false) < 0) p.push(["ai told", when, told]);
-  });
-  await segLeg(page, problems, "aireword", "on", "off", "denied");
+  for (const [row, why] of [["aiuse", "full"], ["aireword", "denied"]]) {
+    await sleep(500);
+    await set(page, { fail: true, why, ai: [] });
+    await press(page, row, "off");
+    await sleep(50);
+    const off = await rowNow(page, row);
+    if (off.on !== "off" || off.says !== SAYS[why] + " " + AGAIN || off.warn) problems.push([row, "off refused", off]);
+    if (row === "aiuse" && !(await page.evaluate(() => window.__h.ai.indexOf(false) > -1))) problems.push([row, "the shell was not told off"]);
+    await set(page, { why, ai: [] });
+    await press(page, row, "on");
+    await sleep(50);
+    const still = await rowNow(page, row);
+    if (still.on !== "off" || still.says !== SAYS[why]) problems.push([row, "on refused", still]);
+    if (await page.evaluate(() => window.__h.ai.indexOf(true) > -1)) problems.push([row, "the shell was told on"]);
+    await set(page, { fail: false });
+    await press(page, row, "on");
+    await sleep(50);
+    const yes = await rowNow(page, row);
+    if (yes.on !== "on" || yes.says) problems.push([row, "saved", yes]);
+  }
   return problems;
 });
 

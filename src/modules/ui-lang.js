@@ -270,6 +270,7 @@ UI_STRINGS.pl={
   "Not saved. The disk is full.":"Nie zapisano. Dysk jest pełny.",
   "Not saved. There is no permission to write the file.":"Nie zapisano. Brak uprawnień do zapisu pliku.",
   "Not saved. Another program is holding the file.":"Nie zapisano. Plik jest używany przez inny program.",
+  "It will be on again after a restart.":"Po ponownym uruchomieniu programu ustawienie będzie znowu włączone.",
   "{FILE} is not a catalog file Etiuda can read.":"{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać.",
   "It holds no list of replies.":"Nie zawiera listy odpowiedzi.",
   "It holds no replies.":"Nie zawiera żadnej odpowiedzi.",
@@ -2359,11 +2360,12 @@ function sayAfterLoad(words){
 /* A REFUSAL IS NOT A CONFIRMATION: its own ground and the warning glyph, and a longer life. */
 function toastRefusal(m){ toast(m, TOAST_REFUSAL_MS, true); }
 /* What a setting that could not be saved says, from the shell's cause (storage.js eSaveWhy). */
-function unsavedWords(why){
-  return why==="full" ? t("Not saved. The disk is full.")
+function unsavedWords(why,untilRestart){
+  const said=why==="full" ? t("Not saved. The disk is full.")
     : why==="denied" ? t("Not saved. There is no permission to write the file.")
     : why==="held" ? t("Not saved. Another program is holding the file.")
     : t("That setting could not be saved.");
+  return untilRestart ? said+" "+t("It will be on again after a restart.") : said;
 }
 function toastUnsaved(){ toastRefusal(unsavedWords(eSaveWhy())); }
 /* TRANSLATE AT THE SINKS, not at 200 call sites: an attribute in markup, a chrome

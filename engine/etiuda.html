@@ -9314,6 +9314,7 @@ What is typed here stays in this browser.`;
     "Not saved. The disk is full.": "Nie zapisano. Dysk jest pełny.",
     "Not saved. There is no permission to write the file.": "Nie zapisano. Brak uprawnień do zapisu pliku.",
     "Not saved. Another program is holding the file.": "Nie zapisano. Plik jest używany przez inny program.",
+    "It will be on again after a restart.": "Po ponownym uruchomieniu programu ustawienie będzie znowu włączone.",
     "{FILE} is not a catalog file Etiuda can read.": "{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać.",
     "It holds no list of replies.": "Nie zawiera listy odpowiedzi.",
     "It holds no replies.": "Nie zawiera żadnej odpowiedzi.",
@@ -11408,8 +11409,9 @@ What is typed here stays in this browser.`;
   function toastRefusal(m) {
     toast(m, TOAST_REFUSAL_MS, true);
   }
-  function unsavedWords(why) {
-    return why === "full" ? t("Not saved. The disk is full.") : why === "denied" ? t("Not saved. There is no permission to write the file.") : why === "held" ? t("Not saved. Another program is holding the file.") : t("That setting could not be saved.");
+  function unsavedWords(why, untilRestart) {
+    const said2 = why === "full" ? t("Not saved. The disk is full.") : why === "denied" ? t("Not saved. There is no permission to write the file.") : why === "held" ? t("Not saved. Another program is holding the file.") : t("That setting could not be saved.");
+    return untilRestart ? said2 + " " + t("It will be on again after a restart.") : said2;
   }
   function toastUnsaved() {
     toastRefusal(unsavedWords(eSaveWhy()));
@@ -14032,6 +14034,7 @@ What is typed here stays in this browser.`;
     eAiFacts: () => eAiFacts,
     eAiModel: () => eAiModel,
     eAiOn: () => eAiOn,
+    eAiRelease: () => eAiRelease,
     eAiSet: () => eAiSet,
     eAsk: () => eAsk,
     eAskOnce: () => eAskOnce,
@@ -19566,15 +19569,21 @@ What is typed here stays in this browser.`;
     return String(accel || "").split("+").map((k) => k === "Control" ? "Ctrl" : k).join("+");
   }
   var E_AI_OFF_KEY = "eAiOff";
+  var aiOffHere = false;
   var aiDeskShut = null;
   function eAiOn() {
     if (aiDeskShut === null) aiDeskShut = eDeskShut();
-    return !aiDeskShut && lsGet(E_AI_OFF_KEY) !== "1";
+    return !aiDeskShut && !aiOffHere && lsGet(E_AI_OFF_KEY) !== "1";
   }
   function eAiSet(on) {
-    if (!lsPut({ [E_AI_OFF_KEY]: on ? "0" : "1" })) return false;
+    const held2 = lsPut({ [E_AI_OFF_KEY]: on ? "0" : "1" });
+    if (!held2 && on) return false;
+    aiOffHere = !on && !held2;
     eTellAi();
-    return true;
+    return held2;
+  }
+  function eAiRelease() {
+    aiOffHere = false;
   }
   function eAiModel() {
     const st = eAsk("aiState");
@@ -49364,7 +49373,7 @@ What is typed here stays in this browser.`;
           } else if (seg3 === "aiuse") {
             const held2 = eAiSet(on);
             segStored(sbox, eAiOn() ? "on" : "off", v, held2);
-            if (!held2) return;
+            if (!held2 && on) return;
             syncOrgMark();
             syncAiWords();
             if (eAiOn()) armSearch();
@@ -49377,7 +49386,7 @@ What is typed here stays in this browser.`;
               hooks.drawIntentRail();
             } catch (e) {
             }
-            toast(aiUseLine(orgModel()));
+            if (held2) toast(aiUseLine(orgModel()));
           } else if (seg3 === "aireword") {
             const held2 = rewordSwitchSet(on);
             segStored(sbox, rewordState().on ? "on" : "off", v, held2);
@@ -49456,28 +49465,28 @@ What is typed here stays in this browser.`;
   function segStored(sbox, holds, asked, held2) {
     const ok = holds === asked && held2 !== false;
     if (!ok) sbox.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.getAttribute("data-val") === holds));
-    rowSaved(sbox.getAttribute("data-seg"), ok);
+    rowSaved(sbox.getAttribute("data-seg"), ok, void 0, !ok && asked === "off" && holds === "off");
   }
   var sxUnsaved = /* @__PURE__ */ new Map();
   function sayUnsaved() {
     const host = settingsHost(), box = host && host.querySelector("#setBody");
     if (!box) return;
     box.querySelectorAll(".set-unsaved").forEach((x) => x.remove());
-    sxUnsaved.forEach((why, row2) => {
+    sxUnsaved.forEach(([why, untilRestart], row2) => {
       const label2 = box.querySelector('[data-row="' + row2 + '"] .set-label, [data-row="' + row2 + '"] .sc-label, [data-sc="' + row2 + '"] .sc-label');
-      if (label2) label2.insertAdjacentHTML("beforeend", '<small class="set-unsaved" role="alert">' + esc(unsavedWords(why)) + "</small>");
+      if (label2) label2.insertAdjacentHTML("beforeend", '<small class="set-unsaved" role="alert">' + esc(unsavedWords(why, untilRestart)) + "</small>");
     });
   }
-  function rowSaved(row2, held2, why) {
+  function rowSaved(row2, held2, why, untilRestart) {
     if (held2) {
       if (sxUnsaved.delete(row2)) sayUnsaved();
       return true;
     }
     const cause = why === void 0 ? eSaveWhy() : why;
-    sxUnsaved.set(row2, cause);
+    sxUnsaved.set(row2, [cause, !!untilRestart]);
     sayUnsaved();
     const host = settingsHost();
-    if (!(host && host.querySelector("#setBody .set-unsaved"))) toastRefusal(unsavedWords(cause));
+    if (!(host && host.querySelector("#setBody .set-unsaved"))) toastRefusal(unsavedWords(cause, untilRestart));
     return false;
   }
   function shortcutSaved(id, held2) {
@@ -49521,7 +49530,9 @@ What is typed here stays in this browser.`;
     });
     was[nsKey("Cols")] = nsGet("Cols");
     gone[nsKey("Cols")] = null;
+    const aiWas = eAiOn();
     if (!rowSaved("reset", lsPut(gone))) return;
+    eAiRelease();
     const host = eHost();
     let loginWas = false, notesWere = true, bubbleWas = true;
     if (host && typeof host.loginItemState === "function") {
@@ -49573,6 +49584,7 @@ What is typed here stays in this browser.`;
     shellKept({ login: false, notes: true, bubble: true, size: 100 }, { loginWas, notesWere, bubbleWas, sizeWas }, rewordHeld2);
     offerUndo("Settings reset", () => {
       if (!rowSaved("reset", lsPut(was))) return;
+      if (!aiWas && eAiOn()) eAiSet(false);
       if (host && typeof host.setLoginItem === "function") {
         try {
           host.setLoginItem(loginWas);

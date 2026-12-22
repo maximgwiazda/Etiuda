@@ -16,7 +16,7 @@ import { syncLayoutPrefs } from "./pills-box.js";
 import { rereadCollapsed } from "./collapse.js";
 import { applyStoredFactsSize } from "./facts.js";
 import { agentName, accountAddress, typeAgentName, agentNameNote, markAgentNameNoteSeen } from "./agent.js";
-import { eHost, eAskOnce, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiSet, eAiModel, eAiFacts, eAiBroken, eTellAi } from "./host.js";
+import { eHost, eAskOnce, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiSet, eAiRelease, eAiModel, eAiFacts, eAiBroken, eTellAi } from "./host.js";
 import { armSearch, clearSearchMeaning } from "./search-meaning.js";
 import { hooks } from "./hooks.js";
 import { lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, heldOffTeam, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, forgetTeamLead, onJoinPainted } from "./team-join.js";
@@ -1140,13 +1140,14 @@ function wirePage(box){
         else if(seg==="aiuse"){
           const held=eAiSet(on);
           segStored(sbox, eAiOn()?"on":"off", v, held);
-          if(!held) return;
+          /* A refused on changes nothing; a refused off has taken effect and everything follows it. */
+          if(!held && on) return;
           syncOrgMark();
           syncAiWords();
           if(eAiOn()) armSearch(); else clearSearchMeaning();
           try{ render(); }catch(e){}
           try{ hooks.drawIntentRail(); }catch(e){}
-          toast(aiUseLine(orgModel()));
+          if(held) toast(aiUseLine(orgModel()));
         }
         else if(seg==="aireword"){
           const held=rewordSwitchSet(on);
@@ -1207,28 +1208,29 @@ function wirePage(box){
 function segStored(sbox, holds, asked, held){
   const ok=holds===asked && held!==false;
   if(!ok) sbox.querySelectorAll("button").forEach(x=>x.classList.toggle("on", x.getAttribute("data-val")===holds));
-  rowSaved(sbox.getAttribute("data-seg"), ok);
+  /* An off that holds but was not written lasts until the program closes, and the row says so. */
+  rowSaved(sbox.getAttribute("data-seg"), ok, undefined, !ok && asked==="off" && holds==="off");
 }
-/* The settings the last press could not save, {row or shortcut: cause}: said on each row through every repaint until it saves or the
-   section is left, and spoken where the row is not on screen. */
+/* The settings the last press could not save, {row or shortcut: its cause and whether it holds until a restart}: said on each row
+   through every repaint until it saves or the section is left, and spoken where the row is not on screen. */
 const sxUnsaved=new Map();
 function sayUnsaved(){
   const host=settingsHost(), box=host && host.querySelector("#setBody");
   if(!box) return;
   box.querySelectorAll(".set-unsaved").forEach(x=>x.remove());
-  sxUnsaved.forEach((why,row)=>{
+  sxUnsaved.forEach(([why,untilRestart],row)=>{
     const label=box.querySelector('[data-row="'+row+'"] .set-label, [data-row="'+row+'"] .sc-label, [data-sc="'+row+'"] .sc-label');
-    if(label) label.insertAdjacentHTML("beforeend",'<small class="set-unsaved" role="alert">'+esc(unsavedWords(why))+'</small>');
+    if(label) label.insertAdjacentHTML("beforeend",'<small class="set-unsaved" role="alert">'+esc(unsavedWords(why,untilRestart))+'</small>');
   });
 }
 /* `why` is the shell's cause where the caller has already asked for it. Answers `held`. */
-function rowSaved(row, held, why){
+function rowSaved(row, held, why, untilRestart){
   if(held){ if(sxUnsaved.delete(row)) sayUnsaved(); return true; }
   const cause=why===undefined ? eSaveWhy() : why;
-  sxUnsaved.set(row, cause);
+  sxUnsaved.set(row, [cause, !!untilRestart]);
   sayUnsaved();
   const host=settingsHost();
-  if(!(host && host.querySelector("#setBody .set-unsaved"))) toastRefusal(unsavedWords(cause));
+  if(!(host && host.querySelector("#setBody .set-unsaved"))) toastRefusal(unsavedWords(cause,untilRestart));
   return false;
 }
 function shortcutSaved(id, held){ return rowSaved(id, held); }
@@ -1260,7 +1262,9 @@ function resetAllSettings(){
   was[nsKey("Cols")]=nsGet("Cols");
   gone[nsKey("Cols")]=null;
   /* The desk's keys go together or not at all: refused, nothing is reset and no Undo is offered. */
+  const aiWas=eAiOn();
   if(!rowSaved("reset", lsPut(gone))) return;
+  eAiRelease();
   /* Start with Windows is not a desk key. Reset turns the login item off, and tray notices back on. */
   const host=eHost();
   let loginWas=false, notesWere=true, bubbleWas=true;
@@ -1288,6 +1292,7 @@ function resetAllSettings(){
   shellKept({login:false, notes:true, bubble:true, size:100}, {loginWas, notesWere, bubbleWas, sizeWas}, rewordHeld);
   offerUndo("Settings reset", ()=>{
     if(!rowSaved("reset", lsPut(was))) return;
+    if(!aiWas && eAiOn()) eAiSet(false);
     if(host && typeof host.setLoginItem==="function"){ try{ host.setLoginItem(loginWas); }catch(e){} }
     if(host && typeof host.setTrayNotes==="function"){ try{ host.setTrayNotes(notesWere); }catch(e){} }
     if(host && typeof host.setTrayBubble==="function"){ try{ host.setTrayBubble(bubbleWas); }catch(e){} }

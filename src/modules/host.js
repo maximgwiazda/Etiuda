@@ -511,19 +511,24 @@ function eHotkey(){
 // A combination in the host's spelling as the desk names keys: Control reads Ctrl.
 function eHotkeyLabel(accel){ return String(accel||"").split("+").map(k=>k==="Control"?"Ctrl":k).join("+"); }
 /* THE ONE SWITCH for suggestions and search by meaning, on unless the person turned it off; the shell loads the model and sends
-   to the organisation's only while it is on. A desk this build cannot read may hold an off, so it answers off. */
+   to the organisation's only while it is on. An off whose write did not land still holds until the program closes, and a desk
+   this build cannot read may hold one, so it answers off. */
 const E_AI_OFF_KEY="eAiOff";
-let aiDeskShut=null;
+let aiOffHere=false, aiDeskShut=null;
 function eAiOn(){
   if(aiDeskShut===null) aiDeskShut=eDeskShut(); /* asked once: the shell answers it synchronously */
-  return !aiDeskShut && lsGet(E_AI_OFF_KEY)!=="1"; /* plant:ai-desk-shut */
+  return !aiDeskShut && !aiOffHere && lsGet(E_AI_OFF_KEY)!=="1"; /* plant:ai-desk-shut */
 }
-// False where the choice was not written; the switch then stands as it was.
+// False where the choice was not written: an off holds all the same, an on leaves the switch as it stood.
 function eAiSet(on){
-  if(!lsPut({[E_AI_OFF_KEY]: on?"0":"1"})) return false; /* plant:ai-stored */
+  const held=lsPut({[E_AI_OFF_KEY]: on?"0":"1"});
+  if(!held && on) return false;
+  aiOffHere=!on && !held; /* plant:ai-off-holds */
   eTellAi();
-  return true;
+  return held;
 }
+// Reset defaults lets go of an off held in memory alone.
+function eAiRelease(){ aiOffHere=false; }
 // Whether this desk carries the model at all: false in a browser, and where the package holds none.
 function eAiModel(){
   const st=eAsk("aiState");
@@ -740,6 +745,7 @@ export {
   E_AI_OFF_KEY,
   eAiOn,
   eAiSet,
+  eAiRelease,
   eAsk,
   eAskOnce,
   eAiModel,

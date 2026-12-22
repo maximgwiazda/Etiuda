@@ -15663,14 +15663,14 @@ const deskReorder = deskAi.createReorder({ config: deskAiSendConfig, fetch: desk
 /* THE PERSON'S OWN SWITCH FOR REWORDING, fail closed: on only where the desk has never been told otherwise (no file: ENOENT) or the file
    says on in its own kind and format. Once a person has turned it off, nothing short of their turning it on can make the desk send their
    words: a file that cannot be read for any other reason (busy, no access, a torn write), is not this desk's own, or says nothing about
-   the choice reads as off. A choice that could not be written changes nothing, so Settings shows what holds. Kept in desk-reword.json beside the desk's other
+   the choice reads as off, and so does a switch whose write did not land (rewordOffNow). Kept in desk-reword.json beside the desk's other
    settings, written as they are (a temporary file and a rename, writeReplacing), on this computer alone and never shared with the
    organisation; read at each use so a press, an opening and the page's question all see the one answer. It reads nothing of deskAiConfig
    and is read by nothing that orders results. Off, Reword and "Your own words?" are absent and no reword request is made. */
 const DESK_REWORD_FILE = "desk-reword.json";
 const DESK_REWORD_KIND = "etiuda-desk-reword";
 let rewordOffNow = false;
-/* "on", "off" (the person turned it off: a file of the desk's own kind that says so, or a turn off written in this run) or "unreadable"
+/* "on", "off" (the person turned it off: a file of the desk's own kind that says so, or a write that did not land) or "unreadable"
    (everything else but a file never written), which behaves as off and is said as "not available", never as the person's choice. */
 function rewordSwitch() {
   if (rewordOffNow) return "off";
@@ -15763,8 +15763,8 @@ ipcMain.on("etiuda:reword-set", (e, on) => {
   e.returnValue = true;
   rewordOffNow = !on;
   try { writeReplacing(deskAiPath(DESK_REWORD_FILE), JSON.stringify({ format: 1, kind: DESK_REWORD_KIND, off: !on }) + "\n"); }
-  catch (x) { saveRefusedBy(x); e.returnValue = false; rewordOffNow = wasOff; }
-  if (e.returnValue && !on) { pickReworded = ""; pickRewordN++; }
+  catch (x) { saveRefusedBy(x); e.returnValue = false; if (on) rewordOffNow = wasOff; }
+  if (!on) { pickReworded = ""; pickRewordN++; }
 });
 /* An agent's key, click, wheel or scroll in each window, counted, so an order that comes after one is dropped. */
 let deskTouches = 0, pickTouches = 0;

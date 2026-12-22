@@ -13,7 +13,7 @@
  * THE PAGE'S PART runs the built engine in headless Chrome, beside a stand-in host that answers as the shell would:
  *   db1 the one row's states, each in its own words in English and Polish, with no choice of model, no fields and no test
  *   db2 the one switch tells the shell for suggestions and search alike, and the line says nothing goes out while it is off
- *   db2u a switch whose write failed stays as stored, says it could not be saved, and tells the shell nothing
+ *   db2u a switch turned off whose write failed holds off, and says it could not be saved and will be on again after a restart
  *   db3 the mark beside the search box is there only while the organisation's model ranks and the switch is on, its words
  *       shed under 720 px with its sentence kept in its title, and says when the shell has paused its asks or says the
  *       service is usually slower than 4 seconds (`slow`, from shell/desk-ai.cjs)
@@ -387,11 +387,11 @@ try {
     await page.evaluate(() => { window.__setItem = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new Error("full"); }; });
     await press("off");
     const off = await rowNow(), offTold = await told();
-    if (off.on !== "on" || off.unsaved !== "That setting could not be saved." || offTold !== "") problems.push("off " + JSON.stringify([off, offTold]));
+    if (off.on !== "off" || off.unsaved !== "That setting could not be saved. It will be on again after a restart." || offTold !== "ai:false,search:false") problems.push("off " + JSON.stringify([off, offTold]));
     await page.evaluate(() => { Storage.prototype.setItem = window.__setItem; });
-    await press("off"); await press("on");
+    await press("on"); await press("off"); await press("on");
     if ((await rowNow()).unsaved) problems.push("said after a write that landed");
-    check(!problems.length, "db2u a switch turned off whose write failed stays on, says it could not be saved and tells the shell nothing: " + (problems.join("; ") || "failed, then saved"));
+    check(!problems.length, "db2u a switch turned off whose write failed says it could not be saved and holds off: " + (problems.join("; ") || "failed, then saved"));
   }
 
   /* db3 */
