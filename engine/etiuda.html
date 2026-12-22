@@ -5713,8 +5713,8 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
       if (b.parentNode) rows.add(b.parentNode);
     });
     rows.forEach((p) => {
-      const gap = parseFloat(getComputedStyle(p).columnGap) || 0, bs = [...p.children].filter((c) => c.tagName === "BUTTON");
-      widest = Math.max(widest, bs.reduce((s, b) => s + b.offsetWidth, 0) + gap * Math.max(0, bs.length - 1));
+      const gap2 = parseFloat(getComputedStyle(p).columnGap) || 0, bs = [...p.children].filter((c) => c.tagName === "BUTTON");
+      widest = Math.max(widest, bs.reduce((s, b) => s + b.offsetWidth, 0) + gap2 * Math.max(0, bs.length - 1));
     });
     if (!(widest > 0 && Math.ceil(widest + edge) + 1 < natural)) return;
     el.style.width = Math.ceil(widest + edge) + 1 + "px";
@@ -5727,7 +5727,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
   }
   function placeBubble(el, target, opts) {
     opts = opts || {};
-    const gap = opts.gap == null ? BUB.gap : opts.gap, m = BUB.margin;
+    const gap2 = opts.gap == null ? BUB.gap : opts.gap, m = BUB.margin;
     const vw = innerWidth, vh = innerHeight;
     let tip = el.querySelector(":scope > .bub-tip");
     if (!tip) {
@@ -5748,19 +5748,19 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
     const x = target.left, y = target.top, tw = target.width, th = target.height;
     const cx = x + tw / 2, cy = y + th / 2;
     const fits = {
-      below: y + th + gap + h < vh - m,
-      above: y - gap - h > m,
-      right: x + tw + gap + w < vw - m,
-      left: x - gap - w > m
+      below: y + th + gap2 + h < vh - m,
+      above: y - gap2 - h > m,
+      right: x + tw + gap2 + w < vw - m,
+      left: x - gap2 - w > m
     };
     const side = (BUB_ORDER[opts.prefer] || BUB_ORDER.below).find((s) => fits[s]) || "none";
     let top, left, tx = null, ty = null;
     if (side === "below" || side === "above") {
-      top = side === "below" ? y + th + gap : y - gap - h;
+      top = side === "below" ? y + th + gap2 : y - gap2 - h;
       left = bubClamp(cx - w / 2, m, Math.max(m, vw - w - m));
       tx = bubClamp(cx - left, BUB.corner, Math.max(BUB.corner, w - BUB.corner));
     } else if (side === "right" || side === "left") {
-      left = side === "right" ? x + tw + gap : x - gap - w;
+      left = side === "right" ? x + tw + gap2 : x - gap2 - w;
       top = bubClamp(cy - h / 2, m, Math.max(m, vh - h - m));
       ty = bubClamp(cy - top, BUB.corner, Math.max(BUB.corner, h - BUB.corner));
     } else {
@@ -6936,6 +6936,7 @@ What is typed here stays in this browser.`;
     VAR_OPS: () => VAR_OPS,
     VAR_TOKEN_RE: () => VAR_TOKEN_RE,
     VAR_WORD_FACT: () => VAR_WORD_FACT,
+    VAR_WORD_RE: () => VAR_WORD_RE,
     catalogVariable: () => catalogVariable,
     catalogVariables: () => catalogVariables,
     condHolds: () => condHolds,
@@ -8317,12 +8318,12 @@ What is typed here stays in this browser.`;
     if (n < 2) kids.forEach((k) => put2(k, "", "", ""));
     else {
       const shown2 = kids.filter((k) => !k.hidden && k.getClientRects().length), hs = shown2.map((k) => k.offsetHeight);
-      const gap = parseFloat(cs.rowGap) || 0, tops = new Array(n).fill(0);
+      const gap2 = parseFloat(cs.rowGap) || 0, tops = new Array(n).fill(0);
       shown2.forEach((k, i) => {
         let c = 0;
         for (let j = 1; j < n; j++) if (tops[j] < tops[c]) c = j;
         put2(k, "1", String(c + 1), tops[c] ? tops[c] + "px" : "");
-        tops[c] += hs[i] + gap;
+        tops[c] += hs[i] + gap2;
       });
     }
     if (typeof ResizeObserver !== "function") return;
@@ -8640,12 +8641,12 @@ What is typed here stays in this browser.`;
     return { l: boxL - ink.left > CUT_EPS, r: ink.right - boxR > CUT_EPS };
   }
   function titleSides(el, acts, ink, cs) {
-    const row2 = el.parentNode, rs = getComputedStyle(row2), gap = parseFloat(rs.columnGap) || 0;
+    const row2 = el.parentNode, rs = getComputedStyle(row2), gap2 = parseFloat(rs.columnGap) || 0;
     let end = row2.getBoundingClientRect().right - parseFloat(rs.borderRightWidth) - parseFloat(rs.paddingRight);
-    for (let n = el.nextElementSibling; n && n !== acts; n = n.nextElementSibling) end -= n.getBoundingClientRect().width + gap;
+    for (let n = el.nextElementSibling; n && n !== acts; n = n.nextElementSibling) end -= n.getBoundingClientRect().width + gap2;
     const card = el.closest(".card");
     const folds = matchMedia("(hover:hover)").matches && !document.body.classList.contains("tour-cacts") && !(card && (card.classList.contains("is-hidden") || card.classList.contains("is-folded"))) && !acts.querySelector('[data-act="flag"][aria-expanded="true"]');
-    const receded = end - acts.scrollWidth - gap;
+    const receded = end - acts.scrollWidth - gap2;
     const b = el.getBoundingClientRect(), boxL = b.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
     return { l: boxL - ink.left > CUT_EPS, r: ink.right - (folds ? end : receded) > CUT_EPS, rh: ink.right - receded > CUT_EPS };
   }
@@ -10138,6 +10139,11 @@ What is typed here stays in this browser.`;
     "Password": "Hasło",
     "Beside the customer's name there is now a wheel: it chooses who in the team this reply names.": "Obok imienia klienta jest teraz kółko: wybiera się nim osobę z zespołu, którą wymienia ta odpowiedź.",
     "Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje roli, a żadna nie jest wybrana. Należy wybrać ją obok imienia klienta i skopiować ponownie.",
+    "Not ready: {TITLE} needs a scenario, and none is chosen yet. Choose one, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje sytuacji, a żadna nie jest wybrana. Należy ją wybrać i skopiować ponownie.",
+    "Not ready: {TITLE} needs a scenario in {LANG}, and the chosen one has no {LANG} words. Choose another, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje sytuacji w wersji {LANG}, a wybrana jej nie ma. Należy wybrać inną i skopiować ponownie.",
+    "Not ready: {TITLE} needs the customer's name, and none is typed yet. Type it, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje imienia klienta, a żadne nie jest wpisane. Należy je wpisać i skopiować ponownie.",
+    "Not ready: {TITLE} needs the customer's gender, and it is still open. Choose it beside the customer's name, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje płci klienta, a nie jest ona jeszcze wybrana. Należy wybrać ją obok imienia klienta i skopiować ponownie.",
+    "Not ready: {TITLE} needs your name, and none is set yet. Set it in Settings, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje imienia do podpisu, a żadne nie jest ustawione. Należy wpisać je w Ustawieniach i skopiować ponownie.",
     "No catalog loaded": "Nie wczytano katalogu",
     "Test service": "Usługa testowa",
     "This catalog has changed since it was loaded.": "Ten katalog zmienił się od czasu wczytania.",
@@ -13779,6 +13785,7 @@ What is typed here stays in this browser.`;
     escFilled: () => escFilled,
     expandSearchPlaceholders: () => expandSearchPlaceholders,
     fill: () => fill,
+    fillForCopy: () => fillForCopy,
     intentFieldAt: () => intentFieldAt,
     intentFor: () => intentFor,
     intentKeywords: () => intentKeywords,
@@ -17375,10 +17382,67 @@ What is typed here stays in this browser.`;
     }
     return name;
   }
+  var GAPS = null;
+  var GAP_ORDER = ["role", "scenario", "scenarioWords", "name", "gender", "agent"];
+  function gap(kind) {
+    if (GAPS) GAPS.add(kind);
+  }
+  function scenarioChosen(X) {
+    return X.intents.length > 0 || !!String(X.intentText || "").trim();
+  }
+  function noteBlank(name, ruled, X) {
+    if (!GAPS) return;
+    if (name === "SCENARIO_INSTRUMENTAL" || name === "SCENARIO_NOMINATIVE") {
+      if (!scenarioChosen(X)) gap("scenario");
+      else if (!ruled) gap("scenarioWords");
+    } else if ((name === "AGENT" || name === "INIT") && !String(X.agent || "").trim()) gap("agent");
+    else if (name === "ROLE" && !String(X.role || "").trim()) gap("role");
+  }
+  var NAME_TOKEN_NAMES = ["PAX", "NAME", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE"];
+  function noteBlankWords(token, words, F, X) {
+    words.replace(VAR_WORD_RE, (raw, k) => {
+      if (k === "agent" || k === "init") noteBlank("AGENT", false, X);
+      else if (k === "role") noteBlank("ROLE", false, X);
+      else if (k === "intent" || k === "intents") {
+        if (!F.intentWords) noteBlank("SCENARIO_INSTRUMENTAL", false, X);
+      } else if (k === "topic") {
+        if (!F.topic) noteBlank("SCENARIO_NOMINATIVE", false, X);
+      } else if (["first", "first-voc", "first-gen", "surname", "name"].includes(k) && !F.name && !NAME_TOKEN_NAMES.includes(token)) gap("name");
+      return raw;
+    });
+  }
+  var HELLOS = ["Hello", "Hi", "Hey", "Welcome", "Cześć", "Hej", "Witam", "Witaj", "Witamy"];
+  var BLOCK_END = new RegExp("<\\/?(?:" + BLOCK_TAGS + ")\\b[^<>]*>", "gi");
+  var plainLines = (s) => s.replace(BLOCK_END, "\n").replace(/<[^<>]*>/g, "");
+  function greetedBy(before, X) {
+    const words = HELLOS.concat(...Object.values(X.greet || {})).filter(Boolean).map((w) => String(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).sort((a, b) => b.length - a.length);
+    return new RegExp("(?:^|[.!?…]\\s)\\s*(?:" + words.join("|") + ")\\s*,?\\s*$", "iu").test(before);
+  }
+  function dropName(s, token, X) {
+    const tok = "{" + token + "}";
+    let at, hole = false;
+    while ((at = s.indexOf(tok)) > -1) {
+      let head = s.slice(0, at), tail = s.slice(at + tok.length);
+      const before = plainLines(head).split("\n").pop(), after = plainLines(tail).split("\n")[0];
+      const address = token !== "NAME" && token !== "NAME_GENITIVE";
+      const greeted = token !== "NAME_GENITIVE" && greetedBy(before, X) && /^\s*(?:[,.!?…:;)]|$)/.test(after);
+      const closing = address && /[^\s,]\s*,\s*$/.test(before) && /^\s*(?:[.!?…]|,\s*$|$)/.test(after);
+      const opening = address && /(?:^|[.!?…]["”’)]*\s)\s*$/.test(before) && /^\s*[,!]/.test(after);
+      if (opening && !greeted) {
+        tail = tail.replace(/^\s*[,!]\s*/, "").replace(/^((?:<[^<>]*>|["'“„(])*)(\p{Ll})/u, (_, lead, c) => lead + c.toLocaleUpperCase());
+      } else {
+        if (!greeted && !closing) hole = true;
+        if (token !== "NAME" || greeted) head = head.replace(/,?[ \t]*$/, "");
+      }
+      s = head + tail;
+    }
+    return { s, hole };
+  }
   var VAR_DEPTH = 0;
   var VAR_INLINE_BUILTIN = /^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME_NOMINATIVE|NAME|SCENARIO_INSTRUMENTAL|SCENARIO_NOMINATIVE|AGENT|ROLE)$/;
   function varWritten(def, m, L, F, X) {
     const r = varResolve(def, F, L, X.langs[0]);
+    if (GAPS && r.rule > -1) noteBlankWords(def.name, varWordsOf(def.rules[r.rule], L, X.langs[0]), F, X);
     if (!r.text) return "";
     if (VAR_DEPTH > 3) return r.text.replace(VAR_TOKEN_RE, "");
     VAR_DEPTH++;
@@ -17395,11 +17459,16 @@ What is typed here stays in this browser.`;
         if (name === "DAYPART" || name === "SCENARIO_INSTRUMENTAL") return raw;
         const def2 = catalogVariable(name, vars) || (VAR_INLINE_BUILTIN.test(name) ? varBuiltin(name) : null);
         if (!def2) return raw;
-        return M2(varInlinePick(name, def2, arg.split("|"), facts()), varMark(name));
+        const parts2 = arg.split("|"), written2 = varInlinePick(name, def2, parts2, facts());
+        if (!written2 && name === "GENDER" && parts2.length < 3 && X.gender === "n") gap("gender");
+        return M2(written2, varMark(name));
       }
       if (!vars || name === "SCENARIO_INSTRUMENTAL" || name === "PAX" || name === "NAME_VOCATIVE" || name === "NAME_GENITIVE" || name === "NAME_NOMINATIVE") return raw;
       const def = catalogVariable(name, vars);
-      return def ? M2(varWritten(def, m, L, facts(), X), varMark(name)) : raw;
+      if (!def) return raw;
+      const written = varWritten(def, m, L, facts(), X);
+      if (!written) noteBlank(name, true, X);
+      return M2(written, varMark(name));
     });
   }
   function fill(s, m, mark, inL, X) {
@@ -17424,7 +17493,19 @@ What is typed here stays in this browser.`;
       });
       s = s.replace(/\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/g, (_, arg) => M2(pick(arg), varMark("SCENARIO_INSTRUMENTAL")));
     }
-    s = s.replace(/\{NAME\}/g, () => M2(formatPaxName(X.pax), t("NAME")));
+    const nameless = !formatPaxName(X.pax);
+    const without = (token, label2) => {
+      if (mark) {
+        s = s.replace(new RegExp(",?[ \\t]*\\{" + token + "\\}", "g"), " " + MISS(label2));
+        return;
+      }
+      const r = dropName(s, token, X);
+      s = r.s;
+      if (r.hole && nameless) gap("name");
+    };
+    if (!nameless) s = s.replace(/\{NAME\}/g, () => M2(formatPaxName(X.pax), t("NAME")));
+    else if (mark) s = s.replace(/\{NAME\}/g, () => MISS(t("NAME")));
+    else without("NAME");
     s = s.replace(/\{GREET\}/g, () => M2(greeting(L, X), t("GREET")));
     s = s.replace(/\{DAYPART:([^}]*)\}/g, (_, body) => {
       const parts2 = String(body).split("|");
@@ -17437,7 +17518,7 @@ What is typed here stays in this browser.`;
     });
     let n = formatPaxName(X.pax);
     const address = (primaryVar, fallbackVar) => {
-      if (!n || !m) return n;
+      if (!n || !m || !s.includes("{" + primaryVar + "}")) return n;
       const def = catalogVariable(primaryVar, X.vars || null) || catalogVariable(fallbackVar, X.vars || null);
       if (def) return varWritten(def, m, L, facts(), X);
       const first = n.split(" ")[0];
@@ -17445,49 +17526,67 @@ What is typed here stays in this browser.`;
     };
     const nPax = address("PAX", "NAME_VOCATIVE");
     if (nPax) s = s.replace(/\{PAX\}/g, () => M2(nPax, t("customer's name")));
-    else s = s.replace(/,?[ \t]*\{PAX\}/g, mark ? " " + MISS(t("customer's name")) : "");
+    else without("PAX", t("customer's name"));
     const nVoc = address("NAME_VOCATIVE", "PAX");
     if (nVoc) s = s.replace(/\{NAME_VOCATIVE\}/g, () => M2(nVoc, t("customer's name")));
-    else s = s.replace(/,?[ \t]*\{NAME_VOCATIVE\}/g, mark ? " " + MISS(t("customer's name")) : "");
+    else without("NAME_VOCATIVE", t("customer's name"));
     let nGen = paxFirstName(X.pax);
-    if (nGen) {
+    if (nGen && s.includes("{NAME_GENITIVE}")) {
       const gdef = catalogVariable("NAME_GENITIVE", X.vars || null);
       if (gdef) nGen = varWritten(gdef, m, L, facts(), X);
       else if (L === "pl") nGen = plGenitive(nGen, X.gender);
     }
     if (nGen) s = s.replace(/\{NAME_GENITIVE\}/g, () => M2(nGen, t("customer's name (genitive)")));
-    else s = s.replace(/,?[ \t]*\{NAME_GENITIVE\}/g, mark ? " " + MISS(t("customer's name (genitive)")) : "");
+    else without("NAME_GENITIVE", t("customer's name (genitive)"));
     let nNom = paxFirstName(X.pax);
-    if (nNom) {
+    if (nNom && s.includes("{NAME_NOMINATIVE}")) {
       const ndef = catalogVariable("NAME_NOMINATIVE", X.vars || null);
       if (ndef) nNom = varWritten(ndef, m, L, facts(), X);
       else if (L === "pl") nNom = plFirstName(nNom, X.gender);
     }
     if (nNom) s = s.replace(/\{NAME_NOMINATIVE\}/g, () => M2(nNom, t("customer's name (nominative)")));
-    else s = s.replace(/,?[ \t]*\{NAME_NOMINATIVE\}/g, mark ? " " + MISS(t("customer's name (nominative)")) : "");
+    else without("NAME_NOMINATIVE", t("customer's name (nominative)"));
     const a = agentParts(X.agent);
     if (a.display) {
       s = s.replace(/\{AGENT\}\./g, () => M2(a.display.replace(/\.+$/, ""), t("AGENT")) + ".");
       s = s.replace(/\{AGENT\}/g, () => M2(a.display, t("AGENT")));
     } else {
+      if (s.includes("{AGENT}")) noteBlank("AGENT", false, X);
       s = s.replace(/\{AGENT\}/g, mark ? MISS(t("AGENT")) : "");
     }
+    if (s.includes("{INIT}") && !a.init) noteBlank("INIT", false, X);
     s = s.replace(/\{INIT\}/g, () => M2(a.init, t("INIT")));
     const w = String(X.role || "").trim();
     if (w) s = s.replace(/\{ROLE\}/g, () => M2(w, t("ROLE")));
     else {
+      if (s.includes("{ROLE}")) noteBlank("ROLE", false, X);
       s = s.replace(/([ \t]*)\{ROLE\}[ \t]*(?=[,.;:!?])/g, (_, sp) => mark ? (sp ? " " : "") + MISS(t("ROLE")) : "");
       s = s.replace(/\{ROLE\}\s*/g, mark ? MISS(t("ROLE")) + " " : "");
     }
     s = s.replace(/\{ACTION\}/g, () => M2(commentPartCmt(L, noActionText(L), X), t("ACTION")));
-    s = s.replace(/\{SCENARIO_NOMINATIVE\}/g, () => M2(commentPartTopic(L, X), varMark("SCENARIO_NOMINATIVE")));
+    s = s.replace(/\{SCENARIO_NOMINATIVE\}/g, () => {
+      const topic = commentPartTopic(L, X);
+      if (!topic) noteBlank("SCENARIO_NOMINATIVE", false, X);
+      return M2(topic, varMark("SCENARIO_NOMINATIVE"));
+    });
     if (s.includes("{SCENARIO_INSTRUMENTAL}")) {
       const def = catalogVariable("SCENARIO_INSTRUMENTAL", X.vars || null);
       const it = def ? varWritten(def, m, L, facts(), X) : intentFor(L, X);
+      if (!it) noteBlank("SCENARIO_INSTRUMENTAL", !!def, X);
       if (it && L === "pl") s = s.replace(SCENARIO_PREPOSITION, (_, prep, sp) => scenarioPreposition(prep, it) + sp);
       s = s.replace(/\{SCENARIO_INSTRUMENTAL\}/g, () => M2(it, varMark("SCENARIO_INSTRUMENTAL")));
     }
     return s;
+  }
+  function fillForCopy(s, m, inL, X) {
+    X = X || deskContext();
+    const was = GAPS, found = /* @__PURE__ */ new Set();
+    GAPS = found;
+    try {
+      return { text: fill(s, m, 0, inL, X), gap: GAP_ORDER.find((k) => found.has(k)) || "" };
+    } finally {
+      GAPS = was;
+    }
   }
   function escFilled(s) {
     return esc(s).split(FILL_A).join('<span class="fillx">').split(FILL_B).join("</span>").split(FILL_M_A).join('<span class="fillmiss">').split(FILL_M_B).join("</span>");
@@ -17733,8 +17832,8 @@ What is typed here stays in this browser.`;
       const lists = terms.map((t2) => termPositions(idx, field, t2));
       const span = minWindowSpan(lists);
       if (span < 0) continue;
-      const gap = Math.max(0, span - terms.length);
-      const v = PROX_BONUS * (PROX_FIELD[field] || 0.5) / (1 + gap);
+      const gap2 = Math.max(0, span - terms.length);
+      const v = PROX_BONUS * (PROX_FIELD[field] || 0.5) / (1 + gap2);
       if (v > best) best = v;
     }
     return best;
@@ -26068,6 +26167,8 @@ What is typed here stays in this browser.`;
     copiedToastMsg: () => copiedToastMsg,
     manualToastMsg: () => manualToastMsg,
     missingBlockMsg: () => missingBlockMsg,
+    notReadyMsg: () => notReadyMsg,
+    readyText: () => readyText,
     wireListPointer: () => wireListPointer
   });
 
@@ -26357,8 +26458,8 @@ What is typed here stays in this browser.`;
     const first = el.querySelector(".pill");
     if (!first) return 0;
     const styles = getComputedStyle(el);
-    const gap = parseFloat(styles.rowGap || styles.gap) || 6;
-    return first.getBoundingClientRect().height * 2 + gap;
+    const gap2 = parseFloat(styles.rowGap || styles.gap) || 6;
+    return first.getBoundingClientRect().height * 2 + gap2;
   }
   function syncPillsCollapse() {
     const el = pills;
@@ -26944,7 +27045,7 @@ What is typed here stays in this browser.`;
     return s;
   }
   function pinPillLines(kids, tops) {
-    const cs = getComputedStyle(pills), gap = parseFloat(cs.columnGap || cs.gap) || 0;
+    const cs = getComputedStyle(pills), gap2 = parseFloat(cs.columnGap || cs.gap) || 0;
     const room = pills.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
     const box = kids.map((c) => {
       const s = getComputedStyle(c);
@@ -26956,14 +27057,14 @@ What is typed here stays in this browser.`;
       let j = i, sum = lead + box[i].l + box[i].w + box[i].r;
       while (j + 1 < kids.length && tops[j + 1] === tops[i]) {
         j++;
-        sum += gap + box[j].l + box[j].w + box[j].r;
+        sum += gap2 + box[j].l + box[j].w + box[j].r;
       }
       const tail = Math.min(0, room - 1 - sum);
       if (tail) pin.set(j, [pin.has(j) ? pin.get(j)[0] : 0, tail]);
       lead = 0;
       if (j + 1 < kids.length) {
         const n = box[j + 1];
-        lead = Math.max(0, room + 1 - (sum + tail) - gap - n.l - n.w - n.r);
+        lead = Math.max(0, room + 1 - (sum + tail) - gap2 - n.l - n.w - n.r);
         if (lead) pin.set(j + 1, [lead, 0]);
       }
       i = j + 1;
@@ -30755,7 +30856,8 @@ What is typed here stays in this browser.`;
       txtEl.classList.add("just-picked");
       txtEl.addEventListener("pointerleave", () => txtEl.classList.remove("just-picked"), { once: true });
       withAgentName(ps[vi], () => {
-        copy(fill(ps[vi], m, 0, cl2), manualToastMsg(m, cl2, vi, ps.length), cardCommits(m), (tab) => {
+        const text = readyText(m, ps[vi], cl2);
+        if (text != null) copy(text, manualToastMsg(m, cl2, vi, ps.length), cardCommits(m), (tab) => {
           bumpUseCount(mid, cl2, vi, tab);
           eCopyFeedback(mid, vi, txtEl);
         });
@@ -30773,6 +30875,16 @@ What is typed here stays in this browser.`;
   }
   function missingBlockMsg(m, lang2, vi) {
     return (m && m.seq ? t("Step {N} has no {LANG} text, so nothing was copied.") : t("Alternative {N} has no {LANG} text, so nothing was copied.")).replace("{N}", String((vi | 0) + 1)).replace("{LANG}", String(lang2 || "").toUpperCase());
+  }
+  function notReadyMsg(m, gap2, lang2) {
+    const line = gap2 === "scenario" ? t("Not ready: {TITLE} needs a scenario, and none is chosen yet. Choose one, then copy again.") : gap2 === "scenarioWords" ? t("Not ready: {TITLE} needs a scenario in {LANG}, and the chosen one has no {LANG} words. Choose another, then copy again.") : gap2 === "name" ? t("Not ready: {TITLE} needs the customer's name, and none is typed yet. Type it, then copy again.") : gap2 === "gender" ? t("Not ready: {TITLE} needs the customer's gender, and it is still open. Choose it beside the customer's name, then copy again.") : gap2 === "agent" ? t("Not ready: {TITLE} needs your name, and none is set yet. Set it in Settings, then copy again.") : t("Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.");
+    return line.split("{LANG}").join(String(lang2 || "").toUpperCase()).split("{TITLE}").join(cardTitle(m));
+  }
+  function readyText(m, raw, lang2) {
+    const r = fillForCopy(raw, m, lang2);
+    if (!r.gap) return r.text;
+    toast(notReadyMsg(m, r.gap, lang2), TOAST_HAND_MS);
+    return null;
   }
   function manualToastMsg(m, l, vi, total) {
     if (nsGet("PickerHint") !== "1") {
@@ -32967,7 +33079,7 @@ What is typed here stays in this browser.`;
     if (!pax2 || !find || !$("#rowTools")) return;
     if (!eRowNat) measureRowNaturals();
     const N = eRowNat;
-    const gap = parseFloat(getComputedStyle($("#rowTools")).columnGap) || 0;
+    const gap2 = parseFloat(getComputedStyle($("#rowTools")).columnGap) || 0;
     let k = syncRowShed._k != null ? syncRowShed._k : 0;
     const apply = () => {
       ROW_SHED_ORDER.forEach((c, i) => document.body.classList.toggle(c, i < k));
@@ -32993,7 +33105,7 @@ What is typed here stays in this browser.`;
     }
     while (k > 0) {
       const step = k === 2 ? 2 : 1;
-      const cost = k === 2 ? N.theme + N.facts + 2 * gap - (N.chevron + gap) : k === 3 ? N.segFull - N.segFold : N.segFold + gap;
+      const cost = k === 2 ? N.theme + N.facts + 2 * gap2 - (N.chevron + gap2) : k === 3 ? N.segFull - N.segFold : N.segFold + gap2;
       if (spare() < cost + ROW_SHED_ROOM + ROW_RETURN_CLEAR) break;
       k -= step;
       apply();
@@ -36450,9 +36562,9 @@ What is typed here stays in this browser.`;
     const gapW = Math.min(bub.right, rr.right) - Math.max(bub.left, rr.left);
     const gapH = Math.min(bub.bottom, rr.bottom) - Math.max(bub.top, rr.top);
     if (!(gapW > 0.5 && gapH > 0.5)) return;
-    const m = 12, gap = 12, vw = window.innerWidth, vh = window.innerHeight;
+    const m = 12, gap2 = 12, vw = window.innerWidth, vh = window.innerHeight;
     const dr = dialog.getBoundingClientRect();
-    const above = dr.top - gap - h, below = dr.bottom + gap;
+    const above = dr.top - gap2 - h, below = dr.bottom + gap2;
     let top, side;
     if (above >= m) {
       top = above;
@@ -36461,7 +36573,7 @@ What is typed here stays in this browser.`;
       top = below;
       side = "below";
     } else {
-      top = rr.top - gap - h;
+      top = rr.top - gap2 - h;
       side = "none";
     }
     card.style.top = top + "px";
@@ -45195,7 +45307,7 @@ What is typed here stays in this browser.`;
   var chipOverflowRO = null;
   var treeHoverRO = null;
   function chipRoom(list2) {
-    let room = null, gone = false, gap = 0, more = null;
+    let room = null, gone = false, gap2 = 0, more = null;
     const rows = list2.querySelectorAll(".manage-row.mg-int:not([hidden])");
     for (const r of rows) {
       if (!r.getClientRects().length) continue;
@@ -45206,12 +45318,12 @@ What is typed here stays in this browser.`;
         break;
       }
       const cs = getComputedStyle(r);
-      gap = parseFloat(cs.columnGap) || 0;
+      gap2 = parseFloat(cs.columnGap) || 0;
       let w = r.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       for (const c of r.children) {
         if (c === mid || c.matches(".lw-more,.lw-date") || !c.getClientRects().length) continue;
         const k = getComputedStyle(c);
-        w -= c.getBoundingClientRect().width + parseFloat(k.marginLeft) + parseFloat(k.marginRight) + gap;
+        w -= c.getBoundingClientRect().width + parseFloat(k.marginLeft) + parseFloat(k.marginRight) + gap2;
       }
       room = w;
       more = list2.querySelector(".manage-row.mg-int:not([hidden]) [data-chips-more]:not([hidden])") || r.querySelector("[data-chips-more]");
@@ -45220,13 +45332,13 @@ What is typed here stays in this browser.`;
     if (room === null) return { room, gone, date: 0 };
     if (more && more.hidden) {
       more.hidden = false;
-      room -= more.getBoundingClientRect().width + gap;
+      room -= more.getBoundingClientRect().width + gap2;
       more.hidden = true;
     } else if (more) {
-      room -= more.getBoundingClientRect().width + gap;
+      room -= more.getBoundingClientRect().width + gap2;
     }
     const cell = list2.querySelector(".manage-row.mg-int:not([hidden]) .lw-date") || list2.querySelector(".lw-date");
-    return { room, gone, date: cell ? (parseFloat(getComputedStyle(cell).flexBasis) || 0) + gap : 0 };
+    return { room, gone, date: cell ? (parseFloat(getComputedStyle(cell).flexBasis) || 0) + gap2 : 0 };
   }
   function applyChipOverflowRow(r, more, open, over, gen) {
     more.hidden = !open && !over;
@@ -47434,7 +47546,8 @@ What is typed here stays in this browser.`;
     }
     const id = entrySel.id;
     withAgentName(ps[vi], () => {
-      copy(fill(ps[vi], m, 0, l), manualToastMsg(m, l, vi, ps.length), cardCommits(m), (tab) => {
+      const text = readyText(m, ps[vi], l);
+      if (text != null) copy(text, manualToastMsg(m, l, vi, ps.length), cardCommits(m), (tab) => {
         bumpUseCount(id, l, vi, tab);
         eCopyFeedback(id, vi);
       });
@@ -47455,7 +47568,8 @@ What is typed here stays in this browser.`;
       return true;
     }
     withAgentName(ps[k], () => {
-      copy(fill(ps[k], m, 0, l), manualToastMsg(m, l, k, ps.length), cardCommits(m), (tab) => {
+      const text = readyText(m, ps[k], l);
+      if (text != null) copy(text, manualToastMsg(m, l, k, ps.length), cardCommits(m), (tab) => {
         bumpUseCount(m.id, l, k, tab);
         eNoteRecent(m.id, k);
       });
@@ -48144,8 +48258,8 @@ What is typed here stays in this browser.`;
     return chainBeads(p, linked, dockList(last, live, statsLearntAfter(pack, last), new Set(p)).length > 0);
   }
   var tabBeadsOf = (tb) => pathBeads(tb && tb.path);
-  function dockClear(want, avoid, gap) {
-    const g = gap | 0, rs = (avoid || []).filter((r) => r && r.width > 0 && r.height > 0);
+  function dockClear(want, avoid, gap2) {
+    const g = gap2 | 0, rs = (avoid || []).filter((r) => r && r.width > 0 && r.height > 0);
     let left = want.left;
     for (let i = 0; i <= rs.length; i++) {
       const hit = rs.find((r) => left < r.left + r.width + g && left + want.width + g > r.left && want.top < r.top + r.height + g && want.top + want.height + g > r.top);
@@ -50106,10 +50220,14 @@ What is typed here stays in this browser.`;
       while (from < rl.length - 1 && !/\p{L}/u.test(rl[from].replace(/\x7b[^\x7d]*\x7d/g, ""))) from++;
     return fl.slice(from).join(" ").replace(/\s+/g, " ").trim().slice(0, 240);
   }
+  function pickWordsOf(m, l, raw) {
+    const r = fillForCopy(raw, m, l);
+    return r.gap ? fill(raw, m, true, l).replace(/[\u0001\u0002]/g, "") : r.text;
+  }
   function pickRow(m, l, ps, vi) {
     const n = ps.length;
     const tag = n < 2 ? "" : m.seq ? t("step") + " " + (vi + 1) + "/" + n : altLabelAt(m, l, vi) || vi + 1 + "/" + n;
-    const row2 = { id: String(m.id), vi, t: cardTitle(m), x: pickExcerpt(ps[vi], fill(ps[vi], m, 0, l)), tag };
+    const row2 = { id: String(m.id), vi, t: cardTitle(m), x: pickExcerpt(ps[vi], pickWordsOf(m, l, ps[vi])), tag };
     if (cardCommits(m)) row2.commits = 1;
     if (isFavourite(m.id)) row2.fav = 1;
     return row2;
@@ -50353,14 +50471,20 @@ What is typed here stays in this browser.`;
     if (vi >= 0 && ps.length && vi >= ps.length) return { say: missingBlockMsg(m, l, vi) };
     if (vi < 0 || vi >= ps.length) return null;
     if (wantsAgentName(ps[vi]) || wantsRole(ps[vi])) return pickAskFor(m, vi, other, of);
-    let text = null;
+    let text = null, refused = "";
     withAgentName(ps[vi], () => {
-      text = underSuggestion(of, () => fill(ps[vi], m, 0, l));
-      if (text == null) return;
+      const r = underSuggestion(of, () => fillForCopy(ps[vi], m, l));
+      if (r == null) return;
+      if (r.gap) {
+        refused = r.gap;
+        return;
+      }
+      text = r.text;
       bumpUseCount(m.id, l, vi);
       eNoteRecent(m.id, vi);
       noteCopy();
     }, null);
+    if (refused) return refused === "gender" ? pickAskFor(m, vi, other, of) : { say: notReadyMsg(m, refused, l) };
     return text == null ? null : { text };
   }
   function pickAsk(id, vi, other, of) {
@@ -50370,7 +50494,7 @@ What is typed here stays in this browser.`;
     vi = vi | 0;
     if (vi < 0 || vi >= ps.length) return null;
     withAgentName(ps[vi], () => {
-      const text = underSuggestion(of, () => fill(ps[vi], m, 0, l));
+      const text = underSuggestion(of, () => readyText(m, ps[vi], l));
       if (text == null) return;
       copy(text, copiedToastMsg(m, l, vi, ps.length), cardCommits(m), (tab) => {
         bumpUseCount(m.id, l, vi, tab);

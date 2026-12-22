@@ -90,7 +90,7 @@ const E_NAME_ASKED="eNameAsked";
 const E_SIGN_RE=/\x7b(?:AGENT|INIT)\x7d/;
 /* ASKED AT THE MOMENT IT IS NEEDED: the first copy of a reply that signs with the name, never at
    boot, when nothing on screen has shown what a name is for. Once for good: Later is an answer and
-   the reply then copies with the gap a missing token always leaves. */
+   the copy is then refused as any empty place is. */
 function wantsAgentName(raw){
   return E_SIGN_RE.test(String(raw||"")) && !agentName() && lsGet(E_NAME_ASKED)!=="1";
 }

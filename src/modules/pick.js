@@ -12,8 +12,8 @@ import { intentAffinityGroups, cardIntentAffinity, AFFINITY_W } from "./affinity
 import { cardInActiveCats } from "./card-counts.js";
 import { cardHitsSelectedIntent, cardIntentLinks, relevanceRank } from "./card-intent.js";
 import { altLabelAt, cardCommits, cardLang, cardText, cardTitle, findCard, parts } from "./card-model.js";
-import { fill, intentFieldAt, intentNavName } from "./intent-text.js";
-import { bumpUseCount, copiedToastMsg, missingBlockMsg } from "./list-pointer.js";
+import { fill, fillForCopy, intentFieldAt, intentNavName } from "./intent-text.js";
+import { bumpUseCount, copiedToastMsg, missingBlockMsg, notReadyMsg, readyText } from "./list-pointer.js";
 import { eLastRecent, eNoteRecent } from "./recency.js";
 import { wantsAgentName, wantsRole, withAgentName } from "./agent.js";
 import { copy, noteCopy } from "./mark.js";
@@ -55,10 +55,16 @@ function pickExcerpt(raw,filled){
     while(from<rl.length-1 && !/\p{L}/u.test(rl[from].replace(/\x7b[^\x7d]*\x7d/g,""))) from++;
   return fl.slice(from).join(" ").replace(/\s+/g," ").trim().slice(0,240);
 }
+/* The words a row shows: what Enter pastes, or, where it would be refused, the reply with its empty places marked
+   by the sentinel pair the picker draws. */
+function pickWordsOf(m,l,raw){
+  const r=fillForCopy(raw,m,l);
+  return r.gap ? fill(raw,m,true,l).replace(/[\u0001\u0002]/g,"") : r.text;
+}
 function pickRow(m,l,ps,vi){
   const n=ps.length;
   const tag=n<2 ? "" : m.seq ? t("step")+" "+(vi+1)+"/"+n : (altLabelAt(m,l,vi)||((vi+1)+"/"+n));
-  const row={id:String(m.id), vi:vi, t:cardTitle(m), x:pickExcerpt(ps[vi],fill(ps[vi],m,0,l)), tag:tag};
+  const row={id:String(m.id), vi:vi, t:cardTitle(m), x:pickExcerpt(ps[vi],pickWordsOf(m,l,ps[vi])), tag:tag};
   if(cardCommits(m)) row.commits=1;
   if(isFavourite(m.id)) row.fav=1;
   return row;
@@ -283,14 +289,18 @@ function pickCopy(id,vi,other,of){
   if(vi>=0 && ps.length && vi>=ps.length) return {say:missingBlockMsg(m,l,vi)};
   if(vi<0 || vi>=ps.length) return null;
   if(wantsAgentName(ps[vi]) || wantsRole(ps[vi])) return pickAskFor(m,vi,other,of);
-  let text=null;
+  let text=null, refused="";
   withAgentName(ps[vi],()=>{
-    text=underSuggestion(of,()=>fill(ps[vi],m,0,l));
-    if(text==null) return;
+    const r=underSuggestion(of,()=>fillForCopy(ps[vi],m,l));
+    if(r==null) return;
+    if(r.gap){ refused=r.gap; return; }
+    text=r.text;
     bumpUseCount(m.id,l,vi);
     eNoteRecent(m.id,vi);
     noteCopy();
   },null);
+  /* The gender is set in the desk's window, as the role is, so the refusal is said there. */
+  if(refused) return refused==="gender" ? pickAskFor(m,vi,other,of) : {say:notReadyMsg(m,refused,l)};
   return text==null ? null : {text:text};
 }
 /* In the desk's window, which the shell has just focused: the desk's own question, then its own copy. */
@@ -301,7 +311,7 @@ function pickAsk(id,vi,other,of){
   vi=vi|0;
   if(vi<0 || vi>=ps.length) return null;
   withAgentName(ps[vi],()=>{
-    const text=underSuggestion(of,()=>fill(ps[vi],m,0,l));
+    const text=underSuggestion(of,()=>readyText(m,ps[vi],l));
     if(text==null) return;
     copy(text, copiedToastMsg(m,l,vi,ps.length), cardCommits(m), tab=>{
       bumpUseCount(m.id,l,vi,tab);

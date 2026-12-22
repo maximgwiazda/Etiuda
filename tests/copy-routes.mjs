@@ -22,7 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 35;
+const EXPECTED = 38;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -601,6 +601,52 @@ try {
       CM.SW_STORE.en.length = 0; had.en.forEach(v => CM.SW_STORE.en.push(v));
       CM.setIntentIds(had.ids); II.snapshotBaseIntents();
       TB.tabs.splice(0, TB.tabs.length);
+    }
+  }
+  console.log("\n[4] a reply with an empty place is copied by no route");
+  { const CM = await import(MOD("content-model.js"));
+    const hadGCS = globalThis.getComputedStyle, keepLangs = CM.CONTENT_LANGS.slice(), keepCards = AS.cards.slice(), keepName = els["#pax"].value;
+    const toastEl = new El("div", { id: "toast" }); els["#toast"] = toastEl;
+    toastEl.getBoundingClientRect = () => ({ left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 });
+    Object.defineProperty(toastEl, "innerHTML", { get() { return this._html || this._text; }, set(h) { this._html = h; }, configurable: true });
+    globalThis.getComputedStyle = window.getComputedStyle = () => ({ getPropertyValue: () => "", borderLeftWidth: "0", borderRightWidth: "0", paddingLeft: "0", paddingRight: "0" });
+    try {
+      CM.setContentLangs(["en", "pl"]);
+      AS.intentIdxs.length = 0; AS.setIntentText("");
+      AS.setCards([{ id: "c-gap", c: "orders", t: "Gap", en: "Thank you for writing about {SCENARIO_INSTRUMENTAL}." },
+        { id: "c-full", c: "orders", t: "Full", en: "Thank you, {NAME_VOCATIVE}." }]);
+      els["#pax"].value = "";
+      const listEl = new El("div", { id: "list" });
+      const block = listEl.appendChild(new Hit("div", { class: "card", "data-id": "c-gap" })).appendChild(new Hit("p", { class: "txt", "data-v": "0" }));
+      els["#list"] = listEl; Dom.grabDom(); LP.wireListPointer();
+      const route = run => {
+        let got = null;
+        toastEl.innerHTML = ""; toastEl.textContent = "";
+        navigator.clipboard = { writeText: t => { got = t; return { then(ok) { ok(); } }; } };
+        const ret = run();
+        navigator.clipboard = null;
+        return { got, said: /Not ready: Gap needs a scenario, and none is chosen yet/.test(toastEl.innerHTML), ret };
+      };
+      const key = route(() => { AS.putEntrySel({ id: "c-gap", vi: 0 }); CE.copyEntrySel(false); });
+      const click = route(() => { fire(block, "click", { button: 0 }); });
+      const part = route(() => { CE.copyCardPart("c-gap", 0, null, false); });
+      const ask = route(() => PICK.answerPick("ask", JSON.stringify({ id: "c-gap", vi: 0 })));
+      check([key, click, part, ask].every(r => r.got === null && r.said),
+        "4b with no scenario chosen, the keyboard, a click, the card's own copy and the picker's ask put nothing on the clipboard and say what is missing: " + JSON.stringify([key.got, click.got, part.got, ask.got]));
+      const picked = PICK.answerPick("copy", JSON.stringify({ id: "c-gap", vi: 0 }));
+      const rows = PICK.pickRows("");
+      const rowOf = id => (rows.find(r => r.id === id) || {}).x;
+      check(!!picked && !("text" in picked) && /Not ready: Gap needs a scenario, and none is chosen yet/.test(picked.say || "")
+          && rowOf("c-gap") === "Thank you for writing about \u0003SCENARIO\u0004.",
+        "4c Quick replies says the line in place of pasting, and its row marks the empty place: " + JSON.stringify([picked, rowOf("c-gap")]));
+      const full = PICK.answerPick("copy", JSON.stringify({ id: "c-full", vi: 0 }));
+      check(!!full && full.text === "Thank you." && rowOf("c-full") === full.text,
+        "4d where the name falls out cleanly the row shows the words Enter pastes: " + JSON.stringify([full, rowOf("c-full")]));
+    } finally {
+      navigator.clipboard = null;
+      delete els["#list"]; delete els["#toast"]; els["#pax"].value = keepName; Dom.grabDom();
+      CM.setContentLangs(keepLangs); AS.setCards(keepCards);
+      globalThis.getComputedStyle = window.getComputedStyle = hadGCS;
     }
   }
 } catch (e) {

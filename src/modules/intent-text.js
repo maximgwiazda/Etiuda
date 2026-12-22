@@ -12,8 +12,8 @@ import { intentIdAt, intentIsCustom, intentIsOverridden, intentOrder, isIntentHi
 import { pax, roleSel } from "./dom.js";
 import { agentName, agentParts } from "./agent.js";
 import { lang, intentIdxs, intentText, cards } from "./app-state.js";
-import { catalogVariables, catalogVariable, varBuiltin, varResolve, varInlinePick, VAR_TOKEN_RE,
-  VAR_DAYPARTS } from "./variables.js";
+import { catalogVariables, catalogVariable, varBuiltin, varResolve, varInlinePick, varWordsOf, VAR_TOKEN_RE,
+  VAR_WORD_RE, VAR_DAYPARTS } from "./variables.js";
 import { custGender } from "./gender-drum.js";
 
 // The instrumental for a card: a chip selection is an index (the form follows the language
@@ -230,6 +230,66 @@ function varMark(name){
   }
   return name;
 }
+/* THE EMPTY PLACE A COPY REFUSES, one rule for every route: a fact the reply asks for and the desk does not hold.
+   Words a team leaves blank on purpose are none. GAPS collects them while fillForCopy() runs, inner fills included. */
+let GAPS=null;
+const GAP_ORDER=["role","scenario","scenarioWords","name","gender","agent"];
+function gap(kind){ if(GAPS) GAPS.add(kind); }
+function scenarioChosen(X){ return X.intents.length>0 || !!String(X.intentText||"").trim(); }
+/* A token wrote nothing: which fact was missing, if one was. `ruled`: a team's own rules wrote the blank. */
+function noteBlank(name,ruled,X){
+  if(!GAPS) return;
+  if(name==="SCENARIO_INSTRUMENTAL" || name==="SCENARIO_NOMINATIVE"){
+    if(!scenarioChosen(X)) gap("scenario"); else if(!ruled) gap("scenarioWords");
+  }
+  else if((name==="AGENT" || name==="INIT") && !String(X.agent||"").trim()) gap("agent");
+  else if(name==="ROLE" && !String(X.role||"").trim()) gap("role");
+}
+/* The desk words inside a rule's text ({@key}) with nothing behind them. The name's own tokens are judged where
+   the card puts them instead. */
+const NAME_TOKEN_NAMES=["PAX","NAME","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE"];
+function noteBlankWords(token,words,F,X){
+  words.replace(VAR_WORD_RE,(raw,k)=>{
+    if(k==="agent" || k==="init") noteBlank("AGENT",false,X);
+    else if(k==="role") noteBlank("ROLE",false,X);
+    else if(k==="intent" || k==="intents"){ if(!F.intentWords) noteBlank("SCENARIO_INSTRUMENTAL",false,X); }
+    else if(k==="topic"){ if(!F.topic) noteBlank("SCENARIO_NOMINATIVE",false,X); }
+    else if(["first","first-voc","first-gen","surname","name"].includes(k) && !F.name && !NAME_TOKEN_NAMES.includes(token)) gap("name");
+    return raw;
+  });
+}
+/* A MISSING CUSTOMER'S NAME FALLS OUT CLEANLY WHERE IT ONLY ADDRESSES THEM: after a greeting; after a comma, at a
+   sentence's end; or opening a sentence, before a comma. The full name falls out after a greeting alone, and the
+   genitive never. Anywhere else its place is a hole. */
+const HELLOS=["Hello","Hi","Hey","Welcome","Cześć","Hej","Witam","Witaj","Witamy"];
+const BLOCK_END=new RegExp("<\\/?(?:"+BLOCK_TAGS+")\\b[^<>]*>","gi");
+const plainLines=s=>s.replace(BLOCK_END,"\n").replace(/<[^<>]*>/g,"");
+function greetedBy(before,X){
+  const words=HELLOS.concat(...Object.values(X.greet||{})).filter(Boolean)
+    .map(w=>String(w).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).sort((a,b)=>b.length-a.length);
+  return new RegExp("(?:^|[.!?…]\\s)\\s*(?:"+words.join("|")+")\\s*,?\\s*$","iu").test(before);
+}
+function dropName(s,token,X){
+  const tok="{"+token+"}";
+  let at, hole=false;
+  while((at=s.indexOf(tok))>-1){
+    let head=s.slice(0,at), tail=s.slice(at+tok.length);
+    const before=plainLines(head).split("\n").pop(), after=plainLines(tail).split("\n")[0];
+    const address=token!=="NAME" && token!=="NAME_GENITIVE";
+    const greeted=token!=="NAME_GENITIVE" && greetedBy(before,X) && /^\s*(?:[,.!?…:;)]|$)/.test(after);
+    const closing=address && /[^\s,]\s*,\s*$/.test(before) && /^\s*(?:[.!?…]|,\s*$|$)/.test(after);
+    const opening=address && /(?:^|[.!?…]["”’)]*\s)\s*$/.test(before) && /^\s*[,!]/.test(after);
+    if(opening && !greeted){
+      tail=tail.replace(/^\s*[,!]\s*/,"").replace(/^((?:<[^<>]*>|["'“„(])*)(\p{Ll})/u, (_,lead,c)=>lead+c.toLocaleUpperCase());
+    } else {
+      if(!greeted && !closing) hole=true;
+      /* A full name's hole keeps its comma, the name being what the sentence is about. */
+      if(token!=="NAME" || greeted) head=head.replace(/,?[ \t]*$/,"");
+    }
+    s=head+tail;
+  }
+  return {s, hole};
+}
 /* A rule's words are a card's words: the tokens in them are filled the same way, plain, and a
    variable that names itself stops at the depth below rather than looping. */
 let VAR_DEPTH=0;
@@ -237,6 +297,7 @@ let VAR_DEPTH=0;
 const VAR_INLINE_BUILTIN=/^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME_NOMINATIVE|NAME|SCENARIO_INSTRUMENTAL|SCENARIO_NOMINATIVE|AGENT|ROLE)$/;
 function varWritten(def,m,L,F,X){
   const r=varResolve(def,F,L,X.langs[0]);
+  if(GAPS && r.rule>-1) noteBlankWords(def.name,varWordsOf(def.rules[r.rule],L,X.langs[0]),F,X);
   if(!r.text) return "";
   if(VAR_DEPTH>3) return r.text.replace(VAR_TOKEN_RE,"");
   VAR_DEPTH++;
@@ -251,11 +312,16 @@ function fillVariables(s,m,L,M,facts,X){
       if(name==="DAYPART" || name==="SCENARIO_INSTRUMENTAL") return raw; /* plant:fc-z-inline-late */
       const def=catalogVariable(name,vars) || (VAR_INLINE_BUILTIN.test(name) ? varBuiltin(name) : null);
       if(!def) return raw;
-      return M(varInlinePick(name,def,arg.split("|"),facts()),varMark(name));
+      const parts=arg.split("|"), written=varInlinePick(name,def,parts,facts());
+      if(!written && name==="GENDER" && parts.length<3 && X.gender==="n") gap("gender");
+      return M(written,varMark(name));
     }
     if(!vars || name==="SCENARIO_INSTRUMENTAL" || name==="PAX" || name==="NAME_VOCATIVE" || name==="NAME_GENITIVE" || name==="NAME_NOMINATIVE") return raw;
     const def=catalogVariable(name,vars);
-    return def ? M(varWritten(def,m,L,facts(),X),varMark(name)) : raw;
+    if(!def) return raw;
+    const written=varWritten(def,m,L,facts(),X);
+    if(!written) noteBlank(name,true,X);
+    return M(written,varMark(name));
   });
 }
 function fill(s,m,mark,inL,X){
@@ -297,7 +363,18 @@ function fill(s,m,mark,inL,X){
     s=s.replace(/\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/g, (_,arg)=>M(pick(arg),varMark("SCENARIO_INSTRUMENTAL")));
   }
   /* {NAME} names the customer in full, for a card that mentions them rather than addressing them. */
-  s=s.replace(/\{NAME\}/g, ()=>M(formatPaxName(X.pax),t("NAME")));
+  const nameless=!formatPaxName(X.pax);
+  /* A name token that wrote nothing: on screen its place is named, on the clipboard it falls out or is a hole.
+     A team's address may write nothing on purpose, so only a missing name is a hole. */
+  const without=(token,label)=>{
+    if(mark){ s=s.replace(new RegExp(",?[ \\t]*\\{"+token+"\\}","g"), " "+MISS(label)); return; }
+    const r=dropName(s,token,X);
+    s=r.s;
+    if(r.hole && nameless) gap("name");
+  };
+  if(!nameless) s=s.replace(/\{NAME\}/g, ()=>M(formatPaxName(X.pax),t("NAME")));
+  else if(mark) s=s.replace(/\{NAME\}/g, ()=>MISS(t("NAME")));
+  else without("NAME");
   s=s.replace(/\{GREET\}/g, ()=>M(greeting(L,X),t("GREET")));
   /* {DAYPART:day|evening} - or three parts for morning|afternoon|evening. The engine
      supplies the DECISION and the catalog every word: phrasing belongs to the desk, and
@@ -325,7 +402,7 @@ function fill(s,m,mark,inL,X){
      flags are not read. A rule writing nothing is the no-name branch below. */
   let n=formatPaxName(X.pax); /* plant:fc-pax */
   const address=(primaryVar,fallbackVar)=>{
-    if(!n || !m) return n;
+    if(!n || !m || !s.includes("{"+primaryVar+"}")) return n;
     const def=catalogVariable(primaryVar,X.vars||null) || catalogVariable(fallbackVar,X.vars||null);
     if(def) return varWritten(def,m,L,facts(),X); /* plant:fc-address */
     const first=n.split(" ")[0];
@@ -333,30 +410,27 @@ function fill(s,m,mark,inL,X){
   };
   const nPax=address("PAX","NAME_VOCATIVE"); /* plant:fc-legacy */
   if(nPax) s=s.replace(/\{PAX\}/g, ()=>M(nPax,t("customer's name")));
-  /* No name: drop the token AND the separator that introduced it - "Good morning," not
-     "Good morning ,", and no stranded comma at a sentence end. The macro stays
-     paste-ready instead of needing a manual cleanup of orphaned punctuation. */
-  else s=s.replace(/,?[ \t]*\{PAX\}/g, mark?" "+MISS(t("customer's name")):"");
+  else without("PAX",t("customer's name"));
   const nVoc=address("NAME_VOCATIVE","PAX");
   if(nVoc) s=s.replace(/\{NAME_VOCATIVE\}/g, ()=>M(nVoc,t("customer's name")));
-  else s=s.replace(/,?[ \t]*\{NAME_VOCATIVE\}/g, mark?" "+MISS(t("customer's name")):"");
+  else without("NAME_VOCATIVE",t("customer's name"));
   let nGen=paxFirstName(X.pax);
-  if(nGen){
+  if(nGen && s.includes("{NAME_GENITIVE}")){
     const gdef=catalogVariable("NAME_GENITIVE",X.vars||null);
     if(gdef) nGen=varWritten(gdef,m,L,facts(),X);
     else if(L==="pl") nGen=plGenitive(nGen,X.gender); /* plant:fc-gen-gender */
   }
   if(nGen) s=s.replace(/\{NAME_GENITIVE\}/g, ()=>M(nGen,t("customer's name (genitive)")));
-  else s=s.replace(/,?[ \t]*\{NAME_GENITIVE\}/g, mark?" "+MISS(t("customer's name (genitive)")):"");
+  else without("NAME_GENITIVE",t("customer's name (genitive)"));
   /* The first name alone and undeclined, beside {NAME}, which is the full name. */
   let nNom=paxFirstName(X.pax); /* plant:fc-nominative */
-  if(nNom){
+  if(nNom && s.includes("{NAME_NOMINATIVE}")){
     const ndef=catalogVariable("NAME_NOMINATIVE",X.vars||null);
     if(ndef) nNom=varWritten(ndef,m,L,facts(),X);
     else if(L==="pl") nNom=plFirstName(nNom,X.gender); /* plant:fc-letters */
   }
   if(nNom) s=s.replace(/\{NAME_NOMINATIVE\}/g, ()=>M(nNom,t("customer's name (nominative)")));
-  else s=s.replace(/,?[ \t]*\{NAME_NOMINATIVE\}/g, mark?" "+MISS(t("customer's name (nominative)")):"");
+  else without("NAME_NOMINATIVE",t("customer's name (nominative)"));
   const a=agentParts(X.agent); /* plant:fc-agent */
   if(a.display){
     // display already ends in a full stop ("John S.") - don't make "John S.." at "{AGENT}."
@@ -364,8 +438,10 @@ function fill(s,m,mark,inL,X){
     s=s.replace(/\{AGENT\}\./g, ()=>M(a.display.replace(/\.+$/,""),t("AGENT"))+".");
     s=s.replace(/\{AGENT\}/g, ()=>M(a.display,t("AGENT")));
   } else {
+    if(s.includes("{AGENT}")) noteBlank("AGENT",false,X);
     s=s.replace(/\{AGENT\}/g, mark?MISS(t("AGENT")):"");
   }
+  if(s.includes("{INIT}") && !a.init) noteBlank("INIT",false,X);
   s=s.replace(/\{INIT\}/g, ()=>M(a.init,t("INIT")));
   const w=String(X.role||"").trim(); /* plant:fc-role */
   /* Empty ROLE strips the token and any following space, so "{ROLE} chatted" reads
@@ -373,6 +449,7 @@ function fill(s,m,mark,inL,X){
      reads "odpowie, bo" and not "odpowie , bo". */
   if(w) s=s.replace(/\{ROLE\}/g, ()=>M(w,t("ROLE")));
   else{
+    if(s.includes("{ROLE}")) noteBlank("ROLE",false,X);
     s=s.replace(/([ \t]*)\{ROLE\}[ \t]*(?=[,.;:!?])/g, (_,sp)=>mark?(sp?" ":"")+MISS(t("ROLE")):"");
     s=s.replace(/\{ROLE\}\s*/g, mark?MISS(t("ROLE"))+" ":"");
   }
@@ -381,17 +458,30 @@ function fill(s,m,mark,inL,X){
      stand-in reads finished and says something nobody chose. Empty behaves like the instrumental:
      a named hole on screen, nothing to the clipboard. {ACTION} keeps its fallback - "no action
      taken" is a true statement about the chat, not a placeholder. */
-  s=s.replace(/\{SCENARIO_NOMINATIVE\}/g, ()=>M(commentPartTopic(L,X),varMark("SCENARIO_NOMINATIVE")));
+  s=s.replace(/\{SCENARIO_NOMINATIVE\}/g, ()=>{
+    const topic=commentPartTopic(L,X);
+    if(!topic) noteBlank("SCENARIO_NOMINATIVE",false,X);
+    return M(topic,varMark("SCENARIO_NOMINATIVE"));
+  });
   if(s.includes("{SCENARIO_INSTRUMENTAL}")){
     const def=catalogVariable("SCENARIO_INSTRUMENTAL",X.vars||null);
     const it=def ? varWritten(def,m,L,facts(),X) : intentFor(L,X);
     /* The preposition is NOT marked, on purpose: it is one letter of agreement, always immediately
        before the instrumental, and marking it separately would put a short rule and a gap in front
        of the real one. With no scenario the hole is empty for the clipboard and named on screen. */
+    if(!it) noteBlank("SCENARIO_INSTRUMENTAL",!!def,X);
     if(it && L==="pl") s=s.replace(SCENARIO_PREPOSITION, (_,prep,sp)=>scenarioPreposition(prep,it)+sp); /* plant:fc-z */
     s=s.replace(/\{SCENARIO_INSTRUMENTAL\}/g, ()=>M(it,varMark("SCENARIO_INSTRUMENTAL")));
   }
   return s;
+}
+/* WHAT A COPY WRITES, and the first empty place in it, "" where there is none. */
+function fillForCopy(s,m,inL,X){
+  X=X||deskContext();
+  const was=GAPS, found=new Set();
+  GAPS=found;
+  try{ return {text:fill(s,m,0,inL,X), gap:GAP_ORDER.find(k=>found.has(k))||""}; }
+  finally{ GAPS=was; }
 }
 /* esc() first, THEN swap the fences for tags - never the other way round. split/join rather than
    a regex so the control characters need no escaping to read. Only fill(...,true) produces
@@ -515,6 +605,7 @@ export {
   intentPickedLine,
   commentTokensInUse,
   fill,
+  fillForCopy,
   deskContext,
   escFilled,
   expandSearchPlaceholders,

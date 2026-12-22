@@ -1,7 +1,6 @@
 import { nextContentLang } from "./content-model.js";
 import { cardCommits, cardLang, findCard, parts } from "./card-model.js";
-import { fill } from "./intent-text.js";
-import { blockLang, bumpUseCount, manualToastMsg, missingBlockMsg } from "./list-pointer.js";
+import { blockLang, bumpUseCount, manualToastMsg, missingBlockMsg, readyText } from "./list-pointer.js";
 import { eCopyFeedback } from "./pops.js";
 import { eNoteRecent } from "./recency.js";
 import { t, toast } from "./ui-lang.js";
@@ -26,7 +25,8 @@ function copyEntrySel(otherLang){
   if(vi>=ps.length){ toast(missingBlockMsg(m,l,vi)); return true; }
   const id=entrySel.id;
   withAgentName(ps[vi],()=>{
-    copy(fill(ps[vi],m,0,l), manualToastMsg(m, l, vi, ps.length), cardCommits(m), tab=>{
+    const text=readyText(m,ps[vi],l);
+    if(text!=null) copy(text, manualToastMsg(m, l, vi, ps.length), cardCommits(m), tab=>{
       bumpUseCount(id, l, vi, tab);
       eCopyFeedback(id,vi);   // wash the selected block + recency trace, same as a click
     });
@@ -45,7 +45,8 @@ function copyCardPart(id, vi, anchor, other){
   if(k>=ps.length){ toast(missingBlockMsg(m,l,k)); return true; }
   withAgentName(ps[k],()=>{
     // The copy is made before the step, which the lanes and the action button answer with motion.
-    copy(fill(ps[k],m,0,l), manualToastMsg(m, l, k, ps.length), cardCommits(m), tab=>{
+    const text=readyText(m,ps[k],l);
+    if(text!=null) copy(text, manualToastMsg(m, l, k, ps.length), cardCommits(m), tab=>{
       bumpUseCount(m.id, l, k, tab);
       eNoteRecent(m.id,k);
     });
