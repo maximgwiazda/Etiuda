@@ -933,23 +933,23 @@ function dropConversations(screensStay){
   clearTimeout(tabSaveTimer);
   saveTabSession();
 }
-/* CLOSING THE WINDOW ASKS ONCE WHILE A CONVERSATION IS IN PROGRESS (desk-chrome-close-quits-forgets): the X, Alt+F4 and
-   the taskbar closed at once and forgot every conversation. The shell holds the close and asks here, and the answer
+/* CLOSING THE WINDOW ASKS ONCE WHILE SOMETHING WOULD BE LOST (desk-chrome-close-quits-forgets): the shell holds a close that
+   ends the program (the X, Alt+F4, the taskbar, Quit) and asks here, and the answer
    goes back at once: "none" where nothing would be lost, else "asked", then the person's "close" or "stay". Cancel is
    the focused button, so Enter and Escape both keep the window. It hangs from the band's close button however the close
    was asked, and a standing Undo waits hidden until it is answered. */
-let askQuitting=false;
+let askSealed=false;
 function askClose(answer, how){
   snapshotActiveTab();
-  /* The shell asks only where the window will really close, so the X names the conversations in progress and the editors holding
-     unsaved changes. A quit it has sealed the conversations for ("quit-sealed") names the editors alone; "close-sealed", where the
-     sign-in has ended and the shell keeps the conversations and the typing sealed for whoever left, names neither; a quit it could not
-     seal ("quit") names both. */
+  /* The shell asks only where the window will really close. Where it has sealed the conversations ("quit-sealed", "close-saved") the
+     editors alone are named; "close-sealed", where the sign-in has ended and the shell keeps the conversations and the typing sealed
+     for whoever left, names neither; where it could not seal ("quit", "close") both are named. */
   const quit=how==="quit"||how==="quit-sealed";
-  const n=how==="quit-sealed"||how==="close-sealed" ? 0 : tabs.filter(tabHasWork).length;
+  const sealed=how==="quit-sealed"||how==="close-saved";
+  const n=sealed||how==="close-sealed" ? 0 : tabs.filter(tabHasWork).length;
   const m=how==="close-sealed" ? 0 : typeof hooks.unsavedEditors==="function" ? hooks.unsavedEditors() : 0;
-  askQuitting=quit;
-  if(!n && !m){ if(quit) saveTabSession(); answer("none"); return; }
+  askSealed=sealed;
+  if(!n && !m){ if(sealed) saveTabSession(); answer("none"); return; }
   answer("asked");
   const body=()=>(n ? '<p>'+esc(n===1 ? t("A conversation in progress will be lost.")
       : t("Conversations in progress will be lost: {N}.").replace("{N}",String(n)))+'</p>' : "")
@@ -978,8 +978,8 @@ function askClose(answer, how){
   document.body.appendChild(el);
   hangBubble(el, ()=>document.getElementById("winClose"));
   const done=a=>{
-    /* The shell seals the session again as it quits, so what the page holds is handed over first. */
-    if(a==="close" && askQuitting) saveTabSession();
+    /* The shell seals the session again as it ends, so what the page holds is handed over first. */
+    if(a==="close" && askSealed) saveTabSession();
     dismissNode(el); if(undo && a==="stay") undo.hidden=false; answer(a);
   };
   el.querySelector("#eCloseGo").onclick=()=>done("close");

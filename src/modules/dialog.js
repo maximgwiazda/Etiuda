@@ -314,7 +314,7 @@ function edWireNav(list,cur,go){
     const from=originOf($(d<0 ? "#edPrev" : "#edNext"));
     const prevWin=edActiveWin;
     edGo(()=>go(list[j]));
-    if(was && edActiveWin===prevWin) offerUndo("Moved on without saving the changes", ()=>edGo(()=>{ go(cur); edRetype(was); }), null, from);
+    if(was && edActiveWin===prevWin) offerUndo("Changes not saved", ()=>edGo(()=>{ go(cur); edRetype(was); }), null, from);
   };
   const p=$("#edPrev"), n=$("#edNext");
   if(p){ p.disabled=(i<=0); p.onclick=()=>step(-1); }
@@ -413,11 +413,12 @@ function dismissModal(alone){
   /* Its Undo hangs from the control that opened the editor, the catalog's name in the bar where none stands. */
   const from=was ? originOf(modalOpener, ()=>document.getElementById("catNow")) : null;
   edBaseline=null; edReturn=null;
+  edSaidGone();
   const back=modalBack;
   modalBack=null;
   /* `alone` closes the editor in hand and nothing else, as the showcase's X does: its way back belongs to its own X. */
   if(back && !alone) back(); else closeModal();
-  if(was && ret) offerUndo("Moved on without saving the changes", ()=>edNavTo(()=>{ ret.go(ret.cur); edRetype(was); }), null, from);
+  if(was && ret) offerUndo("Changes not saved", ()=>edNavTo(()=>{ ret.go(ret.cur); edRetype(was); }), null, from);
   return true;
 }
 /* A flex column with a scrolling middle, so the scrollbar sits beside the content it
@@ -456,8 +457,12 @@ function leaveModal(){
   kept.forEach(k=>{ k[0].scrollTop=k[1]; });
   dismissNode(g);
 }
+/* An editor's typing goes from the session as the editor does, whichever way it closes: where the field in hand is not the one typed in,
+   the page hears of no change (tabs.js wireTypingSave). The editor in hand holds none once its baseline is gone. */
+function edSaidGone(){ if(typeof hooks.saveSession==="function") hooks.saveSession(); }
 function closeModal(){
   edBaseline=null; edReturn=null;
+  edSaidGone();
   scStopCapture();
   modalBack=null;
   if(edHeld){ leaveModal(); edRestore(); return; }
@@ -1363,7 +1368,7 @@ function closeAllDialogs(){
   edMulti();
   if(!modalEl.hidden) closeModal();
   if(!kept.length) return;
-  offerUndo("Moved on without saving the changes", ()=>edBringBack(kept), null, ()=>document.getElementById("catNow"));
+  offerUndo("Changes not saved", ()=>edBringBack(kept), null, ()=>document.getElementById("catNow"));
 }
 /* How many editors hold unsaved changes, for the question a quit asks. */
 function edUnsaved(){ return edDirtyWins().length; }

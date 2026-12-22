@@ -6,9 +6,9 @@ import { ctxEditorAct } from "./context-menu.js";
 import { closeFactsPanel, factsPanelOpen } from "./facts.js";
 import { openMaintenance } from "./maintenance.js";
 import { openSettings } from "./settings.js";
-import { SC_DEFS, chordFromEvent, chordsEqual, cloneChord, emptyChord, eventMatchesAction,
-  fieldKeyRefusal, formatChord, isRefusedChord, saveShortcuts, scMap2, scTake } from "./shortcuts.js";
-import { scCaptureId, scCaptureSlot, scRepaint, scStopCapture, scListShown } from "./shortcuts-list.js";
+import { SC_DEFS, chordFromEvent, chordsEqual, cloneChord, eventMatchesAction,
+  fieldKeyRefusal, formatChord, isRefusedChord, saveShortcuts, scTake } from "./shortcuts.js";
+import { scCaptureId, scRepaint, scStopCapture, scListShown } from "./shortcuts-list.js";
 import { activateTourFocus, endTour, moveTourFocus, tourActive, tourHasFocus } from "./tour.js";
 import { noteUndoTyping, t, takeStandingUndo, toast, toastRefusal } from "./ui-lang.js";
 import { pageKeyScroll } from "./page-scroll.js";
@@ -84,7 +84,7 @@ function wireCaptureKeydown(){
       if(scRepaint) scRepaint();
       return;
     }
-    const id=scCaptureId, slot=scCaptureSlot;
+    const id=scCaptureId;
     const chord=chordFromEvent(e);
     if(!chord) return;
     e.preventDefault(); e.stopPropagation();
@@ -100,20 +100,20 @@ function wireCaptureKeydown(){
     if(e.key==="Backspace"||e.key==="Delete"){
       e.preventDefault(); e.stopPropagation();
       const d=SC_DEFS.find(x=>x.id===id);
-      if(slot===2) scMap2[id]=emptyChord(); else scTake(id,1,cloneChord(d.def));
+      scTake(id,cloneChord(d.def));
       scStopCapture(); saveShortcuts(); if(scRepaint) scRepaint();
-      toast(slot===2?"Alternative cleared":"Back to the default");
+      toast("Back to the default");
       return;
     }
     /* THE FIXED KEYS ARE NOT ON OFFER: the list says they keep their own meanings, and the sweep
        below cannot take a chord back off one - it skips them. Refusing the capture is what keeps
        that promise; the row stays open for another key. */
-    const fixedOwner=SC_DEFS.find(d=>d.fixed && (chordsEqual(d.def,chord)||chordsEqual(d.def2,chord)));
+    const fixedOwner=SC_DEFS.find(d=>d.fixed && chordsEqual(d.def,chord));
     if(fixedOwner){
       toast(t("{KEY} is fixed and keeps its own meaning").replace("{KEY}",formatChord(chord)));
       return;
     }
-    scTake(id,slot,chord);
+    scTake(id,chord);
     scStopCapture();
     saveShortcuts();
     if(scRepaint) scRepaint();

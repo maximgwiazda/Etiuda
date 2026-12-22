@@ -453,6 +453,7 @@ function shellLeg(mod) {
     write(path.join(user, "desk.bak1.json"), "{\"keys\":{}}");
     write(path.join(user, "desk.bak2.json"), "{\"keys\":{}}");
     write(path.join(user, "tabs.json"), "{\"tabs\":[1]}");
+    write(path.join(user, "typing.json"), "sealed");
     write(path.join(user, "window.json"), "{}");
     write(path.join(user, "etiuda-license.js"), licence);
     write(path.join(user, "etiuda-revoked.json"), revoked);
@@ -488,7 +489,7 @@ function shellLeg(mod) {
     const opts = { userData: user, catalogSetting: "", defaultCatalog: docs };
     const done = mod.commitReset(opts);
     check(done.ok === true && gone(path.join(user, "desk.json")) && gone(path.join(user, "desk.bak1.json"))
-      && gone(path.join(user, "tabs.json")) && gone(path.join(user, "window.json"))
+      && gone(path.join(user, "tabs.json")) && gone(path.join(user, "typing.json")) && gone(path.join(user, "window.json"))
       && gone(path.join(user, "Local Storage"))
       && bytes(path.join(user, "etiuda-license.js")).equals(licence)
       && bytes(path.join(user, "etiuda-revoked.json")).equals(revoked)

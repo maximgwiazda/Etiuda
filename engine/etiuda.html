@@ -2067,15 +2067,15 @@ html.carddrag, html.carddrag .card, html.carddrag *{cursor:default!important;use
 .intent-pick .ip-t{line-height:1.3;word-break:break-word}
 .intent-pick .ip-cat{font:10px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.3px}
 .cacts button[aria-expanded=true]{color:var(--accent)}
-/* THE NOTE STAYS IN THE TAB WALK when notes open on hover. display:none would drop the
-   button on a desk with a mouse, which is the default, so the button collapses to an empty
+/* THE NOTE STAYS IN THE TAB WALK where notes open on hover. display:none would drop the
+   button on a desk with a mouse, so the button collapses to an empty
    box and keeps its place. Keyboard focus gives the box back, and Enter opens the note.
    A pointer still opens the note by resting on the card and does not see this control. */
 @media (hover:hover){
-  body.note-hover .cacts [data-act=note]{
+  body .card .cacts [data-act=note]{
     position:absolute;width:0;min-width:0;height:0;margin:0;padding:0;border:0;overflow:hidden;
     pointer-events:none}
-  body.note-hover .cacts [data-act=note]:is(:focus,:focus-visible){
+  body .card .cacts [data-act=note]:is(:focus,:focus-visible){
     position:static;width:auto;min-width:1.4em;height:auto;margin:0;padding:6px;overflow:visible;
     pointer-events:auto}
 }
@@ -2209,7 +2209,7 @@ body:not(.e-kbdnav) #list .card:hover .tag .lm,#list .txt.sel .tag .lm{opacity:1
   top:var(--deck-rest-bottom);height:var(--deck-extra);z-index:0}
 /* What an open deck reaches over fades back and softens, so the deck is the one sharp thing there;
    deck.js marks it. A node drawn new under an open deck wears deck-fresh for two frames and arrives faded. */
-body:not(.deck-off) #list .card,body:not(.deck-off) #list .list-sep{transition:opacity var(--m-move) ease,filter var(--m-move) ease}
+body #list .card,body #list .list-sep{transition:opacity var(--m-move) ease,filter var(--m-move) ease}
 #list .deck-under{opacity:.22;filter:blur(1.6px)}
 :root[data-theme=light] #list .deck-under{opacity:.3}
 #list .deck-fresh{transition:none!important}
@@ -3798,8 +3798,8 @@ html.mgdrag,html.mgdrag *{cursor:default!important;user-select:none!important}
 .sc-row .sc-bind:hover{border-color:var(--accent);color:var(--accent)}
 /* One key column for every row, and every slot the same width: two on a rebindable row, one on
    a fixed row in the alternative's place - never a button sized by its own caption. */
-.sc-row .sc-binds{display:flex;gap:4px;flex:0 0 auto;width:12.5em;max-width:50%;justify-content:flex-end}
-.sc-row .sc-binds .sc-bind{flex:0 0 calc(50% - 2px);min-width:0;white-space:nowrap;padding:6px 4px}
+.sc-row .sc-binds{display:flex;flex:0 0 auto;width:calc(6.25em - 2px);max-width:50%;justify-content:flex-end}
+.sc-row .sc-binds .sc-bind{flex:0 0 100%;min-width:0;white-space:nowrap;padding:6px 4px}
 .sc-row .sc-bind.sc-long{font-size:10px}
 .sc-row .sc-bind.sc-empty{color:var(--dim);border-style:dashed}
 .sc-row .sc-bind.listening{border-color:var(--go);color:var(--go);background:var(--go-soft);font-weight:600}
@@ -3850,15 +3850,9 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
    lands on a button by construction. Grid, not flex:1: equal flex-basis still lets padding
    and letter widths pull the halves apart. */
 .set-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
-/* The one slider on this screen. The number beside it is the point - "30rem" means nothing to
-   anybody, and the pixel figure is what a person can compare against their own window. */
-
-/* A setting that cannot act should not look as though it can. Used by the narrowest-column
-   slider, which only means anything while Columns is on Auto. */
-.set-row-off{opacity:.45}
-.set-row-off .set-ctl{pointer-events:none}
-/* WHAT ONLY WORKS ON A TEAM, on a desk with none: present, faded, inert, never missing. One fade for all of it (--off is .btn[disabled]'s and
-   .set-row-off's), and nothing changes size, so joining a team only lifts it. The element keeps pointer events, so its title can say why. */
+/* WHAT ONLY WORKS ON A TEAM, on a desk with none: present, faded, inert, never missing. One fade for all of it (--off is .btn[disabled]'s),
+   and nothing changes size, so joining a team only lifts it. The element keeps pointer events, so its title can say why. */
+/* A setting that cannot act should not look as though it can. */
 :root{--off:.45}
 /* A chat's own controls in a screen tab, where they would do nothing: faded, inert (tabs.js syncScreenOff), never removed. */
 body.screen-on .fills .paxrole,body.screen-on #seg{opacity:var(--off)}
@@ -3877,8 +3871,8 @@ body.screen-on #seg button.on,body.screen-on #seg button[data-alt].on{color:var(
 .set-row.team-off .set-ctl{pointer-events:none}
 .set-row.team-off .seg::before{background:var(--dim)}
 .set-row.team-off .seg button:disabled{cursor:default}
-/* The language pin, under the Advanced flags. Dimmed rather than hidden while off, for the
-   same reason the narrowest-column slider is. */
+/* The language pin, under the Advanced flags. Dimmed rather than hidden while off: a
+   dimmed control says when it belongs. */
 .mf-pin{display:flex;align-items:center;gap:10px;margin-top:8px}
 /* A cell like the others, so it drops the standalone spacing: the third row, across both columns,
    its segment straight after the label at the label's own gap. Too narrow for one line, the
@@ -3938,11 +3932,6 @@ body.screen-on #seg button.on,body.screen-on #seg button[data-alt].on{color:var(
 .nx-hit>span{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden}
 .nx-hit small{flex:none;color:var(--dim);font-size:12px}
 .nx-was{margin:0;font-size:12.5px;color:var(--dim)}
-.set-slider{display:flex;align-items:center;gap:10px;width:100%}
-.set-slider input[type=range]{flex:1;min-width:0;accent-color:var(--accent-fill)}
-.set-slider output{flex:none;min-width:52px;text-align:right;font:600 12.5px var(--sans);
-  color:var(--dim);font-variant-numeric:tabular-nums}
-
 .set-seg button{width:auto;padding:6px 12px;font:600 12.5px var(--sans);white-space:nowrap}
 /* The action row sits below a CAPPED list that scrolls inside itself - the Library's own
    shape - so the row is always reachable without scrolling the whole dialog. */
@@ -4003,9 +3992,8 @@ body.screen-on #seg button.on,body.screen-on #seg button[data-alt].on{color:var(
 }
 /* --warn earns its keep again: the one row that explains vanishing personal state. */
 .mt-row .v.mt-warn{color:var(--warn)}
-/* Glass off - a rescue, not a preference. The token lines the no-blur @supports block already
-   applies, persisted by the maintenance panel as a choice for machines where blur is broken
-   or ruinously slow. */
+/* Glass off, where the system asks for no transparency: the token lines the no-blur @supports
+   block already applies. */
 body.glass-off{--glass:var(--panel-raised);--glass-filter:none;
   --glass-mid:var(--panel-raised);--glass-mid-filter:none;
   --glass-thin:var(--panel-raised);--glass-thin-filter:none;
@@ -4322,7 +4310,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx:not(.lm) .sx-block .set-row{min-height:54px;min-width:0}
 .sx:not(.lm) .sx-block .sx-card{border:0;box-shadow:inset 0 0 0 1px var(--line)}
 .sx:not(.lm) .sc-row{min-width:0}
-/* A section alone. Appearance and Layout: rows on the left, the desk on the rest. The others: rows as tiles. */
+/* A section alone. Appearance: rows on the left, the desk on the rest. The others: rows as tiles. */
 .sx:not(.lm) .sx-look{display:grid;grid-template-columns:minmax(min(440px,100%),2fr) minmax(0,3fr);gap:28px;align-items:start}
 .sx:not(.lm) .sx-lookrows{min-width:0}
 .sx:not(.lm) .sx-lookside>h3{font:600 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:0 0 8px}
@@ -4354,9 +4342,9 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx-mini .rail s:first-child{background:var(--go)}
 .sx-mini .cols{flex:1;display:flex;gap:2%;padding:2%;min-width:0;
   background-image:radial-gradient(var(--line-strong) 1px, transparent 1px);background-size:12px 12px}
-.sx-mini .cols span{flex:1 1 var(--sx-floor, 36px);min-width:0;display:flex;flex-direction:column;gap:8%}
+.sx-mini .cols span{flex:1 1 38px;min-width:0;display:flex;flex-direction:column;gap:8%}
 .sx-mini b{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6% 6% 6% 8%;position:relative;
-  display:flex;flex-direction:column;gap:5px;min-height:var(--sx-floor, 36px)}
+  display:flex;flex-direction:column;gap:5px;min-height:38px}
 .sx-mini b u{position:absolute;left:3%;top:14%;bottom:14%;width:2px;border-radius:2px;background:var(--accent)}
 .sx-mini b s{height:4px;border-radius:2px;background:var(--line-strong)}
 .sx:not(.lm) .sx-tiles .sx-card{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));
@@ -7991,7 +7979,7 @@ What is typed here stays in this browser.`;
   function nsDel(name) {
     lsDel(nsKey(name));
   }
-  var LAYER_KEYS = ["Pack", "Stats", "Days", "CatOrder", "IntentOrder", "LinksAside", "RequestsAside", "Exported", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "LeadNotes", "Flags", "FlagEnds"];
+  var LAYER_KEYS = ["Pack", "Stats", "Days", "CatOrder", "IntentOrder", "LinksAside", "RequestsAside", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "LeadNotes", "Flags", "FlagEnds"];
   function layerNsOf(c) {
     const id = c ? String(c.id || "").trim() : "";
     return id ? eNsFor(id) : E_NS;
@@ -8077,6 +8065,7 @@ What is typed here stays in this browser.`;
     langName: () => langName,
     noteUndoTyping: () => noteUndoTyping,
     offerUndo: () => offerUndo,
+    sayAfterLoad: () => sayAfterLoad,
     setGroundText: () => setGroundText,
     systemUiLang: () => systemUiLang,
     t: () => t,
@@ -8820,21 +8809,17 @@ What is typed here stays in this browser.`;
     "maintenance␟not needed": "niepotrzebna",
     "maintenance␟statistics": "statystyki",
     "Columns": "Kolumny",
-    "What stays docked": "Co pozostaje zadokowane",
     "Auto": "Auto",
     "How many columns of replies to show. Auto fits as many as the window has room for.": "Liczba kolumn z odpowiedziami. Auto pokazuje tyle, ile zmieści okno.",
     "Always a single column": "Zawsze jedna kolumna",
     "Always two columns, however wide the window is": "Zawsze dwie kolumny, niezależnie od szerokości okna",
     "As many as fit without making a column too narrow to read": "Tyle kolumn, ile zmieści okno, a każda wciąż wygodna do czytania",
-    "Narrowest column": "Najwęższa kolumna",
-    "How narrow a column may get before Auto drops one. Wider means fewer, roomier columns.": "Szerokość, poniżej której Auto zmniejsza liczbę kolumn. Większa wartość to mniej kolumn, ale szerszych.",
     "Columns fit the window": "Kolumny dopasowane do okna",
     "Single column": "Jedna kolumna",
     "Two columns": "Dwie kolumny",
     "maintenance␟Layout": "Układ",
     "maintenance␟window": "okno",
     "maintenance␟columns": "kolumny",
-    "maintenance␟narrowest column": "najwęższa kolumna",
     "maintenance␟reply / text width": "szerokość odpowiedzi / tekstu",
     "maintenance␟right padding": "prawy margines wewnętrzny",
     "INIT": "INICJAŁY",
@@ -8848,7 +8833,6 @@ What is typed here stays in this browser.`;
     "Unlock - let the panel appear again when you hover the left edge": "Odblokuj: panel znów pokaże się po najechaniu na lewą krawędź",
     "Unlock - allow auto-hide on narrow windows, and allow the width to be dragged": "Odblokuj: w wąskich oknach panel będzie się chował, a jego szerokość da się zmieniać przeciąganiem",
     "Lock - stop the panel appearing on hover (Ctrl still shows it)": "Zablokuj: panel pokaże się tylko po przytrzymaniu Ctrl, nie po najechaniu",
-    "Hide the category bar, which is locked fully expanded when shown": "Ukryj pasek kategorii, który po pokazaniu pozostaje w pełni rozwinięty",
     "Hide the category bar, which {KEY} shows while it is hidden": "Ukryj pasek kategorii, który skrót {KEY} pokazuje, gdy jest ukryty",
     "Show the category bar under the header.": "Pokaż pasek kategorii pod nagłówkiem.",
     "customer's name": "imię klienta",
@@ -9054,7 +9038,7 @@ What is typed here stays in this browser.`;
     "light (chosen)": "jasny (wybrany)",
     "docked": "zadokowany",
     "hidden / overlay": "ukryty / nakładka",
-    "off (rescue)": "wył. (ratunek)",
+    "off (system)": "wył. (system)",
     "(none loaded)": "(nie wczytano)",
     "system": "systemowy",
     "unavailable": "niedostępne",
@@ -9234,18 +9218,6 @@ What is typed here stays in this browser.`;
     "to create a reply here.": "aby utworzyć tu odpowiedź.",
     "New reply": "Nowa odpowiedź",
     "Open the editor for a new reply, in the chosen category": "Otwiera edytor nowej odpowiedzi w wybranej kategorii",
-    "Notes on hover": "Notatki po najechaniu",
-    "Open a reply's internal note when the pointer rests on the reply.": "Otwiera notatkę wewnętrzną odpowiedzi, gdy kursor na niej spocznie.",
-    "The note opens automatically, and the reply shows no i": "Notatka otwiera się automatycznie, a odpowiedź nie pokazuje litery i",
-    "The i on the reply opens the note": "Litera i na odpowiedzi otwiera notatkę",
-    "Notes open on hover": "Notatki otwierają się po najechaniu",
-    "Notes open from the i": "Notatki otwiera litera i",
-    "Stack a reply's alternatives and steps": "Warianty i kroki odpowiedzi w stosie",
-    "A reply with several alternatives or steps shows the first, with the others behind it until the pointer rests on the reply or the arrow keys reach it.": "Odpowiedź z kilkoma wariantami albo krokami pokazuje pierwszy, a pozostałe trzyma pod spodem, dopóki nie spocznie na niej wskaźnik albo nie dotrze się do niej strzałkami.",
-    "The first alternative or step in front, the others laid out under the pointer": "Pierwszy wariant albo krok z przodu, pozostałe rozkładają się pod kursorem",
-    "Every alternative and step laid out on the reply, one below the other": "Każdy wariant i krok leży na odpowiedzi, jeden pod drugim",
-    "Alternatives and steps stack behind the first": "Warianty i kroki chowają się za pierwszym",
-    "Alternatives and steps laid out one below the other": "Warianty i kroki leżą jeden pod drugim",
     "Clear the chosen scenarios ({N})": "Wyczyść wybrane sytuacje ({N})",
     "Reveal / expand categories": "Pokaż / rozwiń kategorie",
     "Maintenance panel": "Panel konserwacji",
@@ -9411,8 +9383,6 @@ What is typed here stays in this browser.`;
     "{N} scenarios shown again": "Sytuacje pokazane ponownie: {N}",
     "Categories shown": "Kategorie pokazane",
     "Categories hidden": "Kategorie ukryte",
-    "Categories stay fully expanded": "Kategorie pozostają w pełni rozwinięte",
-    "Categories may auto-collapse": "Kategorie mogą się zwijać automatycznie",
     "Scenario panel shown": "Panel sytuacji pokazany",
     "Scenario panel hidden": "Panel sytuacji ukryty",
     "Quick facts saved": "Zapisano szybkie fakty",
@@ -9428,20 +9398,14 @@ What is typed here stays in this browser.`;
     "Scenario: {NAME}": "Sytuacja: {NAME}",
     "Scenarios: {NAMES}": "Sytuacje: {NAMES}",
     "Changes every label in Etiuda Desk, never the replies themselves": "Zmienia napisy na przyciskach i w menu Etiudy Desk, nigdy treść odpowiedzi",
-    "Theme, blur effects and animations": "Motyw, efekty rozmycia i animacje",
-    "What stays docked, and what may hide itself when space is short": "Co pozostaje zadokowane, a co może się schować, gdy brakuje miejsca",
     "Rebind any key combo. The keys the app itself needs are listed as fixed.": "Każdy skrót można zmienić. Klawisze potrzebne samej Etiudzie Desk są oznaczone jako stałe.",
     "Always the light palette, whatever the computer asks for": "Zawsze jasna paleta, niezależnie od ustawień komputera",
     "Always the dark palette, whatever the computer asks for": "Zawsze ciemna paleta, niezależnie od ustawień komputera",
     "Follows your computer's light or dark setting, and changes with it": "Zgodnie z jasnym lub ciemnym motywem komputera, także po jego zmianie",
-    "Panels and the dialog backdrop are blurred": "Panele i tło za oknami dialogowymi są rozmyte",
-    "Panels are flat and opaque, and a dialog only darkens what is behind it": "Panele są płaskie i nieprzezroczyste, a okno dialogowe tylko przyciemnia to, co za nim",
     "All animations": "Wszystkie animacje",
     "Every change appears at once, without animation": "Każda zmiana pojawia się od razu, bez animacji",
     "The panel is docked at any window width": "Panel jest zadokowany przy każdej szerokości okna",
     "The panel hides itself when the window gets narrow": "Panel chowa się, gdy okno staje się wąskie",
-    "Every category row is visible": "Każdy rząd kategorii jest widoczny",
-    "The bar keeps two rows, and Ctrl shows the others": "Pasek ma dwa rzędy, a Ctrl pokazuje pozostałe",
     "Click, then press the new combination": "Kliknij, a następnie naciśnij nową kombinację klawiszy",
     "Press keys…": "Naciśnij klawisze…",
     "Fixed keys": "Klawisze stałe",
@@ -9474,7 +9438,7 @@ What is typed here stays in this browser.`;
     "Maintenance": "Konserwacja",
     "Maintenance can open once the edit in progress is saved or cancelled.": "Konserwację można otworzyć po zapisaniu lub anulowaniu bieżącej edycji.",
     "Moved to": "Przeniesiono do",
-    "Restored original -": "Przywrócono oryginał -",
+    "Reply reset": "Przywrócono odpowiedź z katalogu",
     "Edit, hide or restore every reply, scenario and category": "Edycja, ukrywanie i przywracanie odpowiedzi, sytuacji i kategorii",
     "Add a category": "Dodaj kategorię",
     "New category": "Nowa kategoria",
@@ -9531,7 +9495,6 @@ What is typed here stays in this browser.`;
     "{TITLE} is off the list; its file is untouched.": "Katalog {TITLE} usunięto z listy; jego plik pozostaje bez zmian.",
     "Removed from the list; the file is untouched.": "Usunięto z listy; plik pozostaje bez zmian.",
     "Local changes cleared": "Wyczyszczono zmiany lokalne",
-    "Loading a catalog file erases the replies you made with no catalog loaded. Export them as a catalog file of their own first?": "Wczytanie pliku katalogu usunie odpowiedzi utworzone bez wczytanego katalogu. Najpierw wyeksportować je jako osobny plik katalogu?",
     "Load anyway": "Wczytaj mimo to",
     "Previous": "Poprzedni",
     /* Qualified because the tour already owns a plain "Next" and calls it Dalej; Previous has
@@ -9698,12 +9661,14 @@ What is typed here stays in this browser.`;
     "Reply deleted": "Usunięto odpowiedź",
     "Undo": "Cofnij",
     "Take back what was just done, while its Undo button is on screen": "Cofa to, co przed chwilą zrobiono, dopóki widać przycisk Cofnij",
-    "Moved on without saving the changes": "Opuszczono wpis bez zapisania zmian",
+    "Changes not saved": "Nie zapisano zmian",
+    "The team changed Quick facts you had edited. Your lines are kept under theirs.": "Zespół zmienił szybkie fakty, które masz po swojemu. Twoje wiersze są pod wierszami zespołu.",
+    "The replies made without a catalog are kept. They come back when the catalog is ejected.": "Odpowiedzi utworzone bez katalogu zostają. Wrócą po odłączeniu katalogu.",
     "Category added": "Dodano kategorię",
     "Category deleted": "Usunięto kategorię",
     "Category updated": "Zapisano zmiany w kategorii",
     "Scenario deleted": "Usunięto sytuację",
-    "Scenario restored to original": "Przywrócono pierwotną sytuację",
+    "Scenario reset": "Przywrócono sytuację z katalogu",
     "Scenario not found": "Nie znaleziono sytuacji",
     "Scenario order reset": "Przywrócono kolejność sytuacji",
     "Scenario panel width reset": "Przywrócono szerokość panelu sytuacji",
@@ -9866,7 +9831,7 @@ What is typed here stays in this browser.`;
     "This looks wrong": "Coś się nie zgadza",
     "Sent to the team leader": "Przekazano liderowi zespołu",
     "The team leader sees this in Studio. The answer comes in the team's next revision. Details of what needs correcting can be added here.": "Lider zespołu zobaczy to zgłoszenie w Studiu. Decyzja lidera przyjdzie z następnym wydaniem zespołu. Tu można opisać, co wymaga poprawy.",
-    "What looks wrong (optional), then Enter": "Co się nie zgadza (nieobowiązkowo), potem Enter",
+    "What looks wrong (optional)": "Co się nie zgadza (nieobowiązkowo)",
     "Take it back": "Wycofaj",
     "With the team leader": "U lidera zespołu",
     "Answered": "Jest decyzja",
@@ -10026,7 +9991,6 @@ What is typed here stays in this browser.`;
     "Closing the window will quit Etiuda Desk.": "Zamknięcie okna zakończy działanie Etiudy Desk.",
     "In the tray, Etiuda Desk still answers its shortcut and shows notifications.": "W zasobniku Etiuda Desk nadal reaguje na swój skrót i pokazuje powiadomienia.",
     "How the app looks and moves.": "Jak program wygląda i jak się porusza.",
-    "How the screen is laid out.": "Jak rozłożony jest ekran.",
     "Every shortcut, and how to change it.": "Wszystkie skróty i sposób ich zmiany.",
     "What the app tells you, also while its window is closed.": "O czym program powiadamia, także gdy jego okno jest zamknięte.",
     "The team this desk is on, and how its changes reach the team.": "Zespół tego stanowiska i sposób, w jaki jego zmiany trafiają do zespołu.",
@@ -10050,17 +10014,12 @@ What is typed here stays in this browser.`;
     "Dark": "Ciemny",
     "System": "Systemowy",
     "System follows your computer's own setting.": "Systemowy: zgodnie z ustawieniem tego komputera.",
-    "Blur effects": "Efekty rozmycia",
-    "Blurred panel backgrounds and the blur behind dialogs. Turn off if text reads less clearly, or the machine struggles.": "Rozmyte tło paneli i rozmycie za oknami dialogowymi. Warto je wyłączyć, jeśli tekst traci czytelność albo komputer zwalnia.",
     "Animations": "Animacje",
     "Size": "Rozmiar",
     "The size of everything in Etiuda Desk.": "Rozmiar wszystkich elementów Etiudy Desk.",
     "Default (Ctrl+0)": "Domyślny (Ctrl+0)",
     "Transitions, slides, and the replies re-sorting themselves. Switches itself off when your system asks for reduced motion.": "Przejścia, przesunięcia i przestawianie się odpowiedzi. Ustawienie wyłącza się samo, gdy system prosi o ograniczenie ruchu.",
     "Keyboard shortcuts": "Skróty klawiszowe",
-    "An alternative: click, then press the key combo": "Skrót alternatywny: kliknij, a następnie naciśnij kombinację klawiszy",
-    "Press the alternative (Esc to cancel, Ctrl+Backspace to clear)": "Oczekiwanie na skrót alternatywny (Esc anuluje, Ctrl+Backspace usuwa)",
-    "Alternative cleared": "Usunięto skrót alternatywny",
     "Back to the default": "Przywrócono domyślny skrót",
     "Type a word to find a reply": "Wpisz słowo, by znaleźć odpowiedź",
     "Replies": "Odpowiedzi",
@@ -10106,8 +10065,6 @@ What is typed here stays in this browser.`;
     "Layout": "Układ",
     "Lock the scenario panel": "Zablokuj panel sytuacji",
     "Keep it docked even when the window is narrow, instead of letting it hide itself.": "Panel zostaje zadokowany także przy wąskim oknie, zamiast chować się sam.",
-    "Lock the category bar": "Zablokuj pasek kategorii",
-    "Keep every category row visible, instead of collapsing to two lines.": "Wszystkie rzędy kategorii pozostają widoczne, zamiast zwijać się do dwóch linii.",
     "On": "Włączone",
     "Off": "Wyłączone",
     "Close": "Zamknij",
@@ -10118,8 +10075,6 @@ What is typed here stays in this browser.`;
     "Theme follows the system": "Motyw zgodny z systemem",
     "Animations reduced": "Animacje ograniczone",
     "Animations on": "Animacje włączone",
-    "Blur effects on": "Efekty rozmycia włączone",
-    "Blur effects off": "Efekty rozmycia wyłączone",
     "How should your replies be signed?": "Jak podpisywać odpowiedzi?",
     "Customers see it at the foot of every reply. It can be changed at any time in Settings.": "Tak podpis zobaczą klienci pod każdą odpowiedzią. Zmienić go można w każdej chwili w Ustawieniach.",
     "for instance, Kate": "na przykład Kasia",
@@ -10946,6 +10901,14 @@ What is typed here stays in this browser.`;
       toastSwap = setTimeout(put2, M_MS.dismiss);
     } else put2();
     tt = setTimeout(() => el.classList.remove("show"), toastDurationMs(m, ms, stamped) + (dip ? M_MS.dismiss : 0));
+  }
+  function sayAfterLoad(words) {
+    const speak = () => {
+      const el = document.getElementById("toast");
+      if (el && el.classList.contains("show")) return setTimeout(speak, 400);
+      toast(words);
+    };
+    setTimeout(speak, 1400);
   }
   function toastRefusal(m) {
     toast(m, TOAST_REFUSAL_MS, true);
@@ -12276,6 +12239,16 @@ What is typed here stays in this browser.`;
     const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
     const key = (v) => v && typeof v === "object" ? v.id != null ? "#" + v.id : null : JSON.stringify(v);
     const isMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+    const undone = (now, x, y) => {
+      if (![now, x, y].every((v) => v === void 0 || isMap(v))) return x;
+      const out = Object.assign({}, now);
+      Object.keys(Object.assign({}, x, y)).forEach((k) => {
+        if (same((x || {})[k], (y || {})[k]) || !same((now || {})[k], (y || {})[k])) return;
+        if (x && k in x) out[k] = x[k];
+        else delete out[k];
+      });
+      return Object.keys(out).some((k) => k !== "changedAt") ? out : void 0;
+    };
     Object.keys(Object.assign({}, a, b)).forEach((f) => {
       const x = a[f], y = b[f];
       if (same(x, y)) return;
@@ -12283,8 +12256,10 @@ What is typed here stays in this browser.`;
         const inY = new Set(y.map(key)), inX = new Set(x.map(key));
         const lost = x.map((v, i) => ({ v, i })).filter((o) => !inY.has(key(o.v)));
         const added = new Set(y.filter((v) => !inX.has(key(v))).map(key));
+        const before = new Map(x.map((v) => [key(v), v]));
+        const changed = new Map(y.filter((v) => before.has(key(v)) && !same(before.get(key(v)), v)).map((v) => [key(v), v]));
         steps.push(() => {
-          const l = (Array.isArray(pack[f]) ? pack[f] : []).filter((v) => !added.has(key(v)));
+          const l = (Array.isArray(pack[f]) ? pack[f] : []).filter((v) => !added.has(key(v))).map((v) => changed.has(key(v)) ? undone(v, before.get(key(v)), changed.get(key(v))) || before.get(key(v)) : v);
           lost.forEach((o) => {
             if (!l.some((w) => key(w) === key(o.v))) l.splice(Math.min(o.i, l.length), 0, o.v);
           });
@@ -12295,8 +12270,9 @@ What is typed here stays in this browser.`;
         steps.push(() => {
           if (!isMap(pack[f])) pack[f] = {};
           ks.forEach((k) => {
-            if (k in x) pack[f][k] = x[k];
-            else delete pack[f][k];
+            const v = undone(pack[f][k], x[k], y[k]);
+            if (v === void 0) delete pack[f][k];
+            else pack[f][k] = v;
           });
         });
       } else steps.push(() => {
@@ -14313,9 +14289,7 @@ What is typed here stays in this browser.`;
     loadShortcuts: () => loadShortcuts,
     saveShortcuts: () => saveShortcuts,
     scChord: () => scChord,
-    scChord2: () => scChord2,
     scMap: () => scMap,
-    scMap2: () => scMap2,
     scReady: () => scReady,
     scTake: () => scTake,
     syncShortcutTitles: () => syncShortcutTitles,
@@ -14329,8 +14303,7 @@ What is typed here stays in this browser.`;
       id: "langToggle",
       label: "Toggle language",
       hint: "Switch the replies between English and Polish",
-      def: { code: "Slash", key: "/", ctrl: 0, alt: 0, shift: 0, meta: 0 },
-      def2: { code: "Backquote", key: "`", ctrl: 0, alt: 0, shift: 0, meta: 0 }
+      def: { code: "Slash", key: "/", ctrl: 0, alt: 0, shift: 0, meta: 0 }
     },
     /* Plain Tab and Shift+Tab walk focus. The chat tabs move on Ctrl+Tab and Ctrl+Shift+Tab,
        the pair a browser uses, and a new conversation opens on Ctrl+T, which is free in this
@@ -14642,13 +14615,12 @@ What is typed here stays in this browser.`;
       fixed: 1
     },
     /* The size keys are the shell's (or the browser's), taken before the page sees them, so fixed: listed, never matched here.
-       By the character typed and no code, as the shell reads them, so the keypad's match too; def2 is the unshifted plus key. */
+       By the character typed and no code, as the shell reads them, so the keypad's match too. */
     {
       id: "zoomIn",
       label: "Zoom in",
       hint: "Ctrl with the mouse wheel also changes the size.",
       def: { code: "", key: "+", ctrl: 1, alt: 0, shift: 0, meta: 0 },
-      def2: { code: "", key: "=", ctrl: 1, alt: 0, shift: 0, meta: 0 },
       inField: 1,
       fixed: 1
     },
@@ -14758,30 +14730,23 @@ What is typed here stays in this browser.`;
       if (id === "expandPills") return "Hold Ctrl";
       return "-";
     }
-    const d = SC_DEFS.find((x) => x.id === id);
-    const c = scChord(id);
-    return formatChord(c && (c.code || c.key) ? c : scChord2(id), d);
+    return formatChord(scChord(id), SC_DEFS.find((x) => x.id === id));
   }
   var scMap = {};
-  var scMap2 = {};
   function loadShortcuts() {
     scMap = {};
-    scMap2 = {};
     SC_DEFS.forEach((d) => {
       scMap[d.id] = cloneChord(d.def);
-      scMap2[d.id] = cloneChord(d.def2 || emptyChord());
     });
     try {
       const raw = JSON.parse(lsGet("eShortcuts") || "null");
       if (raw && typeof raw === "object") {
-        Object.keys(raw).forEach((k) => {
-          const alt = /~2$/.test(k), id = alt ? k.slice(0, -2) : k;
+        Object.keys(raw).forEach((id) => {
           if (!scMap[id]) return;
           const def = SC_DEFS.find((d) => d.id === id);
           if (def && def.fixed) return;
-          const c = raw[k];
-          if (alt) scMap2[id] = c && (c.code || c.key) ? cloneChord(c) : emptyChord();
-          else if (c && typeof c === "object") scMap[id] = c.code || c.key ? cloneChord(c) : emptyChord();
+          const c = raw[id];
+          if (c && typeof c === "object") scMap[id] = c.code || c.key ? cloneChord(c) : emptyChord();
         });
       }
     } catch (err) {
@@ -14789,21 +14754,19 @@ What is typed here stays in this browser.`;
     scReady = true;
     syncShortcutTitles();
   }
-  function scTake(id, slot, chord) {
+  function scTake(id, chord) {
     const back = [];
     SC_DEFS.forEach((d) => {
-      if (d.fixed) return;
-      if (!(d.id === id && slot === 1) && chordsEqual(scMap[d.id], chord)) {
+      if (d.fixed || d.id === id) return;
+      if (chordsEqual(scMap[d.id], chord)) {
         scMap[d.id] = cloneChord(d.def);
         back.push(d.id);
       }
-      if (!(d.id === id && slot === 2) && chordsEqual(scMap2[d.id], chord)) scMap2[d.id] = emptyChord();
     });
-    if (slot === 2) scMap2[id] = cloneChord(chord);
-    else scMap[id] = cloneChord(chord);
+    scMap[id] = cloneChord(chord);
     back.forEach((b) => {
       const c = scMap[b];
-      if (SC_DEFS.some((d) => !d.fixed && d.id !== b && (chordsEqual(scMap[d.id], c) || chordsEqual(scMap2[d.id], c))))
+      if (SC_DEFS.some((d) => !d.fixed && d.id !== b && chordsEqual(scMap[d.id], c)))
         scMap[b] = emptyChord();
     });
   }
@@ -14813,8 +14776,6 @@ What is typed here stays in this browser.`;
       if (d.fixed) return;
       const c = scMap[d.id];
       if (!chordsEqual(c, d.def)) out[d.id] = cloneChord(c);
-      const a = scMap2[d.id] || emptyChord();
-      if (!chordsEqual(a, d.def2 || emptyChord())) out[d.id + "~2"] = cloneChord(a);
     });
     try {
       if (Object.keys(out).length) lsSet("eShortcuts", JSON.stringify(out));
@@ -14829,11 +14790,6 @@ What is typed here stays in this browser.`;
     if (!scReady) return { code: "", key: "", ctrl: 0, alt: 0, shift: 0, meta: 0 };
     return cloneChord((SC_DEFS.find((d) => d.id === id) || {}).def);
   }
-  function scChord2(id) {
-    if (scMap2 && scMap2[id]) return scMap2[id];
-    if (!scReady) return emptyChord();
-    return cloneChord((SC_DEFS.find((d) => d.id === id) || {}).def2 || emptyChord());
-  }
   function eventMatchesChord(e, c) {
     if (!c || !c.code && !c.key) return false;
     if (!!e.ctrlKey !== !!c.ctrl) return false;
@@ -14845,7 +14801,7 @@ What is typed here stays in this browser.`;
     return ek === c.key || e.key === c.key;
   }
   function eventMatchesAction(e, id) {
-    return eventMatchesChord(e, scChord(id)) || eventMatchesChord(e, scChord2(id));
+    return eventMatchesChord(e, scChord(id));
   }
   function tabAddTitle() {
     return t("New tab") + " (" + formatActionChord("tabNew") + ")";
@@ -16192,15 +16148,16 @@ What is typed here stays in this browser.`;
     clearTimeout(tabSaveTimer);
     saveTabSession();
   }
-  var askQuitting = false;
+  var askSealed = false;
   function askClose(answer, how) {
     snapshotActiveTab();
     const quit = how === "quit" || how === "quit-sealed";
-    const n = how === "quit-sealed" || how === "close-sealed" ? 0 : tabs.filter(tabHasWork).length;
+    const sealed = how === "quit-sealed" || how === "close-saved";
+    const n = sealed || how === "close-sealed" ? 0 : tabs.filter(tabHasWork).length;
     const m = how === "close-sealed" ? 0 : typeof hooks.unsavedEditors === "function" ? hooks.unsavedEditors() : 0;
-    askQuitting = quit;
+    askSealed = sealed;
     if (!n && !m) {
-      if (quit) saveTabSession();
+      if (sealed) saveTabSession();
       answer("none");
       return;
     }
@@ -16225,7 +16182,7 @@ What is typed here stays in this browser.`;
     document.body.appendChild(el);
     hangBubble(el, () => document.getElementById("winClose"));
     const done = (a) => {
-      if (a === "close" && askQuitting) saveTabSession();
+      if (a === "close" && askSealed) saveTabSession();
       dismissNode(el);
       if (undo && a === "stay") undo.hidden = false;
       answer(a);
@@ -19673,13 +19630,13 @@ What is typed here stays in this browser.`;
   var buttonOf = (id) => document.querySelector(cardSel(id) + ' > .chead .cacts [data-act="flag"]');
   var closeOpen = null;
   function closeFlagBubbles(back) {
-    if (closeOpen) closeOpen(back ? "back" : void 0);
+    if (closeOpen) closeOpen(back ? "back" : void 0, true);
   }
   function pressOnOwn(id, target) {
     const b = buttonOf(id), m = markOf(id);
     return !!(b && b.contains(target) || m && m.contains(target));
   }
-  function flagBubble(id, html, origin, width, after) {
+  function flagBubble(id, html, origin, width, after, keep) {
     closeFlagBubbles();
     const el = document.createElement("div");
     el.className = "bub bub-ask e-flag-bub";
@@ -19689,12 +19646,13 @@ What is typed here stays in this browser.`;
     el.innerHTML = html;
     cutLeaves();
     document.body.appendChild(el);
-    hangBubble(el, origin, { width, leave: () => close() });
+    hangBubble(el, origin, { width, leave: () => close(void 0, true) });
     const outside = (e) => {
       if (!el.contains(e.target) && !pressOnOwn(id, e.target)) close(true);
     };
-    const close = (how) => {
+    const close = (how, now) => {
       if (closeOpen !== close) return;
+      if (keep && !keep(now) && !now) return;
       closeOpen = null;
       const back = how === "back" || !how && el.contains(document.activeElement);
       document.removeEventListener("pointerdown", outside, true);
@@ -19713,7 +19671,7 @@ What is typed here stays in this browser.`;
       if (e.key !== "Escape") return;
       e.preventDefault();
       e.stopPropagation();
-      close();
+      close(void 0, "esc");
     });
     const done = el.querySelector('[data-flag="done"]');
     if (done) done.onclick = () => close();
@@ -19724,8 +19682,22 @@ What is typed here stays in this browser.`;
     const f = cardFlag(id);
     if (f && f.state === "sent") toastRefusal(t("The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it."));
   }
+  var waiting = /* @__PURE__ */ new Map();
+  var waitingKey = (id) => eLayer() + id;
   function showFlagSent(id) {
-    const hint = t("What looks wrong (optional), then Enter");
+    const at = waitingKey(id);
+    const hint = t("What looks wrong (optional)");
+    let note = null, why = null;
+    const send = (now) => {
+      const got = flagNote(id, note.value);
+      if (!got || !got.refused) return true;
+      const line = got.refused === "not-written" ? t("The note could not be saved on this computer, so it was not sent. The flag itself stands.") : got.refused === "too-long" ? t("The note can be up to 500 characters long.") : t("The note holds a character it cannot keep, such as a line break or a tab.");
+      note.setAttribute("aria-invalid", "true");
+      why.textContent = line;
+      why.hidden = false;
+      if (now) toastRefusal(line);
+      return false;
+    };
     const b = flagBubble(
       id,
       '<h3 id="eFlagT">' + esc(t("Sent to the team leader")) + "</h3><p>" + esc(t("The team leader sees this in Studio. The answer comes in the team's next revision. Details of what needs correcting can be added here.")) + '</p><input type="text" class="e-flag-note" placeholder="' + esc(hint) + '" aria-label="' + esc(hint) + '" spellcheck="false" autocomplete="off"><p class="e-flag-why" role="alert" hidden></p><div class="tour-actions"><button type="button" class="btn" data-flag="back">' + esc(t("Take it back")) + '</button><button type="button" class="btn primary" data-flag="done">' + esc(t("Done")) + "</button></div>",
@@ -19733,20 +19705,20 @@ What is typed here stays in this browser.`;
       360,
       () => {
         if (sentOpen === id) sentOpen = "";
+      },
+      (now) => {
+        const sent = now !== "esc" && (!note.value || send(now));
+        if (sent || !note.value) waiting.delete(at);
+        else if (now) waiting.set(at, note.value);
+        return sent || now === "esc";
       }
     );
-    const note = b.el.querySelector(".e-flag-note"), why = b.el.querySelector(".e-flag-why");
+    note = b.el.querySelector(".e-flag-note");
+    why = b.el.querySelector(".e-flag-why");
+    note.value = waiting.get(at) || "";
     note.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" || e.isComposing) return;
       e.preventDefault();
-      const got = flagNote(id, note.value);
-      if (got && got.refused) {
-        const line = got.refused === "not-written" ? t("The note could not be saved on this computer, so it was not sent. The flag itself stands.") : got.refused === "too-long" ? t("The note can be up to 500 characters long.") : t("The note holds a character it cannot keep, such as a line break or a tab.");
-        note.setAttribute("aria-invalid", "true");
-        why.textContent = line;
-        why.hidden = false;
-        return;
-      }
       b.close();
     });
     note.addEventListener("input", () => {
@@ -19755,6 +19727,7 @@ What is typed here stays in this browser.`;
       why.textContent = "";
     });
     b.el.querySelector('[data-flag="back"]').onclick = () => {
+      note.value = "";
       takeFlagBack(id);
       b.close();
     };
@@ -19815,6 +19788,12 @@ What is typed here stays in this browser.`;
     const f = flagState(id);
     if (f && f.state === "answered") {
       showFlagAnswer(id);
+      return;
+    }
+    if (f && waiting.has(waitingKey(id))) {
+      closeFlagBubbles();
+      sentOpen = id;
+      showFlagSent(id);
       return;
     }
     if (f) {
@@ -22510,16 +22489,13 @@ What is typed here stays in this browser.`;
   // src/modules/columns.js
   var columns_exports = {};
   __export(columns_exports, {
-    COL_FLOOR_MAX: () => COL_FLOOR_MAX,
-    COL_FLOOR_MIN: () => COL_FLOOR_MIN,
-    COL_FLOOR_STEP: () => COL_FLOOR_STEP,
+    COL_FLOOR: () => COL_FLOOR,
     COL_GAP: () => COL_GAP,
     COL_SEP: () => COL_SEP,
     applyCardColumns: () => applyCardColumns,
     colAvailW: () => colAvailW,
     colBoxWidth: () => colBoxWidth,
     colCount: () => colCount,
-    colFloor: () => colFloor,
     colLastN: () => colLastN,
     colMode: () => colMode,
     colPlan: () => colPlan,
@@ -22538,13 +22514,11 @@ What is typed here stays in this browser.`;
     deckDragEnd: () => deckDragEnd,
     deckFade: () => deckFade,
     deckLengths: () => deckLengths,
-    deckOn: () => deckOn,
     deckOwnChange: () => deckOwnChange,
     deckReach: () => deckReach,
     deckScan: () => deckScan,
     deckSettle: () => deckSettle,
     deckUnobserve: () => deckUnobserve,
-    syncDeck: () => syncDeck,
     wireDeck: () => wireDeck
   });
   var DECK_PEEK = 6;
@@ -22554,9 +22528,6 @@ What is typed here stays in this browser.`;
   var DECK_GRACE = 110;
   var DECK_DIM = [1, 0.8, 0.64, 0.5];
   var DECK_SLAB_PROPS = ["--deck-dy", "--deck-sx", "--deck-clip", "--deck-dim", "--deck-z", "--deck-k"];
-  function deckOn() {
-    return lsGet("eDeckOff") !== "1";
-  }
   function deckSlabs(card) {
     return card.classList.contains("rw-on") ? [] : Array.from(card.querySelectorAll(":scope > .txt[data-v]"));
   }
@@ -22674,7 +22645,7 @@ What is typed here stays in this browser.`;
   }
   function deckScan() {
     deckRaf = 0;
-    if (!list || !deckOn()) return;
+    if (!list) return;
     deckInitIO();
     const todo = [];
     list.querySelectorAll(".card[data-id]").forEach((c) => {
@@ -22692,7 +22663,7 @@ What is typed here stays in this browser.`;
     deckMeasure(todo);
   }
   function deckLater() {
-    if (!deckRaf && deckOn()) deckRaf = requestAnimationFrame(deckScan);
+    if (!deckRaf) deckRaf = requestAnimationFrame(deckScan);
   }
   function deckLeaving(r) {
     const nodes = Array.from(r.addedNodes).concat(Array.from(r.removedNodes));
@@ -22719,7 +22690,7 @@ What is typed here stays in this browser.`;
     return !inCard && !added.some(deckHoldsCard) && !Array.from(r.removedNodes).some(deckHoldsCard);
   }
   function deckSettle(drawn2, made) {
-    if (!list || !deckOn()) return;
+    if (!list) return;
     deckInitIO();
     const ms = deckObs ? deckObs.takeRecords() : [];
     if (!drawn2) {
@@ -22735,7 +22706,6 @@ What is typed here stays in this browser.`;
     }
     if (deckHeard(ms).fade) deckFade();
   }
-  var deckApproachRaf = 0;
   function deckMarkLive() {
     if (deckKbdCard) return true;
     if (!list) return false;
@@ -22819,7 +22789,7 @@ What is typed here stays in this browser.`;
     card._deckT = setTimeout(() => deckSetOpen(card, open), ms);
   }
   function deckAt(el) {
-    return deckOn() && el && el.closest ? el.closest(".card.deck") : null;
+    return el && el.closest ? el.closest(".card.deck") : null;
   }
   function deckReach(card) {
     return card && card.classList.contains("deck-open") ? card._deckGrow || 0 : 0;
@@ -22872,7 +22842,7 @@ What is typed here stays in this browser.`;
     }
   }
   function deckFade() {
-    if (!list || !deckOn()) return;
+    if (!list) return;
     const items = Array.from(list.querySelectorAll(".card[data-id], .list-sep")), want = /* @__PURE__ */ new Set();
     list.querySelectorAll(".card.deck.deck-open").forEach((card) => {
       const c = card.getBoundingClientRect(), cs = card.style;
@@ -22901,13 +22871,13 @@ What is typed here stays in this browser.`;
     if (fresh.length) requestAnimationFrame(() => requestAnimationFrame(() => fresh.forEach((e) => e.classList.remove("deck-fresh"))));
   }
   function deckFadeLater() {
-    if (!deckFadeRaf && deckOn()) deckFadeRaf = requestAnimationFrame(() => {
+    if (!deckFadeRaf) deckFadeRaf = requestAnimationFrame(() => {
       deckFadeRaf = 0;
       deckFade();
     });
   }
   function deckKbdSync() {
-    if (!list || !deckOn()) return;
+    if (!list) return;
     const sel = document.body.classList.contains("e-kbdnav") ? list.querySelector(".txt.sel") : null;
     const c = sel ? deckAt(sel) : null;
     if (deckKbdCard && deckKbdCard !== c && !deckKbdCard.matches(":hover")) deckSetOpen(deckKbdCard, false);
@@ -22932,6 +22902,11 @@ What is typed here stays in this browser.`;
     deckOpenIds.clear();
     deckRestHeld.clear();
     deckPtr = null;
+    deckKbdCard = null;
+    if (deckIO) {
+      deckIO.disconnect();
+      deckIO = null;
+    }
     document.addEventListener("pointermove", (e) => {
       deckPtr = { x: e.clientX, y: e.clientY };
     }, { capture: true, passive: true });
@@ -22948,9 +22923,9 @@ What is typed here stays in this browser.`;
       }
       deckFadeLater();
     }) : null;
-    deckWatching = false;
-    deckClass(deckOn());
-    deckWatch(deckOn());
+    deckObs.observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
+    if (deckSizeObs) deckSizeObs.observe(list);
+    deckInitIO();
     list.addEventListener("animationend", deckFadeLater);
     list.addEventListener("transitionend", deckFadeLater);
     document.addEventListener("scroll", () => {
@@ -22999,7 +22974,6 @@ What is typed here stays in this browser.`;
     deckLater();
   }
   var deckSizeObs = null;
-  var deckWatching = false;
   var deckIO = null;
   function deckInitIO() {
     if (typeof IntersectionObserver !== "function" || deckIO) return;
@@ -23026,62 +23000,9 @@ What is typed here stays in this browser.`;
   function deckUnobserve(el) {
     if (deckIO && el) deckIO.unobserve(el);
   }
-  function deckClass(on) {
-    try {
-      document.body.classList.toggle("deck-off", !on);
-    } catch (e) {
-    }
-  }
-  function deckWatch(on) {
-    if (on === deckWatching) return;
-    deckWatching = on;
-    if (on) {
-      if (deckObs) deckObs.observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
-      if (deckSizeObs) deckSizeObs.observe(list);
-      deckInitIO();
-    } else {
-      if (deckObs) deckObs.disconnect();
-      if (deckSizeObs) deckSizeObs.disconnect();
-      if (deckIO) {
-        deckIO.disconnect();
-        deckIO = null;
-      }
-    }
-  }
-  function deckFlat() {
-    [deckRaf, deckFadeRaf, deckApproachRaf].forEach((id) => {
-      if (id) cancelAnimationFrame(id);
-    });
-    deckRaf = 0;
-    deckFadeRaf = 0;
-    deckApproachRaf = 0;
-    deckKbdCard = null;
-    deckOpenIds.clear();
-    deckRestHeld.clear();
-    if (deckIO) {
-      deckIO.disconnect();
-      deckIO = null;
-    }
-    list.querySelectorAll(".card.deck").forEach((c) => {
-      clearTimeout(c._deckM);
-      deckReset(c);
-    });
-    list.querySelectorAll(".deck-under, .deck-fresh").forEach((e) => e.classList.remove("deck-under", "deck-fresh"));
-  }
-  function syncDeck() {
-    const on = deckOn();
-    deckClass(on);
-    if (!list) return;
-    deckWatch(on);
-    if (on) deckSettle();
-    else deckFlat();
-  }
 
   // src/modules/columns.js
-  var COL_FLOOR_MIN = 12.5;
-  var COL_FLOOR_MAX = 50;
-  var COL_FLOOR_STEP = 0.5;
-  var COL_FLOOR_DEFAULT = 22.5;
+  var COL_FLOOR = 22.5;
   var COL_SEP = ".list-sep, .e-catsep, .e-favsep";
   var COL_GAP = 14;
   var colLastN = 0;
@@ -23101,10 +23022,6 @@ What is typed here stays in this browser.`;
   function colMode() {
     const v = nsGet("Cols");
     return v === "1" || v === "2" ? v : "auto";
-  }
-  function colFloor() {
-    const n = +(nsGet("Floor") || COL_FLOOR_DEFAULT);
-    return n >= COL_FLOOR_MIN && n <= COL_FLOOR_MAX ? n : COL_FLOOR_DEFAULT;
   }
   var colAvailW = 0;
   function colSetAvailW(w) {
@@ -23140,7 +23057,7 @@ What is typed here stays in this browser.`;
     if (m === "2") return 2;
     const avail = colBoxWidth();
     if (!avail) return 1;
-    const px2 = colFloor() * remPx();
+    const px2 = COL_FLOOR * remPx();
     return Math.max(1, Math.floor((avail + COL_GAP) / (px2 + COL_GAP)));
   }
   function colPlan(kinds, n) {
@@ -23651,7 +23568,6 @@ What is typed here stays in this browser.`;
     SC_GROUPS: () => SC_GROUPS,
     scBeginCapture: () => scBeginCapture,
     scCaptureId: () => scCaptureId,
-    scCaptureSlot: () => scCaptureSlot,
     scFold: () => scFold,
     scListShown: () => scListShown,
     scRepaint: () => scRepaint,
@@ -23677,15 +23593,15 @@ What is typed here stays in this browser.`;
     { head: "Panels and size", ids: ["quickFacts", "openMenu", "maintenance", "zoomIn", "zoomOut", "zoomReset"] }
   ];
   function shortcutsListHtml(q) {
-    const bind = (d, slot) => {
-      const fixed = !!d.fixed, listening = scCaptureId === d.id && scCaptureSlot === slot;
-      const c = slot === 2 ? scChord2(d.id) : scChord(d.id), empty = !c || !c.code && !c.key;
-      const shown2 = slot === 2 ? formatChord(c) : formatActionChord(d.id);
-      return '<button type="button" class="sc-bind' + (fixed ? " fixed" : "") + (listening ? " listening" : "") + (slot === 2 ? " sc-alt" : "") + (empty ? " sc-empty" : "") + (shown2.length > 7 ? " sc-long" : "") + '" data-bind="' + esc(d.id) + '" data-slot="' + slot + '"' + (fixed ? " disabled" : ' title="' + esc(t(slot === 2 ? "An alternative: click, then press the key combo" : "Click, then press the new combination")) + '"') + ">" + (listening ? esc(t("Press keys…")) : empty ? esc(t("none")) : esc(shown2)) + "</button>";
+    const bind = (d) => {
+      const fixed = !!d.fixed, listening = scCaptureId === d.id;
+      const c = scChord(d.id), empty = !c || !c.code && !c.key;
+      const shown2 = formatActionChord(d.id);
+      return '<button type="button" class="sc-bind' + (fixed ? " fixed" : "") + (listening ? " listening" : "") + (empty ? " sc-empty" : "") + (shown2.length > 7 ? " sc-long" : "") + '" data-bind="' + esc(d.id) + '"' + (fixed ? " disabled" : ' title="' + esc(t("Click, then press the new combination")) + '"') + ">" + (listening ? esc(t("Press keys…")) : empty ? esc(t("none")) : esc(shown2)) + "</button>";
     };
     const row2 = (d) => {
       const chg = d.newKey ? '<span class="chg">' + esc(t("new key")) + "</span>" : "";
-      return '<div class="sc-row" data-sc="' + esc(d.id) + '"><div class="sc-label">' + esc(t(d.label)) + (d.hint ? "<small>" + esc(t(d.hint)) + "</small>" : "") + "</div>" + chg + '<div class="sc-binds">' + bind(d, 1) + (d.fixed ? "" : bind(d, 2)) + "</div></div>";
+      return '<div class="sc-row" data-sc="' + esc(d.id) + '"><div class="sc-label">' + esc(t(d.label)) + (d.hint ? "<small>" + esc(t(d.hint)) + "</small>" : "") + "</div>" + chg + '<div class="sc-binds">' + bind(d) + "</div></div>";
     };
     const groups = SC_GROUPS;
     const named2 = new Set([].concat(...groups.map((g) => g.ids)));
@@ -23697,10 +23613,8 @@ What is typed here stays in this browser.`;
     return body + (SC_DEFS.some((d) => d.fixed && scMatch(d, q)) ? '<div class="sc-sep">' + esc(t("Fixed keys")) + "<small>" + esc(t("The grammar the rest stands on: Esc is how key capture itself cancels, arrows and Enter keep their native meanings, a held Ctrl is a hold, not a chord, and the size keys follow the system's own.")) + "</small></div>" : "");
   }
   var scCaptureId = null;
-  var scCaptureSlot = 1;
-  function scBeginCapture(id, slot) {
+  function scBeginCapture(id) {
     scCaptureId = id;
-    scCaptureSlot = +slot || 1;
   }
   var scRepaint = null;
   function wireShortcutsList(box, repaint, q) {
@@ -23710,9 +23624,9 @@ What is typed here stays in this browser.`;
     box.querySelectorAll("[data-bind]").forEach((btn) => {
       if (btn.disabled) return;
       btn.onclick = () => {
-        scBeginCapture(btn.getAttribute("data-bind"), +btn.getAttribute("data-slot") || 1);
+        scBeginCapture(btn.getAttribute("data-bind"));
         repaint();
-        toast(scCaptureSlot === 2 ? "Press the alternative (Esc to cancel, Ctrl+Backspace to clear)" : "Press the new shortcut (Esc to cancel, Ctrl+Backspace for the default)");
+        toast("Press the new shortcut (Esc to cancel, Ctrl+Backspace for the default)");
       };
     });
   }
@@ -23966,7 +23880,7 @@ What is typed here stays in this browser.`;
       const from = originOf($(d < 0 ? "#edPrev" : "#edNext"));
       const prevWin = edActiveWin;
       edGo(() => go(list2[j]));
-      if (was && edActiveWin === prevWin) offerUndo("Moved on without saving the changes", () => edGo(() => {
+      if (was && edActiveWin === prevWin) offerUndo("Changes not saved", () => edGo(() => {
         go(cur);
         edRetype(was);
       }), null, from);
@@ -24035,11 +23949,12 @@ What is typed here stays in this browser.`;
     const from = was ? originOf(modalOpener, () => document.getElementById("catNow")) : null;
     edBaseline = null;
     edReturn = null;
+    edSaidGone();
     const back = modalBack;
     modalBack = null;
     if (back && !alone) back();
     else closeModal();
-    if (was && ret) offerUndo("Moved on without saving the changes", () => edNavTo(() => {
+    if (was && ret) offerUndo("Changes not saved", () => edNavTo(() => {
       ret.go(ret.cur);
       edRetype(was);
     }), null, from);
@@ -24081,9 +23996,13 @@ What is typed here stays in this browser.`;
     });
     dismissNode(g);
   }
+  function edSaidGone() {
+    if (typeof hooks.saveSession === "function") hooks.saveSession();
+  }
   function closeModal() {
     edBaseline = null;
     edReturn = null;
+    edSaidGone();
     scStopCapture();
     modalBack = null;
     if (edHeld) {
@@ -25216,7 +25135,7 @@ What is typed here stays in this browser.`;
     edMulti();
     if (!modalEl.hidden) closeModal();
     if (!kept.length) return;
-    offerUndo("Moved on without saving the changes", () => edBringBack(kept), null, () => document.getElementById("catNow"));
+    offerUndo("Changes not saved", () => edBringBack(kept), null, () => document.getElementById("catNow"));
   }
   function edUnsaved() {
     return edDirtyWins().length;
@@ -25484,8 +25403,8 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/facts.js
-  function defaultFacts() {
-    if (FACTS !== FACTS_BUILT_IN) return FACTS;
+  function defaultFacts(builtIn) {
+    if (FACTS !== FACTS_BUILT_IN && !builtIn) return FACTS;
     let host = false;
     if (eHost()) host = true;
     return t(host ? "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays on this computer." : "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays in this browser.");
@@ -25523,8 +25442,107 @@ What is typed here stays in this browser.`;
     }
     return html + esc(s.slice(last));
   }
+  function lineRuns(from, to) {
+    const n = from.length, m = to.length, L = [];
+    for (let i2 = n; i2 >= 0; i2--) {
+      L[i2] = new Array(m + 1).fill(0);
+      if (i2 < n) for (let j2 = m - 1; j2 >= 0; j2--) L[i2][j2] = from[i2] === to[j2] ? L[i2 + 1][j2 + 1] + 1 : Math.max(L[i2 + 1][j2], L[i2][j2 + 1]);
+    }
+    const out = [];
+    let i = 0, j = 0, run = null;
+    while (i < n || j < m) {
+      if (i < n && j < m && from[i] === to[j]) {
+        if (run) out.push(run);
+        run = null;
+        i++;
+        j++;
+        continue;
+      }
+      if (!run) run = { a: i, b: i, add: [] };
+      if (j >= m || i < n && L[i + 1][j] >= L[i][j + 1]) run.b = ++i;
+      else run.add.push(to[j++]);
+    }
+    if (run) out.push(run);
+    return out;
+  }
+  function lineEdits(from, to) {
+    const rep = [], ins = [];
+    lineRuns(from, to).forEach((r) => {
+      const del = r.b - r.a;
+      if (!del) {
+        ins[r.a] = r.add;
+        return;
+      }
+      for (let i = 0; i < del; i++) rep[r.a + i] = i < r.add.length ? [r.add[i]] : [];
+      if (r.add.length > del) rep[r.b - 1] = r.add.slice(del - 1);
+    });
+    return { rep, ins };
+  }
+  function mergeFacts(base, mine, theirs) {
+    const split = (x) => x === "" ? [] : String(x).split(/\r?\n/);
+    const o = split(base), own = lineEdits(o, split(mine)), cat = lineEdits(o, split(theirs));
+    const taken = /* @__PURE__ */ new Map();
+    o.forEach((line, p) => {
+      if (own.rep[p] && line.trim()) {
+        if (!taken.has(line)) taken.set(line, []);
+        taken.get(line).push(p);
+      }
+    });
+    const added = new Set([].concat(...cat.rep.filter(Boolean), ...cat.ins.filter(Boolean)));
+    const wrote = (lines) => (lines || []).filter((line) => {
+      if (!line.trim()) return true;
+      const from = taken.get(line);
+      if (from && from.length) return !cat.rep[from.shift()];
+      return !added.has(line);
+    });
+    const out = [];
+    let held2 = [], both = false;
+    const put2 = () => {
+      out.push(...held2);
+      held2 = [];
+    };
+    for (let p = 0; p <= o.length; p++) {
+      if (!own.rep[p] && !own.ins[p]) put2();
+      out.push(...cat.ins[p] || []);
+      held2.push(...wrote(own.ins[p]));
+      if (p === o.length) break;
+      const m = own.rep[p], c = cat.rep[p];
+      if (!m) {
+        put2();
+        out.push(...c || [o[p]]);
+      } else if (!c) {
+        put2();
+        out.push(...wrote(m));
+      } else {
+        const kept = wrote(m);
+        out.push(...c);
+        if (kept.some((l) => l.trim())) held2.push(...kept);
+        if (kept.some((l) => l.trim())) both = true;
+      }
+    }
+    put2();
+    return { text: out.join("\n").replace(/^\n+|\n+$/g, ""), both };
+  }
+  function factsWords() {
+    if (eLayer() === E_NS) return null;
+    return FACTS === FACTS_BUILT_IN ? "" : FACTS;
+  }
+  function settleFacts() {
+    const words = factsWords(), was = pack.factsBase;
+    if (typeof pack.facts !== "string" || words === null || typeof was !== "string" || was === words) return;
+    const got = mergeFacts(was || defaultFacts(true), pack.facts, words);
+    pack.facts = got.text;
+    pack.factsBase = words;
+    if (got.text === words || !got.text) {
+      pack.facts = null;
+      delete pack.factsBase;
+    }
+    savePack();
+    if (got.both) sayAfterLoad("The team changed Quick facts you had edited. Your lines are kept under theirs.");
+  }
   function renderFacts() {
     leaveFactsEdit();
+    settleFacts();
     const el = $("#facts");
     if (!el) return;
     el.innerHTML = factsHtml(getFactsText());
@@ -25542,7 +25560,7 @@ What is typed here stays in this browser.`;
   var factsTyped = null;
   function keepFactsDraft(text) {
     const at = factsTyped ? factsTyped.at : eLayer(), was = factsTyped ? factsTyped.was : getFactsText();
-    if (text != null && text !== was) factsDrafts.set(at, text);
+    if (text != null && text !== was) factsDrafts.set(at, { text, was, base: factsTyped ? factsTyped.base : factsWords() });
     else factsDrafts.delete(at);
   }
   function factsUnsaved() {
@@ -25560,7 +25578,7 @@ What is typed here stays in this browser.`;
     });
     const panel = $("#factsPanel"), ta = $("#factsEdit");
     if (factsTyped && panel && panel.classList.contains("editing") && ta) {
-      if (ta.value !== factsTyped.was) out[factsTyped.at] = ta.value;
+      if (ta.value !== factsTyped.was) out[factsTyped.at] = { text: ta.value, was: factsTyped.was, base: factsTyped.base };
       else delete out[factsTyped.at];
     }
     return out;
@@ -25568,7 +25586,8 @@ What is typed here stays in this browser.`;
   function factsTypingBack(drafts) {
     if (!drafts || typeof drafts !== "object") return;
     Object.keys(drafts).forEach((k) => {
-      if (typeof drafts[k] === "string" && !factsDrafts.has(k)) factsDrafts.set(k, drafts[k]);
+      const d = drafts[k];
+      if (d && typeof d.text === "string" && !factsDrafts.has(k)) factsDrafts.set(k, d);
     });
   }
   function leaveFactsEdit() {
@@ -25578,14 +25597,28 @@ What is typed here stays in this browser.`;
     factsTyped = null;
     setFactsEditMode(false);
   }
+  function factsOver(d) {
+    const now = getFactsText();
+    if (typeof d.was !== "string" || d.was === now) return { text: d.text, base: d.base };
+    const got = mergeFacts(d.was, d.text, now), words = factsWords();
+    if (got.both && words !== d.base) sayAfterLoad("The team changed Quick facts you had edited. Your lines are kept under theirs.");
+    return { text: got.text, base: words };
+  }
   function exitFactsEdit(save, discard) {
     const panel = $("#factsPanel");
     if (!panel || !panel.classList.contains("editing")) return;
     const ta = $("#factsEdit");
     if (save) {
-      const next = ta ? ta.value : getFactsText();
-      if (next === defaultFacts()) pack.facts = null;
-      else pack.facts = next;
+      const typed2 = ta ? ta.value : getFactsText();
+      const over = factsOver(factsTyped ? { text: typed2, was: factsTyped.was, base: factsTyped.base } : { text: typed2, base: factsWords() }), next = over.text, base = over.base;
+      if (next === defaultFacts()) {
+        pack.facts = null;
+        delete pack.factsBase;
+      } else {
+        pack.facts = next;
+        if (typeof base === "string") pack.factsBase = base;
+        else delete pack.factsBase;
+      }
       const stored = savePack();
       renderFacts();
       factsDrafts.delete(eLayer());
@@ -25594,12 +25627,20 @@ What is typed here stays in this browser.`;
         if (ok) toast(custom ? "Quick facts saved" : "Quick facts match built-in default");
       });
     } else if (discard) {
-      factsDrafts.delete(eLayer());
+      const at = eLayer(), text = ta ? ta.value : null, was = factsTyped ? factsTyped.was : getFactsText();
+      const base = factsTyped ? factsTyped.base : factsWords();
+      factsDrafts.delete(at);
+      if (text != null && text !== was) offerUndo("Changes not saved", () => {
+        exitFactsEdit(false);
+        factsDrafts.set(at, { text, was, base });
+        if (eLayer() === at) openFactsPanel();
+      }, null, originOf($("#factsCancelBtn"), () => $("#factsEditBtn")));
     } else {
       keepFactsDraft(ta ? ta.value : null);
     }
     factsTyped = null;
     setFactsEditMode(false);
+    if (typeof hooks.saveSession === "function") hooks.saveSession();
   }
   function cancelFactsEdit() {
     const panel = $("#factsPanel");
@@ -25610,8 +25651,9 @@ What is typed here stays in this browser.`;
   function enterFactsEdit() {
     const ta = $("#factsEdit");
     if (!ta) return;
-    factsTyped = { at: eLayer(), was: getFactsText() };
-    ta.value = factsDrafts.has(eLayer()) ? factsDrafts.get(eLayer()) : getFactsText();
+    const held2 = factsDrafts.get(eLayer()), draft = held2 ? factsOver(held2) : null;
+    factsTyped = { at: eLayer(), was: getFactsText(), base: draft ? draft.base : factsWords() };
+    ta.value = draft ? draft.text : getFactsText();
     setFactsEditMode(true);
     try {
       ta.focus();
@@ -25661,8 +25703,9 @@ What is typed here stays in this browser.`;
     if (resetBtn) resetBtn.onclick = (e) => {
       e.stopPropagation();
       const from = originOf(resetBtn, () => $("#factsEditBtn"));
-      const was = pack.facts;
+      const was = pack.facts, over = pack.factsBase;
       pack.facts = null;
+      delete pack.factsBase;
       savePack();
       factsDrafts.delete(eLayer());
       if (ta) ta.value = defaultFacts();
@@ -25670,6 +25713,7 @@ What is typed here stays in this browser.`;
       setFactsEditMode(false);
       offerUndo("Built-in quick facts restored", () => {
         pack.facts = was;
+        if (typeof over === "string") pack.factsBase = over;
         savePack();
         if (ta) ta.value = was != null ? was : defaultFacts();
         renderFacts();
@@ -26408,7 +26452,6 @@ What is typed here stays in this browser.`;
   var pills_box_exports = {};
   __export(pills_box_exports, {
     animatePillsBox: () => animatePillsBox,
-    pillsLocked: () => pillsLocked,
     pillsSlot: () => pillsSlot,
     pillsWanted: () => pillsWanted,
     rememberPillsShape: () => rememberPillsShape,
@@ -26417,14 +26460,10 @@ What is typed here stays in this browser.`;
     syncPillsCollapse: () => syncPillsCollapse,
     syncPillsCollapseNow: () => syncPillsCollapseNow,
     togglePills: () => togglePills,
-    togglePillsLock: () => togglePillsLock,
     wirePillsWidthWatch: () => wirePillsWidthWatch
   });
   function pillsWanted() {
     return lsGet("ePills") !== "0";
-  }
-  function pillsLocked() {
-    return lsGet("ePillsLock") === "1";
   }
   function syncLayoutPrefs() {
     document.documentElement.classList.remove("e-pills-off");
@@ -26603,15 +26642,6 @@ What is typed here stays in this browser.`;
     });
     toast(pillsWanted() ? "Categories shown" : "Categories hidden");
   }
-  function togglePillsLock() {
-    animatePillsBox(() => {
-      lsSet("ePillsLock", pillsLocked() ? "0" : "1");
-      if (pillsLocked() && !pillsWanted()) lsSet("ePills", "1");
-      syncLayoutPrefs();
-      syncPillsCollapse();
-    });
-    toast(pillsLocked() ? "Categories stay fully expanded" : "Categories may auto-collapse");
-  }
   function pillsSlot() {
     return $("#pillsSlot");
   }
@@ -26634,7 +26664,7 @@ What is typed here stays in this browser.`;
     document.documentElement.style.removeProperty("--e-pills-h");
     const keepExpand = slot.classList.contains("pills-expand") || document.body.classList.contains("pills-lines-expand");
     slot.classList.remove("pills-overflow", "pills-expand");
-    if (!pillsWanted() || document.body.classList.contains("pills-off") || document.body.classList.contains("e-lanes") || pillsLocked() || !el.querySelector(".pill")) {
+    if (!pillsWanted() || document.body.classList.contains("pills-off") || document.body.classList.contains("e-lanes") || !el.querySelector(".pill")) {
       slot.style.removeProperty("--pills-2line");
       slot.style.removeProperty("--pills-vw");
       return;
@@ -26671,7 +26701,7 @@ What is typed here stays in this browser.`;
   var pillsWidthSeen = -1;
   function pillsClipDue() {
     const el = pills, slot = pillsSlot();
-    if (!el || !slot || !pillsWanted() || pillsLocked() || document.body.classList.contains("pills-off") || document.body.classList.contains("e-lanes")) return false;
+    if (!el || !slot || !pillsWanted() || document.body.classList.contains("pills-off") || document.body.classList.contains("e-lanes")) return false;
     if (slot.classList.contains("pills-overflow")) return false;
     const two = pillsTwoLines(el);
     return !!two && pillsWrapHeight(el) > two + 1 && Math.abs(slot.getBoundingClientRect().height - two) < 0.5;
@@ -26735,9 +26765,8 @@ What is typed here stays in this browser.`;
       return v > 0 ? v : fallback2;
     };
     const n = colMode() === "1" ? 1 : RAIL_DOCK_COLS;
-    const floor = colFloor();
     const rem = remPx();
-    const need = n * floor * rem + (n - 1) * COL_GAP;
+    const need = n * COL_FLOOR * rem + (n - 1) * COL_GAP;
     const cost = railMaxWidth() + px2("--rail-gap", 18);
     const box = colBoxWidth();
     const chrome = box ? window.innerWidth - box + (railDocked() ? 0 : cost) : cost + 2 * px2("--app-pad", 14);
@@ -29348,7 +29377,7 @@ What is typed here stays in this browser.`;
   var noteHoverT = 0;
   var noteHoverCard = null;
   function noteHoverOn() {
-    return document.body.classList.contains("note-hover") && matchMedia("(hover:hover)").matches;
+    return matchMedia("(hover:hover)").matches;
   }
   function noteHoverLeave(to) {
     clearTimeout(noteHoverT);
@@ -30529,6 +30558,9 @@ What is typed here stays in this browser.`;
       hooks.rebuildCards();
       return false;
     }
+    const card = '#list .card[data-id="' + cssEsc(id) + '"]';
+    const from = originOf(document.querySelector(card + ' [data-rw="approve"]'), () => document.querySelector(card + " > .chead"));
+    const snapshot = packSnapshot();
     const moved = { [key]: r.text };
     if (m._custom) {
       const ix = (pack.custom || []).findIndex((x) => x && x.id === id);
@@ -30546,8 +30578,15 @@ What is typed here stays in this browser.`;
       }
       putOverride(id, overrideAgainstBase(base, Object.assign({}, m, moved)));
     }
+    const back = packUndoFor(snapshot);
     savePack([id]);
     hooks.rebuildCards();
+    offerUndo("Reply saved", () => {
+      back();
+      savePack([id]);
+      rewordKeep(id, r);
+      hooks.rebuildCards();
+    }, null, from);
     return true;
   }
   function revertReword(id) {
@@ -35876,7 +35915,7 @@ What is typed here stays in this browser.`;
     if (pillsBtn) {
       menuLabel(pillsBtn, pillsWanted() ? t("Hide categories") : t("Show categories"));
       const hold = scReady ? formatActionChord("expandPills") : "Hold Ctrl";
-      pillsBtn.title = pillsWanted() ? pillsLocked() ? t("Hide the category bar, which is locked fully expanded when shown") : t("Hide the category bar, which {KEY} shows while it is hidden").replace("{KEY}", hold) : t("Show the category bar under the header.");
+      pillsBtn.title = pillsWanted() ? t("Hide the category bar, which {KEY} shows while it is hidden").replace("{KEY}", hold) : t("Show the category bar under the header.");
     }
     if (railBtn) {
       menuLabel(railBtn, railWanted() ? t("Hide scenario panel") : t("Show scenario panel"));
@@ -37354,7 +37393,6 @@ What is typed here stays in this browser.`;
   __export(catalog_file_exports, {
     LOOSE_FIELDS: () => LOOSE_FIELDS,
     activateCatalog: () => activateCatalog,
-    askLoose: () => askLoose,
     branchFileId: () => branchFileId,
     catalogEdited: () => catalogEdited,
     catalogEditionOlder: () => catalogEditionOlder,
@@ -37839,12 +37877,7 @@ What is typed here stays in this browser.`;
     const say = [];
     if (kept) say.push(catalogCountsLine("Edited replies this catalog does not have are kept as your own: {CARDS}.", kept, 0, 0, 0));
     if (stars) say.push(catalogCountsLine("Starred replies this catalog does not have are off your list: {CARDS}.", stars, 0, 0, 0));
-    const speak = () => {
-      const el = document.getElementById("toast");
-      if (el && el.classList.contains("show")) return setTimeout(speak, 400);
-      toast(say.join(" "));
-    };
-    setTimeout(speak, 1400);
+    sayAfterLoad(say.join(" "));
   }
 
   // src/modules/edition-panel.js
@@ -38397,13 +38430,12 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/catalog-scope.js
-  function carryCatalogState(c, same, loose) {
+  function carryCatalogState(c, same) {
     try {
       settleFlags(c, catalogDocOf(c), layerNsOf(c));
     } catch (e) {
     }
     if (same) carryEdition(c);
-    else if (loose) LAYER_KEYS.forEach((n) => lyDel(n));
     clearTimeout(tabSaveTimer);
     if (!same) ssDel(TAB_KEY);
   }
@@ -38668,10 +38700,9 @@ What is typed here stays in this browser.`;
       toast("Export is ready once the catalog holds a reply.");
       return Promise.resolve(null);
     }
-    let c = null, mark = "", macros = 0;
+    let c = null, macros = 0;
     const build = () => {
       c = currentCatalog();
-      mark = looseMark();
       macros = catalogMacroCount({ langs: c.langs, cards });
       return JSON.stringify(catalogToV2(c), null, 1) + "\n";
     };
@@ -38682,7 +38713,6 @@ What is typed here stays in this browser.`;
         exportFellShort(saved.name);
         return null;
       }
-      if (!catalogLoaded()) lySet("Exported", mark);
       toast((saved.sealed ? catalogCountsLine(
         "Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}",
         c.cards.length,
@@ -39000,55 +39030,6 @@ What is typed here stays in this browser.`;
     "who",
     "cardOrder"
   ];
-  function looseMark() {
-    const o = {};
-    LOOSE_FIELDS.forEach((k) => {
-      o[k] = (pack || {})[k];
-    });
-    const s = JSON.stringify(o);
-    let h = 5381;
-    for (let i = 0; i < s.length; i++) h = ((h << 5) + h ^ s.charCodeAt(i)) >>> 0;
-    return s.length + "|" + h.toString(36);
-  }
-  function looseUnexported() {
-    return !catalogLoaded() && catalogEdited() && lyGet("Exported") !== looseMark();
-  }
-  function askLoose(go) {
-    const a = document.activeElement;
-    const from = originOf(a && a.tagName === "BUTTON" ? a : null, () => document.getElementById("catNow"));
-    const was = document.getElementById("eLoose");
-    if (was) was.remove();
-    const el = document.createElement("div");
-    el.className = "bub bub-ask e-undo";
-    el.id = "eLoose";
-    el.setAttribute("role", "alertdialog");
-    el.setAttribute("data-side", "none");
-    el.innerHTML = "<p>" + esc(t("Loading a catalog file erases the replies you made with no catalog loaded. Export them as a catalog file of their own first?")) + '</p><div class="tour-actions"><button type="button" class="btn" id="eLooseLoad">' + esc(t("Confirm")) + '</button><button type="button" class="btn primary" id="eLooseExport">' + esc(t("Export…")) + "</button></div>";
-    cutLeaves();
-    document.body.appendChild(el);
-    hangBubble(el, from, { leave: () => close() });
-    const close = () => dismissNode(el);
-    el.querySelector("#eLooseLoad").onclick = () => {
-      close();
-      go();
-    };
-    el.querySelector("#eLooseExport").onclick = () => {
-      close();
-      exportCatalog().then((saved) => {
-        if (saved) {
-          if (looseUnexported()) askLoose(go);
-          else go();
-        }
-      });
-    };
-    el.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      close();
-    });
-    el.querySelector("#eLooseExport").focus();
-  }
   function flushLayer() {
     try {
       hooks.flushPillState();
@@ -39061,15 +39042,8 @@ What is typed here stays in this browser.`;
     return v === "evaluation" || v === "newer" ? v : "";
   }
   function activateCatalog(c, opts) {
-    if (looseUnexported()) {
-      askLoose(() => takeCatalog(c, opts));
-      return true;
-    }
-    return takeCatalog(c, opts);
-  }
-  function takeCatalog(c, opts) {
     const same = catalogLoaded() && layerNsOf(c) === eLayer();
-    const loose = !catalogLoaded();
+    const loose = eLayer() === E_NS && (pack.custom || []).length > 0;
     flushLayer();
     if (!same && !keepOutgoing(!!(opts && opts.keep))) {
       toastRefusal(catalogStoreRefusal(eDeskFileShown()));
@@ -39079,7 +39053,7 @@ What is typed here stays in this browser.`;
     if (!storeCatalog(kept)) return false;
     if (opts && opts.sig) lsSet(E_CATALOG_KEY, opts.sig);
     tellTaken(c);
-    carryCatalogState(c, same, loose);
+    carryCatalogState(c, same);
     nsDel("CatalogNo");
     try {
       if (c && c.sample) nsSet("Sample", "1");
@@ -39097,6 +39071,7 @@ What is typed here stays in this browser.`;
     }
     edCatalogTaken(same);
     hooks.restartDesk();
+    if (loose) sayAfterLoad("The replies made without a catalog are kept. They come back when the catalog is ejected.");
     try {
       const sentence = deskMarkSentence(deskMarkOf(c));
       if (sentence) showDeskMark(sentence);
@@ -39714,6 +39689,7 @@ What is typed here stays in this browser.`;
     themeChoice: () => themeChoice,
     themeTrace: () => themeTrace,
     traceNote: () => traceNote,
+    watchSystemGlass: () => watchSystemGlass,
     watchSystemTheme: () => watchSystemTheme,
     wireThemeBtn: () => wireThemeBtn
   });
@@ -39801,6 +39777,18 @@ What is typed here stays in this browser.`;
   }
   function applyTheme() {
     paintTheme(themeChoice() || systemTheme());
+  }
+  var FLAT_Q = "(prefers-reduced-transparency: reduce)";
+  function watchSystemGlass() {
+    try {
+      const mq = matchMedia(FLAT_Q);
+      const apply = () => {
+        document.body.classList.toggle("glass-off", mq.matches);
+      };
+      apply();
+      if (mq.addEventListener) mq.addEventListener("change", apply);
+    } catch (e) {
+    }
   }
   function watchSystemTheme() {
     try {
@@ -39975,12 +39963,7 @@ What is typed here stays in this browser.`;
       const r2 = sc.getBoundingClientRect();
       return Math.round(r2.height) + " of " + sc.scrollHeight + " from y " + Math.round(r2.top);
     }));
-    row2("locked open", S(() => {
-      const a = [];
-      if (railLocked()) a.push("scenario panel");
-      if (pillsLocked()) a.push("category bar");
-      return a.length ? a.join(", ") : "nothing";
-    }));
+    row2("locked open", S(() => railLocked() ? "scenario panel" : "nothing"));
     row2("columns", S(() => {
       const n = colCount();
       return n + " (" + colMode() + ")";
@@ -39988,12 +39971,8 @@ What is typed here stays in this browser.`;
     row2("list width", S(() => {
       if (!list) return "-";
       const w = Math.round(list.getBoundingClientRect().width);
-      const f = Math.round(colFloor() * remPx());
+      const f = Math.round(COL_FLOOR * remPx());
       return w + "px  (fits " + Math.max(1, Math.floor((w + COL_GAP) / (f + COL_GAP))) + " at " + f + "px)";
-    }));
-    row2("narrowest column", S(() => {
-      const f = colFloor();
-      return f + "rem (" + Math.round(f * remPx()) + "px)";
     }));
     row2("reply / text width", S(() => {
       const el = list && list.querySelector(".card .txt");
@@ -40092,7 +40071,7 @@ What is typed here stays in this browser.`;
     } });
     row2("categories renamed", S(() => Object.keys(pack.catLabels || {}).length + Object.keys(pack.catLabelsPl || {}).length));
     row2("sample untouched", S(() => sampleUntouched() ? "yes" : "no"));
-    row2("blur effects", S(() => document.body.classList.contains("glass-off") ? "off (rescue)" : "on"));
+    row2("blur effects", S(() => document.body.classList.contains("glass-off") ? "off (system)" : "on"));
     return r;
   }
   function mtReportText() {
@@ -40270,7 +40249,7 @@ What is typed here stays in this browser.`;
     try {
       const h = eHost();
       if (h && h.recovering && h.lostPage) traceNote(["lost", String(h.lostPage.reason), h.lostPage.exitCode, +h.lostPage.at || 0]);
-      ["(prefers-color-scheme: light)", M_STILL_Q, "(forced-colors: active)"].forEach((q) => {
+      ["(prefers-color-scheme: light)", M_STILL_Q, "(prefers-reduced-transparency: reduce)", "(forced-colors: active)"].forEach((q) => {
         const m = matchMedia(q);
         if (m.addEventListener) m.addEventListener("change", mtRefreshLive);
         else if (m.addListener) m.addListener(mtRefreshLive);
@@ -40756,7 +40735,7 @@ What is typed here stays in this browser.`;
         l,
         i,
         '<div class="mf"><label>Name</label><input id="' + langFieldId("ce", "name", l) + '" value="' + esc(origFor(l)) + '" autocomplete="off" spellcheck="false" placeholder="' + esc(i ? orig : "") + '" aria-label="' + esc(t("Category name")) + " (" + esc(langEndonym(l)) + ')"></div>'
-      )).join("") + '<div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">' + iconGrid() + '</div></div><div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">' + colGrid() + '</div></div><label class="ce-sup" title="' + esc(t("Make this a supporting category, relevant regardless of the scenario")) + '"><input type="checkbox" id="ceAlways"' + (always ? " checked" : "") + "><span>" + esc(t("Supporting category")) + "</span></label>",
+      )).join("") + '<div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">' + iconGrid() + '</div><input type="hidden" id="ceIcon" value="' + esc(iconKey) + '"></div><div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">' + colGrid() + '</div><input type="hidden" id="ceColour" value="' + (slot == null ? "" : slot) + '"></div><label class="ce-sup" title="' + esc(t("Make this a supporting category, relevant regardless of the scenario")) + '"><input type="checkbox" id="ceAlways"' + (always ? " checked" : "") + "><span>" + esc(t("Supporting category")) + "</span></label>",
       /* DELETE LIVES HERE, not on the pill - there it could only appear on an empty
          category, so an undeletable category simply had no control and nothing said why.
          Always present, greyed with the reason in its tooltip - teaching the rule instead
@@ -40791,20 +40770,28 @@ What is typed here stays in this browser.`;
     CONTENT_LANGS.forEach((l) => {
       if (nameEls[l]) nameEls[l].oninput = drawPrev;
     });
-    own("#ceIcons").onclick = (e) => {
-      const b = e.target.closest("[data-ic]");
-      if (!b) return;
-      iconKey = b.getAttribute("data-ic");
+    const icField = own("#ceIcon"), colField = own("#ceColour");
+    icField.oninput = () => {
+      iconKey = icField.value;
       markOn("[data-ic]", "data-ic", iconKey);
       drawPrev();
     };
+    colField.oninput = () => {
+      slot = colField.value === "" ? null : +colField.value;
+      markOn("[data-col]", "data-col", colField.value);
+      drawPrev();
+    };
+    const hold = (field, v) => {
+      field.value = v;
+      field.oninput();
+    };
+    own("#ceIcons").onclick = (e) => {
+      const b = e.target.closest("[data-ic]");
+      if (b) hold(icField, b.getAttribute("data-ic"));
+    };
     own("#ceCols").onclick = (e) => {
       const b = e.target.closest("[data-col]");
-      if (!b) return;
-      const v = b.getAttribute("data-col");
-      slot = v === "" ? null : +v;
-      markOn("[data-col]", "data-col", slot == null ? "" : slot);
-      drawPrev();
+      if (b) hold(colField, b.getAttribute("data-col"));
     };
     const supBox = own("#ceAlways");
     supBox.onchange = () => {
@@ -40961,11 +40948,17 @@ What is typed here stays in this browser.`;
     });
     $("#ieCancel").onclick = doneIntentEditor;
     if ($("#ieReset")) $("#ieReset").onclick = () => {
+      const from = originOf($("#ieReset")), was = packSnapshot();
       delete pack.intentOverrides[id];
+      const back = packUndoFor(was);
       savePack();
       refreshAfterIntents();
       doneIntentEditor();
-      toast("Scenario restored to original");
+      offerUndo("Scenario reset", () => {
+        back();
+        savePack();
+        refreshAfterIntents();
+      }, null, from);
     };
     if ($("#ieDelete")) $("#ieDelete").onclick = () => {
       if (removeIntent(id)) doneIntentEditor();
@@ -41394,7 +41387,7 @@ What is typed here stays in this browser.`;
           label: "Linked scenarios",
           sum: "",
           sumId: "meIntentSum",
-          body: '<div class="intent-pick" id="meIntents">' + intentPickHtml(linked, m.c) + "</div>"
+          body: '<div class="intent-pick" id="meIntents">' + intentPickHtml(linked, m.c) + '</div><input type="hidden" id="meCat" value="' + esc(String(m.c || "")) + '">'
         }) + /* The flags fold under "Advanced" - the least-touched part by a distance, and open
            they pushed the buttons below the fold. Favourite and Hidden were here briefly and
            removed: they are not edits - one click on the card or in Manage - and a toggle
@@ -41538,7 +41531,13 @@ What is typed here stays in this browser.`;
     if (meCatBox) meCatBox._drawn = cardCatPickHtml(readCardCatPick());
     if ($("#meIntents")) $("#meIntents")._drawn = intentPickHtml(linked, m.c);
     if (meCatBox) {
+      const catField = $("#meCat");
+      catField.oninput = () => {
+        const chip = Array.from(meCatBox.querySelectorAll(".cat-chip[data-k]")).find((c) => c.getAttribute("data-k") === catField.value);
+        if (chip) chip.click();
+      };
       meCatBox._onPick = (k) => {
+        catField.value = k;
         const sum = $("#meCatSum");
         if (sum) sum.innerHTML = catIconSvg(k, "cat-ic") + esc(CATS[k] || k || "");
         refreshMeIntentList(readMeIntentIds());
@@ -41551,11 +41550,20 @@ What is typed here stays in this browser.`;
     wireCardMargin(base);
     syncMeIntentPick();
     if ($("#meReset")) $("#meReset").onclick = () => {
+      const from = originOf($("#meReset")), was = packSnapshot();
       delete pack.overrides[id];
+      const back = packUndoFor(was);
       savePack([id]);
       rebuildCards();
       doneCardEditor();
-      toast(t("Restored original -") + " " + (base.t || id));
+      offerUndo("Reply reset", () => {
+        back();
+        savePack([id]);
+        rebuildCards();
+        render();
+        drawPills();
+        if (document.getElementById("mgCatList") && (modalEl.hidden || modalEl.classList.contains("ed-rest"))) hooks.openManage();
+      }, null, from);
     };
     $("#meSave").onclick = () => {
       if (!edCanSave()) return;
@@ -41743,7 +41751,7 @@ What is typed here stays in this browser.`;
   function catalogKeep() {
     return [E_CATALOG_STORE, E_CATALOG_KEY, nsKey("Sample"), nsKey("DeskMark"), nsKey("CatalogTrust"), nsKey("CatalogSigner"), nsKey("CatalogSignerPub"), nsKey("CatalogLed"), nsKey("CatalogFrom")];
   }
-  var CLEAR_KEEP_LAYER = ["Stats", "Days", "Exported", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "LeadNotes"];
+  var CLEAR_KEEP_LAYER = ["Stats", "Days", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "LeadNotes"];
   var CLEAR_KEEP_PACK = ["v", "baseCards", "useCounts", "useAt", "intentCounts", "searchMisses", "langs", "days", "dayIds", "daysSince"];
   function packKept(raw, keep) {
     let p = null;
@@ -45912,9 +45920,17 @@ What is typed here stays in this browser.`;
           inp.value = orig();
           return;
         }
-        if (!pack.catLabels) pack.catLabels = {};
-        pack.catLabels[k] = name;
-        if (pack.customCats && pack.customCats[k]) pack.customCats[k] = name;
+        const primary = CONTENT_LANGS[0] || "en", u = uiLang();
+        if (u !== primary && (CONTENT_LANGS.indexOf(u) >= 0 || catCatalogLabel(u, k))) {
+          const bag = catPackKey(u, primary);
+          if (!pack[bag]) pack[bag] = {};
+          if (name === catCatalogLabel(u, k)) delete pack[bag][k];
+          else pack[bag][k] = name;
+        } else {
+          if (!pack.catLabels) pack.catLabels = {};
+          pack.catLabels[k] = name;
+          if (pack.customCats && pack.customCats[k]) pack.customCats[k] = name;
+        }
         savePack();
         applyCatsToGlobal();
         drawPills();
@@ -46609,18 +46625,6 @@ What is typed here stays in this browser.`;
           themeChoice() || "system"
         )
       ),
-      row(
-        "glass",
-        "expand",
-        t("Blur effects"),
-        t("Blurred panel backgrounds and the blur behind dialogs. Turn off if text reads less clearly, or the machine struggles."),
-        onoff(
-          "glass",
-          !document.body.classList.contains("glass-off"),
-          t("Panels and the dialog backdrop are blurred"),
-          t("Panels are flat and opaque, and a dialog only darkens what is behind it")
-        )
-      ),
       /* Reads as what it GIVES; the stored key still reads as what it takes away, so an existing choice survives. */
       row(
         "motion",
@@ -46633,84 +46637,31 @@ What is typed here stays in this browser.`;
           t("All animations"),
           t("Every change appears at once, without animation")
         )
+      ),
+      row(
+        "cols",
+        "layout",
+        t("Columns"),
+        t("How many columns of replies to show. Auto fits as many as the window has room for."),
+        seg2("cols", [
+          { v: "1", t: t("1"), tip: t("Always a single column") },
+          { v: "2", t: t("2"), tip: t("Always two columns, however wide the window is") },
+          { v: "auto", t: t("Auto"), tip: t("As many as fit without making a column too narrow to read") }
+        ], colMode())
+      ),
+      row(
+        "raillock",
+        "intents",
+        t("Lock the scenario panel"),
+        t("Keep it docked even when the window is narrow, instead of letting it hide itself."),
+        onoff(
+          "raillock",
+          railLocked(),
+          t("The panel is docked at any window width"),
+          t("The panel hides itself when the window gets narrow")
+        )
       )
     ].filter(Boolean) }];
-  }
-  function layoutGroups() {
-    return [
-      { head: t("Columns"), rows: [
-        row(
-          "cols",
-          "layout",
-          t("Columns"),
-          t("How many columns of replies to show. Auto fits as many as the window has room for."),
-          seg2("cols", [
-            { v: "1", t: t("1"), tip: t("Always a single column") },
-            { v: "2", t: t("2"), tip: t("Always two columns, however wide the window is") },
-            { v: "auto", t: t("Auto"), tip: t("As many as fit without making a column too narrow to read") }
-          ], colMode())
-        ),
-        row(
-          "colfloor",
-          "expand",
-          t("Narrowest column"),
-          t("How narrow a column may get before Auto drops one. Wider means fewer, roomier columns."),
-          '<div class="set-slider"><input type="range" id="setColFloor" min="' + COL_FLOOR_MIN + '" max="' + COL_FLOOR_MAX + '" step="' + COL_FLOOR_STEP + '" value="' + colFloor() + '" aria-label="' + esc(t("Narrowest column")) + '"><output id="setColFloorOut">' + Math.round(colFloor() * remPx()) + "px</output></div>"
-        )
-      ] },
-      { head: t("What stays docked"), rows: [
-        row(
-          "raillock",
-          "intents",
-          t("Lock the scenario panel"),
-          t("Keep it docked even when the window is narrow, instead of letting it hide itself."),
-          onoff(
-            "raillock",
-            railLocked(),
-            t("The panel is docked at any window width"),
-            t("The panel hides itself when the window gets narrow")
-          )
-        ),
-        row(
-          "pillslock",
-          "categories",
-          t("Lock the category bar"),
-          t("Keep every category row visible, instead of collapsing to two lines."),
-          onoff(
-            "pillslock",
-            pillsLocked(),
-            t("Every category row is visible"),
-            t("The bar keeps two rows, and Ctrl shows the others")
-          )
-        )
-      ] },
-      { head: t("Replies"), rows: [
-        row(
-          "notehover",
-          "note",
-          t("Notes on hover"),
-          t("Open a reply's internal note when the pointer rests on the reply."),
-          onoff(
-            "notehover",
-            document.body.classList.contains("note-hover"),
-            t("The note opens automatically, and the reply shows no i"),
-            t("The i on the reply opens the note")
-          )
-        ),
-        row(
-          "deck",
-          "cards",
-          t("Stack a reply's alternatives and steps"),
-          t("A reply with several alternatives or steps shows the first, with the others behind it until the pointer rests on the reply or the arrow keys reach it."),
-          onoff(
-            "deck",
-            deckOn(),
-            t("The first alternative or step in front, the others laid out under the pointer"),
-            t("Every alternative and step laid out on the reply, one below the other")
-          )
-        )
-      ] }
-    ];
   }
   function keysGroups() {
     const hk = hotkeyRowHtml();
@@ -47009,7 +46960,6 @@ What is typed here stays in this browser.`;
       { id: "account", icon: "user", name: t("Account"), lede: t("The signed-in account and its licence."), groups: accountGroups() },
       { id: "general", icon: "general", name: t("General"), lede: t("The language, and how Etiuda Desk starts and closes."), groups: generalGroups() },
       { id: "appearance", icon: "appearance", name: t("Appearance"), lede: t("How the app looks and moves."), groups: appearanceGroups() },
-      { id: "layout", icon: "layout", name: t("Layout"), lede: t("How the screen is laid out."), groups: layoutGroups() },
       { id: "keys", icon: "keys", name: t("Keyboard shortcuts"), lede: t("Every shortcut, and how to change it."), groups: keysGroups() },
       { id: "notifications", icon: "notifications", name: t("Notifications"), lede: t("What the app tells you, also while its window is closed."), groups: notificationsGroups() },
       { id: "ai", icon: "ai", name: t("AI"), lede: aiLede(), groups: aiGroups() },
@@ -47103,7 +47053,7 @@ What is typed here stays in this browser.`;
     const secs = settingsSections(), s = secs.find((x) => x.id === on) || secs[0];
     if (s.off) return '<h2 class="team-off"' + teamOffTitle() + ">" + esc(s.name) + '</h2><p class="lede team-off"' + teamOffTitle() + ">" + esc(s.lede) + "</p>";
     const rows = s.groups.map(groupHtml).join("");
-    const body = s.id === "appearance" || s.id === "layout" ? '<div class="sx-look"><div class="sx-lookrows">' + rows + "</div>" + deskLookHtml() + "</div>" : s.id === "ai" ? rows : '<div class="sx-tiles">' + rows + "</div>";
+    const body = s.id === "appearance" ? '<div class="sx-look"><div class="sx-lookrows">' + rows + "</div>" + deskLookHtml() + "</div>" : s.id === "ai" ? rows : '<div class="sx-tiles">' + rows + "</div>";
     return "<h2>" + esc(s.name) + '</h2><p class="lede">' + esc(s.lede) + "</p>" + body;
   }
   function settingsHost() {
@@ -47307,30 +47257,11 @@ What is typed here stays in this browser.`;
       cols.innerHTML = miniCols(n);
       cols.setAttribute("data-n", String(n));
     }
-    let floor = 22.5;
-    try {
-      floor = colFloor();
-    } catch (e) {
-    }
-    cols.style.setProperty("--sx-floor", Math.round(28 + (floor - 12.5) / 37.5 * 36) + "px");
   }
   function wirePage(box) {
     box.querySelectorAll("[data-open]").forEach((b) => {
       b.onclick = () => showSection(b.getAttribute("data-open"));
     });
-    syncColFloorRow();
-    const cf = box.querySelector("#setColFloor"), cfo = box.querySelector("#setColFloorOut");
-    if (cf) {
-      cf.oninput = () => {
-        const v = +cf.value;
-        if (cfo) cfo.textContent = Math.round(v * remPx()) + "px";
-        nsSet("Floor", String(v));
-        rebuildRailMQ();
-        syncRailLayout();
-        render();
-        syncDeskLook();
-      };
-    }
     wireTeamRows(box);
     wireOrgModelRow(box);
     wireAccountRows(box);
@@ -47374,30 +47305,13 @@ What is typed here stays in this browser.`;
             rebuildRailMQ();
             syncRailLayout();
             render();
-            syncColFloorRow();
             syncDeskLook();
             toast(v === "auto" ? t("Columns fit the window") : v === "1" ? t("Single column") : t("Two columns"));
-          } else if (seg3 === "glass") {
-            document.body.classList.toggle("glass-off", !on);
-            if (!on) lsSet("eGlassOff", "1");
-            else lsDel("eGlassOff");
-            toast(on ? t("Blur effects on") : t("Blur effects off"));
           } else if (seg3 === "motion") {
             if (on) lsDel("eMotionOff");
             else lsSet("eMotionOff", "1");
             syncStill();
             toast(on ? t("Animations on") : t("Animations reduced"));
-          } else if (seg3 === "notehover") {
-            document.body.classList.toggle("note-hover", on);
-            if (on) lsDel("eNoteHover");
-            else lsSet("eNoteHover", "0");
-            closeNotePane();
-            toast(on ? t("Notes open on hover") : t("Notes open from the i"));
-          } else if (seg3 === "deck") {
-            if (on) lsDel("eDeckOff");
-            else lsSet("eDeckOff", "1");
-            syncDeck();
-            toast(on ? t("Alternatives and steps stack behind the first") : t("Alternatives and steps laid out one below the other"));
           } else if (seg3 === "aisuggest") {
             if (on) lsDel(E_AI_OFF_KEY);
             else lsSet(E_AI_OFF_KEY, "1");
@@ -47433,8 +47347,6 @@ What is typed here stays in this browser.`;
           } else if (seg3 === "orgmodel") orgModelSave({ choice: v === "organisation" ? "organisation" : "builtin" });
           else if (seg3 === "raillock") {
             if (railLocked() !== on) toggleRailLock();
-          } else if (seg3 === "pillslock") {
-            if (pillsLocked() !== on) togglePillsLock();
           } else if (seg3 === "startwin") {
             const host = closeHost();
             if (host) {
@@ -47490,30 +47402,18 @@ What is typed here stays in this browser.`;
     const q = scFold(sxQuery).trim();
     if (box) wireShortcutsList(box, paintKeysInline, q && scFold(t("Keyboard shortcuts")).indexOf(q) >= 0 ? "" : q);
   }
-  function syncColFloorRow() {
-    const sl = document.querySelector("#setColFloor");
-    if (!sl) return;
-    const auto = colMode() === "auto";
-    sl.disabled = !auto;
-    const r = sl.closest(".set-row");
-    if (r) r.classList.toggle("set-row-off", !auto);
-  }
   function resetAllSettings() {
     const from = originOf(document.getElementById("setReset"));
     const was = {};
     [
       "eTheme",
-      "eGlassOff",
       "eMotionOff",
       "eUiLang",
-      "ePillsLock",
       "eRailLock",
       "ePills",
       "eRail",
       "eShortcuts",
       "eHdrPills",
-      "eNoteHover",
-      "eDeckOff",
       "eRailW",
       "eFactsW",
       "eFactsH",
@@ -47532,9 +47432,7 @@ What is typed here stays in this browser.`;
       }
     });
     was[nsKey("Cols")] = nsGet("Cols");
-    was[nsKey("Floor")] = nsGet("Floor");
     nsDel("Cols");
-    nsDel("Floor");
     const host = eHost();
     let loginWas = false, notesWere = true, bubbleWas = true;
     if (host && typeof host.loginItemState === "function") {
@@ -47651,13 +47549,7 @@ What is typed here stays in this browser.`;
       rereadCollapsed();
     } catch (e) {
     }
-    document.body.classList.toggle("note-hover", lsGet("eNoteHover") !== "0");
-    document.body.classList.toggle("glass-off", lsGet("eGlassOff") === "1");
     syncStill();
-    try {
-      syncDeck();
-    } catch (e) {
-    }
     try {
       loadShortcuts();
     } catch (e) {
@@ -49094,7 +48986,7 @@ What is typed here stays in this browser.`;
         if (scRepaint) scRepaint();
         return;
       }
-      const id = scCaptureId, slot = scCaptureSlot;
+      const id = scCaptureId;
       const chord = chordFromEvent(e);
       if (!chord) return;
       e.preventDefault();
@@ -49109,20 +49001,19 @@ What is typed here stays in this browser.`;
         e.preventDefault();
         e.stopPropagation();
         const d = SC_DEFS.find((x) => x.id === id);
-        if (slot === 2) scMap2[id] = emptyChord();
-        else scTake(id, 1, cloneChord(d.def));
+        scTake(id, cloneChord(d.def));
         scStopCapture();
         saveShortcuts();
         if (scRepaint) scRepaint();
-        toast(slot === 2 ? "Alternative cleared" : "Back to the default");
+        toast("Back to the default");
         return;
       }
-      const fixedOwner = SC_DEFS.find((d) => d.fixed && (chordsEqual(d.def, chord) || chordsEqual(d.def2, chord)));
+      const fixedOwner = SC_DEFS.find((d) => d.fixed && chordsEqual(d.def, chord));
       if (fixedOwner) {
         toast(t("{KEY} is fixed and keeps its own meaning").replace("{KEY}", formatChord(chord)));
         return;
       }
-      scTake(id, slot, chord);
+      scTake(id, chord);
       scStopCapture();
       saveShortcuts();
       if (scRepaint) scRepaint();
@@ -50715,8 +50606,8 @@ What is typed here stays in this browser.`;
     return "";
   }
   function pickChords() {
-    const both = (id) => [Object.assign({}, scChord(id)), Object.assign({}, scChord2(id))];
-    return { tabNext: both("tabNext"), tabPrev: both("tabPrev"), tabNew: both("tabNew") };
+    const one = (id) => [Object.assign({}, scChord(id))];
+    return { tabNext: one("tabNext"), tabPrev: one("tabPrev"), tabNew: one("tabNew") };
   }
   function suggestCatalog() {
     const tags = [];
@@ -51071,9 +50962,7 @@ What is typed here stays in this browser.`;
   Object.defineProperty(globalThis, "toastSerial", { get: () => toastSerial });
   Object.defineProperty(globalThis, "scReady", { get: () => scReady });
   Object.defineProperty(globalThis, "scMap", { get: () => scMap });
-  Object.defineProperty(globalThis, "scMap2", { get: () => scMap2 });
   Object.defineProperty(globalThis, "scCaptureId", { get: () => scCaptureId });
-  Object.defineProperty(globalThis, "scCaptureSlot", { get: () => scCaptureSlot });
   Object.defineProperty(globalThis, "scRepaint", { get: () => scRepaint });
   Object.defineProperty(globalThis, "E_CATALOG_VERSION", { get: () => E_CATALOG_VERSION });
   Object.defineProperty(globalThis, "E_CATALOG_REV", { get: () => E_CATALOG_REV });
@@ -51205,6 +51094,7 @@ What is typed here stays in this browser.`;
     }
     applyTheme();
     watchSystemTheme();
+    watchSystemGlass();
     wireStill();
     wireFifth({ still: mgReduceMotion });
     try {
@@ -51258,14 +51148,6 @@ What is typed here stays in this browser.`;
     renderFacts();
     wireFactsCopy();
     wireFactsEditor();
-    try {
-      if (lsGet("eGlassOff") === "1") document.body.classList.add("glass-off");
-    } catch (e) {
-    }
-    try {
-      if (lsGet("eNoteHover") !== "0") document.body.classList.add("note-hover");
-    } catch (e) {
-    }
     wireCutFields();
     wireModalX();
     wireModalBody();

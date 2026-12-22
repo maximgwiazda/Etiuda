@@ -62,13 +62,13 @@ const ENGINE = at >= 0 ? path.resolve(argv[at + 1]) : E.ENGINE_PATH;
 const WORDS = {
   en: { button: "This looks wrong", title: "Sent to the team leader",
     line: "The team leader sees this in Studio. The answer comes in the team's next revision. Details of what needs correcting can be added here.",
-    hint: "What looks wrong (optional), then Enter", back: "Take it back", done: "Done", sent: "With the team leader", answered: "Answered",
+    hint: "What looks wrong (optional)", back: "Take it back", done: "Done", sent: "With the team leader", answered: "Answered",
     answerTitle: "The team leader has answered", kept: "Left as it is.", changed: "The reply has been corrected.",
     tooLong: "The note can be up to 500 characters long.", control: "The note holds a character it cannot keep, such as a line break or a tab.",
     full: "This desk has already sent as many flags on this catalog as it can, so this one was not sent. The limit eases as the team leader answers." },
   pl: { button: "Coś się nie zgadza", title: "Przekazano liderowi zespołu",
     line: "Lider zespołu zobaczy to zgłoszenie w Studiu. Decyzja lidera przyjdzie z następnym wydaniem zespołu. Tu można opisać, co wymaga poprawy.",
-    hint: "Co się nie zgadza (nieobowiązkowo), potem Enter", back: "Wycofaj", done: "Gotowe", sent: "U lidera zespołu", answered: "Jest decyzja",
+    hint: "Co się nie zgadza (nieobowiązkowo)", back: "Wycofaj", done: "Gotowe", sent: "U lidera zespołu", answered: "Jest decyzja",
     answerTitle: "Jest decyzja lidera zespołu", kept: "Bez zmian.", changed: "Odpowiedź poprawiono.",
     tooLong: "Notatka może mieć najwyżej 500 znaków.", control: "Notatka zawiera znak, którego nie może zachować, na przykład podział wiersza lub tabulator.",
     full: "To stanowisko wysłało już tyle zgłoszeń do tego katalogu, ile może, więc tego nie wysłano. Limit odnawia się w miarę odpowiedzi lidera zespołu." },
@@ -285,14 +285,25 @@ async function runOffered(pageUrl, lang, theme) {
       await clear(p, CARD);
       await clickFlag(p, CARD);
       const open = !!(await bubNow(p));
+      await p.keyboard.type("Note kept by " + how);
       if (how === "Escape") await p.keyboard.press("Escape");
       else if (how === "done") await p.click(BUB + ' [data-flag="done"]');
       else { const pt = await emptyPoint(p); if (pt) await p.mouse.click(pt.x, pt.y); else closes.push({ how, why: "no empty point" }); }
       await sleep(200);
       const after = { how, open, bubble: !!(await bubNow(p)), flag: await flagOf(p, CARD) };
       closes.push(after);
-      check(open && !after.bubble && after.flag && after.flag.state === "sent",
-        tag + "f3 " + (how === "Escape" ? "Esc" : how === "done" ? "Done" : "a press elsewhere") + " closes and leaves the flag", after);
+      if (how === "Escape") {
+        /* Esc sends nothing: the words wait in the box, which the button opens again, and Enter sends them. */
+        await p.click(btnSel(CARD));
+        await sleep(200);
+        const again = (await bubNow(p) || {}).value;
+        await p.keyboard.press("Enter");
+        await sleep(200);
+        const then = await flagOf(p, CARD);
+        check(open && !after.bubble && after.flag && after.flag.state === "sent" && after.flag.note === "" && again === "Note kept by Escape"
+          && !!then && then.note === "Note kept by Escape", tag + "f3 Esc closes and sends nothing; the button opens the bubble again with the words, and Enter sends them", { after, again, then });
+      } else check(open && !after.bubble && after.flag && after.flag.state === "sent" && after.flag.note === "Note kept by " + how,
+        tag + "f3 " + (how === "done" ? "Done" : "a press elsewhere") + " closes, keeps the typed note and leaves the flag", after);
     }
     await clear(p, CARD);
     await clickFlag(p, CARD);
@@ -336,6 +347,8 @@ async function runOffered(pageUrl, lang, theme) {
     /* The control line names a line break and a tab: true only while the refusal covers both. */
     const ctlFact = await p.evaluate((id) => [10, 9, 13].map((c) => { const r = flagNote(id, "a" + String.fromCharCode(c) + "b"); return [c, r && r.refused]; }), CARD);
     check(ctlFact.every((x) => x[1] === "control"), tag + "f3 a line break, a tab and a carriage return are each refused as control (the line's example holds)", ctlFact);
+    /* The box is emptied first, so no words wait and the button takes the flag back below. */
+    await p.evaluate((b) => { document.querySelector(b + " input").value = ""; }, BUB);
     await p.keyboard.press("Escape");
     await sleep(150);
 

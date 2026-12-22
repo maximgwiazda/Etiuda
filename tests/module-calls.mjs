@@ -1365,17 +1365,14 @@ const CARD_B = {
 {
   const B = await import(MOD("pills-box.js"));
   const S = UILANG_STORE;
-  const keep = [S.lsGet("ePills"), S.lsGet("ePillsLock")];
+  const keep = [S.lsGet("ePills")];
   const put = (k, v) => v == null ? S.lsDel(k) : S.lsSet(k, v);
   check("pills-box.js", "categories are wanted until someone says otherwise",
     () => { S.lsDel("ePills"); return eq(B.pillsWanted(), true); });
   check("pills-box.js", "only the stored zero switches the bar off",
     () => { S.lsSet("ePills", "0"); const a = B.pillsWanted();
       S.lsSet("ePills", "1"); return eq(a + "|" + B.pillsWanted(), "false|true"); });
-  check("pills-box.js", "the bar is unlocked until the stored one locks it",
-    () => { S.lsDel("ePillsLock"); const a = B.pillsLocked();
-      S.lsSet("ePillsLock", "1"); return eq(a + "|" + B.pillsLocked(), "false|true"); });
-  put("ePills", keep[0]); put("ePillsLock", keep[1]);
+  put("ePills", keep[0]);
 }
 
 /* ------------------------------------------------------------------ theme.js, motion.js
@@ -1395,6 +1392,27 @@ const CARD_B = {
     () => { S.lsSet("eTheme", "mauve"); return eq(T.themeChoice(), null); });
   check("theme.js", "systemTheme answers one of the two even with no media query to ask",
     () => eq(["light", "dark"].indexOf(T.systemTheme()) > -1, true));
+  check("theme.js", "the blur follows the system's transparency setting, live, and stays where the system cannot be asked", () => {
+    const hadMM = globalThis.matchMedia, hadDoc = globalThis.document;
+    const classes = new Set();
+    globalThis.document = { body: { classList: { toggle: (c, on) => on ? classes.add(c) : classes.delete(c) } } };
+    const read = () => classes.has("glass-off") ? "flat" : "glass";
+    try {
+      delete globalThis.matchMedia;
+      T.watchSystemGlass();
+      const unasked = read();
+      let asked = "", heard = null;
+      const mq = { matches: true, addEventListener: (ev, fn) => { heard = fn; } };
+      globalThis.matchMedia = q => { asked = q; return mq; };
+      T.watchSystemGlass();
+      const off = read();
+      mq.matches = false; heard();
+      return eq([unasked, asked, off, read()].join("|"), "glass|(prefers-reduced-transparency: reduce)|flat|glass");
+    } finally {
+      if (hadMM === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = hadMM;
+      if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
+    }
+  });
   check("motion.js", "the stored switch turns motion off outright",
     () => { S.lsSet("eMotionOff", "1"); return eq(M.mgReduceMotion(), true); });
   check("motion.js", "with no switch and no media query the answer is false, not a throw",
@@ -1838,13 +1856,6 @@ const CARD_B = {
       S.lsSet(k, "2"); const got = C.colMode() + "|" + C.colCount();
       if (had == null) S.lsDel(k); else S.lsSet(k, had);
       return eq(got, "2|2");
-    });
-  check("columns.js", "the floor stays inside its own bounds whatever is stored",
-    () => {
-      const S = UILANG_STORE; const k = S.nsKey("Floor"); const had = S.lsGet(k);
-      S.lsSet(k, "9999"); const got = C.colFloor();
-      if (had == null) S.lsDel(k); else S.lsSet(k, had);
-      return got >= C.COL_FLOOR_MIN && got <= C.COL_FLOOR_MAX ? true : "floor " + got;
     });
   check("columns.js", "one column is no plan at all",
     () => eq(C.colPlan(["card", "card"], 1).mode, "none"));
@@ -3634,7 +3645,7 @@ const CARD_B = {
       const keys = () => (CH.nextReplies(five, null, null).body().match(/<kbd class="nx-key">[^<]*<\/kbd>/g) || [])
         .map(k => k.replace(/<[^>]+>/g, "")).join(",");
       const was = keys();
-      SC.scTake("nextCopy2", 1, { code: "KeyJ", key: "j", ctrl: 0, alt: 1, shift: 0, meta: 0 });
+      SC.scTake("nextCopy2", { code: "KeyJ", key: "j", ctrl: 0, alt: 1, shift: 0, meta: 0 });
       const rebound = keys();
       check("card-chain.js", "814Z the editor's Next rows name the keys that copy them: the first four, the fifth none, and a rebind shows",
         () => eq(was + " | " + rebound, "Ctrl+1,Ctrl+2,Ctrl+3,Ctrl+4 | Ctrl+1,Alt+J,Ctrl+3,Ctrl+4"));
@@ -4888,10 +4899,6 @@ const CARD_B = {
           try {
             this.run();
           } finally {
-            try {
-              UILANG_STORE.lsSet("eDeckOff", "1"); DK.syncDeck();
-              UILANG_STORE.lsSet("eDeckOff", "0");
-            } catch (_) {}
             was.forEach(([k, had, v]) => { if (had) g[k] = v; else delete g[k]; });
           }
         } };
@@ -5203,10 +5210,8 @@ const CARD_B = {
           return p.turned && p.same;
         } finally { rig.restore(); }
       });
-    /* THE SWITCH (board 903): Layout's row turns the deck off, and off is a card laid out as it was before the deck, every
-       reply in its place and nothing of the deck acting. The cards are drawn by the card body itself, one of alternatives
-       and one of steps, and stand here as their replies laid one below the other, 50 apart; the switch is the stored
-       eDeckOff, which Settings' own row writes when its button is pressed. Every global and key set here is put back. */
+    /* THE DECK AS BOOT WIRES IT. The cards are drawn by the card body itself, one of alternatives and one of steps, and
+       stand here as their replies laid one below the other, 50 apart. Every global and key set here is put back. */
     const CB = await import(MOD("card-body.js")), SET = await import(MOD("settings.js")), DLG = await import(MOD("dialog.js"));
     const STB = await import(MOD("screen-tabs.js"));
     const HK = await import(MOD("hooks.js"));
@@ -5229,7 +5234,7 @@ const CARD_B = {
       const rig = deckRig(), g = globalThis, doc = g.document;
       const had = { st: g.setTimeout, ct: g.clearTimeout, add: doc.addEventListener, body: doc.body, q: doc.querySelector, gid: doc.getElementById,
         make: doc.createElement, all: doc.querySelectorAll, active: doc.activeElement, gcs: g.getComputedStyle, lang: AS.lang, acc: [...DLG.accOpen],
-        motion: ST.lsGet("eMotionOff"), deck: ST.lsGet("eDeckOff") };
+        motion: ST.lsGet("eMotionOff") };
       let now = 0, seq = 0; const q = new Map();
       g.setTimeout = (f, ms) => { q.set(++seq, { f, at: now + (ms || 0) }); return seq; }; g.clearTimeout = id => q.delete(id);
       const run = to => { for (;;) { const d = [...q].filter(([, x]) => x.at <= to).sort((a, b) => a[1].at - b[1].at || a[0] - b[0])[0];
@@ -5308,16 +5313,7 @@ const CARD_B = {
         const tucked = own.includes("deck") && !!c.style.height && marks.every((x, k) => x.includes("deck-back") === k > 0);
         return kind + ":" + (tucked ? "tucked" : JSON.stringify([own, lengths, marks]));
       };
-      const settings = () => {
-        SET.openSettings("layout");
-        const seg = name => segs.find(x => x.attrs["data-seg"] === name);
-        return { names: () => segs.map(x => x.attrs["data-seg"]).join(","),
-          shown: name => { const b = seg(name) && seg(name).btns.find(x => x.classList.contains("on")); return b ? b.attrs["data-val"] : "none"; },
-          press: (name, val) => { const b = seg(name) && seg(name).btns.find(x => x.attrs["data-val"] === val);
-            if (!b || typeof b.onclick !== "function") throw new Error("no " + name + " " + val + " among " + segs.map(x => x.attrs["data-seg"]).join(","));
-            b.onclick(); return String(toastEl.textContent || toastEl.innerHTML || ""); } };
-      };
-      return { rig, run, fire, alt, under, steps, cards, drawn, l, body, docEl, says, settings, made, byId, away: { closest: () => null }, now: () => now,
+      return { rig, run, fire, alt, under, steps, cards, drawn, l, body, docEl, says, made, byId, away: { closest: () => null }, now: () => now,
         wire: () => DK.wireDeck(), cls: () => [...body.classList.s].filter(k => k.startsWith("deck")).join("+"),
         watched: () => rig.mo + "/" + rig.ro,
         restore() {
@@ -5327,51 +5323,37 @@ const CARD_B = {
             for (const [k, v] of [["body", had.body], ["getElementById", had.gid], ["querySelectorAll", had.all], ["activeElement", had.active]]) if (v === undefined) delete doc[k]; else doc[k] = v;
             if (hadDocEl === undefined) delete doc.documentElement; else doc.documentElement = hadDocEl;
             if (had.gcs === undefined) delete g.getComputedStyle; else g.getComputedStyle = had.gcs;
-            for (const [k, v] of [["eMotionOff", had.motion], ["eDeckOff", had.deck]]) if (v == null) ST.lsDel(k); else ST.lsSet(k, v);
+            if (had.motion == null) ST.lsDel("eMotionOff"); else ST.lsSet("eMotionOff", had.motion);
             AS.putLang(had.lang); DLG.accOpen.clear(); had.acc.forEach(k => DLG.accOpen.add(k));
             if (stubRailSync) delete HK.hooks.syncRailGeometry;
             Dom.grabDom();
           }
         } };
     };
-    check("deck.js", "1016dk1 with Layout's switch off, a card of alternatives and a card of steps drawn by the card body lay out every reply in its place: no deck class and no length on the card or any reply, whatever asks (a render's settle, a batch's, a scan, a fade, the list's records and size, a scroll, a resize, an animation's end), no frame is asked and the list is not watched; on, the control, the same two cards rest as decks and the list is watched",
+    check("deck.js", "1016dk1 a card of alternatives and a card of steps drawn by the card body rest as decks and the list is watched, and boot wires the deck before the first render",
       () => {
         const w = world();
         try {
-          ST.lsSet("eDeckOff", "1");
-          w.wire();
-          DK.deckSettle(); DK.deckSettle([w.alt, w.steps], [w.alt, w.steps]); DK.deckScan(); DK.deckFade();
-          w.rig.feed([{ type: "childList", target: w.l, addedNodes: [w.alt], removedNodes: [] }]);
-          w.rig.size([{ contentRect: { width: 640, height: 900 } }]);
-          ["scroll", "resize", "animationend", "transitionend"].forEach(k => w.fire(k));
-          const asked = w.rig.frames.filter(f => f.state === "queued").length;
-          w.rig.run(); w.run(1000);
-          const off = [w.says(w.alt), w.says(w.steps), asked, w.watched(), w.cls()].join("|");
-          ST.lsDel("eDeckOff"); DK.syncDeck(); w.rig.run();
-          const on = [w.says(w.alt), w.says(w.steps), w.watched(), w.cls() || "none"].join("|");
-          return eq(off + " || " + on, "2 alternatives:flat|3 steps:flat|0|false/false|deck-off || 2 alternatives:tucked|3 steps:tucked|true/true|none");
+          w.wire(); DK.deckSettle();
+          const main = fs.readFileSync(join(MODDIR, "..", "main.js"), "utf8"), boot = main.slice(main.indexOf("function boot("));
+          const order = boot.indexOf("deck.wireDeck();") > -1 && boot.indexOf("deck.wireDeck();") < boot.indexOf("rebuild.rebuildCards();");
+          return eq([w.says(w.alt), w.says(w.steps), w.watched(), order].join("|"), "2 alternatives:tucked|3 steps:tucked|true/true|true");
         } finally { w.restore(); }
       });
-    check("deck.js", "1016dk2 with the switch off nothing of the deck answers the hand or the keys: a click on a second reply is not held, a rest of the pointer deals nothing and fades nothing and the note pane is given no reach, the keyboard's mark on a reply opens nothing and scrolls nothing; on, the control, the click on a tucked reply is held, the rest deals and fades the card it reaches, and the mark opens its deck and brings the reply into view",
+    check("deck.js", "1016dk2 a click on a tucked reply is held, a rest of the pointer deals the deck, fades the card it reaches and gives the note pane its reach, and the keyboard's mark on a reply opens its deck and brings the reply into view",
       () => {
         const w = world();
         try {
-          ST.lsSet("eDeckOff", "1"); w.wire(); DK.deckSettle();
-          const act = () => {
-            let held = false;
-            w.fire("click", { target: w.alt.slabs[1], stopPropagation() { held = true; }, preventDefault() {} });
-            w.alt.hover = true; w.fire("pointerover", { target: w.alt.slabs[0], relatedTarget: null }); w.run(w.now() + 400);
-            w.rig.feed([{ type: "attributes", target: w.alt, oldValue: "card" }]);
-            const dealt = [w.alt.classList.contains("deck-open"), w.under.classList.contains("deck-under"), DK.deckReach(w.alt) > 0];
-            w.alt.hover = false; w.fire("pointerover", { target: w.away, relatedTarget: w.alt.slabs[0] }); w.run(w.now() + 400);
-            w.body.classList.add("e-kbdnav"); w.steps.slabs[2].classList.add("sel"); w.fire("keydown", { key: "ArrowDown" }); w.run(w.now() + 400);
-            const marked = [w.steps.classList.contains("deck-open"), w.steps.slabs[2].scrolled];
-            w.body.classList.remove("e-kbdnav"); w.steps.slabs[2].classList.remove("sel"); w.fire("keydown", { key: "ArrowUp" }); w.run(w.now() + 400);
-            return [held].concat(dealt, marked).join(",");
-          };
-          const off = [act(), w.says(w.alt), w.says(w.steps)].join("/");
-          ST.lsDel("eDeckOff"); DK.syncDeck(); w.rig.run();
-          return eq(off + " || " + act(), "false,false,false,false,false,0/2 alternatives:flat/3 steps:flat || true,true,true,true,true,1");
+          w.wire(); DK.deckSettle();
+          let held = false;
+          w.fire("click", { target: w.alt.slabs[1], stopPropagation() { held = true; }, preventDefault() {} });
+          w.alt.hover = true; w.fire("pointerover", { target: w.alt.slabs[0], relatedTarget: null }); w.run(w.now() + 400);
+          w.rig.feed([{ type: "attributes", target: w.alt, oldValue: "card" }]);
+          const dealt = [w.alt.classList.contains("deck-open"), w.under.classList.contains("deck-under"), DK.deckReach(w.alt) > 0];
+          w.alt.hover = false; w.fire("pointerover", { target: w.away, relatedTarget: w.alt.slabs[0] }); w.run(w.now() + 400);
+          w.body.classList.add("e-kbdnav"); w.steps.slabs[2].classList.add("sel"); w.fire("keydown", { key: "ArrowDown" }); w.run(w.now() + 400);
+          const marked = [w.steps.classList.contains("deck-open"), w.steps.slabs[2].scrolled];
+          return eq([held].concat(dealt, marked).join(","), "true,true,true,true,true,1");
         } finally { w.restore(); }
       });
     /* A click during the 70 ms dwell, and one with no rest at all, used to be stopped and left the stack shut. */
@@ -5379,7 +5361,6 @@ const CARD_B = {
       () => {
         const w = world();
         try {
-          ST.lsDel("eDeckOff");
           w.wire();
           DK.deckSettle();
           const back = w.alt.slabs[1];
@@ -5431,58 +5412,6 @@ const CARD_B = {
         }).join(",");
         return eq(got, "true,true");
       });
-    check("settings.js", "1016dk3 Layout's switch pressed off in Settings lays an open deck flat at once: its classes, height and lengths gone, the card it faded given back, the scan it owed let go and the list no longer watched, with eDeckOff stored and a toast that says so; pressed on, every deck is tucked anew without a reload, the list watched again and the key forgotten",
-      () => {
-        const w = world();
-        try {
-          ST.lsDel("eDeckOff"); w.wire(); DK.deckSettle();
-          w.alt.hover = true; w.fire("pointerover", { target: w.alt.slabs[0], relatedTarget: null }); w.run(w.now() + 400);
-          w.rig.feed([{ type: "attributes", target: w.alt, oldValue: "card" }]);
-          w.rig.size([{ contentRect: { width: 520, height: 900 } }]);
-          const before = [w.alt.classList.contains("deck-open"), w.under.classList.contains("deck-under"), w.rig.scans()].join(",");
-          const row = w.settings(), was = row.shown("deck");
-          const saidOff = row.press("deck", "off");
-          const off = [w.says(w.alt), w.says(w.steps), w.under.classList.contains("deck-under"), w.rig.scans(), w.watched(), w.cls(), ST.lsGet("eDeckOff"), saidOff].join("|");
-          w.alt.hover = false;
-          const saidOn = row.press("deck", "on");
-          const on = [w.says(w.alt), w.says(w.steps), w.watched(), w.cls() || "none", String(ST.lsGet("eDeckOff")), saidOn].join("|");
-          return eq([before, was, off, on].join(" || "), "true,true,1 || on || 2 alternatives:flat|3 steps:flat|false|0|false/false|deck-off|1|Alternatives and steps laid out one below the other"
-            + " || 2 alternatives:tucked|3 steps:tucked|true/true|none|null|Alternatives and steps stack behind the first");
-        } finally { w.restore(); }
-      });
-    check("settings.js", "1016dk4 the switch is the desk's own and outlives the page: the last row of Layout, on where nothing is stored and off where eDeckOff holds 1; Reset defaults forgets the key and tucks the decks again, its Undo puts both back; a page started over the same store reads it before anything is drawn, the body's class and the list's watch with it; and boot wires the deck before the first render",
-      () => {
-        let w = world(), fresh = null;
-        try {
-          ST.lsDel("eDeckOff"); w.wire(); DK.deckSettle();
-          const row = w.settings(), rows = [row.names(), row.shown("deck")];
-          row.press("deck", "off");
-          rows.push(w.settings().shown("deck"));
-          SET.openSettings("data");
-          w.byId["#setReset"].onclick();
-          const reset = [String(ST.lsGet("eDeckOff")), w.says(w.alt), w.cls() || "none", w.watched()];
-          const bubble = w.made.filter(n => n.btn && typeof n.btn.onclick === "function").pop();
-          if (bubble) bubble.btn.onclick();
-          const undone = [ST.lsGet("eDeckOff"), w.says(w.alt), w.cls(), w.watched()];
-          w.restore(); w = null;
-          // A page started again: a fresh body and list over a store holding the switch or not, and boot's wiring before any drawing.
-          const start = key => {
-            fresh = world();
-            if (key) ST.lsSet("eDeckOff", key); else ST.lsDel("eDeckOff");
-            fresh.wire();
-            const first = [fresh.cls() || "none", fresh.watched()];
-            DK.deckSettle();
-            const out = first.concat([fresh.says(fresh.alt), fresh.says(fresh.steps)]).join(",");
-            fresh.restore(); fresh = null;
-            return out;
-          };
-          const main = fs.readFileSync(join(MODDIR, "..", "main.js"), "utf8"), boot = main.slice(main.indexOf("function boot("));
-          const order = boot.indexOf("deck.wireDeck();") > -1 && boot.indexOf("deck.wireDeck();") < boot.indexOf("rebuild.rebuildCards();");
-          return eq([rows.join("/"), reset.join(","), undone.join(","), start("1"), start(null), order].join(" || "),
-            "cols,raillock,pillslock,notehover,deck/on/off || null,2 alternatives:tucked,none,true/true || 1,2 alternatives:flat,deck-off,false/false"
-            + " || deck-off,false/false,2 alternatives:flat,3 steps:flat || none,true/true,2 alternatives:tucked,3 steps:tucked || true");
-        } finally { if (fresh) fresh.restore(); if (w) w.restore(); }
-      });
     check("deck.js", "1016dk6 a stacked card opened stays open through every order change of a drag that reorders its macros, closes if a drag ends off it or a re-render happens with the pointer elsewhere, and stays open after a drop on it",
       async () => {
         const { animateTxtReorder } = await import(MOD("card-blocks.js"));
@@ -5499,7 +5428,7 @@ const CARD_B = {
         if (!globalThis.document) globalThis.document = { querySelector: () => null, createElement: () => ({ getContext: () => ({}) }), createRange: () => ({}) };
         const w = world();
         try {
-          ST.lsDel("eDeckOff"); w.wire(); DK.deckSettle();
+          w.wire(); DK.deckSettle();
           w.steps.hover = true;
           w.fire("pointerover", { target: w.steps.slabs[0], relatedTarget: null });
           w.run(w.now() + 400);
@@ -5586,7 +5515,7 @@ const CARD_B = {
         if (!globalThis.document) globalThis.document = { querySelector: () => null, createElement: () => ({ getContext: () => ({}) }), createRange: () => ({}) };
         const w = world();
         try {
-          ST.lsDel("eDeckOff"); ST.lsDel("eMotionOff");
+          ST.lsDel("eMotionOff");
           const u = w.under, writes = [], seen = [];
           // The card under, as the render keeps it: its class assigned whole by patchCard, its top below the stack's box.
           u.classList[Symbol.iterator] = function () { return this.s.values(); };
@@ -5647,20 +5576,6 @@ const CARD_B = {
           if (hadRebuild === undefined) delete HK.hooks.rebuildCards; else HK.hooks.rebuildCards = hadRebuild;
           w.restore();
         }
-      });
-    /* The sheet's half. With the switch off no deck class is on any card or reply (1016dk1 to dk3), so a deck rule is
-       off with it if it asks for one; the fade's transition on every card and rule asks for none, so it asks for a body
-       without the switch's class instead. */
-    check("template.html", "1016dk5 with the switch off no rule of the deck's applies: the fade's transition on the list's cards and rules is scoped to a body without deck-off, and every other rule naming a deck class asks for one the switch takes away",
-      () => {
-        const css = fs.readFileSync(join(MODDIR, "..", "template.html"), "utf8").replace(new RegExp("/[*][^]*?[*]/", "g"), "");
-        const rules = [...css.matchAll(new RegExp("([^{}]+)[{]([^{}]*)[}]", "g"))].map(m => ({ sel: m[1].trim().split(",").map(x => x.trim()), body: m[2] }));
-        const fading = rules.filter(r => r.sel.some(x => /#list [.](card|list-sep)$/.test(x)) && /transition:/.test(r.body));
-        const scoped = fading.length > 0 && fading.every(r => r.sel.every(x => x.startsWith("body:not(.deck-off) ")));
-        const away = new RegExp("[.]deck(-(near|up|open|back|return|moving|under|fresh))?(?![-a-z])");
-        const naming = rules.flatMap(r => r.sel).filter(x => /[.]deck/.test(x.replace(/:not[(][.]deck-off[)]/g, "")));
-        const loose = naming.filter(x => !away.test(x.replace(/:not[(][.]deck-off[)]/g, "")));
-        return eq([fading.length, scoped, naming.length > 10, loose.join(";") || "none"].join(","), "1,true,true,none");
       });
     /* The bar opens on hover. max-height lays the row out on every frame of that reveal, so the
        opening has to ride a length that only the clip reads, on the same tier, with the blur kept. */
@@ -6197,13 +6112,14 @@ const CARD_B = {
         return r;
       };
       const r = [run(true, 2, "close"), run(false, 2, "close"), run(true, 0, "quit-sealed"), run(false, 0, "quit-sealed"), run(false, 2, "quit-sealed"),
-        run(true, 0, "quit"), run(true, 1, "quit"), run(false, 0, "quit"), run(true, 0, "close-sealed"), run(true, 2, "close-sealed")];
+        run(true, 0, "quit"), run(true, 1, "quit"), run(false, 0, "quit"), run(true, 0, "close-sealed"), run(true, 2, "close-sealed"),
+        run(true, 2, "close-saved"), run(true, 0, "close-saved")];
       delete HK.unsavedEditors;
       const W1 = "Unsaved changes in the open editor will be lost.", WN = "Unsaved changes in {N} editors will be lost.".replace("{N}", "2");
-      check("tabs.js", "1012c4 the X names conversations and unsaved editors, Quit after the seal names unsaved editors alone and asks nothing without them, and Quit that could not seal names both; where the sign-in ended and the shell sealed them, neither",
+      check("tabs.js", "1012c4 the X and Quit after the seal name unsaved editors alone and ask nothing without them, and either one that could not seal names both; where the sign-in ended and the shell sealed them, neither",
         () => eq(r.join("|"),
           ["asked:A conversation in progress will be lost. // " + WN, "asked:" + WN, "none:-", "none:-", "asked:" + WN, "asked:A conversation in progress will be lost.",
-            "asked:A conversation in progress will be lost. // " + W1, "none:-", "none:-", "none:-"].join("|")));
+            "asked:A conversation in progress will be lost. // " + W1, "none:-", "none:-", "none:-", "asked:" + WN, "none:-"].join("|")));
     }
 
     /* 1012c5: for a quit the page hands the shell its session again before it answers "none" and before it answers "close", so the seal
@@ -6224,9 +6140,12 @@ const CARD_B = {
       start([["dp-a", "Anna"]], "dp-a");
       HK5.unsavedEditors = () => 0;
       UILANG_STORE.ssSet(KEY5, "stale"); ask5("close"); UILANG_STORE.ssSet(KEY5, "stale"); go5();
+      UILANG_STORE.ssSet(KEY5, "stale"); ask5("close-saved");
+      HK5.unsavedEditors = () => 1;
+      UILANG_STORE.ssSet(KEY5, "stale"); ask5("close-saved"); UILANG_STORE.ssSet(KEY5, "stale"); go5();
       delete HK5.unsavedEditors;
-      check("tabs.js", "1012c5 a quit hands the shell the page's session again before it answers none and before it answers close; the X does not",
-        () => eq(seen5.join("|"), "quit-sealed:none:fresh|quit-sealed:close:fresh|close:close:stale"));
+      check("tabs.js", "1012c5 a close the shell seals hands it the page's session again before it answers none and before it answers close; one it could not seal does not",
+        () => eq(seen5.join("|"), "quit-sealed:none:fresh|quit-sealed:close:fresh|close:close:stale|close-saved:none:fresh|close-saved:close:fresh"));
     }
 
     /* 1012c2: host.js wires the shell's question to the conversations and their answer back (hole 3, the page's half) */
@@ -6295,6 +6214,8 @@ const CARD_B = {
     const block = node({ "#list .card[data-id]": card, ".txt[data-v]": null }, { dataset: { v: "0" } });
     block.up[".txt[data-v]"] = block;
     copied.length = 0;
+    const hadHover = globalThis.matchMedia;
+    globalThis.matchMedia = () => ({ matches: false });
     const replyRows = CX.ctxRowsFor(block);
     const replyNames = names(replyRows);
     ["Edit this reply", "Remove from Favourites", "Show the note", "Fold this reply"].forEach(n => run(replyRows, n));
@@ -6302,17 +6223,16 @@ const CARD_B = {
     check("context-menu.js", "1012x1 a reply's menu: Copy, Copy in the other language, and the card's own Edit, Favourite, note and Fold, each pressing its control, and no row that puts the card away",
       () => eq([replyNames, ["edit", "fav", "note", "fold"].map(a => (cb[a].pressed || []).join()).join(","), copied.join(";")].join("|"),
         "Copy|Copy the PL version|-|Edit this reply|Remove from Favourites|Show the note|Fold this reply|click,click,click,click|copy:Your parcel is on its way back.;copy:Paczka do nas wraca."));
-    check("context-menu.js", "1206x5 a reply's menu leaves out Show the note while notes show on hover, and offers it once they are turned off",
+    check("context-menu.js", "1206x5 a reply's menu leaves out Show the note where there is a hover, and offers it where there is none",
       () => {
         const hadMM = globalThis.matchMedia;
-        globalThis.matchMedia = () => ({ matches: true });
         try {
-          body.classList.add("note-hover");
-          const onHover = names(CX.ctxRowsFor(block)).split("|").includes("Show the note");
-          body.classList.remove("note-hover");
-          const turnedOff = names(CX.ctxRowsFor(block)).split("|").includes("Show the note");
-          return eq([onHover, turnedOff].join("|"), "false|true");
-        } finally { body.classList.remove("note-hover"); globalThis.matchMedia = hadMM; }
+          globalThis.matchMedia = () => ({ matches: true });
+          const withHover = names(CX.ctxRowsFor(block)).split("|").includes("Show the note");
+          globalThis.matchMedia = () => ({ matches: false });
+          const without = names(CX.ctxRowsFor(block)).split("|").includes("Show the note");
+          return eq([withHover, without].join("|"), "false|true");
+        } finally { globalThis.matchMedia = hadMM; }
       });
     {
       const shutBtn = node({}, { attrs: { "aria-label": "x", "aria-expanded": "false" } });
@@ -6575,6 +6495,7 @@ const CARD_B = {
     check("context-menu.js", "1012x6 the page's right-click: a field keeps the shell's menu; a reply opens its own, and a row pressed closes it and acts; the Menu key with nothing focused opens the marked reply's, its first row focused; the arrows walk its rows, and Escape closes it; selected text keeps the shell's menu; a target with no rows stays silent; a pointerdown outside closes the menu",
       () => eq([inField, onReply, afterRow, byKey, arrows, afterEsc, overSel, silent, outside].join("|"),
         "false/0|true/1/6|0/3|true/1/true|1/0|0|false/0|false/0|1/0"));
+    if (hadHover === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = hadHover;
     CM2.setContentLangs(wasLangs2);
   } catch (e) {
     check("tabs.js", "1012 the section ran to its end", () => "threw " + String(e && e.stack || e).split(/\r?\n/).slice(0, 2).join(" "));
@@ -7146,8 +7067,8 @@ const CARD_B = {
   /* What the dialog held, by the mark each row's control carries in its markup: the rows of today's dialog. */
   /* Board 1017 took Join a team (id="setJoinTeam", the paste) out of the rows: the paste stands on the empty desk alone. */
   const DIALOG_ROWS = ['id="setAgentName"', 'id="setUiLang"', 'data-seg="theme"',
-    'data-seg="glass"', 'data-seg="motion"', 'data-seg="cols"', 'id="setColFloor"', 'data-seg="raillock"', 'data-seg="pillslock"',
-    'data-seg="notehover"', 'data-seg="deck"', 'id="setHotkey"', 'id="scListInline"', 'id="setReset"'];
+    'data-seg="motion"', 'data-seg="cols"', 'data-seg="raillock"',
+    'id="setHotkey"', 'id="scListInline"', 'id="setReset"'];
   const count = (h, s) => h.split(s).length - 1;
   const page = () => (screenHost.querySelector("#setBody") || { innerHTML: "" }).innerHTML;
   const nav = () => screenHost.innerHTML;
@@ -7203,32 +7124,32 @@ const CARD_B = {
       const ids = [...n.matchAll(/data-sx="([^"]+)"/g)].map(m => m[1]);
       const empty = SET.settingsSections().filter(s => !/class="sx-card"><div class="(set-row|sc-list|about-in)/.test(SET.settingsPageHtml(s.id, ""))).map(s => s.id);
       return (ids.indexOf("ai") < 0 && !/>AI</.test(n) && empty.join(",") === "teams" && /class="sx-sec team-off"/.test(n)
-        && ids.join(",") === "all,account,general,appearance,layout,keys,notifications,reset,about") || ids.join(",") + " empty " + empty.join(",");
+        && ids.join(",") === "all,account,general,appearance,keys,notifications,reset,about") || ids.join(",") + " empty " + empty.join(",");
     });
 
-    check("settings.js", "D3-5 searching \"blur\" finds Blur effects, and \"zzz\" shows the empty line in both languages", () => {
-      const blur = SET.settingsPageHtml("general", "blur");
+    check("settings.js", "D3-5 searching \"animations\" finds Animations, and \"zzz\" shows the empty line in both languages", () => {
+      const found = SET.settingsPageHtml("general", "animations");
       const zzz = SET.settingsPageHtml("general", "zzz");
       ST.lsSet("eUiLang", "pl");
       const zzzPl = SET.settingsPageHtml("general", "zzz");
       ST.lsDel("eUiLang");
-      const ok = blur.indexOf('data-seg="glass"') >= 0 && blur.indexOf("Blur effects") >= 0 && blur.indexOf('data-seg="theme"') < 0
+      const ok = found.indexOf('data-seg="motion"') >= 0 && found.indexOf("Animations") >= 0 && found.indexOf('data-seg="theme"') < 0
         && zzz.indexOf("No setting matches this search.") >= 0 && zzz.indexOf("set-row") < 0 && zzz.indexOf('<h2 class="sx-found" data-i18n-skip>zzz</h2>') >= 0
         && zzzPl.indexOf("Żadne ustawienie nie pasuje do tego wyszukiwania.") >= 0;
-      return ok || [blur.slice(0, 120), zzz.slice(0, 120), zzzPl.slice(0, 120)].join(" | ");
+      return ok || [found.slice(0, 120), zzz.slice(0, 120), zzzPl.slice(0, 120)].join(" | ");
     });
 
     check("settings.js", "searching Settings with plain l finds Polish rows and shortcuts with l-stroke, and excludes rows without it", () => {
       const hadLang = ST.lsGet("eUiLang");
       ST.lsSet("eUiLang", "pl");
       try {
-        const plain = SET.settingsPageHtml("general", "tlo");
-        const stroke = SET.settingsPageHtml("general", "tło");
-        const upper = SET.settingsPageHtml("general", "TŁO");
+        const plain = SET.settingsPageHtml("general", "wylacza");
+        const stroke = SET.settingsPageHtml("general", "wyłącza");
+        const upper = SET.settingsPageHtml("general", "WYŁĄCZA");
         const scPlain = SET.settingsPageHtml("general", "przelacz");
         const scStroke = SET.settingsPageHtml("general", "przełącz");
-        const glassOk = [plain, stroke, upper].every(
-          h => h.indexOf('data-seg="glass"') >= 0 && h.indexOf('data-seg="theme"') < 0
+        const rowOk = [plain, stroke, upper].every(
+          h => h.indexOf('data-seg="motion"') >= 0 && h.indexOf('data-seg="theme"') < 0
         );
         const scOk = [scPlain, scStroke].every(
           h => h.indexOf('id="scListInline"') >= 0 && h.indexOf('data-seg="theme"') < 0
@@ -7251,22 +7172,22 @@ const CARD_B = {
         } finally {
           screenHost.querySelector = origQs;
         }
-        return (glassOk && scOk && inlineOk) || JSON.stringify({ glassOk, scOk, inlineOk });
+        return (rowOk && scOk && inlineOk) || JSON.stringify({ rowOk, scOk, inlineOk });
       } finally {
         if (hadLang == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", hadLang);
       }
     });
 
     check("settings.js", "D3-6 Reset defaults clears the same keys as the dialog's did, and leaves the name, the reply language and the tabs", () => {
-      const TODAY = ["eTheme", "eGlassOff", "eMotionOff", "eUiLang", "ePillsLock", "eRailLock", "ePills", "eRail", "eShortcuts", "eHdrPills",
-        "eNoteHover", "eDeckOff", "eRailW", "eFactsW", "eFactsH", "eCollapsed", "eHotkey"];
+      const TODAY = ["eTheme", "eMotionOff", "eUiLang", "eRailLock", "ePills", "eRail", "eShortcuts", "eHdrPills",
+        "eRailW", "eFactsW", "eFactsH", "eCollapsed", "eHotkey"];
       const KEEP = ["eAgent", "eLang", "eTourSeen", "eCatalogFolder"];
-      const was = TODAY.concat(KEEP).map(k => [k, ST.lsGet(k)]), wasNs = [["Cols", ST.nsGet("Cols")], ["Floor", ST.nsGet("Floor")]];
+      const was = TODAY.concat(KEEP).map(k => [k, ST.lsGet(k)]), wasNs = [["Cols", ST.nsGet("Cols")]];
       try {
       TODAY.concat(KEEP).forEach(k => ST.lsSet(k, k === "eUiLang" ? "en" : k === "eShortcuts" ? "{}" : "1"));
-      ST.nsSet("Cols", "2"); ST.nsSet("Floor", "30");
+      ST.nsSet("Cols", "2");
       SET.resetAllSettings();
-      const left = TODAY.filter(k => ST.lsGet(k) != null).concat(ST.nsGet("Cols") != null ? ["ns:Cols"] : [], ST.nsGet("Floor") != null ? ["ns:Floor"] : []);
+      const left = TODAY.filter(k => ST.lsGet(k) != null).concat(ST.nsGet("Cols") != null ? ["ns:Cols"] : []);
       const lost = KEEP.filter(k => ST.lsGet(k) == null);
       return (!left.length && !lost.length) || "still there " + left.join(",") + "; lost " + lost.join(",");
       } finally {
@@ -7280,11 +7201,11 @@ const CARD_B = {
       const calls = [];
       const prev = globalThis.window.E_HOST;
       /* Reset clears the motion key the later screen-tab checks still need reduced, so put every key back. */
-      const KEYS = ["eTheme", "eGlassOff", "eMotionOff", "eUiLang", "ePillsLock", "eRailLock", "ePills", "eRail",
-        "eShortcuts", "eHdrPills", "eNoteHover", "eDeckOff", "eRailW", "eFactsW", "eFactsH", "eCollapsed",
+      const KEYS = ["eTheme", "eMotionOff", "eUiLang", "eRailLock", "ePills", "eRail",
+        "eShortcuts", "eHdrPills", "eRailW", "eFactsW", "eFactsH", "eCollapsed",
         "eHotkey", "eQuitOnClose"];
       const was = KEYS.map(k => [k, ST.lsGet(k)]);
-      const wasNs = [["Cols", ST.nsGet("Cols")], ["Floor", ST.nsGet("Floor")]];
+      const wasNs = [["Cols", ST.nsGet("Cols")]];
       globalThis.window.E_HOST = Object.assign({}, prev, {
         loginItemState: () => ({ openAtLogin: true }),
         setLoginItem: (on) => { calls.push(["login", !!on]); },
@@ -7414,7 +7335,7 @@ const CARD_B = {
           ST.lsSet("eUiLang", "pl");
           const scTurned = sSCL.scFold("Łóżko") !== "lozko"
             && sSCL.shortcutsListHtml(sSCL.scFold("przelacz")).indexOf('data-sc="langToggle"') < 0;
-          const setTurned = sSET.settingsPageHtml("general", "tlo").indexOf('data-seg="glass"') < 0;
+          const setTurned = sSET.settingsPageHtml("general", "wylacza").indexOf('data-seg="motion"') < 0;
           return (scTurned && setTurned) || JSON.stringify({ scTurned, setTurned });
         } finally {
           if (hadLang == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", hadLang);
@@ -7964,14 +7885,14 @@ const CARD_B = {
       start([["t-a", "Anna"], ["t-b", "Bartek"]], "t-a");
       SET.openSettings();
       const countBefore = T.tabs.length + STAB.screens.length;
-      const blurHtml = SET.settingsPageHtml("general", "blur");
-      const filters = blurHtml.indexOf("Blur effects") >= 0;
-      box.value = "blur";
+      const rowHtml = SET.settingsPageHtml("general", "animations");
+      const filters = rowHtml.indexOf("Animations") >= 0;
+      box.value = "animations";
       if (box.oninput) box.oninput();
       const stillSettings = STAB.screenOn === "settings" && body.classList.contains("screen-on");
       const countAfter = T.tabs.length + STAB.screens.length;
       const countOk = countBefore === countAfter;
-      const found = String((screenHost.querySelector("#setBody") || {}).innerHTML || "").indexOf("Blur effects") >= 0;
+      const found = String((screenHost.querySelector("#setBody") || {}).innerHTML || "").indexOf("Animations") >= 0;
       STAB.screenFind("settings").set("");
       box.value = "";
       STAB.clearScreenOn();
@@ -8947,7 +8868,7 @@ const CARD_B = {
     for (const rc of refused) {
       fresh("en");
       if (rc.held) {
-        S.scTake("rename", 1, { code: "F9", key: "F9", ctrl: 0, alt: 0, shift: 0, meta: 0 });
+        S.scTake("rename", { code: "F9", key: "F9", ctrl: 0, alt: 0, shift: 0, meta: 0 });
         S.saveShortcuts();
       }
       const before = sig("rename");
@@ -9283,7 +9204,7 @@ const CARD_B = {
         modalCard.fields()[0].value = "typed";
         const n2 = bubbles.length;
         next.onclick();
-        const dirtyNext = [bubbles.length - n2, /Moved on without saving the changes/.test(bubbles[bubbles.length - 1].innerHTML), modalEl.shells.length].join("|");
+        const dirtyNext = [bubbles.length - n2, /Changes not saved/.test(bubbles[bubbles.length - 1].innerHTML), modalEl.shells.length].join("|");
         UL.takeStandingUndo(false);
         return eq([beside, clean, dirtyNext, modalCard.fields()[0].value].join(" || "), "0|1|two|typed || 0 || 1|true|0 || typed");
       });
@@ -9725,7 +9646,7 @@ const CARD_B = {
       () => tourWith(() => {
         const intentAt = twoTyped(), n = bubbles.length;
         DL.closeAllDialogs();
-        const closed = [modalEl.hidden, bubbles.length - n, /Moved on without saving the changes/.test(bubbles[bubbles.length - 1].innerHTML)].join("|");
+        const closed = [modalEl.hidden, bubbles.length - n, /Changes not saved/.test(bubbles[bubbles.length - 1].innerHTML)].join("|");
         UL.takeStandingUndo(false);
         const back = [titleOf(modalCard), modalCard.fields()[0].value, at().join(",") === intentAt, modalEl.shells.length,
           modalEl.shells[0] && titleOf(modalEl.shells[0]), modalEl.shells[0] && modalEl.shells[0].kids[0].fields[0].value].join("|");

@@ -167,9 +167,7 @@ Object.defineProperty(globalThis, "eSpellFix", { get: () => spell.eSpellFix });
 Object.defineProperty(globalThis, "toastSerial", { get: () => uiLang.toastSerial });
 Object.defineProperty(globalThis, "scReady", { get: () => shortcuts.scReady });
 Object.defineProperty(globalThis, "scMap", { get: () => shortcuts.scMap });
-Object.defineProperty(globalThis, "scMap2", { get: () => shortcuts.scMap2 });
 Object.defineProperty(globalThis, "scCaptureId", { get: () => shortcutsList.scCaptureId });
-Object.defineProperty(globalThis, "scCaptureSlot", { get: () => shortcutsList.scCaptureSlot });
 Object.defineProperty(globalThis, "scRepaint", { get: () => shortcutsList.scRepaint });
 Object.defineProperty(globalThis, "E_CATALOG_VERSION", { get: () => catalog.E_CATALOG_VERSION });
 Object.defineProperty(globalThis, "E_CATALOG_REV", { get: () => catalog.E_CATALOG_REV });
@@ -318,6 +316,7 @@ function boot(){
   try{ document.documentElement.lang=uiLang.uiLang(); }catch(e){}
   theme.applyTheme();
   theme.watchSystemTheme();
+  theme.watchSystemGlass();
   // The quiet switch on the root, and the watch on the system's own
   motion.wireStill();
   // The header's mark turns with the fifth, unless a quiet switch holds it
@@ -415,11 +414,6 @@ function boot(){
   facts.wireFactsCopy();
   facts.wireFactsEditor();
 
-
-  /* A rescue that must also survive the NEXT boot: applied here, before anything glass is
-     drawn, and readable in the maintenance panel. */
-  try{ if(storage.lsGet("eGlassOff")==="1") document.body.classList.add("glass-off"); }catch(e){}
-  try{ if(storage.lsGet("eNoteHover")!=="0") document.body.classList.add("note-hover"); }catch(e){}
 
   // The fields that watch their own cut, the X, and the body wrapper
   cutText.wireCutFields();

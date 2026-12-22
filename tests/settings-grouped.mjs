@@ -111,8 +111,8 @@ try {
   const fixedIds = SC.SC_DEFS.filter(d => d.fixed).map(d => d.id);
   const sepAt = html.indexOf('class="sc-sep"'), lastGroupAt = html.lastIndexOf('<div class="sc-group"');
   const fixedRows = fixedIds.map(id => new RegExp('<div class="sc-row"[^>]*data-sc="' + id + '">[\\s\\S]*?</button></div></div>').exec(html.slice(0, sepAt < 0 ? html.length : sepAt)));
-  check(sepAt > lastGroupAt && sepAt > 0 && fixedRows.every(m => m && m[0].indexOf("sc-alt") < 0 && (m[0].match(/<button/g) || []).length === 1),
-    "dgr3 the " + fixedIds.length + " fixed keys stand in their groups with one greyed key and no second slot, and the fixed keys' line follows the last group: " + fixedRows.filter(Boolean).length + " found");
+  check(sepAt > lastGroupAt && sepAt > 0 && fixedRows.every(m => m && (m[0].match(/<button/g) || []).length === 1),
+    "dgr3 the " + fixedIds.length + " fixed keys stand in their groups with one greyed key, and the fixed keys' line follows the last group: " + fixedRows.filter(Boolean).length + " found");
 
   const found = SL.shortcutsListHtml("copy");
   const foundGroups = found.split('<div class="sc-group"').slice(1);
@@ -214,7 +214,7 @@ try {
   /* dgr17, dgr18: the screen opened as the Menu opens it, over a page element that holds only what is drawn into it. */
   const SCREENS = await import(MOD("screen-tabs.js"));
   const ASKS = ["signinState", "buyState", "storeState", "loginItemState", "sizeState", "hotkeyState", "trayNotesState", "deskAiSettings", "aiState"];
-  const PAGES = ["", "account", "general", "appearance", "layout", "keys", "notifications", "ai", "reset", "about"];
+  const PAGES = ["", "account", "general", "appearance", "keys", "notifications", "ai", "reset", "about"];
   const openings = settings => {
     const state = { signinState: SIGNED, buyState: { offer: true }, storeState: OFFER.storeState(), loginItemState: { openAtLogin: false },
       sizeState: { steps: [90, 100, 110], percent: 100 }, hotkeyState: { accel: "Control+Shift+Space", def: "Control+Shift+Space" }, trayNotesState: { on: true },
