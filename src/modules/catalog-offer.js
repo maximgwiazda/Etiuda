@@ -288,8 +288,9 @@ function ecKeyBubOpen(key){
 function ecRowMain(row){
   return row.querySelector("[data-ec-eject]")||row.querySelector("[data-ec-load],[data-ec-kept-load]")||row.querySelector("[data-ec-look]");
 }
+const ecRowsShown=box=>Array.from(box.querySelectorAll(".ec-row")).filter(r=>!r.closest("[hidden]") && !r.closest(".ec-folded"));
 function ecRowsRove(box,on){
-  const rows=Array.from(box.querySelectorAll(".ec-row"));
+  const rows=ecRowsShown(box);
   const at=on&&rows.indexOf(on)>-1 ? on : (rows.find(r=>r.classList.contains("is-loaded"))||rows[0]);
   rows.forEach(r=>{ r.tabIndex=r===at ? 0 : -1; });
 }
@@ -298,6 +299,17 @@ function wireEcRows(box){
   if(box._ecRows || typeof box.addEventListener!=="function") return;
   box._ecRows=true;
   box.addEventListener("focusin",e=>{ const r=e.target.closest&&e.target.closest(".ec-row"); if(r) ecRowsRove(box,r); });
+  box.addEventListener("click",e=>{
+    const head=e.target.closest&&e.target.closest(".ec-pn[data-ec-panel]>.ec-group");
+    if(!head || ecMatch || e.target.closest("a,input,[data-tip]")) return;
+    const pn=head.parentNode, word=pn.getAttribute("data-ec-panel"), folded=!ecFolded.has(word);
+    if(folded) ecFolded.add(word); else ecFolded.delete(word);
+    pn.classList.toggle("ec-folded",folded);
+    const tw=head.querySelector(".ec-tw");
+    if(tw) tw.setAttribute("aria-expanded",folded?"false":"true");
+    ecRowsRove(box,null);
+    if(!folded) markCutText(pn);
+  });
   /* The right-click list's file acts (context-menu.js catalogRows): Show in folder, Copy the path, and Delete, which asks on the row. */
   box.addEventListener("ec-file-act",e=>{
     const r=e.target.closest&&e.target.closest(".ec-row"), name=r ? r.getAttribute("data-ec-file")||"" : "", act=e.detail;
@@ -328,7 +340,7 @@ function wireEcRows(box){
       return;
     }
     if(["ArrowDown","ArrowUp","Home","End"].indexOf(e.key)<0) return;
-    const rows=Array.from(box.querySelectorAll(".ec-row")), n=rows.length, at=rows.indexOf(row);
+    const rows=ecRowsShown(box), n=rows.length, at=rows.indexOf(row);
     const to=e.key==="Home" ? 0 : e.key==="End" ? n-1 : Math.max(0,Math.min(n-1,at+(e.key==="ArrowUp"?-1:1)));
     e.preventDefault(); e.stopPropagation();
     ecRowsRove(box,rows[to]);
@@ -587,10 +599,11 @@ function paintCatalogList(){
     ecKeyBubClose();
     closeTeamBubble("ePrivateBubble");
     const rows=ecGroupedRows(tops,under,alone,sided || parts.grouped || !!(content && content.team) || away, !!(content && content.team) || away); /* the headings stand wherever the desk is on a team */
-    box.innerHTML=rows.length?rows.join(""):ecEmptyHtml();
+    box.innerHTML=rows.length?ecColsHtml(!!(content && content.team) || away || tops.some(x=>x.team))+rows.join(""):ecEmptyHtml();
     const take=box.querySelector("button[data-ec-import]"), dirBtn=box.querySelector("button[data-ec-folder]");
     if(take) take.onclick=importCatalogHere;
     if(dirBtn) dirBtn.onclick=()=>eOpenCatalogFolder();
+    if(ecMatch) ecApplyFind(box.closest(".manage-secbody")||box);
     markCutText(box);
     wireEcKeys(box);
     wireEcRows(box);
@@ -1445,7 +1458,8 @@ function ecGroupHtml(word,marks){
   let hints=[];
   hints=marks && word!=="Team catalogs" ? [t("Private hides this catalog from the team leader."), t("Otherwise the team leader sees its name and whether it is in use, and can take a copy without asking.")] : []; /* plant:private-hints */
   const lead=hints.length && word==="Personal catalogs" ? [] : [word==="Team catalogs"?ecTeamSentence():t(EC_GROUP_SENTENCE.get(word))];
-  return '<div class="ec-group"><span>'+esc(t(word))+'</span>'+lead.map(s=>'<small>'+esc(s)+'</small>').join("")
+  return '<div class="ec-group"><button type="button" class="ec-tw" aria-expanded="'+(ecFolded.has(word)?"false":"true")+'" aria-label="'+esc(t(word))+'"></button>'
+    +'<span>'+esc(t(word))+'</span>'+lead.map(s=>'<small>'+esc(s)+'</small>').join("")
     +hints.map(s=>'<small class="ec-privhint">'+esc(s)+'</small>').join("")+'</div>';
 }
 /* The team group's sentence names the team where the desk is on one team: by its own name with the lead beside it, else by its lead alone.
@@ -1460,13 +1474,48 @@ function ecTeamSentence(){
   return (lead?t("{TEAM}, led by {LEAD}: everyone on the team works from the same revision."):t("{TEAM}: everyone on the team works from the same revision."))
     .replace(/\{TEAM\}|\{LEAD\}/g,m=>m==="{TEAM}"?name:lead);
 }
-/* A PANEL OF CATALOGS is a Settings group: its title and sentence, the column headings once, and the rows, each a subgrid of the
-   panel's one grid, so the columns line up in any language. `share` false leaves out the Sharing heading, whose column then takes no
-   room while its cells are empty (a desk with no team). */
-function ecPanelHtml(word,rows,share){
+/* THE TABLE'S COLUMN NAMES, once over every group; each row is a subgrid of the list's one grid, so the columns line up in any
+   language. `share` false leaves out the Sharing heading, whose column then takes no room while its cells are empty (a desk with no team). */
+function ecColsHtml(share){
   const col=w=>'<span>'+esc(t(w))+'</span>';
-  return '<section class="sx-card ec-pn" data-ec-panel="'+esc(word)+'">'+ecGroupHtml(word,share)+'<div class="ec-body">'
-    +'<div class="ec-cols">'+col("Catalog")+col("Revision")+col("Contents")+(share?col("Sharing"):'')+'</div>'+rows.join("")+'</div></section>';
+  return '<div class="ec-cols">'+col("Catalog")+col("Revision")+col("Contents")+(share?col("Sharing"):'')+'</div>';
+}
+/* A GROUP OF CATALOGS folds under its title and sentence. Folded groups stay folded while the desk runs; `share` asks for the
+   Private words under the title. */
+const ecFolded=new Set();
+function ecPanelHtml(word,rows,share){
+  return '<section class="sx-card ec-pn'+(ecFolded.has(word)?" ec-folded":"")+'" data-ec-panel="'+esc(word)+'">'
+    +ecGroupHtml(word,share)+'<div class="ec-body">'+rows.join("")+'</div></section>';
+}
+/* A LIBRARY SEARCH over the catalogs: only the rows that hold the words stand, a group with none goes, a folded group opens
+   while words stand. `match` is null with no search; the next paint asks it again. */
+let ecMatch=null;
+const ecRowText=r=>Array.from(r.children).filter(c=>!c.classList.contains("ec-acts")).map(c=>c.textContent).join(" ");
+function ecFind(sec,match){
+  ecMatch=match;
+  return ecApplyFind(sec);
+}
+function ecApplyFind(sec){
+  let hit=false;
+  const show=(el,on)=>{ if(on) el.removeAttribute("hidden"); else el.setAttribute("hidden",""); };
+  sec.querySelectorAll(".ec-pn").forEach(pn=>{
+    const title=pn.querySelector(":scope>.ec-group>span"), whole=!!ecMatch && !!title && ecMatch(title.textContent);
+    const rows=Array.from(pn.querySelectorAll(pn.classList.contains("ec-here") ? ".set-row" : ".ec-row"));
+    let any=false;
+    rows.forEach(r=>{
+      const on=!ecMatch || whole || ecMatch(pn.classList.contains("ec-here") ? r.textContent : ecRowText(r));
+      show(r,on); if(on) any=true;
+    });
+    const stands=!ecMatch || whole || any;
+    show(pn,stands);
+    const word=pn.getAttribute("data-ec-panel");
+    if(word) pn.classList.toggle("ec-folded",!ecMatch && ecFolded.has(word));
+    if(word) { const tw=pn.querySelector(".ec-tw"); if(tw) tw.setAttribute("aria-expanded",pn.classList.contains("ec-folded")?"false":"true"); }
+    if(ecMatch && stands) hit=true;
+  });
+  const cols=sec.querySelector(".ec-cols");
+  if(cols) show(cols,!ecMatch || Array.from(sec.querySelectorAll(".ec-pn[data-ec-panel]")).some(p=>!p.hidden));
+  return hit;
 }
 /* The panels: Team catalogs and Personal catalogs where the desk is on a team or one of its own was taken up by the team, and one
    Catalogs panel otherwise. A row is the team's where the lead signed its file; the catalog in use stands first in its panel, the rest
@@ -1640,6 +1689,7 @@ function wireHostCatalogWatch(){
 export {
   atGap,
   paintCatalogList,
+  ecFind,
   eOfferCatalog,
   eOfferCatalogAtBoot,
   acceptOffer,

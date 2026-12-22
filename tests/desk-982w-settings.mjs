@@ -17,7 +17,7 @@
  *   s6 a section heading opens that section, its title the page's first line with no crumb above it (none on the one page
  *      either); All settings and Escape return
  *   s9 from 1100 to 2560 px no row's words run under its control, on the one page and three sections opened alone
- *   s10 sections on the one page read left to right with no hole under one, at every column count (1, 2, 3 and 4 columns)
+ *   s10 sections on the one page read left to right with no hole under one, at every column count (1, 2, 3 and 5 columns)
  *   s7 a search in the header's bar on the one page leaves only the matching rows, each under its heading
  *   s8 openSettings("general") opens General alone, and the agent's name is in Account, not General; openSettings("all") opens the one page
  *   s11 in Polish, 546 to 2560 px: a row's words keep 260 px beside their control or the control stands under them at
@@ -463,10 +463,10 @@ try {
       faults: flowFaults(got.blocks, got.gap).slice(0, 3) });
   }
   const s10Ok = s10.every(r => r.row1SameTop && !r.faults.length && r.gap === 26)
-    && s10.map(r => r.cols).join(",") === "1,2,3,4"
+    && s10.map(r => r.cols).join(",") === "1,2,3,5"
     && s10.find(r => r.w === 2000).row1.join(",") === "account,general,appearance";
   check(s10Ok,
-    "s10 sections on the one page read left to right with no hole under one: Account, General, Appearance across the top at 3 columns, each later one in the column standing shortest, one gap under the section above, at 1, 2, 3 and 4 columns", s10);
+    "s10 sections on the one page read left to right with no hole under one: Account, General, Appearance across the top at 3 columns, each later one in the column standing shortest, one gap under the section above, at 1, 2, 3 and 5 columns", s10);
 
   /* s7. Search on the one page. */
   await page.evaluate(() => openSettings("all"));

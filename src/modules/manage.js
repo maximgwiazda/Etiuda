@@ -9,7 +9,7 @@ import { storedCatalog } from "./catalog.js";
 import { CATS, CONTENT_LANGS, tagChangedAt } from "./content-model.js";
 import { v2ChangedAt } from "./catalog-v2.js";
 import { catToggle, closeModal, dressDialogInputs, modalFront, openCover, wireFolds } from "./dialog.js";
-import { markCutText } from "./cut-text.js";
+import { CUT_SEL, markCut, markCutText } from "./cut-text.js";
 import { openIntentEditor, openCategoryEditor } from "./editors.js";
 import { ICON_FOLDER, ICON_CHEVRON_R, ICON_EYE_SHUT, ICON_EYE_OPEN, ICON_EDIT, ICON_TRASH, ICON_STAR_ON, ICON_STAR_OFF, ICON_PLUS, ICON_ROLE_ALWAYS } from "./icons.js";
 import { intentNavName, varMark } from "./intent-text.js";
@@ -34,7 +34,7 @@ import { $, flowColumns, focusKey, focusRingOn, focusSame, originOf } from "./do
 import { macroBlockCount, recountMacros, totalMacroCount } from "./card-counts.js";
 import { rebuildCards } from "./rebuild.js";
 import { render } from "./render.js";
-import { paintCatalogList } from "./catalog-offer.js";
+import { paintCatalogList, ecFind } from "./catalog-offer.js";
 import { eHasHistory, toggleHistory } from "./catalog-history.js";
 import { eCatalogFolder, eCatalogFolderPinned, eChooseCatalogFolder, eHost, eOpenCatalogFolder } from "./host.js";
 import { cards, catOrder, mgOpen, cardCounts } from "./app-state.js";
@@ -105,13 +105,20 @@ function stripLeadingGreetingAndPax(s){
   return str.replace(/^(?:\{(?:GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME_NOMINATIVE)(?::[^{}]*)?\}[,\s.!?\-\u2013\u2014]*\s*)+/i, "");
 }
 
+/* A VARIABLE IN A TABLE reads as words, never as its code: varMark's, and a catalog's own name in small letters. */
+const MG_VAR_RE=/\{([A-Z][A-Z0-9_]*)(?::[^{}]*)?\}/g;
+function varWords(name){
+  const mark=varMark(name);
+  return mark!==name ? mark : t(name).toLowerCase().replace(/_/g," ");
+}
+
 function mgCardOpensWithText(m){
   const l = cardLang(m);
   const ps = ownParts(m, l);
   const raw = (ps && ps[0]) || "";
   if(!raw) return "";
   const stripped = stripLeadingGreetingAndPax(raw);
-  return stripped.replace(/\s+/g, " ").replace(/\{([A-Z][A-Z0-9_]*)(?::([^{}]*))?\}/g, "$1").trim();
+  return stripped.replace(/\s+/g, " ").replace(MG_VAR_RE, (all, name) => varWords(name)).trim();
 }
 
 function mgCardOpensWithHtml(m){
@@ -121,7 +128,7 @@ function mgCardOpensWithHtml(m){
   if(!raw) return "";
   const stripped = stripLeadingGreetingAndPax(raw);
   const escStr = esc(stripped.replace(/\s+/g, " ").trim());
-  return escStr.replace(/\{([A-Z][A-Z0-9_]*)(?::([^{}]*))?\}/g, (match, name) => '<span class="lw-tok">' + name + '</span>');
+  return escStr.replace(MG_VAR_RE, (all, name) => '<u class="lw-var">' + esc(varWords(name)) + '</u>');
 }
 
 function mgCardLangsText(m){
@@ -1109,6 +1116,7 @@ function applyLibView(page){
       } else if(show && !off && key==="who"){
         d.querySelectorAll(".lw-name[data-wrow]").forEach(r=>r.removeAttribute("hidden"));
       }
+      if(key==="data") ecFind(d,null);
     } else {
       let hit=false;
       if(d.classList && d.classList.contains("team-off")){
@@ -1151,6 +1159,8 @@ function applyLibView(page){
           if(!q || libFold(name).indexOf(q)>=0) r.removeAttribute("hidden");
           else r.setAttribute("hidden","");
         });
+      } else if(key==="data"){
+        hit=ecFind(d,s=>libFold(s).indexOf(q)>=0);
       } else {
         hit=libFold(d.textContent).indexOf(q)>=0;
       }
@@ -1293,6 +1303,10 @@ function wireLibShell(page){
     at.addEventListener("scroll", ()=>{
       if(libOn==="intents" || libOn==="all" || libFold(libQuery)) markChipOverflow({ scroll: true });
     }, { passive: true });
+    /* A row the browser has just laid out has its cut lines marked then. */
+    at.addEventListener("contentvisibilityautostatechange", e=>{
+      if(!e.skipped && e.target.querySelectorAll) e.target.querySelectorAll(CUT_SEL).forEach(markCut);
+    }, true);
   }
 }
 const ICON_GRIP = '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="6" cy="4" r="1.2"/><circle cx="10" cy="4" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="10" cy="8" r="1.2"/><circle cx="6" cy="12" r="1.2"/><circle cx="10" cy="12" r="1.2"/></svg>';

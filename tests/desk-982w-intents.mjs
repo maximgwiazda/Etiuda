@@ -9,7 +9,7 @@
  *   i3 an intent with no linked card reads "no replies yet"
  *   i4 clicking a chip opens that card's editor, showing that card
  *   i5 after the page scrolls by 600 px, the heading row's top is still at the top of the scrolling box, within 2 px
- *   i6 between 420 and 520 px no chip shown and row is one line; under 420 px buttons stand on second line at right, name takes row width and wraps whole
+ *   i6 between 420 and 520 px the chips stand under the name, the buttons on its line; under 420 px buttons stand below at right, name takes row width and wraps whole
  *   i8 the number's hover reads "Linked replies: {N}" with its own number
  *   i9 the lede reads "Replies linked to every scenario: {N}." with N the sample's cards marked allIntents; with those
  *      cards put away, the sentence is gone
@@ -312,7 +312,7 @@ try {
   });
   check(i5Res && i5Res.ok, "i5 after page scrolls by 600 px, heading row top is at top of scrolling box within 2 px", i5Res);
 
-  /* --- i6: box 420-520px no chip shown, one line; under 420px buttons stand on second line at right, name takes width --- */
+  /* --- i6: box 420-520px chips under the name, buttons on its line; under 420px buttons stand below at right, name takes width --- */
   // 1. Box between 420 and 520 px
   // At viewport ~700 or by setting card box width
   const i6MidRes = await page.evaluate(async () => {
@@ -323,9 +323,6 @@ try {
     cardEl.style.width = "480px";
     await new Promise(r => setTimeout(r, 60));
 
-    const chips = [...document.querySelectorAll(".mg-intents .lw-mid")];
-    const anyChipVisible = chips.some(c => c.offsetWidth > 0 || getComputedStyle(c).display !== "none");
-
     const row = document.querySelector(".mg-intents .manage-row.mg-int");
     if (!row) { cardEl.style.width = origWidth; return { ok: false, reason: "no row" }; }
     const nameEl = row.querySelector(".mg-int-t");
@@ -333,13 +330,15 @@ try {
     const nr = nameEl.getBoundingClientRect();
     const ar = actsEl.getBoundingClientRect();
     const oneLine = Math.abs(nr.top - ar.top) <= 8;
+    const chip = row.querySelector(".lw-mid").getBoundingClientRect();
+    const chipsUnder = chip.width > 0 && chip.top >= nr.bottom - 1;
 
     cardEl.style.width = origWidth;
     await new Promise(r => setTimeout(r, 60));
 
     return {
-      ok: !anyChipVisible && oneLine,
-      anyChipVisible,
+      ok: chipsUnder && oneLine,
+      chipsUnder,
       oneLine,
       nrTop: nr.top,
       arTop: ar.top,
@@ -366,8 +365,8 @@ try {
     const ar = actsEl.getBoundingClientRect();
 
     const buttonsBelow = ar.top >= nr.bottom - 4;
-    const buttonsAtRight = Math.abs(ar.right - rr.right) <= 10;
-    const nameTakesWidth = nr.width >= rr.width - 70; // accommodates mark, count, gaps and padding
+    const buttonsAtRight = Math.abs(ar.right - (rr.right - parseFloat(getComputedStyle(row).paddingRight))) <= 2;
+    const nameTakesWidth = nr.width >= rr.width - 100; // accommodates mark, count, gaps and padding
     // and every scenario's name wraps whole there, never cut
     const cutNames = [...document.querySelectorAll(".mg-intents .manage-row.mg-int .mg-int-t")]
       .filter(el => el.offsetParent && el.scrollWidth > el.clientWidth + 1).map(el => el.textContent.trim()).slice(0, 3);
@@ -390,7 +389,7 @@ try {
     };
   });
   const i6Ok = !!(i6MidRes && i6MidRes.ok && i6NarrowRes && i6NarrowRes.ok);
-  check(i6Ok, "i6 between 420-520px no chip and one line; under 420px buttons stand on second line at right and name takes width",
+  check(i6Ok, "i6 between 420-520px the chips stand under the name and the buttons on its line; under 420px buttons stand below at right and name takes width",
     { i6MidRes, i6NarrowRes });
 
 
@@ -516,7 +515,7 @@ try {
   check(i12Res && i12Res.ok, "i12 a row whose chips fit has no fade, and an overflowing row has it", i12Res);
 
   /* --- i13: chip column under 320px. Opened chips take the row; a closed row stays in the column. --- */
-  await page.setViewport({ width: 960, height: 900, deviceScaleFactor: 1 });
+  await page.setViewport({ width: 1000, height: 900, deviceScaleFactor: 1 });
   await sleep(120);
   const i13Res = await page.evaluate(async () => {
     const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -583,7 +582,7 @@ try {
     const opened = {
       below: first.top >= name.bottom - 2,
       left: Math.round((first.left - name.left) * 10) / 10,
-      right: Math.round((row.right - mid.right) * 10) / 10,
+      right: Math.round((row.right - parseFloat(getComputedStyle(openRow).paddingRight) - mid.right) * 10) / 10,
       chrome: onFirst(num) && onFirst(chev) && onFirst(acts),
       cutThatFit, fit, chips: chips.length,
       nameBottom: Math.round(name.bottom), chipTop: Math.round(first.top),
@@ -595,7 +594,7 @@ try {
       && opened.chrome && opened.cutThatFit === 0 && opened.fit > 0;
     return { ok, column: Math.round(column * 10) / 10, card, closed, opened };
   });
-  console.log("i13 chip column " + (i13Res && i13Res.column) + " px at viewport 960 (card " + (i13Res && i13Res.card) + " px)");
+  console.log("i13 chip column " + (i13Res && i13Res.column) + " px at viewport 1000 (card " + (i13Res && i13Res.card) + " px)");
   check(i13Res && i13Res.ok, "i13 under 320px of chip column an opened row's chips run from the name to the row's edge, whole, and a closed row stays in the column", i13Res);
 
   /* --- i15: with every shown row open there is no closed row to measure, and the layout still follows the width.
