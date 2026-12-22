@@ -40411,7 +40411,7 @@ What is typed here stays in this browser.`;
         l,
         i,
         '<div class="mf"><label>Name</label><input id="' + langFieldId("ce", "name", l) + '" value="' + esc(origFor(l)) + '" autocomplete="off" spellcheck="false" placeholder="' + esc(i ? orig : "") + '" aria-label="' + esc(t("Category name")) + " (" + esc(langEndonym(l)) + ')"></div>'
-      )).join("") + '<div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">' + iconGrid() + '</div></div><div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">' + colGrid() + '</div></div><label class="ce-sup" title="' + esc(t("Make this a supporting category, relevant regardless of the scenario")) + '"><input type="checkbox" id="ceAlways"' + (always ? " checked" : "") + "><span>" + esc(t("Supporting category")) + "</span></label>",
+      )).join("") + '<div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">' + iconGrid() + '</div><input type="hidden" id="ceIcon" value="' + esc(iconKey) + '"></div><div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">' + colGrid() + '</div><input type="hidden" id="ceColour" value="' + (slot == null ? "" : slot) + '"></div><label class="ce-sup" title="' + esc(t("Make this a supporting category, relevant regardless of the scenario")) + '"><input type="checkbox" id="ceAlways"' + (always ? " checked" : "") + "><span>" + esc(t("Supporting category")) + "</span></label>",
       /* DELETE LIVES HERE, not on the pill - there it could only appear on an empty
          category, so an undeletable category simply had no control and nothing said why.
          Always present, greyed with the reason in its tooltip - teaching the rule instead
@@ -40446,20 +40446,28 @@ What is typed here stays in this browser.`;
     CONTENT_LANGS.forEach((l) => {
       if (nameEls[l]) nameEls[l].oninput = drawPrev;
     });
-    own("#ceIcons").onclick = (e) => {
-      const b = e.target.closest("[data-ic]");
-      if (!b) return;
-      iconKey = b.getAttribute("data-ic");
+    const icField = own("#ceIcon"), colField = own("#ceColour");
+    icField.oninput = () => {
+      iconKey = icField.value;
       markOn("[data-ic]", "data-ic", iconKey);
       drawPrev();
     };
+    colField.oninput = () => {
+      slot = colField.value === "" ? null : +colField.value;
+      markOn("[data-col]", "data-col", colField.value);
+      drawPrev();
+    };
+    const hold = (field, v) => {
+      field.value = v;
+      field.oninput();
+    };
+    own("#ceIcons").onclick = (e) => {
+      const b = e.target.closest("[data-ic]");
+      if (b) hold(icField, b.getAttribute("data-ic"));
+    };
     own("#ceCols").onclick = (e) => {
       const b = e.target.closest("[data-col]");
-      if (!b) return;
-      const v = b.getAttribute("data-col");
-      slot = v === "" ? null : +v;
-      markOn("[data-col]", "data-col", slot == null ? "" : slot);
-      drawPrev();
+      if (b) hold(colField, b.getAttribute("data-col"));
     };
     const supBox = own("#ceAlways");
     supBox.onchange = () => {
@@ -41049,7 +41057,7 @@ What is typed here stays in this browser.`;
           label: "Linked scenarios",
           sum: "",
           sumId: "meIntentSum",
-          body: '<div class="intent-pick" id="meIntents">' + intentPickHtml(linked, m.c) + "</div>"
+          body: '<div class="intent-pick" id="meIntents">' + intentPickHtml(linked, m.c) + '</div><input type="hidden" id="meCat" value="' + esc(String(m.c || "")) + '">'
         }) + /* The flags fold under "Advanced" - the least-touched part by a distance, and open
            they pushed the buttons below the fold. Favourite and Hidden were here briefly and
            removed: they are not edits - one click on the card or in Manage - and a toggle
@@ -41193,7 +41201,13 @@ What is typed here stays in this browser.`;
     if (meCatBox) meCatBox._drawn = cardCatPickHtml(readCardCatPick());
     if ($("#meIntents")) $("#meIntents")._drawn = intentPickHtml(linked, m.c);
     if (meCatBox) {
+      const catField = $("#meCat");
+      catField.oninput = () => {
+        const chip = Array.from(meCatBox.querySelectorAll(".cat-chip[data-k]")).find((c) => c.getAttribute("data-k") === catField.value);
+        if (chip) chip.click();
+      };
       meCatBox._onPick = (k) => {
+        catField.value = k;
         const sum = $("#meCatSum");
         if (sum) sum.innerHTML = catIconSvg(k, "cat-ic") + esc(CATS[k] || k || "");
         refreshMeIntentList(readMeIntentIds());

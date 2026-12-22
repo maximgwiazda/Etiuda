@@ -417,7 +417,10 @@ function openCardEditor(id, presetCat, fromManage){
       '<div class="cat-pick pick-one" id="meCatPick">'+cardCatPickHtml(m.c)+'</div>'})+
     mfSec({key:"intents", label:"Linked scenarios",
       sum:"", sumId:"meIntentSum",
-      body:'<div class="intent-pick" id="meIntents">'+intentPickHtml(linked, m.c)+'</div>'})+
+      body:'<div class="intent-pick" id="meIntents">'+intentPickHtml(linked, m.c)+'</div>'
+        /* The category picked above, as a field the unsaved check and the putting back of typing read. It stands after
+           the scenarios, since putting it back draws their list again and the ticks have to be back first. */
+        +'<input type="hidden" id="meCat" value="'+esc(String(m.c||""))+'">'})+
 
     /* The flags fold under "Advanced" - the least-touched part by a distance, and open
        they pushed the buttons below the fold. Favourite and Hidden were here briefly and
@@ -550,7 +553,13 @@ function openCardEditor(id, presetCat, fromManage){
   if($("#meIntents")) $("#meIntents")._drawn=intentPickHtml(linked, m.c);
   if(meCatBox){
     // Moving the card re-scopes the intent list, so rebuild it on a real change only
+    const catField=$("#meCat");
+    catField.oninput=()=>{
+      const chip=Array.from(meCatBox.querySelectorAll(".cat-chip[data-k]")).find(c=>c.getAttribute("data-k")===catField.value);
+      if(chip) chip.click();
+    };
     meCatBox._onPick=k=>{
+      catField.value=k;
       const sum=$("#meCatSum"); if(sum) sum.innerHTML=catIconSvg(k,"cat-ic")+esc(CATS[k]||k||"");
       refreshMeIntentList(readMeIntentIds());
     };

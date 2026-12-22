@@ -110,8 +110,10 @@ function openCategoryEditor(k,fromPill){
           +' autocomplete="off" spellcheck="false" placeholder="'+esc(i?orig:"")+'"'
           +' aria-label="'+esc(t("Category name"))+' ('+esc(langEndonym(l))+')"></div>'
       )).join("")+
-      '<div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">'+iconGrid()+'</div></div>'+
-      '<div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">'+colGrid()+'</div></div>'+
+      '<div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">'+iconGrid()+'</div>'+
+        '<input type="hidden" id="ceIcon" value="'+esc(iconKey)+'"></div>'+
+      '<div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">'+colGrid()+'</div>'+
+        '<input type="hidden" id="ceColour" value="'+(slot==null ? "" : slot)+'"></div>'+
       /* In the body's flow under the colours, as Studio places it: a control measured into place
          from a document-wide lookup found a minimised editor's anchor and stood in the icon grid. */
       '<label class="ce-sup" title="'+esc(t("Make this a supporting category, relevant regardless of the scenario"))+'"><input type="checkbox" id="ceAlways"'+(always?" checked":"")+'>'+
@@ -170,14 +172,18 @@ function openCategoryEditor(k,fromPill){
     });
   }
   CONTENT_LANGS.forEach(l=>{ if(nameEls[l]) nameEls[l].oninput=drawPrev; });
+  /* Each pick is held in a hidden field, so the unsaved check and the putting back of typing read it as they read a name. */
+  const icField=own("#ceIcon"), colField=own("#ceColour");
+  icField.oninput=()=>{ iconKey=icField.value; markOn("[data-ic]","data-ic",iconKey); drawPrev(); };
+  colField.oninput=()=>{
+    slot=colField.value==="" ? null : +colField.value; markOn("[data-col]","data-col",colField.value); drawPrev();
+  };
+  const hold=(field,v)=>{ field.value=v; field.oninput(); };
   own("#ceIcons").onclick=e=>{
-    const b=e.target.closest("[data-ic]"); if(!b) return;
-    iconKey=b.getAttribute("data-ic"); markOn("[data-ic]","data-ic",iconKey); drawPrev();
+    const b=e.target.closest("[data-ic]"); if(b) hold(icField, b.getAttribute("data-ic"));
   };
   own("#ceCols").onclick=e=>{
-    const b=e.target.closest("[data-col]"); if(!b) return;
-    const v=b.getAttribute("data-col");
-    slot=v==="" ? null : +v; markOn("[data-col]","data-col",slot==null ? "" : slot); drawPrev();
+    const b=e.target.closest("[data-col]"); if(b) hold(colField, b.getAttribute("data-col"));
   };
   /* Staged like the icon and the colour and written by Save; the Library's asterisk applies on
      the spot because it has no Save. */
