@@ -9120,7 +9120,7 @@ What is typed here stays in this browser.`;
     "maintenance␟right padding": "prawy margines wewnętrzny",
     "your initials": "Twoje inicjały",
     "greeting": "powitanie",
-    "ACTION": "CZYNNOŚĆ",
+    "action": "czynność",
     "time of day": "pora dnia",
     "Scenario panel locked - open, and fixed width": "Panel sytuacji zablokowany: zawsze otwarty, o stałej szerokości",
     "Scenario panel locked off - hold Ctrl to show it": "Panel sytuacji ukryty na stałe; pokazuje się po przytrzymaniu Ctrl",
@@ -17939,6 +17939,8 @@ What is typed here stays in this browser.`;
         return t("your name");
       case "ROLE":
         return t("role");
+      case "ACTION":
+        return t("action");
     }
     return name;
   }
@@ -18132,7 +18134,7 @@ What is typed here stays in this browser.`;
       s = s.replace(/([ \t]*)\{ROLE\}[ \t]*(?=[,.;:!?])/g, (_, sp) => mark ? (sp ? " " : "") + MISS(t("role")) : "");
       s = s.replace(/\{ROLE\}\s*/g, mark ? MISS(t("role")) + " " : "");
     }
-    s = s.replace(/\{ACTION\}/g, () => M2(commentPartCmt(L, noActionText(L), X), t("ACTION")));
+    s = s.replace(/\{ACTION\}/g, () => M2(commentPartCmt(L, noActionText(L), X), varMark("ACTION")));
     s = s.replace(/\{SCENARIO_NOMINATIVE\}/g, () => {
       const topic = commentPartTopic(L, X);
       if (!topic) noteBlank("SCENARIO_NOMINATIVE", false, X);
