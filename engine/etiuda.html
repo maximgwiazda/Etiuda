@@ -10547,6 +10547,8 @@ What is typed here stays in this browser.`;
     "The sign-in did not finish.": "Logowanie nie zostało dokończone.",
     "Nothing changed, and signing in can be tried again.": "Nic się nie zmieniło, a logowanie można ponowić.",
     "This desk will leave the team. Its catalogs stay here, with no new revisions.": "To stanowisko opuści zespół. Katalogi zespołu zostaną tutaj, bez nowych wersji.",
+    // placeholder: the line below
+    "This desk is still on the team.": "To stanowisko nadal jest w zespole.",
     "After leaving a team, this desk can ask to join it again in Settings, under Account.": "Po opuszczeniu zespołu to stanowisko może ponownie poprosić o dołączenie w Ustawieniach, w części Konto.",
     "This desk left this team on {DATE}. Join it again?": "To stanowisko opuściło ten zespół {DATE}. Dołączyć do niego ponownie?",
     "This team no longer includes this desk.": "To stanowisko nie należy już do tego zespołu.",
@@ -20972,10 +20974,13 @@ What is typed here stays in this browser.`;
     });
   }
   function forgetTeamLead(team, then) {
-    return joinAsk("leave", team).then((v) => {
+    let raw = null;
+    return joinAsk("leave", team, "", (v) => {
+      raw = v;
+    }).then(() => {
       teamContent();
       if (typeof then === "function") then();
-      return v;
+      return raw;
     });
   }
   function teamShareState() {
@@ -46256,7 +46261,9 @@ What is typed here stays in this browser.`;
       if (leaveHold !== team) return;
       leaveHold = "";
       forgetTeamLead(team, repaint).then((v) => {
-        if (v && v.refused === "kept") toastRefusal(catalogStoreRefusal(eDeskFileShown()));
+        if (v && !v.refused) return;
+        const why = v && v.refused === "kept" ? catalogStoreRefusal(eDeskFileShown()) + " " : "";
+        toastRefusal(why + t("This desk is still on the team."));
       });
     }, from);
   }

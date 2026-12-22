@@ -955,8 +955,10 @@ function openJoinBubble(){
 /* Leaves a team, from Settings: the shell forgets its lead and every key kept under it, and
    remembers when it left, so a later invitation asks rather than refuses; the catalog in use stays. `then()` runs once the
    shell has answered. */
+/* Answers with the shell's own reply, whose `refused` the page's state does not keep; null where the leave was never answered. */
 function forgetTeamLead(team,then){
-  return joinAsk("leave",team).then(v=>{ teamContent(); if(typeof then==="function") then(); return v; });
+  let raw=null;
+  return joinAsk("leave",team,"",v=>{ raw=v; }).then(()=>{ teamContent(); if(typeof then==="function") then(); return raw; });
 }
 function teamShareState(){
   return (joinNow && joinNow.share) ? joinNow.share : null;

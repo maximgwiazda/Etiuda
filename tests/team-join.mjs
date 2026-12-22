@@ -47,7 +47,7 @@ const ASIDE = {
   "15ep": offWindows("15ep", "15em stands aside off Windows, so lifting plant:w2-folder-not-writable has no green leg there to turn"),
 };
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 102; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it, and retired b3a2-p1: - 1); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
+const EXPECTED = 103; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it, and retired b3a2-p1: - 1); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -2759,6 +2759,63 @@ try {
       "15ch Leave this team wears danger, and one click offers Undo while the pin, the keys and the bar stay (sha256 "
       + before.sha.slice(0, 16) + "); Undo puts that snapshot back; the offer is Polish when the desk is; once Undo"
       + " lapses the leave bars the team and the pin and keys are gone: " + JSON.stringify(f));
+  });
+
+  /* A desk of its own: the press whose leave the shell refuses, or never answers, must say the desk is still on the team. */
+  await legTry("15lr", async () => {
+    const yard = folder("refused-yard");
+    const { D: Dr, me: meR } = await relayJoined("refused-leave", yard);
+    const KR = crypto.randomBytes(32);
+    put(yard, "etiuda-team.json", teamAt(1, [entry(me2, KR, 1), entry(meR, KR, 1)]));
+    put(yard, "lamps.ec", P.sealCatalog(KR, TEAM, 1, A1));
+    await Dr.join("state");
+    await pageOn(Dr);
+    ST.lsSet("eUiLang", "en");
+    const SET = await import(MOD("settings.js"));
+    const drawn = /<button[^>]*data-leave-team="([^"]+)"[^>]*>Leave this team</.exec(SET.settingsBodyHtml());
+    const undoDoc = installUndoDoc();
+    const clock = armUndoClock();
+    const gcsWas = globalThis.getComputedStyle, qs = document.querySelector, byId = document.getElementById;
+    const toast = { id: "toast", tagName: "DIV", style: {}, innerHTML: "", textContent: "", title: "",
+      classList: { contains: () => false, add: noop, remove: noop, toggle: noop },
+      getBoundingClientRect: () => ({ left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 }) };
+    globalThis.getComputedStyle = () => ({ borderLeftWidth: "0px", paddingLeft: "0px", borderRightWidth: "0px", paddingRight: "0px" });
+    document.querySelector = sel => (sel === "#toast" ? toast : qs(sel));
+    document.getElementById = id => (id === "toast" ? toast : byId(id));
+    const STILL = "This desk is still on the team.";
+    const realWrite = fs.writeFileSync, realOpen = fs.openSync;
+    const onDesk = () => !!(Dr.envelope().teamPins || {})[TEAM] && (Dr.envelope().teamBarred || []).indexOf(TEAM) < 0;
+    const press = async () => {
+      toast.innerHTML = "";
+      const btn = pressLeave(SET, drawn);
+      if (btn.onclick) btn.onclick();
+      const lapsed = clock.lapse();
+      await new Promise(r => setTimeout(r, 40));
+      return lapsed;
+    };
+    const f = { drawn: !!drawn, kept: false, keptOn: false, keptSaid: false, threw: false, threwSaid: false };
+    try {
+      /* The desk file cannot be written, so the shell keeps no catalog and leaves no team. */
+      const deskWrite = p => typeof p === "string" && p.startsWith(path.join(Dr.ud, "desk"));
+      fs.writeFileSync = function (p, ...rest) { if (deskWrite(p)) throw new Error("no room"); return realWrite.call(this, p, ...rest); };
+      fs.openSync = function (p, flag, ...rest) { if (deskWrite(p) && /[wa+]/.test(String(flag || "r"))) throw new Error("no room"); return realOpen.call(this, p, flag, ...rest); };
+      f.kept = await press();
+      fs.writeFileSync = realWrite; fs.openSync = realOpen;
+      f.keptOn = onDesk();
+      f.keptSaid = toast.innerHTML.indexOf(STILL) >= 0 && toast.innerHTML.indexOf("Could not save the catalog") >= 0;
+      failOp = "leave";
+      f.threw = (await press()) && onDesk();
+      f.threwSaid = toast.innerHTML.indexOf(STILL) >= 0;
+    } finally {
+      failOp = "";
+      fs.writeFileSync = realWrite; fs.openSync = realOpen;
+      clock.restore();
+      undoDoc.restore();
+      if (gcsWas === undefined) delete globalThis.getComputedStyle; else globalThis.getComputedStyle = gcsWas;
+    }
+    check(Object.keys(f).every(k => f[k]),
+      "15lr Leave this team, pressed in Settings, says the desk is still on the team where the shell keeps no catalog, after the reason,"
+      + " and where the leave is never answered: " + JSON.stringify(f));
   });
 
   const barBefore = { en: "", pl: "" }, leftWindow = { from: 0, to: 0 };

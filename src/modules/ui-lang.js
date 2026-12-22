@@ -1844,6 +1844,8 @@ UI_STRINGS.pl={
   "The sign-in did not finish.":"Logowanie nie zostało dokończone.",
   "Nothing changed, and signing in can be tried again.":"Nic się nie zmieniło, a logowanie można ponowić.",
   "This desk will leave the team. Its catalogs stay here, with no new revisions.":"To stanowisko opuści zespół. Katalogi zespołu zostaną tutaj, bez nowych wersji.",
+  // placeholder: the line below
+  "This desk is still on the team.":"To stanowisko nadal jest w zespole.",
   "After leaving a team, this desk can ask to join it again in Settings, under Account.":"Po opuszczeniu zespołu to stanowisko może ponownie poprosić o dołączenie w Ustawieniach, w części Konto.",
   "This desk left this team on {DATE}. Join it again?":"To stanowisko opuściło ten zespół {DATE}. Dołączyć do niego ponownie?",
   "This team no longer includes this desk.":"To stanowisko nie należy już do tego zespołu.",

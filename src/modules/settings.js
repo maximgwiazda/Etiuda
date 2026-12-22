@@ -216,8 +216,12 @@ function leaveThisTeam(team, from){
   offerUndo("This desk will leave the team. Its catalogs stay here, with no new revisions.", ()=>{ drop(); repaint(); }, ()=>{
     if(leaveHold!==team) return;
     leaveHold="";
-    /* The shell leaves no team whose catalog it could not keep, and says so. */
-    forgetTeamLead(team, repaint).then(v=>{ if(v && v.refused==="kept") toastRefusal(catalogStoreRefusal(eDeskFileShown())); });
+    /* The shell leaves no team whose catalog it could not keep, and a leave it never answered is not done either. */
+    forgetTeamLead(team, repaint).then(v=>{
+      if(v && !v.refused) return;
+      const why=v && v.refused==="kept" ? catalogStoreRefusal(eDeskFileShown())+" " : "";
+      toastRefusal(why+t("This desk is still on the team."));
+    });
   }, from);
 }
 function wireTeamRows(box){
