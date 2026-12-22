@@ -288,7 +288,7 @@ function ecKeyBubOpen(key){
 function ecRowMain(row){
   return row.querySelector("[data-ec-eject]")||row.querySelector("[data-ec-load],[data-ec-kept-load]")||row.querySelector("[data-ec-look]");
 }
-const ecRowsShown=box=>Array.from(box.querySelectorAll(".ec-row")).filter(r=>!r.closest("[hidden],.ec-folded"));
+const ecRowsShown=box=>Array.from(box.querySelectorAll(".ec-row")).filter(r=>!r.closest("[hidden]") && !r.closest(".ec-folded"));
 function ecRowsRove(box,on){
   const rows=ecRowsShown(box);
   const at=on&&rows.indexOf(on)>-1 ? on : (rows.find(r=>r.classList.contains("is-loaded"))||rows[0]);
