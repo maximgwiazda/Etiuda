@@ -68,7 +68,7 @@ const check = (ok, what, seen) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 31;
+const EXPECTED = 32;
 const argv = process.argv.slice(2);
 const at = argv.indexOf("--engine");
 const ENGINE = at >= 0 ? path.resolve(argv[at + 1]) : E.ENGINE_PATH;
@@ -567,6 +567,18 @@ try {
   }
   check(Object.keys(PL).every(id => plWords[id] === PL[id]), "sb19 in Polish, the bar's words in the three tabs", plWords);
   check(Object.keys(PL).every(id => plNone[id] === NONE_PL[id]), "sb20 in Polish, the line when nothing is found in the three tabs", plNone);
+  /* sb31: in a narrow window the scenario panel stands over the replies only while the search is worked at */
+  await p.evaluate(() => localStorage.setItem("eUiLang", "en"));
+  await p.setViewport({ width: 900, height: 800 });
+  await boot();
+  await typeBar("order");
+  await sleep(500);
+  const peeking = () => p.evaluate(() => document.body.classList.contains("rail-peek"));
+  const typed = await peeking();
+  await p.evaluate(() => document.getElementById("intent").blur());
+  await sleep(150);
+  const left = await peeking();
+  check(typed && !left, "sb31 in a narrow window the scenario panel that a search opens leaves the replies once the search field is left", { typed, left });
   done = true;
 } catch (e) {
   console.log("  FAIL the run stopped: " + String(e && e.message || e));

@@ -1251,6 +1251,7 @@ UI_STRINGS.pl={
   "Send to {N}":"Wyślij do {N}",
   "Sending…":"Wysyłanie…",
   "Send":"Wyślij",
+  "Sent":"Wysłano",
   "Has too many shared replies waiting":"Ma za dużo oczekujących odpowiedzi",
   "No longer on the team":"Nie jest już w zespole",
   "Not sent: no connection":"Nie wysłano: brak połączenia",

@@ -1,5 +1,6 @@
-/* SHARING A CARD WITH A NAMED TEAMMATE (board 1013): the card's Share button, menu row, picker bubble, refusals,
- * arriving row, Keep / Later / Decline bubble, "from" mark, and desk-file write on a never-edited desk.
+/* SHARING A CARD WITH A NAMED TEAMMATE (board 1013): the card's Share button, menu row, picker bubble, refusals and Try again,
+ * a shared reply's bubble from the account button with its mark, Keep as my own / Later / Decline and their Undo, "from" mark,
+ * and desk-file write on a never-edited desk.
  *
  *   node tests/desk-share.mjs [--engine <file>]
  *
@@ -19,7 +20,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 44;
+const EXPECTED = 52;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -37,26 +38,29 @@ const WORDS = {
     tip: "Share with a team member…",
     menu: "Share with…",
     heading: "Share this reply",
-    sub: "Each person chosen gets a copy to keep or decline; this reply stays as it is.",
+    sub: "Each person gets a copy to keep or decline.",
     find: "Find a team member",
-    noteHint: "Add a line for them (optional)",
+    noteHint: "Add a line (optional)",
     cancel: "Cancel",
-    send: "Send (2)",
+    send: "Send to 2",
     toast: "Shared with Ewa Nowak and Tom Lis.",
-    rowHead: "Shared with you",
-    show: "Show",
     arriving: "Ewa Nowak shared a reply with you",
-    keepLine: "Keep adds it to this desk as a reply of its own: a copy that stays as it is, whatever happens to the original.",
+    markTitle: "Shared with you: 2",
+    keptOffer: "Kept as your own: Shared title",
+    declinedOffer: "Declined: Second shared",
     later: "Later",
     decline: "Decline",
-    keep: "Keep",
+    keep: "Keep as my own",
     fromMark: "from Ewa Nowak",
     tooLarge: "This reply is too large to share, so nothing was sent.",
     seatLapsed: "This desk has no current seat, so nothing was sent; sharing works again once it has one.",
     sentTo: "Sent to Ewa Nowak",
-    notOnTeamTag: "not on the team",
-    tooManyTag: "too many waiting",
-    done: "Done",
+    notOnTeamTag: "No longer on the team",
+    tooManyTag: "Has too many shared replies waiting",
+    failedTag: "Not sent: no connection",
+    close: "Close",
+    again: "Try again",
+    sentTwo: "Sent to Ewa Nowak and Tom Lis",
     keptOne: "kept · Tom Lis",
     keptTwo: "kept · 2",
     keptTipLabel: "Kept: ",
@@ -65,26 +69,29 @@ const WORDS = {
     tip: "Udostępnij osobie z zespołu…",
     menu: "Udostępnij…",
     heading: "Udostępnij tę odpowiedź",
-    sub: "Każda wybrana osoba dostaje kopię do zachowania albo odrzucenia; ta odpowiedź zostaje bez zmian.",
+    sub: "Każda osoba dostaje kopię, którą zachowa albo odrzuci.",
     find: "Znajdź osobę z zespołu",
-    noteHint: "Dodaj krótką wiadomość (opcjonalnie)",
+    noteHint: "Dodaj wiadomość (nieobowiązkowo)",
     cancel: "Anuluj",
-    send: "Wyślij (2)",
+    send: "Wyślij do 2",
     toast: "Udostępniono: Ewa Nowak i Tom Lis.",
-    rowHead: "Udostępnione",
-    show: "Pokaż",
     arriving: "Ewa Nowak udostępnia odpowiedź",
-    keepLine: "Zachowaj dodaje ją do tego stanowiska jako własną odpowiedź: kopię, która zostaje bez zmian, cokolwiek stanie się z oryginałem.",
+    markTitle: "Udostępnione: 2",
+    keptOffer: "Zachowano jako własną: Wspólny tytuł",
+    declinedOffer: "Odrzucono: Druga karta",
     later: "Później",
     decline: "Odrzuć",
-    keep: "Zachowaj",
+    keep: "Zachowaj jako własną",
     fromMark: "nadawca: Ewa Nowak",
     tooLarge: "Ta odpowiedź jest za duża, by ją udostępnić, więc nic nie wysłano.",
     seatLapsed: "To stanowisko nie ma teraz ważnego miejsca w licencji, więc nic nie wysłano; udostępnianie zadziała ponownie, gdy je odzyska.",
     sentTo: "Wysłano: Ewa Nowak",
-    notOnTeamTag: "poza zespołem",
-    tooManyTag: "za dużo oczekujących",
-    done: "Gotowe",
+    notOnTeamTag: "Nie jest już w zespole",
+    tooManyTag: "Ma za dużo oczekujących odpowiedzi",
+    failedTag: "Nie wysłano: brak połączenia",
+    close: "Zamknij",
+    again: "Spróbuj ponownie",
+    sentTwo: "Wysłano: Ewa Nowak i Tom Lis",
     keptOne: "zachowana · Tom Lis",
     keptTwo: "zachowana · 2",
     keptTipLabel: "Zachowano: ",
@@ -146,6 +153,7 @@ async function boot(pageUrl, { lang = "en", theme = "light", onTeam = true, inbo
         return Promise.resolve({ ok: true, rev: window.__writes.length });
       },
       branchReach: () => false,
+      signinState: () => ({ offered: ["google"], signedIn: "google", seat: "held", reached: true }),
       onTeamJoin: (fn) => { window.__joinCb = fn; },
       teamJoin: (op, a, b, c) => {
         window.__calls.push({ op, a, b, c });
@@ -155,6 +163,10 @@ async function boot(pageUrl, { lang = "en", theme = "light", onTeam = true, inbo
           if (window.__shareMode === "seat-lapsed") return Promise.resolve({ ok: false, reason: "seat-lapsed" });
           if (window.__shareMode === "mixed") {
             if (a === "k-2222222222222222") return Promise.resolve({ ok: false, reason: "not-on-team" });
+            if (a === "k-3333333333333333") return Promise.resolve({ ok: false, reason: "recipient-full" });
+          }
+          if (window.__shareMode === "drop") {
+            if (a === "k-2222222222222222") return Promise.resolve({ ok: false, reason: "network" });
             if (a === "k-3333333333333333") return Promise.resolve({ ok: false, reason: "recipient-full" });
           }
           return Promise.resolve({ ok: true, id: "b".repeat(32) });
@@ -269,16 +281,16 @@ try {
         rows,
       };
     });
-    check(openInfo.w === 360 && openInfo.h === W.heading && openInfo.sub === W.sub
-      && openInfo.findPh === W.find && openInfo.notePh === W.noteHint
+    check(openInfo.w === 372 && openInfo.h === W.heading && openInfo.sub === W.sub
+      && openInfo.findPh === "" && openInfo.notePh === W.noteHint
       && openInfo.rows.length === 3 && openInfo.rows.every((r) => !/9999/.test(r)),
-      "1013u3 (" + lang + ") Share bubble is 360px with copywriter words and newest roster teammates only", openInfo);
+      "1013u3 (" + lang + ") Share bubble carries the copywriter's words and the newest roster only, with no search for three", openInfo);
 
     /* Filter, tick two, type note, trigger too-large then seat-lapsed refusal */
     await p.type(".e-share-note", "Keep this handy");
-    await p.click('.e-share-row input[type="checkbox"]');
-    const box2 = await p.$$('.e-share-row input[type="checkbox"]');
-    await box2[1].click();
+    const mateRow = (i) => '.e-share-row[data-mate="k-' + String(i).repeat(16) + '"]';
+    await p.click(mateRow(1));
+    await p.click(mateRow(2));
     const sendTxt = await p.$eval('.e-share-bub [data-share="send"]', (b) => b.textContent.trim());
     await p.evaluate(() => { window.__shareMode = "too-large"; });
     await p.click('.e-share-bub [data-share="send"]');
@@ -287,7 +299,7 @@ try {
       stillOpen: !!document.querySelector(".e-share-bub"),
       note: (document.querySelector(".e-share-note") || {}).value || "",
       why: (document.querySelector(".e-share-why") || {}).textContent || "",
-      checked: [...document.querySelectorAll('.e-share-row input[type="checkbox"]')].filter((x) => x.checked).length,
+      checked: document.querySelectorAll('.e-share-row[aria-checked="true"]').length,
     }));
     await p.evaluate(() => { window.__shareMode = "seat-lapsed"; });
     await p.click('.e-share-bub [data-share="send"]');
@@ -297,19 +309,47 @@ try {
       && largeState.checked === 2 && largeState.why === W.tooLarge && seatWhy === W.seatLapsed,
       "1013u4 (" + lang + ") whole-send refusals keep bubble, ticks and note with exact words", { sendTxt, largeState, seatWhy });
 
-    /* Per-person 2r refusal (mixed): Ewa succeeds, Tom not-on-team, Zofia too many waiting */
-    await box2[2].click();
+    /* Per-person refusals (mixed): Ewa succeeds, Tom not-on-team, Zofia too many waiting */
+    const shareNow = () => p.evaluate(() => ({
+      h: (document.querySelector(".e-share-bub h3") || {}).textContent || "",
+      rows: [...document.querySelectorAll(".e-share-bub .e-share-row")].map((r) => ({ name: r.querySelector(".e-share-name").textContent,
+        said: (r.querySelector("small") || {}).textContent || "", ticked: r.getAttribute("aria-checked") === "true", off: r.disabled })),
+      send: (document.querySelector('.e-share-bub [data-share="send"]') || {}).textContent || "",
+      sendOff: (document.querySelector('.e-share-bub [data-share="send"]') || {}).disabled,
+      cancel: (document.querySelector('.e-share-bub [data-share="cancel"]') || {}).textContent || "",
+    }));
+    await p.click(mateRow(3));
     await p.evaluate(() => { window.__shareMode = "mixed"; });
     await p.click('.e-share-bub [data-share="send"]');
-    await p.waitForSelector('.e-share-bub [data-share="done"]', { timeout: 5000 });
-    const r2 = await p.evaluate(() => ({
-      h: (document.querySelector(".e-share-bub h3") || {}).textContent || "",
-      txt: document.querySelector(".e-share-bub").textContent,
-      done: (document.querySelector('.e-share-bub [data-share="done"]') || {}).textContent || "",
-    }));
-    check(r2.h === W.sentTo && r2.txt.indexOf(W.notOnTeamTag) >= 0 && r2.txt.indexOf(W.tooManyTag) >= 0 && r2.done === W.done,
-      "1013u5 (" + lang + ") per-person refusal shows 2r Sent to + tagged rows + Done", r2);
-    await p.click('.e-share-bub [data-share="done"]');
+    await sleep(80);
+    const r2 = await shareNow();
+    check(r2.h === W.sentTo && r2.rows.map((r) => r.said).join("|") === ["" + (lang === "pl" ? "Wysłano" : "Sent"), W.notOnTeamTag, W.tooManyTag].join("|")
+      && r2.rows.every((r) => r.off && !r.ticked) && r2.sendOff && r2.send === W.again && r2.cancel === W.close,
+      "1013u5 (" + lang + ") each person refused is named with the reason, nobody left to send to again", r2);
+    await p.click('.e-share-bub [data-share="cancel"]');
+    await sleep(60);
+
+    /* Try again sends to those who did not get it, and to nobody else */
+    const openShare = async () => {
+      await p.hover('.card[data-id="u:own-1"]');
+      await p.click('.card[data-id="u:own-1"] .cacts button[data-act="share"]');
+      await p.waitForSelector(".e-share-bub", { timeout: 5000 });
+    };
+    await openShare();
+    for (const i of [1, 2, 3]) await p.click(mateRow(i));
+    await p.evaluate(() => { window.__shareMode = "drop"; });
+    await p.click('.e-share-bub [data-share="send"]');
+    await sleep(80);
+    const failed = await shareNow();
+    await p.evaluate(() => { window.__shareMode = "ok"; window.__calls.length = 0; });
+    await p.click('.e-share-bub [data-share="send"]');
+    await sleep(80);
+    const retried = await shareNow();
+    const asked = await p.evaluate(() => window.__calls.filter((c) => c.op === "share-to").map((c) => c.a));
+    check(failed.rows.filter((r) => r.ticked).map((r) => r.name).join() === "Tom Lis" && failed.rows[1].said === W.failedTag && failed.send === W.again && !failed.sendOff
+      && asked.join() === "k-2222222222222222" && retried.h === W.sentTwo && retried.sendOff,
+      "1013u5b (" + lang + ") who did not get it stays ticked with the reason, and Try again sends to them alone", { failed, asked, retried });
+    await p.click('.e-share-bub [data-share="cancel"]');
     await sleep(60);
 
     /* Clean send -> closes bubble + shows toast */
@@ -317,8 +357,8 @@ try {
     await p.click('.card[data-id="u:own-1"] .cacts button[data-act="share"]');
     await p.waitForSelector(".e-share-bub", { timeout: 5000 });
     await p.evaluate(() => { window.__shareMode = "ok"; });
-    const bbs = await p.$$('.e-share-row input[type="checkbox"]');
-    await bbs[0].click(); await bbs[1].click();
+    await p.click(mateRow(1));
+    await p.click(mateRow(2));
     await p.click('.e-share-bub [data-share="send"]');
     await sleep(80);
     const sentState = await p.evaluate(() => ({
@@ -351,36 +391,37 @@ try {
       },
     ];
     const p = await boot(url, { lang, onTeam: true, inbox });
-    await p.waitForSelector("#eShareRow", { timeout: 5000 });
     await p.waitForSelector(".e-share-in-bub", { timeout: 5000 });
     const arrState = await p.evaluate(() => {
-      const row = document.getElementById("eShareRow");
-      const firstChild = document.getElementById("list").firstElementChild;
-      const bub = document.querySelector(".e-share-in-bub");
+      const bub = document.querySelector(".e-share-in-bub"), btn = document.getElementById("signinBtn");
+      const b = bub.getBoundingClientRect(), a = btn.getBoundingClientRect(), tip = bub.querySelector(".bub-tip").getBoundingClientRect(), cx = tip.left + tip.width / 2;
       return {
-        atTop: row === firstChild,
-        rowTxt: row ? row.textContent.trim() : "",
+        onPage: !!document.querySelector("#list #eShareRow, #list .e-share-in-bub"),
+        fromButton: cx >= a.left - 1 && cx <= a.right + 1 && b.top >= a.bottom - 1,
+        mark: !!btn.querySelector(".share-dot"), title: btn.title,
         h: (bub.querySelector("h3") || {}).textContent || "",
-        txt: bub.textContent,
+        preview: (bub.querySelector(".e-share-preview") || {}).textContent || "",
+        count: (bub.querySelector(".e-share-in-n") || {}).textContent || "",
         later: (bub.querySelector('[data-share-in="later"]') || {}).textContent || "",
         decline: (bub.querySelector('[data-share-in="decline"]') || {}).textContent || "",
         keep: (bub.querySelector('[data-share-in="keep"]') || {}).textContent || "",
       };
     });
-    check(arrState.atTop && arrState.rowTxt.indexOf(W.rowHead) >= 0
-      && arrState.h === W.arriving && arrState.txt.indexOf(W.keepLine) >= 0
+    check(!arrState.onPage && arrState.fromButton && arrState.mark && arrState.title === W.markTitle
+      && arrState.h === W.arriving && arrState.preview.indexOf(lang === "pl" ? "Shared body." : "Shared body.") >= 0 && arrState.count === (lang === "pl" ? "1 z 2" : "1 of 2")
       && arrState.later === W.later && arrState.decline === W.decline && arrState.keep === W.keep,
-      "1013u7 (" + lang + ") arriving share puts row at top of list and opens blue bubble with copywriter words", arrState);
+      "1013u7 (" + lang + ") an arriving reply is a bubble from the account button with a mark on it and nothing on the page", arrState);
 
-    /* Later closes bubble, keeps row with Show; Show reopens it */
+    /* Later closes the bubble and leaves the mark; the button's press shows it again */
     await p.click('.e-share-in-bub [data-share-in="later"]');
-    await sleep(60);
+    await sleep(600);
     const laterState = await p.evaluate(() => ({
-      bubClosed: !document.querySelector(".e-share-in-bub"),
-      showBtn: (document.querySelector("#eShareShow") || {}).textContent || "",
+      bubClosed: !document.querySelector(".e-share-in-bub:not(.e-gone)"),
+      mark: !!document.querySelector("#signinBtn .share-dot"),
     }));
-    await p.click("#eShareShow");
-    await p.waitForSelector(".e-share-in-bub", { timeout: 5000 });
+    await p.click("#signinBtn");
+    await p.waitForSelector(".e-share-in-bub:not(.e-gone)", { timeout: 5000 });
+    const reShown = await p.evaluate(() => !document.getElementById("signinPanel"));
 
     /* Keep verdict refusal writes nothing */
     await p.evaluate(() => { window.__keepMode = "refuse"; window.__writes.length = 0; });
@@ -392,43 +433,66 @@ try {
       why: (document.querySelector(".e-share-in-why") || {}).textContent || "",
       stillInbox: window.__inbox.length,
     }));
-    check(laterState.bubClosed && laterState.showBtn === W.show
+    check(laterState.bubClosed && laterState.mark && reShown
       && refuseState.customLen === 0 && refuseState.writes === 0 && !!refuseState.why && refuseState.stillInbox === 2,
-      "1013u8 (" + lang + ") Later/Show works and Keep refusal writes nothing", { laterState, refuseState });
+      "1013u8 (" + lang + ") Later leaves the mark, the button shows the reply again, and a refused Keep writes nothing and keeps the reply", { laterState, reShown, refuseState });
 
-    /* Keep yes on never-edited desk -> adds custom card with from mark, writes desk branch carrying from, drops from relay, advances to second share */
+    /* Keep yes on never-edited desk -> adds the reply with its from mark, writes the desk branch carrying it, shows the next one */
     await p.evaluate(() => { window.__keepMode = "ok"; });
     await p.click('.e-share-in-bub [data-share-in="keep"]');
     await sleep(120);
-    const keptState = await p.evaluate(() => {
+    const keptNow = () => p.evaluate(() => {
       const keptCard = (pack.custom || []).find((c) => c && c.id === "u:shared-ewa-kept");
       const badge = document.querySelector('.card[data-id="u:shared-ewa-kept"] .cbadge.from');
       const lastWrite = window.__writes[window.__writes.length - 1];
       const writtenCard = lastWrite && lastWrite.doc && lastWrite.doc.cards && lastWrite.doc.cards.find((c) => c.id === "u:shared-ewa-kept");
-      const calls = window.__calls.map((c) => c.op);
       return {
         keptFrom: keptCard && keptCard.from,
         badgeTxt: badge ? badge.textContent.trim() : "",
         badgeTip: badge ? badge.getAttribute("title") || "" : "",
         writtenFrom: writtenCard && writtenCard.from,
-        nextHead: (document.querySelector(".e-share-in-bub h3") || {}).textContent || "",
-        keepBeforeDrop: calls.indexOf("share-keep") >= 0 && calls.indexOf("share-drop") > calls.indexOf("share-keep"),
+        head: (document.querySelector(".e-share-in-bub:not(.e-gone) h3") || {}).textContent || "",
+        offer: (document.querySelector("#eUndo p") || {}).textContent || "",
+        told: window.__calls.filter((c) => c.op === "share-drop" || c.op === "share-kept").length,
       };
     });
+    const keptState = await keptNow();
     check(!!keptState.keptFrom && keptState.keptFrom.desk === "k-1111111111111111" && keptState.keptFrom.card === "u:shared-ewa"
       && keptState.badgeTxt === W.fromMark && keptState.badgeTip.indexOf("Ewa Nowak") >= 0
       && !!keptState.writtenFrom && keptState.writtenFrom.desk === "k-1111111111111111"
-      && keptState.keepBeforeDrop && keptState.nextHead.indexOf("Tom Lis") >= 0,
-      "1013u9 (" + lang + ") Keep asks verdict first, adds custom card with from mark, writes branch on never-edited desk and advances to next", keptState);
+      && keptState.offer === W.keptOffer && keptState.told === 0 && keptState.head.indexOf("Tom Lis") >= 0,
+      "1013u9 (" + lang + ") Keep as my own asks the verdict first, adds the reply with its from mark, writes the branch, offers Undo and shows the next, telling the service nothing yet", keptState);
 
-    /* Decline second share -> removes item and removes row when nothing waits */
+    /* Undo takes the kept reply back and shows it again */
+    await p.click("#eUndoBtn");
+    await sleep(200);
+    const undone = await keptNow();
+    check(!undone.keptFrom && !undone.writtenFrom && undone.head === W.arriving && undone.told === 0,
+      "1013u9b (" + lang + ") its Undo takes the reply off the desk and its file and shows it in the bubble again", undone);
+    await p.click('.e-share-in-bub [data-share-in="keep"]');
+    await sleep(120);
+
+    /* Decline, its Undo, and Decline again left to pass */
     await p.click('.e-share-in-bub [data-share-in="decline"]');
-    await sleep(80);
-    const decState = await p.evaluate(() => ({
-      rowGone: !document.getElementById("eShareRow"),
-      bubGone: !document.querySelector(".e-share-in-bub"),
+    await sleep(120);
+    const decNow = () => p.evaluate(() => ({
+      mark: !!document.querySelector("#signinBtn .share-dot"),
+      bubGone: !document.querySelector(".e-share-in-bub:not(.e-gone)"),
+      head: (document.querySelector(".e-share-in-bub:not(.e-gone) h3") || {}).textContent || "",
+      offer: (document.querySelector("#eUndo p") || {}).textContent || "",
       inboxLen: window.__inbox.length,
     }));
+    const declined = await decNow();
+    await p.click("#eUndoBtn");
+    await sleep(200);
+    const undec = await decNow();
+    check(declined.offer === W.declinedOffer && declined.bubGone && !declined.mark && declined.inboxLen === 1 && undec.head.indexOf("Tom Lis") >= 0 && undec.mark && undec.inboxLen === 1,
+      "1013u10b (" + lang + ") Decline offers Undo, which brings the reply back into the bubble; the service is not told meanwhile", { declined, undec });
+    await p.click('.e-share-in-bub [data-share-in="decline"]');
+    await sleep(120);
+    await p.click("#eUndoX");
+    await sleep(120);
+    const decState = await decNow();
 
     /* Later page edit on another card -> kept card survives in pack.custom AND branch write with from! */
     await p.evaluate((sid) => {
@@ -445,10 +509,10 @@ try {
       const writtenCard = lastWrite && lastWrite.doc && lastWrite.doc.cards && lastWrite.doc.cards.find((c) => c.id === "u:shared-ewa-kept");
       return { customFrom: keptCard && keptCard.from, writtenFrom: writtenCard && writtenCard.from };
     });
-    check(decState.rowGone && decState.bubGone && decState.inboxLen === 0
+    check(!decState.mark && decState.bubGone && decState.inboxLen === 0
       && !!afterEdit.customFrom && afterEdit.customFrom.desk === "k-1111111111111111"
       && !!afterEdit.writtenFrom && afterEdit.writtenFrom.desk === "k-1111111111111111",
-      "1013u10 (" + lang + ") Decline clears row and kept card survives later page edit with from", { decState, afterEdit });
+      "1013u10 (" + lang + ") a Decline left to pass is told the service and clears the mark, and the kept reply survives a later edit with from", { decState, afterEdit });
     await closePage(p);
   }
 
@@ -506,16 +570,20 @@ try {
       await p.waitForSelector(".e-share-in-bub", { timeout: 5000 });
       await p.click('.e-share-in-bub [data-share-in="keep"]');
       await sleep(150);
+      await p.click("#eUndoX");
+      await sleep(120);
       const kept = await p.evaluate(() => window.__keptCalls.slice());
       const p2 = await boot(url, { lang, onTeam: true, inbox: [mk("c".repeat(32), "k-2222222222222222", "Tom Lis")] });
       await p2.waitForSelector(".e-share-in-bub", { timeout: 5000 });
       await p2.click('.e-share-in-bub [data-share-in="decline"]');
       await sleep(120);
+      await p2.click("#eUndoX");
+      await sleep(120);
       const declined = await p2.evaluate(() => ({ kept: window.__keptCalls.length, ops: window.__calls.map((c) => c.op) }));
       check(kept.length === 1 && kept[0].a === "k-1111111111111111" && kept[0].b === "u:shared-r" && kept[0].writes >= 1
         && kept[0].after.indexOf("share-keep") >= 0 && kept[0].after.indexOf("share-drop") < 0
         && declined.kept === 0 && declined.ops.indexOf("share-drop") >= 0,
-        "1013k4 (" + lang + ") Keep sends one receipt naming the sender and the card after the page's own write, and a decline sends none", { kept, declined });
+        "1013k4 (" + lang + ") a Keep whose Undo has passed sends one receipt naming the sender and the card after the page's own write, and a decline sends none", { kept, declined });
       await closePage(p);
       await closePage(p2);
     }
@@ -542,7 +610,7 @@ try {
       return {
         btns: document.querySelectorAll('.card .cacts button[data-act="share"]').length,
         menuHas: items.some((x) => /Share/i.test(x)),
-        row: !!document.getElementById("eShareRow"),
+        row: !!document.querySelector("#signinBtn .share-dot"),
         bub: !!document.querySelector(".e-share-in-bub"),
         keptBadge: !!document.querySelector('.card[data-id="u:kept-sw"] .cbadge.from'),
       };
@@ -552,7 +620,7 @@ try {
     check(offView.btns === 0 && !offView.menuHas,
       "1013sw5 while the team's sharing is off a card draws no Share button and its menu offers no Share row", offView);
     check(offView.row && offView.bub && offView.keptBadge,
-      "1013sw6 while sharing is off a card already waiting keeps its row and bubble, and a card already kept keeps its from mark", offView);
+      "1013sw6 while sharing is off a reply already waiting keeps its mark and bubble, and a card already kept keeps its from mark", offView);
     await p.click('.e-share-in-bub [data-share-in="keep"]');
     await sleep(120);
     const keptOff = await p.evaluate(() => ({ kept: (window.__calls || []).some((c) => c.op === "share-keep"), card: !!(pack.custom || []).find((c) => c && c.id === "u:shared-sw-kept") }));
@@ -647,8 +715,40 @@ try {
     } finally { await closePage(p); }
   };
   const refusedKeep = await keepRefusedWrite(url);
-  check(!refusedKeep.inReplies && refusedKeep.stillAsked && !refusedKeep.dropped && refusedKeep.off.every((x) => x === false) && refusedKeep.why === "This reply could not be kept just now.",
+  check(!refusedKeep.inReplies && refusedKeep.stillAsked && !refusedKeep.dropped && refusedKeep.off.every((x) => x === false) && refusedKeep.why === "Not kept: it could not be saved on this computer.",
     "1013ks a Keep whose write is refused leaves the reply in the inbox and out of the desk's replies, says the one line and leaves the buttons usable", refusedKeep);
+
+  /* 4e. Never beside another: while an Undo line or a bubble can be seen it waits, and opens once they are gone. */
+  {
+    const p = await boot(url, { onTeam: true });
+    await p.evaluate((items) => {
+      window.offerUndo("Something done", () => {});
+      const b = document.createElement("div");
+      b.className = "bub"; b.id = "otherBub"; b.setAttribute("role", "status"); b.textContent = "Another";
+      b.style.cssText = "position:fixed;left:8px;bottom:8px;width:80px;height:30px";
+      document.body.appendChild(b);
+      window.__inbox = items;
+      const st = Object.assign({}, window.__shareState, { inbox: 1 });
+      window.__shareState = st;
+      window.__joinCb({ sealed: null, join: null, leads: [], share: st });
+    }, nextInbox());
+    const seen = () => p.evaluate(() => ({ bub: !!document.querySelector(".e-share-in-bub:not(.e-gone)"), mark: !!document.querySelector("#signinBtn .share-dot") }));
+    await sleep(900);
+    const both = await seen();
+    await p.click("#eUndoX");
+    await sleep(900);
+    const bubbleOnly = await seen();
+    await p.evaluate(() => document.getElementById("otherBub").remove());
+    await sleep(900);
+    const clear = await seen();
+    check(!both.bub && both.mark && !bubbleOnly.bub && clear.bub,
+      "1013al a shared reply's bubble waits while an Undo line or another bubble can be seen, its mark on the button, and opens once they are gone", { both, bubbleOnly, clear });
+    await p.click("#signinBtn");
+    await sleep(200);
+    const pressed = await p.evaluate(() => ({ bub: !!document.querySelector(".e-share-in-bub:not(.e-gone)"), account: !!document.getElementById("signinPanel") }));
+    check(!pressed.bub && pressed.account, "1013ab a press on the button while the reply is up closes it and opens the account", pressed);
+    await closePage(p);
+  }
 
   /* 5. Plants on the page's deciding lines (inline on scratch copy of built page, never touching src/) */
   if (PLANTS_OFF) {
@@ -740,7 +840,7 @@ try {
     const nxp = plant("carried-links", /const carried = sentNext\.filter\([^;]*\);/, "const carried = sentNext;");
     const redNx = nxp ? await keepNext(nxp, nextInbox()) : null;
     check(!!nxp && !!redNx && JSON.stringify(redNx.next) !== JSON.stringify([FIRST_ID]), "1013nxp lifting the carried-links filter keeps a link to a reply the recipient lacks", { located: !!nxp, redNx });
-    const nfp = plant("failed-keep", /await keepIt\(\);\s*\} catch \(_\) \{/, "await keepIt(); } catch (_) { throw _;");
+    const nfp = plant("failed-keep", /back = await keepShared\(cur, say\);\s*\} catch \(_\) \{/, "back = await keepShared(cur, say); } catch (_) { throw _;");
     const ksp = plant("save-checked", /if \(saved === false \|\| eSaveTrouble\(\)\) \{/, "if (false) {");
     const redKs = ksp ? await keepRefusedWrite(ksp) : null;
     check(!!ksp && !!redKs && (redKs.inReplies || redKs.dropped), "1013ksp lifting the save check keeps and drops a reply whose write was refused", { located: !!ksp, redKs });

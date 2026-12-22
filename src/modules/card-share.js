@@ -292,7 +292,7 @@ function paintShareMark(){
 function previewCardHtml(v2Card){
   const primary=CONTENT_LANGS[0]||"en";
   const held=L=>!!(v2Card.body && v2Card.body[L]);
-  const L=CONTENT_LANGS.find(held) || primary;
+  const L=held(lang) ? lang : CONTENT_LANGS.find(held) || primary;
   const title=(v2Card.title && (v2Card.title[L]||v2Card.title[primary])) || "";
   const body=(v2Card.body && (v2Card.body[L]||v2Card.body[primary])) || "";
   const mark=(v2Card.shelf && CATS[v2Card.shelf]) ? catMarkHtml(v2Card.shelf) : "";
@@ -468,8 +468,8 @@ function openInboxBubble(){
 /* It opens by itself once for each reply, between conversations, and never where another bubble, an offer or an Undo can be seen. */
 function clearForInbox(){
   const btn=$("#signinBtn");
-  return desk.atGap() && !desk.revisionDue() && !desk.signinOpen() && !!btn && btn.getClientRects().length>0 /* plant:share-in-gap */
-    && ![...document.querySelectorAll(".bub:not(.e-gone), .e-offer, #eUndo, .e-launch-veil")].some(x=>x.getClientRects().length); /* plant:share-in-alone */
+  return desk.atGap() && !desk.revisionDue() && !desk.signinOpen() && !!btn && btn.getClientRects().length>0
+    && ![...document.querySelectorAll(".bub:not(.e-gone), .e-offer, #eUndo, .e-launch-veil")].some(x=>x.getClientRects().length);
 }
 function scheduleInboxOpen(){
   clearTimeout(inboxWaitTimer); inboxWaitTimer=0;

@@ -42,7 +42,7 @@ console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " +
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const STILLS = process.env.DESK_FLAG_STILLS ? path.resolve(process.env.DESK_FLAG_STILLS) : "";
-const EXPECTED = 139;
+const EXPECTED = 137;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -162,7 +162,7 @@ if(!window.__appendHooked){
 const cardSel = (id) => '#list .card[data-id="' + id + '"]';
 const btnSel = (id) => cardSel(id) + ' > .chead .cacts [data-act="flag"]';
 const lineSel = (id) => cardSel(id) + " > .e-line";
-const txtSel = (id) => cardSel(id) + " > .txt:last-of-type";
+const txtSel = (id) => cardSel(id) + " > .txt";
 const BUB = "body > .e-flag-bub";
 
 async function toCard(p, id) {
@@ -358,7 +358,7 @@ async function runOffered(pageUrl, lang, theme) {
     /* f4 */
     await toCard(p, CARD);
     const f4 = await p.evaluate((b, card) => {
-      const btn = document.querySelector(b), line = document.querySelector(card + " > .e-line"), txt = document.querySelector(card + " > .txt:last-of-type");
+      const btn = document.querySelector(b), line = document.querySelector(card + " > .e-line"), txt = document.querySelector(card + " > .txt");
       return { lit: btn.classList.contains("on") && btn.getAttribute("aria-pressed") === "true", edge: getComputedStyle(btn).boxShadow,
         under: !!line && !!txt && line.getBoundingClientRect().top >= txt.getBoundingClientRect().bottom, inHead: !!document.querySelector(card + " > .chead .cflag") };
     }, btnSel(CARD), cardSel(CARD));

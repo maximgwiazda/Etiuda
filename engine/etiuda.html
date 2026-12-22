@@ -10030,6 +10030,7 @@ What is typed here stays in this browser.`;
     "Send to {N}": "Wyślij do {N}",
     "Sending…": "Wysyłanie…",
     "Send": "Wyślij",
+    "Sent": "Wysłano",
     "Has too many shared replies waiting": "Ma za dużo oczekujących odpowiedzi",
     "No longer on the team": "Nie jest już w zespole",
     "Not sent: no connection": "Nie wysłano: brak połączenia",
@@ -23130,7 +23131,7 @@ What is typed here stays in this browser.`;
   function previewCardHtml(v2Card) {
     const primary = CONTENT_LANGS[0] || "en";
     const held2 = (L2) => !!(v2Card.body && v2Card.body[L2]);
-    const L = CONTENT_LANGS.find(held2) || primary;
+    const L = held2(lang) ? lang : CONTENT_LANGS.find(held2) || primary;
     const title = v2Card.title && (v2Card.title[L] || v2Card.title[primary]) || "";
     const body = v2Card.body && (v2Card.body[L] || v2Card.body[primary]) || "";
     const mark = v2Card.shelf && CATS[v2Card.shelf] ? catMarkHtml(v2Card.shelf) : "";
@@ -28068,6 +28069,11 @@ What is typed here stays in this browser.`;
         applyRailPeek();
       }, 80);
     }
+    const searchMoved = (e) => {
+      if (e.target === $("#intent")) setTimeout(applyRailPeek, 0);
+    };
+    addEventListener("focusin", searchMoved);
+    addEventListener("focusout", searchMoved);
     hit.addEventListener("pointerenter", enterRailZone);
     hit.addEventListener("pointerleave", leaveRailZone);
     if (rail) {
@@ -28124,13 +28130,15 @@ What is typed here stays in this browser.`;
       return;
     }
     const suppressed = railSuppressed();
-    const searching = !!railQuery() && markSurface() === "intent";
+    const rail = $("#intentRail");
+    const worked = document.activeElement === $("#intent") || !!(rail && (rail.matches(":hover") || rail.contains(document.activeElement)));
+    const searching = worked && !!railQuery() && markSurface() === "intent";
     const show2 = !!(modifierHeld || railTouchOpen || searching || railEdgeHover && !suppressed);
     if (show2) {
       clearTimeout(railReachT);
       railReachT = 0;
       railSearchPeek = searching;
-    } else if (railSearchPeek && document.body.classList.contains("rail-peek")) {
+    } else if (railSearchPeek && worked && document.body.classList.contains("rail-peek")) {
       if (!railReachT) railReachT = setTimeout(() => {
         railReachT = 0;
         railSearchPeek = false;
