@@ -807,6 +807,16 @@ const placeEc = (dir, from, as, minutesOld) => {
   check(s.said.some(l => l.indexOf("etiuda-catalog.ec, " + FIXTURE_CARDS + " cards") > -1),
     "2b the shell read it from the user-data folder and said so, with the same count");
 
+  /* The system's own setting for motion is taken out of the question: a runner's Windows can have animations off, and html.e-still then
+     stands with no key. */
+  const systemMoves = async p => {
+    await p.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
+    await p.reload({ waitUntil: "load" });
+    for (let i = 0; i < 40 && !(await p.evaluate(() => typeof window.E_VERSION === "string").catch(() => false)); i++) await sleep(250);
+    await sleep(3500);
+    return p.evaluate(SEEN);
+  };
+  seen = await systemMoves(s.p);
   before = deskKeys(udA);
   check(before.eMotionOff === undefined && !seen.still,
     "3a before the drive the key is in neither the desk file nor the page's classes (eMotionOff "
@@ -842,7 +852,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   await s.stop();
 
   s = await launch(udA);
-  seen = await s.p.evaluate(SEEN);
+  seen = await systemMoves(s.p);
   kept = deskKeys(udA);
   check(kept.eMotionOff === "1" && seen.still === true,
     "3d and it survives a relaunch: eMotionOff " + JSON.stringify(kept.eMotionOff)
@@ -1047,16 +1057,23 @@ const placeEc = (dir, from, as, minutesOld) => {
     { env: Object.assign({}, process.env, { HELD_FILE: fileK }), stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
   live.add(holder.pid);
   await new Promise((ok, no) => { holder.stdout.once("data", ok); holder.once("exit", () => no(new Error("desk.json could not be held"))); });
+  /* The wall reads desk.json for the folder this profile is pinned to, and cannot while it is held: the launch is confined by the lab's own
+     Documents too. */
+  const docsK = path.join(LAB, "docs-heldfile");
+  fs.mkdirSync(docsK, { recursive: true });
   port++;
   const saidK = [], childK = E.shellLaunch("tests/shell-smoke.js", path.join(APPDIR, "Etiuda Desk.exe"), ["--remote-debugging-port=" + port, "--user-data-dir=" + udK],
-    { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv() });
+    { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv({ ETIUDA_TEST_DOCUMENTS: docsK }) });
   live.add(childK.pid);
   for (const out of [childK.stdout, childK.stderr]) out.on("data", d => saidK.push(String(d).trim()));
   const bK = await E.connectShell({ port, child: childK, said: saidK, beforeExit: () => { killPid(childK.pid); killPid(holder.pid); } });
-  const pageK = async (re, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(250)) { const x = (await bK.pages()).find(q => re.test(q.url())); if (x) return x; } return null; };
+  /* A window that closes while the pages are listed makes the listing throw: it is asked again. */
+  const pagesK = async () => { for (let i = 0; i < 8; i++) { try { return await bK.pages(); } catch (x) { await sleep(250); } } return []; };
+  const pageK = async (re, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(250)) { const x = (await pagesK()).find(q => re.test(q.url())); if (x) return x; } return null; };
   const boxK = await pageK(/etiuda-recovery-\d+\.html$/, 20000);
   let seenK = null;
   if (boxK) {
+    await sleep(1000); /* its page read whole, not as it loads */
     const c = await boxK.target().createCDPSession();
     try {
       const { root } = await c.send("DOM.getDocument", { depth: -1 }), html = (await c.send("DOM.getOuterHTML", { nodeId: root.nodeId })).outerHTML;
@@ -1064,7 +1081,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     } catch (x) { seenK = { err: x.message }; }
     await c.detach().catch(() => {});
   }
-  const deskShut = !(await bK.pages()).some(x => /etiuda\.html/.test(x.url()));
+  const deskShut = !(await pagesK()).some(x => /etiuda\.html/.test(x.url()));
   check(!!seenK && /^Etiuda Desk (could not read its saved file|nie mogła odczytać swojego pliku z zapisanymi danymi)\.$/.test(String(seenK.h1)) && path.basename(String(seenK.file)) === "desk.json" && seenK.links === 2 && deskShut,
     "1k a desk whose desk.json another program holds opens no page and asks in a window of its own, which names the file: " + JSON.stringify(seenK) + ", the desk's page shut: " + deskShut);
   holder.stdin.write("\n"); holder.stdin.end();
@@ -1073,7 +1090,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   const deskK = await pageK(/etiuda\.html/, 30000);
   let upK = false;
   for (let i = 0; i < 60 && deskK && !upK; i++) { upK = await deskK.evaluate(() => typeof window.E_VERSION === "string").catch(() => false); if (!upK) await sleep(250); }
-  const goneK = !(await bK.pages()).some(x => /etiuda-recovery-/.test(x.url())), keysK = deskKeys(udK), askedK = JSON.parse(wasK).keys;
+  const goneK = !(await pagesK()).some(x => /etiuda-recovery-/.test(x.url())), keysK = deskKeys(udK), askedK = JSON.parse(wasK).keys;
   const keptK = Object.keys(askedK).every(k => keysK[k] === askedK[k]);
   check(upK && goneK && keptK && childK.exitCode === null,
     "1k2 the handle let go, the window that asked closes and the desk opens on its own file, the app alive between the two: opened " + upK + ", the asking window gone " + goneK + ", what desk.json held kept " + keptK + ", exit code " + childK.exitCode);
