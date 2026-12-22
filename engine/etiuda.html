@@ -17516,7 +17516,7 @@ What is typed here stays in this browser.`;
     if (!s) return s;
     X = X || deskContext();
     const L = X.langs.indexOf(inL) > -1 ? inL : cardLang(m, X.langs, X.lang);
-    if (mark) s = s.replace(FILL_STRIP, "");
+    s = s.replace(FILL_STRIP, "");
     const MISS = mark ? ((name) => FILL_M_A + name + FILL_M_B) : (() => "");
     const M2 = mark ? ((v, name) => {
       const t2 = String(v == null ? "" : v);
@@ -50273,7 +50273,9 @@ What is typed here stays in this browser.`;
     let from = 0;
     if (rl.length === fl.length)
       while (from < rl.length - 1 && !/\p{L}/u.test(rl[from].replace(/\x7b[^\x7d]*\x7d/g, ""))) from++;
-    return fl.slice(from).join(" ").replace(/\s+/g, " ").trim().slice(0, 240);
+    const cut = fl.slice(from).join(" ").replace(/\s+/g, " ").trim().slice(0, 240);
+    const open = cut.lastIndexOf("");
+    return open > cut.lastIndexOf("") ? cut.slice(0, open).trimEnd() : cut;
   }
   function pickWordsOf(m, l, raw) {
     const r = fillForCopy(raw, m, l);

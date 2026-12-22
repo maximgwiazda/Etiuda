@@ -53,7 +53,10 @@ function pickExcerpt(raw,filled){
   let from=0;
   if(rl.length===fl.length)
     while(from<rl.length-1 && !/\p{L}/u.test(rl[from].replace(/\x7b[^\x7d]*\x7d/g,""))) from++;
-  return fl.slice(from).join(" ").replace(/\s+/g," ").trim().slice(0,240);
+  const cut=fl.slice(from).join(" ").replace(/\s+/g," ").trim().slice(0,240);
+  /* A marked place the cut would split is left out whole. */
+  const open=cut.lastIndexOf("\u0003");
+  return open>cut.lastIndexOf("\u0004") ? cut.slice(0,open).trimEnd() : cut;
 }
 /* The words a row shows: what Enter pastes, or, where it would be refused, the reply with its empty places marked
    by the sentinel pair the picker draws. */

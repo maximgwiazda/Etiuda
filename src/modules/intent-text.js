@@ -340,7 +340,7 @@ function fill(s,m,mark,inL,X){
      which is the toggle's unless the card pinned itself to one - or the other one, when the
      other-language copy asks for it and hands the language in. */
   const L=(X.langs.indexOf(inL)>-1)?inL:cardLang(m,X.langs,X.lang); /* plant:fc-langs */
-  if(mark) s=s.replace(FILL_STRIP,"");
+  s=s.replace(FILL_STRIP,"");
   /* Every substitution passes a FUNCTION, not a bare string: String.replace treats $&
      and friends in a string replacement as patterns, so a typed name containing "$&"
      would re-insert the token instead of the text. A function's return is verbatim. */
