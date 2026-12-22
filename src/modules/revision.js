@@ -184,6 +184,7 @@ function revisionBlocked(of, state){
   else {
     if(was && was.key===state.key) return;
     blocks[of]=Object.assign({read:false}, state);
+    if(kind==="block") down();
   }
   shell.paint();
   tick();
@@ -269,8 +270,8 @@ function revisionLanded(asked){
     const R=revOf(news.r,news.e);
     statusEvent(put(t(asked ? "Rev {R} loaded" : news.items.length ? "Rev {R} loaded. No reply you use has changed." : "Rev {R} loaded. No reply has changed."),{R:R}));
   }
-  // The bubble that said it would load is open: it turns into the loaded one.
-  if(up() && kind.indexOf("wait")===0){ shut=false; down(); showNews(false); }
+  // A bubble open on the one before, or saying this one would load, turns into the loaded one.
+  if(up() && (kind==="news" || kind.indexOf("wait")===0)){ const byPress=pressed; shut=false; down(); showNews(byPress); }
   tick();
 }
 

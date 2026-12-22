@@ -379,7 +379,8 @@ async function launch(plan) {
   /* THE DESK STARTED AGAIN, or a reload: the launch ends at the next act, its unload events fired,
      which is where a pending desk write is sent whole, as the page leaving at the end of a session. */
   /* A QUESTION STANDING OVER THE DESK: a bubble that asks, not on its way out, and not the Undo. */
-  const standing = () => doc.body.children.filter(n => n.classList.contains("bub-ask") && !n.classList.contains("e-gone") && !n.classList.contains("e-notice") && n.id !== "eUndo").length;
+  const standing = () => doc.body.children.filter(n => n.classList.contains("bub-ask") && !n.classList.contains("e-gone") && !n.classList.contains("e-notice")
+    && n.id !== "eUndo" && n.getAttribute("role") !== "status").length;
   const restarted = () => {
     if (obs.reloaded) return;
     obs.reloaded = true;
@@ -424,17 +425,19 @@ async function launch(plan) {
   const texts = (root, sel) => root.querySelectorAll(sel).map(n => n.textContent.trim());
   const readOffer = () => {
     const b = doc.getElementById("eCatalogOffer");
-    return b ? { shown: true, trust: texts(b, ".ec-trust"), files: texts(b, ".ec-sub code"),
+    /* The revision's drawing names the file at the head of its line under the title, without the extension. */
+    return b ? { shown: true, trust: texts(b, ".ec-trust"), files: texts(b, ".ec-sub code").concat(texts(b, ".e-rv-sub").map(s => s.split(/, |\. /)[0] + ".ec")),
       warn: texts(b, ".ec-warn"), signer: texts(b, ".ec-signer"), roster: texts(b, ".ec-roster"), holds: texts(b, ".ec-holds"),
       title: texts(b, "#ecTitle")[0] || "",
       yes: texts(b, "#ecYes")[0] || "", no: texts(b, "#ecNo")[0] || "" }
       : { shown: false, trust: [], files: [], warn: [], signer: [], roster: [], holds: [], yes: "", no: "" };
   };
   const TABS = await import(MOD("tabs.js"));
+  /* The one bubble at the catalog's name: its title, the leader's notes in it, its buttons. A bubble on its way out is down. */
   const readNote = () => {
-    const n = doc.getElementById("eLeadNote"), at = doc.getElementById("catNow");
-    return { up: !!n, revs: n ? n.querySelectorAll(".eln-rev").map(x => x.children.map(y => y.textContent)) : [],
-      button: n ? texts(n, "button").join("|") : "", dot: !!at && !!at.querySelector(".cn-dot"), label: (at && at.getAttribute("aria-label")) || "",
+    const at = doc.getElementById("catNow"), found = doc.getElementById("eRevNews"), n = found && !found.classList.contains("e-gone") ? found : null;
+    return { up: !!n, title: n ? texts(n, "h3")[0] || "" : "", notes: n ? n.querySelectorAll(".e-rv-note").map(x => x.children[x.children.length - 1].textContent) : [],
+      button: n ? texts(n, ".btn").join("|") : "", dot: !!at && !!at.querySelector(".cn-dot"), label: (at && at.getAttribute("aria-label")) || "",
       focus: !!n && n.contains(doc.activeElement) };
   };
   const readLibrary = () => {
@@ -520,7 +523,11 @@ async function launch(plan) {
       (rendererOn["etiuda:catalog-file"] || []).forEach(fn => fn({}, text, path.basename(file), path.join(LAB, "catalogs"), false, "", false, "off-roster")); },
     // The team leader's note as it stands on the page, and the dot it folds into.
     readnote: () => { (obs.read.notes = obs.read.notes || []).push(readNote()); },
-    closenote: () => { doc.getElementById("eLeadNote").querySelectorAll("button").pop().click(); },
+    closenote: () => { doc.getElementById("eRevNews").querySelectorAll("button").pop().click(); },
+    // A key typed by a person somewhere on the page.
+    key: () => { (doc.listeners.keydown || []).slice().forEach(fn => fn({ type: "keydown", key: "a", isTrusted: true, target: null, preventDefault: noop, stopPropagation: noop })); },
+    // The bubble's filled button, which over a waiting revision is Load now.
+    loadnow: () => { doc.getElementById("eRevNews").querySelectorAll("button").pop().click(); },
     // A conversation with a customer's name in it, started and ended, as the tabs hold one.
     talk: () => { busy = true; TABS.tabs.push({ id: "talk", pax: "Anna" }); },
     hush: () => { busy = false; TABS.tabs.splice(TABS.tabs.findIndex(x => x.id === "talk"), 1); },
@@ -619,7 +626,8 @@ async function launch(plan) {
       obs.read.bubble = !b ? null : { hidden: b.hidden, change: b.querySelectorAll(".ec-change").length,
         counts: b.querySelectorAll(".ec-counts").map(n => ({ text: n.textContent.trim(), n: n.querySelectorAll(".ec-n").length })),
         n: texts(b, ".ec-n"), ids: b.querySelectorAll("[data-ec-id]").map(n => n.getAttribute("data-ec-id")), what: texts(b, ".ec-what")[0] || "", ed: texts(b, ".ec-ed"),
-        diff: b.querySelectorAll("#ecDiff").length, own: cardRow("c-b") };
+        diff: b.querySelectorAll("#ecDiff").length, own: cardRow("c-b"),
+        title: texts(b, "#ecTitle")[0] || "", sub: texts(b, ".e-rv-sub")[0] || "", said: texts(b, ".e-rv-what")[0] || "" };
     },
     panel: () => {
       doc.getElementById("ecDiff").onclick();
@@ -1203,14 +1211,14 @@ async function parent() {
     const bub = rd(A74, "bubble"), pan = rd(A74, "panel"), tk = rd(A74, "take1"), ld = rd(A74, "afterLoad"), dk = rd(B74, "desk");
     check(bub.change === 1 && !(bub.counts || []).some(c => c.n === 0 && /\d+ cards?\b/.test(c.text)),
       "74a the offer of a new edition carries the change block where the counts line stood, and the old counts line is gone: " + JSON.stringify(bub.counts || null));
-    check(same(bub.n, ["1 changed", "1 new", "1 retired"]) && same(bub.ids, ["c-b", "c-n", "c-r"]) && bub.diff === 1,
-      "74b the block counts 1 changed, 1 new and 1 retired, lists the cards in that order, and offers the differences: " + JSON.stringify(bub.n || null) + " " + JSON.stringify(bub.ids || null) + ", button " + bub.diff);
+    check(bub.said === "It changes 3 replies, 1 of them in use here." && same(bub.ids, ["c-b"]) && bub.diff === 1,
+      "74b the block says how many replies change and how many this desk uses, shows the used one, and offers the differences: " + JSON.stringify(bub.said || null) + " " + JSON.stringify(bub.ids || null) + ", button " + bub.diff);
     check(pan.bubbleHidden === true && pan.modal === true && /\bed-modal\b/.test(pan.cls || "") && pan.rows === 3
       && (pan.current || []).length === 1 && /Greeting/.test(pan.current[0]) && /\bed-c3\b/.test(pan.grid || "") && same(pan.take, ["false", "true"]),
       "74c the differences button hides the bubble and stands the panel: three rows, the changed card's the current one, its pane in three columns, Keep mine the choice made: "
       + JSON.stringify(pan));
-    check(same(tk.take, ["true", "false"]) && /your own version/.test(bub.own || "") && /team's new text/.test(tk.own || "") && /team's new text/.test((tk.row || [""])[0]),
-      "74d Take presses, and the bubble's row for that card goes from your own version to the team's new text: " + JSON.stringify(bub.own || null) + " then " + JSON.stringify(tk.own || null));
+    check(same(tk.take, ["true", "false"]) && /Your own wording stays in use\./.test(bub.own || "") && !!tk.own && !/Your own wording/.test(tk.own) && /team's new text/.test((tk.row || [""])[0]),
+      "74d Take presses, and the bubble's row for that card no longer says the agent's own wording stays: " + JSON.stringify(bub.own || null) + " then " + JSON.stringify(tk.own || null));
     check(ld.modal === false && A74.reloaded === true && A74.askedAtRestart === 0,
       "74e the panel's Load closes the panel and the load runs, the desk starting again with the question already down: " + JSON.stringify({ panelUp: ld.modal, started: A74.reloaded, asked: A74.askedAtRestart }));
     check(same(dk.over, { t: AGENT.t }) && dk.base === BODY2,
@@ -1261,7 +1269,7 @@ async function parent() {
       "74K THE CONTROL: the same edition through the boot's offer holds the same marks, so 74k reads a desk file that can hold them: " + JSON.stringify(viaBoot));
     /* THE OFFER OF A NEW EDITION NOBODY ASKED FOR takes no focus and waits at the name: up, after Escape, after Not now,
        and at the next launch with that refusal remembered. The control is the same desk with nothing newer in the folder. */
-    const BAND = { band: true }, WAIT = new RegExp("^Show rev 2 \\(" + SE("2026-09-20") + "\\), waiting to be loaded$");
+    const BAND = { band: true }, WAIT = /^Rev 2 is waiting to be loaded\. Show it$/;
     const wr = (o, i) => ((o.read && o.read.wait) || [])[i] || {};
     const dW = editionDesk();
     const AW = run(dW.lab, ASK.concat(["readwait", "escape", "settle", "readwait"]), false, BAND);
@@ -1284,19 +1292,19 @@ async function parent() {
        rev, where the dated one above reads its date. */
     const dR = editionDesk(() => { const d = ed2(); delete d.date; return d; });
     const RV = run(dR.lab, ASK.concat(["readwait", "panel", "edload", "settle"]), false, BAND), r0 = wr(RV, 0);
-    check(r0.label === "Show rev 2, waiting to be loaded" && a0.label === "Show rev 2 (" + SE("2026-09-20") + "), waiting to be loaded"
-      && rd(RV, "panel").title === "What is new in rev 2" && /^Rev 2 loaded: /.test(RV.toast || "")
+    check(WAIT.test(r0.label || "") && WAIT.test(a0.label || "")
+      && rd(RV, "panel").title === "What is new in rev 2" && RV.toast === "Rev 2 loaded"
       && JSON.stringify(RV.editionName) === '{"e":"","r":2}' && RV.reloaded === true && ![dR.setup, RV].flatMap(o => o.errors || []).length,
-      "74r a new edition with no date is named by its rev at the name, on the panel, in the load's toast and in its marks, and the dated one by its date: "
+      "74r a new edition with no date is named by its rev at the name, as a dated one is, on the panel, in the load's line and in its marks: "
       + JSON.stringify({ rev: r0.label, dated: a0.label, panel: rd(RV, "panel").title, toast: RV.toast, marks: RV.editionName,
         errors: [dR.setup, RV].flatMap(o => o.errors || []).slice(0, 2) }));
     /* AN EDITION WITH A REV AND A DATE, 74's own: the rev first and the date after it, in the bubble's dim smaller type beside
        the name, in parentheses where the words are plain: the held one's You have, the panel's title and the load's toast. */
-    const bubA = rd(A74, "bubble"), haveA = ((bubA.counts || []).find(c => /^You have /.test(c.text)) || {}).text || "";
-    check(new RegExp(" · rev 2 " + SE("2026-09-20")).test(bubA.what || "") && JSON.stringify(bubA.ed) === JSON.stringify([SE("2026-09-20")]) && haveA === "You have rev 1 (" + SE("2026-09-01") + ")."
-      && pan.title === "What is new in rev 2 (" + SE("2026-09-20") + ")" && ("Rev 2 (" + SE("2026-09-20") + ") loaded: ") === (A74.toast || "").slice(0, ("Rev 2 (" + SE("2026-09-20") + ") loaded: ").length),
-      "74t an edition with a rev and a date is named by both, the rev first: beside the name the date in the dim smaller type, elsewhere in parentheses: "
-      + JSON.stringify({ what: bubA.what, ed: bubA.ed, have: haveA, panel: pan.title, toast: A74.toast }));
+    const bubA = rd(A74, "bubble");
+    check(bubA.title === "Rev 2 is ready to load" && (bubA.sub || "").endsWith(", " + SE("2026-09-20") + ". You have rev 1 from " + SE("2026-09-01") + ".")
+      && pan.title === "Rev 2, " + SE("2026-09-20") && A74.toast === "Rev 2 loaded",
+      "74t an edition with a rev and a date is asked about by its rev, the date after the name, and the panel and the line after the load name it too: "
+      + JSON.stringify({ title: bubA.title, sub: bubA.sub, panel: pan.title, toast: A74.toast }));
     /* THE SAME TWO WITH A BARE NUMBER WHERE THE DATE GOES: the offer's name line, its "You have" and the Library's rows,
        the one in use and another catalog's file in the folder, name each by its rev. */
     const dB = editionDesk(() => Object.assign(ed2(), { date: "2" }), () => Object.assign(ed1(), { date: "1" }));
@@ -1306,11 +1314,11 @@ async function parent() {
     const BL = run(dB.lab, ["desk", "rows"], true);
     BN.rows = BL.rows; BN.errors = (BN.errors || []).concat(BL.errors || []);
     const bnRows = (BN.rows[0] || []).map(r => (r.loaded ? "in use: " : "file: ") + r.meta);
-    const bnHave = ((rd(BN, "bubble").counts || []).find(c => /^You have /.test(c.text)) || {}).text || "";
-    check(/ · rev 2(?!\d)/.test(rd(BN, "bubble").what || "") && bnHave === "You have rev 1." && bnRows.some(r => /^in use: (.* · )?rev 1( · |$)/.test(r))
-      && bnRows.some(r => /^file: (.* · )?rev 7( · |$)/.test(r)) && !/\bv[127]\b/.test(JSON.stringify([rd(BN, "bubble"), BN.rows])) && ![dB.setup, BN].flatMap(o => o.errors || []).length,
-      "74s a catalog whose edition is a bare number is named by its rev on the offer's name line, in its You have and on the Library's rows, never v1, v2 or v7: "
-      + JSON.stringify({ what: rd(BN, "bubble").what, have: bnHave, rows: bnRows, errors: [dB.setup, BN].flatMap(o => o.errors || []).slice(0, 2) }));
+    const bn = rd(BN, "bubble");
+    check(bn.title === "Rev 2 is ready to load" && (bn.sub || "").endsWith(". You have rev 1.") && bnRows.some(r => /^in use: (.* · )?rev 1( · |$)/.test(r))
+      && bnRows.some(r => /^file: (.* · )?rev 7( · |$)/.test(r)) && !/\bv[127]\b/.test(JSON.stringify([bn, BN.rows])) && ![dB.setup, BN].flatMap(o => o.errors || []).length,
+      "74s a catalog whose edition is a bare number is named by its rev in the question, in its You have and on the Library's rows, never v1, v2 or v7: "
+      + JSON.stringify({ title: bn.title, sub: bn.sub, rows: bnRows, errors: [dB.setup, BN].flatMap(o => o.errors || []).slice(0, 2) }));
     check(l0.offer === 0 && l0.waiting === false && l0.dot === false && l0.label === null,
       "74L THE CONTROL: the same desk with no newer edition in the folder has no dot and no words at the name: " + JSON.stringify(l0));
     /* 75: A COLLEAGUE'S FILE IN THE LIBRARY, LOOK, AND WORK FROM IT. The folder holds the catalog in use (lamp.ec); two
@@ -1633,12 +1641,12 @@ async function parent() {
        signed catalog. What the agent opens is offered whoever signed it, and a key other than the
        lead's is named. */
     const EARLIER = "This file is an earlier edition than the catalog loaded now.";
-    const OLDER_WARN = "This revision is older than the one in use on this desk, so some of its replies may be out of date.";
+    const OLDER_TITLE = /^Older than yours: rev \d+$/;
     /* Review 16's finding 6: a lower rev of the same catalog that is not known
        for sure, its own signature failing or the catalog in use not verified, says what its own number says and no more. */
     const OLDER_SAID = "By its own revision number, this file is older than the catalog in use on this desk.";
-    const OPEN_OLDER = "Open the older revision";
-    const KEEP_NEWER = "Keep the newer one";
+    const OPEN_OLDER = "Load rev 1";
+    const KEEP_NEWER = "Keep rev 2";
     const atRev = (rev, date) => Object.assign(payload(date), { rev: rev });
     const lab76 = scenario([["catalogs/lamp-2.ec", sign(atRev(2, "2026-09-01"))], ["catalogs/etiuda-ring.json", ring],
       ["huge.ec", atRev(1e15, "2026-08-01")]]);
@@ -1667,7 +1675,7 @@ async function parent() {
       && ctrl76.heldRev === 2 && ctrl76.toast !== EARLIER && (ctrl76.toast || "").indexOf("matches the catalog") < 0 && !errs76c.length,
       "76c a put-back older signed file is not offered by the watch over a signed held catalog: "
       + JSON.stringify({ held: ctrl76.heldAtStart, rev: ctrl76.heldRev, shown: watchedOlder.shown, toast: ctrl76.toast || "", errors: errs76c.slice(0, 2) }));
-    check(loadedOlder.shown === true && (loadedOlder.warn || []).indexOf(OLDER_WARN) >= 0
+    check(loadedOlder.shown === true && OLDER_TITLE.test(loadedOlder.title || "")
       && loadedOlder.yes === OPEN_OLDER && loadedOlder.no === KEEP_NEWER
       && load76.toast !== EARLIER && load76.reloaded === true && load76.heldRev === 1 && !errs76b.length,
       "76b the Library's Load of an older genuine edition is offered with the warning, and yes loads it: "
@@ -1742,7 +1750,7 @@ async function parent() {
     const boot76g = run(lab76g, ["boot", "settle", "offer", "yes", "settle"]);
     const click76g = run(lab76g, ["wire", "click:catalogs/lamp-1.ec", "settle", "offer", "yes", "settle"], true);
     const clicked = click76g.offers[0] || {};
-    check(boot76g.heldRev === 2 && clicked.shown === true && (clicked.warn || []).indexOf(OLDER_WARN) >= 0
+    check(boot76g.heldRev === 2 && clicked.shown === true && OLDER_TITLE.test(clicked.title || "")
       && clicked.yes === OPEN_OLDER && clicked.no === KEEP_NEWER && click76g.reloaded === true && click76g.heldRev === 1
       && click76g.heldAtEnd === V2.V2_SIG_VALID && !/loaded:/.test(click76g.toast || "") && click76g.editionMarks === 0
       && !(boot76g.errors || []).length && !(click76g.errors || []).length,
@@ -1823,7 +1831,7 @@ async function parent() {
     const boot76n = run(lab76n, ["boot", "settle", "offer", "yes", "settle"]);
     const load76n = run(lab76n, ["dom", "library", "load:lamp-1.ec", "settle", "said", "settle", "offer"], true);
     const o76n = load76n.offers[load76n.offers.length - 1] || {};
-    check(boot76n.heldRev === 2 && o76n.shown === true && (o76n.warn || []).indexOf(OLDER_WARN) >= 0 && o76n.title === "Older catalog file found"
+    check(boot76n.heldRev === 2 && o76n.shown === true && OLDER_TITLE.test(o76n.title || "") && o76n.title === "Older than yours: rev 1"
       && o76n.yes === OPEN_OLDER && o76n.no === KEEP_NEWER && ![boot76n, load76n].some(o => (o.errors || []).length),
       "76n with a catalog held verified under the same key, a lower rev of it opened on purpose is offered as older, with the warning: " + said76(o76n));
 
@@ -1874,8 +1882,8 @@ async function parent() {
        shell does not scan, so the boot holds rev 2 and only a double-click offers rev 3. Unsigned, another key, an
        unverified catalog in use, and a file whose signature then fails are each offered plainly. The offer is still
        made, and the unsigned one still loads. */
-    const UPDATE_FOUND = "Updated catalog file found", LOAD_UPDATE = "Load the new revision", KEEP_CURRENT = "Keep current";
-    const asUpdate = o => o.shown === true && !(o.warn || []).length && o.title === UPDATE_FOUND && o.yes === LOAD_UPDATE && o.no === "Not now";
+    const UPDATE_FOUND = /^Rev \d+ is ready to load$/, LOAD_UPDATE = /^Load rev \d+$/, KEEP_CURRENT = "Keep current";
+    const asUpdate = o => o.shown === true && !(o.warn || []).length && UPDATE_FOUND.test(o.title || "") && LOAD_UPDATE.test(o.yes || "") && o.no === "Not now";
     const plainKept = o => plainly(o) && o.no === KEEP_CURRENT;
     const higherLab = (file, ringText) => {
       const lab = scenario([["catalogs/lamp-2.ec", sign(atRev(2, "2026-09-01"))], ["catalogs/etiuda-ring.json", ringText]]);
@@ -2421,9 +2429,11 @@ async function parent() {
        asked: it waits while a conversation is in progress, loads at the gap by the accept a Yes runs, and says once what it
        brought. The agent's edit is kept as a Yes keeps it. A file from outside the team, an older one and an unsigned one are
        asked about, or held back, as before; 74l to 74n are the same edition on a desk outside any team, still asked. */
-    const TOLD82 = new RegExp("^Rev 2 \\(" + SE("2026-09-20") + "\\) loaded from the team leader: 1 changed, 1 new, 1 retired$");
-    const LEAD_DOT82 = "Load rev 2 (" + SE("2026-09-20") + ") from the team leader now";
-    const toldCount82 = o => (o.toasts || []).filter(x => /from the team leader/.test(x)).length;
+    /* A revision that loaded by itself is told in the bubble at the catalog's name, never in a line at the foot. */
+    const TOLD82 = "Rev 2 loaded: 1 reply you use has changed";
+    const told82 = o => (o.noteAtEnd || {}).title || "";
+    const LEAD_DOT82 = "Rev 2 is waiting. Show what it changes";
+    const toldCount82 = o => (o.toasts || []).filter(x => /Rev \d+ .*loaded/.test(x)).length;
     const teamEdition = (next, first) => {
       const lab = scenario([["catalogs/lamp.ec", sign(first || ed1())]]);
       pinAs(lab, pubHex(pair.publicKey), KEY_ID);
@@ -2438,15 +2448,15 @@ async function parent() {
     const t82 = teamEdition(ed2Signed());
     const A82 = run(t82.lab, ["desk", "boot", "settle", "wait:2600"], false, BAND);
     const B82 = run(t82.lab, ["desk", "readdesk"]);
-    const C82 = run(t82.lab, ["desk", "boot", "settle", "offer", "wait:2600"]);
+    const C82 = run(t82.lab, ["desk", "boot", "settle", "offer", "wait:2600"], false, BAND);
     const dk82 = rd(B82, "desk");
     check(A82.reloaded === true && A82.askedAtRestart === 0 && B82.heldRev === 2 && B82.heldAtEnd === V2.V2_SIG_VALID && dk82.refused === ""
       && !errs82(...t82.setup, A82, B82).length,
       "82a on a joined desk, the lead's next revision found in the folder loads with nothing asked and nothing pressed, and the desk holds it as the lead's: "
       + JSON.stringify({ started: A82.reloaded, asked: A82.askedAtRestart, rev: B82.heldRev, held: B82.heldAtEnd, refused: dk82.refused, errors: errs82(...t82.setup, A82, B82) }));
-    check(TOLD82.test(A82.toast || "") && !(C82.offers[0] || {}).shown && !C82.reloaded && (C82.toast || "") === "" && !errs82(C82).length,
-      "82c it is told once, with whose it is and what it brought, and the next launch, holding it, says and offers nothing: "
-      + JSON.stringify({ told: A82.toast, next: { shown: (C82.offers[0] || {}).shown || false, started: C82.reloaded, toast: C82.toast }, errors: errs82(C82) }));
+    check(told82(A82) === TOLD82 && toldCount82(A82) === 0 && !(C82.offers[0] || {}).shown && !C82.reloaded && told82(C82) === TOLD82 && toldCount82(C82) === 0 && !errs82(C82).length,
+      "82c it is told in the bubble with what it brought, and the next launch, holding it, offers nothing and shows the same until it is read: "
+      + JSON.stringify({ told: told82(A82), next: { shown: (C82.offers[0] || {}).shown || false, started: C82.reloaded, told: told82(C82) }, errors: errs82(C82) }));
     check(same(dk82.over, AGENT) && dk82.base === BODY2 && B82.editionMarks === 1 && dk82.standing === 0,
       "82d the agent's own edit is kept as a Yes keeps it, over the lead's new text, and the cards the revision brought are marked: "
       + JSON.stringify({ over: dk82.over, base: dk82.base, marks: B82.editionMarks }));
@@ -2454,19 +2464,19 @@ async function parent() {
     const W82 = run(w82.lab, ["desk", "boot", "settle", "wait:2600", "readdesk", "readwait", "free", "wait:2600"], false, Object.assign({ busy: true, linger: 2600 }, BAND));
     const wd82 = rd(W82, "desk"), ww82 = wr(W82, 0);
     check(wd82.held === BODY1 && wd82.standing === 0 && wd82.refused === "" && ww82.waiting === true && ww82.dot === true && ww82.label === LEAD_DOT82
-      && W82.reloaded === true && TOLD82.test(W82.toast || "") && toldCount82(W82) === 1 && !errs82(...w82.setup, W82).length,
-      "82b while a conversation is in progress it does not load and asks nothing, the name wears the dot that loads it now, and once the conversation ends it loads and is told once: "
+      && W82.reloaded === true && told82(W82) === TOLD82 && toldCount82(W82) === 0 && !errs82(...w82.setup, W82).length,
+      "82b while a conversation is in progress it does not load and asks nothing, the name wears the dot that shows it, and once the conversation ends it loads and is told: "
       + JSON.stringify({ during: { held: wd82.held === BODY1 ? "edition 1" : wd82.held, standing: wd82.standing, refused: wd82.refused, dot: ww82.dot, label: ww82.label },
-        started: W82.reloaded, told: W82.toast, toasts: toldCount82(W82), errors: errs82(...w82.setup, W82) }));
-    /* An urgent revision need not wait for the gap: a press on the dot loads it under the conversation, with nothing asked and
-       nothing refused, and it is said once, the gap that follows adding nothing. */
+        started: W82.reloaded, told: told82(W82), toasts: toldCount82(W82), errors: errs82(...w82.setup, W82) }));
+    /* An urgent revision need not wait for the gap: a press on the dot shows it, and Load now loads it under the conversation,
+       with nothing asked and nothing refused, said in one line, the gap that follows adding nothing. */
     const g82 = teamEdition(ed2Signed());
-    const G82 = run(g82.lab, ["desk", "boot", "settle", "wait:2600", "readwait", "reopen", "settle"], false, Object.assign({ busy: true, linger: 2600 }, BAND));
+    const G82 = run(g82.lab, ["desk", "boot", "settle", "wait:2600", "readwait", "reopen", "loadnow", "settle"], false, Object.assign({ busy: true, linger: 2600 }, BAND));
     const H82 = run(g82.lab, ["desk", "readdesk"]);
     const gw82 = wr(G82, 0), hd82 = rd(H82, "desk");
-    check(gw82.dot === true && gw82.offer === 0 && G82.reloaded === true && G82.askedAtRestart === 0 && TOLD82.test(G82.toast || "") && toldCount82(G82) === 1
+    check(gw82.dot === true && gw82.offer === 0 && G82.reloaded === true && G82.askedAtRestart === 0 && G82.toast === "Rev 2 loaded" && toldCount82(G82) === 1
       && H82.heldRev === 2 && hd82.refused === "" && same(hd82.over, AGENT) && !errs82(...g82.setup, G82, H82).length,
-      "82g a press on the dot loads the waiting revision under the conversation in progress, nothing asked or refused, told once, the agent's edit kept: "
+      "82g a press on the dot and Load now load the waiting revision under the conversation in progress, nothing asked or refused, told once, the agent's edit kept: "
       + JSON.stringify({ dot: gw82.dot, standing: gw82.offer, started: G82.reloaded, asked: G82.askedAtRestart, told: G82.toast, toasts: toldCount82(G82),
         rev: H82.heldRev, refused: hd82.refused, over: hd82.over, errors: errs82(...g82.setup, G82, H82) }));
     /* A press is judged as the gap is: a revision left waiting after the held catalog stopped being the team leader's loads
@@ -2501,11 +2511,11 @@ async function parent() {
     const L82 = run(l82.lab, ["desk", "wire", "watch:catalogs/lamp-1.ec", "settle", "offer", "wait:2600"]);
     const K82 = run(l82.lab, ["desk", "wire", "click:catalogs/lamp-1.ec", "settle", "offer", "wait:2600"]);
     const lo82 = L82.offers[0] || {}, ko82 = K82.offers[0] || {};
-    check(asked82(oo82) && same(oo82.roster, ["This file comes from outside the team."]) && oo82.title === "Updated catalog file found"
-      && oo82.yes === "Load the new revision" && oo82.no === "Not now" && !O82.reloaded
+    check(asked82(oo82) && same(oo82.roster, ["This file comes from outside the team."]) && oo82.title === "Rev 2 is ready to load"
+      && oo82.yes === "Load rev 2" && oo82.no === "Not now" && !O82.reloaded
       && asked82(uo82) && uo82.title === "Replace catalog?" && uo82.yes === "Confirm" && uo82.no === "Keep current"
       && same(uo82.trust, ["The catalog loaded now is signed, and this revision is not."]) && !U82.reloaded
-      && !lo82.shown && !L82.reloaded && asked82(ko82) && ko82.title === "Older catalog file found" && ko82.yes === "Open the older revision" && !K82.reloaded
+      && !lo82.shown && !L82.reloaded && asked82(ko82) && ko82.title === "Older than yours: rev 1" && ko82.yes === "Load rev 1" && !K82.reloaded
       && !errs82(...o82.setup, O82, ...u82.setup, U82, ...l82.setup, L82, K82).length,
       "82e the question is unchanged for the rest: a higher rev from outside the team and an unsigned one are asked about and load nothing unasked, and an older"
       + " one found is held back while one opened is asked about as older: "
@@ -2539,9 +2549,9 @@ async function parent() {
     const Q82 = run(q82.lab, HOLD82, false, Object.assign({ busy: true }, BAND));
     const qh82 = (Q82.read || {}).holds || [];
     check(qh82.length === HOLDS82.length + 1 && qh82.every(h => h.held === BODY1) && same(qh82.slice(1).map(h => h.was), HOLDS82)
-      && Q82.reloaded === true && TOLD82.test(Q82.toast || "") && !errs82(...q82.setup, Q82).length,
+      && Q82.reloaded === true && told82(Q82) === TOLD82 && !errs82(...q82.setup, Q82).length,
       "82h with no conversation in progress, the sign-in door, a tour, the timeline, a question standing, an Undo standing and the picker standing each hold the revision, and with none it loads: "
-      + JSON.stringify({ held: qh82.map(h => (h.was || "start") + ":" + (h.held === BODY1 ? "edition 1" : "loaded")), started: Q82.reloaded, told: Q82.toast, errors: errs82(...q82.setup, Q82) }));
+      + JSON.stringify({ held: qh82.map(h => (h.was || "start") + ":" + (h.held === BODY1 ? "edition 1" : "loaded")), started: Q82.reloaded, told: told82(Q82), errors: errs82(...q82.setup, Q82) }));
     /* A desk whose team leader was replaced since its catalog was held: the revision the old leader signed loads nothing and is
        asked about once at most. */
     const r82 = teamEdition(ed2Signed());
@@ -2552,13 +2562,12 @@ async function parent() {
       + JSON.stringify({ started: R82.reloaded, made: R82.offersMade, shown: (R82.offers[0] || {}).shown, title: (R82.offers[0] || {}).title, errors: errs82(...r82.setup, R82) }));
     /* 82l: THE LEADER'S NOTE for a revision that loaded by itself stands under the catalog's name until it is closed, over a restart
        too, and once; 82m: it folds into the dot under a conversation; 82n: several unread stand in one bubble, newest first. */
-    const TITLE82 = n => "Rev " + n + " loaded from the team leader", LABEL82 = "Note from the team leader";
-    const NOTE2 = "Two replies are new.\nUse the new greeting.", COUNTS82 = "1 changed, 1 new, 1 retired";
+    const NOTE2 = "Two replies are new.\nUse the new greeting.";
     const noted = (rev, date, en) => { const d = ed2(); d.rev = rev; d.date = date; if (en) d.notes = { en: en }; else delete d.notes; return d; };
     const put82 = (t, doc) => fs.writeFileSync(path.join(t.lab, "catalogs", "lamp.ec"), JSON.stringify(sign(doc)), "utf8");
     const notesOf = o => (o.read && o.read.notes) || [];
     const START82 = ["desk", "boot", "settle", "wait:2600"];
-    const SEC2 = [TITLE82("2 (" + SE("2026-09-20") + ")"), COUNTS82, LABEL82, NOTE2];
+    const LABEL82 = "Show what changed in rev 2";
     /* 82o: THE LEADER'S NEW KEY. The team leader has replaced their signing key and the catalog in use is still held under the old one: the next
        revision, signed with the new, loads by itself, found at a launch or while the desk runs. 82q: one key among several pinned is not
        known to lead this team, and a catalog that never came from a leader is asked about as before. */
@@ -2578,11 +2587,11 @@ async function parent() {
     const REPIN82 = ["desk", "boot", "wire", "settle", "repin:" + NEW_ID + "," + pubHex(newKey.publicKey), "library", "watch:catalogs/lamp-n.ec", "settle", "offer", "wait:2600", "wait:2600"];
     const r82n = teamEdition(["catalogs/lamp-n.ec", signNew(plain2())]);
     const W1 = run(r82n.lab, REPIN82, false, BAND);
-    check(M1.reloaded === true && M1.askedAtRestart === 0 && TOLD82.test(M1.toast || "") && M2.heldRev === 2 && M2.heldAtEnd === V2.V2_SIG_VALID && same(rd(M2, "desk").over, AGENT)
+    check(M1.reloaded === true && M1.askedAtRestart === 0 && told82(M1) === TOLD82 && M2.heldRev === 2 && M2.heldAtEnd === V2.V2_SIG_VALID && same(rd(M2, "desk").over, AGENT)
       && V1.reloaded === true && !(V1.offers[0] || {}).shown && W1.reloaded === true && !(W1.offers[0] || {}).shown
       && !errs82(...n82.setup, M1, M2, ...v82.setup, V1, ...r82n.setup, W1).length,
       "82o the first revision under the team leader's new key loads by itself, at a launch, while the desk runs, and where the key was replaced under a desk whose Library was opened since, held as the leader's from then on, the agent's edit kept: "
-      + JSON.stringify({ launch: [M1.reloaded, M1.askedAtRestart, M1.toast], held: [M2.heldRev, M2.heldAtEnd], running: [V1.reloaded, (V1.offers[0] || {}).shown || false],
+      + JSON.stringify({ launch: [M1.reloaded, M1.askedAtRestart, told82(M1)], held: [M2.heldRev, M2.heldAtEnd], running: [V1.reloaded, (V1.offers[0] || {}).shown || false],
         replaced: [W1.reloaded, (W1.offers[0] || {}).shown || false], errors: errs82(...n82.setup, M1, M2, ...v82.setup, V1, ...r82n.setup, W1) }));
     const k82 = teamEdition(["catalogs/lamp-n.ec", signNew(plain2())]);
     pinned(k82.lab, { ["t-" + "79".repeat(8)]: { keyId: "trust-desk-second", public: pubHex(OTHER.publicKey) } });
@@ -2600,20 +2609,25 @@ async function parent() {
     const N2 = run(l82n.lab, START82.concat(["readnote", "closenote", "readnote", "wait:2600", "readnote"]), false, BAND);
     const N3 = run(l82n.lab, START82.concat(["readnote"]), false, BAND);
     const n1 = N1.noteAtEnd || {}, n2 = notesOf(N2), n3 = notesOf(N3);
-    check(N1.reloaded === true && n1.up === true && same(n1.revs, [SEC2]) && n1.button === "Close" && !n1.focus && !n1.dot && toldCount82(N1) === 0
-      && n2.length === 3 && n2[0].up === true && same(n2[0].revs, [SEC2]) && !n2[1].up && !n2[1].dot && !n2[2].up && n3.length === 1 && !n3[0].up && !n3[0].dot
+    check(N1.reloaded === true && n1.up === true && n1.title === TOLD82 && same(n1.notes, [NOTE2]) && n1.button === "Close" && !n1.focus && !n1.dot && toldCount82(N1) === 0
+      && n2.length === 3 && n2[0].up === true && same(n2[0].notes, [NOTE2]) && !n2[1].up && !n2[1].dot && !n2[2].up && n3.length === 1 && !n3[0].up && !n3[0].dot
       && !errs82(...l82n.setup, N1, N2, N3).length,
-      "82l a revision that loaded by itself with a note shows it under the catalog's name, its line, its counts and the note's own lines, takes no focus, stands again after a restart, and once closed never comes back: "
+      "82l a revision that loaded by itself with a note says it in the one bubble under the catalog's name with the note's own lines, takes no focus, stands again after a restart, and once closed never comes back: "
       + JSON.stringify({ first: n1, toasts: toldCount82(N1), next: n2.map(x => x.up), last: n3.map(x => x.up), errors: errs82(...l82n.setup, N1, N2, N3) }));
     const f82n = teamEdition(["catalogs/lamp.ec", sign(noted(2, "2026-09-20", NOTE2))]);
-    const F1 = run(f82n.lab, START82.concat(["readnote", "reopen", "settle"]), false, Object.assign({ busy: true, linger: 2600 }, BAND));
-    const F2 = run(f82n.lab, START82.concat(["readnote", "talk", "wait:2600", "readnote", "reopen", "wait:2600", "readnote", "hush", "wait:2600", "readnote", "talk", "wait:2600", "readnote", "hush", "wait:2600", "readnote"]), false, BAND);
-    const fa = F1.noteAtEnd || {}, f2 = notesOf(F2);
-    check(F1.reloaded === true && (notesOf(F1)[0] || {}).label === LEAD_DOT82 && !fa.up && fa.dot === true && fa.label === LABEL82 && toldCount82(F1) === 1
-      && same(f2.map(x => [x.up, x.dot]), [[true, false], [false, true], [true, false], [true, false], [false, true], [true, false]])
-      && f2[1].label === LABEL82 && !errs82(...f82n.setup, F1, F2).length,
-      "82m a note loaded for by a press under a conversation waits in the dot, the waiting revision before it; a conversation started folds it into the dot, a press opens it there, and the next gap opens it again: "
-      + JSON.stringify({ pressed: fa, toasts: toldCount82(F1), then: f2.map(x => [x.up, x.dot]), errors: errs82(...f82n.setup, F1, F2) }));
+    const F1 = run(f82n.lab, START82.concat(["readwait", "reopen", "readnote", "loadnow", "settle"]), false, Object.assign({ busy: true, linger: 2600 }, BAND));
+    // Loaded by itself in a launch before, and not read yet.
+    const g82n = teamEdition(["catalogs/lamp.ec", sign(noted(2, "2026-09-20", NOTE2))]);
+    const M82 = run(g82n.lab, START82, false, BAND);
+    const F2 = run(g82n.lab, START82.concat(["readnote", "key", "talk", "wait:2600", "readnote", "reopen", "wait:2600", "readnote", "reopen", "wait:2600", "readnote",
+      "hush", "wait:2600", "readnote"]), false, BAND);
+    const fb = notesOf(F1)[0] || {}, fa = F1.noteAtEnd || {}, f2 = notesOf(F2);
+    check(F1.reloaded === true && (wr(F1, 0) || {}).label === LEAD_DOT82 && fb.up === true && same(fb.notes, [NOTE2]) && fb.button === "Close|Load now"
+      && !fa.up && !fa.dot && toldCount82(F1) === 1
+      && same(f2.map(x => [x.up, x.dot]), [[true, false], [false, true], [true, false], [false, true], [true, false]])
+      && f2[1].label === LABEL82 && !errs82(...f82n.setup, F1, ...g82n.setup, M82, F2).length,
+      "82m a waiting revision shows its note and Load now, which leaves nothing to read after it; a key typed folds the loaded one's bubble into the dot, a press opens and shuts it there, and the gap after the conversation opens it again: "
+      + JSON.stringify({ waiting: fb, pressed: fa, toasts: toldCount82(F1), then: f2.map(x => [x.up, x.dot]), errors: errs82(...f82n.setup, F1, F2) }));
     /* Rev 2 is seen waiting and never loaded, rev 3 takes its place; then rev 4 without a note, and rev 5 with one. */
     const s82n = teamEdition(["catalogs/lamp.ec", sign(noted(2, "2026-09-20", NOTE2))]);
     const S1 = run(s82n.lab, START82, false, Object.assign({ busy: true }, BAND));
@@ -2628,20 +2642,19 @@ async function parent() {
     fs.writeFileSync(path.join(s82n.lab, "lamp-3.ec"), JSON.stringify(sign(noted(3, "2026-09-21", "Third."))), "utf8");
     const S6 = run(s82n.lab, ["desk", "wire", "click:lamp-3.ec", "settle", "offer", "yes", "settle"], false, BAND);
     const S7 = run(s82n.lab, START82, false, BAND);
-    const heads = o => ((o.noteAtEnd || {}).revs || []).map(x => [x[0], x[x.length - 1]]);
-    const R2 = ["rev 2 (" + SE("2026-09-20") + ")", NOTE2], R3 = [TITLE82("3 (" + SE("2026-09-21") + ")"), "Third."], R5 = [TITLE82("5 (" + SE("2026-09-23") + ")"), "Fifth."];
-    check(S1.reloaded !== true && !(S1.noteAtEnd || {}).up && same(heads(S2), [R3, R2]) && same(heads(S3), [R3, R2]) && (S3.toast || "").startsWith("Rev 4 (" + SE("2026-09-22") + ") loaded from the team leader")
-      && same(heads(S4), [R5, R3, R2]) && same(notesOf(S5).map(x => x.up), [true, false])
-      && S6.heldRev === 3 && S7.heldRev === 5 && same(heads(S7), [R5]) && !errs82(...s82n.setup, S1, S2, S3, S4, S5, S6, S7).length,
-      "82n the notes nobody closed stand in one bubble, newest first, with that of a revision seen here and passed over; a revision without a note says its line; Close closes them all, and an older revision opened on purpose brings the notes after it back: "
-      + JSON.stringify({ waiting: S1.reloaded, second: heads(S2), third: heads(S3), said: S3.toast, fourth: heads(S4), closed: notesOf(S5).map(x => x.up), older: S6.heldRev, again: [S7.heldRev, heads(S7)], errors: errs82(...s82n.setup, S1, S2, S3, S4, S5, S6, S7) }));
+    const notes = o => (o.noteAtEnd || {}).notes || [];
+    check(S1.reloaded !== true && !(S1.noteAtEnd || {}).up && same(notes(S2), ["Third.", NOTE2]) && same(notes(S3), ["Third.", NOTE2])
+      && (told82(S3)).startsWith("Rev 4 loaded") && same(notes(S4), ["Fifth.", "Third.", NOTE2]) && same(notesOf(S5).map(x => x.up), [true, false])
+      && S6.heldRev === 3 && S7.heldRev === 5 && same(notes(S7), ["Fifth."]) && !errs82(...s82n.setup, S1, S2, S3, S4, S5, S6, S7).length,
+      "82n the notes nobody closed stand in the one bubble, newest first, with that of a revision seen here and passed over; Close closes them all, and an older revision opened on purpose brings the notes after it back: "
+      + JSON.stringify({ waiting: S1.reloaded, second: notes(S2), third: notes(S3), said: told82(S3), fourth: notes(S4), closed: notesOf(S5).map(x => x.up), older: S6.heldRev, again: [S7.heldRev, notes(S7)], errors: errs82(...s82n.setup, S1, S2, S3, S4, S5, S6, S7) }));
     if (PLANTS_OFF) console.log("  SKIP  82p1 to 82p8 lifting plant:lead-next-auto, plant:gap-waits, plant:lead-next-told, plant:lead-next-team, plant:lead-next-verified, plant:lead-press, plant:gap-held and plant:lead-still-due (ETIUDA_PLANTS=off)");
     else {
       const p1 = teamEdition(ed2Signed());
       const p1ok = lift82(p1.lab, "lead-next-auto", "  const leadNext=false;");
       const P1 = p1ok ? run(p1.lab, ["desk", "boot", "settle", "offer", "wait:2600"], false, { modRoot: p1.lab }) : null;
-      check(!!P1 && (P1.offers[0] || {}).shown === true && (P1.offers[0] || {}).title === "Updated catalog file found" && !P1.reloaded,
-        "82p1 lifting plant:lead-next-auto asks Load the new revision or Not now again and loads nothing (FAIL 82a): "
+      check(!!P1 && (P1.offers[0] || {}).shown === true && (P1.offers[0] || {}).title === "Rev 2 is ready to load" && !P1.reloaded,
+        "82p1 lifting plant:lead-next-auto asks Load rev 2 or Not now again and loads nothing (FAIL 82a): "
         + (P1 ? JSON.stringify({ shown: (P1.offers[0] || {}).shown || false, title: (P1.offers[0] || {}).title || "", started: P1.reloaded }) : "plant line absent"));
       const p2 = teamEdition(ed2Signed());
       const p2ok = lift82(p2.lab, "gap-waits", "  /* lifted */");
@@ -2651,8 +2664,8 @@ async function parent() {
       const p3 = teamEdition(ed2Signed());
       const p3ok = lift82(p3.lab, "lead-next-told", "    const told=false;");
       const P3 = p3ok ? run(p3.lab, ["desk", "boot", "settle", "wait:2600"], false, { modRoot: p3.lab }) : null;
-      check(!!P3 && P3.reloaded === true && !TOLD82.test(P3.toast || ""),
-        "82p3 lifting plant:lead-next-told loads without saying whose it is (FAIL 82c): " + (P3 ? JSON.stringify({ started: P3.reloaded, toast: P3.toast }) : "plant line absent"));
+      check(!!P3 && P3.reloaded === true && told82(P3) !== TOLD82,
+        "82p3 lifting plant:lead-next-told loads without telling what it brought (FAIL 82c): " + (P3 ? JSON.stringify({ started: P3.reloaded, told: told82(P3) }) : "plant line absent"));
       const p4 = teamEdition(ed2Signed());
       const p4ok = lift82(p4.lab, "lead-next-team", "  /* lifted */");
       const P4 = p4ok ? run(p4.lab, ["desk", "wire", "watchoff:catalogs/lamp.ec", "settle", "offer", "wait:2600"], false, { modRoot: p4.lab }) : null;
@@ -2664,18 +2677,18 @@ async function parent() {
       check(!!P5 && P5.reloaded === true,
         "82p5 lifting plant:lead-next-verified loads a file whose signature fails unasked (FAIL 82f): " + (P5 ? JSON.stringify({ started: P5.reloaded }) : "plant line absent"));
       const p6 = teamEdition(ed2Signed());
-      const p6ok = lift82(p6.lab, "lead-press", "function pressWaiting(){ reopenWaiting(); }");
-      const P6 = p6ok ? run(p6.lab, ["desk", "boot", "settle", "wait:2600", "readwait", "reopen", "settle"], false, Object.assign({ modRoot: p6.lab, busy: true }, BAND)) : null;
+      const p6ok = lift82(p6.lab, "lead-press", "    loadNow:()=>{},");
+      const P6 = p6ok ? run(p6.lab, ["desk", "boot", "settle", "wait:2600", "readwait", "reopen", "loadnow", "settle"], false, Object.assign({ modRoot: p6.lab, busy: true }, BAND)) : null;
       check(!!P6 && P6.reloaded !== true,
-        "82p6 lifting plant:lead-press leaves the press on the dot loading nothing (FAIL 82g): " + (P6 ? JSON.stringify({ started: P6.reloaded }) : "plant line absent"));
+        "82p6 lifting plant:lead-press leaves Load now loading nothing (FAIL 82g): " + (P6 ? JSON.stringify({ started: P6.reloaded }) : "plant line absent"));
       const p7 = teamEdition(ed2Signed());
       const p7ok = lift82(p7.lab, "gap-held", "  /* lifted */");
       const P7 = p7ok ? run(p7.lab, ["desk", "boot", "settle", "hold:door", "free", "wait:2600"], false, Object.assign({ modRoot: p7.lab, busy: true }, BAND)) : null;
       check(!!P7 && P7.reloaded === true,
         "82p7 lifting plant:gap-held loads the revision behind the sign-in door (FAIL 82h): " + (P7 ? JSON.stringify({ started: P7.reloaded }) : "plant line absent"));
       const p8 = teamEdition(ed2Signed());
-      const p8ok = lift82(p8.lab, "lead-still-due", "  if(!w || !held){ paintCatWaiting(); return; }");
-      const P8 = p8ok ? run(p8.lab, STALE82, false, Object.assign({ modRoot: p8.lab, busy: true }, BAND)) : null;
+      const p8ok = lift82(p8.lab, "lead-still-due", "  return !!w && !!held;");
+      const P8 = p8ok ? run(p8.lab, STALE82.flatMap(x => (x === "reopen" ? [x, "loadnow"] : [x])), false, Object.assign({ modRoot: p8.lab, busy: true }, BAND)) : null;
       check(!!P8 && P8.reloaded === true,
         "82p8 lifting plant:lead-still-due loads the stale revision on a press (FAIL 82j): " + (P8 ? JSON.stringify({ started: P8.reloaded }) : "plant line absent"));
     }
@@ -2716,9 +2729,11 @@ async function parent() {
     const n0 = run(lab1151, ["boot", "settle", "offer", "yes", "settle"]);
     putFile(lab1151, "catalogs/lamp-2.ec", edition(2, "99.0.0"));
     const n1 = run(lab1151, ["boot", "settle", "offer", "wait"]);
-    check(n0.heldRev === 1 && !(n1.offers[0] || {}).shown && n1.toast === NEWER_LINE && n1.heldRev === 1 && !errsU(n0, n1).length,
+    /* Found by itself it is said in the bubble at the catalog's name; asked for by a person, in the line below. */
+    const blocked = (n1.noteAtEnd || {}).title || "";
+    check(n0.heldRev === 1 && !(n1.offers[0] || {}).shown && blocked === "The next revision needs Etiuda Desk 99.0.0" && n1.heldRev === 1 && !errsU(n0, n1).length,
       "1151a an edition whose minEngine is above this engine is not offered at boot, the agent is told which release it needs, and the edition in use stays: "
-      + JSON.stringify({ took: n0.heldRev, offered: (n1.offers[0] || {}).shown || false, toast: n1.toast, held: n1.heldRev, errors: errsU(n0, n1) }));
+      + JSON.stringify({ took: n0.heldRev, offered: (n1.offers[0] || {}).shown || false, told: blocked, held: n1.heldRev, errors: errsU(n0, n1) }));
     const n2 = run(lab1151, ["dom", "boot", "settle", "openpath:catalogs/lamp-2.ec", "said"]);
     const n3 = run(lab1151, ["dom", "import:catalogs/lamp-2.ec", "said"]);
     check(!(n2.offers[0] || {}).shown && n2.toast === NEWER_LINE && n2.heldRev === 1 && !(n3.offers[0] || {}).shown && n3.toast === NEWER_LINE

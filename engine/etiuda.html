@@ -20959,6 +20959,7 @@ What is typed here stays in this browser.`;
     } else {
       if (was && was.key === state.key) return;
       blocks[of] = Object.assign({ read: false }, state);
+      if (kind === "block") down();
     }
     shell.paint();
     tick();
@@ -21067,10 +21068,11 @@ What is typed here stays in this browser.`;
       const R = revOf(news2.r, news2.e);
       statusEvent(put(t(asked ? "Rev {R} loaded" : news2.items.length ? "Rev {R} loaded. No reply you use has changed." : "Rev {R} loaded. No reply has changed."), { R }));
     }
-    if (up() && kind.indexOf("wait") === 0) {
+    if (up() && (kind === "news" || kind.indexOf("wait") === 0)) {
+      const byPress = pressed;
       shut = false;
       down();
-      showNews(false);
+      showNews(byPress);
     }
     tick();
   }
@@ -43849,6 +43851,14 @@ What is typed here stays in this browser.`;
   function leadStillDue(w, held2) {
     return !!w && !!held2 && heldFromLead() && (signedAsHeld(w.c) || signedByLead(w.c)) && eCatalogSignature(held2) !== eCatalogSignature(w.c) && isCatalogUpdate(w.c, held2) && +w.c.rev > (+held2.rev || 0);
   }
+  function waitingNow() {
+    if (gapNext && !leadStillDue(gapNext, storedCatalog())) {
+      clearTimeout(gapTimer);
+      gapTimer = 0;
+      gapNext = null;
+    }
+    return gapNext ? gapNext.c : null;
+  }
   var up2 = (n) => !!n && !n.hidden && !n.classList.contains("e-gone");
   var arriving = null;
   var arriveTimer = 0;
@@ -44426,7 +44436,7 @@ What is typed here stays in this browser.`;
       paint: paintCatWaiting,
       loadNow: () => loadLeadNow(true),
       /* plant:lead-press */
-      waiting: () => gapNext ? gapNext.c : null,
+      waiting: waitingNow,
       offered: () => edWaiting ? edWaiting.c : null,
       openCount: () => {
         snapshotActiveTab();

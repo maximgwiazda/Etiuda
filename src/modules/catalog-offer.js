@@ -1071,11 +1071,16 @@ function tryGap(){
 function loadLeadNow(pressed){
   const w=gapNext, held=storedCatalog();
   clearTimeout(gapTimer); gapTimer=0; gapNext=null;
-  if(!leadStillDue(w,held)){ paintCatWaiting(); return; } /* plant:lead-still-due */
+  if(!leadStillDue(w,held)){ paintCatWaiting(); return; }
   acceptOffer(w.c,eCatalogSignature(w.c),w.src,{held:held, changes:editionChanges(held,w.c,pack), name:editionNameOf(w.c), told:true, pressed:pressed===true});
 }
 function leadStillDue(w,held){
-  return !!w && !!held && heldFromLead() && (signedAsHeld(w.c) || signedByLead(w.c)) && eCatalogSignature(held)!==eCatalogSignature(w.c) && isCatalogUpdate(w.c,held) && +w.c.rev>(+held.rev||0);
+  return !!w && !!held && heldFromLead() && (signedAsHeld(w.c) || signedByLead(w.c)) && eCatalogSignature(held)!==eCatalogSignature(w.c) && isCatalogUpdate(w.c,held) && +w.c.rev>(+held.rev||0); /* plant:lead-still-due */
+}
+/* The revision waiting for a gap, judged again when the name asks: one no longer due is dropped, never shown as waiting. */
+function waitingNow(){
+  if(gapNext && !leadStillDue(gapNext,storedCatalog())){ clearTimeout(gapTimer); gapTimer=0; gapNext=null; }
+  return gapNext ? gapNext.c : null;
 }
 const up=n=>!!n && !n.hidden && !n.classList.contains("e-gone");
 /* THE CATALOG OF A TEAM AN ADMINISTRATOR'S ORDER BROUGHT, loaded with no press at the first gap between conversations, whatever is in use:
@@ -1600,7 +1605,7 @@ function takeHostCatalogFile(args){
 function wireCatalogRevision(){
   wireRevision({atGap:atGap, offerUp:offerUp, reopen:reopenWaiting, paint:paintCatWaiting,
     loadNow:()=>loadLeadNow(true), /* plant:lead-press */
-    waiting:()=>gapNext ? gapNext.c : null, offered:()=>edWaiting ? edWaiting.c : null,
+    waiting:waitingNow, offered:()=>edWaiting ? edWaiting.c : null,
     openCount:()=>{ snapshotActiveTab(); return tabs.filter(tabHasWork).length; },
     leadName:()=>{ const l=teamLeads().find(x=>!x.removed && x.lead); return l ? leadFull(l.lead) : ""; }});
 }
