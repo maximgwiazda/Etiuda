@@ -4,8 +4,7 @@ The tooling that judges the engine. It lives here because it kept living nowhere
 two days a repair to it existed only in an ignored file on one disk, and a harness one disk from
 gone is not an acceptance test.
 
-Everything here runs against `engine/etiuda.html` and `src/`. Nothing here runs against
-`Etiuda.html` at the root, which is the redirect stub and was what the harness had been reading.
+Everything here runs against `engine/etiuda.html` and `src/`.
 
 ## Running it
 
@@ -165,7 +164,7 @@ third column is how to check this one.
 | `test.js` sections 1, 3, 4, 5 as text | `src/` | `sourceText()`, `sourceAt()`, `sourceAtLine()` |
 | `test.js` syntax, stacking, dark palettes | artefact | "does the shipped file parse" and "do these CSS rules agree" are questions about the shipped file |
 | `test.js` `[2b/5]` | both | it is the tie: head, monolith and tail must reach the artefact byte for byte |
-| `engine-selftest.js` | artefact | it asserts the engine is at `engine/etiuda.html` and is not the redirect stub |
+| `engine-selftest.js` | artefact | it asserts the engine is at `engine/etiuda.html` |
 | `build-fresh.mjs` | both | it runs the real build and compares, which is the only thing that can speak for the bundle |
 | `catalog-routes.mjs` | `src/` modules, RUN | the only two catalogs worth comparing are the ones the modules themselves build, so it loads them through node and calls both readers, and since board 834 drives the route out too: `exportCatalog()` end to end over a stand-in document and save dialog; legs 25 to 37 put three editions over one layer through the real carry, rebuild and export, for a retired card: out of the list, its star, edit, counts and place kept, back whole, and written flagged in the export |
 | `module-calls.mjs` | `src/` modules, RUN | a text reading cannot say the code is reached; this one imports each module through node's own loader and compares an answer, which is the only reading that dies when the module does |
@@ -1096,7 +1095,7 @@ is written from nothing and is the format's worked example.
 ## The 1.x scripts still at the root
 
 `test.js`, `smoke.js` and their neighbours also sit at the root of this tree, ignored by git.
-They are 1.x leftovers, they read the redirect stub, and they are not the harness. Run what is
+They are 1.x leftovers and they are not the harness. Run what is
 in this folder.
 
 ## The rules file a fresh clone arrives without
