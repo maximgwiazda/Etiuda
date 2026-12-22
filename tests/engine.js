@@ -1,9 +1,7 @@
 /* Where the harness finds the engine, and where it finds the content it may not carry.
  *
  * Every script in this folder goes through here rather than resolving a path of its own. The
- * reason is board item 152: each of them used to read "Etiuda.html" from its own folder, and in
- * this repository that name belongs to the redirect stub, so a run reported green against a
- * 418-byte redirect. The engine has exactly one address and it is written down once, here.
+ * engine has exactly one address and it is written down once, here.
  *
  * A catalog is somebody's content and this repository is public, so no fixture lives in the
  * tree. ETIUDA_FIXTURES names a folder outside it; the harness copies what it needs into a

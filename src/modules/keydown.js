@@ -58,7 +58,7 @@ function sayShortcutSaved(id,chord,taken,said){
   scOffer=null;
   if(!taken){ toast(said); return; }
   const left=scChord(taken.from), command=t(SC_DEFS.find(d=>d.id===taken.from).label);
-  const words=(left.code||left.key) ? "Saved {KEYS}. {COMMAND} has {KEY} now." : "Saved {KEYS}. {COMMAND} has no shortcut now.";
+  const words=(left.code||left.key) ? "Saved {KEYS}. {COMMAND} is back to {KEY}." : "Saved {KEYS}. {COMMAND} has no shortcut now.";
   hideToast();
   offerUndo(t(words).split("{KEYS}").join(formatChord(chord)).split("{KEY}").join(formatChord(left)).split("{COMMAND}").join(command), ()=>{
     scGive(taken.was);

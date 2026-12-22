@@ -527,6 +527,23 @@ async function tabsLeg() {
     release();
     S.T.forget();
     check(stands && !fs.existsSync(note) && !fs.existsSync(at), "the note saying whose copy it is goes only once the copy has: " + brief({ stands })); }
+  /* That copy refuses, then goes by itself while its owner works: its note goes with it, and a switch straight after sets aside what is open. */
+  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json"), note = path.join(ud, "tabs-at.json"), dir = path.join(ud, "Previous account", "2026-01-02 03.04"), two = scratch("tabs");
+    saved(ud, "t1", "earlier");
+    fs.writeFileSync(note, JSON.stringify({ format: 1, who: WHO_A, at: Date.now() }));
+    fs.mkdirSync(dir, { recursive: true });
+    const S = boot(ud, { main: MAIN.replace("const HELD_AGAIN_MS = 5000;", "const HELD_AGAIN_MS = 100;"), tail: more });
+    S.ask("etiuda:desk"); S.T.whose(WHO_A);
+    hold(at, "EPERM", Infinity, ["unlinkSync"]);
+    S.T.forget();
+    release();
+    const gone = await until(() => !fs.existsSync(at), 1500), noted = fs.existsSync(note);
+    S.ask("etiuda:session", "set", "eSessionTabs", JSON.stringify(Object.assign(JSON.parse(talk("t2", "open")), { typing: { editors: [], facts: { one: "typed" } } })));
+    S.T.aside(dir, WHO_A); S.T.taken(dir, WHO_A);
+    const copy = path.join(dir, "tabs.json");
+    if (fs.existsSync(copy)) fs.copyFileSync(copy, path.join(two, "tabs.json"));
+    const got = open(two).ask("etiuda:session", "get", "eSessionTabs");
+    check(gone && !noted && said(got) === "open" && /typed/.test(String(got)), "a copy that went late takes its note with it, and a switch straight after sets aside what is open: " + brief({ gone, noted, got: said(got) })); }
   /* A new account seated while the set-aside is still owed: what the page holds stays the earlier one's. */
   { const ud = scratch("tabs"), S = boot(ud, { tail: more + "\n__test.T.seated = (w, h) => { signinWorksNow = () => true; storeWho = () => w; storeHeld = () => h; };" });
     S.ask("etiuda:desk"); S.ask("etiuda:session", "set", "eSessionTabs", talk("t1", "theirs"));

@@ -281,7 +281,7 @@ export function isSharedCode(file) {
 
 export function isProductFile(file) {
   const f = file.replace(/\\/g, "/");
-  return f.startsWith("src/") || f.startsWith("shell/") || f.startsWith("relay/") || f.startsWith("engine/") || f === "Etiuda.html";
+  return f.startsWith("src/") || f.startsWith("shell/") || f.startsWith("relay/") || f.startsWith("engine/");
 }
 
 export function relOf(root, abs) {
