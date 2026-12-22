@@ -4262,7 +4262,7 @@ function answerKeepPut(name, text) {
     return false;
   }
 }
-function answerKeepGet(name) { try { return fs.readFileSync(answerKeepFile(name), "utf8"); } catch { return ""; } }
+function answerKeepGet(name) { try { return readOwn(answerKeepFile(name), "utf8"); } catch (e) { if (e.held) throw e; return ""; } }
 function answerKeepDrop(name) { try { fs.unlinkSync(answerKeepFile(name)); } catch { /* not kept */ } }
 function writeAnswer(use, pin, catalogDoc, toLead, askId) {
   const me = branchIdentity(true);
@@ -7184,7 +7184,7 @@ function historyDir() {
 }
 function historyMarkRead(base) {
   if (historyMark !== undefined) return historyMark;
-  try { historyMark = JSON.parse(fs.readFileSync(path.join(base, "scoped.json"), "utf8")); } catch { historyMark = null; }
+  historyMark = readOwnJson(path.join(base, "scoped.json")); /* held, it throws, and whose the kept versions are is asked again */ /* plant:history-mark-held */
   if (!historyMark || typeof historyMark !== "object") historyMark = null;
   return historyMark;
 }
@@ -7279,12 +7279,13 @@ function historyEntryOk(v) {
 }
 /* The text a kept version holds, and a blob that does not match its own name throws. */
 function historyText(sha) {
-  const buf = zlib.gunzipSync(fs.readFileSync(historyBlob(sha)));
+  const buf = zlib.gunzipSync(readOwn(historyBlob(sha)));
   if (sha256Hex(buf) !== sha) throw new Error("the kept copy does not match its name");
   return buf.toString("utf8");
 }
 /* An index that will not read is made again from the blobs, which then belong to no file: nothing kept is lost to it.
-   Each is last seen at the rebuild, not at its copy's time, or the next save prunes every copy older than the days. */
+   Each is last seen at the rebuild, not at its copy's time, or the next save prunes every copy older than the days. A copy another
+   program holds stops it: left out of the index, the next sweep would delete it. */
 function historyRebuilt() {
   let names = [];
   try { names = fs.readdirSync(historyDir()); } catch { return []; }
@@ -7296,19 +7297,19 @@ function historyRebuilt() {
       const text = historyText(m[1]), st = fs.statSync(historyBlob(m[1])), at = Math.round(st.mtimeMs);
       out.push(Object.assign({ sha: m[1], path: "", size: Buffer.byteLength(text, "utf8"), gz: st.size, first: at, last: Date.now(),
         wrote: false }, historyFacts(text)));
-    } catch { /* a blob that does not open is left where it is */ }
+    } catch (e) { if (e.held) throw e; /* a blob that does not open is left where it is */ } /* plant:history-rebuild-held */
   }
   if (out.length) console.error("etiuda: the catalog history's index did not read, so it was made again from " + out.length + " kept copies");
   return out;
 }
+/* The index, thrown while another program holds it: nothing is kept, listed or swept until it reads. */
 function historyRead() {
   const dir = historyDir();
   if (historyIndex && historyIndexDir === dir) return historyIndex;
-  let doc = null;
-  try { doc = JSON.parse(fs.readFileSync(path.join(dir, HISTORY_INDEX), "utf8")); } catch { doc = null; }
+  const doc = readOwnJson(path.join(dir, HISTORY_INDEX)); /* plant:history-held */
+  const versions = doc && doc.kind === HISTORY_KIND && Array.isArray(doc.versions) ? doc.versions.filter(historyEntryOk) : historyRebuilt();
   historyIndexDir = dir;
-  historyIndex = { versions: doc && doc.kind === HISTORY_KIND && Array.isArray(doc.versions)
-    ? doc.versions.filter(historyEntryOk) : historyRebuilt() };
+  historyIndex = { versions: versions };
   return historyIndex;
 }
 /* Pure: which versions stay, by the rule at the head of this section. The cap counts each content once. */
@@ -7400,7 +7401,9 @@ function historyKeepFile(file) {
   return entry ? { entry: entry } : null;
 }
 function historyFind(sha, file) {
-  return historyRead().versions.find(v => v.sha === String(sha || "") && v.path === String(file || "")) || null;
+  let versions = [];
+  try { versions = historyRead().versions; } catch (e) { console.error("etiuda: the catalog history could not be read - " + e.message); }
+  return versions.find(v => v.sha === String(sha || "") && v.path === String(file || "")) || null;
 }
 /* What may be put back, and what may be put back over: a catalog with no signature and no seal. The desk never writes a
    catalog somebody signed, nor writes over one. */
@@ -12272,7 +12275,13 @@ function moveSettle(team) {
   moveUnkept = !leaves.every(x => keepTeamCatalogs(x, t.order && t.order.from && t.order.from.team === x ? t.order.from.name : ""));
   if (moveUnkept) return false;
   /* An administrator's move leaves the person's changes with the catalog they were made to; a team given another leader takes them along. */
-  const owed = !t.order && pinTrusted(t.shows || t.from) ? moveCarried(t) : []; /* plant:move-carry */
+  let owed = [];
+  try { if (!t.order && pinTrusted(t.shows || t.from)) owed = moveCarried(t); } /* plant:move-carry */
+  catch (e) {
+    console.error("etiuda: team " + (t.shows || t.from) + " is not left yet, the changes made there could not be read - " + e.message);
+    moveUnkept = true;
+    return false;
+  }
   for (const x of leaves) {
     try { forgetLead(x); } catch (e) { console.error("etiuda: a team this desk was moved from could not be left - " + e.message); } /* plant:move-forget */
   }
@@ -12299,7 +12308,8 @@ function keepTeamCatalogs(team, name) {
   const dir = relayMirrorOf(ch.rt), stopped = why => { console.error("etiuda: team " + team + " is not left yet, its catalog not kept - " + why); return false; };
   let names = [];
   try { names = fs.readdirSync(dir).filter(n => /\.ec$/i.test(n)); } catch (e) { if (e.code !== "ENOENT") return stopped(e.message); }
-  const file0 = teamTextChosen(dir).doc;
+  const chosen = teamTextChosen(dir), file0 = chosen.doc;
+  if (chosen.unreadable) return stopped("its team file could not be read"); /* an author's catalogs are known by it alone */
   const authors = file0 && teamWhole(file0) && file0.lead.public === pin.public ? RelayChannel().authorsOf(file0, String(ch.rt)) : [];
   const teams = doc => catalogSigValid(doc, pin.public, pin.keyId) || authors.some(a => a.catalog === doc.id && catalogSigValid(doc, a.public, a.keyId));
   for (const n of names) {
@@ -12540,7 +12550,8 @@ function moveHeldBack(t) {
   return false;
 }
 /* This desk's own working copies in the mirror the move showed, as [kind, stem, text, file], read before that team is let go: a team
-   envelope opened with the keys still held, a copy sealed to the old lead's box from the history this desk kept of it. */
+   envelope opened with the keys still held, a copy sealed to the old lead's box from the history this desk kept of it. Thrown while another
+   program holds one of them, since the team's keys go with it and nothing carries that copy later. */
 function moveCarried(t) {
   const ch = teamChannel[t.shows || t.from], me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "", out = [];
   if (!ch || ch.kind !== "relay" || !me) return out;
@@ -12552,7 +12563,7 @@ function moveCarried(t) {
     if (!/\.ec$/.test(name) || !/-[0-9a-f]{8}$/.test(stem) || !branchStemOk(stem)) continue;
     let d = null, text = "";
     try {
-      d = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"));
+      d = JSON.parse(readOwn(path.join(dir, name), "utf8"));
       if (d && d.kind === BRANCH_LEAD_KIND) {
         const at = path.resolve(path.join(dir, name));
         const v = historyRead().versions.filter(x => x.path === at).sort((x, y) => y.last - x.last)[0]; /* plant:move-carry-box */
@@ -12560,7 +12571,7 @@ function moveCarried(t) {
       } else if (d && d.kind === SEALED_KIND) text = teamOpen(d) || "";
       else text = JSON.stringify(d);
       d = text ? JSON.parse(text) : null;
-    } catch { d = null; }
+    } catch (e) { if (e.held) throw e; d = null; } /* plant:move-carry-held */
     if (!d || d.kind !== "etiuda-catalog" || !d.desk || d.desk.id !== me || d.id !== me + "-" + stem.slice(-8)) continue; /* plant:move-carry-mine */
     out.push(["copy", stem, text, path.resolve(path.join(dir, name))]);
   }
@@ -12575,11 +12586,11 @@ const ANSWER_STEM = "catalog-answer";
 function moveAnswerText(file, me, team) {
   let d = null, text = "";
   try {
-    d = JSON.parse(fs.readFileSync(file, "utf8"));
+    d = JSON.parse(readOwn(file, "utf8"));
     if (d && d.kind === ANSWER_LEAD_KIND) text = answerKeepGet("team-" + team);
     else if (d && d.kind === SEALED_KIND) text = teamOpen(d) || "";
     d = text ? JSON.parse(text) : null;
-  } catch { d = null; }
+  } catch (e) { if (e.held) throw e; d = null; }
   return d && d.kind === ANSWER_KIND && d.sig && d.sig.keyId === me ? text : ""; /* plant:move-answer-mine */
 }
 /* An answer owed to the new team goes as it is, its ask and team the old lead's, sealed to the new lead's box. Once the new team has an
@@ -12627,7 +12638,8 @@ function tryMoveOwed() {
       continue;
     }
     let text = "";
-    try { text = o.kind === "answer" ? answerKeepGet("owed-" + o.sha) : historyText(o.sha); } catch { text = ""; }
+    try { text = o.kind === "answer" ? answerKeepGet("owed-" + o.sha) : historyText(o.sha); }
+    catch (e) { if (e.held) { left.push(o); continue; } text = ""; } /* plant:move-owed-unread */
     if (!text) continue;
     let r = null;
     try { r = o.kind === "answer" ? moveAnswerOwed(text) : writeBranch(o.stem, text); } catch { r = { held: true }; }

@@ -441,7 +441,64 @@ async function tabsLeg() {
     check(bytesOf(note) === was, "a note held is not written anew, so the thirty days and the owner stand: " + brief({ whole: bytesOf(note) === was })); }
 }
 
+/* ---- earlier versions, and what a move carries ---- */
+function historyLeg() {
+  const more = "\n__test.T.keep = (f, t) => historyKeep(f, t, false); __test.T.dir = () => historyDir(); __test.T.versions = () => historyRead().versions; __test.T.view = () => historyView(); __test.T.find = (s, f) => historyFind(s, f);"
+    + "\n__test.T.mark = b => historyMarkRead(b); __test.T.owe = v => { moveOwed = v; }; __test.T.owed = () => moveOwed; __test.T.tryOwed = () => tryMoveOwed(); __test.T.put = (n, t) => answerKeepPut(n, t); __test.T.answer = n => answerKeepFile(n);"
+    + "\n__test.T.here = team => { relayWorks = () => ({ team, rt: \"0123456789abcdef\" }); folderAnswers = () => true; moveAnswerOwed = t => { __test.sent = t; return { ok: true }; }; };"
+    + "\n__test.T.settle = (t, rt) => { teamMove = t; teamChannel[t.from] = { kind: \"relay\", rt }; leadPolicyNow = () => ({}); moveArrived = () => true; keepTeamCatalogs = () => true; pinTrusted = () => ({}); forgetLead = x => { __test.left = x; };"
+    + " catalogFolderChanged = () => {}; sendJoin = () => {}; return moveSettle(t.move.team); }; __test.T.mirror = rt => relayMirrorOf(rt); __test.T.carried = t => moveCarried(t);";
+  const desk = ud => { const S = boot(ud, { tail: more }); S.ask("etiuda:desk"); S.T.branchIdentity(true); return S; };
+  const file = path.join(scratch("lab"), "a.ec");
+  { const ud = scratch("history"), A = desk(ud), e = A.T.keep(file, "first"), at = path.join(A.T.dir(), "index.json"), was = bytesOf(at), S = desk(ud);
+    hold(at);
+    const kept = S.T.keep(file, "second"), found = S.T.find(e.sha, file);
+    release();
+    const whole = bytesOf(at) === was;
+    S.T.keep(file, "third");
+    check(!!e && kept === null && found === null && whole && S.T.versions().map(v => v.size).join() === "5,5", "a history index held keeps nothing over it, and is read at the next version: " + brief({ kept, whole, versions: S.T.versions().length })); }
+  { const ud = scratch("history"), A = desk(ud), e = A.T.keep(file, "first"), dir = A.T.dir(), blob = path.join(dir, e.sha + ".gz"), S = desk(ud);
+    fs.writeFileSync(path.join(dir, "index.json"), "{\"ver");
+    hold(blob);
+    S.T.keep(file, "second");
+    release();
+    const there = fs.existsSync(blob);
+    S.T.keep(file, "third");
+    check(there && fs.existsSync(blob) && S.T.versions().some(v => v.sha === e.sha), "a kept copy held as a damaged index is made again is neither left out nor swept away: " + brief({ there, listed: S.T.versions().some(v => v.sha === e.sha) })); }
+  { const ud = scratch("history"), S = desk(ud), base = path.join(ud, "marks"), at = path.join(base, "scoped.json");
+    fs.mkdirSync(base, { recursive: true });
+    fs.writeFileSync(at, JSON.stringify({ format: 1, loose: WHO_A }));
+    hold(at);
+    let threw = false;
+    try { S.T.mark(base); } catch (e) { threw = e.held === true; }
+    release();
+    const m = S.T.mark(base);
+    check(threw && !!m && m.loose === WHO_A, "whose the loose versions are is asked again after a hold: " + brief({ threw, loose: m && m.loose === WHO_A })); }
+  /* An answer a move owes stays owed while its text is held. */
+  { const ud = scratch("history"), S = desk(ud), sha = "e".repeat(64);
+    S.T.put("owed-" + sha, "the answer");
+    S.T.owe([{ to: TEAM, kind: "answer", stem: "catalog-answer", sha }]);
+    S.T.here(TEAM);
+    hold(S.T.answer("owed-" + sha));
+    S.T.tryOwed();
+    const still = S.T.owed().length;
+    release();
+    S.T.tryOwed();
+    check(still === 1 && S.X.sent === "the answer" && S.T.owed().length === 0, "an answer owed to the team moved to stays owed while its text is held: " + brief({ still, sent: S.X.sent })); }
+  /* The team left stays, with its keys, while a working copy made there is held. */
+  { const ud = scratch("history"), S = desk(ud), RT = "0123456789abcdef", me = S.T.branchIdentity(true).id, dir = path.join(S.T.mirror(RT), "desks", me), at = path.join(dir, "mine-0a1b2c3d.ec");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(at, JSON.stringify({ kind: "etiuda-catalog", id: me + "-0a1b2c3d", desk: { id: me } }));
+    const t = { from: TEAM, move: { team: "team-" + "b".repeat(16), lead: PUB, rt: RT } };
+    hold(at);
+    const settled = S.T.settle(t, RT), left = S.X.left;
+    release();
+    const carried = S.T.carried(t).length;
+    check(settled === false && left === undefined && carried === 1 && S.T.settle(t, RT) === true && S.X.left === TEAM, "a move does not leave a team while a copy made there is held: " + brief({ settled, left, carried })); }
+}
+
 if (wanted("channel")) channelLeg();
+if (wanted("history")) historyLeg();
 if (wanted("tabs")) await tabsLeg();
 if (wanted("sync")) syncLeg();
 if (wanted("start")) await startLeg();
