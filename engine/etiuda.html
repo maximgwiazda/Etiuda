@@ -25328,7 +25328,13 @@ What is typed here stays in this browser.`;
         if (ok) toast(custom ? "Quick facts saved" : "Quick facts match built-in default");
       });
     } else if (discard) {
-      factsDrafts.delete(eLayer());
+      const at = eLayer(), text = ta ? ta.value : null, was = factsTyped ? factsTyped.was : getFactsText();
+      factsDrafts.delete(at);
+      if (text != null && text !== was) offerUndo("Moved on without saving the changes", () => {
+        exitFactsEdit(false);
+        factsDrafts.set(at, text);
+        if (eLayer() === at) openFactsPanel();
+      }, null, originOf($("#factsCancelBtn"), () => $("#factsEditBtn")));
     } else {
       keepFactsDraft(ta ? ta.value : null);
     }

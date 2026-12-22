@@ -17,6 +17,7 @@
  *                            is not copied again
  *   plain-marker             Save refuses a marker line typed into a reply of one text and names it beside the text until the line is
  *                            gone, and takes the same reply with an ordinary line in brackets; a paraphrase approved is judged alike
+ *   facts-undo               Quick facts dropped by Esc or Cancel come back by Undo
  * Plants: each deciding line lifted in a copy of the built page, or of src/modules/desk-stats.js, turns its check red.
  */
 import fs from "node:fs";
@@ -40,7 +41,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 23;
+const EXPECTED = 24;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -344,6 +345,11 @@ const approvedHeld = r => r.marker.stored === null && r.marker.kept && r.marker.
 
 async function main() {
   {
+    const r = await factsDropped();
+    check(["escape", "cancel"].every(w => r[w].offered && r[w].open && r[w].text === "TYPED by " + w),
+      "facts-undo Quick facts dropped by Esc or Cancel come back by Undo, in the edit they were typed in", r);
+  }
+  {
     const r = await markerTyped("etiuda.html");
     check(markerHeld(r), "plain-marker a marker line in a reply of one text is not saved and is named, its typing kept, and an ordinary line in brackets is saved", r);
     await pagePlant(goneLab, "v2PlainMarker(alt, text[", "v2PlainMarker(true, text[",
@@ -412,6 +418,35 @@ async function main() {
     await pagePlant(statsLab, "setStatsWithheld(inUsePrivateNow);", "void inUsePrivateNow;", file => pickedDay(file, true), r => !r.withheld,
       "p dem4b the page's view of the mark not handed to the counts (team-join.js) turns it red");
   }
+}
+
+/* WHAT IS DROPPED CAN BE TAKEN BACK. */
+const keptLab = labWith("kept", SAMPLE);
+/* One press of the Undo on show, saying whether one stood. */
+const pressUndo = async page => {
+  const stood = await page.evaluate(() => { const b = document.getElementById("eUndoBtn"); return !!b; });
+  if (stood) await page.click("#eUndoBtn");
+  await settle(page);
+  return stood;
+};
+/* facts-undo. Typed, then dropped by Esc and by Cancel. */
+async function factsDropped() {
+  return scene(keptLab, "etiuda.html", async page => {
+    const out = {};
+    for (const way of ["escape", "cancel"]) {
+      await page.evaluate(() => { if (!factsPanelOpen()) toggleFactsPanel(); document.getElementById("factsEditBtn").click(); });
+      await page.evaluate(way => { document.getElementById("factsEdit").value = "TYPED by " + way; }, way);
+      if (way === "escape") { await page.focus("#factsEdit"); await page.keyboard.press("Escape"); }
+      else await page.click("#factsCancelBtn");
+      await settle(page);
+      const offered = await pressUndo(page);
+      out[way] = await page.evaluate(offered => ({ offered, open: factsPanelOpen() && document.getElementById("factsPanel").classList.contains("editing"),
+        text: document.getElementById("factsEdit").value }), offered);
+      await page.evaluate(() => { document.getElementById("factsCancelBtn").click(); const x = document.getElementById("eUndoX"); if (x) x.click(); });
+      await settle(page);
+    }
+    return out;
+  });
 }
 
 try { await main(); }
