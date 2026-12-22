@@ -979,7 +979,6 @@ html.tabdrag, html.tabdrag .tab, html.tabdrag *{cursor:default!important}
 .tab-beads .bd+.bd-open::before{height:0;background:none;border-top:1px dotted currentColor}
 .tab-beads .bd-more{flex:none;width:calc(var(--bd) * 1.6);height:0;margin-right:calc(var(--bd) * -1);
   border-top:1px dotted currentColor}
-.ln-head .tab-beads{--bd:7px;color:var(--accent)}
 .tab-x{border:0;background:transparent;color:rgba(var(--band-ink-rgb),.7);cursor:default;padding:2px;
   border-radius:4px;flex:0 0 auto;opacity:.75;
   display:inline-flex;align-items:center;justify-content:center}
@@ -1869,6 +1868,8 @@ main{max-width:none;margin:16px 0 0;padding:0}
   background-image:radial-gradient(circle at center,color-mix(in srgb,var(--dots-ink) var(--dots-share),transparent) 0 .7px,
     color-mix(in srgb,var(--dots-ink) 0%,transparent) 1.2px);
   background-size:16px 16px}
+/* The timeline covers the panel, so no lane is left for it: the field reaches as it does with the panel hidden. */
+body.e-lanes .dotfield>div{margin-left:-12px}
 /* ONE INK AT EVERY DISPLAY SCALE, the 150% render the reference (tests/desk-dots-scale.mjs): at 100% every dot is thinned
    to --dots-share of its ink. The step sits at 1.15dppx, not 1.25: the shell reports 125% as 1.2499999701976776, and a
    ratio of 1.2 already carries the 150% ink unthinned. */
@@ -5239,35 +5240,25 @@ body.e-lanes #pillsSlot{display:none}
 .ln-wrap.ln-step .ln-next{animation:eLanesIn var(--m-move) var(--m-ease) both}
 @keyframes eLanesIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .ln-head{display:flex;align-items:center;gap:12px;min-width:0;padding:0 2px 14px}
-.ln-title{flex:none;font:600 15px var(--sans);color:var(--ink)}
-.ln-since{flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;font-size:13px;color:var(--dim)}
 .ln-hint{margin-left:auto;flex:none;font-size:13px;color:var(--dim);white-space:nowrap}
 .ln-hint kbd{margin-right:6px;font:12px var(--mono);border:1px solid var(--line-strong);border-radius:4px;padding:1px 5px;
   color:var(--dim);background:var(--panel)}
 .ln-key{flex:none}
-#lanes .ln-lang,#lanes .ln-key{border:0;background:var(--ln-chip);color:var(--ink);border-radius:6px;padding:1px 6px;
+#lanes .ln-key{border:0;background:var(--ln-chip);color:var(--ink);border-radius:6px;padding:1px 6px;
   font:600 10.5px var(--sans)}
 .ln-empty{margin:48px 0;text-align:center;font-size:14px;color:var(--dim)}
-.ln-cols{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.25fr);
+.ln-cols{position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.25fr);
   column-gap:88px;row-gap:2px;align-items:start}
 .ln-h{grid-row:1;padding:0 2px 8px;font:600 11.5px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
-.ln-h1{grid-column:1}
-.ln-h2{grid-column:2}
-.ln-h3{grid-column:3}
-/* A reply sent: its time, card and language on the head line the thread passes through. */
-.ln-sent{grid-column:1;min-width:0;padding:7px 0 9px 24px}
-.ln-sent-h{display:flex;align-items:baseline;gap:7px;min-width:0}
-.ln-sent .ctitle{min-width:0;font-size:14px}
-#lanes .ln-sent .ctitle,#lanes .ln-row .ctitle,#lanes .ln-now .ctitle{white-space:normal;overflow:visible;-webkit-mask-image:none;mask-image:none}
-.ln-at{flex:none;font:12.5px var(--mono);color:var(--dim)}
-.ln-lang{flex:none;margin-left:auto}
+.ln-h-now{grid-column:1}
+.ln-h-next{grid-column:2}
+#lanes .ln-row .ctitle,#lanes .ln-now .ctitle{white-space:normal;overflow:visible;-webkit-mask-image:none;mask-image:none}
 .ln-when{flex:none;margin-left:auto;font:12px var(--mono);color:var(--dim)}
 .ln-cols .cat-ic{flex:none;width:14px;height:14px;margin:0}
-.ln-sent .cstamp{flex:none;display:inline-flex;color:var(--warn)}
-.ln-now{grid-column:2;margin:0}
+.ln-now{grid-column:1;grid-row:2;margin:0}
 #lanes .ln-now .txt{box-shadow:0 0 0 1.5px var(--accent),var(--card-shadow,0 0 #0000)}
 /* One track no wider than the lane: left to its rows' longest line, Next ran off a narrow window. */
-.ln-next{grid-column:3;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start}
+.ln-next{grid-column:2;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start}
 .ln-row{margin:0}
 .ln-txt,.ln-blk{padding-right:16px}
 /* The clamp is on the text and not the slab, whose padding would show the start of a fourth line. */
@@ -5285,25 +5276,9 @@ body.e-lanes #pillsSlot{display:none}
 .ln-dot{fill:var(--accent);stroke:var(--bg);stroke-width:2.5}
 .ln-arrow{fill:var(--accent)}
 .ln-ghost{position:absolute;margin:0;pointer-events:none;z-index:1}
-.ln-trail{display:none}
-/* Where three lanes would not fit, Sent folds into a trail above, and Now and Next share the width.
-   The lanes set their rows inline, so the fold's rows win by importance. */
+/* A narrow window gives Next a little more and the threads less room. */
 @media (max-width:999px){
-  .ln-trail{display:flex;align-items:center;min-width:0;margin:-4px 2px 14px}
-  .ln-crumb{display:inline-flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;padding:3px 10px 3px 8px;border-radius:999px;
-    background:var(--panel-raised);box-shadow:0 0 0 1px var(--line);font-size:12.5px;color:var(--ink)}
-  .ln-crumb .ctitle{font-size:12.5px}
-  .ln-crumb .cat-ic{flex:none;width:13px;height:13px;margin:0}
-  .ln-crumb .cstamp{flex:none;display:inline-flex;color:var(--warn)}
-  .ln-crumb+.ln-crumb,.ln-crumb.ln-older{margin-left:18px;position:relative}
-  .ln-crumb+.ln-crumb::before,.ln-crumb.ln-older::before{content:"";position:absolute;left:-15px;top:50%;width:12px;height:1.6px;background:var(--accent)}
-  .ln-crumb.ln-older::before{background:none;border-top:1.6px dotted var(--dim)}
-  .ln-crumb:last-child{box-shadow:0 0 0 1.6px var(--accent)}
-  .ln-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:28px;grid-template-rows:auto auto 1fr!important}
-  .ln-h1,.ln-sent{display:none}
-  .ln-h2,.ln-now{grid-column:1}
-  .ln-h3,.ln-next{grid-column:2}
-  .ln-now,.ln-next{grid-row:2!important}
+  .ln-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:28px}
 }
 #sampleMark{position:fixed;inset:0;z-index:49;pointer-events:none;overflow:hidden;
   display:flex;align-items:center;justify-content:center}
