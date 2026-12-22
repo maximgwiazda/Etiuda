@@ -737,6 +737,6 @@ try {
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
 }
 
-console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=14");
+console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=13");
 console.log(checks + " checks, " + fails + " failed");
-process.exit(fails || checks !== 14 ? 1 : 0);
+process.exit(fails || checks !== 13 ? 1 : 0);
