@@ -48889,9 +48889,7 @@ What is typed here stays in this browser.`;
     addEventListener("keydown", onEsc, true);
     el.querySelector("#eSyncDel").onclick = () => {
       shut2();
-      syncSet("everywhere").then(() => {
-        if (document.getElementById("setBody")) paintSettings();
-      });
+      syncSet("everywhere").then((s) => syncStored(s, false));
     };
     el.querySelector("#eSyncStay").onclick = shut2;
     try {
@@ -49397,7 +49395,7 @@ What is typed here stays in this browser.`;
     const was = sxOn, had = !!sxQuery;
     sxOn = "";
     sxQuery = "";
-    sxUnsaved.clear();
+    forgetUnsaved();
     const host = settingsHost();
     if (had) screenFindChanged();
     const fk = focusKey(document.activeElement, host);
@@ -49414,7 +49412,7 @@ What is typed here stays in this browser.`;
     const had = !!sxQuery;
     sxOn = id;
     sxQuery = "";
-    sxUnsaved.clear();
+    forgetUnsaved();
     const host = settingsHost();
     if (had) screenFindChanged();
     const fk = focusKey(document.activeElement, host);
@@ -49568,11 +49566,7 @@ What is typed here stays in this browser.`;
           const seg3 = sbox.getAttribute("data-seg"), v = b.getAttribute("data-val"), on = v === "on";
           if (seg3 === "sync") {
             if (b.classList.contains("on")) return;
-            syncSet(on ? "on" : "here").then((s) => {
-              const why = s && s.on === on ? "" : eSaveWhy();
-              rowSaved("sync", !why, why);
-              if (document.getElementById("setBody")) paintSettings();
-            });
+            syncSet(on ? "on" : "here").then((s) => syncStored(s, on));
             return;
           }
           if (b.classList.contains("on")) return;
@@ -49697,12 +49691,22 @@ What is typed here stays in this browser.`;
     };
     syncDeskLook();
   }
+  function syncStored(s, on) {
+    const why = s && s.on === on ? "" : eSaveWhy();
+    rowSaved("sync", !why, why);
+    if (document.getElementById("setBody")) paintSettings();
+  }
   function segStored(sbox, holds, asked, held2) {
-    const ok = holds === asked && held2 !== false;
+    const ok = holds === asked && held2 !== false, row2 = sbox.getAttribute("data-seg");
     if (!ok) sbox.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.getAttribute("data-val") === holds));
-    rowSaved(sbox.getAttribute("data-seg"), ok, void 0, !ok && asked === "off" && holds === "off");
+    rowSaved(row2, ok, void 0, !ok && holds === "off" && (asked === "off" || !!(sxUnsaved.get(row2) || [])[1]));
   }
   var sxUnsaved = /* @__PURE__ */ new Map();
+  function forgetUnsaved() {
+    sxUnsaved.forEach(([, untilRestart], row2) => {
+      if (!untilRestart) sxUnsaved.delete(row2);
+    });
+  }
   function sayUnsaved() {
     const host = settingsHost(), box = host && host.querySelector("#setBody");
     if (!box) return;
@@ -49768,6 +49772,7 @@ What is typed here stays in this browser.`;
     const aiWas = eAiOn();
     if (!rowSaved("reset", lsPut(gone))) return;
     eAiRelease();
+    sxUnsaved.clear();
     const host = eHost();
     let loginWas = false, notesWere = true, bubbleWas = true;
     if (host && typeof host.loginItemState === "function") {
@@ -49819,7 +49824,7 @@ What is typed here stays in this browser.`;
     shellKept({ login: false, notes: true, bubble: true, size: 100 }, { loginWas, notesWere, bubbleWas, sizeWas }, rewordHeld2);
     offerUndo("Settings reset", () => {
       if (!rowSaved("reset", lsPut(was))) return;
-      if (!aiWas && eAiOn()) eAiSet(false);
+      if (!aiWas && eAiOn() && !eAiSet(false)) rowSaved("aiuse", false, void 0, true);
       if (host && typeof host.setLoginItem === "function") {
         try {
           host.setLoginItem(loginWas);
@@ -49957,7 +49962,7 @@ What is typed here stays in this browser.`;
       sxOn = "";
       sxQuery = "";
     }
-    if (!screens.includes("settings")) sxUnsaved.clear();
+    if (!screens.includes("settings")) forgetUnsaved();
     else if (id === "all") {
       sxOn = "";
       sxQuery = "";

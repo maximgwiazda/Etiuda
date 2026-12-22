@@ -542,7 +542,7 @@ function askSyncDelete(){
     e.preventDefault(); e.stopPropagation(); shut();
   };
   addEventListener("keydown", onEsc, true);
-  el.querySelector("#eSyncDel").onclick=()=>{ shut(); syncSet("everywhere").then(()=>{ if(document.getElementById("setBody")) paintSettings(); }); };
+  el.querySelector("#eSyncDel").onclick=()=>{ shut(); syncSet("everywhere").then(s=>syncStored(s,false)); };
   el.querySelector("#eSyncStay").onclick=shut;
   try{ el.querySelector("#eSyncStay").focus({preventScroll:true}); }catch(_){}
 }
@@ -966,7 +966,7 @@ function paintNav(){
 }
 function showAll(){
   const was=sxOn, had=!!sxQuery;
-  sxOn=""; sxQuery=""; sxUnsaved.clear();
+  sxOn=""; sxQuery=""; forgetUnsaved();
   const host=settingsHost();
   if(had) screenFindChanged();
   const fk=focusKey(document.activeElement,host);
@@ -978,7 +978,7 @@ function showAll(){
 function showSection(id){
   if(!id || id==="all"){ showAll(); return; }
   const had=!!sxQuery;
-  sxOn=id; sxQuery=""; sxUnsaved.clear();
+  sxOn=id; sxQuery=""; forgetUnsaved();
   const host=settingsHost();
   if(had) screenFindChanged();
   const fk=focusKey(document.activeElement,host);
@@ -1100,12 +1100,7 @@ function wirePage(box){
         /* Sync's Off is this computer, at once; the class moves only once the shell has acted. */
         if(seg==="sync"){
           if(b.classList.contains("on")) return;
-          syncSet(on ? "on" : "here").then(s=>{
-            /* A switch the shell could not record stands where it was; only then is there a cause to say. */
-            const why=s && s.on===on ? "" : eSaveWhy();
-            rowSaved("sync", !why, why);
-            if(document.getElementById("setBody")) paintSettings();
-          });
+          syncSet(on ? "on" : "here").then(s=>syncStored(s,on));
           return;
         }
         /* THE CLASS MOVES, THE ELEMENT STAYS: a rebuilt seg arrives with .on already on the right button, so
@@ -1203,17 +1198,25 @@ function wirePage(box){
   };
   syncDeskLook();
 }
+/* A switch the shell could not record stands where it was; only then is there a cause to say. */
+function syncStored(s, on){
+  const why=s && s.on===on ? "" : eSaveWhy();
+  rowSaved("sync", !why, why);
+  if(document.getElementById("setBody")) paintSettings();
+}
 /* A SETTING IS READ BACK: where it was not taken the row shows what holds and says why. `held` false is the shell's own word that it
    was not written. */
 function segStored(sbox, holds, asked, held){
-  const ok=holds===asked && held!==false;
+  const ok=holds===asked && held!==false, row=sbox.getAttribute("data-seg");
   if(!ok) sbox.querySelectorAll("button").forEach(x=>x.classList.toggle("on", x.getAttribute("data-val")===holds));
-  /* An off that holds but was not written lasts until the program closes, and the row says so. */
-  rowSaved(sbox.getAttribute("data-seg"), ok, undefined, !ok && asked==="off" && holds==="off");
+  /* An off that holds but was not written lasts until the program closes, and the row says so, through a refused on too. */
+  rowSaved(row, ok, undefined, !ok && holds==="off" && (asked==="off" || !!(sxUnsaved.get(row)||[])[1]));
 }
 /* The settings the last press could not save, {row or shortcut: its cause and whether it holds until a restart}: said on each row
-   through every repaint until it saves or the section is left, and spoken where the row is not on screen. */
+   through every repaint until it saves or the section is left, and spoken where the row is not on screen. One that holds until a
+   restart outlasts the section. */
 const sxUnsaved=new Map();
+function forgetUnsaved(){ sxUnsaved.forEach(([,untilRestart],row)=>{ if(!untilRestart) sxUnsaved.delete(row); }); }
 function sayUnsaved(){
   const host=settingsHost(), box=host && host.querySelector("#setBody");
   if(!box) return;
@@ -1265,6 +1268,7 @@ function resetAllSettings(){
   const aiWas=eAiOn();
   if(!rowSaved("reset", lsPut(gone))) return;
   eAiRelease();
+  sxUnsaved.clear();
   /* Start with Windows is not a desk key. Reset turns the login item off, and tray notices back on. */
   const host=eHost();
   let loginWas=false, notesWere=true, bubbleWas=true;
@@ -1292,7 +1296,7 @@ function resetAllSettings(){
   shellKept({login:false, notes:true, bubble:true, size:100}, {loginWas, notesWere, bubbleWas, sizeWas}, rewordHeld);
   offerUndo("Settings reset", ()=>{
     if(!rowSaved("reset", lsPut(was))) return;
-    if(!aiWas && eAiOn()) eAiSet(false);
+    if(!aiWas && eAiOn() && !eAiSet(false)) rowSaved("aiuse", false, undefined, true);
     if(host && typeof host.setLoginItem==="function"){ try{ host.setLoginItem(loginWas); }catch(e){} }
     if(host && typeof host.setTrayNotes==="function"){ try{ host.setTrayNotes(notesWere); }catch(e){} }
     if(host && typeof host.setTrayBubble==="function"){ try{ host.setTrayBubble(bubbleWas); }catch(e){} }
@@ -1367,7 +1371,7 @@ function openSettings(section){
   const had=!!sxQuery;
   if(id && id!=="all"){ sxOn=id; sxQuery=""; }
   else if(!screens.includes("settings")){ sxOn=""; sxQuery=""; }
-  if(!screens.includes("settings")) sxUnsaved.clear();
+  if(!screens.includes("settings")) forgetUnsaved();
   else if(id==="all"){ sxOn=""; sxQuery=""; }
   openScreenTab("settings");
   if(had && !sxQuery) screenFindChanged();

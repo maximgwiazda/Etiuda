@@ -21,7 +21,7 @@ E.ensureOutputs();
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
-const EXPECTED = 11;
+const EXPECTED = 12;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0;
@@ -58,7 +58,8 @@ async function launch(lang) {
     const h = window.__h = { desk, fail: false, why: "full", said: "", lost: [], login: false, notes: true, bubble: true, size: 100, reword: true,
       sync: true, hk: "Control+Alt+Space", hkSets: [], policy: [], ai: [] };
     const refuse = () => { h.said = h.why; };
-    const patch = t => { const p = JSON.parse(t); if (h.fail) { refuse(); h.lost.push(Object.keys(p)); return false; }
+    /* `failOff` refuses only a write that stores an AI switch off. */
+    const patch = t => { const p = JSON.parse(t); if (h.fail || (h.failOff && p.eAiOff === "1")) { refuse(); h.lost.push(Object.keys(p)); return false; }
       Object.keys(p).forEach(k => { if (p[k] === null) delete desk[k]; else desk[k] = p[k]; }); return true; };
     window.E_HOST = {
       shown: true, lang, platform: "win32",
@@ -156,7 +157,7 @@ await leg("rs2 Animations, Columns, Lock the scenario panel and When the window 
   return problems;
 });
 
-await leg("rs3 an AI switch turned off holds off though it could not be saved, and says it will be on after a restart; a refused on stays off", async () => {
+await leg("rs3 an AI switch turned off holds off though it could not be saved, and says it will be on after a restart; a refused on stays off and says so too", async () => {
   const problems = [];
   for (const [row, why] of [["aiuse", "full"], ["aireword", "denied"]]) {
     await sleep(500);
@@ -170,7 +171,7 @@ await leg("rs3 an AI switch turned off holds off though it could not be saved, a
     await press(page, row, "on");
     await sleep(50);
     const still = await rowNow(page, row);
-    if (still.on !== "off" || still.says !== SAYS[why]) problems.push([row, "on refused", still]);
+    if (still.on !== "off" || still.says !== SAYS[why] + " " + AGAIN) problems.push([row, "on refused", still]);
     if (await page.evaluate(() => window.__h.ai.indexOf(true) > -1)) problems.push([row, "the shell was told on"]);
     await set(page, { fail: false });
     await press(page, row, "on");
@@ -266,7 +267,7 @@ await leg("rs8 the hotkey that could not be saved is held by the shell again as 
   return problems;
 });
 
-await leg("rs9 Reset defaults that could not be saved resets nothing and offers no Undo, and an Undo that could not be saved says so", async () => {
+await leg("rs9 Reset defaults that could not be saved resets nothing and offers no Undo, one that saves leaves no row saying otherwise, and an Undo that could not be saved says so", async () => {
   const problems = [];
   const before = await page.evaluate(() => JSON.stringify(window.__h.desk));
   const undo = () => page.evaluate(() => !!document.getElementById("eUndo"));
@@ -286,7 +287,21 @@ await leg("rs9 Reset defaults that could not be saved resets nothing and offers 
   await sleep(300);
   const r = await rowNow(page, "reset");
   if (r.says !== SAYS.held || await page.evaluate(() => JSON.stringify(window.__h.desk)) !== reset) problems.push(["undo", r]);
+  /* An off held in memory: a Reset that saves turns the switch on and drops its note, and its Undo says a refused off. */
+  await set(page, { fail: true, why: "full" });
+  await press(page, "aiuse", "off");
   await set(page, { fail: false });
+  await page.evaluate(() => { document.getElementById("setReset").click(); });
+  await sleep(300);
+  const clean = await rowNow(page, "aiuse"), notes = await page.evaluate(() => document.querySelectorAll("#setBody .set-unsaved").length);
+  if (clean.on !== "on" || clean.says || notes) problems.push(["reset over a held off", clean, notes]);
+  await set(page, { failOff: true, why: "denied" });
+  await page.evaluate(() => { document.getElementById("eUndoBtn").click(); });
+  await sleep(300);
+  const back = await rowNow(page, "aiuse");
+  if (back.on !== "off" || back.says !== SAYS.denied + " " + AGAIN) problems.push(["undo, off refused", back]);
+  await set(page, { failOff: false });
+  await press(page, "aiuse", "on");
   return problems;
 });
 
@@ -306,6 +321,27 @@ await leg("rs10 the header's theme button and the scenario panel's pin keep what
   await sleep(400);
   if (await deskKey(page, "eRailLock") !== lock || (await toast()).indexOf(SAYS.held) < 0) problems.push(["pin", await toast()]);
   await set(page, { fail: false });
+  return problems;
+});
+
+await leg("rs12 a Delete of the synced copy that could not be recorded leaves sync on and says why on its row", async () => {
+  const problems = [];
+  await page.evaluate(() => { hooks.openSettings("all"); });
+  await press(page, "sync", "on");
+  await sleep(300);
+  const del = async () => {
+    await page.evaluate(() => { document.querySelector('#setBody [data-sync-act="delete"]').click(); });
+    await page.evaluate(() => { document.getElementById("eSyncDel").click(); });
+    await sleep(300);
+  };
+  await set(page, { fail: true, why: "full" });
+  await del();
+  const no = await rowNow(page, "sync");
+  if (no.on !== "on" || no.says !== SAYS.full || !await page.evaluate(() => window.__h.sync)) problems.push(["refused", no]);
+  await set(page, { fail: false });
+  await del();
+  const yes = await rowNow(page, "sync");
+  if (yes.on !== "off" || yes.says || await page.evaluate(() => window.__h.sync)) problems.push(["saved", yes]);
   return problems;
 });
 
