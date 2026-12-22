@@ -1,4 +1,4 @@
-/* SHARING A CARD WITH A NAMED TEAMMATE (board 1013): the card's Share button, menu row, picker bubble, refusals and Try again,
+/* SHARING A CARD WITH A NAMED TEAMMATE: the card's Share button, menu row, picker bubble, refusals and Try again,
  * a shared reply's bubble from the account button with its mark, Keep as my own / Later / Decline and their Undo, "from" mark,
  * and desk-file write on a never-edited desk.
  *

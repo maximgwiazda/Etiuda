@@ -1,4 +1,4 @@
-/* SHARING A CARD WITH A NAMED TEAMMATE (board 1013): the card's button, the blue picker bubble and its refusals, a reply a colleague
+/* SHARING A CARD WITH A NAMED TEAMMATE: the card's button, the blue picker bubble and its refusals, a reply a colleague
    shared as a bubble from the account button with its mark, Keep as my own / Later / Decline each with an Undo, and the "from" mark. */
 import { teamShareState, onJoinPainted, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem, teamContentNow } from "./team-join.js";
 import { ICON_SHARE } from "./icons.js";
