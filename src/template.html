@@ -4616,14 +4616,15 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   }
   .lw-c.dt{display:none!important}
 }
-@container lwtree (max-width: 860px){
+@container lwtree (max-width: 960px){
   .lw-head,.sx.lm-lib .sx-card .mg-cat-row,.mg-cat-body .manage-row.mg-card{
     grid-template-columns:minmax(200px,290px) minmax(100px,1fr) 170px 124px!important
   }
   .lw-c.sr,.lw-c.st,.lw-c.lg,.lw-c.us{display:none!important}
 }
-/* Under 700px (All sections, a narrow window) the lesser columns fold under the title. */
-@container lwtree (max-width: 700px){
+/* Under 860px (All sections, a narrower window) the lesser columns fold under the title: above it a title keeps its column
+   and Opens with some 200px in Polish, which the step above holds by dropping Sent under 960px. */
+@container lwtree (max-width: 860px){
   .sx.lm-lib .sx-card .lw-head{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important}
   .sx.lm-lib .sx-card .lw-head>:not(.lw-h-nm):not(.lw-h-ac){display:none!important}
   .sx.lm-lib .sx-card .mg-cat-row{display:flex!important;gap:8px!important}

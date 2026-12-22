@@ -6,8 +6,9 @@
  * What the eye and the hand find:
  *   t1 at window widths 546, 700, 900, 1100, 1280, 1440, 1700, 2000 and 2560, with a category open:
  *      no horizontal scrollbar, no cell content past its row, buttons end inside list box
- *   t2 at each width, headings shown are exactly the columns the rule leaves for list box width, and under 700 px the lesser
- *      columns stand under the reply's name; no Date modified
+ *   t2 at each width, headings shown are exactly the columns the rule leaves for list box width, and under 860 px the lesser
+ *      columns stand under the reply's name; no Date modified. In Polish, at windows of 1000 to 1280, a reply's title is
+ *      whole in two lines, and where columns stand Opens with is 190 px or more
  *   t3 where box is under 420 px, card buttons stand on second line at right, name takes row width and starts under its category's name
  *   t4 at width where columns stand aside, card hover lists one line per hidden column in order, none for shown
  *   t5 node: 1d, 29d, 31d ago count 2 in Sent 30d, 1 in default 28d; page category shows sum, card with none empty
@@ -233,9 +234,9 @@ try {
       // >1560: Name, Opens with, Languages, Replies, Intents, Sent, 30 days, Source
       // 1401-1560: drop Source
       // 1241-1400: drop Replies
-      // 861-1240: drop Languages
-      // 701-860: drop Sent
-      // <=700: only Name; the lesser columns stand under the reply's name (t2b)
+      // 961-1240: drop Languages
+      // 861-960: drop Sent
+      // <=860: only Name; the lesser columns stand under the reply's name (t2b)
       const hasName = visibleHeadings.some(h => /Name|Nazwa/i.test(h));
       const hasOpen = visibleHeadings.some(h => /Opens with|Początek/i.test(h));
       const hasLang = visibleHeadings.some(h => /Languages|Języki/i.test(h));
@@ -248,8 +249,8 @@ try {
       if (bw > 1560) expected = { name: true, open: true, lang: true, rep: true, int: true, sent: true, src: true };
       else if (bw > 1400) expected = { name: true, open: true, lang: true, rep: true, int: true, sent: true, src: false };
       else if (bw > 1240) expected = { name: true, open: true, lang: true, rep: false, int: true, sent: true, src: false };
-      else if (bw > 860) expected = { name: true, open: true, lang: false, rep: false, int: true, sent: true, src: false };
-      else if (bw > 700) expected = { name: true, open: true, lang: false, rep: false, int: true, sent: false, src: false };
+      else if (bw > 960) expected = { name: true, open: true, lang: false, rep: false, int: true, sent: true, src: false };
+      else if (bw > 860) expected = { name: true, open: true, lang: false, rep: false, int: true, sent: false, src: false };
       else expected = { name: true, open: false, lang: false, rep: false, int: false, sent: false, src: false };
 
       const actual = { name: hasName, open: hasOpen, lang: hasLang, rep: hasRep, int: hasInt, sent: hasSent, src: hasSrc };
@@ -277,7 +278,7 @@ try {
     const lang = row.querySelector(".lw-c.lg").getBoundingClientRect();
     cardBox.style.width = ow; cardBox.style.maxWidth = om;
     await new Promise(r => setTimeout(r, 80));
-    return { ok: bw <= 700 && op.width > 100 && op.top >= name.bottom - 1 && lang.width > 0 && lang.top >= name.bottom - 1, bw,
+    return { ok: bw <= 860 && op.width > 100 && op.top >= name.bottom - 1 && lang.width > 0 && lang.top >= name.bottom - 1, bw,
       nameBottom: Math.round(name.bottom), opTop: Math.round(op.top), opWidth: Math.round(op.width), langTop: Math.round(lang.top) };
   });
   check(t2bRes && t2bRes.ok, "t2b at a 640 px list box the reply's opening words and languages stand under its name", t2bRes);
@@ -849,6 +850,24 @@ try {
   check(!t12bad.length, "t12 in Polish under 420 px of box every category's name shows its words whole", t12bad.slice(0, 4));
   check(!t13bad.length, "t13 in Polish at 546-2560 every heading shown holds its words inside its column", t13bad.slice(0, 4));
 
+  /* --- t19: the two-line rows begin where the columns stop fitting in Polish --- */
+  const pl19 = await boot({ width: 1280, height: 900 }, [["eUiLang", "pl"]]);
+  await openCatmac(pl19);
+  const t19 = [];
+  for (const w of [1000, 1100, 1160, 1240, 1280]) {
+    await pl19.setViewport({ width: w, height: 900, deviceScaleFactor: 1 });
+    await sleep(120);
+    t19.push(await pl19.evaluate(w => {
+      const rows = [...document.querySelectorAll(".mg-cat-body .manage-row.mg-card")].filter(r => r.getClientRects().length);
+      rows.forEach(r => { r.style.contentVisibility = "visible"; });
+      const cut = rows.filter(r => { const n = r.querySelector(".mg-card-lab"); return n.scrollWidth > n.clientWidth + 1; }).length;
+      return { w, rows: rows.length, display: getComputedStyle(rows[0]).display, cut, op: Math.round(rows[0].querySelector(".lw-c.op").getBoundingClientRect().width) };
+    }, w));
+  }
+  check(t19.every(r => r.rows > 0 && (r.display === "flex" ? r.cut === 0 : r.op >= 190)) && t19[0].display === "flex" && t19[4].display === "grid",
+    "t19 in Polish a reply's title is whole in two lines at 1000, and where the columns stand Opens with is 190 px or more", t19);
+  await pl19.close();
+
   const s = await boot();
   await s.setViewport({ width: 1600, height: 900, deviceScaleFactor: 1 });
   await openCatmac(s);
@@ -900,6 +919,6 @@ try {
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
 }
 
-console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=19");
+console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=20");
 console.log(checks + " checks, " + fails + " failed");
-process.exit(fails || checks !== 19 ? 1 : 0);
+process.exit(fails || checks !== 20 ? 1 : 0);
