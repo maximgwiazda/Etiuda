@@ -9883,10 +9883,10 @@ What is typed here stays in this browser.`;
     "AI": "AI",
     "The built-in model is not available on this computer.": "Wbudowany model nie jest dostępny na tym komputerze.",
     "Suggestions and search by meaning": "Propozycje i wyszukiwanie według znaczenia",
-    "placeholder: {HOST} cannot be reached, so the built-in model ranks on this computer.": "placeholder: Nie udało się połączyć z {HOST}, więc kolejność ustala model wbudowany na tym komputerze.",
-    "placeholder: {HOST} cannot be reached, so search and suggestions match words only.": "placeholder: Nie udało się połączyć z {HOST}, więc wyszukiwanie i propozycje dopasowują tylko słowa.",
-    "placeholder: {HOST} is refusing the requests, so the built-in model ranks on this computer.": "placeholder: {HOST} odrzuca zapytania, więc kolejność ustala model wbudowany na tym komputerze.",
-    "placeholder: {HOST} is refusing the requests, so search and suggestions match words only.": "placeholder: {HOST} odrzuca zapytania, więc wyszukiwanie i propozycje dopasowują tylko słowa.",
+    "{HOST} cannot be reached, so the built-in model ranks on this computer.": "Nie udało się połączyć z {HOST}, więc kolejność ustala model wbudowany na tym komputerze.",
+    "{HOST} cannot be reached, so search and suggestions match words only.": "Nie udało się połączyć z {HOST}, więc wyszukiwanie i propozycje dopasowują tylko słowa.",
+    "{HOST} is refusing the requests, so the built-in model ranks on this computer.": "{HOST} odrzuca zapytania, więc kolejność ustala model wbudowany na tym komputerze.",
+    "{HOST} is refusing the requests, so search and suggestions match words only.": "{HOST} odrzuca zapytania, więc wyszukiwanie i propozycje dopasowują tylko słowa.",
     "The model that suggests scenarios and searches by meaning, and what it does on this computer.": "Model, który proponuje sytuacje i szuka według znaczenia, oraz to, co robi na tym komputerze.",
     "Uses": "Zastosowania",
     "Runs": "Działa",
@@ -46703,7 +46703,7 @@ What is typed here stays in this browser.`;
     const built = aiBuiltinWorks();
     if (orgRanks(st)) {
       const why = orgWhy(), host = String(st.host || "");
-      const said2 = why === "unreached" ? built ? t("placeholder: {HOST} cannot be reached, so the built-in model ranks on this computer.") : t("placeholder: {HOST} cannot be reached, so search and suggestions match words only.") : why === "refused" ? built ? t("placeholder: {HOST} is refusing the requests, so the built-in model ranks on this computer.") : t("placeholder: {HOST} is refusing the requests, so search and suggestions match words only.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.");
+      const said2 = why === "unreached" ? built ? t("{HOST} cannot be reached, so the built-in model ranks on this computer.") : t("{HOST} cannot be reached, so search and suggestions match words only.") : why === "refused" ? built ? t("{HOST} is refusing the requests, so the built-in model ranks on this computer.") : t("{HOST} is refusing the requests, so search and suggestions match words only.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.");
       return said2.split("{HOST}").join(host);
     }
     const ignored = st && st.ignored || [];

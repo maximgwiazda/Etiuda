@@ -309,10 +309,10 @@ try {
   const STATES = [
     ["the built-in model, no service set", BUILTIN, OK_OUTCOME, {}, "The built-in model works on this computer only.", "Ready, on this computer"],
     ["set by the organisation", ORG_ON, OK_OUTCOME, {}, "The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to api.openai.com, and nowhere else.", "Ready, at api.openai.com"],
-    ["not reachable", ORG_ON, failedAs("unreached"), {}, "placeholder: api.openai.com cannot be reached, so the built-in model ranks on this computer.", ""],
-    ["refusing", ORG_ON, failedAs("refused"), {}, "placeholder: api.openai.com is refusing the requests, so the built-in model ranks on this computer.", ""],
-    ["not reachable, no built-in", ORG_ON, failedAs("unreached"), { model: false }, "placeholder: api.openai.com cannot be reached, so search and suggestions match words only.", ""],
-    ["refusing, no built-in", ORG_ON, failedAs("refused"), { model: false }, "placeholder: api.openai.com is refusing the requests, so search and suggestions match words only.", ""],
+    ["not reachable", ORG_ON, failedAs("unreached"), {}, "api.openai.com cannot be reached, so the built-in model ranks on this computer.", ""],
+    ["refusing", ORG_ON, failedAs("refused"), {}, "api.openai.com is refusing the requests, so the built-in model ranks on this computer.", ""],
+    ["not reachable, no built-in", ORG_ON, failedAs("unreached"), { model: false }, "api.openai.com cannot be reached, so search and suggestions match words only.", ""],
+    ["refusing, no built-in", ORG_ON, failedAs("refused"), { model: false }, "api.openai.com is refusing the requests, so search and suggestions match words only.", ""],
     ["set incompletely", Object.assign({}, ORG_ON, { ready: false, host: "" }), OK_OUTCOME, {}, "Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer.", "Ready, on this computer"],
     ["a key with no service", Object.assign({}, ORG_ON, { ready: false, host: "", keyNoService: true }), OK_OUTCOME, {}, "The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it.", "Ready, on this computer"],
     ["a value ignored", Object.assign({}, ORG_ON, { ready: false, host: "", ignored: ["AiEndpoint"] }), OK_OUTCOME, {}, "Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: AiEndpoint", "Ready, on this computer"],
@@ -432,7 +432,7 @@ try {
        pause's line, the too-slow line ("the built-in model's order stands"), the incomplete setting's line, a failed ask's. */
     const TRUE_WHEN_DRAWN = ["The built-in model is not available on this computer.", "{HOST} has not answered three times in a row, so the built-in model ranks on this computer",
       "{HOST} usually takes more than 4 seconds to answer", "Until the service, its address, the model and the key are filled in",
-      "placeholder: {HOST} cannot be reached, so the built-in model", "placeholder: {HOST} is refusing the requests, so the built-in model"];
+      "{HOST} cannot be reached, so the built-in model", "{HOST} is refusing the requests, so the built-in model"];
     /* The person's own switch for rewording says only that, turned off, nothing is sent by Reword or Your own words?; it is drawn only
        where the organisation's model is in force (db9). */
     const TRUE_WITH_ORG = ["Paraphrase on a reply and Your own words? in Quick replies send the text and the instruction"];
