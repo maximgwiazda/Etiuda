@@ -10,6 +10,10 @@
  *   es4 typing carried over a page loaded again opens each editor in its own section and language, the caret in its place
  *   es5 the editor is one size in every section, and nothing pressable of it lies under the round buttons
  *   es6 six minimised editors are offered in two rows, each still a third of full size or more
+ *   es7 a removed alternative is offered back in every language, and the names come back after one text or steps
+ *   es8 with a tick added for a new scenario, a title changed underneath is taken, after a kill too, and typing stays
+ *   es9 an alternative named and left empty counts as unsaved and is refused at Save; a blank line shows as saved
+ *   es10 a reply pinned to one language keeps its pin when no choice of language is drawn
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -23,7 +27,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 6;
+const EXPECTED = 10;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -38,8 +42,9 @@ const SEED_CATALOG = fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.
 const url = "file:///" + path.join(lab, "etiuda.html").replace(/\\/g, "/");
 let browser = null;
 
-async function boot(viewport) {
-  const page = await browser.newPage();
+/* `alone` gives the page a store of its own, so that nothing an earlier check saved is in it. */
+async function boot(viewport, alone) {
+  const page = await (alone ? await browser.createBrowserContext() : browser).newPage();
   await page.setViewport({ ...viewport, deviceScaleFactor: 1 });
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
   await page.evaluateOnNewDocument(() => {
@@ -197,6 +202,107 @@ try {
   });
   check(r6.n === 6 && r6.tops === 2 && r6.least >= 1 / 3 && r6.inside,
     "es6 six minimised editors are offered in two rows, each a third of full size or more, all inside the window", r6);
+  await p.close();
+
+  /* The alternatives of a reply, in every language, as the form holds them. */
+  const held = page => page.evaluate(() => [...document.querySelectorAll('#modalCard textarea[data-me-body]')].map(el => el.getAttribute("data-l") + ":" + el.value));
+  const layout = async (page, shape) => { await go(page, "layout"); await page.click('#modalCard .edp-radio[data-shape="' + shape + '"]'); await go(page, "content"); };
+  const fill = page => page.evaluate(() => document.querySelectorAll("#modalCard .lang-pane").forEach(pane => pane.querySelectorAll(".me-bl").forEach((r, k) => {
+    for (const [sel, word] of [[".me-bl-name", "Name "], ["textarea", "Words "]]) {
+      const el = r.querySelector(sel);
+      if (!el) continue;
+      el.value = word + (k + 1) + " " + pane.getAttribute("data-l"); el.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  })));
+  const clickUndo = page => page.evaluate(() => { const u = document.getElementById("eUndoBtn"); if (u) u.click(); return !!u; });
+
+  const a = await boot({ width: 1600, height: 1000 }, true);
+  await a.evaluate(id => openCardEditor(id), ids[1]); await sleep(300);
+  await layout(a, "alts");
+  await a.click("#modalCard .lang-pane.on .me-add-block"); await sleep(150);
+  await fill(a); await sleep(150);
+  const full = await held(a);
+  await a.click("#modalCard .lang-pane.on .me-bl .me-bl-x"); await sleep(250);
+  const less = await held(a);
+  const offered = await clickUndo(a); await sleep(250);
+  const again = await held(a);
+  await layout(a, "plain"); await layout(a, "alts"); await sleep(150);
+  const renamed = await held(a);
+  await layout(a, "steps"); await layout(a, "alts"); await sleep(150);
+  const renamed2 = await held(a);
+  check(full.length === 2 && full.every(x => x.includes("Name 3")) && less.every(x => !x.includes("Words 1")) && offered
+    && again.join() === full.join() && renamed.join() === full.join() && renamed2.join() === full.join(),
+    "es7 a removed alternative is offered back in every language, and the names come back after one text or steps", { full, less, offered, again, renamed, renamed2 });
+  await a.close();
+
+  /* A new scenario adds a tick to the form; then the reply's title changes underneath. */
+  const withTick = async page => {
+    await page.evaluate(id => openCardEditor(id), ids[0]); await sleep(300);
+    await go(page, "keys"); await page.type("#me_k", " lantern");
+    await go(page, "scn");
+    await page.click("#meNewScn"); await sleep(300);
+    await page.type("#ie_topic_en", "Harbour quay");
+    await page.click("#ieSave"); await sleep(400);
+    await page.click("#modalX"); await sleep(400);
+    await go(page, "content");
+  };
+  const form = page => page.evaluate(() => { const c = document.getElementById("modalCard"), t = c.querySelector("#me_t_en");
+    return { title: t ? t.value : "", keys: (c.querySelector("#me_k") || {}).value || "", ticks: c.querySelectorAll("#meIntents input:checked").length }; });
+  const m = await boot({ width: 1600, height: 1000 }, true);
+  await withTick(m);
+  const typedForm = await form(m);
+  await m.evaluate(id => { findCard(id).t = "The newer title"; edCatalogTaken(true); render(); }, ids[0]); await sleep(700);
+  const merged = await form(m);
+  await m.click("#meSave"); await sleep(500);
+  const saved = await m.evaluate(id => findCard(id).t, ids[0]);
+  await m.close();
+  const k = await boot({ width: 1600, height: 1000 }, true);
+  await withTick(k);
+  await sleep(700);
+  const kTyped = await form(k);
+  await k.evaluate(id => { putOverride(id, { t: "The newer title" }); savePack(); }, ids[0]); await sleep(300);
+  await k.reload({ waitUntil: "load" });
+  await k.waitForFunction(() => !!document.querySelector("#modalCard .edp"), { timeout: 30000 }); await sleep(700);
+  const restored = await form(k);
+  await k.close();
+  check(merged.title === "The newer title" && merged.keys === typedForm.keys && merged.ticks === typedForm.ticks && saved === "The newer title"
+    && restored.title === "The newer title" && restored.keys === kTyped.keys && restored.ticks === kTyped.ticks,
+    "es8 with a tick added for a new scenario, a title changed underneath is taken, after a kill too, and the typing and the tick stay", { typedForm, merged, saved, kTyped, restored });
+
+  const n3 = await boot({ width: 1600, height: 1000 }, true);
+  await n3.evaluate(id => openCardEditor(id), ids[1]); await sleep(300);
+  await layout(n3, "alts"); await fill(n3); await sleep(150);
+  await n3.click("#meSave"); await sleep(400);
+  const stored0 = await n3.evaluate(id => findCard(id).body, ids[1]);
+  await n3.click("#modalCard .lang-pane.on .me-add-block"); await sleep(150);
+  await n3.type("#modalCard .lang-pane.on .me-bl:nth-child(3) .me-bl-name", "Only a name"); await sleep(200);
+  const dirty = await rows(n3);
+  await go(n3, "keys");
+  await n3.click("#meSave"); await sleep(400);
+  const refused = await n3.evaluate(id => { const c = document.getElementById("modalCard"), miss = c.querySelector(".edp-missing");
+    return { sec: c.querySelector(".edp-s.edp-on").getAttribute("data-sec"), said: miss ? miss.textContent : "",
+      under: !!miss && !!miss.closest(".me-bl") && [...miss.closest(".me-blocks").children].indexOf(miss.closest(".me-bl")), body: findCard(id).body }; }, ids[1]);
+  await n3.type("#modalCard .lang-pane.on .me-bl:nth-child(3) textarea", "first line");
+  await n3.keyboard.press("Enter"); await n3.keyboard.press("Enter"); await n3.keyboard.type("second line");
+  await n3.focus("#modalCard .lang-pane.on .me-bl:nth-child(1) textarea"); await sleep(200);
+  const shown = await n3.$eval("#modalCard .lang-pane.on .me-bl:nth-child(3) textarea", el => el.value);
+  check(dirty.status === "Not saved yet" && refused.sec === "content" && refused.said && refused.under === 2 && refused.body === stored0 && shown === "first line\nsecond line",
+    "es9 an alternative named and left empty counts as unsaved, Save points at its text and writes nothing, and a blank line in a block shows as it is saved", { dirty, refused, shown });
+  await n3.close();
+
+  const one = await boot({ width: 1600, height: 1000 }, true);
+  await one.evaluate(id => openCardEditor(id), ids[1]); await sleep(300);
+  await go(one, "layout"); await one.click('#modalCard .edp-radio[data-v="en"]');
+  await one.click("#meSave"); await sleep(400);
+  await one.click("#modalX"); await sleep(400);
+  const pinned = await one.evaluate(id => findCard(id).lockLang, ids[1]);
+  await one.evaluate(id => { CONTENT_LANGS.splice(1); openCardEditor(id); }, ids[1]); await sleep(300);
+  await go(one, "keys"); await one.type("#me_k", " lantern");
+  await one.click("#meSave"); await sleep(400);
+  const kept = await one.evaluate(id => ({ lock: findCard(id).lockLang, keys: findCard(id).k }), ids[1]);
+  check(pinned === "en" && kept.lock === "en" && /lantern/.test(kept.keys),
+    "es10 a reply pinned to one language keeps its pin when saved with one language and no choice drawn", { pinned, kept });
+  await one.close();
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}

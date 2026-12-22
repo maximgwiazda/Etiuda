@@ -9749,6 +9749,10 @@ What is typed here stays in this browser.`;
     "A reply needs a title.": "Odpowiedź musi mieć tytuł.",
     "A reply needs a text.": "Odpowiedź musi mieć tekst.",
     "Choose a category.": "Należy wybrać kategorię.",
+    "A named alternative needs a text.": "Nazwany wariant musi mieć tekst.",
+    "Alternative removed": "Usunięto wariant",
+    "Step removed": "Usunięto krok",
+    "A category with this name already exists.": "Kategoria o tej nazwie już istnieje.",
     "Note": "Notatka",
     "Save changes": "Zapisz zmiany",
     "Discard changes": "Odrzuć zmiany",
@@ -23645,12 +23649,14 @@ What is typed here stays in this browser.`;
     dismissModal: () => dismissModal,
     dressDialogInputs: () => dressDialogInputs,
     edAlreadyOpen: () => edAlreadyOpen,
+    edBringNode: () => edBringNode,
     edCanSave: () => edCanSave,
     edCatalogTaken: () => edCatalogTaken,
     edDirty: () => edDirty,
     edF6: () => edF6,
     edFabPress: () => edFabPress,
     edFocusUnless: () => edFocusUnless,
+    edKept: () => edKept,
     edKeys: () => edKeys,
     edMarkClean: () => edMarkClean,
     edMinimise: () => edMinimise,
@@ -23659,6 +23665,7 @@ What is typed here stays in this browser.`;
     edReopen: () => edReopen,
     edReopenHere: () => edReopenHere,
     edResting: () => edResting,
+    edSaving: () => edSaving,
     edShowing: () => edShowing,
     edStepLang: () => edStepLang,
     edSubjectCheck: () => edSubjectCheck,
@@ -24197,6 +24204,70 @@ What is typed here stays in this browser.`;
   function edDirty() {
     return edBaseline !== null && edFormState() !== edBaseline;
   }
+  function edPlaces(held2, of) {
+    const keys = held2.keys || [], once = /* @__PURE__ */ new Map(), twice = /* @__PURE__ */ new Set(), same = held2.fields.length === of.fields.length;
+    keys.forEach((k, j) => {
+      if (!k) return;
+      if (once.has(k)) twice.add(k);
+      else once.set(k, j);
+    });
+    return of.fields.map((v, i) => {
+      const k = (of.keys || [])[i];
+      if (held2.keys && k) return once.has(k) && !twice.has(k) ? once.get(k) : -1;
+      return same ? i : -1;
+    });
+  }
+  function edTouched(was, base) {
+    const at = edPlaces(base, was), sameSegs = (base.segs || []).length === (was.segs || []).length;
+    const f = was.fields.map((v, i) => at[i] < 0 ? !!v : v !== base.fields[at[i]]);
+    return { f: (i) => f[i], s: (i) => !sameSegs || was.segs[i] !== base.segs[i] };
+  }
+  function edChangedUnder(base, was, now, keep) {
+    const b = edPlaces(base, was), n = edPlaces(now, was);
+    const field = was.fields.some((v, i) => keep.f(i) && b[i] >= 0 && (n[i] < 0 || now.fields[n[i]] !== base.fields[b[i]] && now.fields[n[i]] !== v));
+    const segs = (was.segs || []).length === (now.segs || []).length && was.segs.some((v, i) => keep.s(i) && v !== base.segs[i] && v !== now.segs[i] && now.segs[i] !== base.segs[i]);
+    return field || segs;
+  }
+  function edPutBack(was, base) {
+    edRetype(was, base ? edTouched(was, base) : void 0);
+  }
+  function edKept() {
+    if (!edDirty() || !(edAgain || edReturn)) return null;
+    const typed2 = edTyped(), base = edBaseTyped, ret = edReturn, view = edViewOf(modalCard, edFieldIn(modalCard, document.activeElement));
+    const again = edAgain || (() => ret.go(ret.cur));
+    return () => edNavTo(() => {
+      again();
+      edPutBack(typed2, base);
+      edViewBack(view);
+    });
+  }
+  function edSaving() {
+    const win = edActiveWin, sent = edFormState(), typed2 = edTyped();
+    return () => {
+      if (!win || edWins.indexOf(win) < 0) return null;
+      if (win === edActiveWin) {
+        if (edHeld || edFormState() !== sent) return null;
+        edMarkClean();
+        return modalCard;
+      }
+      const sh = win.shell, st = win.state;
+      if (!sh || !st || edFormState(sh) !== sent) return null;
+      st.baseline = sent;
+      st.baseTyped = typed2;
+      edPanelClean(sh);
+      edMarks();
+      return sh;
+    };
+  }
+  function edBringNode(node) {
+    const rec = edWins.filter((r) => {
+      const el = edElOf(r);
+      return !!el && el.contains(node);
+    })[0];
+    if (!rec) return false;
+    if (rec !== edActiveWin) edActivate(rec, true);
+    return true;
+  }
   var ED_TEXT = /^(TEXTAREA|INPUT|SELECT)$/;
   function edFieldIn(root, at) {
     if (at && ED_TEXT.test(at.tagName || "") && root.contains(at)) return at;
@@ -24261,14 +24332,14 @@ What is typed here stays in this browser.`;
     const step = (d) => {
       const j = i + d;
       if (i < 0 || j < 0 || j >= list2.length) return;
-      const was = edDirty() ? edTyped() : null;
+      const was = edDirty() ? edTyped() : null, base = edBaseTyped;
       const view = was ? edViewOf(modalCard, edFieldIn(modalCard, document.activeElement)) : null;
       const from = originOf($(d < 0 ? "#edPrev" : "#edNext"));
       const prevWin = edActiveWin;
       edGo(() => go(list2[j]));
       if (was && edActiveWin === prevWin) offerUndo("Changes not saved", () => edGo(() => {
         go(cur);
-        edRetype(was);
+        edPutBack(was, base);
         edViewBack(view);
       }), null, from);
     };
@@ -24331,10 +24402,8 @@ What is typed here stays in this browser.`;
     modalBack = typeof fn === "function" ? fn : null;
   }
   function dismissModal(alone) {
-    const was = edDirty() ? edTyped() : null;
-    const view = was ? edViewOf(modalCard, edFieldIn(modalCard, document.activeElement)) : null;
-    const ret = was ? edReturn : null;
-    const from = was ? originOf(modalOpener, () => document.getElementById("catNow")) : null;
+    const kept = edKept();
+    const from = kept ? originOf(modalOpener, () => document.getElementById("catNow")) : null;
     edBaseline = null;
     edReturn = null;
     edSaidGone();
@@ -24342,11 +24411,7 @@ What is typed here stays in this browser.`;
     modalBack = null;
     if (back && !alone) back();
     else closeModal();
-    if (was && ret) offerUndo("Changes not saved", () => edNavTo(() => {
-      ret.go(ret.cur);
-      edRetype(was);
-      edViewBack(view);
-    }), null, from);
+    if (kept) offerUndo("Changes not saved", kept, null, from);
     return true;
   }
   function mountModalBody() {
@@ -25251,20 +25316,12 @@ What is typed here stays in this browser.`;
     refreshDialogReset();
   }
   function edMergeUnder() {
-    const base = edBaseTyped, was = edTyped();
-    const same = (a, b) => !!(a && b && a.fields.length === b.fields.length && a.segs.length === b.segs.length && String(a.keys) === String(b.keys));
-    if (!same(base, was)) return null;
-    const tf = was.fields.map((v, i) => v !== base.fields[i]), ts = was.segs.map((v, i) => v !== base.segs[i]);
+    const base = edBaseTyped, was = edTyped(), keep = edTouched(was, base);
     const view = edViewOf(modalCard, document.activeElement);
     edSelfRedraw(edAgain);
     edViewBack(view);
-    const now = edTyped();
-    if (!same(now, was)) {
-      edRetype(was, { f: (i) => tf[i], s: (i) => ts[i] });
-      return null;
-    }
-    const under = now.fields.some((v, i) => tf[i] && v !== base.fields[i] && v !== was.fields[i]) || now.segs.some((v, i) => ts[i] && v !== base.segs[i] && v !== was.segs[i]);
-    edRetype({ fields: now.fields.map((v, i) => tf[i] ? was.fields[i] : v), segs: now.segs.map((v, i) => ts[i] ? was.segs[i] : v) });
+    const under = edChangedUnder(base, was, edTyped(), keep);
+    edRetype(was, keep);
     return under;
   }
   function edMarkGone() {
@@ -25581,22 +25638,19 @@ What is typed here stays in this browser.`;
     return out;
   }
   function edTypingBack(list2, open) {
-    const same = (a, b) => !!(a && b && Array.isArray(a.fields) && Array.isArray(b.fields) && a.fields.length === b.fields.length && (a.segs || []).length === (b.segs || []).length && String(a.keys) === String(b.keys));
     (Array.isArray(list2) ? list2 : []).forEach((h) => {
       if (!h || !open || typeof open[h.kind] !== "function" || !h.typed || !Array.isArray(h.typed.fields)) return;
-      const was = { fields: h.typed.fields, keys: h.typed.keys || [], segs: h.typed.segs || [] }, base = h.base;
+      const was = { fields: h.typed.fields, keys: h.typed.keys || [], segs: h.typed.segs || [] };
+      const base = h.base && Array.isArray(h.base.fields) ? h.base : null;
       try {
         open[h.kind](h.entry);
       } catch (e) {
         return;
       }
       if (modalEl.hidden || edPlaceKind !== h.kind || String(edEntry == null ? "" : edEntry) !== String(h.entry == null ? "" : h.entry)) return;
-      let under = null;
-      if (same(base, was)) {
-        const tf = was.fields.map((v, i) => v !== base.fields[i]), ts = was.segs.map((v, i) => v !== base.segs[i]), now2 = edTyped();
-        if (same(now2, was)) under = now2.fields.some((v, i) => tf[i] && v !== base.fields[i] && v !== was.fields[i]) || now2.segs.some((v, i) => ts[i] && v !== base.segs[i] && v !== was.segs[i]);
-        edRetype(was, { f: (i) => tf[i], s: (i) => ts[i] });
-      } else edRetype(was);
+      const keep = base ? edTouched(was, base) : null;
+      const under = keep ? edChangedUnder(base, was, edTyped(), keep) : null;
+      edRetype(was, keep || void 0);
       edViewBack(h.view);
       const now = edSubjectNow();
       if (h.sig != null && now != null && now !== h.sig && under !== false) {
@@ -41064,14 +41118,26 @@ What is typed here stays in this browser.`;
       return { label: label2, head: label2 ? b.split("\n")[0].trim() : "", text: v2PartText(b) };
     });
   }
+  var meClose = (text) => String(text || "").replace(/\n[ \t]*(?=\n)/g, "").trim();
   function meJoin(blocks, named2) {
     return blocks.map((b) => {
-      const text = String(b.text || "").replace(/\n[ \t]*(?=\n)/g, "").trim();
-      if (!text) return "";
+      const text = meClose(b.text);
       const label2 = named2 ? String(b.label || "").replace(/[\]\r\n]/g, "").trim() : "";
       if (!label2) return text;
-      return (b.head && v2AltLabel(b.head) === label2 ? b.head : "[alt: " + label2 + "]") + "\n" + text;
+      const head = b.head && v2AltLabel(b.head) === label2 ? b.head : "[alt: " + label2 + "]";
+      return text ? head + "\n" + text : head;
     }).filter(Boolean).join("\n\n");
+  }
+  function meRenamed(list2, was) {
+    const left = (was || []).slice();
+    return list2.map((b, k) => {
+      let at = left.findIndex((w2) => !!w2 && w2.text === meClose(b.text));
+      if (at < 0 && was && was.length === list2.length && left[k]) at = k;
+      if (at < 0) return b;
+      const w = left[at];
+      left[at] = null;
+      return { label: w.label, head: w.head, text: b.text };
+    });
   }
   var ME_VARS_FIRST = ["NAME_VOCATIVE", "NAME", "GREET", "AGENT"];
   function meVarNames() {
@@ -41086,7 +41152,7 @@ What is typed here stays in this browser.`;
     const held2 = (l) => root.querySelector('textarea[data-me-body="' + l + '"]');
     const altBox = root.querySelector("[data-me-alt]"), seqBox = root.querySelector("[data-me-seq]");
     const shape = () => !altBox.checked ? "plain" : seqBox.checked ? "steps" : "alts";
-    const lastBox = {};
+    const lastBox = {}, spare = {};
     let hand = 0, drawn2 = "";
     const rowsOf2 = (l) => Array.from(pane(l).querySelectorAll(".me-bl"));
     const readRows = (l) => rowsOf2(l).map((r) => {
@@ -41139,13 +41205,31 @@ What is typed here stays in this browser.`;
       altBox.checked = to !== "plain";
       seqBox.checked = to === "steps";
       CONTENT_LANGS.forEach((l, i) => {
-        if (to === "plain") held2(l).value = by[i].map((b) => String(b.text || "").trim()).filter(Boolean).join("\n\n");
+        if (from === "alts") spare[l] = by[i].map((b) => ({ label: b.label, head: b.head, text: meClose(b.text) }));
+        if (to === "alts" && spare[l]) {
+          by[i] = meRenamed(by[i], spare[l]);
+          held2(l).value = meJoin(by[i], true);
+        }
+        if (to === "plain") held2(l).value = by[i].map((b) => meClose(b.text)).filter(Boolean).join("\n\n");
         else if (to === "steps") held2(l).value = meJoin(by[i], false);
       });
       hand = 0;
       draw(to === "plain" ? null : by);
       altBox.dispatchEvent(new Event("change", { bubbles: true }));
       seqBox.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    function back(was) {
+      if (o.show && !o.show()) return;
+      altBox.checked = true;
+      seqBox.checked = was.shape === "steps";
+      CONTENT_LANGS.forEach((l, i) => {
+        held2(l).value = meJoin(was.by[i], was.shape === "alts");
+      });
+      hand = was.hand;
+      draw(was.by);
+      altBox.dispatchEvent(new Event("change", { bubbles: true }));
+      seqBox.dispatchEvent(new Event("change", { bubbles: true }));
+      if (o.changed) o.changed();
     }
     function blocks(mutate, focus) {
       const by = CONTENT_LANGS.map(readRows);
@@ -41166,14 +41250,14 @@ What is typed here stays in this browser.`;
       }
     }
     let menu = null;
-    function shut(back) {
+    function shut(back2) {
       if (!menu) return;
       const m = menu;
       menu = null;
       m.el.remove();
       m.button.setAttribute("aria-expanded", "false");
       document.removeEventListener("pointerdown", m.away, true);
-      if (back) m.button.focus({ preventScroll: true });
+      if (back2) m.button.focus({ preventScroll: true });
     }
     function put2(l, name) {
       const sh = shape();
@@ -41236,6 +41320,12 @@ What is typed here stays in this browser.`;
           else draw();
         }
       });
+      p.addEventListener("change", (e) => {
+        const t0 = e.target;
+        if (!t0.matches(".me-bl-text") || meClose(t0.value) === t0.value) return;
+        t0.value = meClose(t0.value);
+        t0.dispatchEvent(new Event("input", { bubbles: true }));
+      });
       p.addEventListener("focusin", (e) => {
         const t0 = e.target;
         if (t0.matches(".me-bl-text,textarea[data-me-body]")) lastBox[l] = t0;
@@ -41282,7 +41372,11 @@ What is typed here stays in this browser.`;
         } else if (b.classList.contains("me-bl-down")) {
           hand = k + 1;
           blocks((list2) => swap(list2, k, k + 1), at(k + 1, "me-bl-down"));
-        } else if (b.classList.contains("me-bl-x")) blocks((list2) => list2.splice(k, 1), at(k, "me-bl-x"));
+        } else if (b.classList.contains("me-bl-x")) {
+          const was = { shape: shape(), by: CONTENT_LANGS.map(readRows), hand };
+          blocks((list2) => list2.splice(k, 1), at(k, "me-bl-x"));
+          offerUndo(was.shape === "steps" ? "Step removed" : "Alternative removed", () => back(was), null, originOf(p.querySelector(".me-add-block")));
+        }
       });
     });
     [altBox, seqBox].forEach((x) => x.addEventListener("change", () => {
@@ -41715,7 +41809,7 @@ What is typed here stays in this browser.`;
     wireStampToggle(base);
     syncMeIntentPick();
     if ($("#meReset")) $("#meReset").onclick = () => {
-      const from = originOf($("#meReset")), was = packSnapshot();
+      const from = originOf($("#meReset")), was = packSnapshot(), kept = edKept();
       delete pack.overrides[id];
       const back = packUndoFor(was);
       savePack([id]);
@@ -41728,6 +41822,7 @@ What is typed here stays in this browser.`;
         render();
         drawPills();
         if (document.getElementById("mgCatList") && (modalEl.hidden || modalEl.classList.contains("ed-rest"))) hooks.openManage();
+        if (kept) kept();
       }, null, from);
     };
     $("#meSave").onclick = () => {
@@ -41749,7 +41844,7 @@ What is typed here stays in this browser.`;
       const seq = alt && $("#meSeq") && $("#meSeq").checked ? 1 : 0;
       const allIntents = $("#meAllIntents").checked ? 1 : 0;
       const intentTop = $("#meIntentTop").checked ? 1 : 0;
-      const lockLang = readMeLockLang();
+      const lockLang = CONTENT_LANGS.length < 2 ? String((findCard(id) || {}).lockLang || "") : readMeLockLang();
       const commits = $("#meCommits") && $("#meCommits").checked ? 1 : 0;
       const need = [];
       const titleBox = $("#" + meFieldId("t", primary));
@@ -41782,6 +41877,23 @@ What is typed here stays in this browser.`;
           if (chip) chip.focus();
         }
       });
+      const bare = alt && !seq ? CONTENT_LANGS.map((l) => ({ l, row: Array.from(modalCard.querySelectorAll('.lang-pane[data-l="' + l + '"] .me-bl')).find((r) => {
+        const n = r.querySelector(".me-bl-name"), x = r.querySelector("textarea");
+        return !!n && !!n.value.trim() && !x.value.trim();
+      }) })).find((x) => x.row) : null;
+      if (bare) {
+        const box = bare.row.querySelector("textarea");
+        need.push({
+          sec: "content",
+          field: box,
+          after: box.parentNode,
+          message: say("A named alternative needs a text."),
+          land: () => {
+            edLangTab(modalCard, bare.l);
+            box.focus();
+          }
+        });
+      }
       if (need.length) {
         edPanelMiss(modalCard, need);
         return;
@@ -41831,10 +41943,7 @@ What is typed here stays in this browser.`;
         }, nx.fields());
         putOverride(id, overrideAgainstBase(baseCard(id), full));
       }
-      if (!isNew) {
-        edMarkClean();
-        edPanelSaved(modalCard);
-      }
+      const done = isNew ? null : edSaving();
       const reopen = isNew ? edReopenHere() : null;
       afterPaint(() => {
         const stored = savePack([savedId]);
@@ -41842,9 +41951,16 @@ What is typed here stays in this browser.`;
         eWhenStored(stored, (ok) => {
           if (ok) toast(isNew ? "Reply added" : "Reply saved");
         });
+        eWhenStored(stored, (ok) => {
+          const at = ok && done && done();
+          if (at) edPanelSaved(at);
+        });
         if (reopen) reopen(() => {
           openCardEditor(savedId, null, fromManage);
-          edPanelSaved(modalCard);
+          const made = modalCard.querySelector(".edp");
+          eWhenStored(stored, (ok) => {
+            if (ok) edPanelSaved(made);
+          });
         });
         else refreshDialogChrome();
       });
@@ -42119,7 +42235,7 @@ What is typed here stays in this browser.`;
     };
     if (own("#ceReset")) own("#ceReset").onclick = () => {
       const from = originOf(own("#ceReset"));
-      const was = packSnapshot();
+      const was = packSnapshot(), kept = edKept();
       resetCategory(k);
       drawPills();
       render();
@@ -42132,6 +42248,7 @@ What is typed here stays in this browser.`;
         render();
         drawIntentRail();
         if (document.getElementById("ceReset")) openCategoryEditor(k, fromPill);
+        if (kept) kept();
       }, null, from);
       openCategoryEditor(k, fromPill);
     };
@@ -42153,14 +42270,20 @@ What is typed here stays in this browser.`;
       }
       let key = k;
       if (isNew) {
-        const had = Object.keys(CATS).find((x) => CATS[x].toLowerCase() === nm.toLowerCase());
-        key = ensureCustomCat(nm);
-        if (had) {
-          if (onMade) onMade(had);
-          edMarkClean();
-          leave();
+        if (Object.keys(CATS).some((x) => CATS[x].toLowerCase() === nm.toLowerCase())) {
+          const el = nameEls[primary];
+          edPanelMiss(modalCard, [{
+            sec: "name",
+            field: el,
+            after: el && el.closest && el.closest(".field-wrap"),
+            message: t("A category with this name already exists."),
+            land: () => {
+              if (el) el.focus();
+            }
+          }]);
           return;
         }
+        key = ensureCustomCat(nm);
       } else if (nm !== orig) {
         pack.catLabels[k] = nm;
         if (pack.customCats && pack.customCats[k]) pack.customCats[k] = nm;
@@ -42183,26 +42306,35 @@ What is typed here stays in this browser.`;
       else delete pack.catColors[key];
       const roleMoved = always !== isAlwaysCat(key);
       if (roleMoved) setCatAlways(key, always);
-      savePack();
+      const done = isNew ? null : edSaving();
+      const stored = savePack();
       applyCatsToGlobal();
       if (roleMoved || isNew) rebuildCards();
       drawPills();
       render();
       drawIntentRail();
       if (isNew) {
-        toast("Category added");
         edMarkClean();
         edReopen(() => {
           openCategoryEditor(key, fromPill);
-          edPanelSaved(modalCard);
+        });
+        const made = modalCard.querySelector(".edp");
+        eWhenStored(stored, (ok) => {
+          if (ok) {
+            toast("Category added");
+            edPanelSaved(made);
+          }
         });
         if (onMade) onMade(key);
         return;
       }
       refreshDialogChrome();
-      toast("Category updated");
-      edMarkClean();
-      edPanelSaved(modalCard);
+      eWhenStored(stored, (ok) => {
+        if (!ok) return;
+        toast("Category updated");
+        const at = done();
+        if (at) edPanelSaved(at);
+      });
     };
     edWireNav(
       (typeof catOrder !== "undefined" ? catOrder : []).filter((x) => CATS[x]),
@@ -42345,7 +42477,7 @@ What is typed here stays in this browser.`;
       });
     }
     if ($("#ieReset")) $("#ieReset").onclick = () => {
-      const from = originOf($("#ieReset")), was = packSnapshot();
+      const from = originOf($("#ieReset")), was = packSnapshot(), kept = edKept();
       delete pack.intentOverrides[id];
       const back = packUndoFor(was);
       savePack();
@@ -42355,6 +42487,7 @@ What is typed here stays in this browser.`;
         back();
         savePack();
         refreshAfterIntents();
+        if (kept) kept();
       }, null, from);
     };
     if ($("#ieDelete")) $("#ieDelete").onclick = () => {
@@ -42403,21 +42536,27 @@ What is typed here stays in this browser.`;
         if (Object.keys(own).length) pack.intentOverrides[id] = own;
         else delete pack.intentOverrides[id];
       }
-      savePack();
+      const done = isNew ? null : edSaving();
+      const stored = savePack();
       refreshAfterIntents();
-      toast(isNew ? "Scenario added" : "Scenario saved");
+      const said2 = (at) => (ok) => {
+        if (!ok) return;
+        toast(isNew ? "Scenario added" : "Scenario saved");
+        const el = at();
+        if (el) edPanelSaved(el);
+      };
       if (isNew) {
         const at = intentIdxOfId(newId);
         if (at > -1) edReopen(() => {
           openIntentEditor(at);
-          edPanelSaved(modalCard);
         });
         else doneIntentEditor();
+        const made = modalCard.querySelector(".edp");
+        eWhenStored(stored, said2(() => at > -1 ? made : null));
         if (onMade) onMade(newId);
       } else {
-        edMarkClean();
-        edPanelSaved(modalCard);
         refreshDialogChrome();
+        eWhenStored(stored, said2(done));
       }
     };
     edWireNav(displayIntentRows().map((r) => r.idx), idx, (i2) => openIntentEditor(i2));

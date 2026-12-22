@@ -1,6 +1,6 @@
 import { isAlwaysCat, setCatAlways } from "./cat-roles.js";
 import { intentStoreKeys, intentFieldKey, intentCount, CATS, CONTENT_LANGS, INTENT_TEXT_FIELDS, SW_STORE } from "./content-model.js";
-import { closeModal, dismissModal, edAlreadyOpen, edCanSave, edFocusUnless, edMarkClean, edNavHtml, edReopen, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
+import { closeModal, dismissModal, edAlreadyOpen, edCanSave, edFocusUnless, edKept, edMarkClean, edNavHtml, edReopen, edSaving, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
 import { catIconInner, E_HUE_CYCLE, E_HUE_NAMES, CAT_ICON_KEYS } from "./icons.js";
 import { intentNavName, commentTokensInUse } from "./intent-text.js";
 import { langTabs, langPane, langFieldId, langEndonym } from "./lang-tabs.js";
@@ -18,6 +18,7 @@ import { catIconAuto, catIconFor, catIconKey, catIconSvg, catSlot, catSlotAuto, 
 import { BASE_STORE, intentIdAt, intentIdxOfId, intentIsCustom, intentIsOverridden } from "./intent-id.js";
 import { applyCatsToGlobal, removeCategory, catPackKey, catCatalogLabel } from "./cat-set.js";
 import { esc } from "./esc.js";
+import { eWhenStored } from "./storage.js";
 import { $, modalCard, originOf } from "./dom.js";
 import { rebuildCards, refreshAfterIntents } from "./rebuild.js";
 import { render } from "./render.js";
@@ -208,7 +209,7 @@ function openCategoryEditor(k,fromPill,onMade){
   };
   if(own("#ceReset")) own("#ceReset").onclick=()=>{
     const from=originOf(own("#ceReset"));
-    const was=packSnapshot();
+    const was=packSnapshot(), kept=edKept();
     resetCategory(k);
     drawPills(); render();
     drawIntentRail();
@@ -217,6 +218,7 @@ function openCategoryEditor(k,fromPill,onMade){
       back(); applyCatsToGlobal();
       drawPills(); render(); drawIntentRail();
       if(document.getElementById("ceReset")) openCategoryEditor(k, fromPill);
+      if(kept) kept();
     }, null, from);
     openCategoryEditor(k, fromPill);   // redraws the fields, and the button goes with them
   };
@@ -231,13 +233,13 @@ function openCategoryEditor(k,fromPill,onMade){
     }
     let key=k;
     if(isNew){
-      // A name already on the list is that category, left as it stands.
-      const had=Object.keys(CATS).find(x=>CATS[x].toLowerCase()===nm.toLowerCase());
-      key=ensureCustomCat(nm);
-      if(had){
-        if(onMade) onMade(had);
-        edMarkClean(); leave(); return;
+      if(Object.keys(CATS).some(x=>CATS[x].toLowerCase()===nm.toLowerCase())){
+        const el=nameEls[primary];
+        edPanelMiss(modalCard, [{sec:"name", field:el, after:el && el.closest && el.closest(".field-wrap"), message:t("A category with this name already exists."),
+          land:()=>{ if(el) el.focus(); }}]);
+        return;
       }
+      key=ensureCustomCat(nm);
     } else if(nm!==orig){
       pack.catLabels[k]=nm;
       if(pack.customCats && pack.customCats[k]) pack.customCats[k]=nm;
@@ -258,21 +260,27 @@ function openCategoryEditor(k,fromPill,onMade){
     if(slot!=null) pack.catColors[key]=slot; else delete pack.catColors[key];
     const roleMoved=always!==isAlwaysCat(key);
     if(roleMoved) setCatAlways(key,always);
-    savePack(); applyCatsToGlobal();
+    const done=isNew ? null : edSaving();
+    const stored=savePack(); applyCatsToGlobal();
     if(roleMoved||isNew) rebuildCards();          // the flag decides a card's band, and the strip gains a new pill
     drawPills(); render();
     drawIntentRail();
     if(isNew){
-      toast("Category added");
       edMarkClean();
-      edReopen(()=>{ openCategoryEditor(key, fromPill); edPanelSaved(modalCard); });
+      edReopen(()=>{ openCategoryEditor(key, fromPill); });
+      const made=modalCard.querySelector(".edp");
+      eWhenStored(stored, ok=>{ if(ok){ toast("Category added"); edPanelSaved(made); } });
       if(onMade) onMade(key);
       return;
     }
     refreshDialogChrome();            // the name may have changed, and Reset may have woken
-    toast("Category updated");
     // Save keeps the screen; leave() belongs to the X.
-    edMarkClean(); edPanelSaved(modalCard);
+    eWhenStored(stored, ok=>{
+      if(!ok) return;
+      toast("Category updated");
+      const at=done();
+      if(at) edPanelSaved(at);
+    });
   };
   edWireNav((typeof catOrder!=="undefined"?catOrder:[]).filter(x=>CATS[x]), k,
             kk=>openCategoryEditor(kk,fromPill));
@@ -428,11 +436,11 @@ function openIntentEditor(idx, fromManage, onMade){
     });
   }
   if($("#ieReset")) $("#ieReset").onclick=()=>{
-    const from=originOf($("#ieReset")), was=packSnapshot();
+    const from=originOf($("#ieReset")), was=packSnapshot(), kept=edKept();
     delete pack.intentOverrides[id];
     const back=packUndoFor(was);
     savePack(); refreshAfterIntents(); doneIntentEditor();
-    offerUndo("Scenario reset", ()=>{ back(); savePack(); refreshAfterIntents(); }, null, from);
+    offerUndo("Scenario reset", ()=>{ back(); savePack(); refreshAfterIntents(); if(kept) kept(); }, null, from);
   };
   if($("#ieDelete")) $("#ieDelete").onclick=()=>{
     /* removeIntent() owns the Undo, the built-in / custom split and the clean-up of every
@@ -479,16 +487,19 @@ function openIntentEditor(idx, fromManage, onMade){
       if(Object.keys(own).length) pack.intentOverrides[id]=own;
       else delete pack.intentOverrides[id];
     }
-    savePack(); refreshAfterIntents();
-    toast(isNew?"Scenario added":"Scenario saved");
+    const done=isNew ? null : edSaving();
+    const stored=savePack(); refreshAfterIntents();
+    const said=at=>ok=>{ if(!ok) return; toast(isNew?"Scenario added":"Scenario saved"); const el=at(); if(el) edPanelSaved(el); };
     /* As in the card editor: Save keeps the screen, and a new intent is re-opened on the
        index it landed at so a second Save edits it rather than adding another. */
     if(isNew){
       const at=intentIdxOfId(newId);
-      if(at>-1) edReopen(()=>{ openIntentEditor(at); edPanelSaved(modalCard); });
+      if(at>-1) edReopen(()=>{ openIntentEditor(at); });
       else doneIntentEditor();
+      const made=modalCard.querySelector(".edp");
+      eWhenStored(stored, said(()=>at>-1 ? made : null));
       if(onMade) onMade(newId);
-    } else { edMarkClean(); edPanelSaved(modalCard); refreshDialogChrome(); }   // renamed, and now resettable
+    } else { refreshDialogChrome(); eWhenStored(stored, said(done)); }   // renamed, and now resettable
   };
   edWireNav(displayIntentRows().map(r=>r.idx), idx, i=>openIntentEditor(i));
   if(panel) edPanelDraw(panel);

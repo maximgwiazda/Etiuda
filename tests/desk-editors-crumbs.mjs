@@ -17,6 +17,7 @@
  *       controls, which do nothing there, are hidden
  *   ec7 the X closes that editor alone: the showcase stays while two remain, and with one left it ends, the desk in front
  *   ec8 the X on an editor holding typing closes it and offers the Undo, which brings it back with the typing
+ *   ec8n a new entry of each kind left by Cancel, the X or Escape offers the same Undo, and says nothing where nothing was typed
  *   ec9 no crumb stands above the title in Settings (the one page, a section, a search), the Library (a section, a search)
  *       or Maintenance (a page, a search): the title is the page's first line
  *   ec11 the icons' tooltips are the designer's names, in English and in Polish
@@ -59,7 +60,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 25;
+const EXPECTED = 26;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -509,6 +510,61 @@ try {
   check(typedNow >= 0 && s8.n === 0 && s8.toast && s8back.typed && s8back.name === gone3,
     "ec8 the X on an editor holding typing closes it and offers the Undo, which brings it back with the typing", { typedNow, gone3, s8, s8back });
   await p.evaluate(() => closeAllDialogs()); await sleep(300);
+
+  /* A new entry of each kind, left by Cancel, by its X and by Escape: with nothing typed, then with words. */
+  const NEW = [
+    { open: () => openCardEditor(null, catOrder[0]), field: "#me_t_en", spot: "#me_k", sec: "keys", cancel: "#meCancel" },
+    { open: () => openIntentEditor(null), field: "#ie_topic_en", spot: "#ie_topic_en", cancel: "#ieCancel" },
+    { open: () => openCategoryEditor(null, true), field: "#ce_name_en", spot: "#ce_name_en", cancel: "#ceCancel" }];
+  const leave = async (how, k) => {
+    if (how === "escape") await p.keyboard.press("Escape");
+    else await p.click(how === "x" ? "#modalX" : k.cancel);
+    await sleep(350);
+    return p.evaluate(() => ({ shut: document.getElementById("modal").hidden, said: (document.querySelector("#eUndo p") || {}).textContent || "" }));
+  };
+  const held = k => p.evaluate((field, spot) => { const card = document.getElementById("modalCard"), at = document.activeElement;
+    return { open: !document.getElementById("modal").hidden, sec: (card.querySelector(".edp-s.edp-on") || { getAttribute: () => "" }).getAttribute("data-sec"),
+      words: (card.querySelector(field) || {}).value || "", more: (card.querySelector(spot) || {}).value || "",
+      at: at && card.contains(at) ? at.id : "", caret: at && typeof at.selectionStart === "number" ? at.selectionStart : -1 }; }, k.field, k.spot);
+  const dropToast = () => p.evaluate(() => { const x = document.getElementById("eUndoX"); if (x) x.click(); });
+  const news = [];
+  await dropToast();
+  for (const [i, k] of NEW.entries()) {
+    const r = { bare: [], back: [] };
+    for (const how of ["cancel", "x", "escape"]) {
+      await p.evaluate(k.open); await sleep(300);
+      r.bare.push(await leave(how, k));
+      await p.evaluate(k.open); await sleep(300);
+      await p.type(k.field, "Lantern " + i);
+      if (k.sec) { await p.click('#modalCard .edp-s[data-sec="' + k.sec + '"]'); await p.type(k.spot, "harbour quay"); }
+      await p.$eval(k.spot, el => { el.focus(); el.setSelectionRange(3, 3); el.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowLeft", bubbles: true })); });
+      const was = await held(k);
+      const said = await leave(how, k);
+      await p.evaluate(() => { const u = document.getElementById("eUndoBtn"); if (u) u.click(); }); await sleep(400);
+      r.back.push({ how, said, was, now: await held(k) });
+      await p.evaluate(() => closeAllDialogs()); await sleep(300);
+      await dropToast();
+    }
+    news.push(r);
+  }
+  /* A scenario begun from a new reply is still that reply's after the Undo. */
+  const ticks = () => p.evaluate(() => document.querySelectorAll("#modalCard #meIntents input:checked").length);
+  await p.evaluate(() => openCardEditor(null, catOrder[0])); await sleep(300);
+  await p.click('#modalCard .edp-s[data-sec="scn"]');
+  const ticks0 = await ticks();
+  await p.click("#meNewScn"); await sleep(300);
+  await p.type("#ie_topic_en", "Harbour quay");
+  await p.click("#ieCancel"); await sleep(350);
+  await p.evaluate(() => { const u = document.getElementById("eUndoBtn"); if (u) u.click(); }); await sleep(400);
+  await p.click("#ieSave"); await sleep(400);
+  await p.click("#modalX"); await sleep(400);
+  const filed = { ticks0, ticks1: await ticks() };
+  await p.evaluate(() => closeAllDialogs()); await sleep(300);
+  await dropToast();
+  check(filed.ticks1 === filed.ticks0 + 1 && news.every(r => r.bare.every(b => b.shut && !b.said)
+    && r.back.every(b => b.said.shut && b.said.said === "Changes not saved" && b.now.open && b.was.caret === 3 && b.was.at
+      && ["sec", "words", "more", "at", "caret"].every(f => b.now[f] === b.was[f]))),
+    "ec8n a new reply, scenario and category left by Cancel, the X or Escape: with nothing typed it closes and says nothing; with words the Undo brings the editor back with them, in its section, the caret in its place; one begun from a reply still files there", { filed, news });
   await p.close();
   /* In Polish only once the English page is closed: the language is stored, and a page still open follows it. */
   const ppl = await boot({ width: 1280, height: 900 }, [["eUiLang", "pl"]]);

@@ -4,7 +4,7 @@ import { nextReplies, stampToggleHtml, wireStampToggle } from "./card-chain.js";
 import { catSortIdx } from "./card-order.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
 import { v2PlainMarker } from "./catalog-v2.js";
-import { closeModal, dismissModal, syncCornerClass, edAlreadyOpen, edCanSave, edFocusUnless, edMarkClean, edNavHtml, edReopenHere, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
+import { closeModal, dismissModal, syncCornerClass, edAlreadyOpen, edCanSave, edFocusUnless, edKept, edNavHtml, edReopenHere, edSaving, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
 import { edpIcon, edPanelHtml, edPanelWire, edPanelDraw, edPanelSaved, edPanelShow, edPanelMiss, edPanelUnmiss } from "./ed-panel.js";
 import { meSplit, meTextHtml, wireMeText } from "./me-text.js";
 import { edLangName, edLangTab, edMarkTabs } from "./ed-words.js";
@@ -483,7 +483,7 @@ function openCardEditor(id, presetCat, fromManage){
   wireStampToggle(base);
   syncMeIntentPick();
   if($("#meReset")) $("#meReset").onclick=()=>{
-    const from=originOf($("#meReset")), was=packSnapshot();
+    const from=originOf($("#meReset")), was=packSnapshot(), kept=edKept();
     delete pack.overrides[id];
     const back=packUndoFor(was);
     savePack([id]); rebuildCards(); doneCardEditor();
@@ -491,6 +491,7 @@ function openCardEditor(id, presetCat, fromManage){
       back(); savePack([id]); rebuildCards(); render(); drawPills();
       // A Library open behind lists the reply by the words just given back.
       if(document.getElementById("mgCatList") && (modalEl.hidden || modalEl.classList.contains("ed-rest"))) hooks.openManage();
+      if(kept) kept();
     }, null, from);
   };
   $("#meSave").onclick=()=>{
@@ -515,7 +516,8 @@ function openCardEditor(id, presetCat, fromManage){
     const seq=(alt && $("#meSeq")&&$("#meSeq").checked)?1:0;
     const allIntents=$("#meAllIntents").checked?1:0;
     const intentTop=$("#meIntentTop").checked?1:0;
-    const lockLang=readMeLockLang();
+    // One language draws no choice, so a pin the card carries is kept as it is.
+    const lockLang=CONTENT_LANGS.length<2 ? String((findCard(id)||{}).lockLang||"") : readMeLockLang();
     const commits=$("#meCommits")&&$("#meCommits").checked?1:0;
     /* ONLY THE PRIMARY IS REQUIRED. A missing translation falls back to it when the card is
        read (see cardLang), so demanding both taxed every card for a language the desk may not
@@ -531,6 +533,16 @@ function openCardEditor(id, presetCat, fromManage){
     }
     if(!c||!CATS[c]) need.push({sec:"cat", field:$("#meCatPick"), message:say("Choose a category."),
       land:()=>{ const chip=modalCard.querySelector("#meCatPick .cat-chip"); if(chip) chip.focus(); }});
+    /* A block named and left empty is typing too: Save points at its text. */
+    const bare=alt && !seq ? CONTENT_LANGS.map(l=>({l:l, row:Array.from(modalCard.querySelectorAll('.lang-pane[data-l="'+l+'"] .me-bl')).find(r=>{
+      const n=r.querySelector(".me-bl-name"), x=r.querySelector("textarea");
+      return !!n && !!n.value.trim() && !x.value.trim();
+    })})).find(x=>x.row) : null;
+    if(bare){
+      const box=bare.row.querySelector("textarea");
+      need.push({sec:"content", field:box, after:box.parentNode, message:say("A named alternative needs a text."),
+        land:()=>{ edLangTab(modalCard,bare.l); box.focus(); }});
+    }
     if(need.length){ edPanelMiss(modalCard, need); return; }
     /* A marker in a reply of one text is a catalog file no desk opens, so it is not saved; one left by a label once the alternatives
        are unticked is the same. */
@@ -575,13 +587,18 @@ function openCardEditor(id, presetCat, fromManage){
        itself, or a second Save would add a second copy of it. edMarkClean is NOT deferred:
        it is cheap, and leaving it a frame behind opens a window where walking to the next
        card asks about changes that are already saved. */
-    if(!isNew){ edMarkClean(); edPanelSaved(modalCard); }
+    const done=isNew ? null : edSaving();
     const reopen=isNew ? edReopenHere() : null;   // bound to this window now, since another may come forward before paint
     afterPaint(()=>{
       const stored=savePack([savedId]); rebuildCards();
-      // Said once the disk has it; a refusal raises the lasting notice instead.
+      // Said once the disk has it; a refusal raises the lasting notice instead, and the editor stays unsaved.
       eWhenStored(stored, ok=>{ if(ok) toast(isNew?"Reply added":"Reply saved"); });
-      if(reopen) reopen(()=>{ openCardEditor(savedId,null,fromManage); edPanelSaved(modalCard); });
+      eWhenStored(stored, ok=>{ const at=ok && done && done(); if(at) edPanelSaved(at); });
+      if(reopen) reopen(()=>{
+        openCardEditor(savedId,null,fromManage);
+        const made=modalCard.querySelector(".edp");
+        eWhenStored(stored, ok=>{ if(ok) edPanelSaved(made); });
+      });
       else refreshDialogChrome();   // the title may have changed, and Reset may have woken
     });
   };

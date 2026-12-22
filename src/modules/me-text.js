@@ -9,7 +9,8 @@ import { formatPaxName } from "./pax-name.js";
 import { catalogVariables } from "./variables.js";
 import { MARGIN_BARE, marginKnown, marginWhat } from "./card-margin.js";
 import { langEndonym } from "./lang-tabs.js";
-import { t } from "./ui-lang.js";
+import { offerUndo, t } from "./ui-lang.js";
+import { originOf } from "./dom.js";
 import { esc } from "./esc.js";
 
 /* A block's name stands on its first line as the catalog's marker, and is kept as that line was written. */
@@ -19,15 +20,31 @@ function meSplit(raw){
     return {label:label, head:label ? b.split("\n")[0].trim() : "", text:v2PartText(b)};
   });
 }
-/* The blocks as one field again. A blank line inside a block would part it, so it closes up; a block with no words is left out. */
+/* A block's words as they are saved: a blank line inside them would part the block, so it closes up. */
+const meClose=text=>String(text||"").replace(/\n[ \t]*(?=\n)/g,"").trim();
+/* The blocks as one field again. A block with neither words nor a name is left out; a name alone is kept, so that it
+   counts as typing and Save can point at its empty text. */
 function meJoin(blocks, named){
   return blocks.map(b=>{
-    const text=String(b.text||"").replace(/\n[ \t]*(?=\n)/g,"").trim();
-    if(!text) return "";
+    const text=meClose(b.text);
     const label=named ? String(b.label||"").replace(/[\]\r\n]/g,"").trim() : "";
     if(!label) return text;
-    return ((b.head && v2AltLabel(b.head)===label) ? b.head : "[alt: "+label+"]")+"\n"+text;
+    const head=(b.head && v2AltLabel(b.head)===label) ? b.head : "[alt: "+label+"]";
+    return text ? head+"\n"+text : head;
   }).filter(Boolean).join("\n\n");
+}
+/* The names the alternatives had, put back on the blocks after one text or steps: by the block's words, else by its place
+   while the count holds. */
+function meRenamed(list, was){
+  const left=(was||[]).slice();
+  return list.map((b,k)=>{
+    let at=left.findIndex(w=>!!w && w.text===meClose(b.text));
+    if(at<0 && was && was.length===list.length && left[k]) at=k;
+    if(at<0) return b;
+    const w=left[at];
+    left[at]=null;
+    return {label:w.label, head:w.head, text:b.text};
+  });
 }
 
 /* The fields a reply may name, the four most used first, then this catalog's own. */
@@ -54,13 +71,14 @@ function meTextHtml(l, raw, langLabel){
 }
 
 /** Wires the text of one reply editor, `root` its panel. `o.card()` is the card as the fields now say it (category, pinned
- *  language), `o.redrawn()` runs when the boxes change, `o.changed()` when the words do. */
+ *  language), `o.redrawn()` runs when the boxes change, `o.changed()` when the words do, and `o.show()`, where given, brings
+ *  the editor to hand for an Undo, false where it is closed. */
 function wireMeText(root, o){
   const pane=l=>root.querySelector('.lang-pane[data-l="'+l+'"]');
   const held=l=>root.querySelector('textarea[data-me-body="'+l+'"]');
   const altBox=root.querySelector("[data-me-alt]"), seqBox=root.querySelector("[data-me-seq]");
   const shape=()=>!altBox.checked ? "plain" : seqBox.checked ? "steps" : "alts";
-  const lastBox={};
+  const lastBox={}, spare={};   // spare: each language's names as the alternatives were last left
   let hand=0, drawn="";
   const rowsOf=l=>Array.from(pane(l).querySelectorAll(".me-bl"));
   const readRows=l=>rowsOf(l).map(r=>{
@@ -116,7 +134,8 @@ function wireMeText(root, o){
         : '<p class="none">'+esc(t("The reply shows here as it is written."))+'</p>').join("");
   }
   function keep(l){ held(l).value=meJoin(readRows(l), shape()==="alts"); }
-  /* The person's own choice of shape: the words move with it. Going to one text or to steps lets the names go. */
+  /* The person's own choice of shape: the words move with it. One text and steps carry no names, which are kept while the
+     editor is open and come back with the alternatives. */
   function setShape(to){
     const from=shape();
     if(to===from) return;
@@ -124,13 +143,27 @@ function wireMeText(root, o){
     altBox.checked=to!=="plain";
     seqBox.checked=to==="steps";
     CONTENT_LANGS.forEach((l,i)=>{
-      if(to==="plain") held(l).value=by[i].map(b=>String(b.text||"").trim()).filter(Boolean).join("\n\n");
+      if(from==="alts") spare[l]=by[i].map(b=>({label:b.label, head:b.head, text:meClose(b.text)}));
+      if(to==="alts" && spare[l]){ by[i]=meRenamed(by[i], spare[l]); held(l).value=meJoin(by[i], true); }
+      if(to==="plain") held(l).value=by[i].map(b=>meClose(b.text)).filter(Boolean).join("\n\n");
       else if(to==="steps") held(l).value=meJoin(by[i], false);
     });
     hand=0;
     draw(to==="plain" ? null : by);
     altBox.dispatchEvent(new Event("change",{bubbles:true}));
     seqBox.dispatchEvent(new Event("change",{bubbles:true}));
+  }
+  /* The blocks as they stood before one was taken, put back in every language. */
+  function back(was){
+    if(o.show && !o.show()) return;
+    altBox.checked=true;
+    seqBox.checked=was.shape==="steps";
+    CONTENT_LANGS.forEach((l,i)=>{ held(l).value=meJoin(was.by[i], was.shape==="alts"); });
+    hand=was.hand;
+    draw(was.by);
+    altBox.dispatchEvent(new Event("change",{bubbles:true}));
+    seqBox.dispatchEvent(new Event("change",{bubbles:true}));
+    if(o.changed) o.changed();
   }
   /* A block moved, added or taken goes so in every language, by its place. */
   function blocks(mutate, focus){
@@ -197,6 +230,13 @@ function wireMeText(root, o){
       if(t0.matches(".me-bl-text,.me-bl-name")){ keep(l); see(l); }
       else if(t0.matches("textarea[data-me-body]")){ if(shape()==="plain") see(l); else draw(); } // the whole field was put back
     });
+    // Left, a block's box shows its words as they are saved.
+    p.addEventListener("change",e=>{
+      const t0=e.target;
+      if(!t0.matches(".me-bl-text") || meClose(t0.value)===t0.value) return;
+      t0.value=meClose(t0.value);
+      t0.dispatchEvent(new Event("input",{bubbles:true}));
+    });
     p.addEventListener("focusin",e=>{
       const t0=e.target;
       if(t0.matches(".me-bl-text,textarea[data-me-body]")) lastBox[l]=t0;
@@ -225,7 +265,11 @@ function wireMeText(root, o){
       const at=(j,cls)=>()=>{ const r=rowsOf(l)[Math.min(j,rowsOf(l).length-1)]; return r && (r.querySelector("."+cls+":not([disabled])")||r.querySelector("textarea")); };
       if(b.classList.contains("me-bl-up")){ hand=k-1; blocks(list=>swap(list,k,k-1), at(k-1,"me-bl-up")); }
       else if(b.classList.contains("me-bl-down")){ hand=k+1; blocks(list=>swap(list,k,k+1), at(k+1,"me-bl-down")); }
-      else if(b.classList.contains("me-bl-x")) blocks(list=>list.splice(k,1), at(k,"me-bl-x"));
+      else if(b.classList.contains("me-bl-x")){
+        const was={shape:shape(), by:CONTENT_LANGS.map(readRows), hand:hand};
+        blocks(list=>list.splice(k,1), at(k,"me-bl-x"));
+        offerUndo(was.shape==="steps" ? "Step removed" : "Alternative removed", ()=>back(was), null, originOf(p.querySelector(".me-add-block")));
+      }
     });
   });
   // The shape put back by kept typing: the boxes follow the ticks.

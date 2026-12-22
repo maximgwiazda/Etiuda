@@ -289,6 +289,63 @@ function edRetype(was, keep){
   });
 }
 function edDirty(){ return edBaseline!==null && edFormState()!==edBaseline; }
+/* For each field of the record `of`, its place in the record `held`: by key, else by place while the count holds, as edRetype
+   matches them; -1 where it has none. */
+function edPlaces(held, of){
+  const keys=held.keys||[], once=new Map(), twice=new Set(), same=held.fields.length===of.fields.length;
+  keys.forEach((k,j)=>{ if(!k) return; if(once.has(k)) twice.add(k); else once.set(k,j); });
+  return of.fields.map((v,i)=>{
+    const k=(of.keys||[])[i];
+    if(held.keys && k) return once.has(k) && !twice.has(k) ? once.get(k) : -1;
+    return same ? i : -1;
+  });
+}
+/* What of record `was` the person typed over `base`, as edRetype's keep: a field the form gained since, where it holds anything. */
+function edTouched(was, base){
+  const at=edPlaces(base, was), sameSegs=(base.segs||[]).length===(was.segs||[]).length;
+  const f=was.fields.map((v,i)=>at[i]<0 ? !!v : v!==base.fields[at[i]]);
+  return {f:i=>f[i], s:i=>!sameSegs || was.segs[i]!==base.segs[i]};
+}
+/* Whether something the person typed changed underneath: `now` is the entry as it is drawn today. */
+function edChangedUnder(base, was, now, keep){
+  const b=edPlaces(base, was), n=edPlaces(now, was);
+  const field=was.fields.some((v,i)=>keep.f(i) && b[i]>=0 && (n[i]<0 || (now.fields[n[i]]!==base.fields[b[i]] && now.fields[n[i]]!==v)));
+  const segs=(was.segs||[]).length===(now.segs||[]).length && was.segs.some((v,i)=>keep.s(i) && v!==base.segs[i] && v!==now.segs[i] && now.segs[i]!==base.segs[i]);
+  return field || segs;
+}
+function edPutBack(was, base){ edRetype(was, base ? edTouched(was, base) : undefined); }
+/* What the editor in hand holds unsaved, as the Undo that brings it back: opened again on its entry as it stands then, the
+   typed fields put back, in its section and place. Null where it holds nothing. */
+function edKept(){
+  if(!edDirty() || !(edAgain || edReturn)) return null;
+  const typed=edTyped(), base=edBaseTyped, ret=edReturn, view=edViewOf(modalCard, edFieldIn(modalCard, document.activeElement));
+  const again=edAgain || (()=>ret.go(ret.cur));
+  return ()=>edNavTo(()=>{ again(); edPutBack(typed, base); edViewBack(view); });
+}
+/* A Save counts once the disk has it: taken at the press, called with the disk's yes. The window that pressed is then clean and
+   its root is answered, unless more was typed in it meanwhile. */
+function edSaving(){
+  const win=edActiveWin, sent=edFormState(), typed=edTyped();
+  return ()=>{
+    if(!win || edWins.indexOf(win)<0) return null;
+    if(win===edActiveWin){
+      if(edHeld || edFormState()!==sent) return null;
+      edMarkClean();
+      return modalCard;
+    }
+    const sh=win.shell, st=win.state;
+    if(!sh || !st || edFormState(sh)!==sent) return null;
+    st.baseline=sent; st.baseTyped=typed; edPanelClean(sh); edMarks();
+    return sh;
+  };
+}
+/* The editor holding `node` brought to hand, for an Undo of something done in it: false where it is closed. */
+function edBringNode(node){
+  const rec=edWins.filter(r=>{ const el=edElOf(r); return !!el && el.contains(node); })[0];
+  if(!rec) return false;
+  if(rec!==edActiveWin) edActivate(rec, true);
+  return true;
+}
 /* The field last in hand: a press on a head button or a section's row takes the focus, not the person's place in the text. */
 const ED_TEXT=/^(TEXTAREA|INPUT|SELECT)$/;
 function edFieldIn(root, at){
@@ -350,12 +407,12 @@ function edWireNav(list,cur,go){
     const j=i+d;
     if(i<0||j<0||j>=list.length) return;
     /* Leaving with changes unsaved leaves at once, and Undo goes back to them. */
-    const was=edDirty() ? edTyped() : null;
+    const was=edDirty() ? edTyped() : null, base=edBaseTyped;
     const view=was ? edViewOf(modalCard, edFieldIn(modalCard, document.activeElement)) : null;
     const from=originOf($(d<0 ? "#edPrev" : "#edNext"));
     const prevWin=edActiveWin;
     edGo(()=>go(list[j]));
-    if(was && edActiveWin===prevWin) offerUndo("Changes not saved", ()=>edGo(()=>{ go(cur); edRetype(was); edViewBack(view); }), null, from);
+    if(was && edActiveWin===prevWin) offerUndo("Changes not saved", ()=>edGo(()=>{ go(cur); edPutBack(was, base); edViewBack(view); }), null, from);
   };
   const p=$("#edPrev"), n=$("#edNext");
   if(p){ p.disabled=(i<=0); p.onclick=()=>step(-1); }
@@ -448,19 +505,17 @@ function setModalBack(fn){ modalBack=(typeof fn==="function")?fn:null; }
  *  would be worse than none. */
 function dismissModal(alone){
   /* plant:maintenance-unsaved-edit-guard */
-  /* Leaving keeps the edit the way the next entry does: go back, and retype. */
-  const was=edDirty()?edTyped():null;
-  const view=was?edViewOf(modalCard, edFieldIn(modalCard, document.activeElement)):null;
-  const ret=was?edReturn:null;
+  /* Leaving keeps the edit, a new entry's too: its Undo opens the editor again and retypes. */
+  const kept=edKept();
   /* Its Undo hangs from the control that opened the editor, the catalog's name in the bar where none stands. */
-  const from=was ? originOf(modalOpener, ()=>document.getElementById("catNow")) : null;
+  const from=kept ? originOf(modalOpener, ()=>document.getElementById("catNow")) : null;
   edBaseline=null; edReturn=null;
   edSaidGone();
   const back=modalBack;
   modalBack=null;
   /* `alone` closes the editor in hand and nothing else, as the showcase's X does: its way back belongs to its own X. */
   if(back && !alone) back(); else closeModal();
-  if(was && ret) offerUndo("Changes not saved", ()=>edNavTo(()=>{ ret.go(ret.cur); edRetype(was); edViewBack(view); }), null, from);
+  if(kept) offerUndo("Changes not saved", kept, null, from);
   return true;
 }
 /* A flex column with a scrolling middle, so the scrollbar sits beside the content it
@@ -1222,17 +1277,12 @@ function edSubjectCheck(){
    redrawn from the entry and the typed fields put back. Whether a typed field changed underneath, or null where the
    form's shape is not the same before and after, each typed field then put back into its own box. */
 function edMergeUnder(){
-  const base=edBaseTyped, was=edTyped();
-  const same=(a,b)=>!!(a && b && a.fields.length===b.fields.length && a.segs.length===b.segs.length && String(a.keys)===String(b.keys));
-  if(!same(base,was)) return null;
-  const tf=was.fields.map((v,i)=>v!==base.fields[i]), ts=was.segs.map((v,i)=>v!==base.segs[i]);
+  const base=edBaseTyped, was=edTyped(), keep=edTouched(was, base);
   const view=edViewOf(modalCard, document.activeElement);
   edSelfRedraw(edAgain);
   edViewBack(view);
-  const now=edTyped();
-  if(!same(now,was)){ edRetype(was, {f:i=>tf[i], s:i=>ts[i]}); return null; }
-  const under=now.fields.some((v,i)=>tf[i] && v!==base.fields[i] && v!==was.fields[i]) || now.segs.some((v,i)=>ts[i] && v!==base.segs[i] && v!==was.segs[i]);
-  edRetype({fields:now.fields.map((v,i)=>tf[i] ? was.fields[i] : v), segs:now.segs.map((v,i)=>ts[i] ? was.segs[i] : v)});
+  const under=edChangedUnder(base, was, edTyped(), keep);
+  edRetype(was, keep);
   return under;
 }
 function edMarkGone(){
@@ -1468,19 +1518,15 @@ function edTypingNow(){
    what the entry holds now, as a change made elsewhere is met (edMergeUnder). Where a typed field changed underneath, the editor says the
    entry changed elsewhere. An entry no longer here opens nothing. */
 function edTypingBack(list, open){
-  const same=(a,b)=>!!(a && b && Array.isArray(a.fields) && Array.isArray(b.fields) && a.fields.length===b.fields.length
-    && (a.segs||[]).length===(b.segs||[]).length && String(a.keys)===String(b.keys));
   (Array.isArray(list) ? list : []).forEach(h=>{
     if(!h || !open || typeof open[h.kind]!=="function" || !h.typed || !Array.isArray(h.typed.fields)) return;
-    const was={fields:h.typed.fields, keys:h.typed.keys||[], segs:h.typed.segs||[]}, base=h.base;
+    const was={fields:h.typed.fields, keys:h.typed.keys||[], segs:h.typed.segs||[]};
+    const base=h.base && Array.isArray(h.base.fields) ? h.base : null;
     try{ open[h.kind](h.entry); }catch(e){ return; }
     if(modalEl.hidden || edPlaceKind!==h.kind || String(edEntry==null ? "" : edEntry)!==String(h.entry==null ? "" : h.entry)) return;
-    let under=null;
-    if(same(base,was)){
-      const tf=was.fields.map((v,i)=>v!==base.fields[i]), ts=was.segs.map((v,i)=>v!==base.segs[i]), now=edTyped();
-      if(same(now,was)) under=now.fields.some((v,i)=>tf[i] && v!==base.fields[i] && v!==was.fields[i]) || now.segs.some((v,i)=>ts[i] && v!==base.segs[i] && v!==was.segs[i]);
-      edRetype(was, {f:i=>tf[i], s:i=>ts[i]});
-    } else edRetype(was);
+    const keep=base ? edTouched(was, base) : null;
+    const under=keep ? edChangedUnder(base, was, edTyped(), keep) : null;
+    edRetype(was, keep||undefined);
     edViewBack(h.view);
     const now=edSubjectNow();
     if(h.sig!=null && now!=null && now!==h.sig && under!==false){ edSayLine(edActiveWin.lines.elsewhere); refreshDialogReset(); }
@@ -1545,5 +1591,5 @@ export {
   accOpen, accHtml, mfSec, catToggle, wireFolds, wireAcc,
   openDialog, refreshDialogName, refreshDialogChrome,
   dressDialogInputs,
-  edNavHtml, edWireNav, edFocusUnless, edMarkClean, edDirty, edUnsaved, edTypingNow, edTypingBack, edStepLang,
+  edNavHtml, edWireNav, edKept, edSaving, edBringNode, edFocusUnless, edMarkClean, edDirty, edUnsaved, edTypingNow, edTypingBack, edStepLang,
 };
