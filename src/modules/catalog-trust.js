@@ -239,9 +239,6 @@ function trustOfferLine(state,updating,led){
   if(state===V2_SIG_NONE && led) return t("Not signed by the team leader. Ask the team leader for a signed revision.");
   return "";
 }
-
-/* False only once the leads are known: before that a file of the held catalog may be the writer's, and is judged when it verifies. */
-function handsMayDiffer(id){ return trustLeadRows===null || heldChangedHands(id); }
 export {
   heldPrintKnown,
   catalogTrust,
@@ -258,7 +255,6 @@ export {
   signedAsHeld,
   signedByLead,
   heldChangedHands,
-  handsMayDiffer,
   signedByWriter,
   leadsAsked,
   heldFromLead,

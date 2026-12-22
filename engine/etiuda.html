@@ -24628,7 +24628,6 @@ What is typed here stays in this browser.`;
   __export(catalog_trust_exports, {
     AUTHOR_PRINT: () => AUTHOR_PRINT,
     catalogTrust: () => catalogTrust,
-    handsMayDiffer: () => handsMayDiffer,
     heldCatalogPrint: () => heldCatalogPrint,
     heldCatalogSigner: () => heldCatalogSigner,
     heldCatalogTrust: () => heldCatalogTrust,
@@ -24896,9 +24895,6 @@ What is typed here stays in this browser.`;
       return t("The catalog loaded now is signed, and this revision is not.");
     if (state === V2_SIG_NONE && led) return t("Not signed by the team leader. Ask the team leader for a signed revision.");
     return "";
-  }
-  function handsMayDiffer(id) {
-    return trustLeadRows === null || heldChangedHands(id);
   }
 
   // src/modules/tour.js
@@ -43748,6 +43744,7 @@ What is typed here stays in this browser.`;
       whenTrusted(c).then((state) => {
         const ours = state === V2_SIG_VALID && trustLed(c) && (signedAsHeld(c) || signedByLead(c)) && leadDue(c, active);
         if (ours) loadAtGap(c, src);
+        else if (state === V2_SIG_VALID && signedByLead(c) && !signedByWriter(c)) return;
         else eOfferCatalogDialog(c, Object.assign({}, src, { leadChecked: true }));
       });
       return true;
@@ -43946,11 +43943,10 @@ What is typed here stays in this browser.`;
     if (!active || !heldFromLead() || src.asked || src.reopened || typeof src.accept !== "function") return false;
     if (src.offTeam) return false;
     const doc = catalogDocOf(c), signed2 = !!(doc && doc.sig && doc.sig.keyId);
-    if (!isCatalogUpdate(c, active) || String(c.id || "") === "" || String(c.id) !== String(active.id || "") || !signed2) return false;
-    return handsMayDiffer(String(c.id)) || +c.rev > (+active.rev || 0) && !catalogEditionOlder(c.version, active.version);
+    return isCatalogUpdate(c, active) && String(c.id || "") !== "" && String(c.id) === String(active.id || "") && signed2;
   }
   function leadDue(c, held2) {
-    return heldChangedHands(String(c.id || "")) ? signedByWriter(c) : +c.rev > (+held2.rev || 0);
+    return heldChangedHands(String(c.id || "")) ? signedByWriter(c) : +c.rev > (+held2.rev || 0) && !catalogEditionOlder(c.version, held2.version);
   }
   var GAP_EVERY_MS = 2e3;
   var gapNext = null;
