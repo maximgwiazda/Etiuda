@@ -3371,7 +3371,10 @@ function keepSharedCard(opened, catalogId) {
   const gate = branchGate(doc);
   if (gate.none) return no("reply: that catalog is private on this desk, so a shared reply is not kept in it"); /* plant:keep-private */
   if (gate.hold) return no("reply: this desk cannot write that catalog's file just now");
-  if (doc.cards.some(c => !!c && !!c.from && c.from.desk === sender && c.from.card === card.id)) return { ok: false, already: true, reason: "reply: this reply is already kept in that catalog" }; /* plant:keep-twice */
+  /* Kept already only where these are the words kept, in every language of that file: a corrected reply is kept anew. */
+  const codes = (Array.isArray(doc.langs) ? doc.langs : []).map(l => String((l && l.code) || ""));
+  const wordsOf = c => JSON.stringify(["title", "body", "note"].map(f => codes.map(code => String((c[f] && c[f][code]) || ""))));
+  if (doc.cards.some(c => !!c && !!c.from && c.from.desk === sender && c.from.card === card.id && wordsOf(c) === wordsOf(card))) return { ok: false, already: true, reason: "reply: this reply is already kept in that catalog" }; /* plant:keep-twice */
   /* The file must still read clean, and the format has no card without a shelf, so a card whose shelf or request tags this catalog
      lacks, or with no words in the primary language, is refused rather than written (catalog-v2 v2Problems says each of these). */
   const tagKind = {};

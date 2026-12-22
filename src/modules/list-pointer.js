@@ -284,6 +284,11 @@ function endCardDrag(){
     savePack();
   }
 }
+/* The ring of the block just pressed, shown while the pointer is still on it. */
+function justPicked(el){
+  el.classList.add("just-picked");
+  el.addEventListener("pointerleave", ()=>el.classList.remove("just-picked"), {once:true});
+}
 function wireListPointer(){
   if(list){
     list.addEventListener("pointerdown",e=>{
@@ -480,13 +485,17 @@ function wireListPointer(){
     setEntrySel(mid, vi); // focus this block only - never rebuild the list under the cursor
     // Show the selection ring straight away even though the pointer is still on the block;
     // it answers hover again once the pointer leaves and comes back.
-    txtEl.classList.add("just-picked");
-    txtEl.addEventListener("pointerleave", ()=>txtEl.classList.remove("just-picked"), {once:true});
+    justPicked(txtEl);
     withAgentName(ps[vi],()=>{
       const text=readyText(m,ps[vi],cl);
       if(text!=null) copy(text, manualToastMsg(m, cl, vi, ps.length), cardCommits(m), tab=>{
         bumpUseCount(mid, cl, vi, tab);
-        eCopyFeedback(mid, vi, txtEl);
+        /* A press that also closed a bubble redraws the card once it ends: what shows the copy goes on the block standing then. */
+        setTimeout(()=>{
+          const now=txtEl.isConnected ? txtEl : list.querySelector('.card[data-id="'+cssEsc(mid)+'"] .txt[data-v="'+vi+'"]');
+          if(now && now!==txtEl) justPicked(now);
+          eCopyFeedback(mid, vi, now||txtEl);
+        },0);
       });
     },txtEl,m);
   });

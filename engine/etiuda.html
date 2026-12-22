@@ -23772,8 +23772,28 @@ What is typed here stays in this browser.`;
     const mark = v2Card.shelf && CATS[v2Card.shelf] ? catMarkHtml(v2Card.shelf) : "";
     return '<div class="e-share-preview" data-i18n-skip><b class="e-share-ptitle">' + mark + "<span>" + esc(title) + '</span></b><p class="e-share-pbody">' + escFilled(fill(body, { id: "" }, true)) + "</p></div>";
   }
+  function heldForm(card, v2Cur, catalogId) {
+    const plain = Object.assign({}, card);
+    delete plain.next;
+    let parsed = null;
+    try {
+      parsed = catalogFromV2({
+        format: V2_FORMAT,
+        kind: V2_KIND,
+        id: catalogId || v2Cur.id || "etiuda-catalog",
+        rev: 1,
+        langs: v2Cur.langs,
+        tags: v2Cur.tags,
+        cards: [plain]
+      });
+    } catch (_) {
+    }
+    return parsed && Array.isArray(parsed.cards) && parsed.cards[0] || null;
+  }
+  var wordsOf = (c) => JSON.stringify(["t", "body", "note"].map((f) => cardFieldKeys(f).map((k) => String(c[k] == null ? "" : c[k]))));
   async function keepShared(cur, say) {
-    if ((pack.custom || []).some((c) => c && c.from && c.from.desk === cur.from && c.from.card === (cur.card && cur.card.id))) return "had";
+    const offered2 = heldForm(cur.card || {}, catalogToV2(hooks.currentCatalog({ asIs: true })));
+    if (offered2 && (pack.custom || []).some((c) => c && c.from && c.from.desk === cur.from && c.from.card === (cur.card && cur.card.id) && wordsOf(c) === wordsOf(offered2))) return "had";
     const refused = sharedReplyRefusal(cur.card, cur.fromName);
     if (refused) {
       say(refused);
@@ -23793,18 +23813,7 @@ What is typed here stays in this browser.`;
     const here = new Set((v2Cur.cards || []).map((x) => x.id));
     const sentNext = Array.isArray(res.card.next) ? res.card.next : [];
     const carried = sentNext.filter((e) => e && typeof e.to === "string" && here.has(e.to) && e.to !== res.card.id);
-    const plain = Object.assign({}, res.card);
-    delete plain.next;
-    const parsed = catalogFromV2({
-      format: V2_FORMAT,
-      kind: V2_KIND,
-      id: catalogId || v2Cur.id || "etiuda-catalog",
-      rev: 1,
-      langs: v2Cur.langs,
-      tags: v2Cur.tags,
-      cards: [plain]
-    });
-    const kept = parsed && Array.isArray(parsed.cards) ? parsed.cards[0] : null;
+    const kept = heldForm(res.card, v2Cur, catalogId);
     if (!kept) {
       say(t("This reply could not be kept just now."));
       return null;
@@ -23820,6 +23829,8 @@ What is typed here stays in this browser.`;
     delete entry._overridden;
     if (carried.length) entry.next = JSON.parse(JSON.stringify(carried));
     else delete entry.next;
+    const taken = new Set(cards.map((c) => c.id).concat((pack.custom || []).map((c) => c && c.id), pack.removed || []));
+    for (let n = 2; taken.has(entry.id); n++) entry.id = (cur.card && cur.card.id || kept.id) + "-" + n;
     if (!Array.isArray(pack.custom)) pack.custom = [];
     const before = packSnapshot();
     pack.custom.push(entry);
@@ -32873,6 +32884,10 @@ What is typed here stays in this browser.`;
       savePack();
     }
   }
+  function justPicked(el) {
+    el.classList.add("just-picked");
+    el.addEventListener("pointerleave", () => el.classList.remove("just-picked"), { once: true });
+  }
   function wireListPointer() {
     if (list) {
       list.addEventListener("pointerdown", (e) => {
@@ -33065,13 +33080,16 @@ What is typed here stays in this browser.`;
       const ps = parts(m, cl2), vi = +txtEl.dataset.v;
       if (!ps.length || vi < 0 || vi >= ps.length) return;
       setEntrySel(mid, vi);
-      txtEl.classList.add("just-picked");
-      txtEl.addEventListener("pointerleave", () => txtEl.classList.remove("just-picked"), { once: true });
+      justPicked(txtEl);
       withAgentName(ps[vi], () => {
         const text = readyText(m, ps[vi], cl2);
         if (text != null) copy(text, manualToastMsg(m, cl2, vi, ps.length), cardCommits(m), (tab) => {
           bumpUseCount(mid, cl2, vi, tab);
-          eCopyFeedback(mid, vi, txtEl);
+          setTimeout(() => {
+            const now = txtEl.isConnected ? txtEl : list.querySelector('.card[data-id="' + cssEsc(mid) + '"] .txt[data-v="' + vi + '"]');
+            if (now && now !== txtEl) justPicked(now);
+            eCopyFeedback(mid, vi, now || txtEl);
+          }, 0);
         });
       }, txtEl, m);
     });

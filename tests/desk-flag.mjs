@@ -315,8 +315,10 @@ async function runOffered(pageUrl, lang, theme) {
       await p.evaluate(() => { window.__clip.length = 0; });
       await p.click(txtSel(CARD));
       await sleep(300);
-      const pressed = { clip: await p.evaluate(() => window.__clip.length), note: (await flagOf(p, CARD) || {}).note, bubble: !!(await bubNow(p)) };
-      check(pressed.clip === 1 && pressed.note === "Copy after this" && !pressed.bubble, tag + "f3 the one press that leaves the note also copies the reply pressed", pressed);
+      const pressed = { clip: await p.evaluate(() => window.__clip.length), note: (await flagOf(p, CARD) || {}).note, bubble: !!(await bubNow(p)),
+        marked: await p.evaluate((sel) => document.querySelector(sel).classList.contains("just-picked"), txtSel(CARD)) };
+      check(pressed.clip === 1 && pressed.note === "Copy after this" && !pressed.bubble && pressed.marked,
+        tag + "f3 the one press that leaves the note also copies the reply pressed, and the reply shows it", pressed);
     }
     /* A restart takes the page away with the bubble standing: what is typed goes aside and is written when it comes back. */
     await clear(p, CARD);

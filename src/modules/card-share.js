@@ -15,7 +15,8 @@ import { CONTENT_LANGS, CATS } from "./content-model.js";
 import { catMarkHtml } from "./cat-identity.js";
 import { escFilled, fill } from "./intent-text.js";
 import { ICON_LINT_WARNING } from "./icons.js";
-import { lang } from "./app-state.js";
+import { lang, cards } from "./app-state.js";
+import { cardFieldKeys } from "./card-fields.js";
 import { $ } from "./dom.js";
 import { cardLang, cardTitle, findCard, parts } from "./card-model.js";
 import { movedCardIds } from "./card-order.js";
@@ -301,10 +302,22 @@ function previewCardHtml(v2Card){
     +'<p class="e-share-pbody">'+escFilled(fill(body,{id:""},true))+'</p></div>';
 }
 
-/* Keep as my own: null where it was not kept, "had" where it already is, else what takes it back. */
+/* A shared card as this catalog would hold it, null where it cannot; and its words in every language of the catalog. */
+function heldForm(card, v2Cur, catalogId){
+  const plain=Object.assign({}, card); delete plain.next;
+  let parsed=null;
+  try{ parsed=catalogFromV2({ format: V2_FORMAT, kind: V2_KIND, id: catalogId || v2Cur.id || "etiuda-catalog", rev: 1,
+    langs: v2Cur.langs, tags: v2Cur.tags, cards: [plain] }); }catch(_){}
+  return parsed && Array.isArray(parsed.cards) && parsed.cards[0] || null;
+}
+const wordsOf=c=>JSON.stringify(["t","body","note"].map(f=>cardFieldKeys(f).map(k=>String(c[k]==null ? "" : c[k]))));
+
+/* Keep as my own: null where it was not kept, "had" where these words already are, else what takes it back. */
 async function keepShared(cur, say){
   /* A quit while the Undo stands offers a kept reply again. The desk's own replies are written before the file the shell reads. */
-  if((pack.custom||[]).some(c=>c && c.from && c.from.desk===cur.from && c.from.card===(cur.card && cur.card.id))) return "had";
+  const offered=heldForm(cur.card||{}, catalogToV2(hooks.currentCatalog({asIs:true})));
+  if(offered && (pack.custom||[]).some(c=>c && c.from && c.from.desk===cur.from && c.from.card===(cur.card && cur.card.id)
+    && wordsOf(c)===wordsOf(offered))) return "had"; /* plant:share-had-same-words */
   /* Refused before the host keeps anything, as a picked file writing a former spelling is. */
   const refused=sharedReplyRefusal(cur.card, cur.fromName); /* plant:share-keep-refusal */
   if(refused){ say(refused); return null; }
@@ -322,13 +335,7 @@ async function keepShared(cur, say){
   const here=new Set((v2Cur.cards||[]).map(x=>x.id));
   const sentNext=Array.isArray(res.card.next) ? res.card.next : [];
   const carried=sentNext.filter(e=>e && typeof e.to==="string" && here.has(e.to) && e.to!==res.card.id);
-  const plain=Object.assign({}, res.card); delete plain.next;
-  const parsed=catalogFromV2({
-    format: V2_FORMAT, kind: V2_KIND,
-    id: catalogId || v2Cur.id || "etiuda-catalog", rev: 1,
-    langs: v2Cur.langs, tags: v2Cur.tags, cards: [plain]
-  });
-  const kept=parsed && Array.isArray(parsed.cards) ? parsed.cards[0] : null;
+  const kept=heldForm(res.card, v2Cur, catalogId);
   if(!kept){ say(t("This reply could not be kept just now.")); return null; }
   const nowIso=new Date().toISOString();
   const entry=Object.assign({}, kept, {
@@ -340,6 +347,9 @@ async function keepShared(cur, say){
   delete entry._base;
   delete entry._overridden;
   if(carried.length) entry.next=JSON.parse(JSON.stringify(carried)); else delete entry.next;
+  /* The shell numbers against its file, which can be behind the desk's own replies. */
+  const taken=new Set(cards.map(c=>c.id).concat((pack.custom||[]).map(c=>c && c.id), pack.removed||[]));
+  for(let n=2; taken.has(entry.id); n++) entry.id=((cur.card && cur.card.id) || kept.id)+"-"+n;
   if(!Array.isArray(pack.custom)) pack.custom=[];
   const before=packSnapshot();
   pack.custom.push(entry);
