@@ -26,7 +26,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const SF11_SETTINGS_GAP = 16, SF11_LIBRARY_GAP = 16;
+const SF11_SETTINGS_GAP = 28, SF11_LIBRARY_GAP = 28;
 const EXPECTED = 69;   /* All sections' columns and the found block's name: 64 before; the shield: fh42e retired, 65 before;  before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -274,7 +274,7 @@ try {
     check(Math.abs(r.mt.labelLeft - r.mt.secLeft) <= 1 && Math.abs(r.mt.btnRight - r.mt.gridRight) <= 1,
       "sf11i the reset row's words start at the sections' left edge and its button ends at their right edge", r.mt);
     check(r.settingsGap === SF11_SETTINGS_GAP && r.libraryGap === SF11_LIBRARY_GAP,
-      "sf11j Settings' and the Library's left panel feet stand where they stood: the foot buttons' distance from the window's foot is unchanged", r);
+      "sf11j Settings' and the Library's left panel feet stand above the status text as Maintenance's does: 28px from the window's foot", r);
   }
 
   /* sf7 and sf21: the action buttons (findings 7 and 21). A button that arrives joins from the left and none that stood moves; the stack

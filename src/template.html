@@ -4262,6 +4262,11 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 :root[data-hand=pointer] .sx-nav:hover :is(.sx-sec,.sx-maint):focus-visible:not(:hover):not(.on){background:transparent}
 :root[data-hand=keys] .sx-nav :is(.sx-sec,.sx-maint):hover:not(:focus-visible):not(.on){background:transparent}
 .sx-foot{margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
+/* The rail ends above the status text: a strip holds that room at any window height, and rows scroll behind it. With the gap it
+   is the 28px the lists leave below their last row. */
+.sx-nav{padding-bottom:0}
+.sx-nav::after{content:"";flex:0 0 26px;position:sticky;bottom:0;background:var(--header-bg)}
+@media (max-width:660px){.sx-nav::after{flex-basis:43px}} /* there the credit takes two lines */
 /* THE ROW AT THE RAIL'S FOOT is a row like those above it, Studio's: its icon, its words, and its keys plain at the right. */
 .sx-maint{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:0;border-radius:var(--radius-sm);
   background:transparent;color:var(--ink);font:13.5px var(--sans);text-align:left}
@@ -4858,7 +4863,6 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx.lm-mt .mt-reset{grid-template-columns:minmax(0,1fr) auto;margin-top:16px;padding-left:0;padding-right:0}
 .sx.lm-mt .mt-reset .set-label{grid-column:1}
 .sx.lm-mt .mt-reset .set-ctl{grid-column:2}
-.sx.lm-mt .sx-nav{padding-bottom:28px}
 .sx.lm-mt .mt-sec h3{margin:0;padding:12px 16px 4px;font:600 12px var(--sans);letter-spacing:.06em}
 .sx.lm-mt .mt-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:baseline;
   padding:10px 16px;border-top:1px solid var(--line);font:13.5px var(--sans)}
