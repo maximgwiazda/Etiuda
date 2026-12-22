@@ -9,7 +9,7 @@ import { eHost } from "./host.js";
 import { esc } from "./esc.js";
 import { t, uiLang, dateWords, hugDottedGround } from "./ui-lang.js";
 import { agentName, accountName, accountAddress } from "./agent.js";
-import { teamLeads, teamNameOf, teamDefaultName, teamSaid, isDefaultName, openTeamBubble, openInviteConfirm, leavesSaid } from "./team-join.js";
+import { teamLeads, teamNameOf, teamDefaultName, teamSaid, isDefaultName, openTeamBubble, openInviteConfirm, leavesSaid, ownLeavesSaid } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
@@ -50,6 +50,8 @@ function signinRead(v){
     asked: signedIn && Array.isArray(o.asked) ? o.asked.filter(n=>typeof n==="string" && n && n.length<=120).slice(0,8) : [], /* plant:read-asked */
     /* The invitations waiting for this account, by their place in the shell's list (board 1017), and the lead a Join waits on. */
     invited: signedIn ? signinInvitedRead(o.invited) : [], /* plant:read-invited */
+    /* The teams this account leads that this desk may join, by place; `leaves` where that takes it off another. */
+    own: signedIn ? signinOwnRead(o.own) : [],
     joinWait: signedIn && typeof o.joinWait==="string" && o.joinWait.length<=120 ? o.joinWait : "",
     /* The service said this account's organisation holds its licence (a managed tenant), and why where it also owns one. */
     licenceManaged: o.licenceManaged===true,
@@ -113,6 +115,9 @@ function signinInvitedRead(v){
   const leaves=l=>l && typeof l==="object" ? {leaves:{name:name(l.name), leader:name(l.leader)}} : {};
   return v.filter(x=>x && Number.isInteger(x.n) && x.n>=0 && x.n<8).slice(0,8)
     .map(x=>Object.assign({n:x.n, lead:name(x.lead), team:name(x.team), id:/^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : "", until:signinTimeRead(x.until), confirm:x.confirm===true, offered:x.offered===true, passed:x.offered===true && x.passed===true, ended:x.offered===true && x.ended===true}, leaves(x.leaves))); /* plant:read-offered */
+}
+function signinOwnRead(v){
+  return signinInvitedRead(v).map(x=>Object.assign({n:x.n, team:x.team}, x.leaves ? {leaves:x.leaves} : {}, v.some(o=>o && o.n===x.n && o.noteam===true) ? {noteam:true} : {}));
 }
 function signinTimeRead(v){ return Number.isSafeInteger(v) && v>0 && v<=8.64e15 ? v : 0; } /* plant:read-time */
 const SIGNIN_HOLDING_ON=["trial", "studio-trial", "own", "team", "org"];
@@ -869,6 +874,8 @@ function signinDoor(v){
   /* The invitations waiting, wherever a signed-in door stands but a sign-in in the browser or a refusal of it. */
   if(d && v.signedIn && v.invited && v.invited.length && ["waiting","pressed","policy-waiting","stranded"].indexOf(d.moment)<0){ d.invited=v.invited; d.joinSaid=signinJoinRefused; }
   else if(d && v.signedIn && signinJoinRefused) d.joinSaid=true;
+  /* A team this account leads, said here only on a desk with no team; on another team Settings alone says it. */
+  if(d && signinOwnHere(v).length && ["waiting","pressed","policy-waiting","stranded"].indexOf(d.moment)<0) d.leads=signinOwnHere(v);
   if(d && v.signedIn && signinDoorRefused){ d.say=signinSay(signinDoorRefused==="keyring" ? "keyring-team" : "door", v); d.calm=false; d.sayKeyring=signinDoorRefused==="keyring"; } /* plant:door-keyring-said */
   if(d && v.signedIn && v.noKeyring) d.unkept=[t("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again."), t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, keeps it.")]; /* plant:panel-unkept */
   if(d && v.preview && v.said!=="signin-preview") d.preview=t("Preview only.")+" "+t("Sign-in is not set up yet, so nothing here is sent.");
@@ -989,6 +996,21 @@ function signinInvitedHtml(invited, refused){
     +signinInviteJoinHtml(x)+'</div>').join("")
     +(refused ? signinJoinRefusedHtml() : "");
 }
+/* THE TEAMS THIS ACCOUNT LEADS that this desk may join, in the invitation's own row and with its Join; `signinOwnHere` those of a desk on no team (`noteam` where its Join
+   takes the account off one elsewhere). */
+function signinOwnHere(v){ return v.signedIn ? (v.own||[]).filter(x=>!x.leaves || x.noteam) : []; }
+function signinOwnHeading(own){ return own.length>1 ? t("Your teams") : t("Your team"); }
+function signinOwnTeam(x){ return x.team && !isDefaultName(x.team, accountName()) ? x.team : ""; }
+function signinOwnLine(x){
+  const team=signinOwnTeam(x), says=team ? named(t("This account leads {TEAM}."),"{TEAM}",team) : t("This account leads a team.");
+  return [says, ownLeavesSaid(x.leaves, team, x.noteam)].filter(Boolean).join(" ");
+}
+function signinOwnJoinHtml(x){
+  return '<button type="button" class="btn primary" data-signin-act="own" data-signin-own="'+esc(String(x.n))+'">'+esc(t("Join"))+'</button>';
+}
+function signinOwnHtml(own){
+  return own.map(x=>'<div class="sgn-code sgn-invite" data-signin-own-row><span>'+esc(signinOwnLine(x))+'</span>'+signinOwnJoinHtml(x)+'</div>').join("");
+}
 /* Under a row's line, the team its Join takes the person off; nothing on a row whose Join is gone. */
 function signinLeavesSaid(x){ return x.ended ? "" : leavesSaid(x.leaves, x.team, x.lead); }
 function signinLeavesHtml(x){
@@ -1041,6 +1063,7 @@ function signinJoinRefusedHtml(kind){
   if(k==="signin") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("Sign in again, then select Join."))+'</p>';
   /* A Join refused as removed from the team's licence: the designer's Join form, the door keeping the full words. */
   if(k==="removed") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again."))+'</p>'; /* plant:join-removed-said */
+  if(k==="cannot-join") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This account cannot join this team. Nothing was changed."))+'</p>'; /* plant:join-cannot-said */
   if(k==="full") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("No seat is free on this licence. Select Join again when one is free."))+'</p>'; /* plant:join-full-said */
   /* An offered row's Join that took no seat (the shell's signinOfferSaid). */
   if(k==="offer-ended") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The time to join has ended. Ask the team leader for an invitation."))+'</p>'; /* plant:offer-ended-said */
@@ -1107,6 +1130,7 @@ function signinPanelHtml(d){
   if(d.unkept) h+='<p class="sgn-cap" data-signin-unkept>'+esc(fixOnce ? d.unkept[0] : d.unkept.join(" "))+'</p>'+(fixOnce && !joinKeyring ? fixHtml : "");
   if(d.invited && d.invited.length) h+=signinInvitedHtml(d.invited, d.joinSaid); /* plant:panel-invited */
   else if(d.joinSaid) h+=signinJoinRefusedHtml();
+  if(d.leads) h+='<h4>'+esc(signinOwnHeading(d.leads))+'</h4>'+signinOwnHtml(d.leads);
   if(d.doors && d.doors.length) h+=signinDoorsHtml(d.doors);
   if(d.providers && d.providers.length) h+=signinProvidersHtml(d.providers, false);
   if(d.cap) h+='<p class="sgn-cap">'+esc(d.cap)+'</p>';
@@ -1178,7 +1202,7 @@ function paintSigninPanel(){
 function signinOpenNow(){ return signinOpen; }
 function openSigninPanel(){
   signinOpen=true;
-  if(signinV.invited.length){ inviteShut=inviteKey(signinV); if(inviteClose) inviteClose(); }
+  if(signinV.invited.length || signinOwnHere(signinV).length){ inviteShut=inviteKey(signinV); if(inviteClose) inviteClose(); }
   paintSigninPanel();
   paintSigninButton();
   const btn=$("#signinBtn");
@@ -1272,6 +1296,18 @@ function signinAct(act, btn){
       onJoin:k=>signinJoinYes(k).then(r=>{ if(inBub && r && r.refused) openSigninPanel(); return r; })}); /* plant:join-confirm-first */
     return Promise.resolve(null);
   }
+  if(act==="own"){
+    const n=Number(btn && btn.getAttribute ? btn.getAttribute("data-signin-own") : NaN);
+    if(!signinV.own.some(x=>x.n===n)) return Promise.resolve(null);
+    const inBub=!!(btn && typeof btn.closest==="function" && btn.closest("#eInviteAsk"));
+    if(inviteClose){ inviteShut=inviteKey(signinV); inviteClose(); }
+    return signinCall("signinOwn", n).then(r=>{
+      const no=r && r.refused ? String(r.refused) : "";
+      signinOwnRefused(no); signinChanged(signinNow(), false);
+      if(no && inBub) openSigninPanel();
+      return r;
+    });
+  }
   if(act==="choose"){ signinChoosing=true; signinV=Object.assign({}, signinV, {said:""}); paintSigninPanel(); if(firstSigninOpen) paintFirstSignin(); signinTell(); return; }
   if(act==="stop"){ signinCall("signinStop"); return; }
   if(act==="again"){ signinCall("signinAgain"); return; }
@@ -1283,6 +1319,12 @@ function signinAct(act, btn){
     return signinCall("signinDoor", n).then(r=>{ signinDoorRefused=r && r.refused==="door" ? true : r && r.refused==="keyring" ? "keyring" : false; /* plant:door-keyring-kept */ signinChanged(signinNow(), false); });
   }
   if(act==="another" || act==="keep"){ signinChoosing=act==="another"; if(firstSigninOpen) paintFirstSignin(); signinTell(); }
+}
+/* A Join of the account's own team the shell refused, said where a door's or a Join's refusal is: `kind` one of a Join's with words of its own that
+   name no invitation, else that the team is no longer offered here. */
+function signinOwnRefused(kind){
+  if(["stale","signin","removed","unreached"].indexOf(kind)>=0) signinJoinRefused=kind;
+  else if(kind) signinDoorRefused=kind==="keyring" ? "keyring" : true;
 }
 /* The confirm's Join on invitation `n`: the shell's Join, its refusal said under the rows until the next act. */
 function signinJoinYes(n){
@@ -1310,11 +1352,12 @@ function signinJoinRefusedNow(){ return signinJoinRefused; }
 /* THE INVITATIONS ASKED FROM THE ACCOUNT BUTTON (board 1017): a blue bubble hung from it while invitations wait and the panel is shut,
    one row each with its Join, the refusal's line under them; Not now leaves these invitations to the panel and Account for this run. */
 let inviteShut="", inviteClose=null;
-function inviteKey(v){ return JSON.stringify((v.invited||[]).map(x=>[x.n, x.lead, x.team, x.leaves])); }
+function inviteKey(v){ const own=signinOwnHere(v); return JSON.stringify((v.invited||[]).map(x=>[x.n, x.lead, x.team, x.leaves]).concat(own.length ? [own] : [])); }
 function syncInviteAsk(){
   if(typeof document==="undefined" || typeof document.createElement!=="function") return;
   const v=signinV, btn=$("#signinBtn");
-  const want=v.signedIn && ((v.invited.length && inviteKey(v)!==inviteShut) || (signinJoinRefused && !!inviteClose)) && !signinOpen
+  const own=signinOwnHere(v);
+  const want=v.signedIn && (((v.invited.length || own.length) && inviteKey(v)!==inviteShut) || (signinJoinRefused && !!inviteClose)) && !signinOpen
     && !firstSigninOpen && !!btn && btn.getClientRects().length>0;
   if(inviteClose) inviteClose();
   if(!want) return;
@@ -1326,7 +1369,9 @@ function syncInviteAsk(){
   el.id="eInviteAsk";
   el.setAttribute("role","dialog");
   el.setAttribute("aria-labelledby","eInviteAskT");
-  el.innerHTML='<h3 id="eInviteAskT">'+esc(signinInviteHeading(v.invited))+'</h3>'+signinInvitedHtml(v.invited, signinJoinRefused)
+  const head=(id,s)=>'<h3'+(id ? ' id="eInviteAskT"' : "")+'>'+esc(s)+'</h3>';
+  el.innerHTML=(v.invited.length || !own.length ? head(true, signinInviteHeading(v.invited))+signinInvitedHtml(v.invited, signinJoinRefused) : "")
+    +(own.length ? head(!v.invited.length, signinOwnHeading(own))+signinOwnHtml(own) : "")
     +'<div class="tour-actions"><button type="button" class="btn" data-invite-shut>'+esc(t("Not now"))+'</button></div>';
   const key=inviteKey(v);
   const close=()=>{ removeEventListener("keydown", onEsc, true); if(inviteClose===close) inviteClose=null; if(dropHang) dropHang(); el.remove(); };
@@ -1615,6 +1660,10 @@ export {
   signinLeavesSaid,
   signinInviteJoinHtml,
   signinInviteHeading,
+  signinOwnHeading,
+  signinOwnLine,
+  signinOwnJoinHtml,
+  signinOwnHtml,
   signinJoinRefusedHtml,
   signinJoinRefusedNow,
   signinJoinWaitWords,

@@ -329,6 +329,8 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   signinLeftSeen: (ats) => ipcRenderer.sendSync("etiuda:signin-left-seen", Array.isArray(ats) ? ats.filter(Number.isSafeInteger).slice(0, 5) : []),
   /* Join, the one press on a lead's invitation to this account's address, by its place in the list: {joined} or {refused}. */
   signinJoin: (n) => ipcRenderer.invoke("etiuda:signin-join", n).then(pageView),
+  /* Join on a team this account leads itself, by its place in the list (`own`): {joined} or {refused}. */
+  signinOwn: (n) => ipcRenderer.invoke("etiuda:signin-own", n).then(pageView),
   signinAgain: () => ipcRenderer.invoke("etiuda:signin-again"),
   /* Buy, where the shell names an order page: {offer} now, and the page opened by the shell for a click on it. */
   buyState: () => ipcRenderer.sendSync("etiuda:buy-state"),
