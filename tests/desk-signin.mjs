@@ -1111,14 +1111,15 @@ CASES.doorInvite = (s, swap) => {
 };
 /* The door is marked `named` only where the service's own signed word, the doors or the move door beside this desk's certificate, names the
    team, the relay team and the leader the join asks at: a list signed by another key or beside another certificate, or naming another
-   leader's or relay's door, marks nothing. */
+   leader's or relay's door, marks nothing. At a team the account leads, only a press the relay has not yet taken is marked. */
 CASES.doorNamed = (s, swap) => {
-  let text = decl(MAIN, "function signinDoorNamed(");
+  let text = decl(MAIN, "function signinLeads(") + "\n" + decl(MAIN, "function signinDoorNamed(");
   if (swap) {
     if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the door's wiring once: " + swap[0]);
     text = text.replace(swap[0], swap[1]);
   }
-  const door = { door: cert(), box: LEAD_BOX };
+  let door = { door: cert(), box: LEAD_BOX };
+  const taken = (held) => { const was = door; door = Object.assign({ inv: DOOR_ID }, was); try { return named(held); } finally { door = was; } };
   const named = (held, join, team, rt) => {
     const j = join === undefined ? Object.assign(doorJoin(), { invite: Object.assign({ lead: { public: DOOR_LEAD } }, doorJoin().invite) }) : join;
     const got = new Function("signinState", "teamJoin", "signinDoorsSigned", "signinMoveOk", text + "\nreturn signinDoorNamed;")(() => ({ held }), j, s.signinDoorsSigned, s.signinMoveOk)(door, team || TEAM, rt || RT);
@@ -1132,7 +1133,9 @@ CASES.doorNamed = (s, swap) => {
   };
   const otherSigner = crypto.generateKeyPairSync("ed25519"), c = cert(), stranger = rawPub(otherSigner.publicKey);
   const strangerDoor = { lead: stranger, keyId: "studio-" + crypto.createHash("sha256").update(Buffer.from(stranger, "hex")).digest("hex").slice(0, 16) };
+  const led = Object.assign(heldOf({ doors: DOORS_TWO() }), { own: [{ team: TEAM }] });
   return named(heldOf({ doors: DOORS_TWO() })) === true && named(heldOf({ cert: c, doors: [], move: move(c) })) === true
+    && named(led) === true && taken(led) === false && taken(heldOf({ doors: DOORS_TWO() })) === true
     && named(heldOf()) === false && named(heldOf({ doors: [] })) === false && named(null) === false
     && named(heldOf({ doors: DOORS_TWO().slice(1) })) === false && named(heldOf({ doors: [doorOf(strangerDoor)] })) === false
     && named(heldOf({ doors: DOORS_TWO() }), undefined, TEAM, "9".repeat(32)) === false && named(heldOf({ doors: DOORS_TWO() }), null) === false

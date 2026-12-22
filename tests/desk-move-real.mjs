@@ -61,7 +61,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 17, PLANTS = 22;
+const LEGS = 17, PLANTS = 23;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -858,6 +858,17 @@ async function ownRun(src) {
       renewed(X);
       row[name] = quiet.every(Boolean); row[name + "Pressed"] = same(r, { joined: "accepted" }) && joinNow(X) === t.id && X.peek("teamJoin.nonce") === nonce && asks(X).length === 0;
     }
+    /* Let in and taken off before the desk heard of either: the press is spent, and offered again; one the relay has not taken yet stands. */
+    const ends = (X, t) => { X.seat(seat(t)); X.peek("ownPressSpent(" + JSON.stringify(t.id) + "); 0"); return joinNow(X) === ""; };
+    D.peek("teamJoin.invite.relay.inv = " + JSON.stringify(hex(16)) + "; 0");
+    const spent = ends(D, T);
+    D.peek("teamRelayGone[" + JSON.stringify(T.id) + "] = true; 0");
+    row.spent = spent && same(view(D), { own: [{ n: 0, team: "Claims Porto" }], doors: 0 }) && !ends(fresh, N);
+    /* The team's key a sign-in in the browser handed is kept, and joins nothing by itself either. */
+    const K2 = desk("mr17k-" + hex(3)), Q = teamAhead();
+    K2.seat(seat(Q));
+    const took = K2.peek("teamKeyTake({ team: " + JSON.stringify(Q.id) + ", epoch: 1, key: Buffer.alloc(32, 7) })");
+    row.key = took === false && joinNow(K2) === "" && K2.peek("newestEpoch(" + JSON.stringify(Q.id) + ")") === 1 && same(view(K2), { own: [{ n: 0, team: "Claims Porto" }], doors: 0 });
     /* A second computer of theirs, still on the team the first one's press left, moves by the order as before. */
     const W = desk("mr17g-" + hex(3)), F = memberOf(W, teamOn(W)), B = teamAhead();
     W.seat({ doors: [B], own: [ownOf(B)], orders: { joining: Object.assign(joining(B, 0, F).joining, { invited: true }), off: [{ team: F.id, name: "Claims Lodz", at: NOW - 5000 }] } });
@@ -970,6 +981,7 @@ const PLANTED = [
   ["mr4", "    if (r && r.held) { heldBranch.delete(o.stem); left.push(o); } /* plant:move-owed-held */", "", "a write the folder holds back is no longer owed"],
   ["mr2", "  const shown = t && (t.shows || t.from); /* plant:move-shows */", "  const shown = t && t.from;", "a chained order shows the empty mirror of the team it leaves"],
   ["mr17", "    else if (d && !signinLeads(held, team)) signinDoorJoin(d.n); /* plant:order-own-press */", "    else if (d) signinDoorJoin(d.n);", "a leader's computer they took off their own team joins it again at the next renewal"],
+  ["mr17", " && !signinLeads(held, k.team); /* plant:team-key-one */", ";", "a leader's next computer joins their own team by itself at its sign-in"],
   ["mr17", "{ refused: said === \"stale\" || said === \"unreached\" || ", "{ refused: said === \"stale\" || ", "a Join pressed with the service not reached is told as a team no longer offered"],
 ];
 for (const [id, from, to, what] of PLANTED) {

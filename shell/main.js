@@ -7124,6 +7124,7 @@ function relayRun() {
        A second refusal while that is already remembered does not ask again at once. The minute's probe does. */
     onRemoved: () => {
       if (!SEALED_TEAM_RE.test(String(team))) return;
+      ownPressSpent(team); /* plant:own-press-spent */
       if (teamRelayGone[team] === true) { relayProbeLater(); return; } /* plant:h35-once */
       teamRelayGone[team] = true; /* plant:h35-gone */
       persistDeskEnvelope();
@@ -11862,10 +11863,12 @@ function signinDoorInvite(team, rt) {
 }
 /* The door `door` signinDoorInvite answered, marked `named` where the licence service names this desk's person on the team it asks at: by a
    signed door or the move door the newest renewal handed, which leave out a team an administrator took the person off. A desk once taken off
-   knocks again on that word alone (channel.cjs openSession). */
+   knocks again on that word alone (channel.cjs openSession); but at a team this account leads only for a press since: a request the relay had
+   taken already says the computer was taken off after it. */
 function signinDoorNamed(door, team, rt) {
   const held = signinState().held, j = teamJoin, lead = j && j.team === team && j.invite && j.invite.lead ? j.invite.lead.public : "";
   if (!door || !held || !held.cert || !lead) return door;
+  if (door.inv && signinLeads(held, team)) return door; /* plant:door-named-own */
   const here = d => d.team === team && d.rt === rt && d.lead === lead;
   let named = false;
   named = signinDoorsSigned(held.doors, held.doorsSig, held.cert) && held.doors.some(here); /* plant:door-named */
@@ -11967,6 +11970,15 @@ function signinOwnNow(n) {
   sendJoin(theWindow);
   return Promise.resolve(r && r.refused ? { refused: r.refused } : { joined: "accepted" });
 }
+/* The relay says this desk is off `team`, one this account leads, after it had taken this desk's request there: let in and taken off before the desk
+   heard of either. That press is spent, so the request goes and the next Join is offered. */
+function ownPressSpent(team) {
+  const j = teamJoin, held = signinState().held;
+  if (!j || j.team !== team || !j.invite || !j.invite.relay || !j.invite.relay.inv || !held || !signinLeads(held, team)) return;
+  if (deskBranch) { try { unlinkOwn(joinFile()); } catch { /* gone already */ } }
+  teamJoin = null; joinTold = false; joinDone = null;
+  persistDeskEnvelope();
+}
 /* A JOIN AT A DOOR the person pressed (the door-finding): the join A4's knock already serves, `door: true` with the lead's key and
    box from the door, which came from the licence service over its own address, never from the relay. The lead is pinned as an
    invitation pins it, kept with what the desk had before so Cancel puts it back; nothing is written now, since the request is
@@ -12008,7 +12020,7 @@ function signinDoorJoin(n, chose) {
 /* THE KEY A SIGN-IN HANDED (signinTeamKeyOf), kept sealed in the desk's envelope as every team key is. A computer on the team has its keys from
    the relay and takes one only where it was left behind, or a newer one than it holds, which is no join: its channel reads the list again
    (behindOpens). A team the person left here waits for their press at its door. Where that team's is the
-   one door offered, the desk joins at it by itself; with several the person picks. True where it joined. */
+   one door offered, the desk joins at it by itself; with several, or at a team this account leads, the person picks. True where it joined. */
 function teamKeyTake(k) {
   if (!k || !branchSealable()) return false;
   if (deskKeys === undefined) deskKeys = readDesk();
@@ -12029,7 +12041,7 @@ function teamKeyTake(k) {
   ecFactsRead.clear(); teamStamp = "";
   persistDeskEnvelope();
   const held = signinState().held, at = signinDoorsShown(held, Date.now());
-  const joins = at.length === 1 && held.doors[at[0].n].team === k.team; /* plant:team-key-one */
+  const joins = at.length === 1 && held.doors[at[0].n].team === k.team && !signinLeads(held, k.team); /* plant:team-key-one */
   if (joins) signinDoorJoin(at[0].n); /* plant:team-key-join */
   relaySoon(); sendJoin(theWindow);
   return joins;
