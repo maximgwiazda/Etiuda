@@ -1112,7 +1112,7 @@ function endTabDrag(){
    category dot's 12px inset: a default title is always said in full. Keep .tab's
    min-width in step. */
 let TAB_FLOOR_W=100;
-/* A tab narrower than this swaps its language tag and its close button, see .tab-lang. */
+/* A tab narrower than this drops its language tag and keeps its close button for the pointer, see .tab-lang. */
 const TAB_TAG_W=140;
 /* Scroll state is a MEASUREMENT, never a tab count: four tabs overflow in a narrow window and
    not in a wide one, so asking the pixels is the only version of this that is right at every
@@ -1523,15 +1523,26 @@ function fitTabLabels(){
   /* Every name written before any is measured: a read between two writes lays the strip out
      again for each tab, which is the rule writePillCounts follows for the same reason. */
   for(let i=0;i<rows.length;i++){
-    const r=rows[i], c=cutSides(r.span), cut=c.l||c.r;
-    applyCut(r.span,c);
-    /* A name the strip has faded has nowhere else to be read, so the tooltip carries it. */
-    if(r.el.dataset && r.el.dataset.sid){
-      r.el.title=r.name;
-    } else {
-      r.el.title=(cut ? r.name+" · " : "")+t("Click to switch, or drag to reorder");
-    }
+    const r=rows[i];
+    markTabName(r.el,r.span,r.name);
   }
+}
+/* The name's fade and, for a conversation, the tooltip that says a faded name whole: it has nowhere else to be read. */
+function markTabName(el,span,name){
+  const c=cutSides(span);
+  applyCut(span,c);
+  el.title=el.dataset && el.dataset.sid ? name
+    : (c.l||c.r ? name+" · " : "")+t("Click to switch, or drag to reorder");
+}
+/* A narrow tab's close button comes and goes with the pointer and the keyboard, and takes its room from the name, which
+   no strip pass sees: the name is measured again, a frame on, once the button stands or has gone. */
+function watchTabName(el){
+  if(!el.addEventListener || typeof requestAnimationFrame!=="function") return;
+  const again=()=>requestAnimationFrame(()=>{
+    const span=el.querySelector(".tab-label>span");
+    if(el.dataset.narrow!==undefined && span) markTabName(el,span,span.textContent);
+  });
+  ["pointerenter","pointerleave","focusin","focusout"].forEach(type=>el.addEventListener(type,again));
 }
 /* One swatch per filtered category, in the order they were picked: one paints the dot its
    own hue flat, several blend across it. No filter at all returns nothing - the dot falls
@@ -1638,6 +1649,7 @@ function drawTabsCore(){
       };
       b.appendChild(lab);
       b.appendChild(x);
+      watchTabName(b);
       b.onpointerdown=e=>{
         if(e.pointerType==="touch") return;
         if(e.button!==0) return;
@@ -1730,6 +1742,7 @@ function drawTabsCore(){
       [lab,
         tl, /* plant:tab-lang-tag (this line draws it) */
         x].forEach(c=>b.appendChild(c));
+      watchTabName(b);
       b.onpointerdown=e=>{
         if(e.pointerType==="touch") return;   // taps are taps - see the rail rows for the story
         if(e.button!==0) return;
