@@ -41,7 +41,7 @@ import { deskName, deskKey, deskBase, deskChangeWords, openDeskLook } from "./de
 import { ICON_PERSON } from "./icons.js";
 import { hooks } from "./hooks.js";
 import { tabs, snapshotActiveTab, tabHasWork } from "./tabs.js";
-import { catalogTrust, heldPrintKnown, whenTrusted, heldCatalogTrust, heldCatalogSigner, heldCatalogPrint, heldLed, signedAsHeld, recheckHeldTrust, trustMarkHtml, trustOfferLine,
+import { catalogTrust, heldPrintKnown, whenTrusted, heldCatalogTrust, heldCatalogSigner, heldCatalogPrint, heldFromLead, signedAsHeld, signedByLead, recheckHeldTrust, trustMarkHtml, trustOfferLine,
   trustSettled, trustPrint, trustLed, keyPrintOf, settleHeldTrust, settleHeldTrustWithin } from "./catalog-trust.js";
 
 /* A catalog found in the catalog folder is offered, never forced. Asked once per signature:
@@ -788,12 +788,12 @@ function eOfferCatalogDialog(c,src){
   const revOlder=!!active && String(c&&c.id||"")!=="" && String(c.id)===String(active.id||"") && (+c.rev<(+active.rev||0));
   if(revOlder && !src.asked && heldKeyCovers(c) && (heldCatalogTrust()==="" || heldCatalogTrust()===V2_SIG_VALID)) return false;
   /* THE TEAM LEADER'S NEXT REVISION IS NOT ASKED ABOUT: once its signature verifies under the public that verified the catalog in
-     use, a pinned lead's, it loads by itself between conversations (loadAtGap), past any refusal remembered. Any other answer
-     brings the question as before. */
+     use, a pinned lead's, or under the key the leader of this folder's team signs with now, it loads by itself between conversations
+     (loadAtGap), past any refusal remembered. Any other answer brings the question as before. */
   const leadNext=!src.leadChecked && leadNextMaybe(c,src,active); /* plant:lead-next-auto */
   if(leadNext){
     whenTrusted(c).then(state=>{
-      const ours=state===V2_SIG_VALID && trustLed(c) && signedAsHeld(c); /* plant:lead-next-verified */
+      const ours=state===V2_SIG_VALID && trustLed(c) && (signedAsHeld(c) || signedByLead(c)); /* plant:lead-next-verified */
       if(ours) loadAtGap(c,src); else eOfferCatalogDialog(c,Object.assign({},src,{leadChecked:true}));
     });
     return true;
@@ -1001,13 +1001,14 @@ function eOfferCatalogDialog(c,src){
   return true;
 }
 /* A FILE THAT MAY BE THE TEAM LEADER'S NEXT REVISION, before its signature is read: found rather than pointed at, from inside
-   the team, a higher rev of a catalog in use that a pinned lead verified, of no earlier date, and signed under that key id.
+   the team, a higher rev of a catalog in use that came from a pinned lead, of no earlier date, and signed.
    Anything else is asked about at once, as before. */
 function leadNextMaybe(c,src,active){
-  if(!active || !heldLed() || src.asked || src.reopened || typeof src.accept!=="function") return false;
+  if(!active || !heldFromLead() || src.asked || src.reopened || typeof src.accept!=="function") return false;
   if(src.offTeam) return false; /* plant:lead-next-team */
+  const doc=catalogDocOf(c), signed=!!(doc && doc.sig && doc.sig.keyId);
   return isCatalogUpdate(c,active) && String(c.id||"")!=="" && String(c.id)===String(active.id||"")
-    && +c.rev>(+active.rev||0) && underHeldKey(c) && !catalogEditionOlder(c.version,active.version);
+    && +c.rev>(+active.rev||0) && signed && !catalogEditionOlder(c.version,active.version);
 }
 /* THE TEAM LEADER'S NEXT REVISION WAITS FOR A GAP between conversations, then loads by the accept a Yes would run, and says once
    what it brought. While it waits the name wears the waiting dot, and a press on it loads it at once (loadLeadNow). A higher rev
@@ -1037,7 +1038,7 @@ function loadLeadNow(){
   acceptOffer(w.c,eCatalogSignature(w.c),w.src,{held:held, changes:editionChanges(held,w.c,pack), name:editionNameOf(w.c), told:true});
 }
 function leadStillDue(w,held){
-  return !!w && !!held && heldLed() && eCatalogSignature(held)!==eCatalogSignature(w.c) && isCatalogUpdate(w.c,held) && +w.c.rev>(+held.rev||0);
+  return !!w && !!held && heldFromLead() && (signedAsHeld(w.c) || signedByLead(w.c)) && eCatalogSignature(held)!==eCatalogSignature(w.c) && isCatalogUpdate(w.c,held) && +w.c.rev>(+held.rev||0);
 }
 const up=n=>!!n && !n.hidden && !n.classList.contains("e-gone");
 /* THE CATALOG OF A TEAM AN ADMINISTRATOR'S ORDER BROUGHT, loaded with no press at the first gap between conversations, whatever is in use:

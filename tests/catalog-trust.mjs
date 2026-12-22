@@ -394,11 +394,11 @@ try {
         window.E_HOST.catalogLeads = async () => [leadA];
         await T.catalogTrust(c);
         T.recordCatalogTrust(c);
-        const before = T.heldCatalogTrust() + (T.heldLed() ? " led" : "");
+        const before = T.heldCatalogTrust() + (T.heldFromLead() ? " from a lead" : "");
         window.E_HOST.catalogLeads = async () => [leadB];
         await T.settleHeldTrust(c, c);
-        const after = T.heldCatalogTrust() + (T.heldLed() ? " led" : "");
-        return { ok: before === V2.V2_SIG_VALID + " led" && T.heldCatalogTrust() !== V2.V2_SIG_VALID && !T.heldLed(), detail: "under A " + before + ", under B " + after };
+        const after = T.heldCatalogTrust() + (T.heldFromLead() ? " from a lead" : "");
+        return { ok: before === V2.V2_SIG_VALID + " from a lead" && T.heldCatalogTrust() !== V2.V2_SIG_VALID && T.heldFromLead(), detail: "under A " + before + ", under B " + after };
       } finally {
         window.E_HOST.catalogLeads = leadsWas;
         T.recordCatalogTrust({});
@@ -406,9 +406,9 @@ try {
     };
     try {
       const got = await pinMoves(TR, CAT);
-      check(got.ok, "pm1 a catalog held as signed by lead A is no longer held valid nor led once the pin moves to lead B and the held answer is settled: " + got.detail);
+      check(got.ok, "pm1 a catalog held as signed by lead A is no longer held valid, though still known to come from a lead, once the pin moves to lead B and the held answer is settled: " + got.detail);
     } catch (e) {
-      check(false, "pm1 a catalog held as signed by lead A is no longer held valid nor led once the pin moves to lead B: threw " + String(e && e.message || e));
+      check(false, "pm1 a catalog held as signed by lead A is no longer held valid, though still known to come from a lead, once the pin moves to lead B: threw " + String(e && e.message || e));
     }
     if (process.env.ETIUDA_PLANTS === "off") { asserted++; console.log("  SKIP  pm2 lifting plant:trust-leads-keyed (ETIUDA_PLANTS=off)"); }
     else {

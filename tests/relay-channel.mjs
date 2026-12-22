@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 529; /* 528 and a4rx; 526 and 939s and its plant; 519 and a4r, a4rn, a4rm and the four plants of the waiting desk's reading; 511 and gap4b and het2b, the plants of the switch take-back and the seat file deletion; 509 and gap4 and het2, a switch inside the admit gap and the seat file after a sign out; 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
+const EXPECTED = 534; /* 529 and a4bk and its four plants; 528 and a4rx; 526 and 939s and its plant; 519 and a4r, a4rn, a4rm and the four plants of the waiting desk's reading; 511 and gap4b and het2b, the plants of the switch take-back and the seat file deletion; 509 and gap4 and het2, a switch inside the admit gap and the seat file after a sign out; 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -10311,6 +10311,45 @@ async function sceneA4Turned(mod) {
     && openNamed && openQuiet && dropped.status === 200 && open.ends.length >= 1 && open.ends.every(k => k === "turned");
   return { made: made.status, opened: opened.status, shutEnds, openNamed, openQuiet, dropped: dropped.status, openEnds: open.ends, ok };
 }
+/* A desk taken off the team whose program still holds a door join. Where the shell does not say the licence service names its person there, it
+   never knocks, a fresh certificate in hand; named, a certificate older than the removal is knocked with once and its join stands, and the first
+   one renewed since is taken, its request named. */
+async function sceneA4Back(mod) {
+  const rt = hex(16), pinTeam = "t-" + hex(8), ref = hex(16), leadBox = xPair(), who = keyPair(true), box = xPair();
+  R.clock.now += 1;
+  const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
+  R.clock.now += 1;
+  const t = R.clock.now;
+  const opened = await admin("POST", "/relay/v1/t/" + rt + "/door", { refs: [ref], t, sig: signHex(LEAD, core.doorBytes(rt, t, [ref])) });
+  const list = (keys, rev) => { R.clock.now += 1; const at = R.clock.now;
+    return admin("POST", "/relay/v1/t/" + rt + "/devices", { keys, rev, t: at, sig: signHex(LEAD, core.devicesBytes(rt, rev, at, keys)) }); };
+  const old = certA4(who.pub, ref, R.clock.now);
+  const on = await list([{ id: who.keyId, pub: who.pub, desk: who.keyId }], 1), off = await list([], 2);
+  R.clock.now += K.HOUR;
+  const fresh = () => { R.clock.now += 1; return certA4(who.pub, ref, R.clock.now + K.HOUR - 1); };
+  const tr = transport("a4b-desk"), plain = tr.request, mirror = path.join(LAB, "a4b-" + rt), ends = [];
+  let knocks = 0, renews = false;
+  tr.request = (method, url, headers, body) => {
+    if (method === "POST" && /\/session$/.test(String(url)) && body && /"door":\{/.test(Buffer.from(body).toString("utf8"))) knocks++;
+    return plain(method, url, headers, body);
+  };
+  const door = { door: fresh(), box: leadBox.pub, inv: "" };
+  const ch = mod.createChannel({ rt, url: URLV1, mirror, stateFile: mirror + ".json", pin: () => ({ teamId: pinTeam, rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } }),
+    seat: () => door.door, seatRenew: async () => { if (renews) door.door = fresh(); },
+    me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place: "desk:" + who.keyId, box: box.pub }),
+    agree: peer => xAgree(box, peer), keyFor: () => null, sealEpoch: () => null, invite: () => door, onDoor: id => { door.inv = id; },
+    onInviteEnd: kind => ends.push(kind), request: tr.request, connect: tr.connect, pollMs: 1e9, watch: false, say: () => {} });
+  const round = async () => { for (let i = 0; i < 3; i++) { ch.kick(); await ch.idle(); } return knocks; };
+  ch.start();
+  const unnamed = await round();
+  Object.assign(door, { named: true, door: old });
+  const older = await round() - unnamed, stood = ends.length === 0 && !door.inv;
+  renews = true;
+  const since = await round() - unnamed - older, taken = /^[0-9a-f]{32}$/.test(door.inv);
+  try { await ch.stop(); } catch { /* already stopped */ }
+  const ok = [made, opened, on, off].every(x => x.status === 200) && unnamed === 0 && older === 1 && stood && since === 1 && taken && ends.length === 0;
+  return { set: [made, opened, on, off].map(x => x.status), unnamed, older, stood, since, taken, ends, ok };
+}
 /* A door request taken back (board 980, decision 33): the desk's request is up and in the lead's mirror; the desk then drops it from
    its own mirror and its invite() names the request's id and the lead's box with no certificate (door: null), as the desk shell does
    while a door join is withdrawing (shell/main.js signinDoorInvite). The key's own hello resumes the request's session, the deletion
@@ -10439,6 +10478,16 @@ if (partOn("pA4")) {
       const p = await liftChannel("plant:door-turned", async mod => !(await sceneA4Turned(mod)).ok);
       check(h.ok && p.turned && p.back, "a4i lifting plant:door-turned, a door request turned away is never told, and a4h goes red: "
         + p.detail.split("\n")[0] + ", sha " + (p.back ? "restored" : "differs"));
+    }
+    const b = await sceneA4Back(C);
+    check(b.ok, "a4bk a desk taken off the team never knocks where the licence service does not name its person there; named, it knocks once with a"
+      + " certificate older than the removal, its join standing, and is taken on the first renewed since: " + JSON.stringify(b));
+    for (const [tag, what] of [["plant:door-back", "a desk named on the team again never knocks"], ["plant:door-back-named", "a desk nobody names knocks"],
+      ["plant:door-old", "the join of a desk named there ends on its older certificate"], ["plant:door-old-kept", "it knocks with that certificate again and again"]]) {
+      const line = "a4bl lifting " + tag + ", " + what + ", and a4bk goes red";
+      if (PLANTS_OFF) { skip(line); continue; }
+      const p = await liftChannel(tag + " ", async mod => !(await sceneA4Back(mod)).ok);
+      check(b.ok && p.turned && p.back, line + ": " + p.detail.split("\n")[0] + ", sha " + (p.back ? "restored" : "differs"));
     }
     const A4_PLANTS = [
       ["plant:door-session", "a4d lifting plant:door-session, a desk with a certificate never knocks, and a4c goes red"],

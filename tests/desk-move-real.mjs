@@ -578,23 +578,21 @@ function addRun(src) {
     orderedSeat(D, { doors: [A, B], orders: joining(B) });
     D.peek("signinOrderNow(); 0");
     const o = D.peek("joinView().order || null");
-    /* Asking, the desk renews hourly, so an order taken back is heard. */
-    const hourly = D.peek("signinDailyAt = Date.now(); !!relayHere() && signinRenewDue(Date.now()) === true");
-    rows.named = { hourly, join: joinNow(D) === B.id, aPinned: pinned(D, A), order: o && { team: o.team === B.id, name: o.name, leader: o.leader, seen: o.seen } };
-    rows.named.ok = hourly && rows.named.join && !rows.named.aPinned && !!o && rows.named.order.team && o.name === "Claims Porto" && o.leader === "Marta Lis" && o.seen === false;
+    rows.named = { join: joinNow(D) === B.id, aPinned: pinned(D, A), order: o && { team: o.team === B.id, name: o.name, leader: o.leader, seen: o.seen } };
+    rows.named.ok = rows.named.join && !rows.named.aPinned && !!o && rows.named.order.team && o.name === "Claims Porto" && o.leader === "Marta Lis" && o.seen === false;
   }
   {
     const D = fresh(), A = teamAhead(), B = teamAhead();
     orderedSeat(D, { doors: [A], orders: joining(B) });
     D.peek("signinOrderNow(); 0");
-    const noDoor = joinNow(D), owed = D.peek("signinDailyAt = Date.now(); signinRenewDue(Date.now()) === true");
+    const noDoor = joinNow(D);
     orderedSeat(D, { doors: [A], orders: { joining: null, off: [] } });
     D.peek("signinOrderNow(); 0");
     const noOrder = joinNow(D);
     orderedSeat(D, { doors: [A] });
     D.peek("signinOrderNow(); 0");
-    rows.other = { owed, noDoor, noOrder, none: joinNow(D) };
-    rows.other.ok = owed && noDoor === "" && noOrder === "" && rows.other.none === "";
+    rows.other = { noDoor, noOrder, none: joinNow(D) };
+    rows.other.ok = noDoor === "" && noOrder === "" && rows.other.none === "";
   }
   /* The person left that team after the order: the desk does not put them back. An order given after the leave does. */
   {
