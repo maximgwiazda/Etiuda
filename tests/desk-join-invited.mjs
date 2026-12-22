@@ -27,6 +27,7 @@
  * desk there and no knock is owed; the order keeps that an invitation made it. (dji30) A team the account leads itself, offered on a desk of its
  * own, is drawn in the invitation's row with its Join and its own words: in the panel, the bubble and Account on a desk with no team, in Account
  * alone, with what the Join takes the desk off, on a desk on another team. (dji31) Its Join asks the shell at once, by place, with no confirm.
+ * (dji32) A Join refused as cannot-join has a sentence of its own, English and Polish, and any other refusal keeps the general one.
  *
  * THE SHELL'S HALF IS SLICED from shell/main.js, as tests/desk-buy.mjs slices it; the page's half is imported, and drawn again by the
  * built page (engine/etiuda.html) in headless Chrome for dji1 and the bubble. No window, no provider, no service reached.
@@ -56,8 +57,8 @@ const MANAGE = fs.readFileSync(path.join(ROOT, "src", "modules", "manage.js"), "
 const MENUS = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js"), "utf8");
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const SHELL_PLANTS = 40, PAGE_PLANTS = 35;
-const EXPECTED = 34 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
+const SHELL_PLANTS = 42, PAGE_PLANTS = 36;
+const EXPECTED = 35 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -509,7 +510,7 @@ CASES.pageSignin = async (pg) => {
 CASES.joinRemoved = async (pg) => {
   const P = pg || PG, S = shellOf(), list = S.signinInvitedOf(ANSWER_INVITED), held = { invited: list, asked: [] };
   const said = S.signinJoinOf(res(403, { ok: false, reason: "removed" })), settled = S.signinOfferSettle(held, 0, said, NOW);
-  const join = wired("join"), told = join.indexOf('said === "signin" || said === "removed" ? said : "join"') > 0;
+  const join = wired("join"), told = join.indexOf('said === "signin" || said === "removed" || said === "cannot-join" ? said : "join"') > 0;
   const enLine = "This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again.";
   const plLine = "To konto zostało usunięte z licencji tego zespołu, więc nie może do niego dołączyć. Ponownie dodać je może właściciel licencji lub administrator.";
   const v = Object.assign({}, VIEWS.noteam, { invited: PAGE_INVITED });
@@ -523,6 +524,29 @@ CASES.joinRemoved = async (pg) => {
     const plHtml = P.signinPanelHtml(P.signinDoor(P.signinNow()));
     return said === "removed" && settled.invited.length === list.length - 1 && told
       && has(words(enHtml), enLine) && !has(words(enHtml), "could not be accepted") && !has(words(enHtml), "Ask the team leader") && has(words(plHtml), plLine);
+  } finally { storage.lsSet("eUiLang", "en"); hostOff(); }
+};
+/* dji32: a Join answered "cannot-join" is read as itself, on an invitation's row and an offered one alike: the row goes and one sentence says that
+   nothing was changed. Any other refusal keeps the general sentence, and the code at another status is none of ours. */
+CASES.joinCannot = async (pg) => {
+  const P = pg || PG, S = shellOf(), list = S.signinInvitedOf(ANSWER_INVITED), held = { invited: list, asked: [] };
+  const said = S.signinJoinOf(res(409, { ok: false, reason: "cannot-join" })), settled = S.signinOfferSettle(held, 0, said, NOW);
+  const other = S.signinJoinOf(res(404, { ok: false, reason: "no-seat" })) + S.signinJoinOf(res(404, { ok: false, reason: "cannot-join" }));
+  const v = Object.assign({}, VIEWS.noteam, { invited: PAGE_INVITED }), general = "This invitation could not be accepted. Ask the team leader for a new one.";
+  const drawn = async kind => {
+    hostOn(v, { signinJoin: () => Promise.resolve({ refused: kind }) });
+    storage.lsSet("eUiLang", "en");
+    P.signinChanged(v, false);
+    await P.signinJoinYes(0);
+    const en = words(P.signinPanelHtml(P.signinDoor(P.signinNow())));
+    storage.lsSet("eUiLang", "pl");
+    return [en, words(P.signinPanelHtml(P.signinDoor(P.signinNow())))];
+  };
+  try {
+    const [en, pl] = await drawn("cannot-join"), [plain] = await drawn("join");
+    return said === "cannot-join" && other === "refusedrefused" && settled.invited.length === list.length - 1 && S.signinOfferSaid({ offered: true }, said) === null
+      && has(en, "This account cannot join this team. Nothing was changed.") && !has(en, general) && has(pl, "To konto nie może dołączyć do tego zespołu. Nic się nie zmieniło.")
+      && has(plain, general) && !has(plain, "This account cannot join this team");
   } finally { storage.lsSet("eUiLang", "en"); hostOff(); }
 };
 /* dji12, the page: the row's Join opens the confirm (team-join.js) and asks the shell nothing; the confirm names the team by the name the
@@ -936,8 +960,8 @@ CASES.ownDrawn = () => {
     ["Claims Porto", leaves, "This account leads Claims Porto. Joining Claims Porto takes this desk off Claims Lodz" + EN + "Claims Porto's arrives.", "Z tego konta prowadzony jest zespół Claims Porto. Dołączenie do zespołu Claims Porto oznacza odejście z zespołu Claims Lodz." + PL + "zespołu Claims Porto."],
     ["Claims Porto", { name: "Marta Lis's team", leader: "Marta Lis" }, "Joining Claims Porto takes this desk off Marta Lis's team" + EN + "Claims Porto's arrives.", "oznacza odejście z zespołu „Marta Lis”." + PL + "zespołu Claims Porto."],
     ["Claims Porto", noOne, "Joining Claims Porto takes this desk off its present team" + EN + "Claims Porto's arrives.", "oznacza odejście z obecnego zespołu." + PL + "zespołu Claims Porto."],
-    ["", leaves, "This account leads a team. Joining the new team takes this desk off Claims Lodz" + EN + "the new team's arrives.", "Z tego konta prowadzony jest zespół. Dołączenie do nowego zespołu oznacza odejście z zespołu Claims Lodz." + PL + "nowego zespołu."],
-    ["", noOne, "Joining the new team takes this desk off its present team" + EN + "the new team's arrives.", "Dołączenie do nowego zespołu oznacza odejście z obecnego zespołu." + PL + "nowego zespołu."]]) for (const [lang, line] of [["en", en], ["pl", pl]]) {
+    ["", leaves, "This account leads a team. Joining your own team takes this desk off Claims Lodz" + EN + "your team's arrives.", "Z tego konta prowadzony jest zespół. Dołączenie do własnego zespołu oznacza odejście z zespołu Claims Lodz." + PL + "własnego zespołu."],
+    ["", noOne, "Joining your own team takes this desk off its present team" + EN + "your team's arrives.", "Dołączenie do własnego zespołu oznacza odejście z obecnego zespołu." + PL + "własnego zespołu."]]) for (const [lang, line] of [["en", en], ["pl", pl]]) {
     const d = say([{ n: 0, team, leaves: from }], lang);
     want(lang + " leaves: " + line, once(d.acct, line) && d.acctJoins === "0" && !d.doorJoins && !has(d.door, lang === "en" ? "Your team" : "Własny zespół"));
   }
@@ -1020,6 +1044,7 @@ check(await run("confirmOffered"), "dji24 an offered row's Join opens the confir
 check(await run("pageOfferedKinds"), "dji25 a row passed to the owner says its Join sends the request to the owner, headed as a request, and its confirm says the same; one on no team names none; no stand-in for the team, English and Polish; the heading follows the rows");
 check(await run("pageOfferUnreached"), "dji26 an offered row's Join that reached nobody keeps the row and says the service was not reached");
 check(await run("leaves"), "dji28 an invitation to someone on another team says on its row and on its confirm which team the Join takes them off, whole sentences where a name is not kept, English and Polish; any other invitation says nothing of it");
+check(await run("joinCannot"), "dji32 a Join answered cannot-join is read as itself, the invitation taken off, and says that this account cannot join this team and nothing was changed, English and Polish; any other refusal keeps the general sentence");
 check(await run("ownDrawn"), "dji30 a team the account leads is drawn in the invitation's row with its own heading, line and Join, in the panel and Account on a desk with no team, several under one heading; on another team in Account alone with what the Join takes this desk off, a whole sentence for each name not kept, English and Polish");
 check(!!built && built.own === true && await run("ownPress"), "dji31 its Join, in the bubble too, asks the shell at once by place with no confirm; a refusal is said in words that name no invitation, and goes with the next act");
 check(await run("knockMoved"), "dji29 a Join that moved the person owes no knock once the order names the team, and the order keeps that an invitation made it");
@@ -1069,6 +1094,7 @@ if (!PLANTS_OFF && !sliced) {
   await plantShell("djp34", ["if (!c || !confirmed || confirmed.licence !== c.licence) return; /* plant:confirm-licence */", "if (!c || !confirmed) return;"], "knockConfirmed", "confirm-licence loosened: a door on another licence would be knocked");
   await plantShell("djp35", ["if (!/^t-[0-9a-f]{16}$/.test(String(v.team)) || !/^[0-9a-f]{64}$/.test(String(v.key))) return null; /* plant:confirmed-shape */", ""], "knockConfirmed", "confirmed-shape cut: a door out of shape would be kept");
   await plantShell("djp71", ["  if (res.status === 403 && j && j.reason === \"removed\") return \"removed\"; /* plant:join-removed */", ""], "joinRemoved", "join-removed cut: a removed person's Join would read as an invitation refused");
+  await plantShell("djp84", ["  if (res.status === 409 && j && j.reason === \"cannot-join\") return \"cannot-join\"; /* plant:join-cannot */\n", ""], "joinCannot", "join-cannot cut: a Join the service will not take would read as an invitation refused");
   await plantShell("djp38", ["if (res.status === 403 && j && j.reason === \"signin\") return \"signin\"; /* plant:join-signin */", ""], "join", "join-signin cut: a 403 signin answer would read as refused");
   await plantShell("djp28", ["if (res.status === 409 && j && j.reason === \"full\") return \"full\"; /* plant:join-full */", ""], "join", "join-full cut: a 409 full answer would read as refused");
   await plantShell("djp29", ["if (!inv || said === \"unreached\" || said === \"stale\" || said === \"full\" || said === \"signin\") return held; /* plant:join-stale-kept */", "if (!inv || said === \"unreached\" || said === \"stale\" || said === \"signin\") return held;"], "settle", "join-full-kept cut: a full answer would drop the invitation");
@@ -1083,14 +1109,16 @@ if (!PLANTS_OFF && !sliced) {
   await plantShell("djp70", ["  if (inv.passed && said === \"waiting\") return { refused: \"offer-passed\" }; /* plant:offer-passed */\n", ""], "offerSettle", "offer-passed cut: a passed row's press would be said as a request waiting again, not as now with the owner");
   await plantShell("djp58", ["  if (said === \"unreached\") return { refused: \"unreached\" }; /* plant:offer-unreached */\n", ""], "offerSettle", "offer-unreached cut: an offered Join that reached nobody would be told to ask for a new invitation");
   for (const [id, k, from, to, line] of [["djp45", "join", "  if (inv.offered && Date.now() >= inv.until) return { refused: \"offer-ended\" }; /* plant:offer-ended-press */\n", "", "offer-ended-press cut: an ended Accept would be pressed"],
-    ["djp72", "join", " || said === \"removed\" ? said : \"join\" }); /* plant:join-removed-told */", " ? said : \"join\" });", "join-removed-told cut: the page would be told the invitation was refused"],
+    ["djp72", "join", " || said === \"removed\" || said === \"cannot-join\" ? said : \"join\" }); /* plant:join-removed-told */", " || said === \"cannot-join\" ? said : \"join\" });", "join-removed-told cut: the page would be told the invitation was refused"],
+    ["djp83", "join", " || said === \"cannot-join\" ? said", " ? said", "join-removed-told without cannot-join: the page would say the general sentence"],
     ["djp46", "view", "signinOfferedView(signinInvitedView(held.invited), held.invited, now)", "signinInvitedView(held.invited)", "view-offered cut: the page's view would carry no offered mark"]]) {
     let red = false;
     WIRE_SWAP = [k, from, to];
-    try { red = WIRE[k].split(from).length === 2 && !(await run(id === "djp72" ? "joinRemoved" : k === "join" ? "offerSettle" : "shellOffered")); } finally { WIRE_SWAP = null; }
+    try { red = WIRE[k].split(from).length === 2 && !(await run(id === "djp72" ? "joinRemoved" : id === "djp83" ? "joinCannot" : k === "join" ? "offerSettle" : "shellOffered")); } finally { WIRE_SWAP = null; }
     check(red, id + " " + line);
   }
   await plantPage("djp73", ["  if(k===\"removed\") return '<p class=\"sgn-cap sgn-join-no\" role=\"status\">'+esc(t(\"This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again.\"))+'</p>'; /* plant:join-removed-said */\n", ""], "joinRemoved", "join-removed-said cut: a removed person's Join would be told to ask for a new invitation");
+  await plantPage("djp85", ["  if(k===\"cannot-join\") return '<p class=\"sgn-cap sgn-join-no\" role=\"status\">'+esc(t(\"This account cannot join this team. Nothing was changed.\"))+'</p>'; /* plant:join-cannot-said */\n", ""], "joinCannot", "join-cannot-said cut: a Join the service will not take would be told to ask for a new invitation");
   await plantPage("djp47", [", offered:x.offered===true, passed:x.offered===true && x.passed===true, ended:x.offered===true && x.ended===true}, leaves(x.leaves))); /* plant:read-offered */", "}, leaves(x.leaves)));"], "pageOffered", "read-offered cut: an Accept would be drawn as an invitation");
   await plantPage("djp48", ["if(x.offered) return signinOfferedLine(x); /* plant:offered-line */", ""], "pageOffered", "offered-line cut: an Accept would say it invites");
   await plantPage("djp49", ["if(x.ended) return \"\"; /* plant:offered-no-join */", ""], "pageOffered", "offered-no-join cut: an ended Accept would be drawn with a Join");

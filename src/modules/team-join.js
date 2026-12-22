@@ -189,8 +189,8 @@ function ownLeavesSaid(leaves, team){
   const s=to
     ? old ? t("Joining {NEW} takes this desk off {OLD}, whose catalog stays in use until {NEW}'s arrives.")
       : t("Joining {NEW} takes this desk off its present team, whose catalog stays in use until {NEW}'s arrives.")
-    : old ? t("Joining the new team takes this desk off {OLD}, whose catalog stays in use until the new team's arrives.")
-      : t("Joining the new team takes this desk off its present team, whose catalog stays in use until the new team's arrives.");
+    : old ? t("Joining your own team takes this desk off {OLD}, whose catalog stays in use until your team's arrives.")
+      : t("Joining your own team takes this desk off its present team, whose catalog stays in use until your team's arrives.");
   return orderFill(s,{OLD:old, NEW:to});
 }
 /* The team left at a move, by its own name; the catalog in use where it has none. */

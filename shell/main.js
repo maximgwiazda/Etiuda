@@ -10974,6 +10974,8 @@ function signinJoinOf(res) {
   /* "removed": the person was removed from the invitation's licence; the invitation goes, and only its owner or an administrator adds them again. */
   if (res.status === 403 && j && j.reason === "removed") return "removed"; /* plant:join-removed */
   if (res.status === 409 && j && j.reason === "full") return "full"; /* plant:join-full */
+  /* "cannot-join": the service will not move this account to that team, and says no more; the invitation goes. */
+  if (res.status === 409 && j && j.reason === "cannot-join") return "cannot-join"; /* plant:join-cannot */
   return "refused";
 }
 /* `held` after the Join of invitation `n` was answered `said`: the invitation leaves the list unless nothing came back, clock was stale, the licence was full, or the seat was freed and wants a sign-in;
@@ -12043,7 +12045,7 @@ async function signinJoinNow(n, own) {
     signinJoinKnockNow();
   }
   tellSignin();
-  return signinOfferSaid(inv, said) || (said === "accepted" || said === "waiting" ? { joined: said } : { refused: said === "stale" || said === "full" || said === "signin" || said === "removed" ? said : "join" }); /* plant:join-removed-told */
+  return signinOfferSaid(inv, said) || (said === "accepted" || said === "waiting" ? { joined: said } : { refused: said === "stale" || said === "full" || said === "signin" || said === "removed" || said === "cannot-join" ? said : "join" }); /* plant:join-removed-told */
 }
 /* After a renewal: the knock a waiting Join owes, at the door of its team the renewal handed, as an accepted Join knocks; the debt is
    written gone before the knock, so no later renewal knocks again. True where it knocked. */

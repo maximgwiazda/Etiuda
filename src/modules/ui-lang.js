@@ -1543,8 +1543,8 @@ UI_STRINGS.pl={
   "This account leads a team.":"Z tego konta prowadzony jest zespół.",
   "Joining {NEW} takes this desk off {OLD}, whose catalog stays in use until {NEW}'s arrives.":"Dołączenie do zespołu {NEW} oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
   "Joining {NEW} takes this desk off its present team, whose catalog stays in use until {NEW}'s arrives.":"Dołączenie do zespołu {NEW} oznacza odejście z obecnego zespołu. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
-  "Joining the new team takes this desk off {OLD}, whose catalog stays in use until the new team's arrives.":"Dołączenie do nowego zespołu oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu nowego zespołu.",
-  "Joining the new team takes this desk off its present team, whose catalog stays in use until the new team's arrives.":"Dołączenie do nowego zespołu oznacza odejście z obecnego zespołu. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu nowego zespołu.",
+  "Joining your own team takes this desk off {OLD}, whose catalog stays in use until your team's arrives.":"Dołączenie do własnego zespołu oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu własnego zespołu.",
+  "Joining your own team takes this desk off its present team, whose catalog stays in use until your team's arrives.":"Dołączenie do własnego zespołu oznacza odejście z obecnego zespołu. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu własnego zespołu.",
   /* An invitation whose Join moves the person, the designer's words. */
   "This account is on {OLD}, led by {OLDLEAD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.":"To konto należy do zespołu {OLD} (prowadzi: {OLDLEAD}). Dołączenie do zespołu {NEW} oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
   "This account is on {OLD}. Joining {NEW} takes it off {OLD}, whose catalog stays in use until {NEW}'s arrives.":"To konto należy do zespołu {OLD}. Dołączenie do zespołu {NEW} oznacza odejście z zespołu {OLD}. Jego katalog pozostaje w użyciu do czasu pojawienia się katalogu zespołu {NEW}.",
@@ -1679,6 +1679,7 @@ UI_STRINGS.pl={
   "This request is no longer accepted and waits for an answer again.":"Ta prośba nie jest już przyjęta i ponownie czeka na odpowiedź.",
   "The team leader refused the join. Ask the team leader for an invitation.":"Dołączenie zostało odrzucone przez lidera zespołu. Należy poprosić lidera zespołu o zaproszenie.",
   "This invitation could not be accepted. Ask the team leader for a new one.":"Nie udało się przyjąć zaproszenia. Należy poprosić lidera zespołu o nowe.",
+  "This account cannot join this team. Nothing was changed.":"To konto nie może dołączyć do tego zespołu. Nic się nie zmieniło.",
   "Sign in again, then select Join.":"Należy zalogować się ponownie, a potem wybrać Dołącz.",
   "This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again.":"To konto zostało usunięte z licencji tego zespołu, więc nie może do niego dołączyć. Ponownie dodać je może właściciel licencji lub administrator.",
   "No seat is free on this licence. Select Join again when one is free.":"W tej licencji nie ma wolnego miejsca. Należy ponownie wybrać Dołącz, gdy miejsce się zwolni.",

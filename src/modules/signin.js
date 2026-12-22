@@ -1059,6 +1059,7 @@ function signinJoinRefusedHtml(kind){
   if(k==="signin") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("Sign in again, then select Join."))+'</p>';
   /* A Join refused as removed from the team's licence: the designer's Join form, the door keeping the full words. */
   if(k==="removed") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This account was removed from this team's licence, so it cannot join the team. The licence's owner or an administrator can add it again."))+'</p>'; /* plant:join-removed-said */
+  if(k==="cannot-join") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This account cannot join this team. Nothing was changed."))+'</p>'; /* plant:join-cannot-said */
   if(k==="full") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("No seat is free on this licence. Select Join again when one is free."))+'</p>'; /* plant:join-full-said */
   /* An offered row's Join that took no seat (the shell's signinOfferSaid). */
   if(k==="offer-ended") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The time to join has ended. Ask the team leader for an invitation."))+'</p>'; /* plant:offer-ended-said */
