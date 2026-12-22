@@ -1,12 +1,12 @@
 import { baseCard, cardCommits, cardLang, cardTitle, parts } from "./card-model.js";
 import { pack } from "./pack.js";
 import { statsLearntAfter } from "./desk-stats.js";
-import { dockList, dockNow, foldNextDock, pathBeads, syncNextDock, watchNextDock } from "./next-dock.js";
-import { sayLive, tabBeadsHtml } from "./tabs.js";
+import { dockList, dockNow, foldNextDock, syncNextDock, watchNextDock } from "./next-dock.js";
+import { sayLive } from "./tabs.js";
 import { E_EASE, E_SPRING, M_MS, mgReduceMotion } from "./motion.js";
 import { E_SPRING_OK, eKickPump } from "./paint.js";
 import { formatActionChord } from "./shortcuts.js";
-import { t, dateWords } from "./ui-lang.js";
+import { t } from "./ui-lang.js";
 import { esc } from "./esc.js";
 import { catIconSvg, catSlot } from "./cat-identity.js";
 import { escFilled, fill } from "./intent-text.js";
@@ -19,10 +19,9 @@ import { cssEsc } from "./css-esc.js";
 import { $, focusRingOn, intentEl } from "./dom.js";
 import { screenOn } from "./screen-tabs.js";
 
-/* ---- The lanes: the conversation in front given the whole window. What it sent, the reply it sent last
-   whole, and what can follow it, each with the batch after it. The list keeps its place and its scroll
+/* ---- The lanes: the conversation in front given the whole window. The reply it sent last, whole, and
+   what can follow it, each with the batch after it. The list keeps its place and its scroll
    underneath, unseen; the header gives up only the category bar. */
-const TRAIL_SHOWN=6;
 const LN_DOT=" "+String.fromCharCode(0xb7)+" ";
 let lanesOn=false, laneFresh=false, laneMark=-1, laneKey="", laneRO=null, laneBuildT=0;
 let laneRows=[], laneFrom=null;
@@ -88,34 +87,18 @@ function toggleLanes(on){
 function laneState(){
   const now=dockNow(), live=now.live, path=now.path.map(String);
   const nowCard=now.from!=null ? live.get(String(now.from)) || null : null;
-  // The whole conversation, from the tab's history; a path kept without one is read without its times.
-  const log=now.log.length && String(now.log[now.log.length-1].id)===String(now.from) ? now.log : path.map(id=>({id:id}));
-  const sent=log.slice(0,-1).filter(e=>live.has(String(e.id))), last=log.length ? log[log.length-1] : null;
+  // When the reply now went, and in which language; a path kept without that record shows neither.
+  const last=now.log.find(e=>String(e.id)===String(now.from)) || null;
   const fold=nowCard ? nextFoldState(nowCard, baseCard(nowCard.id), pack.overrides && pack.overrides[nowCard.id], live) : null;
   const rows=(fold ? fold.rows.map(e=>({id:e.to, learnt:false, n:0})) : []).concat(now.rows.filter(r=>r.learnt));
   const after=rows.map(r=>dockList(r.id, live, statsLearntAfter(pack, r.id), new Set(path.concat(r.id))));
-  return {now:now, live:live, nowCard:nowCard, log:log, last:last, sent:sent, rows:rows, after:after};
+  return {now:now, live:live, nowCard:nowCard, last:last, rows:rows, after:after};
 }
 const laneClock=ms=>{ const d=new Date(ms); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); };
-/** The head of the history: how many replies, since when, and when the last, each as a date and its time. "" where a reply has no time. */
-function laneSince(log){
-  const n=(log||[]).length;
-  if(!n || !log.every(e=>Number.isFinite(e.at))) return "";
-  const last=dateWords(log[n-1].at,{time:true});
-  return n===1 ? t("One reply, on {WHEN}").replace("{WHEN}",last)
-    : t("{N} replies since {SINCE}, the last on {LAST}").replace("{N}",String(n)).replace("{SINCE}",dateWords(log[0].at,{time:true})).replace("{LAST}",last);
-}
 // When the reply now went and in which language, at the right of its card's head.
 function laneWhen(e){
   const w=[Number.isFinite(e && e.at) ? laneClock(e.at) : "", e && e.l ? String(e.l).toUpperCase() : ""].filter(Boolean).join(LN_DOT);
   return w ? '<span class="ln-when">'+esc(w)+'</span>' : "";
-}
-// A reply sent: its time, its card and its language. The words sent are not kept, so none are shown.
-function laneSentHtml(st, e, i){
-  const m=st.live.get(String(e.id));
-  return '<div class="ln-sent" style="grid-row:'+(i+2)+'"><div class="ln-sent-h">'
-    +(Number.isFinite(e.at) ? '<span class="ln-at">'+esc(laneClock(e.at))+'</span>' : "")+laneTitleHtml(m)
-    +(e.l ? '<span class="ln-lang">'+esc(String(e.l).toUpperCase())+'</span>' : "")+'</div></div>';
 }
 function laneTitleHtml(m){
   return catIconSvg(m.c,"cat-ic")+'<span class="ctitle">'+esc(cardTitle(m))+'</span>'+(cardCommits(m) ? stampHtml("cstamp") : "");
@@ -146,59 +129,33 @@ function laneRowHtml(st, r, i){
 }
 function lanesHtml(st){
   const back=String(t("{KEY} back to the replies")).split("{KEY}");
-  const since=laneSince(st.log);
-  const head='<div class="ln-head">'+(st.now.name ? '<span class="ln-title" data-i18n-skip>'+esc(st.now.name)+'</span>'
-      : '<span class="ln-title">'+esc(t("This conversation"))+'</span>')
-    +(since ? '<span class="ln-since">'+esc(since)+'</span>' : "")
-    +'<span class="tab-beads" aria-hidden="true">'+tabBeadsHtml(pathBeads(st.now.path))+'</span>'
-    +'<span class="ln-hint">'+esc(back[0]||"")+'<kbd>'+esc(formatActionChord("lanes"))+'</kbd>'+esc(back.slice(1).join("{KEY}"))+'</span></div>';
+  const head='<div class="ln-head"><span class="ln-hint">'+esc(back[0]||"")+'<kbd>'+esc(formatActionChord("lanes"))+'</kbd>'
+    +esc(back.slice(1).join("{KEY}"))+'</span></div>';
   const m=st.nowCard;
-  if(!m) return head+'<p class="ln-empty">'+esc(t("Each reply you send appears here, with what can follow it."))+'</p>';
-  const k=st.sent.length, slot=catSlot(m.c), l=cardLang(m), blocks=parts(m,l).length;
+  if(!m) return head+'<p class="ln-empty">'+esc(t("The last reply sent appears here, with what can follow it"))+'</p>';
+  const slot=catSlot(m.c), l=cardLang(m), blocks=parts(m,l).length;
   let blk="";
   for(let i=0;i<blocks;i++) blk+='<div class="txt ln-blk" role="button" data-b="'+i+'">'+escFilled(laneBody(m,i))+'</div>';
   const rows=st.rows.map((r,i)=>laneRowHtml(st,r,i)).join("");
-  /* What was sent, again as a trail above Now, which the sheet shows in place of the Sent lane where three lanes would
-     not fit: the last few, led in by a dotted line where there were more. */
-  const crumbs=st.sent.slice(-TRAIL_SHOWN), older=st.sent.length>crumbs.length;
-  const trail=k ? '<div class="ln-trail" role="list" aria-label="'+esc(t("Sent"))+'">'+crumbs.map((e,i)=>
-    '<span class="ln-crumb'+(i===0&&older?" ln-older":"")+'" role="listitem">'+laneTitleHtml(st.live.get(String(e.id)))+'</span>').join("")+'</div>' : "";
-  // Next starts beside the two replies before Now, so a long conversation keeps it beside the reply it follows.
-  const nextAt=Math.max(2,k);
-  return head+trail+'<div class="ln-cols" style="grid-template-rows:auto repeat('+k+',auto) auto 1fr">'
-    +'<div class="ln-h ln-h1">'+esc(t("Sent"))+'</div><div class="ln-h ln-h2">'+esc(t("Now"))+'</div>'
-    +'<div class="ln-h ln-h3">'+esc(t("Next"))+'</div>'
-    +st.sent.map((e,i)=>laneSentHtml(st,e,i)).join("")
-    +'<div class="card ln-now"'+(slot>=0 ? ' data-ec="'+slot+'"' : "")+' style="grid-row:'+(k+2)+'"><div class="chead">'+laneTitleHtml(m)+laneWhen(st.last)+'</div>'+blk+'</div>'
-    +'<div class="ln-next" style="grid-row:'+nextAt+' / span '+(k+4-nextAt)+'">'+rows+'</div>'
+  return head+'<div class="ln-cols">'
+    +'<div class="ln-h ln-h-now">'+esc(t("Now"))+'</div><div class="ln-h ln-h-next">'+esc(t("Next"))+'</div>'
+    +'<div class="card ln-now"'+(slot>=0 ? ' data-ec="'+slot+'"' : "")+'><div class="chead">'+laneTitleHtml(m)+laneWhen(st.last)+'</div>'+blk+'</div>'
+    +'<div class="ln-next">'+rows+'</div>'
     +'<svg class="ln-wires" aria-hidden="true"></svg></div>';
 }
-/* The threads, once the lanes are laid out. What was sent is one thread down the lane's edge, a filled
-   port on each reply and an arrow where it enters the reply now. From that reply's text, one port for
-   each reply that can follow, spaced up to 20px, the wire ending in an arrow at that reply's title.
-   Solid for the card's own list, dashed for what was learnt. */
+/* The threads, once the lanes are laid out. From the reply now's text, one port for each reply that can
+   follow, spaced up to 20px, the wire ending in an arrow at that reply's title. Solid for the card's own
+   list, dashed for what was learnt. */
 function drawWires(){
   const el=lanesEl(), cols=el && el.querySelector(".ln-cols"), svg=cols && cols.querySelector(".ln-wires");
   if(!svg) return;
   const o=cols.getBoundingClientRect();
   const at=r=>({l:r.left-o.left, t:r.top-o.top, r:r.right-o.left, b:r.bottom-o.top, y:(r.top+r.bottom)/2-o.top});
-  const now=cols.querySelector(".ln-now"), nh=now && now.querySelector(".chead");
-  if(!now || !nh) return;
-  const h=at(nh.getBoundingClientRect());
+  const now=cols.querySelector(".ln-now");
+  if(!now) return;
   let d="", arrows="", ports="";
   const arrow=(x,y)=>{ arrows+='<path class="ln-arrow" d="M'+(x-1)+" "+y+'l-9 -4.5v9z"/>'; };
   const port=(x,y)=>{ ports+='<circle class="ln-dot" cx="'+x+'" cy="'+y+'" r="6"/>'; };
-  // A reply sent is threaded at its head line, the time and the title, not the middle of its words.
-  const sent=[...cols.querySelectorAll(".ln-sent")].filter(e=>e.getClientRects().length);
-  if(sent.length){
-    const heads=sent.map(e=>at((e.firstElementChild||e).getBoundingClientRect()));
-    const box=at(sent[sent.length-1].getBoundingClientRect());
-    const x=box.l+4, y0=heads[0].y;
-    d+='<path class="ln-w" d="M'+x+" "+y0+"V"+(h.y-10)+"Q"+x+" "+h.y+" "+(x+10)+" "+h.y+"H"+(h.l-9)+'"/>';
-    if(cols.querySelector(".ln-older")) d+='<path class="ln-w ln-w-learnt" d="M'+x+" "+(y0-18)+"V"+y0+'"/>';
-    arrow(h.l, h.y);
-    heads.forEach(q=>port(x, q.y));
-  }
   const slab=now.querySelector(".txt")||now, n=at(slab.getBoundingClientRect());
   const rows=[...cols.querySelectorAll(".ln-row")];
   rows.forEach((row,i)=>{
@@ -215,7 +172,7 @@ function drawWires(){
   svg.setAttribute("height", String(cols.scrollHeight));
   svg.innerHTML=d+arrows+ports;
 }
-/* THE WALK, after a step: what was Now travels into Sent, the reply chosen travels from its row into Now, and
+/* THE WALK, after a step: what was Now fades where it stands, the reply chosen travels from its row into Now, and
    what can follow fans in once it lands. The copy is already made; the next step or redraw ends it at once. */
 let walkRuns=[], walkGhost=null, walkT=0;
 const WALK_FAN_MS=50, WALK_FAN_MAX=4;
@@ -236,8 +193,7 @@ function walkTo(el, was, say){
   const cols=el.querySelector(".ln-cols"), now=cols && cols.querySelector(".ln-now");
   if(!now) return false;
   // READ every place, then WRITE every animation.
-  const sent=[...el.querySelectorAll(".ln-sent, .ln-crumb")].filter(e=>e.getClientRects().length).pop();
-  const o=cols.getBoundingClientRect(), n=now.getBoundingClientRect(), s=sent ? sent.getBoundingClientRect() : null, a=was.at, r=was.row;
+  const o=cols.getBoundingClientRect(), n=now.getBoundingClientRect(), a=was.at, r=was.row;
   const fan=[...cols.querySelectorAll(".ln-next > *")], wires=cols.querySelector(".ln-wires");
   const travel={duration:M_MS.travel, easing:E_SPRING_OK ? E_SPRING : E_EASE};
   const run=(e,k,t)=>{ walkRuns.push(e.animate(k,t)); };
@@ -246,9 +202,7 @@ function walkTo(el, was, say){
   g.setAttribute("style","left:"+(a.left-o.left)+"px;top:"+(a.top-o.top)+"px;width:"+a.width+"px");
   g.setAttribute("aria-hidden","true"); g.inert=true;
   cols.appendChild(g);
-  run(g, s ? [{transformOrigin:"0 0",transform:"none",opacity:1},{transformOrigin:"0 0",transform:"translate("+Math.round(s.left-a.left)+"px,"+Math.round(s.top-a.top)+"px) scale("
-    +Math.min(1,s.width/a.width)+","+(s.height/a.height)+")",opacity:0}] : [{opacity:1},{opacity:0}], Object.assign({fill:"forwards"}, travel));
-  if(sent) run(sent, [{opacity:0},{opacity:1}], {duration:M_MS.reveal, delay:M_MS.travel*.6, easing:E_EASE, fill:"backwards"});
+  run(g, [{opacity:1},{opacity:0}], Object.assign({fill:"forwards"}, travel));
   run(now, r ? [{transformOrigin:"0 0",transform:"translate("+Math.round(r.left-n.left)+"px,"+Math.round(r.top-n.top)+"px) scale("+(r.width/n.width)+","+(r.height/n.height)+")"},{transformOrigin:"0 0",transform:"none"}]
     : [{opacity:0,transform:"translateY(8px) scale(.985)"},{opacity:1,transform:"none"}], travel);
   fan.forEach((e,i)=>run(e, [{opacity:0,transform:"translateX(-14px)"},{opacity:1,transform:"none"}],
@@ -285,7 +239,7 @@ function drawLanes(arrived){
     const say=()=>{ if(st.rows.length) sayLive(laneStepWords(st.rows.length)); };
     if(!was || !walkTo(el, was, say)) say();
   }
-  // Opened, or a step taken, the reply now is brought into view where a long conversation left it below.
+  // Opened, or a step taken, the reply now is brought into view where the page was scrolled past it.
   const nowEl=(opening || arrived===true) && el.querySelector(".ln-now");
   if(nowEl && nowEl.scrollIntoView) try{ nowEl.scrollIntoView({block:"nearest"}); }catch(_){}
 }
@@ -353,8 +307,6 @@ function wireLanes(){
 }
 
 export {
-  TRAIL_SHOWN,
-  laneSince,
   lanesOpen,
   lanesPageScroller,
   lanesKeyFree,

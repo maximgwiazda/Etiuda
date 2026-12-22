@@ -5,7 +5,8 @@ import { CATS } from "./content-model.js";
 import { listPillKeys } from "./pill-walk.js";
 import { drawPills } from "./tabs.js";
 import { flipPills, pillLines } from "./paint.js";
-import { searchCounts, totalMacroCount, counts } from "./card-counts.js";
+import { pillCount, pillGone } from "./card-counts.js";
+import { schedulePillsCollapse } from "./pills-box.js";
 import { capturePills } from "./pills-bar.js";
 import { dragState } from "./app-state.js";
 
@@ -34,26 +35,28 @@ function syncPillCounts(){
   if(!pills) return;
   schedulePillOrder();
 }
-/** The numbers and the dimmed state, written in place. Used when nothing has to move - drawPills
+/** The numbers and which pills are drawn, written in place. Used when nothing has to move - drawPills
  *  writes both itself when the row is rebuilt, so a reorder never needs this as well.
  *  A count changing digits changes the pill's WIDTH, and a snap there reads as a glitch the
  *  row's own FLIP never allows - so widths tween. Reads batched before writes: interleaved,
  *  every pill costs a forced layout. */
 function writePillCounts(){
   if(!pills) return;
-  const sc=searchCounts();
   const els=Array.prototype.slice.call(pills.querySelectorAll(".pill[data-k]"));
   const before=capturePills();
   const w0=els.map(el=>el.getBoundingClientRect().width);
+  let regrouped=false;
   els.forEach(el=>{
-    const k=el.dataset.k, b=el.querySelector("b");
-    if(!b) return;
-    const n = sc ? (k==="" ? (sc.__all||0) : (sc[k]||0))
-                 : (k==="" ? totalMacroCount() : (counts[k]||0));
-    b.textContent=String(n);
-    el.classList.toggle("pill-nohit", !!sc && !n && k!=="");
+    const k=el.dataset.k, b=el.querySelector("b"), gone=pillGone(k);
+    if(b) b.textContent=String(pillCount(k));
+    if(el.classList.contains("pill-nohit")===gone) return;
+    el.classList.toggle("pill-nohit", gone);
+    regrouped=true;
   });
-  tweenPillWidths(els, w0, before);
+  /* A pill leaving or returning moves its neighbours, which only the whole row's glide follows. */
+  if(!regrouped){ tweenPillWidths(els, w0, before); return; }
+  flipPills(before);
+  schedulePillsCollapse();
 }
 /* Width is layout, so the glide is a scale from the left edge and a translate for whoever
    that shifts. The scale is a registered property and the children counter-scale by it,
@@ -86,7 +89,7 @@ function tweenPillWidths(els, w0, before){
   });
   pills._eWN=[];
   const lines=pillLines();
-  const kids=Array.prototype.slice.call(pills.children);
+  const kids=Array.prototype.filter.call(pills.children, el=>el.offsetWidth>0);
   const end=new Map();
   kids.forEach(el=>{
     const r=el.getBoundingClientRect();
@@ -95,7 +98,7 @@ function tweenPillWidths(els, w0, before){
   const grew=new Map();
   els.forEach((el,i)=>{
     const box=end.get(el);
-    if(!box || !(box.w>0) || Math.abs(box.w-w0[i])<1.5) return;
+    if(!box || !(w0[i]>0) || Math.abs(box.w-w0[i])<1.5) return;
     el.style.transition="none";
     el.style.width=w0[i]+"px";
     grew.set(el,{w0:w0[i], w1:box.w});

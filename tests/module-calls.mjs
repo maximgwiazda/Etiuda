@@ -3870,7 +3870,7 @@ const CARD_B = {
       const html = lanesBox.innerHTML, saidFirst = sayEl.textContent;
       const rowOf = id => html.split('<div class="card ln-row').find(p => p.indexOf('data-to="' + id + '"') > -1) || "";
       const d = rowOf("c-ln-d"), b = rowOf("c-ln-b");
-      const offered = [d !== "", /nd-learnt|>often<|>learnt</.test(html), EDIT_MARKS.test(d), EDIT_MARKS.test(b), /ln-trail/.test(html)].join(",");
+      const offered = [d !== "", /nd-learnt|>often<|>learnt</.test(html), EDIT_MARKS.test(d), EDIT_MARKS.test(b), /ln-trail|ln-sent/.test(html)].join(",");
       const dragTags = [...html.matchAll(/<div class="card ln-row[^"]*"([^>]*)>/g)].map(m => m[1]);
       const lanesFirst = dragTags.slice(0, 4).map(tag => /data-to="([^"]*)"/.exec(tag)[1] + (tag.indexOf(" data-learnt=") > -1 ? "~" : ""));
       const dockFirst = ND.dockNow().rows.map(r => r.id + (r.learnt ? "~" : ""));
@@ -3881,11 +3881,10 @@ const CARD_B = {
       await new Promise(r => setTimeout(r, 80));
       const after = lanesBox.innerHTML, saidNext = sayEl.textContent;
       const rowsIn = h => (h.match(/<div class="card ln-row/g) || []).length;
-      const crumbs = (after.match(/<span class="ln-crumb[^"]*" role="listitem">/g) || []).length;
-      check("lanes.js", "863w2 each step says what it leaves to choose from, and what was sent stands as a trail named Sent, one crumb a reply",
+      check("lanes.js", "863w2 each step says what it leaves to choose from, and nothing sent before the reply now is drawn",
         () => eq([saidFirst === "To choose from next: " + rowsIn(html) + ".", saidNext === "To choose from next: " + rowsIn(after) + ".", rowsIn(html) > 0 && rowsIn(after) > 0,
-          /<div class="ln-trail" role="list" aria-label="Sent">/.test(after), crumbs].join("|") + " " + saidFirst + " / " + saidNext,
-          "true|true|true|true|1 To choose from next: " + rowsIn(html) + ". / To choose from next: " + rowsIn(after) + "."));
+          /ln-trail|ln-crumb|ln-sent|ln-since|ln-title|tab-beads/.test(after)].join("|") + " " + saidFirst + " / " + saidNext,
+          "true|true|true|false To choose from next: " + rowsIn(html) + ". / To choose from next: " + rowsIn(after) + "."));
       /* A step to a card with no list, nothing learnt leaves nothing to choose from, and
          says nothing. It is the desk's only card here, so no row can be offered. */
       AS.setCards([card("c-ln-solo")]);
@@ -3901,9 +3900,8 @@ const CARD_B = {
       if (hadContains2 === undefined) delete lanesBox.contains; else lanesBox.contains = hadContains2;
     }
     await new Promise(r => setTimeout(r, 20));
-    /* A3H1, H1: the lanes become this conversation's history, each reply sent with its time,
-       its language and its first words, the whole conversation rather than the last six, and how many since when and how
-       long ago the last at the head. The clock is held here; the hours are read as the desk reads them, in local time. */
+    /* THE REPLY NOW AND WHEN IT WENT: the tab keeps the last step's record alone. The clock is held here; the hours are
+       read as the desk reads them, in local time. */
     const realNow = Date.now, at = (h, m) => new Date(2026, 9, 8, h, m, 0).getTime(), dot = " " + String.fromCharCode(0xb7) + " ";
     let clock = at(19, 47);
     try {
@@ -3917,43 +3915,29 @@ const CARD_B = {
       sent.forEach(([id, l, b, hh, mm]) => { clock = at(hh, mm); LP.bumpUseCount(id, l, b); });
       const hm = ms => String(new Date(ms).getHours()).padStart(2, "0") + ":" + String(new Date(ms).getMinutes()).padStart(2, "0");
       const log = (T.tabs[0].log || []).map(e => e.id.slice(5) + ":" + e.l + ":" + e.b + ":" + hm(e.at)).join(",");
-      check("tabs.js", "1008h1 each step of a conversation keeps when it was sent, its language and its block beside the path, and the same card copied again straight after moves its entry rather than adding one",
-        () => eq(log + "|" + T.tabs[0].path.join(",").replace(/c-h1-/g, ""),
-          "a:en:0:19:47,b:pl:0:19:49,c:pl:1:19:52,d:en:0:19:53,e:en:0:19:54,f:en:0:19:55,g:en:0:19:56,h:en:0:19:57,i:en:0:19:58|a,b,c,d,e,f,g,h,i"));
+      check("tabs.js", "1008h1 a conversation keeps when its last reply was sent, its language and its block, one record beside the path, which holds every step",
+        () => eq(log + "|" + T.tabs[0].path.join(",").replace(/c-h1-/g, ""), "i:en:0:19:58|a,b,c,d,e,f,g,h,i"));
       clock = at(19, 59) + 5000;
       document.activeElement = body; LN.toggleLanes(true);
       const html = lanesBox.innerHTML;
-      const rows = (html.match(/<div class="ln-sent" style="grid-row:\d+">/g) || []).length;
-      const rowOf = id => (html.split('<div class="ln-sent"').slice(1).find(p => p.indexOf("Title " + id + "<") > -1) || "").split('<div class="card ln-now"')[0];
-      const c = rowOf("c-h1-c"), a = rowOf("c-h1-a");
-      check("lanes.js", "1008h2 the lanes show every reply sent before the one now, eight here where six were shown, each with its time, its title and its language and none of the reply's words",
-        () => eq([rows, /<span class="ln-at">19:52<\/span>/.test(c), /<span class="ln-lang">PL<\/span>/.test(c), /Title c-h1-c/.test(c), /Drugi|First of|Second of/.test(c),
-          /<span class="ln-at">19:47<\/span>/.test(a), /<span class="ln-lang">EN<\/span>/.test(a), /Title c-h1-a/.test(a), /Body of/.test(a)].join(","), "8,true,true,true,false,true,true,true,false"));
-      check("lanes.js", "1008h3 the head names the conversation and says how many replies since when, the last on what date and at what time; the reply now carries its time and language, and Next stands beside the two replies before it",
-        () => eq([/<span class="ln-title" data-i18n-skip>Hannah<\/span>/.test(html), (/<span class="ln-since">([^<]*)<\/span>/.exec(html) || [])[1],
-          (/<span class="ln-when">([^<]*)<\/span>/.exec(html) || [])[1], (/<div class="ln-next" style="([^"]*)"/.exec(html) || [])[1]].join("|"),
-          "true|9 replies since 8 Oct, 19:47, the last on 8 Oct, 19:58|19:58" + dot + "EN|grid-row:8 / span 4"));
+      check("lanes.js", "1008h2 the lanes show the reply now and none sent before it: two columns headed Now and Next, the reply's time and language at its head, and above them only the way back",
+        () => eq([/Title c-h1-i</.test(html), /Title c-h1-[a-h]</.test(html), (html.match(/<div class="ln-h [^>]*>[^<]*<\/div>/g) || []).map(h => h.replace(/<[^>]*>/g, "")).join(","),
+          (/<span class="ln-when">([^<]*)<\/span>/.exec(html) || [])[1], /^<div class="ln-wrap[^"]*"><div class="ln-head"><span class="ln-hint">/.test(html)].join("|"),
+          "true|false|Now,Next|19:58" + dot + "EN|true"));
       clock = at(20, 5);
       LP.bumpUseCount("c-h1-i", "pl", 1);
       const again = lanesBox.innerHTML;
-      check("lanes.js", "1008h6 the reply now copied again, another block in the other language, is drawn at once: Now carries its new time and language, and the head says the time the last went",
-        () => eq([(/<span class="ln-when">([^<]*)<\/span>/.exec(again) || [])[1], (/<span class="ln-since">([^<]*)<\/span>/.exec(again) || [])[1]].join("|"),
-          "20:05" + dot + "PL|9 replies since 8 Oct, 19:47, the last on 8 Oct, 20:05"));
+      check("lanes.js", "1008h6 the reply now copied again, another block in the other language, is drawn at once: Now carries its new time and language",
+        () => eq((/<span class="ln-when">([^<]*)<\/span>/.exec(again) || [])[1], "20:05" + dot + "PL"));
       LN.toggleLanes(false);
-      check("lanes.js", "1008h4 the head gives the date and time of the last reply whatever its age, never a relative word; one reply says so",
-        () => eq([LN.laneSince([{ at: at(19, 58) }]), LN.laneSince([{ at: at(19, 40) }, { at: at(19, 53) }]),
-          LN.laneSince([{ at: at(17, 40) }, { at: at(17, 53) }]), LN.laneSince([])].join("|"),
-          "One reply, on 8 Oct, 19:58|2 replies since 8 Oct, 19:40, the last on 8 Oct, 19:53|2 replies since 8 Oct, 17:40, the last on 8 Oct, 17:53|"));
-      /* THE CONTROL: a conversation kept before the history was, a path with no times, is read as it was: its replies with no
-         time and no head line, under the old title while the tab has no name. */
+      /* THE CONTROL: a path kept with no record of when, and a stored entry that is no step: the reply now shows no time. */
       T.tabs.splice(0, T.tabs.length);
       ST.ssSet(T.TAB_KEY, JSON.stringify({ v: 1, activeTabId: "mc-h1", tabs: [{ id: "mc-h1", path: ["c-h1-a", "c-h1-b", "c-h1-d"], log: [{ id: "c-h1-a", at: "x" }] }] }));
       T.initTabs();
       LN.toggleLanes(true);
       const old = lanesBox.innerHTML;
-      check("lanes.js", "1008H5 THE CONTROL: a path kept with no history, a stored entry that is no step dropped, shows its replies with no time, no head line and the old title",
-        () => eq([(old.match(/<div class="ln-sent" style/g) || []).length, /ln-at|ln-since|ln-when/.test(old), /<span class="ln-title">This conversation<\/span>/.test(old),
-          JSON.stringify(T.tabs[0].log)].join("|"), "2|false|true|[]"));
+      check("lanes.js", "1008H5 THE CONTROL: a path kept with no record, a stored entry that is no step dropped, shows its last reply with no time",
+        () => eq([/Title c-h1-d</.test(old), /ln-when/.test(old), JSON.stringify(T.tabs[0].log)].join("|"), "true|false|[]"));
       LN.toggleLanes(false);
       /* Unresolved placeholders in Now and Next replys render as fillmiss warning chips. */
       AS.setCards([
@@ -5241,7 +5225,7 @@ const CARD_B = {
     const ALT = { id: "c-shade", c: "orders", t: "Shade colours", alt: 1, en: ["The shade comes in linen.", "The shade comes in paper."].join(GAP) };
     const SEQ = { id: "c-fit", c: "orders", t: "Fitting a shade", alt: 1, seq: 1,
       en: ["Loosen the ring.", "Set the shade on the holder.", "Tighten the ring."].join(GAP) };
-    const TAG = new RegExp('<div class="txt[^"]*"[^>]*data-v="([0-9]+)"[^>]*><span class="tag">([^<]*)</span>', "g");
+    const TAG = new RegExp('<div class="txt[^"]*"[^>]*data-v="([0-9]+)"[^>]*><span class="tag">([^]*?)</span>', "g");
     const SEG = new RegExp('<div class="seg set-seg" data-seg="([^"]+)"[^>]*>([^]*?)</div>', "g");
     const BTN = new RegExp('<button type="button" data-val="([^"]+)"([^>]*)>', "g");
     /* One page: the deck's frames and observers from deckRig, a clock of its own as 1008dk8's, the listeners kept by
@@ -5277,7 +5261,7 @@ const CARD_B = {
       if (stubRailSync) HK.hooks.syncRailGeometry = () => {};
       Dom.grabDom();
       const drawn = (m, top) => {
-        const tags = [...CB.cardBodyHtml(m, 0, { hit: false, catHit: false, fav: false, band: "", other: "pl", dragTip: "" }).cardH.matchAll(TAG)].map(x => x[2]);
+        const tags = [...CB.cardBodyHtml(m, 0, { hit: false, catHit: false, fav: false, band: "", other: "pl", dragTip: "" }).cardH.matchAll(TAG)].map(x => x[2].replace(/<[^>]*>/g, ""));
         const box = () => ({ v: {}, setProperty(k, x) { this.v[k] = x; }, removeProperty(k) { delete this.v[k]; if (k === "height") delete this.height; },
           getPropertyValue(k) { return this.v[k] || ""; } });
         const high = 10 + 50 * tags.length;

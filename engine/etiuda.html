@@ -984,7 +984,6 @@ html.tabdrag, html.tabdrag .tab, html.tabdrag *{cursor:default!important}
 .tab-beads .bd+.bd-open::before{height:0;background:none;border-top:1px dotted currentColor}
 .tab-beads .bd-more{flex:none;width:calc(var(--bd) * 1.6);height:0;margin-right:calc(var(--bd) * -1);
   border-top:1px dotted currentColor}
-.ln-head .tab-beads{--bd:7px;color:var(--accent)}
 .tab-x{border:0;background:transparent;color:rgba(var(--band-ink-rgb),.7);cursor:default;padding:2px;
   border-radius:4px;flex:0 0 auto;opacity:.75;
   display:inline-flex;align-items:center;justify-content:center}
@@ -1874,6 +1873,8 @@ main{max-width:none;margin:16px 0 0;padding:0}
   background-image:radial-gradient(circle at center,color-mix(in srgb,var(--dots-ink) var(--dots-share),transparent) 0 .7px,
     color-mix(in srgb,var(--dots-ink) 0%,transparent) 1.2px);
   background-size:16px 16px}
+/* The timeline covers the panel, so no lane is left for it: the field reaches as it does with the panel hidden. */
+body.e-lanes .dotfield>div{margin-left:-12px}
 /* ONE INK AT EVERY DISPLAY SCALE, the 150% render the reference (tests/desk-dots-scale.mjs): at 100% every dot is thinned
    to --dots-share of its ink. The step sits at 1.15dppx, not 1.25: the shell reports 125% as 1.2499999701976776, and a
    ratio of 1.2 already carries the 150% ink unthinned. */
@@ -2004,6 +2005,11 @@ html.carddrag, html.carddrag .card, html.carddrag *{cursor:default!important;use
 /* A silent spelling correction must say so, or the one wrong guess reads as the
    catalog's fault. Quiet: dim ink, above the list, only the substituted word weighted.
    Results only - the empty state stays clean by design. */
+#found,.empty .e-none{font:350 21px/1.35 var(--sans-display);overflow-wrap:anywhere}
+#found{margin:0 2px 16px;color:var(--dim)}
+#found b,.empty .e-none b{font-weight:600;color:var(--ink)}
+.empty p.e-none{margin:0 0 6px}
+.empty .e-none+p{margin:0}
 .e-spellfix{margin:0 2px 12px;font-size:12.5px;color:var(--dim)}
 .e-spellfix b{font-weight:650;color:var(--ink)}
 /* 12px below = the card gap; 22 above opens the boundary. BOTH classes on purpose: at
@@ -2159,6 +2165,11 @@ html.txtdrag, html.txtdrag .txt, html.txtdrag *{cursor:default!important;user-se
 .tag{position:absolute;top:8px;right:10px;font:10px var(--mono);color:var(--dim);
   letter-spacing:.5px;pointer-events:none}
 .txt.plx .tag{color:var(--pl)}
+#list .tag .lm{font-style:normal;opacity:0}
+body:not(.e-kbdnav) #list .card:hover .tag .lm,#list .txt.sel .tag .lm{opacity:1}
+/* Few replies under a search, a scenario or a category are set to be read at arm's length. */
+#list.e-few .txt{font-size:16.5px;line-height:1.6;padding-top:16px;padding-bottom:16px;padding-left:20px}
+#list.e-few .ctitle{font-size:17px}
 /* THE DECK, the sheet's half; deck.js sets the classes and the --deck-* lengths. At rest each reply
    behind the front sits with its bottom edge out by its depth, narrower and darker; dealt, they
    spring into their places one after another, front first, and slide back on the house curve. */
@@ -2372,10 +2383,8 @@ body.ctrl-held .pill:hover .pill-e{visibility:visible}
    already carries, made a dead Delete visibly fainter than the dead Reset beside it -
    same state, two greys. Taking the base ink leaves the fade as the only difference. */
 .btn.danger[disabled]{color:var(--ink);border-color:transparent}
-/* No matches for the live query. Dimmed rather than hidden: the row keeps its shape and its
-   drag order, and a category you know holds nothing is more useful than one that vanished. */
-.pill-nohit{opacity:.4}
-.pill-nohit.on{opacity:.72}
+/* Nothing to show under a search or a scenario: the pill goes, and returns when they are cleared. */
+.pill.pill-nohit{display:none}
 /* Square from the inside out: 15px mark + 7px padding + 1px border = 31px both axes -
    equal padding cannot go oblong whatever the metrics do (aspect-ratio on a stretched flex
    item does not transfer). align-self:center opts out of the row's stretch. A drawn plus
@@ -5270,35 +5279,25 @@ body.e-lanes #pillsSlot{display:none}
 .ln-wrap.ln-step .ln-next{animation:eLanesIn var(--m-move) var(--m-ease) both}
 @keyframes eLanesIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .ln-head{display:flex;align-items:center;gap:12px;min-width:0;padding:0 2px 14px}
-.ln-title{flex:none;font:600 15px var(--sans);color:var(--ink)}
-.ln-since{flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;font-size:13px;color:var(--dim)}
 .ln-hint{margin-left:auto;flex:none;font-size:13px;color:var(--dim);white-space:nowrap}
 .ln-hint kbd{margin-right:6px;font:12px var(--mono);border:1px solid var(--line-strong);border-radius:4px;padding:1px 5px;
   color:var(--dim);background:var(--panel)}
 .ln-key{flex:none}
-#lanes .ln-lang,#lanes .ln-key{border:0;background:var(--ln-chip);color:var(--ink);border-radius:6px;padding:1px 6px;
+#lanes .ln-key{border:0;background:var(--ln-chip);color:var(--ink);border-radius:6px;padding:1px 6px;
   font:600 10.5px var(--sans)}
 .ln-empty{margin:48px 0;text-align:center;font-size:14px;color:var(--dim)}
-.ln-cols{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.25fr);
+.ln-cols{position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.25fr);
   column-gap:88px;row-gap:2px;align-items:start}
 .ln-h{grid-row:1;padding:0 2px 8px;font:600 11.5px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
-.ln-h1{grid-column:1}
-.ln-h2{grid-column:2}
-.ln-h3{grid-column:3}
-/* A reply sent: its time, card and language on the head line the thread passes through. */
-.ln-sent{grid-column:1;min-width:0;padding:7px 0 9px 24px}
-.ln-sent-h{display:flex;align-items:baseline;gap:7px;min-width:0}
-.ln-sent .ctitle{min-width:0;font-size:14px}
-#lanes .ln-sent .ctitle,#lanes .ln-row .ctitle,#lanes .ln-now .ctitle{white-space:normal;overflow:visible;-webkit-mask-image:none;mask-image:none}
-.ln-at{flex:none;font:12.5px var(--mono);color:var(--dim)}
-.ln-lang{flex:none;margin-left:auto}
+.ln-h-now{grid-column:1}
+.ln-h-next{grid-column:2}
+#lanes .ln-row .ctitle,#lanes .ln-now .ctitle{white-space:normal;overflow:visible;-webkit-mask-image:none;mask-image:none}
 .ln-when{flex:none;margin-left:auto;font:12px var(--mono);color:var(--dim)}
 .ln-cols .cat-ic{flex:none;width:14px;height:14px;margin:0}
-.ln-sent .cstamp{flex:none;display:inline-flex;color:var(--warn)}
-.ln-now{grid-column:2;margin:0}
+.ln-now{grid-column:1;grid-row:2;margin:0}
 #lanes .ln-now .txt{box-shadow:0 0 0 1.5px var(--accent),var(--card-shadow,0 0 #0000)}
 /* One track no wider than the lane: left to its rows' longest line, Next ran off a narrow window. */
-.ln-next{grid-column:3;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start}
+.ln-next{grid-column:2;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start}
 .ln-row{margin:0}
 .ln-txt,.ln-blk{padding-right:16px}
 /* The clamp is on the text and not the slab, whose padding would show the start of a fourth line. */
@@ -5316,25 +5315,9 @@ body.e-lanes #pillsSlot{display:none}
 .ln-dot{fill:var(--accent);stroke:var(--bg);stroke-width:2.5}
 .ln-arrow{fill:var(--accent)}
 .ln-ghost{position:absolute;margin:0;pointer-events:none;z-index:1}
-.ln-trail{display:none}
-/* Where three lanes would not fit, Sent folds into a trail above, and Now and Next share the width.
-   The lanes set their rows inline, so the fold's rows win by importance. */
+/* A narrow window gives Next a little more and the threads less room. */
 @media (max-width:999px){
-  .ln-trail{display:flex;align-items:center;min-width:0;margin:-4px 2px 14px}
-  .ln-crumb{display:inline-flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;padding:3px 10px 3px 8px;border-radius:999px;
-    background:var(--panel-raised);box-shadow:0 0 0 1px var(--line);font-size:12.5px;color:var(--ink)}
-  .ln-crumb .ctitle{font-size:12.5px}
-  .ln-crumb .cat-ic{flex:none;width:13px;height:13px;margin:0}
-  .ln-crumb .cstamp{flex:none;display:inline-flex;color:var(--warn)}
-  .ln-crumb+.ln-crumb,.ln-crumb.ln-older{margin-left:18px;position:relative}
-  .ln-crumb+.ln-crumb::before,.ln-crumb.ln-older::before{content:"";position:absolute;left:-15px;top:50%;width:12px;height:1.6px;background:var(--accent)}
-  .ln-crumb.ln-older::before{background:none;border-top:1.6px dotted var(--dim)}
-  .ln-crumb:last-child{box-shadow:0 0 0 1.6px var(--accent)}
-  .ln-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:28px;grid-template-rows:auto auto 1fr!important}
-  .ln-h1,.ln-sent{display:none}
-  .ln-h2,.ln-now{grid-column:1}
-  .ln-h3,.ln-next{grid-column:2}
-  .ln-now,.ln-next{grid-row:2!important}
+  .ln-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:28px}
 }
 #sampleMark{position:fixed;inset:0;z-index:49;pointer-events:none;overflow:hidden;
   display:flex;align-items:center;justify-content:center}
@@ -5641,6 +5624,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
 </aside>
 </div>
 <main>
+  <p id="found" data-i18n-skip hidden></p>
   <div id="list"></div>
 </main>
 </div>
@@ -8666,7 +8650,7 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/cut-text.js
-  var CUT_SEL = ".ctitle,.ccat,.modal-name,.mg-card-lab,.mg-int-t,.mg-count,.acc-note,.mf-sum,#toast,#intentPh,#roleDrum span,.tab-label>span,.fills input,.cat-now .cn-name,.mf input:not([type]),.mf input[type=text],.rail-t,.nx-t,.nx-hit>span,.nd-t,.nd-b,.nd-from,.lw-name .n,.lw-drum span,.lw-drumfield,.lw-ct .t,.lw-c,.lw-date,.mg-cat-fixed,#eTestBand,.screen-head .screen-name,.ec-name b,.eh-head b,.mg-int.chips-open .lw-chip,.lk-t,.ln-since,.e-share-name";
+  var CUT_SEL = ".ctitle,.ccat,.modal-name,.mg-card-lab,.mg-int-t,.mg-count,.acc-note,.mf-sum,#toast,#intentPh,#roleDrum span,.tab-label>span,.fills input,.cat-now .cn-name,.mf input:not([type]),.mf input[type=text],.rail-t,.nx-t,.nx-hit>span,.nd-t,.nd-b,.nd-from,.lw-name .n,.lw-drum span,.lw-drumfield,.lw-ct .t,.lw-c,.lw-date,.mg-cat-fixed,#eTestBand,.screen-head .screen-name,.ec-name b,.eh-head b,.mg-int.chips-open .lw-chip,.lk-t,.e-share-name";
   var CUT_FOOT = ".ln-clamp";
   var CUT_MARGIN = 400;
   var CUT_EPS = 0.01;
@@ -8965,7 +8949,11 @@ What is typed here stays in this browser.`;
     "Paraphrasing and translation": "Parafrazowanie i tłumaczenie",
     "Paraphrase on a reply and Your own words? in Quick replies send the text and the instruction to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.": "Przycisk Sparafrazuj przy odpowiedzi i Własne słowa? w Szybkich odpowiedziach wysyłają tekst i polecenie do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu są ukryte i nic nie jest wysyłane.",
     "Press": "Naciśnij",
-    "{KEY} clears the search and the scenarios and shows every reply.": "{KEY} czyści wyszukiwanie i sytuacje i pokazuje wszystkie odpowiedzi.",
+    "{KEY} clears the search.": "{KEY} czyści wyszukiwanie.",
+    "No reply for {WHAT}": "Brak odpowiedzi: {WHAT}",
+    "{COUNT} for {WHAT}": "{COUNT}: {WHAT}",
+    // placeholder: the line below, the sentence over a chosen category
+    "{COUNT} in {WHAT}": "{COUNT}: {WHAT}",
     "Etiuda Desk is ready for its first replies.": "Etiuda Desk czeka na pierwsze odpowiedzi.",
     "Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.": "Większość osób odpowiada z katalogu swojego zespołu. Po dołączeniu do zespołu katalog trafia na to stanowisko, a z nim każda kolejna aktualizacja.",
     "Join your team": "Dołącz do zespołu",
@@ -9248,7 +9236,8 @@ What is typed here stays in this browser.`;
     "Signed by the team leader.": "Podpis lidera zespołu.",
     "Etiuda Desk checks the team leader's signature on every revision and marks a file changed after signing.": "Etiuda Desk sprawdza podpis lidera zespołu na każdym wydaniu i oznacza plik zmieniony po podpisaniu.",
     "The timeline.": "Oś czasu.",
-    "Space turns from the replies to the timeline of the conversation in front: what has been sent, the last one whole, and what can follow it. Space again brings the replies back.": "Spacja przenosi od odpowiedzi do osi czasu bieżącej rozmowy: widać, co już wysłano, ostatnią wysłaną odpowiedź w całości i to, co może po niej nastąpić. Ponowna spacja wraca do odpowiedzi.",
+    // placeholder: the line below, shortened with its English for a timeline without the history
+    "Space turns from the replies to the timeline of the conversation in front: the last reply sent, whole, and what can follow it. Space again brings the replies back.": "Spacja przenosi od odpowiedzi do osi czasu bieżącej rozmowy: widać ostatnią wysłaną odpowiedź w całości i to, co może po niej nastąpić. Ponowna spacja wraca do odpowiedzi.",
     "Next replies on {KEY1} to {KEY4}.": "Kolejne odpowiedzi pod {KEY1} do {KEY4}.",
     "After each reply sent, up to four that can follow wait one key each: the catalog's own first, then those this desk has learnt.": "Po każdej wysłanej odpowiedzi czekają do czterech następnych, każda pod własnym klawiszem: najpierw te z katalogu, potem te z praktyki tego stanowiska.",
     "Etiuda End-User Licence Agreement": "Umowa licencyjna Etiudy",
@@ -10777,11 +10766,8 @@ What is typed here stays in this browser.`;
     "Show the timeline": "Pokaż oś czasu",
     "This conversation": "Ta rozmowa",
     "{KEY} back to the replies": "{KEY}: powrót do odpowiedzi",
-    "Each reply you send appears here, with what can follow it.": "Tu pojawi się każda wysłana odpowiedź, a obok to, co może po niej nastąpić.",
-    "Sent": "Wysłane",
+    "The last reply sent appears here, with what can follow it": "Tu pojawi się ostatnia wysłana odpowiedź i to, co może po niej nastąpić",
     "Now": "Teraz",
-    "One reply, on {WHEN}": "Jedna odpowiedź z {WHEN}",
-    "{N} replies since {SINCE}, the last on {LAST}": "{N} odpowiedzi od {SINCE}, ostatnia z {LAST}",
     "then": "potem",
     "To choose from next: {N}.": "Dalej do wyboru: {N}.",
     "Replies or the timeline": "Odpowiedzi albo oś czasu",
@@ -15553,7 +15539,6 @@ What is typed here stays in this browser.`;
     };
   }
   var TAB_PATH_MAX = 40;
-  var TAB_LOG_MAX = 200;
   function tabLogEntry(e) {
     return !!e && typeof e.id === "string" && !!e.id && Number.isFinite(e.at) && typeof e.l === "string" && Number.isInteger(e.b) && e.b >= 0;
   }
@@ -15563,8 +15548,7 @@ What is typed here stays in this browser.`;
     if (!tb || !at) return null;
     endPaxConversation(tb);
     const path = Array.isArray(tb.path) ? tb.path : [], prev = path.length ? path[path.length - 1] : null;
-    const log = Array.isArray(tb.log) ? tb.log : [], e = { id: at, at: Date.now(), l: String(how && how.l || ""), b: Math.max(0, (how && how.b) | 0) };
-    tb.log = (prev === at && log.length && log[log.length - 1].id === at ? log.slice(0, -1) : log).concat(e).slice(-TAB_LOG_MAX);
+    tb.log = [{ id: at, at: Date.now(), l: String(how && how.l || ""), b: Math.max(0, (how && how.b) | 0) }];
     if (prev === at) {
       clearTimeout(tabSaveTimer);
       tabSaveTimer = setTimeout(saveTabSession, 250);
@@ -15617,12 +15601,7 @@ What is typed here stays in this browser.`;
   }
   function tabPathNow() {
     const tb = tabs.find((x) => x.id === activeTabId);
-    return {
-      tab: tb ? tb.id : "",
-      path: tb && Array.isArray(tb.path) ? tb.path.slice() : [],
-      log: tb && Array.isArray(tb.log) ? tb.log.slice() : [],
-      name: tabCustomerName(tb)
-    };
+    return { tab: tb ? tb.id : "", path: tb && Array.isArray(tb.path) ? tb.path.slice() : [], log: tb && Array.isArray(tb.log) ? tb.log.slice() : [] };
   }
   function tabCustomerName(tb) {
     return tb ? paxFirstName(tb.pax) : "";
@@ -15978,7 +15957,7 @@ What is typed here stays in this browser.`;
         intentIdxs: (Array.isArray(t2.intentIds) ? t2.intentIds.map(intentIdxOfId) : Array.isArray(t2.intentIdxs) ? t2.intentIdxs : []).filter(intentOk),
         cats: Array.isArray(t2.cats) ? t2.cats.filter(catOk) : [],
         path: Array.isArray(t2.path) ? t2.path.filter((x) => typeof x === "string" && x).slice(-TAB_PATH_MAX) : [],
-        log: Array.isArray(t2.log) ? t2.log.filter(tabLogEntry).slice(-TAB_LOG_MAX) : [],
+        log: Array.isArray(t2.log) ? t2.log.filter(tabLogEntry).slice(-1) : [],
         paxNamed: Boolean(t2.paxNamed || String(t2.pax || "").trim()),
         customName: typeof t2.customName === "string" ? t2.customName : "",
         who: String(t2.who || "") || soleRole(),
@@ -20219,14 +20198,14 @@ What is typed here stays in this browser.`;
     });
     const at = (k) => EDITION_KINDS.indexOf(k);
     items.sort((x, y) => (y.commitment ? 1 : 0) - (x.commitment ? 1 : 0) || at(x.kind) - at(y.kind));
-    const counts2 = {};
+    const counts = {};
     EDITION_KINDS.forEach((k) => {
-      counts2[k] = 0;
+      counts[k] = 0;
     });
     items.forEach((i) => {
-      counts2[i.kind]++;
+      counts[i.kind]++;
     });
-    return { items, counts: counts2 };
+    return { items, counts };
   }
   function editionNoteText(c, ui) {
     const n = c && c.notes;
@@ -20464,10 +20443,10 @@ What is typed here stays in this browser.`;
     rec.list = rec.list.filter((x) => x.rev !== rev).concat([{ rev, e: editionNameOf(c).e, langs: catalogLangs(c).map((code) => ({ code })), notes: c.notes }]);
     keepNotes(c, rec);
   }
-  function leadNoteLoads(c, counts2) {
+  function leadNoteLoads(c, counts) {
     const rec = notesOf(c), mine = rec.list.find((x) => x.rev === +c.rev);
     if (!mine) return;
-    mine.counts = counts2;
+    mine.counts = counts;
     keepNotes(c, rec);
   }
   function leadNotesAsked(c) {
@@ -22348,8 +22327,9 @@ What is typed here stays in this browser.`;
   var card_counts_exports = {};
   __export(card_counts_exports, {
     cardInActiveCats: () => cardInActiveCats,
-    counts: () => counts,
     macroBlockCount: () => macroBlockCount,
+    pillCount: () => pillCount,
+    pillGone: () => pillGone,
     recountMacros: () => recountMacros,
     searchCatRank: () => searchCatRank,
     searchCounts: () => searchCounts,
@@ -22406,17 +22386,16 @@ What is typed here stays in this browser.`;
     eSCatRankKey = null;
     dropCatalogVocab();
     dropIntentKeywords();
-    counts = {};
     setCardCounts({});
     (cards || []).forEach((m) => {
-      if (!m) return;
-      cardCounts[m.c] = (cardCounts[m.c] || 0) + 1;
-      counts[m.c] = (counts[m.c] || 0) + macroBlockCount(m);
+      if (m) cardCounts[m.c] = (cardCounts[m.c] || 0) + 1;
     });
   }
-  var counts = {};
   function macroBlockCount(m) {
     return m ? parts(m, cardLang(m)).length : 0;
+  }
+  function totalReplyCount() {
+    return (cards || []).reduce((n, m) => n + (m && !m._hidden ? 1 : 0), 0);
   }
   function totalMacroCount() {
     return (cards || []).reduce((t2, m) => t2 + (m && m._hidden ? 0 : macroBlockCount(m)), 0);
@@ -22438,13 +22417,20 @@ What is typed here stays in this browser.`;
     (cards || []).forEach((m) => {
       if (!m || m._hidden) return;
       if (!cardMatchesSearch(m, terms)) return;
-      const n = macroBlockCount(m);
-      out[m.c] = (out[m.c] || 0) + n;
-      out.__all += n;
+      out[m.c] = (out[m.c] || 0) + 1;
+      out.__all++;
     });
     eSCounts = out;
     eSCountsKey = key;
     return out;
+  }
+  function pillCount(k) {
+    const sc = searchCounts();
+    if (sc) return (k === "" ? sc.__all : sc[k]) || 0;
+    return k === "" ? totalReplyCount() : cardCounts[k] || 0;
+  }
+  function pillGone(k) {
+    return !!k && (!!searchCounts() || !!intentIdxs.length) && !pillCount(k) && cats.indexOf(k) < 0;
   }
   var eSCatRankKey = null;
   function searchCatRank() {
@@ -24850,6 +24836,7 @@ What is typed here stays in this browser.`;
     const from = was ? originOf(modalOpener, () => document.getElementById("catNow")) : null;
     edBaseline = null;
     edReturn = null;
+    edSaidGone();
     const back = modalBack;
     modalBack = null;
     if (back && !alone) back();
@@ -24896,9 +24883,13 @@ What is typed here stays in this browser.`;
     });
     dismissNode(g);
   }
+  function edSaidGone() {
+    if (typeof hooks.saveSession === "function") hooks.saveSession();
+  }
   function closeModal() {
     edBaseline = null;
     edReturn = null;
+    edSaidGone();
     scStopCapture();
     modalBack = null;
     if (edHeld) {
@@ -26456,7 +26447,7 @@ What is typed here stays in this browser.`;
   var factsTyped = null;
   function keepFactsDraft(text) {
     const at = factsTyped ? factsTyped.at : eLayer(), was = factsTyped ? factsTyped.was : getFactsText();
-    if (text != null && text !== was) factsDrafts.set(at, { text, base: factsTyped ? factsTyped.base : factsWords() });
+    if (text != null && text !== was) factsDrafts.set(at, { text, was, base: factsTyped ? factsTyped.base : factsWords() });
     else factsDrafts.delete(at);
   }
   function factsUnsaved() {
@@ -26474,7 +26465,7 @@ What is typed here stays in this browser.`;
     });
     const panel = $("#factsPanel"), ta = $("#factsEdit");
     if (factsTyped && panel && panel.classList.contains("editing") && ta) {
-      if (ta.value !== factsTyped.was) out[factsTyped.at] = { text: ta.value, base: factsTyped.base };
+      if (ta.value !== factsTyped.was) out[factsTyped.at] = { text: ta.value, was: factsTyped.was, base: factsTyped.base };
       else delete out[factsTyped.at];
     }
     return out;
@@ -26493,12 +26484,20 @@ What is typed here stays in this browser.`;
     factsTyped = null;
     setFactsEditMode(false);
   }
+  function factsOver(d) {
+    const now = getFactsText();
+    if (typeof d.was !== "string" || d.was === now) return { text: d.text, base: d.base };
+    const got = mergeFacts(d.was, d.text, now), words = factsWords();
+    if (got.both && words !== d.base) sayAfterLoad("The team changed Quick facts you had edited. Your lines are kept under theirs.");
+    return { text: got.text, base: words };
+  }
   function exitFactsEdit(save, discard) {
     const panel = $("#factsPanel");
     if (!panel || !panel.classList.contains("editing")) return;
     const ta = $("#factsEdit");
     if (save) {
-      const next = ta ? ta.value : getFactsText(), base = factsTyped ? factsTyped.base : factsWords();
+      const typed2 = ta ? ta.value : getFactsText();
+      const over = factsOver(factsTyped ? { text: typed2, was: factsTyped.was, base: factsTyped.base } : { text: typed2, base: factsWords() }), next = over.text, base = over.base;
       if (next === defaultFacts()) {
         pack.facts = null;
         delete pack.factsBase;
@@ -26520,7 +26519,7 @@ What is typed here stays in this browser.`;
       factsDrafts.delete(at);
       if (text != null && text !== was) offerUndo("Changes not saved", () => {
         exitFactsEdit(false);
-        factsDrafts.set(at, { text, base });
+        factsDrafts.set(at, { text, was, base });
         if (eLayer() === at) openFactsPanel();
       }, null, originOf($("#factsCancelBtn"), () => $("#factsEditBtn")));
     } else {
@@ -26528,6 +26527,7 @@ What is typed here stays in this browser.`;
     }
     factsTyped = null;
     setFactsEditMode(false);
+    if (typeof hooks.saveSession === "function") hooks.saveSession();
   }
   function cancelFactsEdit() {
     const panel = $("#factsPanel");
@@ -26538,7 +26538,7 @@ What is typed here stays in this browser.`;
   function enterFactsEdit() {
     const ta = $("#factsEdit");
     if (!ta) return;
-    const draft = factsDrafts.get(eLayer());
+    const held2 = factsDrafts.get(eLayer()), draft = held2 ? factsOver(held2) : null;
     factsTyped = { at: eLayer(), was: getFactsText(), base: draft ? draft.base : factsWords() };
     ta.value = draft ? draft.text : getFactsText();
     setFactsEditMode(true);
@@ -28166,12 +28166,12 @@ What is typed here stays in this browser.`;
     const els = [], bs = [], moved = [], deltas = [], wEls = [], wStarts = [];
     pills.querySelectorAll(".pill").forEach((p) => {
       const k = pillKey(p), b = k !== void 0 && before.get(k);
-      if (b) {
+      if (b && p.offsetWidth) {
         els.push(p);
         bs.push(b);
       }
     });
-    const kids = Array.prototype.slice.call(pills.children), tops = kids.map((c) => c.offsetTop);
+    const kids = Array.prototype.filter.call(pills.children, (c) => c.offsetWidth > 0), tops = kids.map((c) => c.offsetTop);
     const lines = pillLines();
     els.forEach((p, i) => {
       const w = p.getBoundingClientRect().width;
@@ -29950,7 +29950,7 @@ What is typed here stays in this browser.`;
         if (hc.specific.indexOf(id) > -1) extra = " hint2";
         else if (hc.always.indexOf(id) > -1) extra = " hint";
       }
-      b.className = "pill" + (on ? " on" : "") + extra + (searchCounts() && id && !n ? " pill-nohit" : "");
+      b.className = "pill" + (on ? " on" : "") + extra + (pillGone(id) ? " pill-nohit" : "");
       b.innerHTML = (id ? catIconSvg(id) : '<svg class="e-pillall" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + ICON_ALL + "</svg>") + '<span class="pill-lab" data-i18n-skip>' + esc(label2) + "</span>" + (id ? '<span class="pill-r">' + (n || n === 0 ? "<b>" + n + "</b>" : "") + '<span class="pill-e" data-editcat="' + esc(id) + '" title="' + esc(t("Edit this category's names, icon and colour")) + '" aria-label="' + esc(t("Edit this category")) + '">' + ICON_EDIT + "</span></span>" : n || n === 0 ? " <b>" + n + "</b>" : "");
       b.dataset.k = id;
       b.setAttribute("role", "button");
@@ -29988,9 +29988,7 @@ What is typed here stays in this browser.`;
       };
       pills.appendChild(b);
     };
-    const _sc = searchCounts();
-    const PN = (k) => _sc ? k === "" ? _sc.__all || 0 : _sc[k] || 0 : k === "" ? totalMacroCount() : counts[k] || 0;
-    mk("", t("All"), PN(""), false);
+    mk("", t("All"), pillCount(""), false);
     pills.firstChild.title = t("Show all categories; double-click to reset their order");
     pills.firstChild.ondblclick = () => animateReorder(() => {
       setCatOrder(Object.keys(CATS));
@@ -30001,7 +29999,7 @@ What is typed here stays in this browser.`;
     if (edN) pills.appendChild(editionPill(edN));
     displayCatOrder(hc).forEach((k) => {
       if (!CATS[k]) return;
-      mk(k, CATS[k], PN(k), true);
+      mk(k, CATS[k], pillCount(k), true);
     });
     const add = document.createElement("button");
     add.type = "button";
@@ -30092,8 +30090,8 @@ What is typed here stays in this browser.`;
     if (!pills || mgReduceMotion()) return null;
     const before = /* @__PURE__ */ new Map();
     pills.querySelectorAll(".pill").forEach((p) => {
-      const k = pillKey(p);
-      if (k !== void 0) before.set(k, p.getBoundingClientRect());
+      const k = pillKey(p), r = p.getBoundingClientRect();
+      if (k !== void 0 && r.width) before.set(k, r);
     });
     return before;
   }
@@ -32044,7 +32042,7 @@ What is typed here stays in this browser.`;
         const on = entrySel && entrySel.id === m.id && entrySel.vi === vi ? " sel" : "";
         const label2 = m.seq ? "" : altLabelAt(m, _L, vi);
         const tag = word + (label2 ? " " + label2 : many ? " " + (vi + 1) + "/" + ps.length : "");
-        return '<div class="txt' + cls + on + '" role="button" data-v="' + vi + '" data-l="' + esc(_L) + '"' + (many ? ' title="' + esc(t("Click to copy, or drag to reorder these")) + '"' : ' title="' + esc(t("Click to copy")) + '"') + '><span class="tag">' + esc(tag) + "</span>" + (tag.length > 4 ? '<i class="troom" style="--n:' + tag.length + '"></i>' : "") + (edDiff && edDiff[vi] != null ? edDiff[vi] : escFilled(fill(p, m, true))) + "</div>";
+        return '<div class="txt' + cls + on + '" role="button" data-v="' + vi + '" data-l="' + esc(_L) + '"' + (many ? ' title="' + esc(t("Click to copy, or drag to reorder these")) + '"' : ' title="' + esc(t("Click to copy")) + '"') + '><span class="tag">' + (m.seq ? esc(tag) : '<i class="lm">' + esc(word) + "</i>" + esc(tag.slice(word.length))) + "</span>" + (tag.length > 4 ? '<i class="troom" style="--n:' + tag.length + '"></i>' : "") + (edDiff && edDiff[vi] != null ? edDiff[vi] : escFilled(fill(p, m, true))) + "</div>";
       }).join("");
     } else {
       cardH += '<div class="miss">' + esc(t("No {LANG} version for this reply").replace("{LANG}", _L.toUpperCase())) + " - " + esc(t("switch to {LANG} to use it").replace("{LANG}", other.toUpperCase())) + ".</div>";
@@ -32360,13 +32358,7 @@ What is typed here stays in this browser.`;
     return Array.prototype.map.call(pills.querySelectorAll(".pill[data-k]"), (el) => el.dataset.k);
   }
   function navPillEnd(dir) {
-    let keys = listPillKeys();
-    if (!keys.length) return false;
-    const sc = searchCounts();
-    if (sc) {
-      const live = keys.filter((k2) => !k2 || (sc[k2] || 0) > 0);
-      if (live.length > 1) keys = live;
-    }
+    const keys = listPillKeys().filter((k2) => !pillGone(k2));
     const real = keys.filter(Boolean);
     if (!real.length) return false;
     const k = dir > 0 ? real[real.length - 1] : real[0];
@@ -32382,13 +32374,8 @@ What is typed here stays in this browser.`;
     return true;
   }
   function navPill(dir) {
-    let keys = listPillKeys();
+    const keys = listPillKeys().filter((k2) => !pillGone(k2));
     if (!keys.length) return false;
-    const sc = searchCounts();
-    if (sc) {
-      const live = keys.filter((k2) => !k2 || (sc[k2] || 0) > 0);
-      if (live.length > 1) keys = live;
-    }
     let i;
     if (!cats.length) i = 0;
     else {
@@ -32429,18 +32416,23 @@ What is typed here stays in this browser.`;
   }
   function writePillCounts() {
     if (!pills) return;
-    const sc = searchCounts();
     const els = Array.prototype.slice.call(pills.querySelectorAll(".pill[data-k]"));
     const before = capturePills();
     const w0 = els.map((el) => el.getBoundingClientRect().width);
+    let regrouped = false;
     els.forEach((el) => {
-      const k = el.dataset.k, b = el.querySelector("b");
-      if (!b) return;
-      const n = sc ? k === "" ? sc.__all || 0 : sc[k] || 0 : k === "" ? totalMacroCount() : counts[k] || 0;
-      b.textContent = String(n);
-      el.classList.toggle("pill-nohit", !!sc && !n && k !== "");
+      const k = el.dataset.k, b = el.querySelector("b"), gone = pillGone(k);
+      if (b) b.textContent = String(pillCount(k));
+      if (el.classList.contains("pill-nohit") === gone) return;
+      el.classList.toggle("pill-nohit", gone);
+      regrouped = true;
     });
-    tweenPillWidths(els, w0, before);
+    if (!regrouped) {
+      tweenPillWidths(els, w0, before);
+      return;
+    }
+    flipPills(before);
+    schedulePillsCollapse();
   }
   function tweenPillWidths(els, w0, before) {
     if (mgReduceMotion()) return;
@@ -32467,7 +32459,7 @@ What is typed here stays in this browser.`;
     });
     pills._eWN = [];
     const lines = pillLines();
-    const kids = Array.prototype.slice.call(pills.children);
+    const kids = Array.prototype.filter.call(pills.children, (el) => el.offsetWidth > 0);
     const end = /* @__PURE__ */ new Map();
     kids.forEach((el) => {
       const r = el.getBoundingClientRect();
@@ -32476,7 +32468,7 @@ What is typed here stays in this browser.`;
     const grew = /* @__PURE__ */ new Map();
     els.forEach((el, i) => {
       const box = end.get(el);
-      if (!box || !(box.w > 0) || Math.abs(box.w - w0[i]) < 1.5) return;
+      if (!box || !(w0[i] > 0) || Math.abs(box.w - w0[i]) < 1.5) return;
       el.style.transition = "none";
       el.style.width = w0[i] + "px";
       grew.set(el, { w0: w0[i], w1: box.w });
@@ -33892,8 +33884,32 @@ What is typed here stays in this browser.`;
     }
     return { hits, sc };
   }
+  var searchWords = () => String(intentEl && intentEl.value || "").trim();
   function searchMissHtml() {
-    return '<div class="empty">' + esc(t("A different word may do better.")) + "<br><br>" + esc(t("{KEY} clears the search and the scenarios and shows every reply.")).replace("{KEY}", "<kbd>Esc</kbd>") + "</div>";
+    return '<div class="empty"><p class="e-none">' + esc(t("No reply for {WHAT}")).split("{WHAT}").join("<b>" + esc(searchWords()) + "</b>") + "</p><p>" + esc(t("{KEY} clears the search.")).replace("{KEY}", "<kbd>Esc</kbd>") + "</p></div>";
+  }
+  function sayFound(terms, wordN) {
+    const el = $("#found");
+    if (!el) return;
+    let n = 0, what = "", form = "{COUNT} for {WHAT}";
+    if (terms.length) {
+      n = wordN;
+      what = wordN ? searchWords() : "";
+    } else if (intentIdxs.length) {
+      n = shown.filter((m) => cardHitsSelectedIntent(m)).length;
+      what = intentIdxs.map((i) => intentNavName(i)).filter(Boolean).join(", ");
+    } else if (cats.length) {
+      n = shown.length;
+      what = cats.map((k) => CATS[k] || k).join(", ");
+      form = "{COUNT} in {WHAT}";
+    }
+    const html = what && shown.length ? t(form).split("{COUNT}").join(esc(counted(n, "{N} reply", "{N} replies")).replace(/\d+/, "<b>$&</b>")).split("{WHAT}").join("<b>" + esc(what) + "</b>") : "";
+    list.classList.toggle("e-few", !!html && n > 0 && n <= 6);
+    if (el.eSaid === html) return;
+    el.eSaid = html;
+    el.innerHTML = html;
+    el.hidden = !html;
+    if (html) hugDottedGround(el);
   }
   function meaningBoundaryHtml(wordCount, tailCount, noMatchHtml, label2) {
     if (!tailCount) return "";
@@ -33918,6 +33934,7 @@ What is typed here stays in this browser.`;
     const wordN = mixed ? ranked.hits.length : 0;
     const tailN = mixed ? mixed.length - ranked.hits.length : 0;
     setShown(mixed || ranked.hits);
+    sayFound(terms, mixed ? wordN : shown.length);
     if (!shown.length) {
       const oneCat = cats.length === 1 ? cats[0] : null;
       list.innerHTML = terms.length ? searchMissHtml() : wholeThingEmpty() && teamJoinShown() ? teamJoinEmptyHtml() : wholeThingEmpty() ? '<div class="empty empty-desk"><h2>' + esc(t("Etiuda Desk is ready for its first replies.")) + "</h2>" + (teamCanJoin() ? '<p class="e-lede">' + esc(t("Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.")) + '</p><div class="e-joinp" id="emptyJoinPanel"><div class="e-join-t">' + ICON_TEAM + esc(t("Join your team")) + "</div><p>" + esc(t("The team leader invites this account by its email address. The invitation appears here.")) + '</p><div class="e-joinp-slot" id="emptyInvite"></div><div class="e-joinp-hint">' + esc(t("No invitation yet? The team leader sends one.")) + '</div></div><div class="mid-or">' + esc(t("Working on your own?")) + ' <button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + "</button></div>" : '<button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + "</button>") + "</div>" : oneCat ? cardCounts[oneCat] ? "" : '<div class="empty empty-cat">' + catIconSvg(oneCat, "cat-ic empty-ic") + esc(t("This category is empty.")) + "<br><br>" + esc(t("Press")) + " " + chordChips("newCard") + " " + esc(t("to create a reply here.")) + "</div>" : '<div class="empty">' + esc(t("Nothing here yet.")) + "</div>";
@@ -34078,7 +34095,7 @@ What is typed here stays in this browser.`;
   var ABOUT_NEW = [
     { title: "The team's catalog in revisions.", body: "When the team leader publishes a new revision, it loads between conversations, never during one, and the desk then shows what changed." },
     { title: "Signed by the team leader.", body: "Etiuda Desk checks the team leader's signature on every revision and marks a file changed after signing." },
-    { title: "The timeline.", body: "Space turns from the replies to the timeline of the conversation in front: what has been sent, the last one whole, and what can follow it. Space again brings the replies back." },
+    { title: "The timeline.", body: "Space turns from the replies to the timeline of the conversation in front: the last reply sent, whole, and what can follow it. Space again brings the replies back." },
     { title: "Next replies on {KEY1} to {KEY4}.", body: "After each reply sent, up to four that can follow wait one key each: the catalog's own first, then those this desk has learnt." }
   ];
   function aboutDay(iso) {
@@ -43228,14 +43245,14 @@ What is typed here stays in this browser.`;
   }
   function loadedMeta(stamp, split) {
     const held2 = editionNameOf({ version: E_CATALOG_VERSION, rev: E_CATALOG_REV }), ver = held2.r != null || held2.e ? editionLabel(held2) : "";
-    const counts2 = catalogCountsLine(
+    const counts = catalogCountsLine(
       "{CARDS} · {MACROS} · {INTENTS} · {CATEGORIES}",
       (cards || []).length,
       totalMacroCount(),
       liveIntentCount(),
       Object.keys(CATS).length
     );
-    const parts2 = [ver || stamp, counts2].filter(Boolean).map(esc);
+    const parts2 = [ver || stamp, counts].filter(Boolean).map(esc);
     const all = parts2.concat(ecAwaitingHtml(liveAwaiting()));
     return split ? [ver || stamp ? esc(ver || stamp) : "", all.slice(ver || stamp ? 1 : 0).join(" · ")] : all.join(" · ");
   }
@@ -49098,8 +49115,6 @@ What is typed here stays in this browser.`;
   // src/modules/lanes.js
   var lanes_exports = {};
   __export(lanes_exports, {
-    TRAIL_SHOWN: () => TRAIL_SHOWN,
-    laneSince: () => laneSince,
     lanesKey: () => lanesKey,
     lanesKeyFree: () => lanesKeyFree,
     lanesOpen: () => lanesOpen,
@@ -49205,7 +49220,7 @@ What is typed here stays in this browser.`;
     const now = tabPathNow(), path = now.path, from = path.length ? path[path.length - 1] : null;
     const live = new Map((cards || []).filter((m) => m && m.id).map((m) => [String(m.id), m]));
     const rows = from == null ? [] : dockList(from, live, statsLearntAfter(pack, from), new Set(path));
-    return { tab: now.tab, from, rows, live, path, log: now.log || [], name: now.name || "" };
+    return { tab: now.tab, from, rows, live, path, log: now.log || [] };
   }
   function syncNextDock(arrived) {
     const fab = dockFab();
@@ -49385,7 +49400,6 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/lanes.js
-  var TRAIL_SHOWN = 6;
   var LN_DOT = " " + String.fromCharCode(183) + " ";
   var lanesOn = false;
   var laneFresh = false;
@@ -49466,30 +49480,19 @@ What is typed here stays in this browser.`;
   function laneState() {
     const now = dockNow(), live = now.live, path = now.path.map(String);
     const nowCard = now.from != null ? live.get(String(now.from)) || null : null;
-    const log = now.log.length && String(now.log[now.log.length - 1].id) === String(now.from) ? now.log : path.map((id) => ({ id }));
-    const sent = log.slice(0, -1).filter((e) => live.has(String(e.id))), last = log.length ? log[log.length - 1] : null;
+    const last = now.log.find((e) => String(e.id) === String(now.from)) || null;
     const fold2 = nowCard ? nextFoldState(nowCard, baseCard(nowCard.id), pack.overrides && pack.overrides[nowCard.id], live) : null;
     const rows = (fold2 ? fold2.rows.map((e) => ({ id: e.to, learnt: false, n: 0 })) : []).concat(now.rows.filter((r) => r.learnt));
     const after = rows.map((r) => dockList(r.id, live, statsLearntAfter(pack, r.id), new Set(path.concat(r.id))));
-    return { now, live, nowCard, log, last, sent, rows, after };
+    return { now, live, nowCard, last, rows, after };
   }
   var laneClock = (ms) => {
     const d = new Date(ms);
     return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
   };
-  function laneSince(log) {
-    const n = (log || []).length;
-    if (!n || !log.every((e) => Number.isFinite(e.at))) return "";
-    const last = dateWords(log[n - 1].at, { time: true });
-    return n === 1 ? t("One reply, on {WHEN}").replace("{WHEN}", last) : t("{N} replies since {SINCE}, the last on {LAST}").replace("{N}", String(n)).replace("{SINCE}", dateWords(log[0].at, { time: true })).replace("{LAST}", last);
-  }
   function laneWhen(e) {
     const w = [Number.isFinite(e && e.at) ? laneClock(e.at) : "", e && e.l ? String(e.l).toUpperCase() : ""].filter(Boolean).join(LN_DOT);
     return w ? '<span class="ln-when">' + esc(w) + "</span>" : "";
-  }
-  function laneSentHtml(st, e, i) {
-    const m = st.live.get(String(e.id));
-    return '<div class="ln-sent" style="grid-row:' + (i + 2) + '"><div class="ln-sent-h">' + (Number.isFinite(e.at) ? '<span class="ln-at">' + esc(laneClock(e.at)) + "</span>" : "") + laneTitleHtml(m) + (e.l ? '<span class="ln-lang">' + esc(String(e.l).toUpperCase()) + "</span>" : "") + "</div></div>";
   }
   function laneTitleHtml(m) {
     return catIconSvg(m.c, "cat-ic") + '<span class="ctitle">' + esc(cardTitle(m)) + "</span>" + (cardCommits(m) ? stampHtml("cstamp") : "");
@@ -49516,27 +49519,22 @@ What is typed here stays in this browser.`;
   }
   function lanesHtml(st) {
     const back = String(t("{KEY} back to the replies")).split("{KEY}");
-    const since = laneSince(st.log);
-    const head = '<div class="ln-head">' + (st.now.name ? '<span class="ln-title" data-i18n-skip>' + esc(st.now.name) + "</span>" : '<span class="ln-title">' + esc(t("This conversation")) + "</span>") + (since ? '<span class="ln-since">' + esc(since) + "</span>" : "") + '<span class="tab-beads" aria-hidden="true">' + tabBeadsHtml(pathBeads(st.now.path)) + '</span><span class="ln-hint">' + esc(back[0] || "") + "<kbd>" + esc(formatActionChord("lanes")) + "</kbd>" + esc(back.slice(1).join("{KEY}")) + "</span></div>";
+    const head = '<div class="ln-head"><span class="ln-hint">' + esc(back[0] || "") + "<kbd>" + esc(formatActionChord("lanes")) + "</kbd>" + esc(back.slice(1).join("{KEY}")) + "</span></div>";
     const m = st.nowCard;
-    if (!m) return head + '<p class="ln-empty">' + esc(t("Each reply you send appears here, with what can follow it.")) + "</p>";
-    const k = st.sent.length, slot = catSlot(m.c), l = cardLang(m), blocks2 = parts(m, l).length;
+    if (!m) return head + '<p class="ln-empty">' + esc(t("The last reply sent appears here, with what can follow it")) + "</p>";
+    const slot = catSlot(m.c), l = cardLang(m), blocks2 = parts(m, l).length;
     let blk = "";
     for (let i = 0; i < blocks2; i++) blk += '<div class="txt ln-blk" role="button" data-b="' + i + '">' + escFilled(laneBody(m, i)) + "</div>";
     const rows = st.rows.map((r, i) => laneRowHtml(st, r, i)).join("");
-    const crumbs = st.sent.slice(-TRAIL_SHOWN), older = st.sent.length > crumbs.length;
-    const trail = k ? '<div class="ln-trail" role="list" aria-label="' + esc(t("Sent")) + '">' + crumbs.map((e, i) => '<span class="ln-crumb' + (i === 0 && older ? " ln-older" : "") + '" role="listitem">' + laneTitleHtml(st.live.get(String(e.id))) + "</span>").join("") + "</div>" : "";
-    const nextAt = Math.max(2, k);
-    return head + trail + '<div class="ln-cols" style="grid-template-rows:auto repeat(' + k + ',auto) auto 1fr"><div class="ln-h ln-h1">' + esc(t("Sent")) + '</div><div class="ln-h ln-h2">' + esc(t("Now")) + '</div><div class="ln-h ln-h3">' + esc(t("Next")) + "</div>" + st.sent.map((e, i) => laneSentHtml(st, e, i)).join("") + '<div class="card ln-now"' + (slot >= 0 ? ' data-ec="' + slot + '"' : "") + ' style="grid-row:' + (k + 2) + '"><div class="chead">' + laneTitleHtml(m) + laneWhen(st.last) + "</div>" + blk + '</div><div class="ln-next" style="grid-row:' + nextAt + " / span " + (k + 4 - nextAt) + '">' + rows + '</div><svg class="ln-wires" aria-hidden="true"></svg></div>';
+    return head + '<div class="ln-cols"><div class="ln-h ln-h-now">' + esc(t("Now")) + '</div><div class="ln-h ln-h-next">' + esc(t("Next")) + '</div><div class="card ln-now"' + (slot >= 0 ? ' data-ec="' + slot + '"' : "") + '><div class="chead">' + laneTitleHtml(m) + laneWhen(st.last) + "</div>" + blk + '</div><div class="ln-next">' + rows + '</div><svg class="ln-wires" aria-hidden="true"></svg></div>';
   }
   function drawWires() {
     const el = lanesEl(), cols = el && el.querySelector(".ln-cols"), svg = cols && cols.querySelector(".ln-wires");
     if (!svg) return;
     const o = cols.getBoundingClientRect();
     const at = (r) => ({ l: r.left - o.left, t: r.top - o.top, r: r.right - o.left, b: r.bottom - o.top, y: (r.top + r.bottom) / 2 - o.top });
-    const now = cols.querySelector(".ln-now"), nh = now && now.querySelector(".chead");
-    if (!now || !nh) return;
-    const h = at(nh.getBoundingClientRect());
+    const now = cols.querySelector(".ln-now");
+    if (!now) return;
     let d = "", arrows = "", ports = "";
     const arrow = (x, y) => {
       arrows += '<path class="ln-arrow" d="M' + (x - 1) + " " + y + 'l-9 -4.5v9z"/>';
@@ -49544,16 +49542,6 @@ What is typed here stays in this browser.`;
     const port = (x, y) => {
       ports += '<circle class="ln-dot" cx="' + x + '" cy="' + y + '" r="6"/>';
     };
-    const sent = [...cols.querySelectorAll(".ln-sent")].filter((e) => e.getClientRects().length);
-    if (sent.length) {
-      const heads = sent.map((e) => at((e.firstElementChild || e).getBoundingClientRect()));
-      const box = at(sent[sent.length - 1].getBoundingClientRect());
-      const x = box.l + 4, y0 = heads[0].y;
-      d += '<path class="ln-w" d="M' + x + " " + y0 + "V" + (h.y - 10) + "Q" + x + " " + h.y + " " + (x + 10) + " " + h.y + "H" + (h.l - 9) + '"/>';
-      if (cols.querySelector(".ln-older")) d += '<path class="ln-w ln-w-learnt" d="M' + x + " " + (y0 - 18) + "V" + y0 + '"/>';
-      arrow(h.l, h.y);
-      heads.forEach((q) => port(x, q.y));
-    }
     const slab = now.querySelector(".txt") || now, n = at(slab.getBoundingClientRect());
     const rows = [...cols.querySelectorAll(".ln-row")];
     rows.forEach((row2, i) => {
@@ -49599,8 +49587,7 @@ What is typed here stays in this browser.`;
   function walkTo(el, was, say) {
     const cols = el.querySelector(".ln-cols"), now = cols && cols.querySelector(".ln-now");
     if (!now) return false;
-    const sent = [...el.querySelectorAll(".ln-sent, .ln-crumb")].filter((e) => e.getClientRects().length).pop();
-    const o = cols.getBoundingClientRect(), n = now.getBoundingClientRect(), s = sent ? sent.getBoundingClientRect() : null, a = was.at, r = was.row;
+    const o = cols.getBoundingClientRect(), n = now.getBoundingClientRect(), a = was.at, r = was.row;
     const fan = [...cols.querySelectorAll(".ln-next > *")], wires = cols.querySelector(".ln-wires");
     const travel = { duration: M_MS.travel, easing: E_SPRING_OK ? E_SPRING : E_EASE };
     const run = (e, k, t2) => {
@@ -49612,8 +49599,7 @@ What is typed here stays in this browser.`;
     g.setAttribute("aria-hidden", "true");
     g.inert = true;
     cols.appendChild(g);
-    run(g, s ? [{ transformOrigin: "0 0", transform: "none", opacity: 1 }, { transformOrigin: "0 0", transform: "translate(" + Math.round(s.left - a.left) + "px," + Math.round(s.top - a.top) + "px) scale(" + Math.min(1, s.width / a.width) + "," + s.height / a.height + ")", opacity: 0 }] : [{ opacity: 1 }, { opacity: 0 }], Object.assign({ fill: "forwards" }, travel));
-    if (sent) run(sent, [{ opacity: 0 }, { opacity: 1 }], { duration: M_MS.reveal, delay: M_MS.travel * 0.6, easing: E_EASE, fill: "backwards" });
+    run(g, [{ opacity: 1 }, { opacity: 0 }], Object.assign({ fill: "forwards" }, travel));
     run(now, r ? [{ transformOrigin: "0 0", transform: "translate(" + Math.round(r.left - n.left) + "px," + Math.round(r.top - n.top) + "px) scale(" + r.width / n.width + "," + r.height / n.height + ")" }, { transformOrigin: "0 0", transform: "none" }] : [{ opacity: 0, transform: "translateY(8px) scale(.985)" }, { opacity: 1, transform: "none" }], travel);
     fan.forEach((e, i) => run(
       e,
@@ -51796,7 +51782,6 @@ What is typed here stays in this browser.`;
   Object.defineProperty(globalThis, "eShedNat", { get: () => eShedNat });
   Object.defineProperty(globalThis, "eRowNat", { get: () => eRowNat });
   Object.defineProperty(globalThis, "RAIL_DOCK_MIN", { get: () => RAIL_DOCK_MIN });
-  Object.defineProperty(globalThis, "counts", { get: () => counts });
   Object.defineProperty(globalThis, "ePackEpoch", { get: () => ePackEpoch });
   Object.defineProperty(globalThis, "railSel", { get: () => railSel, set: (v) => setRailSel(v) });
   Object.defineProperty(globalThis, "railOrder", { get: () => railOrder, set: (v) => setRailOrder(v) });
