@@ -6787,7 +6787,7 @@ function forgetLead(team) {
   const noteInMirror = deskBranch && mirrorOfTeam ? path.join(mirrorOfTeam, "desks", branchIdOf(deskBranch.sign.pub), IN_USE_STEM + ".ec") : "";
   /* What the team was called, kept past its forgetting so that a door back to it is offered by name. */
   const was = teamShown[team];
-  if (was && (was.name || was.lead)) teamKnown[team] = { public: teamPins[team].public, name: was.name || "", lead: was.lead || "" }; /* plant:leave-names */
+  if (was && (was.name || was.lead)) teamKnown[team] = { public: teamPins[team].public, name: was.name || "", lead: was.lead || "" };
   delete teamPins[team];
   delete teamKeys[team];
   delete teamShown[team];
@@ -6848,7 +6848,7 @@ function leaveTeam(team) {
   if (deskKeys === undefined) deskKeys = readDesk();
   /* What forgetLead would refuse keeps nothing, so no catalog is marked left for a team that stays. */
   if (!SEALED_TEAM_RE.test(team) || !teamPins[team] || policyWaits() || policyHoldsTeam(team, readJoinPolicy("en"))) return joinView();
-  if (!keepTeamCatalogs(team, "")) return Object.assign({}, joinView(), { refused: "kept" }); /* plant:leave-keeps */
+  if (!keepTeamCatalogs(team, "")) return Object.assign({}, joinView(), { refused: "kept" });
   return forgetLead(team);
 }
 

@@ -4419,7 +4419,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   display:grid!important;grid-template-columns:var(--cols)!important;align-items:center;gap:0 14px;box-sizing:border-box
 }
 /* A reply a search leaves out stays out: the grid above is !important and would draw it over its hidden mark. */
-.mg-cat-body .manage-row.mg-card[hidden]{display:none!important} /* plant:library-row-hidden */
+.mg-cat-body .manage-row.mg-card[hidden]{display:none!important}
 .lw-head{
   padding:9px 12px 9px 10px;font:600 11.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
   border-bottom:1px solid var(--line-strong);position:sticky;top:-24px;background:var(--panel);z-index:3;user-select:none
@@ -42577,7 +42577,7 @@ What is typed here stays in this browser.`;
       const ownEntry = ownOf(heldId);
       const ownReached = !!(ownEntry && ownEntry.reached);
       const holdsEdits = deskBranchHolds();
-      const inTeam = !heldOff() && (!!(content && content.team) || teamLeads().some((l) => l && !l.removed) || onAt >= 0 && files[onAt].leadSigned === true);
+      const inTeam = !heldOff() && (!!(content && content.team) || teamLeads().some((l) => l && !l.removed) || heldCatalogTrust() === V2_SIG_VALID);
       const keptLine = !inTeam ? t("Your edits are saved on this computer.") : t("Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.");
       const mineLine = ownEntry || holdsEdits ? ecMineHtml(ownReached ? t("Your edits are with the team") : keptLine, true) : "";
       const extraFor = (id, on) => on ? mineLine : id && id !== heldId && ownOf(id) ? ecMineHtml(t("Your edits to it come back when it is loaded again"), false) : "";

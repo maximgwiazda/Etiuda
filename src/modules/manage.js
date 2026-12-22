@@ -1036,7 +1036,7 @@ let libQuery="";
 const libFind=()=>t("Search the library");
 /* With no catalog in use and nothing of the person's own, every section but All sections and Catalog & data stays greyed and
    inaccessible like Teams in Settings, in its own place in the order. */
-const libHasCatalog=()=>catalogLoaded() || !!storedCatalog() || catalogEdited(); /* plant:library-own-opens */
+const libHasCatalog=()=>catalogLoaded() || !!storedCatalog() || catalogEdited();
 function libOffTitle(){ return ' title="'+esc(t("Needs a catalog"))+'"'; }
 const libSections=()=>{
   const noCat=!libHasCatalog();

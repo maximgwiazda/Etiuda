@@ -137,7 +137,7 @@ function flowColumns(grid){
   const kids=[...grid.children];
   /* A column a section is placed in stays a column of the grid while it is placed there, so after a change of width the
      sections are unplaced before the columns are counted. */
-  if(flowWidth.get(grid)!==grid.clientWidth){ /* plant:flow-recount */
+  if(flowWidth.get(grid)!==grid.clientWidth){
     flowWidth.set(grid, grid.clientWidth);
     kids.forEach(k=>{ k.style.gridRow=""; k.style.gridColumn=""; k.style.marginTop=""; });
   }

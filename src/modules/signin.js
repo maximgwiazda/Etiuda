@@ -554,7 +554,7 @@ function deskDoorState(v){
   /* A certificate that ran out while the seat's own end is later was never checked again: nothing has ended. With no certificate, the
      service gave the seat up. */
   const unchecked=!works && v.signedIn && v.seat!=="none" && v.stoppedAt>0 && ends>v.stoppedAt && !(v.ended>0) && !signinNoSeat(v)
-    && ["signin","no-role","signin-notassigned","removed","replaced"].indexOf(v.refused)<0; /* plant:door-unchecked */
+    && ["signin","no-role","signin-notassigned","removed","replaced"].indexOf(v.refused)<0;
   let state="none";
   if(works && v.ended>0) state="ended"; /* plant:door-state-ended */
   else if(!works && v.signedIn && v.freed>0 && v.refused!=="no-role") state="freed"; /* plant:door-state-freed */
@@ -807,10 +807,10 @@ function doorLaterLine(v, ds){
   if(signinNoSeat(v) && (signinManaged(v) || v.licenceManaged)) /* plant:door-managed-full */
     return t("Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.");
   /* A seat refused with no request sent waits on no leader, so only the seat is spoken of. */
-  if(signinNoSeat(v) && v.refused!=="trial-full" && !v.askLead && !v.joinWait && !(v.asked&&v.asked.length)) /* plant:door-noseat-unasked */
+  if(signinNoSeat(v) && v.refused!=="trial-full" && !v.askLead && !v.joinWait && !(v.asked&&v.asked.length))
     return t("Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.");
   /* A stop with no date is said without one, and with no reason either as no seat for the account. */
-  if(ds.state==="stopped" && !ds.stoppedAt) /* plant:door-stopped-undated */
+  if(ds.state==="stopped" && !ds.stoppedAt)
     return deskWhySentence(ds.why, ds.lead) ? named(t("Etiuda Desk stopped: {WHY}. A licence, a purchase or a team leader's invitation restores it."),"{WHY}",deskWhySentence(ds.why, ds.lead))
       : signinSay("nolicence", v).join(" ");
   if(ds.state==="stopped" && ds.why==="own") return named(t("The licence for this account ended on {DATE}. A purchase or a team leader's invitation restores Etiuda Desk."),"{DATE}",day(ds.stoppedAt)); /* plant:door-licence-ended */
@@ -828,7 +828,7 @@ function doorLaterHtml(v, ds){
   let acts="";
   if(managedFull) acts=doorPress(t("Check now"), true, "check");
   else if(replaced) acts=doorPress(t("Sign in again"), true, "another"); /* plant:door-replaced-again */
-  else if(unchecked) acts=doorPress(t("Sign in again"), true, "another")+doorPress(t("Check now"), false, "check"); /* plant:door-unchecked-acts */
+  else if(unchecked) acts=doorPress(t("Sign in again"), true, "another")+doorPress(t("Check now"), false, "check");
   else{
     if(checkFilled) acts+=doorPress(t("Check now"), true, "check");
     if(buyOffered()) acts+=doorPress(t("Buy a licence"), !checkFilled, "buy"); /* plant:door-buy-order */

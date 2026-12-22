@@ -516,9 +516,9 @@ function paintCatalogList(){
     const ownEntry=ownOf(heldId);
     const ownReached=!!(ownEntry && ownEntry.reached);
     const holdsEdits=deskBranchHolds();
-    /* A desk on no team has nobody to send them to: a team is one the desk joined, or a team leader's file in use, and not one left. */
-    const inTeam=!heldOff() && (!!(content && content.team) || teamLeads().some(l=>l && !l.removed) || (onAt>=0 && files[onAt].leadSigned===true));
-    const keptLine=!inTeam ? t("Your edits are saved on this computer.") /* plant:line-no-team */
+    /* A desk on no team has nobody to send them to: a team is one the desk joined, or a signed catalog in use, and not one left. */
+    const inTeam=!heldOff() && (!!(content && content.team) || teamLeads().some(l=>l && !l.removed) || heldCatalogTrust()===V2_SIG_VALID);
+    const keptLine=!inTeam ? t("Your edits are saved on this computer.")
       : t("Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.");
     const mineLine=(ownEntry || holdsEdits)
       ? ecMineHtml(ownReached
@@ -551,7 +551,7 @@ function paintCatalogList(){
     if((held||catalogLoaded()||(cards||[]).length) && onAt<0 && deskOn<0){
       const share=rowShareParts(heldId,held&&held.pin,content);
       /* Where only the person's own replies are on screen the row is named for them, never as a catalog that is loaded. */
-      const rowName=held || catalogLoaded() ? shownCatalogName(catalogFileName()) : t("Your own replies"); /* plant:row-own-replies */
+      const rowName=held || catalogLoaded() ? shownCatalogName(catalogFileName()) : t("Your own replies");
       tops.unshift({id:heldId, sha:String(held&&held.pin||""), on:true, team:!!off, html:ecRowHtml({ name:rowName, stale:!!off,
         loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team)||!!off, trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:offLine+mineLine,
         lockHtml:off?"":share.lockHtml, teamHtml:off?"":share.teamHtml })});
