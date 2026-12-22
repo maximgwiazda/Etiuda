@@ -1000,6 +1000,7 @@ UI_STRINGS.pl={
   "Undo":"Cofnij",
   "Take back what was just done, while its Undo button is on screen":"Cofa to, co przed chwilą zrobiono, dopóki widać przycisk Cofnij",
   "Changes not saved":"Nie zapisano zmian",
+  "The team changed Quick facts you had edited. Your lines are kept under theirs.":"Zespół zmienił szybkie fakty, które masz po swojemu. Twoje wiersze są pod wierszami zespołu.",
   "The replies made without a catalog are kept. They come back when the catalog is ejected.":"Odpowiedzi utworzone bez katalogu zostają. Wrócą po odłączeniu katalogu.",
   "Category added":"Dodano kategorię",
   "Category deleted":"Usunięto kategorię",
@@ -2233,6 +2234,15 @@ function toast(m, ms, refusal, stamped){
   else put();
   tt=setTimeout(()=>el.classList.remove("show"),toastDurationMs(m,ms,stamped)+(dip?M_MS.dismiss:0));
 }
+/* Said once the desk has started again, after any toast already up: the load's and the boot's speak at the same moment. */
+function sayAfterLoad(words){
+  const speak=()=>{
+    const el=document.getElementById("toast");
+    if(el && el.classList.contains("show")) return setTimeout(speak,400);
+    toast(words);
+  };
+  setTimeout(speak,1400);
+}
 /* A REFUSAL IS NOT A CONFIRMATION: its own ground and the warning glyph, and a longer life. */
 function toastRefusal(m){ toast(m, TOAST_REFUSAL_MS, true); }
 /* TRANSLATE AT THE SINKS, not at 200 call sites: an attribute in markup, a chrome
@@ -2625,6 +2635,7 @@ export {
   toast,
   toastHtml,
   toastRefusal,
+  sayAfterLoad,
   TOAST_MS,
   TOAST_HAND_MS,
   toastSerial

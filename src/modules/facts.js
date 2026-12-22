@@ -1,6 +1,6 @@
 import { FACTS, FACTS_BUILT_IN } from "./stock.js";
-import { lsGet, lsSet, eLayer, eWhenStored } from "./storage.js";
-import { offerUndo, t, toast } from "./ui-lang.js";
+import { E_NS, lsGet, lsSet, eLayer, eWhenStored } from "./storage.js";
+import { offerUndo, sayAfterLoad, t, toast } from "./ui-lang.js";
 import { pack, savePack } from "./pack.js";
 import { esc } from "./esc.js";
 import { $, originOf } from "./dom.js";
@@ -14,7 +14,9 @@ import { eHost } from "./host.js";
 /* Built-in Quick facts name where edits live (this computer vs this browser) and follow
    the desk's UI language; a catalog's own facts replace FACTS and stay as delivered. */
 function defaultFacts(){
-  if(FACTS!==FACTS_BUILT_IN) return FACTS;
+  return FACTS!==FACTS_BUILT_IN ? FACTS : factsHint();
+}
+function factsHint(){
   let host=false;
   if(eHost()) host=true; /* plant:facts-host */
   return t(host
@@ -46,49 +48,71 @@ function lineRuns(from,to){
   if(run) out.push(run);
   return out;
 }
-/* THE DESK'S OWN EDIT OVER NEW QUICK FACTS. What only one side changed is taken as that side has it; where both changed
-   the same lines, the catalog's stand first and the lines the desk wrote follow, so neither is lost. */
+/* The same, line by line: what became of each line of `from` (rep, [] where it went), and what came in before each (ins). */
+function lineEdits(from,to){
+  const rep=[], ins=[];
+  lineRuns(from,to).forEach(r=>{
+    const del=r.b-r.a;
+    if(!del){ ins[r.a]=r.add; return; }
+    for(let i=0;i<del;i++) rep[r.a+i]=i<r.add.length ? [r.add[i]] : [];
+    if(r.add.length>del) rep[r.b-1]=r.add.slice(del-1);
+  });
+  return {rep:rep, ins:ins};
+}
+/* THE DESK'S OWN EDIT OVER NEW QUICK FACTS. Only what the agent wrote is theirs: a line they moved is the catalog's and
+   follows it, changed or gone. Where both changed a line the catalog's stands first and the agent's under it, and where
+   the catalog dropped a line the agent changed, theirs stays; `both` says either happened. */
 function mergeFacts(base,mine,theirs){
-  const split=x=>String(x).split(/\r?\n/);
-  const o=split(base), own=lineRuns(o,split(mine)), cat=lineRuns(o,split(theirs));
+  const split=x=>x==="" ? [] : String(x).split(/\r?\n/);
+  const o=split(base), own=lineEdits(o,split(mine)), cat=lineEdits(o,split(theirs));
+  /* Where each line the agent took out stood, to know a line they put back elsewhere. */
+  const taken=new Map();
+  o.forEach((line,p)=>{ if(own.rep[p] && line.trim()){ if(!taken.has(line)) taken.set(line,[]); taken.get(line).push(p); } });
+  const added=new Set([].concat(...cat.rep.filter(Boolean), ...cat.ins.filter(Boolean)));
+  const wrote=lines=>(lines||[]).filter(line=>{
+    if(!line.trim()) return true;
+    const from=taken.get(line);
+    if(from && from.length) return !cat.rep[from.shift()];
+    return !added.has(line);
+  });
   const out=[];
-  let at=0, i=0, j=0;
-  while(i<own.length || j<cat.length){
-    const first=j>=cat.length || (i<own.length && own[i].a<cat[j].a) ? own[i] : cat[j];
-    const a=first.a, mineRuns=[], theirRuns=[];
-    let b=first.b;
-    const meets=r=>!!r && (r.a<b || r.a===a);
-    for(;;){
-      if(meets(cat[j])){ b=Math.max(b,cat[j].b); theirRuns.push(cat[j++]); }
-      else if(meets(own[i])){ b=Math.max(b,own[i].b); mineRuns.push(own[i++]); }
-      else break;
-    }
-    const side=runs=>{
-      const r=[];
-      let p=a;
-      runs.forEach(x=>{ r.push(...o.slice(p,x.a), ...x.add); p=x.b; });
-      return r.concat(o.slice(p,b));
-    };
-    out.push(...o.slice(at,a));
-    if(!mineRuns.length) out.push(...side(theirRuns));
-    else if(!theirRuns.length) out.push(...side(mineRuns));
+  let held=[], both=false;
+  /* The agent's lines wait here until the catalog's own changes about them are written, then stand under them. */
+  const put=()=>{ if(held.some(l=>l.trim())) out.push(...held); held=[]; };
+  for(let p=0;p<=o.length;p++){
+    if(!own.rep[p] && !own.ins[p]) put();
+    out.push(...(cat.ins[p]||[]));
+    held.push(...wrote(own.ins[p]));
+    if(p===o.length) break;
+    const m=own.rep[p], c=cat.rep[p];
+    if(!m){ put(); out.push(...(c||[o[p]])); }
+    else if(!c){ put(); out.push(...wrote(m)); }
     else{
-      const theirsNow=side(theirRuns);
-      out.push(...theirsNow);
-      mineRuns.forEach(x=>x.add.forEach(line=>{ if(line.trim() && theirsNow.indexOf(line)<0) out.push(line); }));
+      const kept=wrote(m);
+      out.push(...c);
+      held.push(...kept);
+      if(kept.some(l=>l.trim())) both=true;
     }
-    at=b;
   }
-  return out.concat(o.slice(at)).join("\n");
+  put();
+  return {text:out.join("\n").replace(/^\n+|\n+$/g,""), both:both};
+}
+/* The words of the catalog in use that an edit can be made over: null with no catalog, "" where it carries none. */
+function factsWords(){
+  if(eLayer()===E_NS) return null;
+  return FACTS===FACTS_BUILT_IN ? "" : FACTS;
 }
 /* An edit remembers the catalog's words it was made over (`pack.factsBase`); where the catalog in use now says otherwise,
-   its words are taken into the edit, so they are seen. */
+   its words are taken into the edit, so they are seen. Over a catalog with none, the built-in words are what was on screen. */
 function settleFacts(){
-  if(typeof pack.facts!=="string" || FACTS===FACTS_BUILT_IN || pack.factsBase===FACTS) return;
-  if(typeof pack.factsBase==="string") pack.facts=mergeFacts(pack.factsBase, pack.facts, FACTS);
-  pack.factsBase=FACTS;
-  if(pack.facts===FACTS){ pack.facts=null; delete pack.factsBase; }
+  const words=factsWords(), was=pack.factsBase;
+  if(typeof pack.facts!=="string" || words===null || typeof was!=="string" || was===words) return;
+  const got=mergeFacts(was||factsHint(), pack.facts, words);
+  pack.facts=got.text;
+  pack.factsBase=words;
+  if(got.text===words || !got.text){ pack.facts=null; delete pack.factsBase; }
   savePack();
+  if(got.both) sayAfterLoad("The team changed Quick facts you had edited. Your lines are kept under theirs.");
 }
 function renderFacts(){
   leaveFactsEdit();
@@ -129,12 +153,13 @@ function setFactsEditMode(on){
    goes; closing the panel does not mean it, so the text is kept in memory and the panel
    reopens straight into edit. Nothing touches storage - Save remains the only commit.
    A DRAFT IS ITS CATALOG'S: kept by the layer it was typed over, so it is there when that catalog is in use again and is never
-   saved into another. `factsTyped` is the layer and the words the open edit began from. */
+   saved into another, with the catalog's words it began over, which Save keeps beside it. `factsTyped` is the layer, the
+   text and those words the open edit began from. */
 const factsDrafts=new Map();
 let factsTyped=null;
 function keepFactsDraft(text){
   const at=factsTyped ? factsTyped.at : eLayer(), was=factsTyped ? factsTyped.was : getFactsText();
-  if(text!=null && text!==was) factsDrafts.set(at,text); else factsDrafts.delete(at);
+  if(text!=null && text!==was) factsDrafts.set(at,{text:text, base:factsTyped ? factsTyped.base : factsWords()}); else factsDrafts.delete(at);
 }
 /* How many catalogs' Quick facts the page holds typed and unsaved, open or interrupted, for the question the window's close asks: a draft
    lives in the page alone. The open edit speaks for its own catalog's draft. */
@@ -153,13 +178,13 @@ function factsTypingNow(){
   factsDrafts.forEach((v,k)=>{ out[k]=v; });
   const panel=$("#factsPanel"), ta=$("#factsEdit");
   if(factsTyped && panel && panel.classList.contains("editing") && ta){
-    if(ta.value!==factsTyped.was) out[factsTyped.at]=ta.value; else delete out[factsTyped.at];
+    if(ta.value!==factsTyped.was) out[factsTyped.at]={text:ta.value, base:factsTyped.base}; else delete out[factsTyped.at];
   }
   return out;
 }
 function factsTypingBack(drafts){
   if(!drafts || typeof drafts!=="object") return;
-  Object.keys(drafts).forEach(k=>{ if(typeof drafts[k]==="string" && !factsDrafts.has(k)) factsDrafts.set(k,drafts[k]); });
+  Object.keys(drafts).forEach(k=>{ const d=drafts[k]; if(d && typeof d.text==="string" && !factsDrafts.has(k)) factsDrafts.set(k,d); });
 }
 /* An edit left standing over a catalog that is no longer the one in use: interrupted, its words kept for the one they were typed over. */
 function leaveFactsEdit(){
@@ -174,9 +199,9 @@ function exitFactsEdit(save,discard){
   if(!panel||!panel.classList.contains("editing")) return;
   const ta=$("#factsEdit");
   if(save){
-    const next=ta?ta.value:getFactsText();
+    const next=ta?ta.value:getFactsText(), base=factsTyped ? factsTyped.base : factsWords();
     if(next===defaultFacts()){ pack.facts=null; delete pack.factsBase; }
-    else{ pack.facts=next; if(FACTS!==FACTS_BUILT_IN) pack.factsBase=FACTS; }
+    else{ pack.facts=next; if(typeof base==="string") pack.factsBase=base; else delete pack.factsBase; }
     const stored=savePack();
     renderFacts();
     factsDrafts.delete(eLayer());
@@ -185,11 +210,12 @@ function exitFactsEdit(save,discard){
     eWhenStored(stored, ok=>{ if(ok) toast(custom?"Quick facts saved":"Quick facts match built-in default"); });
   }else if(discard){
     const at=eLayer(), text=ta?ta.value:null, was=factsTyped?factsTyped.was:getFactsText();
+    const base=factsTyped ? factsTyped.base : factsWords();
     factsDrafts.delete(at);
     /* Undo puts the words back as a draft of their own catalog, and reopens the edit where that catalog is in use. */
     if(text!=null && text!==was) offerUndo("Changes not saved", ()=>{
       exitFactsEdit(false);
-      factsDrafts.set(at,text);
+      factsDrafts.set(at,{text:text, base:base});
       if(eLayer()===at) openFactsPanel();
     }, null, originOf($("#factsCancelBtn"), ()=>$("#factsEditBtn")));
   }else{
@@ -211,8 +237,9 @@ function enterFactsEdit(){
   const ta=$("#factsEdit");
   if(!ta) return;
   // A draft only exists when a previous edit was interrupted rather than cancelled.
-  factsTyped={at:eLayer(), was:getFactsText()};
-  ta.value=factsDrafts.has(eLayer()) ? factsDrafts.get(eLayer()) : getFactsText();
+  const draft=factsDrafts.get(eLayer());
+  factsTyped={at:eLayer(), was:getFactsText(), base:draft ? draft.base : factsWords()};
+  ta.value=draft ? draft.text : getFactsText();
   setFactsEditMode(true);
   try{ ta.focus(); ta.setSelectionRange(0,0); }catch(_){ try{ ta.focus(); }catch(__){} }
 }

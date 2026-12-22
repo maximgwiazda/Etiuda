@@ -8089,6 +8089,7 @@ What is typed here stays in this browser.`;
     langName: () => langName,
     noteUndoTyping: () => noteUndoTyping,
     offerUndo: () => offerUndo,
+    sayAfterLoad: () => sayAfterLoad,
     setGroundText: () => setGroundText,
     systemUiLang: () => systemUiLang,
     t: () => t,
@@ -9705,6 +9706,7 @@ What is typed here stays in this browser.`;
     "Undo": "Cofnij",
     "Take back what was just done, while its Undo button is on screen": "Cofa to, co przed chwilą zrobiono, dopóki widać przycisk Cofnij",
     "Changes not saved": "Nie zapisano zmian",
+    "The team changed Quick facts you had edited. Your lines are kept under theirs.": "Zespół zmienił szybkie fakty, które masz po swojemu. Twoje wiersze są pod wierszami zespołu.",
     "The replies made without a catalog are kept. They come back when the catalog is ejected.": "Odpowiedzi utworzone bez katalogu zostają. Wrócą po odłączeniu katalogu.",
     "Category added": "Dodano kategorię",
     "Category deleted": "Usunięto kategorię",
@@ -10936,6 +10938,14 @@ What is typed here stays in this browser.`;
       toastSwap = setTimeout(put2, M_MS.dismiss);
     } else put2();
     tt = setTimeout(() => el.classList.remove("show"), toastDurationMs(m, ms, stamped) + (dip ? M_MS.dismiss : 0));
+  }
+  function sayAfterLoad(words) {
+    const speak = () => {
+      const el = document.getElementById("toast");
+      if (el && el.classList.contains("show")) return setTimeout(speak, 400);
+      toast(words);
+    };
+    setTimeout(speak, 1400);
   }
   function toastRefusal(m) {
     toast(m, TOAST_REFUSAL_MS, true);
@@ -25254,7 +25264,9 @@ What is typed here stays in this browser.`;
 
   // src/modules/facts.js
   function defaultFacts() {
-    if (FACTS !== FACTS_BUILT_IN) return FACTS;
+    return FACTS !== FACTS_BUILT_IN ? FACTS : factsHint();
+  }
+  function factsHint() {
     let host = false;
     if (eHost()) host = true;
     return t(host ? "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays on this computer." : "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays in this browser.");
@@ -25289,57 +25301,80 @@ What is typed here stays in this browser.`;
     if (run) out.push(run);
     return out;
   }
+  function lineEdits(from, to) {
+    const rep = [], ins = [];
+    lineRuns(from, to).forEach((r) => {
+      const del = r.b - r.a;
+      if (!del) {
+        ins[r.a] = r.add;
+        return;
+      }
+      for (let i = 0; i < del; i++) rep[r.a + i] = i < r.add.length ? [r.add[i]] : [];
+      if (r.add.length > del) rep[r.b - 1] = r.add.slice(del - 1);
+    });
+    return { rep, ins };
+  }
   function mergeFacts(base, mine, theirs) {
-    const split = (x) => String(x).split(/\r?\n/);
-    const o = split(base), own = lineRuns(o, split(mine)), cat = lineRuns(o, split(theirs));
+    const split = (x) => x === "" ? [] : String(x).split(/\r?\n/);
+    const o = split(base), own = lineEdits(o, split(mine)), cat = lineEdits(o, split(theirs));
+    const taken = /* @__PURE__ */ new Map();
+    o.forEach((line, p) => {
+      if (own.rep[p] && line.trim()) {
+        if (!taken.has(line)) taken.set(line, []);
+        taken.get(line).push(p);
+      }
+    });
+    const added = new Set([].concat(...cat.rep.filter(Boolean), ...cat.ins.filter(Boolean)));
+    const wrote = (lines) => (lines || []).filter((line) => {
+      if (!line.trim()) return true;
+      const from = taken.get(line);
+      if (from && from.length) return !cat.rep[from.shift()];
+      return !added.has(line);
+    });
     const out = [];
-    let at = 0, i = 0, j = 0;
-    while (i < own.length || j < cat.length) {
-      const first = j >= cat.length || i < own.length && own[i].a < cat[j].a ? own[i] : cat[j];
-      const a = first.a, mineRuns = [], theirRuns = [];
-      let b = first.b;
-      const meets = (r) => !!r && (r.a < b || r.a === a);
-      for (; ; ) {
-        if (meets(cat[j])) {
-          b = Math.max(b, cat[j].b);
-          theirRuns.push(cat[j++]);
-        } else if (meets(own[i])) {
-          b = Math.max(b, own[i].b);
-          mineRuns.push(own[i++]);
-        } else break;
+    let held2 = [], both = false;
+    const put2 = () => {
+      if (held2.some((l) => l.trim())) out.push(...held2);
+      held2 = [];
+    };
+    for (let p = 0; p <= o.length; p++) {
+      if (!own.rep[p] && !own.ins[p]) put2();
+      out.push(...cat.ins[p] || []);
+      held2.push(...wrote(own.ins[p]));
+      if (p === o.length) break;
+      const m = own.rep[p], c = cat.rep[p];
+      if (!m) {
+        put2();
+        out.push(...c || [o[p]]);
+      } else if (!c) {
+        put2();
+        out.push(...wrote(m));
+      } else {
+        const kept = wrote(m);
+        out.push(...c);
+        held2.push(...kept);
+        if (kept.some((l) => l.trim())) both = true;
       }
-      const side = (runs) => {
-        const r = [];
-        let p = a;
-        runs.forEach((x) => {
-          r.push(...o.slice(p, x.a), ...x.add);
-          p = x.b;
-        });
-        return r.concat(o.slice(p, b));
-      };
-      out.push(...o.slice(at, a));
-      if (!mineRuns.length) out.push(...side(theirRuns));
-      else if (!theirRuns.length) out.push(...side(mineRuns));
-      else {
-        const theirsNow = side(theirRuns);
-        out.push(...theirsNow);
-        mineRuns.forEach((x) => x.add.forEach((line) => {
-          if (line.trim() && theirsNow.indexOf(line) < 0) out.push(line);
-        }));
-      }
-      at = b;
     }
-    return out.concat(o.slice(at)).join("\n");
+    put2();
+    return { text: out.join("\n").replace(/^\n+|\n+$/g, ""), both };
+  }
+  function factsWords() {
+    if (eLayer() === E_NS) return null;
+    return FACTS === FACTS_BUILT_IN ? "" : FACTS;
   }
   function settleFacts() {
-    if (typeof pack.facts !== "string" || FACTS === FACTS_BUILT_IN || pack.factsBase === FACTS) return;
-    if (typeof pack.factsBase === "string") pack.facts = mergeFacts(pack.factsBase, pack.facts, FACTS);
-    pack.factsBase = FACTS;
-    if (pack.facts === FACTS) {
+    const words = factsWords(), was = pack.factsBase;
+    if (typeof pack.facts !== "string" || words === null || typeof was !== "string" || was === words) return;
+    const got = mergeFacts(was || factsHint(), pack.facts, words);
+    pack.facts = got.text;
+    pack.factsBase = words;
+    if (got.text === words || !got.text) {
       pack.facts = null;
       delete pack.factsBase;
     }
     savePack();
+    if (got.both) sayAfterLoad("The team changed Quick facts you had edited. Your lines are kept under theirs.");
   }
   function renderFacts() {
     leaveFactsEdit();
@@ -25374,7 +25409,7 @@ What is typed here stays in this browser.`;
   var factsTyped = null;
   function keepFactsDraft(text) {
     const at = factsTyped ? factsTyped.at : eLayer(), was = factsTyped ? factsTyped.was : getFactsText();
-    if (text != null && text !== was) factsDrafts.set(at, text);
+    if (text != null && text !== was) factsDrafts.set(at, { text, base: factsTyped ? factsTyped.base : factsWords() });
     else factsDrafts.delete(at);
   }
   function factsUnsaved() {
@@ -25392,7 +25427,7 @@ What is typed here stays in this browser.`;
     });
     const panel = $("#factsPanel"), ta = $("#factsEdit");
     if (factsTyped && panel && panel.classList.contains("editing") && ta) {
-      if (ta.value !== factsTyped.was) out[factsTyped.at] = ta.value;
+      if (ta.value !== factsTyped.was) out[factsTyped.at] = { text: ta.value, base: factsTyped.base };
       else delete out[factsTyped.at];
     }
     return out;
@@ -25400,7 +25435,8 @@ What is typed here stays in this browser.`;
   function factsTypingBack(drafts) {
     if (!drafts || typeof drafts !== "object") return;
     Object.keys(drafts).forEach((k) => {
-      if (typeof drafts[k] === "string" && !factsDrafts.has(k)) factsDrafts.set(k, drafts[k]);
+      const d = drafts[k];
+      if (d && typeof d.text === "string" && !factsDrafts.has(k)) factsDrafts.set(k, d);
     });
   }
   function leaveFactsEdit() {
@@ -25415,13 +25451,14 @@ What is typed here stays in this browser.`;
     if (!panel || !panel.classList.contains("editing")) return;
     const ta = $("#factsEdit");
     if (save) {
-      const next = ta ? ta.value : getFactsText();
+      const next = ta ? ta.value : getFactsText(), base = factsTyped ? factsTyped.base : factsWords();
       if (next === defaultFacts()) {
         pack.facts = null;
         delete pack.factsBase;
       } else {
         pack.facts = next;
-        if (FACTS !== FACTS_BUILT_IN) pack.factsBase = FACTS;
+        if (typeof base === "string") pack.factsBase = base;
+        else delete pack.factsBase;
       }
       const stored = savePack();
       renderFacts();
@@ -25432,10 +25469,11 @@ What is typed here stays in this browser.`;
       });
     } else if (discard) {
       const at = eLayer(), text = ta ? ta.value : null, was = factsTyped ? factsTyped.was : getFactsText();
+      const base = factsTyped ? factsTyped.base : factsWords();
       factsDrafts.delete(at);
       if (text != null && text !== was) offerUndo("Changes not saved", () => {
         exitFactsEdit(false);
-        factsDrafts.set(at, text);
+        factsDrafts.set(at, { text, base });
         if (eLayer() === at) openFactsPanel();
       }, null, originOf($("#factsCancelBtn"), () => $("#factsEditBtn")));
     } else {
@@ -25453,8 +25491,9 @@ What is typed here stays in this browser.`;
   function enterFactsEdit() {
     const ta = $("#factsEdit");
     if (!ta) return;
-    factsTyped = { at: eLayer(), was: getFactsText() };
-    ta.value = factsDrafts.has(eLayer()) ? factsDrafts.get(eLayer()) : getFactsText();
+    const draft = factsDrafts.get(eLayer());
+    factsTyped = { at: eLayer(), was: getFactsText(), base: draft ? draft.base : factsWords() };
+    ta.value = draft ? draft.text : getFactsText();
     setFactsEditMode(true);
     try {
       ta.focus();
@@ -37167,16 +37206,6 @@ What is typed here stays in this browser.`;
     writeDeskBranch: () => writeDeskBranch
   });
 
-  // src/modules/card-carry.js
-  var card_carry_exports = {};
-  __export(card_carry_exports, {
-    carryAtBoot: () => carryAtBoot,
-    carryCardLayer: () => carryCardLayer,
-    sayAfterLoad: () => sayAfterLoad,
-    takeTeamText: () => takeTeamText,
-    teamTextTaken: () => teamTextTaken
-  });
-
   // src/modules/ids.js
   var ids_exports = {};
   __export(ids_exports, {
@@ -37204,7 +37233,37 @@ What is typed here stays in this browser.`;
     return "uc_" + (s || "custom");
   }
 
+  // src/modules/desk-look.js
+  var desk_look_exports = {};
+  __export(desk_look_exports, {
+    deskBase: () => deskBase,
+    deskChangeWords: () => deskChangeWords,
+    deskGiveNew: () => deskGiveNew,
+    deskKey: () => deskKey,
+    deskName: () => deskName,
+    deskTakeNew: () => deskTakeNew,
+    forgetLookEdits: () => forgetLookEdits,
+    openDeskLook: () => openDeskLook
+  });
+
+  // src/modules/edition-panel.js
+  var edition_panel_exports = {};
+  __export(edition_panel_exports, {
+    editionCountWords: () => editionCountWords,
+    editionOfferHtml: () => editionOfferHtml,
+    editionPaneHtml: () => editionPaneHtml,
+    openEditionPanel: () => openEditionPanel,
+    repaintEditionRows: () => repaintEditionRows
+  });
+
   // src/modules/card-carry.js
+  var card_carry_exports = {};
+  __export(card_carry_exports, {
+    carryAtBoot: () => carryAtBoot,
+    carryCardLayer: () => carryCardLayer,
+    takeTeamText: () => takeTeamText,
+    teamTextTaken: () => teamTextTaken
+  });
   var ID_LISTS = ["favourites", "hidden", "cardOrder", "removed"];
   var CARRIED = "eCarriedNow";
   var bootStars = 0;
@@ -37595,37 +37654,8 @@ What is typed here stays in this browser.`;
     if (stars) say.push(catalogCountsLine("Starred replies this catalog does not have are off your list: {CARDS}.", stars, 0, 0, 0));
     sayAfterLoad(say.join(" "));
   }
-  function sayAfterLoad(words) {
-    const speak = () => {
-      const el = document.getElementById("toast");
-      if (el && el.classList.contains("show")) return setTimeout(speak, 400);
-      toast(words);
-    };
-    setTimeout(speak, 1400);
-  }
-
-  // src/modules/desk-look.js
-  var desk_look_exports = {};
-  __export(desk_look_exports, {
-    deskBase: () => deskBase,
-    deskChangeWords: () => deskChangeWords,
-    deskGiveNew: () => deskGiveNew,
-    deskKey: () => deskKey,
-    deskName: () => deskName,
-    deskTakeNew: () => deskTakeNew,
-    forgetLookEdits: () => forgetLookEdits,
-    openDeskLook: () => openDeskLook
-  });
 
   // src/modules/edition-panel.js
-  var edition_panel_exports = {};
-  __export(edition_panel_exports, {
-    editionCountWords: () => editionCountWords,
-    editionOfferHtml: () => editionOfferHtml,
-    editionPaneHtml: () => editionPaneHtml,
-    openEditionPanel: () => openEditionPanel,
-    repaintEditionRows: () => repaintEditionRows
-  });
   var EDITION_SHOWN = 8;
   function editionShown(items) {
     return Math.max(EDITION_SHOWN, items.filter((it) => it.commitment).length);

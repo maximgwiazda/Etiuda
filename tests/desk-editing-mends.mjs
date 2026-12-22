@@ -21,6 +21,8 @@
  *   reset-undo               Reset of a reply's or a scenario's saved edit is taken back by Undo
  *   rename-language          the Library's category row writes the name in the language it shows
  *   facts-edition            an edited Quick facts takes the new edition's words in, keeping the desk's own
+ *   facts-own, facts-none    only what the desk wrote stays of an edited Quick facts over a revision, and a clash is said
+ *   facts-draft              an edit not yet saved takes the revision's words in at Save
  * Plants: each deciding line lifted in a copy of the built page, or of src/modules/desk-stats.js, turns its check red.
  */
 import fs from "node:fs";
@@ -44,7 +46,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 27;
+const EXPECTED = 32;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -348,6 +350,21 @@ const approvedHeld = r => r.marker.stored === null && r.marker.kept && r.marker.
 
 async function main() {
   {
+    const r = await factsOwn(MINE, SECOND), t = r.lines.join("|");
+    check(t === "Fee 12|Fee 10, ask first|Old line|Hours 9, mine|Desk open|End|New closing day|My own note" && r.said,
+      "facts-own a line the desk moved follows the catalog, a line both changed keeps the catalog's first, a line it withdrew stays only where the desk changed it, and it is said", r);
+  }
+  {
+    const r = await factsOwn(MINE, null), t = r.lines.join("|");
+    check(t === "Fee 10, ask first|Hours 9, mine|My own note" && r.said,
+      "facts-none over a revision with no Quick facts the desk's own lines stay and the catalog's go", r);
+  }
+  for (const way of ["interrupted", "open", "cancelled"]) {
+    const lines = await factsDraft(way);
+    check(lines.join("|") === "Fee 12|Old line|Desk open|End|New closing day|My own note",
+      "facts-draft-" + way + " an edit not yet saved when a revision lands takes its words in at Save", lines);
+  }
+  {
     const r = await factsOverEdition();
     check(r.fee && !r.oldFee && r.added && r.hours && r.own,
       "facts-edition a new edition's Quick facts are seen over the desk's own edit, which is kept beside them", r);
@@ -547,6 +564,57 @@ async function factsOverEdition() {
       return { fee: has("courier 22"), oldFee: has("courier 18"), added: has("Closed on 24 December."), hours: has("9:00 to 21:00."),
         own: has("My own line.") };
     });
+  });
+}
+
+/* facts-own and facts-draft. A catalog whose Quick facts are short lines, edited on the desk, then revised. */
+const LINES = list => list.join("\n");
+const factsDoc = (rev, list) => { const d = clone(SAMPLE); d.rev = SAMPLE.rev + rev; if (list) d.facts = LINES(list); else delete d.facts; return d; };
+const FIRST = ["Fee 10", "Old line", "Hours 9", "Desk open", "Call 111", "End"];
+const firstLab = labWith("facts-lines", factsDoc(0, FIRST));
+const openFactsEdit = page => page.evaluate(() => {
+  if (!factsPanelOpen()) toggleFactsPanel();
+  document.getElementById("factsEditBtn").click();
+});
+const typeFacts = (page, list) => page.evaluate(text => { document.getElementById("factsEdit").value = text; }, LINES(list));
+const press = (page, id) => page.evaluate(id => document.getElementById(id).click(), id);
+const factsNow = page => page.evaluate(() => { if (!factsPanelOpen()) toggleFactsPanel(); return document.getElementById("facts").textContent.split("\n"); });
+/* The sentence the merge says, waited for past the load's own toasts; "" where none is said. */
+const noticed = page => page.waitForFunction(() => /team changed Quick facts/.test(document.getElementById("toast").textContent), { timeout: 7000 })
+  .then(() => true, () => false);
+/* What the agent wrote: the call line moved up, the fee and the hours changed, a line added. */
+const MINE = ["Call 111", "Fee 10, ask first", "Old line", "Hours 9, mine", "Desk open", "End", "My own note"];
+/* The revision: the fee changed, the hours line and the call number withdrawn, a line added. */
+const SECOND = ["Fee 12", "Old line", "Desk open", "End", "New closing day"];
+async function factsOwn(mine, next) {
+  return scene(firstLab, "etiuda.html", async page => {
+    await openFactsEdit(page);
+    await typeFacts(page, mine);
+    await press(page, "factsSaveBtn");
+    await sleep(2600);
+    await take(page, factsDoc(1, next));
+    await settle(page);
+    const said = await noticed(page);
+    return { said, lines: await factsNow(page) };
+  });
+}
+/* The edit not saved when the revision lands: interrupted, left open, or dropped by Cancel and taken back. */
+async function factsDraft(way) {
+  return scene(firstLab, "etiuda.html", async page => {
+    await openFactsEdit(page);
+    await typeFacts(page, FIRST.concat("My own note"));
+    if (way === "interrupted") await page.evaluate(() => toggleFactsPanel());
+    if (way === "cancelled") {
+      await press(page, "factsCancelBtn");
+      await press(page, "eUndoBtn");
+      await page.evaluate(() => { if (factsPanelOpen()) toggleFactsPanel(); });
+    }
+    await take(page, factsDoc(1, SECOND));
+    await settle(page);
+    await page.evaluate(() => { if (!factsPanelOpen()) toggleFactsPanel(); });
+    await press(page, "factsSaveBtn");
+    await settle(page);
+    return factsNow(page);
   });
 }
 
