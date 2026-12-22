@@ -570,7 +570,12 @@ function runUnitTests() {
   eq("agentParts empty", F.agentParts(""), { display: "", init: "" });
 
   // PAX name casing
-  eq("formatPaxName caps+hyphen", F.formatPaxName("MARY-JANE   doe"), "Mary-Jane Doe");
+  eq("formatPaxName caps+hyphen", F.formatPaxName("MARY-JANE   DOE"), "Mary-Jane Doe");
+  eq("formatPaxName mixed case kept", ["Ronald McDonald", "Sinéad O'Brien", "Ludwig van der Berg"].map(F.formatPaxName),
+    ["Ronald McDonald", "Sinéad O'Brien", "Ludwig van der Berg"]);
+  eq("formatPaxName shouted apostrophe", F.formatPaxName("SINÉAD O'BRIEN"), "Sinéad O'Brien");
+  eq("formatPaxName booking form", ["SMITH/JOHN MR", "Smith/John Mrs", "O'BRIEN/SINÉAD"].map(F.formatPaxName),
+    ["John Smith", "John Smith", "Sinéad O'Brien"]);
   eq("formatPaxName lower", F.formatPaxName("anna"), "Anna");
 
   /* EXPORT'S FILENAME IS THE LOADED FILE'S: the suggestion keeps its stem whole, capitals and

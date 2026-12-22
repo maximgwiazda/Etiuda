@@ -13796,11 +13796,19 @@ What is typed here stays in this browser.`;
 
   // src/modules/pax-name.js
   function formatPaxName(raw) {
-    return String(raw || "").trim().replace(/\s+/g, " ").split(" ").filter(Boolean).map(
-      (w) => w.split("-").map((p) => {
-        if (!p) return p;
-        return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
-      }).join("-")
+    let s = String(raw || "").trim().replace(/\s+/g, " ");
+    const booked = /^([^\/\d]+?) ?\/ ?([^\/\d]+)$/.exec(s);
+    if (booked) {
+      const given = booked[2].split(" ");
+      const titled = given.length > 1 && /^(mr|mrs|ms|miss|mstr|mx|dr)\.?$/i.test(given[given.length - 1]);
+      if (titled) given.pop();
+      if (titled || s === s.toUpperCase()) s = given.join(" ") + " " + booked[1];
+    }
+    if (s !== s.toUpperCase() && s !== s.toLowerCase()) return s;
+    return s.split(" ").filter(Boolean).map(
+      (w) => /^(ii|iii|iv)$/i.test(w) ? w.toUpperCase() : w.split("-").map(
+        (p) => (p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).replace(/^(\p{L}['’])(\p{L})/u, (_, lead, c) => lead + c.toUpperCase())
+      ).join("-")
     ).join(" ");
   }
   function paxFirstName(raw) {
@@ -14053,7 +14061,7 @@ What is typed here stays in this browser.`;
   });
   var handGender = null;
   function firstKeyOf(raw) {
-    return String(raw == null ? "" : raw).trim().split(/\s+/)[0].toLowerCase();
+    return paxFirstName(raw).toLowerCase();
   }
   function custGender(lg) {
     const first = firstKeyOf(pax ? pax.value : "");

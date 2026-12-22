@@ -1,5 +1,6 @@
 import { nameGender, VAR_GENDERS } from "./variables.js";
 import { plFirstName } from "./polish.js";
+import { paxFirstName } from "./pax-name.js";
 import { t } from "./ui-lang.js";
 import { pax, $ } from "./dom.js";
 import { lang } from "./app-state.js";
@@ -10,7 +11,7 @@ import { lang } from "./app-state.js";
 /* The customer's gender as {GENDER} and the team's address read it: from the first name, unless the
    agent turned the glyph, which holds for the tab until another first name is typed. */
 let handGender=null;
-function firstKeyOf(raw){ return String(raw==null?"":raw).trim().split(/\s+/)[0].toLowerCase(); }
+function firstKeyOf(raw){ return paxFirstName(raw).toLowerCase(); }
 function custGender(lg){
   const first=firstKeyOf(pax?pax.value:"");
   if(handGender && handGender.first!==first) handGender=null;

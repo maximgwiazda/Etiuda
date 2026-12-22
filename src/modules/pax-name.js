@@ -3,14 +3,23 @@
    (The vocative a Polish reply declines the first name into is the fill's, since it depends on the card's language;
    the tab names the person, so it carries the name as the chat gave it, written once, in capitals as a name is.) */
 
-// Proper-case a passenger name so ALL CAPS / all-lowercase inputs still read as "John".
-// Hyphenated parts are handled separately (MARY-JANE → Mary-Jane).
+/* CAPITALS ARE CHANGED ONLY WHERE THE WHOLE NAME WAS TYPED IN ONE CASE, so McDonald and van der Berg stay as typed.
+   A booking's SURNAME/FIRST TITLE, shouted or titled, is read first name first and without the title. */
 function formatPaxName(raw){
-  return String(raw||"").trim().replace(/\s+/g," ").split(" ").filter(Boolean).map(w=>
-    w.split("-").map(p=>{
-      if(!p) return p;
-      return p.charAt(0).toUpperCase()+p.slice(1).toLowerCase();
-    }).join("-")
+  let s=String(raw||"").trim().replace(/\s+/g," ");
+  const booked=/^([^\/\d]+?) ?\/ ?([^\/\d]+)$/.exec(s);
+  if(booked){
+    const given=booked[2].split(" ");
+    const titled=given.length>1 && /^(mr|mrs|ms|miss|mstr|mx|dr)\.?$/i.test(given[given.length-1]);
+    if(titled) given.pop();
+    if(titled || s===s.toUpperCase()) s=given.join(" ")+" "+booked[1];
+  }
+  if(s!==s.toUpperCase() && s!==s.toLowerCase()) return s;
+  return s.split(" ").filter(Boolean).map(w=>
+    /^(ii|iii|iv)$/i.test(w) ? w.toUpperCase() : w.split("-").map(p=>
+      (p.charAt(0).toUpperCase()+p.slice(1).toLowerCase())
+        .replace(/^(\p{L}['’])(\p{L})/u, (_,lead,c)=>lead+c.toUpperCase())
+    ).join("-")
   ).join(" ");
 }
 /* The first name alone, shaped as formatPaxName shapes it; "" for no name. */
