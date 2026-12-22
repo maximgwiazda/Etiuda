@@ -262,10 +262,10 @@ function revisionLanded(asked){
   const news=newsNow();
   if(!news) return;
   const notes=notesNow(news), used=news.items.some(x=>x.used);
-  news.unread=!asked && ((news.items.length>0 && (used || !news.counted)) || notes.length>0);
+  news.unread=!!news.owed || (!asked && ((news.items.length>0 && (used || !news.counted)) || notes.length>0));
   keepNewsNow(news);
-  if(asked) closeLeadNotes();
-  if(!news.unread){
+  if(asked && !news.owed) closeLeadNotes();
+  if(asked || !news.unread){
     const R=revOf(news.r,news.e);
     statusEvent(put(t(asked ? "Rev {R} loaded" : news.items.length ? "Rev {R} loaded. No reply you use has changed." : "Rev {R} loaded. No reply has changed."),{R:R}));
   }
@@ -354,5 +354,6 @@ export {
   revisionBubbleUp,
   editionBarHtml,
   refreshEditionBar,
-  offerNewsHtml
+  offerNewsHtml,
+  showWaiting
 };

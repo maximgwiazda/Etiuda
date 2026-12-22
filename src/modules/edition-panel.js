@@ -120,8 +120,10 @@ function editionPaneHtml(it,held,c,desk){
     }
     // The choice sits under the last of the agent's own versions, and the pressed one is the choice made.
     const last=own.map((v,i)=>v!=null && !blocks[i].kept?i:-1).reduce((a,b)=>Math.max(a,b),-1), took=teamTextTaken(c,it.id);
+    // An older file's text is not the new one, so its button names the revision.
+    const older=!desk && +c.rev<+(held && held.rev);
     const acts='<div class="ed-acts">'
-      +'<button type="button" class="btn" data-ed-take="1" aria-pressed="'+took+'">'+esc(t("Take the new text"))+'</button>'
+      +'<button type="button" class="btn" data-ed-take="1" aria-pressed="'+took+'">'+esc(older ? t("Take the text of rev {R}").split("{R}").join(String(c.rev)) : t("Take the new text"))+'</button>'
       +'<button type="button" class="btn" data-ed-take="0" aria-pressed="'+!took+'">'+esc(t("Keep mine"))+'</button></div>';
     blocks.forEach((f,i)=>{
       if(blocks.length>1 || f.field!=="body" || it.stamp) rows+='<div class="ed-field">'+esc(editionFieldWord(f.field)+(many?" · "+f.code.toUpperCase():""))+'</div>';

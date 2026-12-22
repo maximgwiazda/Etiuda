@@ -744,8 +744,10 @@ function underHeldKey(c){
    (`lower`) keeps saying it is older, by its own edition number and no more (review 16's finding 6). */
 function offerPlainly(wrap,lower){
   const warn=wrap.querySelector(".ec-warn"), title=wrap.querySelector("#ecTitle"), no=wrap.querySelector("#ecNo"), yes=wrap.querySelector("#ecYes");
-  if(warn && lower) warn.textContent=t("By its own revision number, this file is older than the catalog in use on this desk.");
+  const older=t("By its own revision number, this file is older than the catalog in use on this desk."), sub=wrap.querySelector(".e-rv-sub");
+  if(warn && lower) warn.textContent=older;
   else if(warn) warn.remove();
+  else if(sub && lower) sub.insertAdjacentHTML("afterend",'<p class="ec-warn">'+esc(older)+'</p>');
   if(title) title.textContent=t("Replace catalog?");
   if(no) no.textContent=t("Keep current");
   if(yes) yes.textContent=t("Confirm");
@@ -847,8 +849,9 @@ function eOfferCatalogDialog(c,src){
   const older=updating && !olderSure && !plain && datedEarlier;
   // What the edition changes stands where the counts would, which an update leaves equal so often.
   const changes=updating ? editionChanges(active,c,pack) : null;
-  /* ANOTHER REVISION OF THE CATALOG IN USE, KNOWN FOR SURE, is asked about in the revision's own drawing (revision.js). */
-  const dressed=(updateSure || olderSure) && (revHigher || revOlder);
+  /* ANOTHER REVISION OF THE CATALOG IN USE, KNOWN FOR SURE, is asked about in the revision's own drawing (revision.js).
+     One not verified under the held key keeps the plain question. */
+  const dressed=updateSure || olderSure;
   const news=dressed ? offerNewsHtml(c,active,changes,id=>teamTextTaken(c,id)) : null;
   const changeHtml=changes && !dressed ? editionOfferHtml(c,active,changes) : "";
   // A NEW EDITION OF THE CATALOG IN USE: it waits at the name, and its load marks what it brought.
@@ -874,7 +877,7 @@ function eOfferCatalogDialog(c,src){
     const where=[esc(shownName.replace(/\.ec$/i,""))].concat(day ? [esc(editionDay(day))] : []).join(", ")
       +(folder ? esc(t(", in"))+" "+folder : "");
     const have=yours.e ? t("You have rev {R} from {DATE}.").split("{DATE}").join(editionDay(yours.e)) : t("You have rev {R}.");
-    wrap.innerHTML='<h3 id="ecTitle">'+esc(t(olderSure ? "Older than yours: rev {R}" : "Rev {R} is ready to load").split("{R}").join(String(c.rev)))+'</h3>'
+    wrap.innerHTML='<h3 id="ecTitle">'+esc(t(revOlder ? "Older than yours: rev {R}" : "Rev {R} is ready to load").split("{R}").join(String(c.rev)))+'</h3>'
       +'<p class="e-rv-sub">'+where+'. '+esc(have.split("{R}").join(String(active.rev)))+'</p>'
       +'<p class="e-rv-what">'+esc(news.what)+'</p>'
       +'<div class="ec-change">'+news.box+'</div>'
@@ -882,10 +885,10 @@ function eOfferCatalogDialog(c,src){
       +trustLines+news.kept
       +'<div class="tour-actions">'
       /* Over an older file the filled button is the one that keeps the newer revision. */
-      +(olderSure
+      +(revOlder
         ? '<button type="button" class="btn" id="ecYes">'+esc(t("Load rev {R}").split("{R}").join(String(c.rev)))+'</button>'
           +'<button type="button" class="btn primary" id="ecNo">'+esc(t("Keep rev {R}").split("{R}").join(String(active.rev)))+'</button>'
-        : '<button type="button" class="btn" id="ecNo">'+esc(t("Not now"))+'</button>'
+        : '<button type="button" class="btn" id="ecNo">'+esc(t(replacing && !fresh ? "Keep current" : "Not now"))+'</button>'
           +'<button type="button" class="btn primary" id="ecYes">'+esc(t("Load rev {R}").split("{R}").join(String(c.rev)))+'</button>')
       +'</div>';
   } else
@@ -1028,7 +1031,7 @@ function eOfferCatalogDialog(c,src){
       back:()=>{ closeModal(); if(library) hooks.openManage(); wrap.hidden=false; place(); diff.focus(); }});
   };
   // Only an act of somebody's takes the keyboard; a file found at boot leaves it in the search.
-  if(src.asked || src.reopened){ const first=wrap.querySelector(olderSure && dressed ? "#ecNo" : "#ecYes"); if(first) first.focus(); }
+  if(src.asked || src.reopened){ const first=wrap.querySelector(revOlder && dressed ? "#ecNo" : "#ecYes"); if(first) first.focus(); }
   // The offer takes no focus, so the ear is told where it is.
   if(arriving) editionSay(editionSaid(ed,t("Rev {R} is waiting to be loaded. The offer is under the catalog's name."),
     t("Revision {E} is waiting to be loaded. The offer is under the catalog's name.")));
@@ -1595,7 +1598,8 @@ function takeHostCatalogFile(args){
 }
 /* What the revision's bubble needs of this module, handed over at boot. */
 function wireCatalogRevision(){
-  wireRevision({atGap:atGap, offerUp:offerUp, loadNow:()=>loadLeadNow(true), reopen:reopenWaiting, paint:paintCatWaiting,
+  wireRevision({atGap:atGap, offerUp:offerUp, reopen:reopenWaiting, paint:paintCatWaiting,
+    loadNow:()=>loadLeadNow(true), /* plant:lead-press */
     waiting:()=>gapNext ? gapNext.c : null, offered:()=>edWaiting ? edWaiting.c : null,
     openCount:()=>{ snapshotActiveTab(); return tabs.filter(tabHasWork).length; },
     leadName:()=>{ const l=teamLeads().find(x=>!x.removed && x.lead); return l ? leadFull(l.lead) : ""; }});

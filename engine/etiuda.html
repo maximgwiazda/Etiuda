@@ -5048,8 +5048,6 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .e-notice{left:0;right:0;margin:0 auto;width:min(560px,calc(100vw - 24px));z-index:2147483646}
 .e-notice p{color:var(--bub-ink)}
 .e-notice p.e-notice-err{font:12px var(--mono);color:var(--bub-dim);overflow-wrap:anywhere}
-/* THE TEAM LEADER'S NOTES (lead-notes.js), hung as a notice is: the notes scroll between the pointer and Close, which stays in view. */
-  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.45) transparent}
 /* A field on the fill: paper, so what is typed reads as the reader's own. */
 .bub .e-name-inp,.bub .e-proxy-inp,.bub .e-reset-inp,.bub .rw-how{display:block;width:100%;box-sizing:border-box;margin:4px 0 0;padding:7px 9px;
   border:1px solid transparent;border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans)}
@@ -9409,6 +9407,7 @@ What is typed here stays in this browser.`;
     "Text": "Treść",
     "Keep mine": "Zostaw moją",
     "Take the new text": "Weź nową treść",
+    "Take the text of rev {R}": "Weź treść z wersji {R}",
     "Not in rev {R}": "Brak w wersji {R}",
     "Withdrawn": "Wycofane",
     "You have reworded": "Z własną treścią",
@@ -20123,6 +20122,7 @@ What is typed here stays in this browser.`;
     revisionBlocked: () => revisionBlocked,
     revisionBubbleUp: () => revisionBubbleUp,
     revisionLanded: () => revisionLanded,
+    showWaiting: () => showWaiting,
     wireRevision: () => wireRevision
   });
 
@@ -20340,6 +20340,7 @@ What is typed here stays in this browser.`;
       if (o.was && n.kind === "changed") n.was = Object.assign({}, n.was, o.was);
     });
     news2.counted = news2.counted || old.counted;
+    news2.owed = true;
     return news2;
   }
   function read(raw) {
@@ -20603,7 +20604,7 @@ What is typed here stays in this browser.`;
   function editionMarkSig(id) {
     const m = editionMarkOf(id);
     if (!m) return "";
-    return m.k + (m.r != null ? m.r : "") + (editionView && m.k === "changed" ? "+" : "");
+    return m.k + (editionView && m.k === "changed" ? "+" : "");
   }
   function editionMarkedCount() {
     const all = editionMarks();
@@ -21059,10 +21060,10 @@ What is typed here stays in this browser.`;
     const news2 = newsNow();
     if (!news2) return;
     const notes = notesNow(news2), used = news2.items.some((x) => x.used);
-    news2.unread = !asked && (news2.items.length > 0 && (used || !news2.counted) || notes.length > 0);
+    news2.unread = !!news2.owed || !asked && (news2.items.length > 0 && (used || !news2.counted) || notes.length > 0);
     keepNewsNow(news2);
-    if (asked) closeLeadNotes();
-    if (!news2.unread) {
+    if (asked && !news2.owed) closeLeadNotes();
+    if (asked || !news2.unread) {
       const R = revOf(news2.r, news2.e);
       statusEvent(put(t(asked ? "Rev {R} loaded" : news2.items.length ? "Rev {R} loaded. No reply you use has changed." : "Rev {R} loaded. No reply has changed."), { R }));
     }
@@ -38883,7 +38884,8 @@ What is typed here stays in this browser.`;
         rows += '<div class="ed-field">' + esc(t("Commitment")) + "</div>" + cell(editionSide(ops, "del")) + cell(editionSide(ops, "ins")) + (cols > 2 ? '<div class="ed-own"></div>' : "");
       }
       const last = own.map((v, i) => v != null && !blocks2[i].kept ? i : -1).reduce((a, b) => Math.max(a, b), -1), took = teamTextTaken(c, it.id);
-      const acts = '<div class="ed-acts"><button type="button" class="btn" data-ed-take="1" aria-pressed="' + took + '">' + esc(t("Take the new text")) + '</button><button type="button" class="btn" data-ed-take="0" aria-pressed="' + !took + '">' + esc(t("Keep mine")) + "</button></div>";
+      const older = !desk && +c.rev < +(held2 && held2.rev);
+      const acts = '<div class="ed-acts"><button type="button" class="btn" data-ed-take="1" aria-pressed="' + took + '">' + esc(older ? t("Take the text of rev {R}").split("{R}").join(String(c.rev)) : t("Take the new text")) + '</button><button type="button" class="btn" data-ed-take="0" aria-pressed="' + !took + '">' + esc(t("Keep mine")) + "</button></div>";
       blocks2.forEach((f, i) => {
         if (blocks2.length > 1 || f.field !== "body" || it.stamp) rows += '<div class="ed-field">' + esc(editionFieldWord(f.field) + (many ? " · " + f.code.toUpperCase() : "")) + "</div>";
         const ops = wordDiff(cardText(was, f.field, f.code), cardText(now, f.field, f.code));
@@ -43573,8 +43575,10 @@ What is typed here stays in this browser.`;
   }
   function offerPlainly(wrap, lower) {
     const warn = wrap.querySelector(".ec-warn"), title = wrap.querySelector("#ecTitle"), no = wrap.querySelector("#ecNo"), yes = wrap.querySelector("#ecYes");
-    if (warn && lower) warn.textContent = t("By its own revision number, this file is older than the catalog in use on this desk.");
+    const older = t("By its own revision number, this file is older than the catalog in use on this desk."), sub = wrap.querySelector(".e-rv-sub");
+    if (warn && lower) warn.textContent = older;
     else if (warn) warn.remove();
+    else if (sub && lower) sub.insertAdjacentHTML("afterend", '<p class="ec-warn">' + esc(older) + "</p>");
     if (title) title.textContent = t("Replace catalog?");
     if (no) no.textContent = t("Keep current");
     if (yes) yes.textContent = t("Confirm");
@@ -43639,7 +43643,7 @@ What is typed here stays in this browser.`;
     const plain = updating && !olderSure && !updateSure && ((revOlder || !sameKey) && (revOlder || datedEarlier) || revHigher && !sameKey || revHigher && !verifiedHere && !datedEarlier || !revHigher && !(sameKey && verifiedHere) && !datedEarlier);
     const older = updating && !olderSure && !plain && datedEarlier;
     const changes = updating ? editionChanges(active, c, pack) : null;
-    const dressed = (updateSure || olderSure) && (revHigher || revOlder);
+    const dressed = updateSure || olderSure;
     const news2 = dressed ? offerNewsHtml(c, active, changes, (id) => teamTextTaken(c, id)) : null;
     const changeHtml = changes && !dressed ? editionOfferHtml(c, active, changes) : "";
     let fresh = updating && !older && !olderSure && !plain, ed = fresh ? editionNameOf(c) : null;
@@ -43658,7 +43662,7 @@ What is typed here stays in this browser.`;
       const folder = codes && codes.length > 1 ? codes[codes.length - 1] : "";
       const where = [esc(shownName.replace(/\.ec$/i, ""))].concat(day ? [esc(editionDay(day))] : []).join(", ") + (folder ? esc(t(", in")) + " " + folder : "");
       const have = yours.e ? t("You have rev {R} from {DATE}.").split("{DATE}").join(editionDay(yours.e)) : t("You have rev {R}.");
-      wrap.innerHTML = '<h3 id="ecTitle">' + esc(t(olderSure ? "Older than yours: rev {R}" : "Rev {R} is ready to load").split("{R}").join(String(c.rev))) + '</h3><p class="e-rv-sub">' + where + ". " + esc(have.split("{R}").join(String(active.rev))) + '</p><p class="e-rv-what">' + esc(news2.what) + '</p><div class="ec-change">' + news2.box + "</div>" + (changes.items.length ? '<button type="button" class="e-rv-link" id="ecDiff">' + esc(changes.items.length < 2 ? t("Compare the texts") : t("Show all: {N}").split("{N}").join(String(changes.items.length))) + "</button>" : "") + trustLines + news2.kept + '<div class="tour-actions">' + (olderSure ? '<button type="button" class="btn" id="ecYes">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + '</button><button type="button" class="btn primary" id="ecNo">' + esc(t("Keep rev {R}").split("{R}").join(String(active.rev))) + "</button>" : '<button type="button" class="btn" id="ecNo">' + esc(t("Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + "</button>") + "</div>";
+      wrap.innerHTML = '<h3 id="ecTitle">' + esc(t(revOlder ? "Older than yours: rev {R}" : "Rev {R} is ready to load").split("{R}").join(String(c.rev))) + '</h3><p class="e-rv-sub">' + where + ". " + esc(have.split("{R}").join(String(active.rev))) + '</p><p class="e-rv-what">' + esc(news2.what) + '</p><div class="ec-change">' + news2.box + "</div>" + (changes.items.length ? '<button type="button" class="e-rv-link" id="ecDiff">' + esc(changes.items.length < 2 ? t("Compare the texts") : t("Show all: {N}").split("{N}").join(String(changes.items.length))) + "</button>" : "") + trustLines + news2.kept + '<div class="tour-actions">' + (revOlder ? '<button type="button" class="btn" id="ecYes">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + '</button><button type="button" class="btn primary" id="ecNo">' + esc(t("Keep rev {R}").split("{R}").join(String(active.rev))) + "</button>" : '<button type="button" class="btn" id="ecNo">' + esc(t(replacing && !fresh ? "Keep current" : "Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + "</button>") + "</div>";
     } else
       wrap.innerHTML = /* REPLACING IS THE MIRROR OF LOADING, ruled 2026-09-17: one catalog is being put down and
          another taken up, which the question asks and no sentence beneath it can improve on. The
@@ -43788,7 +43792,7 @@ What is typed here stays in this browser.`;
       });
     };
     if (src.asked || src.reopened) {
-      const first = wrap.querySelector(olderSure && dressed ? "#ecNo" : "#ecYes");
+      const first = wrap.querySelector(revOlder && dressed ? "#ecNo" : "#ecYes");
       if (first) first.focus();
     }
     if (arriving2) editionSay(editionSaid(
@@ -44418,9 +44422,10 @@ What is typed here stays in this browser.`;
     wireRevision({
       atGap,
       offerUp,
-      loadNow: () => loadLeadNow(true),
       reopen: reopenWaiting,
       paint: paintCatWaiting,
+      loadNow: () => loadLeadNow(true),
+      /* plant:lead-press */
       waiting: () => gapNext ? gapNext.c : null,
       offered: () => edWaiting ? edWaiting.c : null,
       openCount: () => {

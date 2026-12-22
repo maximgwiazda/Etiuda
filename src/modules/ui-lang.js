@@ -656,6 +656,7 @@ UI_STRINGS.pl={
   "Text":"Treść",
   "Keep mine":"Zostaw moją",
   "Take the new text":"Weź nową treść",
+  "Take the text of rev {R}":"Weź treść z wersji {R}",
   "Not in rev {R}":"Brak w wersji {R}",
   "Withdrawn":"Wycofane",
   "You have reworded":"Z własną treścią",

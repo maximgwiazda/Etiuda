@@ -100,7 +100,7 @@ function editionWasText(id,key){
 function editionMarkSig(id){
   const m=editionMarkOf(id);
   if(!m) return "";
-  return m.k+(m.r!=null ? m.r : "")+(editionView && m.k==="changed" ? "+" : "");
+  return m.k+(editionView && m.k==="changed" ? "+" : "");
 }
 /** The marked cards on the desk now, put-away ones left out as All leaves them out. */
 function editionMarkedCount(){

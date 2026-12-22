@@ -49,6 +49,8 @@ function joinNews(old,news){
     if(o.was && n.kind==="changed") n.was=Object.assign({},n.was,o.was);
   });
   news.counted=news.counted||old.counted;
+  // Owed: what was never seen stays unread whoever asked for the next load.
+  news.owed=true;
   return news;
 }
 function read(raw){
