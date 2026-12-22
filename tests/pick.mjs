@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 218 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 219 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -3074,6 +3074,29 @@ try {
     check(keyed === "en" && !!got && got.text === "English words." && kept === "en",
       "cv4 with a screen tab in front the language key does nothing and the picker copies in the conversation's own language, which stays its own: "
       + JSON.stringify([keyed, got && got.text, kept]));
+    AS.setCards(cardsWere);
+  }
+
+  /* A copy refused for an empty place is judged by the conversation's own name, language and gender, never the screen's boxes. */
+  {
+    const SCR = await import(MOD("screen-tabs.js")), GD = await import(MOD("gender-drum.js")), cardsWere = AS.cards.slice();
+    AS.setCards([{ id: "c-mid", c: "orders", t: "Mid", en: "We told {NAME_VOCATIVE} about it.",
+      pl: "Napisaliśmy, że {NAME_VOCATIVE} już {GENDER:wie|wie o tym|wiedzą}." }]);
+    TB.tabs.splice(0, TB.tabs.length); ST.ssSet(TB.TAB_KEY, "null"); TB.initTabs();
+    AS.putLang("en"); GD.putHandGender(null);
+    SCR.openScreenTab("settings");
+    pickAnswer("lang");
+    const refused = pickAnswer("copy", { id: "c-mid", vi: 0 }), logged = TB.tabs[0].log.length;
+    SCR.closeScreenTab("settings");
+    document.getElementById("pax").value = "Pani Kowalska"; TB.scheduleTabSave();
+    SCR.openScreenTab("settings");
+    const copied = pickAnswer("copy", { id: "c-mid", vi: 0 });
+    pickAnswer("lang");
+    SCR.closeScreenTab("settings");
+    check(!!refused && !("text" in refused) && /potrzebuje imienia klienta|needs the customer's name/.test(refused.say || "") && logged === 0
+      && !!copied && copied.text === "Napisaliśmy, że Pani Kowalska już wie o tym." && TB.tabs[0].log.length === 1,
+      "cv5 behind a screen a reply with no name in mid-sentence is refused, and copied once the conversation has one, in its language and gender: "
+      + JSON.stringify([refused, logged, copied, TB.tabs[0].log.length]));
     AS.setCards(cardsWere);
   }
 
