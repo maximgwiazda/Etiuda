@@ -25,6 +25,7 @@ import { sharedReplyRefusal } from "./catalog.js";
 let shareOpenId="";
 let closeShareOut=null;
 let closeShareIn=null;
+let redrawShareIn=()=>{};
 let inboxItems=[];
 let inboxLoadedKey="";
 let inboxLoading=false;
@@ -372,7 +373,7 @@ function answered(cur, said, takeBack, gone){
     answeredIds.delete(cur.id);
     inboxItems=[cur].concat(inboxItems.filter(x=>x.id!==cur.id));
     paintShareMark();
-    if(!closeShareIn && !desk.signinOpen()) openInboxBubble();
+    if(closeShareIn) redrawShareIn(); else if(!desk.signinOpen()) openInboxBubble();
   }, lapse);
 }
 
@@ -456,6 +457,7 @@ function openInboxBubble(){
   };
 
   closeShareIn=close;
+  redrawShareIn=()=>{ why=""; renderItem(); };
   cutLeaves();
   document.body.appendChild(el);
   document.addEventListener("pointerdown", outside, true);

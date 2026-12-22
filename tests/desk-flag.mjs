@@ -556,7 +556,7 @@ try {
       } finally { await closePage(p); }
     }
     check(!!u3 && red3 === true, "plant:flag-line-stays an answer's line that stays after it was closed turns f5 red", { located: !!u3, red3 });
-    const u4 = plant("plant-own", /if \(closeOpen && \(sentOpen === id \|\|/, "if (false && (sentOpen === id ||");
+    const u4 = plant("plant-own", /if \(closeOpen && sentOpen === id\)/, "if (false)");
     let red4 = null;
     if (u4) {
       const p = await boot(u4, { offered: true });

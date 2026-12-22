@@ -408,7 +408,7 @@ try {
       };
     });
     check(!arrState.onPage && arrState.fromButton && arrState.mark && arrState.title === W.markTitle
-      && arrState.h === W.arriving && arrState.preview.indexOf(lang === "pl" ? "Shared body." : "Shared body.") >= 0 && arrState.count === (lang === "pl" ? "1 z 2" : "1 of 2")
+      && arrState.h === W.arriving && arrState.preview.indexOf(lang === "pl" ? "Wspólna treść." : "Shared body.") >= 0 && arrState.count === (lang === "pl" ? "1 z 2" : "1 of 2")
       && arrState.later === W.later && arrState.decline === W.decline && arrState.keep === W.keep,
       "1013u7 (" + lang + ") an arriving reply is a bubble from the account button with a mark on it and nothing on the page", arrState);
 

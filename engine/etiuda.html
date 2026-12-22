@@ -22879,6 +22879,8 @@ What is typed here stays in this browser.`;
   var shareOpenId = "";
   var closeShareOut = null;
   var closeShareIn = null;
+  var redrawShareIn = () => {
+  };
   var inboxItems = [];
   var inboxLoadedKey = "";
   var inboxLoading = false;
@@ -23251,7 +23253,8 @@ What is typed here stays in this browser.`;
       answeredIds.delete(cur.id);
       inboxItems = [cur].concat(inboxItems.filter((x) => x.id !== cur.id));
       paintShareMark();
-      if (!closeShareIn && !desk.signinOpen()) openInboxBubble();
+      if (closeShareIn) redrawShareIn();
+      else if (!desk.signinOpen()) openInboxBubble();
     }, lapse);
   }
   function openInboxBubble() {
@@ -23355,6 +23358,10 @@ What is typed here stays in this browser.`;
       };
     };
     closeShareIn = close;
+    redrawShareIn = () => {
+      why = "";
+      renderItem();
+    };
     cutLeaves();
     document.body.appendChild(el);
     document.addEventListener("pointerdown", outside, true);
