@@ -562,11 +562,11 @@ try {
   const bodySel = await ctrlAInElement(page, "#me_body_en");
   check(bodySel.fieldSel.length > 0 && bodySel.userSelect === "text",
     "Card editor body (#me_body_en) selects typed text", { us: bodySel.userSelect, len: bodySel.fieldSel.length });
-  await page.evaluate(() => {
-    document.querySelectorAll("#modalCard details.mf-fold").forEach(d => { d.open = true; });
-  });
-  await sleep(60);
-  recordWalk(await auditScreen(page, "Editors and dialogs", ["#modalCard", "#edBars"]));
+  for (const sec of await page.$$eval("#modalCard .edp-s", bs => bs.map(b => b.getAttribute("data-sec")))) {
+    await page.click('#modalCard .edp-s[data-sec="' + sec + '"]');
+    await sleep(60);
+    recordWalk(await auditScreen(page, "Editors and dialogs", ["#modalCard", "#edBars"]));
+  }
   await page.click("#modalX");
   await page.waitForFunction(() => document.getElementById("modal").hidden, { timeout: 10000 });
 
@@ -832,6 +832,7 @@ try {
       if (b) b.click();
     });
     await page.waitForFunction(() => !!document.getElementById("me_k"), { timeout: 10000 });
+    await page.click('#modalCard .edp-s[data-sec="keys"]');
     await checkFieldEmptyAndTyped(page, "#me_k", "Dialog field (#me_k)");
     await page.click("#modalX");
   }

@@ -895,7 +895,7 @@ async function runSuite(browser, enginePath, opts = {}) {
         { hitEdE, afterEdE, hitEdS, afterEdS }
       );
 
-      // --- F. Dialog (#modalCard): language tab, an Advanced box (#meAllIntents), text field, close button ---
+      // --- F. Dialog (#modalCard): language tab, a layout radio, text field, close button ---
       if (!afterEdS) {
         await page.$eval("#screenHost .mg-cat.is-open [data-edit-card]", el => el.click());
         await page.waitForSelector("#modal:not([hidden]) #modalCard", { timeout: 3000 });
@@ -961,26 +961,24 @@ async function runSuite(browser, enginePath, opts = {}) {
         { hitField, prevVal, nextVal }
       );
 
-      // F4. Control: checkbox (#meIntents input[type="checkbox"]) & an Advanced box (#meAllIntents inside Advanced details) toggle on Space
-      const hitIntSum = await tabTo(page, "details[data-fold='intents'] summary", { scope: "#modalCard" });
-      if (hitIntSum) { await page.keyboard.press("Space"); await sleep(60); }
+      // F4. Control: a scenario's tick box and a layout radio, each in its own section, answer Space
+      const toSection = key => page.evaluate(k => document.querySelector('#modalCard .edp-s[data-sec="' + k + '"]').click(), key);
+      await toSection("scn");
       const hitCb = await tabTo(page, "#meIntents input[type='checkbox']", { scope: "#modalCard" });
       const cbBefore = hitCb ? await page.evaluate(() => document.activeElement?.checked) : null;
       if (hitCb) { await page.keyboard.press("Space"); await sleep(40); }
       const cbAfter = hitCb ? await page.evaluate(() => document.activeElement?.checked) : null;
       if (hitCb && cbAfter !== cbBefore) { await page.keyboard.press("Space"); await sleep(40); }
 
-      const hitAdvSum = await tabTo(page, "details[data-fold='adv'] summary", { scope: "#modalCard", maxSteps: 360 });
-      if (hitAdvSum) { await page.keyboard.press("Space"); await sleep(60); }
-      const hitSw = await tabTo(page, "#meAllIntents", { scope: "#modalCard", maxSteps: 360 });
-      const swBefore = hitSw ? await page.$eval("#meAllIntents", el => el.checked) : null;
+      await toSection("layout");
+      const hitSw = await tabTo(page, "#modalCard [data-shape='alts']", { scope: "#modalCard", maxSteps: 360 });
+      const swBefore = hitSw ? await page.$eval("#meAlt", el => el.checked) : null;
       if (hitSw) { await page.keyboard.press("Space"); await sleep(40); }
-      const swAfter = hitSw ? await page.$eval("#meAllIntents", el => el.checked) : null;
-      if (hitSw && swAfter !== swBefore) { await page.keyboard.press("Space"); await sleep(40); }
+      const swAfter = hitSw ? await page.$eval("#meAlt", el => el.checked) : null;
       rec(
-        hitCb && cbAfter !== cbBefore && hitSw && swAfter !== swBefore,
-        "control (dialog): checkbox and #meAllIntents box toggle on Space as before",
-        { hitIntSum, hitCb, cbBefore, cbAfter, hitAdvSum, hitSw, swBefore, swAfter }
+        hitCb && cbAfter !== cbBefore && hitSw && swBefore === false && swAfter === true,
+        "control (dialog): a scenario's tick box and a layout radio answer Space",
+        { hitCb, cbBefore, cbAfter, hitSw, swBefore, swAfter }
       );
 
       // Close modal cleanly (force close since F4 dirtied the input)
