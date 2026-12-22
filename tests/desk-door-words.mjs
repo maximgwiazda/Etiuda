@@ -18,7 +18,7 @@ const SETTINGS_PATH = path.join(ROOT, "src", "modules", "settings.js");
 const TEMPLATE_PATH = path.join(ROOT, "src", "template.html");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
-const CHECKS = 54, PLANTS = 70; /* - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
+const CHECKS = 55, PLANTS = 70; /* - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -290,8 +290,11 @@ const VIEWS = {
     offered: ["microsoft", "google"], signedIn: "microsoft", code: CODE, works: false, now: T_NOW,
     stoppedAt: T_UNTIL, ended: on === "trial" ? T_ENDED : 0,
     licenceManaged: on === "org",
-    holding: Object.assign({ on, ends: on === "trial" ? T_DESK_END : on === "studio-trial" ? T_STUDIO_END : T_ENDS }, on === "team" ? { lead: LEAD } : {})
+    holding: Object.assign({ on, ends: on === "trial" ? T_DESK_END : on === "studio-trial" ? T_STUDIO_END : T_UNTIL }, on === "team" ? { lead: LEAD } : {})
   }),
+  /* The certificate ran out after the last check while the seat's own end is far off: nothing has ended. */
+  unchecked: (on, extra) => Object.assign({ offered: ["microsoft", "google"], signedIn: "microsoft", code: CODE, works: false, now: T_UNTIL + 86400000,
+    at: T_NOW, stoppedAt: T_UNTIL, reached: false, online: false, holding: Object.assign({ on, ends: T_ENDS }, on === "team" ? { lead: LEAD } : {}) }, extra || {}),
   working: (on, extra) => Object.assign({
     offered: ["microsoft", "google"], signedIn: "microsoft", code: CODE, works: true, now: T_NOW,
     trials: on === "studio-trial" ? { studio: T_STUDIO_END } : on === "trial" ? { desk: T_DESK_END } : null,
@@ -344,7 +347,9 @@ CASES.seamShape = (pg = P) => {
     /* Whether a freed seat ended with the person's removal from the licence (deskDoorLines says the designer's removal words); false in every other state. */
     removed: "boolean",
     /* The refusal "trial-full": the licence bought after the person's trial has no seat for them (deskDoorLines says the designer's lines). */
-    trialFull: "boolean"
+    trialFull: "boolean",
+    /* When the service last answered (deskDoorLines says since when a sign-in was not checked). */
+    at: "number"
   };
   const expectedKeys = Object.keys(expectedTypes).sort().join();
   hostOn(VIEWS.ended);
@@ -794,7 +799,7 @@ CASES.noName = (pg = P) => {
   const pl2 = textOf(doorHtml(pg, VIEWS.waiting, "pl", opt));
   const en3 = doorHtml(pg, VIEWS.trialOverOrg, "en", opt);
   const pl3 = doorHtml(pg, VIEWS.trialOverOrg, "pl", opt);
-  const stoppedTeam = Object.assign({}, VIEWS.stopped("team"), { holding: { on: "team", ends: T_ENDS } });
+  const stoppedTeam = Object.assign({}, VIEWS.stopped("team"), { holding: { on: "team", ends: T_UNTIL } });
   const en5 = textOf(doorHtml(pg, stoppedTeam, "en", opt));
   const pl5 = textOf(doorHtml(pg, stoppedTeam, "pl", opt));
   const en6 = textOf(panelHtml(pg, VIEWS.working("trial", { askLead: true }), "en", opt));
@@ -1012,6 +1017,25 @@ const buyHolds = (pg, render, later) => {
 CASES.noBuyDoor = (pg = P) => buyHolds(pg, doorHtml, (h) => h.includes("door-quiet"));
 CASES.noBuyPanel = (pg = P) => buyHolds(pg, panelHtml, (h) => h.includes("door-on-row"));
 
+/* A desk that could not check the sign-in says since when, and offers to sign in again or check now: never ended, never a purchase. */
+const UNCHECKED = { en: ["The sign-in has not been checked since ", "Connect to the internet, or sign in again.", "Sign in again", "Check now"],
+  pl: ["nie można było sprawdzić logowania.", "Potrzebne jest połączenie z internetem albo ponowne zalogowanie.", "Zaloguj się ponownie", "Sprawdź teraz"] };
+CASES.unchecked = (pg = P) => {
+  for (const lang of ["en", "pl"]) for (const on of ["own", "team", "org"]) {
+    const w = UNCHECKED[lang], v = VIEWS.unchecked(on), html = doorHtml(pg, v, lang), txt = textOf(html);
+    const since = lang === "en" ? w[0] + dayOf(T_NOW, lang) + "." : "Od " + dayOf(T_NOW, lang) + " " + w[0];
+    if (!txt.includes(since) || !txt.includes(w[1])) return false;
+    if (!new RegExp('class="btn primary" data-signin-act="another">' + w[2] + "<").test(html)) return false;
+    if (!new RegExp('class="btn" data-signin-act="check">' + w[3] + "<").test(html)) return false;
+    if (/data-e-open="buy"|wygas|ended|stopped on|zatrzyma|door-nobuy/.test(html) || !html.includes("data-door-save")) return false;
+    /* What the service itself refused, and a licence that did end, are said as before. */
+    for (const other of [{ ended: T_ENDED }, { holding: { on, ends: T_UNTIL } }, { refused: "removed" }]) {
+      if (textOf(doorHtml(pg, VIEWS.unchecked(on, other), lang)).includes(w[1])) return false;
+    }
+  }
+  return true;
+};
+
 /* Run all checks. */
 const RUN_LIST = [
   ["dd1", "seam", "deskDoorState(view) returns the closed state set and all word facts"],
@@ -1062,6 +1086,7 @@ const RUN_LIST = [
   ["dd41", "noFamilyElsewhere", "licence line: the ended, waiting, trial-over and organisation panels carry no short-form foot, and the organisation's Seat row keeps an empty value"],
   ["dd78", "trialFullDoor", "door and panel (EN & PL): the refusal trial-full is the waiting state with the designer's sentence in place of the request to join, deskDoorState marks it, and a refusal this build does not know is told as before"],
   ["dd79", "trialFullAccount", "Account (EN & PL): the Etiuda Desk on this computer tile says the designer's sentence for trial-full, the wait's own words for waiting, and nothing new for an unknown refusal"],
+  ["dd80", "unchecked", "door (EN & PL): a certificate that ran out while the seat's own end is later says since when the sign-in was not checked, with Sign in again and Check now, never ended and never a purchase"],
   ["dd34", "doorNotNoneWhenDue", "review 51 B2: deskDoorState never answers none while signed in and due (waiting, full, no licence, team seat marked by another key), and paintFirstSignin never draws the retired fallback (its old left column and Signing in; was: the Sign in to Etiuda heading, which every door now carries)"],
 ];
 

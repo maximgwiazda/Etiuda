@@ -276,7 +276,7 @@ function paintFirstSignin(){
   const v=signinChoosing && signinV.signedIn && !signinV.busy ? Object.assign({}, signinV, {signedIn:"", said:"", choosing:true}) : signinV; /* plant:door-choosing */
   const d=signinDoor(v);
   const ds=deskDoorState(v);
-  const doorish=ds.state==="waiting"||ds.state==="trial-over-org"||ds.state==="trial-over"||ds.state==="stopped"||ds.state==="first"||ds.state==="first-offline";
+  const doorish=ds.state==="waiting"||ds.state==="trial-over-org"||ds.state==="trial-over"||ds.state==="stopped"||ds.state==="unchecked"||ds.state==="first"||ds.state==="first-offline";
   el.innerHTML=doorish || d ? firstSigninHtml(v, {forceFirst:!doorish && d.moment==="before", panel:true}) : firstSigninHtml(v, {doorKind:"no-signin"});
   if(was) doorFocus(el, was);
   hugDottedGround(el); /* plant:first-signin-dots */
@@ -550,10 +550,14 @@ function deskDoorState(v){
     const left=Math.round((deskEnd-v.now)/86400000);
     day=Math.max(1, Math.min(14, 14-left));
   }
+  /* A certificate that ran out while the seat's own end is later was never checked again: nothing has ended. */
+  const unchecked=!works && v.signedIn && v.stoppedAt>0 && ends>v.stoppedAt && !(v.ended>0) && !signinNoSeat(v)
+    && ["signin","no-role","signin-notassigned","removed","replaced"].indexOf(v.refused)<0; /* plant:door-unchecked */
   let state="none";
   if(works && v.ended>0) state="ended"; /* plant:door-state-ended */
   else if(!works && v.signedIn && v.freed>0 && v.refused!=="no-role") state="freed"; /* plant:door-state-freed */
   else if(!works && v.signedIn && v.refused==="replaced") state="replaced"; /* plant:door-state-replaced */
+  else if(unchecked) state="unchecked";
   else if(!works && v.signedIn && waitingOnLead && (trialOver || (!seatOn && !(v.stoppedAt>0)))) state="waiting"; /* plant:door-state-waiting */
   else if(!works && v.signedIn && trialOpen && orgLicence) state="trial-over-org";
   else if(!works && v.signedIn && trialOpen) state="trial-over";
@@ -561,7 +565,7 @@ function deskDoorState(v){
   else if(works && v.signedIn && seatOn) state="working";
   else if(!works && !v.signedIn && !v.busy && FAIL_FIRST.indexOf(v.said)<0 && v.offered.length && v.registered && !v.online && !signinWaiting(v) && !signinStranded(v)) state="first-offline"; /* plant:door-first-offline */
   else if(!works && !v.signedIn && !v.busy && FAIL_FIRST.indexOf(v.said)<0 && v.offered.length && v.registered && v.online && !signinWaiting(v) && !signinStranded(v)) state="first";
-  return {state:state, lead:lead, deskEnd:deskEnd, studioEnd:studioEnd, trialEnd:trialEnd, ended:v.ended||0, until:v.until||0,
+  return {state:state, at:v.at||0, lead:lead, deskEnd:deskEnd, studioEnd:studioEnd, trialEnd:trialEnd, ended:v.ended||0, until:v.until||0,
     stoppedAt:v.stoppedAt||0, why:seatOn, seatOn:seatOn, ends:ends, day:day, waitingOnLead:waitingOnLead, askedMany:askedMany, trialFull:v.refused==="trial-full", /* plant:door-state-trial-full */
     orgLicence:orgLicence, online:v.online!==false, now:v.now||0, out:state==="freed" && v.freedWhy==="signed-out", /* plant:door-state-out */
     removed:state==="freed" && v.freedWhy==="removed"}; /* plant:door-state-removed */
@@ -613,6 +617,8 @@ function deskDoorLines(ds){
     t("Ask the team leader for a new invitation to this email address, then sign in again.")];
   if(ds.state==="replaced") return [t("Signed out by a newer sign-in"),
     t("This account signed in on another computer. Sign in again to use Etiuda Desk here.")];
+  if(ds.state==="unchecked") return [fill(t("The sign-in has not been checked since {DATE}."),{"{DATE}":dayAt(ds.at||ds.stoppedAt)}),
+    t("Connect to the internet, or sign in again.")];
   if(ds.state==="stopped") return [t("Etiuda Desk has stopped on this computer."),
     fill(t("Etiuda Desk stopped on {DATE}: {WHY}. Sign in with an account that has a seat, buy a licence, or ask a team leader to add this account."),
       {"{DATE}":stopped, "{WHY}":deskWhySentence(ds.why, lead)})];
@@ -805,19 +811,21 @@ function doorLaterHtml(v, ds){
   /* A freed or replaced seat holds no refresh token, so Check now would ask nothing, and the note's promise of it would not hold: only a sign-in. */
   const freed=ds.state==="freed";
   const replaced=ds.state==="replaced";
+  const unchecked=ds.state==="unchecked";
   let acts="";
   if(managedFull) acts=doorPress(t("Check now"), true, "check");
   else if(replaced) acts=doorPress(t("Sign in again"), true, "another"); /* plant:door-replaced-again */
+  else if(unchecked) acts=doorPress(t("Sign in again"), true, "another")+doorPress(t("Check now"), false, "check"); /* plant:door-unchecked-acts */
   else{
     if(checkFilled) acts+=doorPress(t("Check now"), true, "check");
     if(buyOffered()) acts+=doorPress(t("Buy a licence"), !checkFilled, "buy"); /* plant:door-buy-order */
     if(!checkFilled && !freed) acts+=doorPress(t("Check now"), !buyOffered(), "check"); /* plant:door-freed-nocheck */
   }
   /* Where no order page is set the person with no seat is told what brings one. */
-  const note=buyOffered() || managedFull || freed || replaced ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
+  const note=buyOffered() || managedFull || freed || replaced || unchecked ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda Desk. A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
   /* A computer that keeps its account refuses a Sign out, so none is offered. */
   const leave=signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out")];
-  const quiet=managedFull ? [] : replaced ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave); /* plant:door-freed-again */
+  const quiet=managedFull ? [] : replaced || unchecked ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave); /* plant:door-freed-again */
   const out=ds.state!=="waiting" && !managedFull;
   const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save>'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
   const p=signinParts(v), address=accountAddress();
@@ -837,7 +845,7 @@ function firstSigninHtml(v, opts){
   if(!v) return "";
   const ds=deskDoorState(v);
   if(ds.state==="replaced") return doorLaterHtml(v, ds); /* plant:door-later-replaced */
-  if(ds.state==="waiting" || ds.state==="trial-over-org" || ds.state==="trial-over" || ds.state==="stopped" || ds.state==="freed") return doorLaterHtml(v, ds); /* plant:door-later-freed */
+  if(ds.state==="waiting" || ds.state==="trial-over-org" || ds.state==="trial-over" || ds.state==="stopped" || ds.state==="freed" || ds.state==="unchecked") return doorLaterHtml(v, ds); /* plant:door-later-freed */
   if(ds.state==="first" || ds.state==="first-offline" || o.forceFirst) return doorFirstHtml(v, ds);
   if(!v.signedIn && signinShown(v)) return doorFirstHtml(v, ds); /* plant:door-first-moments */
   if(o.panel && v.signedIn){

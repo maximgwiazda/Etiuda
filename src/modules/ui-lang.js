@@ -1986,6 +1986,8 @@ UI_STRINGS.pl={
   "This account signed in on another computer. Sign in again to use Etiuda Desk here.":"To konto zalogowało się na innym komputerze. Aby korzystać tu z Etiudy Desk, należy zalogować się ponownie.",
   "Ask the team leader for a new invitation to this email address, then sign in again.":"Należy poprosić lidera zespołu o nowe zaproszenie na ten adres e-mail, a następnie zalogować się ponownie.",
   "Sign in again":"Zaloguj się ponownie",
+  "The sign-in has not been checked since {DATE}.":"Od {DATE} nie można było sprawdzić logowania.",
+  "Connect to the internet, or sign in again.":"Potrzebne jest połączenie z internetem albo ponowne zalogowanie.",
   "Etiuda Desk has stopped on this computer.":"Etiuda Desk zatrzymała się na tym komputerze.",
   "Etiuda Desk stopped on {DATE}: {WHY}. Sign in with an account that has a seat, buy a licence, or ask a team leader to add this account.":"Etiuda Desk zatrzymała się {DATE}: {WHY}. Należy zalogować się kontem z miejscem w licencji, kupić licencję albo poprosić lidera zespołu o dodanie tego konta.",
   "its trial ended":"skończył się jej okres próbny",
