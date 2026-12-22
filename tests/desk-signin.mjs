@@ -287,6 +287,9 @@ function cert(over, signer) {
   c.sig.value = crypto.sign(null, certBytesOf(c), (signer || SERVICE_KEY).privateKey).toString("hex");
   return c;
 }
+/* One issued now for the whole span the desk takes: both ends from one read of the clock, since two can be a millisecond apart and
+   a span a millisecond over is refused. */
+const certNow = () => { const at = Date.now(); return cert({ issued: at, until: at + 30 * 86400000 }); };
 /* A certificate of the shape before the mark: the code in the mark's place, signed over that layout, so only its shape refuses it. */
 function codeShapedCert() {
   const c = cert(), o = Object.assign({}, c, { code: CODE });
@@ -852,7 +855,7 @@ CASES.renewHourly = async (s, swap) => {
   if (!out) return false;
   let act = false;
   const st = wireStand(s, () => answer({ id_token: jwt(msClaims(undefined, Date.now())), refresh_token: "rt-2" }),
-    () => act ? answer(out.body, out.status) : answer({ ok: true, certificate: cert({ issued: Date.now(), until: Date.now() + 30 * 86400000 }), code: CODE, doors: [] }));
+    () => act ? answer(out.body, out.status) : answer({ ok: true, certificate: certNow(), code: CODE, doors: [] }));
   st.store.held = heldOf();
   const w = loadWire(st, swap);
   w.armSigninRenew();
@@ -895,7 +898,7 @@ CASES.renewOnline = async (s, swap) => {
   if (!out) return false;
   const world = act => {
     const st = wireStand(s, () => answer({ id_token: jwt(msClaims(undefined, Date.now())), refresh_token: "rt-2" }),
-      () => act() ? answer(out.body, out.status) : answer({ ok: true, certificate: cert({ issued: Date.now(), until: Date.now() + 30 * 86400000 }), code: CODE, doors: [] }));
+      () => act() ? answer(out.body, out.status) : answer({ ok: true, certificate: certNow(), code: CODE, doors: [] }));
     st.store.held = heldOf();
     return { st, w: loadWire(st, swap) };
   };
@@ -919,7 +922,7 @@ CASES.renewOnline = async (s, swap) => {
 CASES.renewTeamDaily = async (s, swap) => {
   let nowAt = 1e12;
   const st = wireStand(s, () => answer({ id_token: jwt(msClaims(undefined, Date.now())), refresh_token: "rt-2" }),
-    () => answer({ ok: true, certificate: cert({ issued: Date.now(), until: Date.now() + 30 * 86400000 }), code: CODE, doors: [] }));
+    () => answer({ ok: true, certificate: certNow(), code: CODE, doors: [] }));
   st.Date = Object.assign(() => nowAt, { now: () => nowAt });
   st.team = "t-0123456789abcdef";
   st.store.held = heldOf();
@@ -935,7 +938,7 @@ CASES.renewTeamDaily = async (s, swap) => {
   /* With no team's channel every hour's renewal looks. */
   const alone = async () => {
     const none = Object.assign(wireStand(s, () => answer({ id_token: jwt(msClaims(undefined, Date.now())), refresh_token: "rt-2" }),
-      () => answer({ ok: true, certificate: cert({ issued: Date.now(), until: Date.now() + 30 * 86400000 }), code: CODE, doors: [] })), { Date: st.Date });
+      () => answer({ ok: true, certificate: certNow(), code: CODE, doors: [] })), { Date: st.Date });
     none.store.held = heldOf();
     loadWire(none, swap).armSigninRenew();
     for (let i = 0; i < 3; i++) { const t = none.timers[none.timers.length - 1]; nowAt += t.ms; t.fn(); await tick(5); }
@@ -945,7 +948,7 @@ CASES.renewTeamDaily = async (s, swap) => {
 };
 /* The wiring end to end: a renewal keeps the new certificate, writes it and tells the page; a provider no longer offered is never asked. */
 CASES.renewWire = async (s, swap) => {
-  const next = cert({ issued: Date.now(), until: Date.now() + 30 * 86400000 });
+  const next = certNow();
   const ok = wireStand(s, () => answer({ id_token: jwt(msClaims(undefined, Date.now())), refresh_token: "rt-2" }), () => answer({ ok: true, certificate: next, code: CODE, doors: [] }));
   ok.store.held = heldOf();
   const said = await loadWire(ok, swap).signinRenewNow();
@@ -2826,7 +2829,7 @@ CASES.checkAfterSignin = async (s, swap) => {
 };
 /* A renewal that reached its end leaves no stale press's refusal standing: the press's said is cleared with it. */
 CASES.saidCleared = async (s, swap) => {
-  const next = cert({ issued: Date.now(), until: Date.now() + 30 * 86400000 });
+  const next = certNow();
   const st = wireStand(s, () => answer({ id_token: jwt(msClaims(undefined, Date.now())), refresh_token: "rt-2" }), () => answer({ ok: true, certificate: next, code: CODE, doors: [] }));
   st.store.held = heldOf();
   st.said = "signin-unreached";
