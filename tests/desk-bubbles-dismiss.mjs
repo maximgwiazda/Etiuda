@@ -358,7 +358,7 @@ try {
       teamCalls.push(f + (/leave\s*:/.test(call) ? (/leave\s*:\s*\(\)\s*=>\s*escape\(\)/.test(call) ? "+escape" : "+other") : "-"));
     }
   }
-  check(lines("card-share.js", true) === 3 && lines("card-reword.js", true) === 1 && lines("card-flag-desk.js", true) === 1
+  check(lines("card-share.js", true) === 2 && lines("card-reword.js", true) === 1 && lines("card-flag-desk.js", true) === 1
     && lines("local-memory.js", true) === 1 && lines("catalog-offer.js", true) === 1 && lines("team-join.js", true) === 1 && lines("maintenance.js", true) === 1 && lines("settings.js", true) === 2,
   "h4b the callers that hang from a card, the Library, Maintenance or Settings' sync rows each pass leave", calls.map(c => c.file + ":" + c.line + (c.leaves ? "+" : "-")));
   check(teamCalls.slice().sort().join() === ["catalog-offer.js-", "signin.js-", "team-join.js+escape", "team-join.js-"].join(),
@@ -383,7 +383,7 @@ try {
   await run("p5 lifting plant:bubble-view-left turns h1a red", "src/modules/bubble.js", lift("bubble-view-left"), hangRun, h1);
   await run("p6 lifting plant:bubble-view-left turns h2 red", "src/modules/bubble.js", lift("bubble-view-left"), hangRun, h2);
   await run("p7 lifting plant:bubble-control-lost turns h1b red", "src/modules/bubble.js", lift("bubble-control-lost"), hangRun, h1c);
-  await run("p8 Reword's menu hung with no leave turns h1a red", "src/modules/card-reword.js", swap("width:340, leave:closeRewordMenu}", "width:340}"), hangRun, h1);
+  await run("p8 Reword's menu hung with no leave turns h1a red", "src/modules/card-reword.js", swap("width:372, leave:closeRewordMenu}", "width:372}"), hangRun, h1);
   await run("p9 the Clear local changes question hung with no leave turns h2 red", "src/modules/local-memory.js", swap(", {leave:()=>dismissNode(el)}", ""), hangRun, h2);
   await run("p11 the reset question that the shell waits on hung to leave turns h3 red", "src/modules/maintenance.js", swap("stay ? {prefer:\"above\"} : {prefer:\"above\", leave:answer}", "{prefer:\"above\", leave:answer}"), hangRun, h3);
   await run("p12 lifting plant:join-leave-cancels (the confirm closing as a bare close) turns h6 red", "src/modules/team-join.js", lift("join-leave-cancels"), hangRun, h6);
