@@ -516,8 +516,9 @@ function paintCatalogList(){
     const ownEntry=ownOf(heldId);
     const ownReached=!!(ownEntry && ownEntry.reached);
     const holdsEdits=deskBranchHolds();
-    /* A desk on no team has nobody to send them to: a team is one the desk joined, or a signed catalog in use, and not one left. */
-    const inTeam=!heldOff() && (!!(content && content.team) || teamLeads().some(l=>l && !l.removed) || heldCatalogTrust()===V2_SIG_VALID);
+    /* A desk on no team has nobody to send them to: a team is one the desk joined, or a folder holding other desks' files,
+       and not one left. */
+    const inTeam=!heldOff() && (!!(content && content.team) || teamLeads().some(l=>l && !l.removed) || desks.length>0);
     const keptLine=!inTeam ? t("Your edits are saved on this computer.")
       : t("Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.");
     const mineLine=(ownEntry || holdsEdits)
