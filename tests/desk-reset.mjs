@@ -60,12 +60,14 @@ const BOX_PL = "Usuń także dane z tego komputera";
 const LINE_PL = "Katalogi zapisane w samodzielnie wybranym folderze nie zostaną usunięte.";
 const UNFINISHED = "The reset of Etiuda Desk did not finish. Could not be removed, perhaps in use by another program or an open folder: {PATH}.";
 const UNREAD = "The reset of Etiuda Desk did not finish. A file is perhaps in use by another program: {PATH}.";
+const UNREAD_NEXT = "Trying again finishes it once the file is no longer in use; stopping it keeps this desk as it is now.";
 const UNFINISHED_NEXT = "Trying again finishes it once they are closed; stopping it keeps this desk as it is now.";
 const TRY_AGAIN = "Try again";
 const STOP_RESET = "Stop the reset";
 const UNFINISHED_PL = {
   [UNFINISHED]: "Reset Etiudy Desk nie został dokończony. Nie udało się usunąć elementów, których być może używa inny program albo otwarty folder: {PATH}.",
   [UNREAD]: "Reset Etiudy Desk nie został dokończony. Być może pliku używa inny program: {PATH}.",
+  [UNREAD_NEXT]: "Ponowna próba dokończy reset, gdy plik nie będzie już używany; przerwanie zostawi stanowisko w obecnym stanie.",
   [UNFINISHED_NEXT]: "Ponowna próba dokończy reset po ich zamknięciu; przerwanie zostawi stanowisko w obecnym stanie.",
   [TRY_AGAIN]: "Spróbuj ponownie",
   [STOP_RESET]: "Przerwij reset"
@@ -947,7 +949,7 @@ async function noticePage(mod) {
   check(releases, "4d10 a relaunch lets go of the single-instance lock before it asks again");
   mod.deliverResetNotice(win, { paths: ["store.json"], unread: true });
   const unread = globalThis.document.getElementById("eResetAskT");
-  check(!!unread && unread.textContent === UNREAD.replace("{PATH}", "store.json"), "4d10 a pass that met a file it could not read says so, and nothing of a removal: " + (unread && unread.textContent));
+  check(!!unread && unread.textContent === UNREAD.replace("{PATH}", "store.json") && globalThis.document.getElementById("eResetAsk").textContent.indexOf(UNREAD_NEXT) >= 0, "4d10 a pass that met a file it could not read says so, and nothing of a removal: " + (unread && unread.textContent));
   if (globalThis.localStorage) globalThis.localStorage.setItem("eUiLang", "pl");
   mod.deliverResetNotice(win, { paths: ["stuck.txt"] });
   const plCard = globalThis.document.getElementById("eResetAsk");

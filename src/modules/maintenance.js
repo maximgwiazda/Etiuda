@@ -705,6 +705,7 @@ function openResetConfirm(waits, info){
 }
 const RESET_LEFT="The reset of Etiuda Desk did not finish. Could not be removed, perhaps in use by another program or an open folder: {PATH}.";
 const RESET_NEXT="Trying again finishes it once they are closed; stopping it keeps this desk as it is now.";
+const RESET_NEXT_FILE="Trying again finishes it once the file is no longer in use; stopping it keeps this desk as it is now.";
 function unfinishedLine(info){
   return t(info && info.unread===true ? RESET_UNREAD : RESET_LEFT).replace("{PATH}", namesIn(info).join(", "));
 }
@@ -718,7 +719,7 @@ function openUnfinishedReset(info){
   if(page && !page.classList.contains("on")) page.click();
   const el=resetAsk("mt-reset-unfinished",
     '<h3 id="eResetAskT" data-i18n-skip></h3>'
-    +'<p>'+esc(t(RESET_NEXT))+'</p>'
+    +'<p>'+esc(t(info && info.unread===true ? RESET_NEXT_FILE : RESET_NEXT))+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn danger" id="mtResetAgain">'+esc(t("Try again"))+'</button>'
     +'<button type="button" class="btn primary" id="mtResetStop">'+esc(t("Stop the reset"))+'</button></div>',
     "mtResetStop", true);
