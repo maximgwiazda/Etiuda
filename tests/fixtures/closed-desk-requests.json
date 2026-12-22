@@ -1,7 +1,7 @@
 {
  "kind": "etiuda-closed-desk-requests",
  "format": 1,
- "how": "node tests/desk-store-shell.mjs --capture-closed tests/fixtures/closed-desk-requests.json, run with the engine's tests/desk-store-shell.mjs at the gate's tip (its stand-in token address answering a Google refresh as Google's does) copied into a git archive export of abc58e9f (Fold 102: the built page with Space's ring rule on fold 101), its shell/main.js the one captured; amended by hand for the account's picture: Microsoft's first request asks User.Read, and the seat is followed by Graph's GET /me/photos/96x96/$value, which this stand-in answers 404, so GET /me/photo/$value follows it once (the photo's fallback)",
+ "how": "node tests/desk-store-shell.mjs --capture-closed tests/fixtures/closed-desk-requests.json, run with the engine's tests/desk-store-shell.mjs at the gate's tip (its stand-in token address answering a Google refresh as Google's does) copied into a git archive export of abc58e9f (Fold 102: the built page with Space's ring rule on fold 101), its shell/main.js the one captured; amended by hand for the account's picture: Microsoft's first request asks User.Read, and the seat is followed by Graph's GET /me/photos/96x96/$value, which this stand-in answers 404, so GET /me/photo/$value follows it once (the photo's fallback); and, neither address having a photo, the desk then tells the licence service that the account has none (POST person/picture, its key, time of look and signature normalised)",
  "normalised": [
   "state",
   "nonce",
@@ -14,7 +14,9 @@
   "seed",
   "t",
   "sig",
-  "redirect_uri:port"
+  "redirect_uri:port",
+  "key",
+  "at"
  ],
  "runs": [
   {
@@ -74,6 +76,19 @@
      "at": "https://graph.microsoft.com/v1.0/me/photo/$value",
      "from": "shell",
      "fields": {}
+    },
+    {
+     "method": "POST",
+     "at": "https://etiuda.dev/licence-staging/v1/person/picture",
+     "from": "shell",
+     "fields": {
+      "at": "<at>",
+      "from": "desk",
+      "key": "<key>",
+      "picture": "",
+      "sig": "<sig>",
+      "t": "<t>"
+     }
     }
    ]
   },
