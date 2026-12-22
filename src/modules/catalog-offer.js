@@ -221,6 +221,8 @@ function ecRowHtml(o){
       :o.kept
       ?ecActHtml("Load",ICON_LOAD,' data-ec-kept-load="'+esc(o.kept)+'"')
         +ecActHtml("Remove from list",ICON_X,' data-ec-kept-remove="'+esc(o.kept)+'"'+(o.stale?'':' title="'+esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept."))+'"')) /* plant:kept-remove-word */
+      :o.empty
+      ?'' /* a file with no reply cannot be loaded */
       :ecActHtml("Load",ICON_LOAD,' data-ec-load="'+esc(o.name)+'" data-ec-at="'+(+o.mtime||0)+'"'))
     +(o.file&&o.own?ecActHtml("Delete",ICON_TRASH,' data-ec-delete="'+esc(o.file)+'"'+(o.changes?' data-ec-changes="1"':'')):'')
     +'</span></div>';
@@ -552,10 +554,11 @@ function paintCatalogList(){
       const on=i===onAt, team=f.leadSigned===true, stale=(team && !!leaving) || (on && !!off);
       const note=on && off ? offLine : on && team && leaving ? ecNoteHtml(leaving) : "";
       const stamp=catalogStamp(f.edition,f.mtime,f.rev);
+      const none=!on && f.cards===0; /* read as a catalog, with no reply in it: it cannot be loaded */
       const copy=ecCopyHtml(f), meta=on?loadedMeta(stamp,true):ecMeta(stamp,f,true), edn=ecEdnHtml(editionNameOf({version:f.edition, rev:f.rev}),f.mtime);
       const share=rowShareParts(String(f.id||""),f.sha,content);
-      return {id:f.id, sha:f.sha, on:on, team:team || (on && !!off), html:ecRowHtml({ name:f.name, stale:stale, file:f.name, builtIn:f.builtIn===true, own:f.own===true, changes:on ? !!(ownEntry||holdsEdits||catalogEdited()) : !!(f.id && ownOf(f.id)), mtime:f.mtime, loaded:on, newer:at>0 && f.mtime>at,
-        sample:!!f.sample, ed:on?loadedEdnHtml(edn):edn, cnt:meta[1], copy:copy?'<small class="ec-copyline">'+copy+'</small>':"", team:f.leadSigned===true, trust:on?heldCatalogTrust():"", print:on?heldCatalogPrint():"", extra:note+extraFor(f.id,on)+adoptFor(f.id,f.leadSigned===true),
+      return {id:f.id, sha:f.sha, on:on, team:team || (on && !!off), html:ecRowHtml({ name:f.name, stale:stale, file:f.name, builtIn:f.builtIn===true, own:f.own===true, changes:on ? !!(ownEntry||holdsEdits||catalogEdited()) : !!(f.id && ownOf(f.id)), mtime:f.mtime, loaded:on, newer:!none && at>0 && f.mtime>at,
+        empty:none, sample:!!f.sample, ed:on?loadedEdnHtml(edn):edn, cnt:none ? esc(t("No replies in it")) : meta[1], copy:copy?'<small class="ec-copyline">'+copy+'</small>':"", team:f.leadSigned===true, trust:on?heldCatalogTrust():"", print:on?heldCatalogPrint():"", extra:note+extraFor(f.id,on)+adoptFor(f.id,f.leadSigned===true),
         lockHtml:share.lockHtml, teamHtml:share.teamHtml })};
     });
     /* THE CATALOG IN USE ALWAYS HAS A ROW, even where no file in the folder is it: a browser's

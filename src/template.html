@@ -3299,8 +3299,8 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
     background-origin:border-box,border-box,padding-box;
     background-clip:border-area,border-area,padding-box}
   /* the Settings group that draws its hairline as an inset ring: the ring pseudo, laid over it */
-  :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card{position:relative}
-  :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card::after{content:"";position:absolute;inset:0;
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card:not(:has(>.sc-groups)){position:relative}
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card:not(:has(>.sc-groups))::after{content:"";position:absolute;inset:0;
     border:1px solid transparent;border-radius:inherit;background:var(--rim) border-box;background-clip:border-area;pointer-events:none}
 }
 /* THE SAME SURFACES IN LIGHT carry the reply's own soft shadow (--card-shadow, 0 1px 2px at .05), so a group's edge reads as a
@@ -3308,7 +3308,7 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
    line again, and the shadow goes only where an edge is drawn today (an invisible wrapper gets none). The corners stay as they
    are. The Settings group that draws its hairline as an inset ring keeps that ring, the shadow beside it as a second layer;
    its rule matches the ring's own selector, so it beats it. */
-:root[data-theme=light] .sx:not(.lm) .sx-block .sx-card{box-shadow:inset 0 0 0 1px var(--line),var(--card-shadow)}
+:root[data-theme=light] .sx:not(.lm) .sx-block .sx-card:not(:has(>.sc-groups)){box-shadow:inset 0 0 0 1px var(--line),var(--card-shadow)}
 :root[data-theme=light] .sgn-top,
 :root[data-theme=light] .sx.lm-mt .mt-sec,
 :root[data-theme=light] .mt-h,
@@ -3977,7 +3977,7 @@ body.screen-on #seg button.on,body.screen-on #seg button[data-alt].on{color:var(
    the faded colour and not an opacity, which would let the dots through the letters. */
 .sx-sec.team-off{opacity:var(--off);cursor:default}
 .sx-sec.team-off:hover,.sx-sec.team-off:focus-visible{background:transparent;outline:0}
-.sx-page h2.team-off,.sx:not(.lm) .sx-block.team-off>h3,.sx.lm-lib details.manage-sec.team-off>summary h3{color:color-mix(in srgb,var(--ink) 45%,var(--bg))}
+.sx-page h2.team-off,.sx:not(.lm) .sx-block.team-off>h3{color:color-mix(in srgb,var(--ink) 45%,var(--bg))}
 .sx-page .lede.team-off{color:color-mix(in srgb,var(--dim) 45%,var(--bg))}
 /* A Settings row with a switch: icon, label and control fade together, not the tile, which would let the dots through it. The stored value
    stays, but the thumb loses the accent, as a disabled danger button loses its red: a blue On that cannot act would read as live. */
@@ -4409,7 +4409,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx:not(.lm) .sx-block>h3 button:hover,.sx:not(.lm) .sx-block>h3 button:focus-visible{color:var(--accent)}
 .sx:not(.lm) .sx-block .sx-group{margin:0 0 10px}
 .sx:not(.lm) .sx-block .set-row{min-height:54px;min-width:0}
-.sx:not(.lm) .sx-block .sx-card{border:0;box-shadow:inset 0 0 0 1px var(--line)}
+.sx:not(.lm) .sx-block .sx-card:not(:has(>.sc-groups)){border:0;box-shadow:inset 0 0 0 1px var(--line)}
 .sx:not(.lm) .sc-row{min-width:0}
 /* A section alone. Appearance: rows on the left, the desk on the rest. The others: rows as tiles. */
 .sx:not(.lm) .sx-look{display:grid;grid-template-columns:minmax(min(440px,100%),2fr) minmax(0,3fr);gap:28px;align-items:start}
@@ -4616,14 +4616,15 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   }
   .lw-c.dt{display:none!important}
 }
-@container lwtree (max-width: 860px){
+@container lwtree (max-width: 960px){
   .lw-head,.sx.lm-lib .sx-card .mg-cat-row,.mg-cat-body .manage-row.mg-card{
     grid-template-columns:minmax(200px,290px) minmax(100px,1fr) 170px 124px!important
   }
   .lw-c.sr,.lw-c.st,.lw-c.lg,.lw-c.us{display:none!important}
 }
-/* Under 700px (All sections, a narrow window) the lesser columns fold under the title. */
-@container lwtree (max-width: 700px){
+/* Under 860px (All sections, a narrower window) the lesser columns fold under the title: above it a title keeps its column
+   and Opens with some 200px in Polish, which the step above holds by dropping Sent under 960px. */
+@container lwtree (max-width: 860px){
   .sx.lm-lib .sx-card .lw-head{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important}
   .sx.lm-lib .sx-card .lw-head>:not(.lw-h-nm):not(.lw-h-ac){display:none!important}
   .sx.lm-lib .sx-card .mg-cat-row{display:flex!important;gap:8px!important}

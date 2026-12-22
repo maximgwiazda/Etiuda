@@ -471,7 +471,7 @@ function openIntentEditor(idx, fromManage, onMade){
       const land=()=>{ edLangTab(modalCard,primary); const el=$("#"+topic); if(el) el.focus(); };
       edPanelMiss(modalCard, ["topic","clause"].map((f,k)=>{
         const el=$("#"+langFieldId("ie",f,primary));
-        return {sec:"names", field:el, after:el && el.closest && el.closest(".field-wrap"), message:k ? "" : t("A scenario needs a name."), land:land};
+        return {sec:"names", field:el, after:el && el.closest && el.closest(".field-wrap"), message:k ? "" : t("Fill in the nominative or the instrumental."), land:land};
       }));
       return;
     }

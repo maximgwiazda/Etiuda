@@ -291,6 +291,7 @@ function boot(){
     writeDeskBranch: catalogFile.writeDeskBranch,
     currentCatalog: catalogFile.currentCatalog,
     storedCatalog: catalog.storedCatalog,
+    catalogHeld: catalogFile.catalogHeld,
     syncSaveNotice: personalPack.syncSaveNotice,
     importCatalogHere: catalogFile.importCatalogHere,
     loadCatalogFromFolder: catalogOffer.loadCatalogFromFolder,

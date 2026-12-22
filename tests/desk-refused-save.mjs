@@ -21,7 +21,7 @@ E.ensureOutputs();
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
-const EXPECTED = 12;
+const EXPECTED = 13;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0;
@@ -241,6 +241,45 @@ await leg("rs7 a shortcut that could not be saved keeps its old keys, in the lis
   await take();
   const yes = await keys();
   if (yes.keys === old || yes.says || !await deskKey(page, "eShortcuts")) problems.push(["saved", yes]);
+  return problems;
+});
+
+await leg("rs13 a shortcut taken from another command says so, naming it, and its Undo gives both rows their keys back", async () => {
+  const problems = [];
+  const take = async (p, id, mods, code) => {
+    await p.click('.sc-bind[data-bind="' + id + '"]');
+    for (const m of mods) await p.keyboard.down(m);
+    await p.keyboard.press(code);
+    for (const m of mods) await p.keyboard.up(m);
+    await sleep(120);
+  };
+  const now = (p, ids) => p.evaluate(ids => ({ keys: ids.map(i => document.querySelector('.sc-bind[data-bind="' + i + '"]').textContent),
+    said: (document.querySelector("#eUndo p") || {}).textContent || "", toast: document.getElementById("toast").classList.contains("show") ? document.getElementById("toast").textContent : "" }), ids);
+  const undo = async p => { await p.evaluate(() => document.getElementById("eUndoBtn").click()); await sleep(200); };
+  for (const [lang, none, has] of [["en", "Saved Alt+P. Go to the customer's name has no shortcut now.", "Saved Alt+J. Focus ROLE has Alt+R now."],
+    ["pl", "Zapisano Alt+P. Polecenie „Przejdź do imienia klienta” nie ma teraz skrótu.", null]]) {
+    const own = await launch(lang);
+    const p = own.page;
+    const was = await now(p, ["tabNew", "focusPax"]);
+    await take(p, "tabNew", ["Alt"], "KeyP");
+    const got = await now(p, ["tabNew", "focusPax"]);
+    if (got.said !== none || got.toast || got.keys[0] !== "Alt+P") problems.push([lang, "taken", got]);
+    await undo(p);
+    const back = await now(p, ["tabNew", "focusPax"]);
+    if (back.keys.join() !== was.keys.join() || await deskKey(p, "eShortcuts") !== null) problems.push([lang, "undone", back, was]);
+    if (has) {
+      /* Taken from a row that has a default to go back to, the line names that key; a later recording withdraws an earlier offer. */
+      await take(p, "focusRole", ["Alt"], "KeyJ");
+      const plain = await now(p, ["focusRole"]);
+      await take(p, "newCard", ["Alt"], "KeyJ");
+      const moved = await now(p, ["newCard", "focusRole"]);
+      if (plain.said || moved.said !== has || moved.keys.join() !== "Alt+J,Alt+R") problems.push(["default", plain, moved]);
+      await take(p, "rename", ["Alt"], "KeyK");
+      const later = await now(p, ["rename"]);
+      if (later.said || !later.toast) problems.push(["withdrawn", later]);
+    }
+    await own.ctx.close();
+  }
   return problems;
 });
 

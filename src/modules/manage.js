@@ -3,9 +3,7 @@ import { baseCard, cardCommits, cardTitle, findCard, cardLang, cardText, ownPart
 import { stampHtml } from "./card-chain.js";
 import { movedCardIds, cardOrderIdx, catSortIdx, ensureCardOrder, cardOrderTouched, moveCardWithin } from "./card-order.js";
 import { isAlwaysCat, setCatAlways } from "./cat-roles.js";
-import { importCatalogHere, catalogFileName, catalogEdited } from "./catalog-file.js";
-import { catalogLoaded } from "./catalog-boot.js";
-import { storedCatalog } from "./catalog.js";
+import { importCatalogHere, catalogFileName, catalogEdited, catalogHeld } from "./catalog-file.js";
 import { CATS, CONTENT_LANGS, tagChangedAt } from "./content-model.js";
 import { v2ChangedAt } from "./catalog-v2.js";
 import { catToggle, closeModal, dressDialogInputs, modalFront, openCover, wireFolds } from "./dialog.js";
@@ -66,9 +64,6 @@ function mgSec(key,title,body,count){
       (count!=null?'<span class="mg-count">'+esc(String(count))+'</span>':'')+
     '</summary>'+
     '<div class="manage-secbody">'+body+'</div></details>';
-}
-function mgOffSec(key,title){
-  return '<details class="manage-sec team-off" data-mg="'+esc(key)+'"><summary aria-disabled="true" tabindex="-1"'+libOffTitle()+'><h3>'+esc(title)+'</h3></summary></details>';
 }
 
 /* What a row can be dragged past. Manage always groups by category, so its band is
@@ -1038,7 +1033,7 @@ let libQuery="";
 const libFind=()=>t("Search the library");
 /* With no catalog in use and nothing of the person's own, every section but All sections and Catalog & data stays greyed and
    inaccessible like Teams in Settings, in its own place in the order. */
-const libHasCatalog=()=>catalogLoaded() || !!storedCatalog() || catalogEdited();
+const libHasCatalog=()=>catalogHeld();
 function libOffTitle(){ return ' title="'+esc(t("Needs a catalog"))+'"'; }
 const libSections=()=>{
   const noCat=!libHasCatalog();
@@ -1086,17 +1081,16 @@ function applyLibView(page){
   page.querySelectorAll("details.manage-sec").forEach(d=>{
     const key=d.getAttribute("data-mg");
     // A section whose own name holds the search comes whole, as its own page shows it.
-    const whole=!!q && !(d.classList && d.classList.contains("team-off")) && libFold(names[key]).indexOf(q)>=0;
+    const whole=!!q && libFold(names[key]).indexOf(q)>=0;
     if(whole) totalHits++;
     if(!q || whole){
       const show=whole || isAll || key===libOn;
-      const off=d.classList && d.classList.contains("team-off");
       if(show) d.removeAttribute("hidden"); else d.setAttribute("hidden","");
       /* The page's fold has no summary to open it by, and a hidden fold left open shuts it: the
          folds are an accordion, whose toggle runs after this paint. */
-      d.open=show && !off; /* plant:library-page-open */
+      d.open=show; /* plant:library-page-open */
       if(!q && key===libOn){ const c=d.querySelector(".mg-count"); if(c) countEl=c; }
-      if(show && !off && key==="catmac"){
+      if(show && key==="catmac"){
         d.querySelectorAll(".mg-cat").forEach(cat=>{
           const k=cat.getAttribute("data-cat");
           const op=mgOpen.has("cat:"+k);
@@ -1106,17 +1100,15 @@ function applyLibView(page){
           if(body){ if(op) body.removeAttribute("hidden"); else body.setAttribute("hidden",""); }
           cat.querySelectorAll(".mg-card-row").forEach(r=>r.removeAttribute("hidden"));
         });
-      } else if(show && !off && key==="intents"){
+      } else if(show && key==="intents"){
         d.querySelectorAll(".manage-row[data-introw]").forEach(r=>r.removeAttribute("hidden"));
-      } else if(show && !off && key==="who"){
+      } else if(show && key==="who"){
         d.querySelectorAll(".lw-name[data-wrow]").forEach(r=>r.removeAttribute("hidden"));
       }
       if(key==="data") ecFind(d,null);
     } else {
       let hit=false;
-      if(d.classList && d.classList.contains("team-off")){
-        hit=false;
-      } else if(key==="catmac"){
+      if(key==="catmac"){
         d.querySelectorAll(".mg-cat").forEach(cat=>{
           const lab=cat.querySelector(".mg-cat-lab2");
           const fixed=cat.querySelector(".mg-cat-fixed");
@@ -1616,7 +1608,7 @@ function openManage(justHtml){
       mgSec("who","ROLE suggestions",
         mgWhoSectionHtml(),
         whoOptions().length)
-    : mgOffSec("catmac","Categories & replies")+mgOffSec("intents","Scenarios")+mgOffSec("who","ROLE suggestions");
+    : "";
   const mgBody=
     /* Everything here acts on the whole library rather than on one entry - what is loaded,
        taking a copy out, bringing one in - which is exactly the line that separates it from
@@ -1906,7 +1898,7 @@ function wireLibrary(page){
       if(libOn!=="all") return;
       e.preventDefault();
       const d=sum.parentElement;
-      if(!d || (d.classList && d.classList.contains("team-off"))) return;
+      if(!d) return;
       const k=d.getAttribute("data-mg");
       const btn=k && page.querySelector('.sx-sec[data-lm="'+k+'"]');
       if(btn) btn.click();
