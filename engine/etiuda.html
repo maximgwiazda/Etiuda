@@ -7996,7 +7996,7 @@ What is typed here stays in this browser.`;
   function nsDel(name) {
     lsDel(nsKey(name));
   }
-  var LAYER_KEYS = ["Pack", "Stats", "Days", "CatOrder", "IntentOrder", "LinksAside", "RequestsAside", "Exported", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "LeadNotes", "Flags", "FlagEnds"];
+  var LAYER_KEYS = ["Pack", "Stats", "Days", "CatOrder", "IntentOrder", "LinksAside", "RequestsAside", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "LeadNotes", "Flags", "FlagEnds"];
   function layerNsOf(c) {
     const id = c ? String(c.id || "").trim() : "";
     return id ? eNsFor(id) : E_NS;
@@ -8082,6 +8082,7 @@ What is typed here stays in this browser.`;
     langName: () => langName,
     noteUndoTyping: () => noteUndoTyping,
     offerUndo: () => offerUndo,
+    sayAfterLoad: () => sayAfterLoad,
     setGroundText: () => setGroundText,
     systemUiLang: () => systemUiLang,
     t: () => t,
@@ -9449,7 +9450,7 @@ What is typed here stays in this browser.`;
     "Maintenance": "Konserwacja",
     "Maintenance can open once the edit in progress is saved or cancelled.": "Konserwację można otworzyć po zapisaniu lub anulowaniu bieżącej edycji.",
     "Moved to": "Przeniesiono do",
-    "Restored original -": "Przywrócono oryginał -",
+    "Reply reset": "Przywrócono odpowiedź z katalogu",
     "Edit, hide or restore every reply, scenario and category": "Edycja, ukrywanie i przywracanie odpowiedzi, sytuacji i kategorii",
     "Add a category": "Dodaj kategorię",
     "New category": "Nowa kategoria",
@@ -9515,7 +9516,6 @@ What is typed here stays in this browser.`;
     "{TITLE} is off the list; its file is untouched.": "Katalog {TITLE} usunięto z listy; jego plik pozostaje bez zmian.",
     "Removed from the list; the file is untouched.": "Usunięto z listy; plik pozostaje bez zmian.",
     "Local changes cleared": "Wyczyszczono zmiany lokalne",
-    "Loading a catalog file erases the replies you made with no catalog loaded. Export them as a catalog file of their own first?": "Wczytanie pliku katalogu usunie odpowiedzi utworzone bez wczytanego katalogu. Najpierw wyeksportować je jako osobny plik katalogu?",
     "Load anyway": "Wczytaj mimo to",
     "Previous": "Poprzedni",
     /* Qualified because the tour already owns a plain "Next" and calls it Dalej; Previous has
@@ -9676,12 +9676,14 @@ What is typed here stays in this browser.`;
     "Reply deleted": "Usunięto odpowiedź",
     "Undo": "Cofnij",
     "Take back what was just done, while its Undo button is on screen": "Cofa to, co przed chwilą zrobiono, dopóki widać przycisk Cofnij",
-    "Moved on without saving the changes": "Opuszczono wpis bez zapisania zmian",
+    "Changes not saved": "Nie zapisano zmian",
+    "The team changed Quick facts you had edited. Your lines are kept under theirs.": "Zespół zmienił szybkie fakty, które masz po swojemu. Twoje wiersze są pod wierszami zespołu.",
+    "The replies made without a catalog are kept. They come back when the catalog is ejected.": "Odpowiedzi utworzone bez katalogu zostają. Wrócą po odłączeniu katalogu.",
     "Category added": "Dodano kategorię",
     "Category deleted": "Usunięto kategorię",
     "Category updated": "Zapisano zmiany w kategorii",
     "Scenario deleted": "Usunięto sytuację",
-    "Scenario restored to original": "Przywrócono pierwotną sytuację",
+    "Scenario reset": "Przywrócono sytuację z katalogu",
     "Scenario not found": "Nie znaleziono sytuacji",
     "Scenario order reset": "Przywrócono kolejność sytuacji",
     "Scenario panel width reset": "Przywrócono szerokość panelu sytuacji",
@@ -9844,7 +9846,7 @@ What is typed here stays in this browser.`;
     "This looks wrong": "Coś się nie zgadza",
     "Sent to the team leader": "Przekazano liderowi zespołu",
     "The team leader sees this in Studio. The answer comes in the team's next revision. Details of what needs correcting can be added here.": "Lider zespołu zobaczy to zgłoszenie w Studiu. Decyzja lidera przyjdzie z następnym wydaniem zespołu. Tu można opisać, co wymaga poprawy.",
-    "What looks wrong (optional), then Enter": "Co się nie zgadza (nieobowiązkowo), potem Enter",
+    "What looks wrong (optional)": "Co się nie zgadza (nieobowiązkowo)",
     "Take it back": "Wycofaj",
     "With the team leader": "U lidera zespołu",
     "Answered": "Jest decyzja",
@@ -10923,6 +10925,14 @@ What is typed here stays in this browser.`;
       toastSwap = setTimeout(put2, M_MS.dismiss);
     } else put2();
     tt = setTimeout(() => el.classList.remove("show"), toastDurationMs(m, ms, stamped) + (dip ? M_MS.dismiss : 0));
+  }
+  function sayAfterLoad(words) {
+    const speak = () => {
+      const el = document.getElementById("toast");
+      if (el && el.classList.contains("show")) return setTimeout(speak, 400);
+      toast(words);
+    };
+    setTimeout(speak, 1400);
   }
   function toastRefusal(m) {
     toast(m, TOAST_REFUSAL_MS, true);
@@ -12253,6 +12263,16 @@ What is typed here stays in this browser.`;
     const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
     const key = (v) => v && typeof v === "object" ? v.id != null ? "#" + v.id : null : JSON.stringify(v);
     const isMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+    const undone = (now, x, y) => {
+      if (![now, x, y].every((v) => v === void 0 || isMap(v))) return x;
+      const out = Object.assign({}, now);
+      Object.keys(Object.assign({}, x, y)).forEach((k) => {
+        if (same((x || {})[k], (y || {})[k]) || !same((now || {})[k], (y || {})[k])) return;
+        if (x && k in x) out[k] = x[k];
+        else delete out[k];
+      });
+      return Object.keys(out).some((k) => k !== "changedAt") ? out : void 0;
+    };
     Object.keys(Object.assign({}, a, b)).forEach((f) => {
       const x = a[f], y = b[f];
       if (same(x, y)) return;
@@ -12260,8 +12280,10 @@ What is typed here stays in this browser.`;
         const inY = new Set(y.map(key)), inX = new Set(x.map(key));
         const lost = x.map((v, i) => ({ v, i })).filter((o) => !inY.has(key(o.v)));
         const added = new Set(y.filter((v) => !inX.has(key(v))).map(key));
+        const before = new Map(x.map((v) => [key(v), v]));
+        const changed = new Map(y.filter((v) => before.has(key(v)) && !same(before.get(key(v)), v)).map((v) => [key(v), v]));
         steps.push(() => {
-          const l = (Array.isArray(pack[f]) ? pack[f] : []).filter((v) => !added.has(key(v)));
+          const l = (Array.isArray(pack[f]) ? pack[f] : []).filter((v) => !added.has(key(v))).map((v) => changed.has(key(v)) ? undone(v, before.get(key(v)), changed.get(key(v))) || before.get(key(v)) : v);
           lost.forEach((o) => {
             if (!l.some((w) => key(w) === key(o.v))) l.splice(Math.min(o.i, l.length), 0, o.v);
           });
@@ -12272,8 +12294,9 @@ What is typed here stays in this browser.`;
         steps.push(() => {
           if (!isMap(pack[f])) pack[f] = {};
           ks.forEach((k) => {
-            if (k in x) pack[f][k] = x[k];
-            else delete pack[f][k];
+            const v = undone(pack[f][k], x[k], y[k]);
+            if (v === void 0) delete pack[f][k];
+            else pack[f][k] = v;
           });
         });
       } else steps.push(() => {
@@ -16156,15 +16179,16 @@ What is typed here stays in this browser.`;
     clearTimeout(tabSaveTimer);
     saveTabSession();
   }
-  var askQuitting = false;
+  var askSealed = false;
   function askClose(answer, how) {
     snapshotActiveTab();
     const quit = how === "quit" || how === "quit-sealed";
-    const n = how === "quit-sealed" || how === "close-sealed" ? 0 : tabs.filter(tabHasWork).length;
+    const sealed = how === "quit-sealed" || how === "close-saved";
+    const n = sealed || how === "close-sealed" ? 0 : tabs.filter(tabHasWork).length;
     const m = how === "close-sealed" ? 0 : typeof hooks.unsavedEditors === "function" ? hooks.unsavedEditors() : 0;
-    askQuitting = quit;
+    askSealed = sealed;
     if (!n && !m) {
-      if (quit) saveTabSession();
+      if (sealed) saveTabSession();
       answer("none");
       return;
     }
@@ -16189,7 +16213,7 @@ What is typed here stays in this browser.`;
     document.body.appendChild(el);
     hangBubble(el, () => document.getElementById("winClose"));
     const done = (a) => {
-      if (a === "close" && askQuitting) saveTabSession();
+      if (a === "close" && askSealed) saveTabSession();
       dismissNode(el);
       if (undo && a === "stay") undo.hidden = false;
       answer(a);
@@ -19637,13 +19661,13 @@ What is typed here stays in this browser.`;
   var buttonOf = (id) => document.querySelector(cardSel(id) + ' > .chead .cacts [data-act="flag"]');
   var closeOpen = null;
   function closeFlagBubbles(back) {
-    if (closeOpen) closeOpen(back ? "back" : void 0);
+    if (closeOpen) closeOpen(back ? "back" : void 0, true);
   }
   function pressOnOwn(id, target) {
     const b = buttonOf(id), m = markOf(id);
     return !!(b && b.contains(target) || m && m.contains(target));
   }
-  function flagBubble(id, html, origin, width, after) {
+  function flagBubble(id, html, origin, width, after, keep) {
     closeFlagBubbles();
     const el = document.createElement("div");
     el.className = "bub bub-ask e-flag-bub";
@@ -19653,12 +19677,13 @@ What is typed here stays in this browser.`;
     el.innerHTML = html;
     cutLeaves();
     document.body.appendChild(el);
-    hangBubble(el, origin, { width, leave: () => close() });
+    hangBubble(el, origin, { width, leave: () => close(void 0, true) });
     const outside = (e) => {
       if (!el.contains(e.target) && !pressOnOwn(id, e.target)) close(true);
     };
-    const close = (how) => {
+    const close = (how, now) => {
       if (closeOpen !== close) return;
+      if (keep && !keep(now) && !now) return;
       closeOpen = null;
       const back = how === "back" || !how && el.contains(document.activeElement);
       document.removeEventListener("pointerdown", outside, true);
@@ -19677,7 +19702,7 @@ What is typed here stays in this browser.`;
       if (e.key !== "Escape") return;
       e.preventDefault();
       e.stopPropagation();
-      close();
+      close(void 0, "esc");
     });
     const done = el.querySelector('[data-flag="done"]');
     if (done) done.onclick = () => close();
@@ -19688,8 +19713,22 @@ What is typed here stays in this browser.`;
     const f = cardFlag(id);
     if (f && f.state === "sent") toastRefusal(t("The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it."));
   }
+  var waiting = /* @__PURE__ */ new Map();
+  var waitingKey = (id) => eLayer() + id;
   function showFlagSent(id) {
-    const hint = t("What looks wrong (optional), then Enter");
+    const at = waitingKey(id);
+    const hint = t("What looks wrong (optional)");
+    let note = null, why = null;
+    const send = (now) => {
+      const got = flagNote(id, note.value);
+      if (!got || !got.refused) return true;
+      const line = got.refused === "not-written" ? t("The note could not be saved on this computer, so it was not sent. The flag itself stands.") : got.refused === "too-long" ? t("The note can be up to 500 characters long.") : t("The note holds a character it cannot keep, such as a line break or a tab.");
+      note.setAttribute("aria-invalid", "true");
+      why.textContent = line;
+      why.hidden = false;
+      if (now) toastRefusal(line);
+      return false;
+    };
     const b = flagBubble(
       id,
       '<h3 id="eFlagT">' + esc(t("Sent to the team leader")) + "</h3><p>" + esc(t("The team leader sees this in Studio. The answer comes in the team's next revision. Details of what needs correcting can be added here.")) + '</p><input type="text" class="e-flag-note" placeholder="' + esc(hint) + '" aria-label="' + esc(hint) + '" spellcheck="false" autocomplete="off"><p class="e-flag-why" role="alert" hidden></p><div class="tour-actions"><button type="button" class="btn" data-flag="back">' + esc(t("Take it back")) + '</button><button type="button" class="btn primary" data-flag="done">' + esc(t("Done")) + "</button></div>",
@@ -19697,20 +19736,20 @@ What is typed here stays in this browser.`;
       360,
       () => {
         if (sentOpen === id) sentOpen = "";
+      },
+      (now) => {
+        const sent = now !== "esc" && (!note.value || send(now));
+        if (sent || !note.value) waiting.delete(at);
+        else if (now) waiting.set(at, note.value);
+        return sent || now === "esc";
       }
     );
-    const note = b.el.querySelector(".e-flag-note"), why = b.el.querySelector(".e-flag-why");
+    note = b.el.querySelector(".e-flag-note");
+    why = b.el.querySelector(".e-flag-why");
+    note.value = waiting.get(at) || "";
     note.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" || e.isComposing) return;
       e.preventDefault();
-      const got = flagNote(id, note.value);
-      if (got && got.refused) {
-        const line = got.refused === "not-written" ? t("The note could not be saved on this computer, so it was not sent. The flag itself stands.") : got.refused === "too-long" ? t("The note can be up to 500 characters long.") : t("The note holds a character it cannot keep, such as a line break or a tab.");
-        note.setAttribute("aria-invalid", "true");
-        why.textContent = line;
-        why.hidden = false;
-        return;
-      }
       b.close();
     });
     note.addEventListener("input", () => {
@@ -19719,6 +19758,7 @@ What is typed here stays in this browser.`;
       why.textContent = "";
     });
     b.el.querySelector('[data-flag="back"]').onclick = () => {
+      note.value = "";
       takeFlagBack(id);
       b.close();
     };
@@ -19779,6 +19819,12 @@ What is typed here stays in this browser.`;
     const f = flagState(id);
     if (f && f.state === "answered") {
       showFlagAnswer(id);
+      return;
+    }
+    if (f && waiting.has(waitingKey(id))) {
+      closeFlagBubbles();
+      sentOpen = id;
+      showFlagSent(id);
       return;
     }
     if (f) {
@@ -23863,7 +23909,7 @@ What is typed here stays in this browser.`;
       const from = originOf($(d < 0 ? "#edPrev" : "#edNext"));
       const prevWin = edActiveWin;
       edGo(() => go(list2[j]));
-      if (was && edActiveWin === prevWin) offerUndo("Moved on without saving the changes", () => edGo(() => {
+      if (was && edActiveWin === prevWin) offerUndo("Changes not saved", () => edGo(() => {
         go(cur);
         edRetype(was);
       }), null, from);
@@ -23936,7 +23982,7 @@ What is typed here stays in this browser.`;
     modalBack = null;
     if (back && !alone) back();
     else closeModal();
-    if (was && ret) offerUndo("Moved on without saving the changes", () => edNavTo(() => {
+    if (was && ret) offerUndo("Changes not saved", () => edNavTo(() => {
       ret.go(ret.cur);
       edRetype(was);
     }), null, from);
@@ -25113,7 +25159,7 @@ What is typed here stays in this browser.`;
     edMulti();
     if (!modalEl.hidden) closeModal();
     if (!kept.length) return;
-    offerUndo("Moved on without saving the changes", () => edBringBack(kept), null, () => document.getElementById("catNow"));
+    offerUndo("Changes not saved", () => edBringBack(kept), null, () => document.getElementById("catNow"));
   }
   function edUnsaved() {
     return edDirtyWins().length;
@@ -25381,8 +25427,8 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/facts.js
-  function defaultFacts() {
-    if (FACTS !== FACTS_BUILT_IN) return FACTS;
+  function defaultFacts(builtIn) {
+    if (FACTS !== FACTS_BUILT_IN && !builtIn) return FACTS;
     let host = false;
     if (eHost()) host = true;
     return t(host ? "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays on this computer." : "Quick facts are yours to write.\n\nThe pencil above opens them for editing:\nfees, deadlines, links, anything used often.\n\nA catalog can bring its own,\nand loading it replaces what is here.\n\nWhat is typed here stays in this browser.");
@@ -25420,8 +25466,107 @@ What is typed here stays in this browser.`;
     }
     return html + esc(s.slice(last));
   }
+  function lineRuns(from, to) {
+    const n = from.length, m = to.length, L = [];
+    for (let i2 = n; i2 >= 0; i2--) {
+      L[i2] = new Array(m + 1).fill(0);
+      if (i2 < n) for (let j2 = m - 1; j2 >= 0; j2--) L[i2][j2] = from[i2] === to[j2] ? L[i2 + 1][j2 + 1] + 1 : Math.max(L[i2 + 1][j2], L[i2][j2 + 1]);
+    }
+    const out = [];
+    let i = 0, j = 0, run = null;
+    while (i < n || j < m) {
+      if (i < n && j < m && from[i] === to[j]) {
+        if (run) out.push(run);
+        run = null;
+        i++;
+        j++;
+        continue;
+      }
+      if (!run) run = { a: i, b: i, add: [] };
+      if (j >= m || i < n && L[i + 1][j] >= L[i][j + 1]) run.b = ++i;
+      else run.add.push(to[j++]);
+    }
+    if (run) out.push(run);
+    return out;
+  }
+  function lineEdits(from, to) {
+    const rep = [], ins = [];
+    lineRuns(from, to).forEach((r) => {
+      const del = r.b - r.a;
+      if (!del) {
+        ins[r.a] = r.add;
+        return;
+      }
+      for (let i = 0; i < del; i++) rep[r.a + i] = i < r.add.length ? [r.add[i]] : [];
+      if (r.add.length > del) rep[r.b - 1] = r.add.slice(del - 1);
+    });
+    return { rep, ins };
+  }
+  function mergeFacts(base, mine, theirs) {
+    const split = (x) => x === "" ? [] : String(x).split(/\r?\n/);
+    const o = split(base), own = lineEdits(o, split(mine)), cat = lineEdits(o, split(theirs));
+    const taken = /* @__PURE__ */ new Map();
+    o.forEach((line, p) => {
+      if (own.rep[p] && line.trim()) {
+        if (!taken.has(line)) taken.set(line, []);
+        taken.get(line).push(p);
+      }
+    });
+    const added = new Set([].concat(...cat.rep.filter(Boolean), ...cat.ins.filter(Boolean)));
+    const wrote = (lines) => (lines || []).filter((line) => {
+      if (!line.trim()) return true;
+      const from = taken.get(line);
+      if (from && from.length) return !cat.rep[from.shift()];
+      return !added.has(line);
+    });
+    const out = [];
+    let held2 = [], both = false;
+    const put2 = () => {
+      out.push(...held2);
+      held2 = [];
+    };
+    for (let p = 0; p <= o.length; p++) {
+      if (!own.rep[p] && !own.ins[p]) put2();
+      out.push(...cat.ins[p] || []);
+      held2.push(...wrote(own.ins[p]));
+      if (p === o.length) break;
+      const m = own.rep[p], c = cat.rep[p];
+      if (!m) {
+        put2();
+        out.push(...c || [o[p]]);
+      } else if (!c) {
+        put2();
+        out.push(...wrote(m));
+      } else {
+        const kept = wrote(m);
+        out.push(...c);
+        if (kept.some((l) => l.trim())) held2.push(...kept);
+        if (kept.some((l) => l.trim())) both = true;
+      }
+    }
+    put2();
+    return { text: out.join("\n").replace(/^\n+|\n+$/g, ""), both };
+  }
+  function factsWords() {
+    if (eLayer() === E_NS) return null;
+    return FACTS === FACTS_BUILT_IN ? "" : FACTS;
+  }
+  function settleFacts() {
+    const words = factsWords(), was = pack.factsBase;
+    if (typeof pack.facts !== "string" || words === null || typeof was !== "string" || was === words) return;
+    const got = mergeFacts(was || defaultFacts(true), pack.facts, words);
+    pack.facts = got.text;
+    pack.factsBase = words;
+    if (got.text === words || !got.text) {
+      pack.facts = null;
+      delete pack.factsBase;
+    }
+    savePack();
+    if (got.both) sayAfterLoad("The team changed Quick facts you had edited. Your lines are kept under theirs.");
+  }
   function renderFacts() {
     leaveFactsEdit();
+    settleFacts();
     const el = $("#facts");
     if (!el) return;
     el.innerHTML = factsHtml(getFactsText());
@@ -25439,7 +25584,7 @@ What is typed here stays in this browser.`;
   var factsTyped = null;
   function keepFactsDraft(text) {
     const at = factsTyped ? factsTyped.at : eLayer(), was = factsTyped ? factsTyped.was : getFactsText();
-    if (text != null && text !== was) factsDrafts.set(at, text);
+    if (text != null && text !== was) factsDrafts.set(at, { text, base: factsTyped ? factsTyped.base : factsWords() });
     else factsDrafts.delete(at);
   }
   function factsUnsaved() {
@@ -25457,7 +25602,7 @@ What is typed here stays in this browser.`;
     });
     const panel = $("#factsPanel"), ta = $("#factsEdit");
     if (factsTyped && panel && panel.classList.contains("editing") && ta) {
-      if (ta.value !== factsTyped.was) out[factsTyped.at] = ta.value;
+      if (ta.value !== factsTyped.was) out[factsTyped.at] = { text: ta.value, base: factsTyped.base };
       else delete out[factsTyped.at];
     }
     return out;
@@ -25465,7 +25610,8 @@ What is typed here stays in this browser.`;
   function factsTypingBack(drafts) {
     if (!drafts || typeof drafts !== "object") return;
     Object.keys(drafts).forEach((k) => {
-      if (typeof drafts[k] === "string" && !factsDrafts.has(k)) factsDrafts.set(k, drafts[k]);
+      const d = drafts[k];
+      if (d && typeof d.text === "string" && !factsDrafts.has(k)) factsDrafts.set(k, d);
     });
   }
   function leaveFactsEdit() {
@@ -25480,9 +25626,15 @@ What is typed here stays in this browser.`;
     if (!panel || !panel.classList.contains("editing")) return;
     const ta = $("#factsEdit");
     if (save) {
-      const next = ta ? ta.value : getFactsText();
-      if (next === defaultFacts()) pack.facts = null;
-      else pack.facts = next;
+      const next = ta ? ta.value : getFactsText(), base = factsTyped ? factsTyped.base : factsWords();
+      if (next === defaultFacts()) {
+        pack.facts = null;
+        delete pack.factsBase;
+      } else {
+        pack.facts = next;
+        if (typeof base === "string") pack.factsBase = base;
+        else delete pack.factsBase;
+      }
       const stored = savePack();
       renderFacts();
       factsDrafts.delete(eLayer());
@@ -25491,7 +25643,14 @@ What is typed here stays in this browser.`;
         if (ok) toast(custom ? "Quick facts saved" : "Quick facts match built-in default");
       });
     } else if (discard) {
-      factsDrafts.delete(eLayer());
+      const at = eLayer(), text = ta ? ta.value : null, was = factsTyped ? factsTyped.was : getFactsText();
+      const base = factsTyped ? factsTyped.base : factsWords();
+      factsDrafts.delete(at);
+      if (text != null && text !== was) offerUndo("Changes not saved", () => {
+        exitFactsEdit(false);
+        factsDrafts.set(at, { text, base });
+        if (eLayer() === at) openFactsPanel();
+      }, null, originOf($("#factsCancelBtn"), () => $("#factsEditBtn")));
     } else {
       keepFactsDraft(ta ? ta.value : null);
     }
@@ -25507,8 +25666,9 @@ What is typed here stays in this browser.`;
   function enterFactsEdit() {
     const ta = $("#factsEdit");
     if (!ta) return;
-    factsTyped = { at: eLayer(), was: getFactsText() };
-    ta.value = factsDrafts.has(eLayer()) ? factsDrafts.get(eLayer()) : getFactsText();
+    const draft = factsDrafts.get(eLayer());
+    factsTyped = { at: eLayer(), was: getFactsText(), base: draft ? draft.base : factsWords() };
+    ta.value = draft ? draft.text : getFactsText();
     setFactsEditMode(true);
     try {
       ta.focus();
@@ -25558,8 +25718,9 @@ What is typed here stays in this browser.`;
     if (resetBtn) resetBtn.onclick = (e) => {
       e.stopPropagation();
       const from = originOf(resetBtn, () => $("#factsEditBtn"));
-      const was = pack.facts;
+      const was = pack.facts, over = pack.factsBase;
       pack.facts = null;
+      delete pack.factsBase;
       savePack();
       factsDrafts.delete(eLayer());
       if (ta) ta.value = defaultFacts();
@@ -25567,6 +25728,7 @@ What is typed here stays in this browser.`;
       setFactsEditMode(false);
       offerUndo("Built-in quick facts restored", () => {
         pack.facts = was;
+        if (typeof over === "string") pack.factsBase = over;
         savePack();
         if (ta) ta.value = was != null ? was : defaultFacts();
         renderFacts();
@@ -30415,6 +30577,9 @@ What is typed here stays in this browser.`;
       hooks.rebuildCards();
       return false;
     }
+    const card = '#list .card[data-id="' + cssEsc(id) + '"]';
+    const from = originOf(document.querySelector(card + ' [data-rw="approve"]'), () => document.querySelector(card + " > .chead"));
+    const snapshot = packSnapshot();
     const moved = { [key]: r.text };
     if (m._custom) {
       const ix = (pack.custom || []).findIndex((x) => x && x.id === id);
@@ -30432,8 +30597,15 @@ What is typed here stays in this browser.`;
       }
       putOverride(id, overrideAgainstBase(base, Object.assign({}, m, moved)));
     }
+    const back = packUndoFor(snapshot);
     savePack([id]);
     hooks.rebuildCards();
+    offerUndo("Reply saved", () => {
+      back();
+      savePack([id]);
+      rewordKeep(id, r);
+      hooks.rebuildCards();
+    }, null, from);
     return true;
   }
   function revertReword(id) {
@@ -37245,7 +37417,6 @@ What is typed here stays in this browser.`;
   __export(catalog_file_exports, {
     LOOSE_FIELDS: () => LOOSE_FIELDS,
     activateCatalog: () => activateCatalog,
-    askLoose: () => askLoose,
     branchFileId: () => branchFileId,
     catalogEdited: () => catalogEdited,
     catalogEditionOlder: () => catalogEditionOlder,
@@ -37730,12 +37901,7 @@ What is typed here stays in this browser.`;
     const say = [];
     if (kept) say.push(catalogCountsLine("Edited replies this catalog does not have are kept as your own: {CARDS}.", kept, 0, 0, 0));
     if (stars) say.push(catalogCountsLine("Starred replies this catalog does not have are off your list: {CARDS}.", stars, 0, 0, 0));
-    const speak = () => {
-      const el = document.getElementById("toast");
-      if (el && el.classList.contains("show")) return setTimeout(speak, 400);
-      toast(say.join(" "));
-    };
-    setTimeout(speak, 1400);
+    sayAfterLoad(say.join(" "));
   }
 
   // src/modules/edition-panel.js
@@ -38288,13 +38454,12 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/catalog-scope.js
-  function carryCatalogState(c, same, loose) {
+  function carryCatalogState(c, same) {
     try {
       settleFlags(c, catalogDocOf(c), layerNsOf(c));
     } catch (e) {
     }
     if (same) carryEdition(c);
-    else if (loose) LAYER_KEYS.forEach((n) => lyDel(n));
     clearTimeout(tabSaveTimer);
     if (!same) ssDel(TAB_KEY);
   }
@@ -38559,10 +38724,9 @@ What is typed here stays in this browser.`;
       toast("Export is ready once the catalog holds a reply.");
       return Promise.resolve(null);
     }
-    let c = null, mark = "", macros = 0;
+    let c = null, macros = 0;
     const build = () => {
       c = currentCatalog();
-      mark = looseMark();
       macros = catalogMacroCount({ langs: c.langs, cards });
       return JSON.stringify(catalogToV2(c), null, 1) + "\n";
     };
@@ -38573,7 +38737,6 @@ What is typed here stays in this browser.`;
         exportFellShort(saved.name);
         return null;
       }
-      if (!catalogLoaded()) lySet("Exported", mark);
       toast((saved.sealed ? catalogCountsLine(
         "Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}",
         c.cards.length,
@@ -38891,55 +39054,6 @@ What is typed here stays in this browser.`;
     "who",
     "cardOrder"
   ];
-  function looseMark() {
-    const o = {};
-    LOOSE_FIELDS.forEach((k) => {
-      o[k] = (pack || {})[k];
-    });
-    const s = JSON.stringify(o);
-    let h = 5381;
-    for (let i = 0; i < s.length; i++) h = ((h << 5) + h ^ s.charCodeAt(i)) >>> 0;
-    return s.length + "|" + h.toString(36);
-  }
-  function looseUnexported() {
-    return !catalogLoaded() && catalogEdited() && lyGet("Exported") !== looseMark();
-  }
-  function askLoose(go) {
-    const a = document.activeElement;
-    const from = originOf(a && a.tagName === "BUTTON" ? a : null, () => document.getElementById("catNow"));
-    const was = document.getElementById("eLoose");
-    if (was) was.remove();
-    const el = document.createElement("div");
-    el.className = "bub bub-ask e-undo";
-    el.id = "eLoose";
-    el.setAttribute("role", "alertdialog");
-    el.setAttribute("data-side", "none");
-    el.innerHTML = "<p>" + esc(t("Loading a catalog file erases the replies you made with no catalog loaded. Export them as a catalog file of their own first?")) + '</p><div class="tour-actions"><button type="button" class="btn" id="eLooseLoad">' + esc(t("Confirm")) + '</button><button type="button" class="btn primary" id="eLooseExport">' + esc(t("Export…")) + "</button></div>";
-    cutLeaves();
-    document.body.appendChild(el);
-    hangBubble(el, from, { leave: () => close() });
-    const close = () => dismissNode(el);
-    el.querySelector("#eLooseLoad").onclick = () => {
-      close();
-      go();
-    };
-    el.querySelector("#eLooseExport").onclick = () => {
-      close();
-      exportCatalog().then((saved) => {
-        if (saved) {
-          if (looseUnexported()) askLoose(go);
-          else go();
-        }
-      });
-    };
-    el.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      close();
-    });
-    el.querySelector("#eLooseExport").focus();
-  }
   function flushLayer() {
     try {
       hooks.flushPillState();
@@ -38952,15 +39066,8 @@ What is typed here stays in this browser.`;
     return v === "evaluation" || v === "newer" ? v : "";
   }
   function activateCatalog(c, opts) {
-    if (looseUnexported()) {
-      askLoose(() => takeCatalog(c, opts));
-      return true;
-    }
-    return takeCatalog(c, opts);
-  }
-  function takeCatalog(c, opts) {
     const same = catalogLoaded() && layerNsOf(c) === eLayer();
-    const loose = !catalogLoaded();
+    const loose = eLayer() === E_NS && (pack.custom || []).length > 0;
     flushLayer();
     if (!same && !keepOutgoing(!!(opts && opts.keep))) {
       toastRefusal(catalogStoreRefusal(eDeskFileShown()));
@@ -38970,7 +39077,7 @@ What is typed here stays in this browser.`;
     if (!storeCatalog(kept)) return false;
     if (opts && opts.sig) lsSet(E_CATALOG_KEY, opts.sig);
     tellTaken(c);
-    carryCatalogState(c, same, loose);
+    carryCatalogState(c, same);
     nsDel("CatalogNo");
     try {
       if (c && c.sample) nsSet("Sample", "1");
@@ -38988,6 +39095,7 @@ What is typed here stays in this browser.`;
     }
     edCatalogTaken(same);
     hooks.restartDesk();
+    if (loose) sayAfterLoad("The replies made without a catalog are kept. They come back when the catalog is ejected.");
     try {
       const sentence = deskMarkSentence(deskMarkOf(c));
       if (sentence) showDeskMark(sentence);
@@ -40654,7 +40762,7 @@ What is typed here stays in this browser.`;
         l,
         i,
         '<div class="mf"><label>Name</label><input id="' + langFieldId("ce", "name", l) + '" value="' + esc(origFor(l)) + '" autocomplete="off" spellcheck="false" placeholder="' + esc(i ? orig : "") + '" aria-label="' + esc(t("Category name")) + " (" + esc(langEndonym(l)) + ')"></div>'
-      )).join("") + '<div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">' + iconGrid() + '</div></div><div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">' + colGrid() + '</div></div><label class="ce-sup" title="' + esc(t("Make this a supporting category, relevant regardless of the scenario")) + '"><input type="checkbox" id="ceAlways"' + (always ? " checked" : "") + "><span>" + esc(t("Supporting category")) + "</span></label>",
+      )).join("") + '<div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">' + iconGrid() + '</div><input type="hidden" id="ceIcon" value="' + esc(iconKey) + '"></div><div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">' + colGrid() + '</div><input type="hidden" id="ceColour" value="' + (slot == null ? "" : slot) + '"></div><label class="ce-sup" title="' + esc(t("Make this a supporting category, relevant regardless of the scenario")) + '"><input type="checkbox" id="ceAlways"' + (always ? " checked" : "") + "><span>" + esc(t("Supporting category")) + "</span></label>",
       /* DELETE LIVES HERE, not on the pill - there it could only appear on an empty
          category, so an undeletable category simply had no control and nothing said why.
          Always present, greyed with the reason in its tooltip - teaching the rule instead
@@ -40689,20 +40797,28 @@ What is typed here stays in this browser.`;
     CONTENT_LANGS.forEach((l) => {
       if (nameEls[l]) nameEls[l].oninput = drawPrev;
     });
-    own("#ceIcons").onclick = (e) => {
-      const b = e.target.closest("[data-ic]");
-      if (!b) return;
-      iconKey = b.getAttribute("data-ic");
+    const icField = own("#ceIcon"), colField = own("#ceColour");
+    icField.oninput = () => {
+      iconKey = icField.value;
       markOn("[data-ic]", "data-ic", iconKey);
       drawPrev();
     };
+    colField.oninput = () => {
+      slot = colField.value === "" ? null : +colField.value;
+      markOn("[data-col]", "data-col", colField.value);
+      drawPrev();
+    };
+    const hold = (field, v) => {
+      field.value = v;
+      field.oninput();
+    };
+    own("#ceIcons").onclick = (e) => {
+      const b = e.target.closest("[data-ic]");
+      if (b) hold(icField, b.getAttribute("data-ic"));
+    };
     own("#ceCols").onclick = (e) => {
       const b = e.target.closest("[data-col]");
-      if (!b) return;
-      const v = b.getAttribute("data-col");
-      slot = v === "" ? null : +v;
-      markOn("[data-col]", "data-col", slot == null ? "" : slot);
-      drawPrev();
+      if (b) hold(colField, b.getAttribute("data-col"));
     };
     const supBox = own("#ceAlways");
     supBox.onchange = () => {
@@ -40859,11 +40975,17 @@ What is typed here stays in this browser.`;
     });
     $("#ieCancel").onclick = doneIntentEditor;
     if ($("#ieReset")) $("#ieReset").onclick = () => {
+      const from = originOf($("#ieReset")), was = packSnapshot();
       delete pack.intentOverrides[id];
+      const back = packUndoFor(was);
       savePack();
       refreshAfterIntents();
       doneIntentEditor();
-      toast("Scenario restored to original");
+      offerUndo("Scenario reset", () => {
+        back();
+        savePack();
+        refreshAfterIntents();
+      }, null, from);
     };
     if ($("#ieDelete")) $("#ieDelete").onclick = () => {
       if (removeIntent(id)) doneIntentEditor();
@@ -41292,7 +41414,7 @@ What is typed here stays in this browser.`;
           label: "Linked scenarios",
           sum: "",
           sumId: "meIntentSum",
-          body: '<div class="intent-pick" id="meIntents">' + intentPickHtml(linked, m.c) + "</div>"
+          body: '<div class="intent-pick" id="meIntents">' + intentPickHtml(linked, m.c) + '</div><input type="hidden" id="meCat" value="' + esc(String(m.c || "")) + '">'
         }) + /* The flags fold under "Advanced" - the least-touched part by a distance, and open
            they pushed the buttons below the fold. Favourite and Hidden were here briefly and
            removed: they are not edits - one click on the card or in Manage - and a toggle
@@ -41436,7 +41558,13 @@ What is typed here stays in this browser.`;
     if (meCatBox) meCatBox._drawn = cardCatPickHtml(readCardCatPick());
     if ($("#meIntents")) $("#meIntents")._drawn = intentPickHtml(linked, m.c);
     if (meCatBox) {
+      const catField = $("#meCat");
+      catField.oninput = () => {
+        const chip = Array.from(meCatBox.querySelectorAll(".cat-chip[data-k]")).find((c) => c.getAttribute("data-k") === catField.value);
+        if (chip) chip.click();
+      };
       meCatBox._onPick = (k) => {
+        catField.value = k;
         const sum = $("#meCatSum");
         if (sum) sum.innerHTML = catIconSvg(k, "cat-ic") + esc(CATS[k] || k || "");
         refreshMeIntentList(readMeIntentIds());
@@ -41449,11 +41577,20 @@ What is typed here stays in this browser.`;
     wireCardMargin(base);
     syncMeIntentPick();
     if ($("#meReset")) $("#meReset").onclick = () => {
+      const from = originOf($("#meReset")), was = packSnapshot();
       delete pack.overrides[id];
+      const back = packUndoFor(was);
       savePack([id]);
       rebuildCards();
       doneCardEditor();
-      toast(t("Restored original -") + " " + (base.t || id));
+      offerUndo("Reply reset", () => {
+        back();
+        savePack([id]);
+        rebuildCards();
+        render();
+        drawPills();
+        if (document.getElementById("mgCatList") && (modalEl.hidden || modalEl.classList.contains("ed-rest"))) hooks.openManage();
+      }, null, from);
     };
     $("#meSave").onclick = () => {
       if (!edCanSave()) return;
@@ -41641,7 +41778,7 @@ What is typed here stays in this browser.`;
   function catalogKeep() {
     return [E_CATALOG_STORE, E_CATALOG_KEY, nsKey("Sample"), nsKey("DeskMark"), nsKey("CatalogTrust"), nsKey("CatalogSigner"), nsKey("CatalogSignerPub"), nsKey("CatalogLed"), nsKey("CatalogFrom")];
   }
-  var CLEAR_KEEP_LAYER = ["Stats", "Days", "Exported", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "LeadNotes"];
+  var CLEAR_KEEP_LAYER = ["Stats", "Days", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "LeadNotes"];
   var CLEAR_KEEP_PACK = ["v", "baseCards", "useCounts", "useAt", "intentCounts", "searchMisses", "langs", "days", "dayIds", "daysSince"];
   function packKept(raw, keep) {
     let p = null;
@@ -45796,9 +45933,17 @@ What is typed here stays in this browser.`;
           inp.value = orig();
           return;
         }
-        if (!pack.catLabels) pack.catLabels = {};
-        pack.catLabels[k] = name;
-        if (pack.customCats && pack.customCats[k]) pack.customCats[k] = name;
+        const primary = CONTENT_LANGS[0] || "en", u = uiLang();
+        if (u !== primary && (CONTENT_LANGS.indexOf(u) >= 0 || catCatalogLabel(u, k))) {
+          const bag = catPackKey(u, primary);
+          if (!pack[bag]) pack[bag] = {};
+          if (name === catCatalogLabel(u, k)) delete pack[bag][k];
+          else pack[bag][k] = name;
+        } else {
+          if (!pack.catLabels) pack.catLabels = {};
+          pack.catLabels[k] = name;
+          if (pack.customCats && pack.customCats[k]) pack.customCats[k] = name;
+        }
         savePack();
         applyCatsToGlobal();
         drawPills();

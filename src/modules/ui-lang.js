@@ -751,7 +751,7 @@ UI_STRINGS.pl={
   "Maintenance":"Konserwacja",
   "Maintenance can open once the edit in progress is saved or cancelled.":"Konserwację można otworzyć po zapisaniu lub anulowaniu bieżącej edycji.",
   "Moved to":"Przeniesiono do",
-  "Restored original -":"Przywrócono oryginał -",
+  "Reply reset":"Przywrócono odpowiedź z katalogu",
   "Edit, hide or restore every reply, scenario and category":"Edycja, ukrywanie i przywracanie odpowiedzi, sytuacji i kategorii",
   "Add a category":"Dodaj kategorię",
   "New category":"Nowa kategoria",
@@ -817,7 +817,6 @@ UI_STRINGS.pl={
   "{TITLE} is off the list; its file is untouched.":"Katalog {TITLE} usunięto z listy; jego plik pozostaje bez zmian.",
   "Removed from the list; the file is untouched.":"Usunięto z listy; plik pozostaje bez zmian.",
   "Local changes cleared":"Wyczyszczono zmiany lokalne",
-  "Loading a catalog file erases the replies you made with no catalog loaded. Export them as a catalog file of their own first?":"Wczytanie pliku katalogu usunie odpowiedzi utworzone bez wczytanego katalogu. Najpierw wyeksportować je jako osobny plik katalogu?",
   "Load anyway":"Wczytaj mimo to",
   "Previous":"Poprzedni",
   /* Qualified because the tour already owns a plain "Next" and calls it Dalej; Previous has
@@ -978,12 +977,14 @@ UI_STRINGS.pl={
   "Reply deleted":"Usunięto odpowiedź",
   "Undo":"Cofnij",
   "Take back what was just done, while its Undo button is on screen":"Cofa to, co przed chwilą zrobiono, dopóki widać przycisk Cofnij",
-  "Moved on without saving the changes":"Opuszczono wpis bez zapisania zmian",
+  "Changes not saved":"Nie zapisano zmian",
+  "The team changed Quick facts you had edited. Your lines are kept under theirs.":"Zespół zmienił szybkie fakty, które masz po swojemu. Twoje wiersze są pod wierszami zespołu.",
+  "The replies made without a catalog are kept. They come back when the catalog is ejected.":"Odpowiedzi utworzone bez katalogu zostają. Wrócą po odłączeniu katalogu.",
   "Category added":"Dodano kategorię",
   "Category deleted":"Usunięto kategorię",
   "Category updated":"Zapisano zmiany w kategorii",
   "Scenario deleted":"Usunięto sytuację",
-  "Scenario restored to original":"Przywrócono pierwotną sytuację",
+  "Scenario reset":"Przywrócono sytuację z katalogu",
   "Scenario not found":"Nie znaleziono sytuacji",
   "Scenario order reset":"Przywrócono kolejność sytuacji",
   "Scenario panel width reset":"Przywrócono szerokość panelu sytuacji",
@@ -1148,7 +1149,7 @@ UI_STRINGS.pl={
   "This looks wrong":"Coś się nie zgadza",
   "Sent to the team leader":"Przekazano liderowi zespołu",
   "The team leader sees this in Studio. The answer comes in the team's next revision. Details of what needs correcting can be added here.":"Lider zespołu zobaczy to zgłoszenie w Studiu. Decyzja lidera przyjdzie z następnym wydaniem zespołu. Tu można opisać, co wymaga poprawy.",
-  "What looks wrong (optional), then Enter":"Co się nie zgadza (nieobowiązkowo), potem Enter",
+  "What looks wrong (optional)":"Co się nie zgadza (nieobowiązkowo)",
   "Take it back":"Wycofaj",
   "With the team leader":"U lidera zespołu",
   "Answered":"Jest decyzja",
@@ -2227,6 +2228,15 @@ function toast(m, ms, refusal, stamped){
   else put();
   tt=setTimeout(()=>el.classList.remove("show"),toastDurationMs(m,ms,stamped)+(dip?M_MS.dismiss:0));
 }
+/* Said once the desk has started again, after any toast already up: the load's and the boot's speak at the same moment. */
+function sayAfterLoad(words){
+  const speak=()=>{
+    const el=document.getElementById("toast");
+    if(el && el.classList.contains("show")) return setTimeout(speak,400);
+    toast(words);
+  };
+  setTimeout(speak,1400);
+}
 /* A REFUSAL IS NOT A CONFIRMATION: its own ground and the warning glyph, and a longer life. */
 function toastRefusal(m){ toast(m, TOAST_REFUSAL_MS, true); }
 /* TRANSLATE AT THE SINKS, not at 200 call sites: an attribute in markup, a chrome
@@ -2619,6 +2629,7 @@ export {
   toast,
   toastHtml,
   toastRefusal,
+  sayAfterLoad,
   TOAST_MS,
   TOAST_HAND_MS,
   toastSerial

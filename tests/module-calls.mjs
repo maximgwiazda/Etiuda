@@ -6128,13 +6128,14 @@ const CARD_B = {
         return r;
       };
       const r = [run(true, 2, "close"), run(false, 2, "close"), run(true, 0, "quit-sealed"), run(false, 0, "quit-sealed"), run(false, 2, "quit-sealed"),
-        run(true, 0, "quit"), run(true, 1, "quit"), run(false, 0, "quit"), run(true, 0, "close-sealed"), run(true, 2, "close-sealed")];
+        run(true, 0, "quit"), run(true, 1, "quit"), run(false, 0, "quit"), run(true, 0, "close-sealed"), run(true, 2, "close-sealed"),
+        run(true, 2, "close-saved"), run(true, 0, "close-saved")];
       delete HK.unsavedEditors;
       const W1 = "Unsaved changes in the open editor will be lost.", WN = "Unsaved changes in {N} editors will be lost.".replace("{N}", "2");
-      check("tabs.js", "1012c4 the X names conversations and unsaved editors, Quit after the seal names unsaved editors alone and asks nothing without them, and Quit that could not seal names both; where the sign-in ended and the shell sealed them, neither",
+      check("tabs.js", "1012c4 the X and Quit after the seal name unsaved editors alone and ask nothing without them, and either one that could not seal names both; where the sign-in ended and the shell sealed them, neither",
         () => eq(r.join("|"),
           ["asked:A conversation in progress will be lost. // " + WN, "asked:" + WN, "none:-", "none:-", "asked:" + WN, "asked:A conversation in progress will be lost.",
-            "asked:A conversation in progress will be lost. // " + W1, "none:-", "none:-", "none:-"].join("|")));
+            "asked:A conversation in progress will be lost. // " + W1, "none:-", "none:-", "none:-", "asked:" + WN, "none:-"].join("|")));
     }
 
     /* 1012c5: for a quit the page hands the shell its session again before it answers "none" and before it answers "close", so the seal
@@ -6155,9 +6156,12 @@ const CARD_B = {
       start([["dp-a", "Anna"]], "dp-a");
       HK5.unsavedEditors = () => 0;
       UILANG_STORE.ssSet(KEY5, "stale"); ask5("close"); UILANG_STORE.ssSet(KEY5, "stale"); go5();
+      UILANG_STORE.ssSet(KEY5, "stale"); ask5("close-saved");
+      HK5.unsavedEditors = () => 1;
+      UILANG_STORE.ssSet(KEY5, "stale"); ask5("close-saved"); UILANG_STORE.ssSet(KEY5, "stale"); go5();
       delete HK5.unsavedEditors;
-      check("tabs.js", "1012c5 a quit hands the shell the page's session again before it answers none and before it answers close; the X does not",
-        () => eq(seen5.join("|"), "quit-sealed:none:fresh|quit-sealed:close:fresh|close:close:stale"));
+      check("tabs.js", "1012c5 a close the shell seals hands it the page's session again before it answers none and before it answers close; one it could not seal does not",
+        () => eq(seen5.join("|"), "quit-sealed:none:fresh|quit-sealed:close:fresh|close:close:stale|close-saved:none:fresh|close-saved:close:fresh"));
     }
 
     /* 1012c2: host.js wires the shell's question to the conversations and their answer back (hole 3, the page's half) */
@@ -9216,7 +9220,7 @@ const CARD_B = {
         modalCard.fields()[0].value = "typed";
         const n2 = bubbles.length;
         next.onclick();
-        const dirtyNext = [bubbles.length - n2, /Moved on without saving the changes/.test(bubbles[bubbles.length - 1].innerHTML), modalEl.shells.length].join("|");
+        const dirtyNext = [bubbles.length - n2, /Changes not saved/.test(bubbles[bubbles.length - 1].innerHTML), modalEl.shells.length].join("|");
         UL.takeStandingUndo(false);
         return eq([beside, clean, dirtyNext, modalCard.fields()[0].value].join(" || "), "0|1|two|typed || 0 || 1|true|0 || typed");
       });
@@ -9658,7 +9662,7 @@ const CARD_B = {
       () => tourWith(() => {
         const intentAt = twoTyped(), n = bubbles.length;
         DL.closeAllDialogs();
-        const closed = [modalEl.hidden, bubbles.length - n, /Moved on without saving the changes/.test(bubbles[bubbles.length - 1].innerHTML)].join("|");
+        const closed = [modalEl.hidden, bubbles.length - n, /Changes not saved/.test(bubbles[bubbles.length - 1].innerHTML)].join("|");
         UL.takeStandingUndo(false);
         const back = [titleOf(modalCard), modalCard.fields()[0].value, at().join(",") === intentAt, modalEl.shells.length,
           modalEl.shells[0] && titleOf(modalEl.shells[0]), modalEl.shells[0] && modalEl.shells[0].kids[0].fields[0].value].join("|");

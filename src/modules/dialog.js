@@ -320,7 +320,7 @@ function edWireNav(list,cur,go){
     const from=originOf($(d<0 ? "#edPrev" : "#edNext"));
     const prevWin=edActiveWin;
     edGo(()=>go(list[j]));
-    if(was && edActiveWin===prevWin) offerUndo("Moved on without saving the changes", ()=>edGo(()=>{ go(cur); edRetype(was); }), null, from);
+    if(was && edActiveWin===prevWin) offerUndo("Changes not saved", ()=>edGo(()=>{ go(cur); edRetype(was); }), null, from);
   };
   const p=$("#edPrev"), n=$("#edNext");
   if(p){ p.disabled=(i<=0); p.onclick=()=>step(-1); }
@@ -423,7 +423,7 @@ function dismissModal(alone){
   modalBack=null;
   /* `alone` closes the editor in hand and nothing else, as the showcase's X does: its way back belongs to its own X. */
   if(back && !alone) back(); else closeModal();
-  if(was && ret) offerUndo("Moved on without saving the changes", ()=>edNavTo(()=>{ ret.go(ret.cur); edRetype(was); }), null, from);
+  if(was && ret) offerUndo("Changes not saved", ()=>edNavTo(()=>{ ret.go(ret.cur); edRetype(was); }), null, from);
   return true;
 }
 /* A flex column with a scrolling middle, so the scrollbar sits beside the content it
@@ -1369,7 +1369,7 @@ function closeAllDialogs(){
   edMulti();
   if(!modalEl.hidden) closeModal();
   if(!kept.length) return;
-  offerUndo("Moved on without saving the changes", ()=>edBringBack(kept), null, ()=>document.getElementById("catNow"));
+  offerUndo("Changes not saved", ()=>edBringBack(kept), null, ()=>document.getElementById("catNow"));
 }
 /* How many editors hold unsaved changes, for the question a quit asks. */
 function edUnsaved(){ return edDirtyWins().length; }
