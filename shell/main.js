@@ -3722,12 +3722,19 @@ function libraryTake(raw) {
   return out;
 }
 function libraryKey(list) { return JSON.stringify(list); }
+/* Another team's catalog by id: opened from an envelope, and no edition this desk holds under it is `team`'s. */
+function openedElsewhere(id, team, judged) {
+  const pins = judged.filter(h => h.id === id).map(h => h.pin);
+  return (pins.length ? pins : [""]).every(pin => openedForOther(id, pin, team));
+}
 function libraryNamed(use) {
   if (!(use && use.member && use.seal)) return [];
   const judged = deskLibrary.length ? heldJudged(use) : [];
   const out = [];
   deskLibrary.forEach(r => {
-    if (!idTeamHere(r.id, judged) && privateChain(lineageOfId(r.id)).some(c => catalogPrivate.has(c))) return; /* plant:lib-private */
+    const theirs = !idTeamHere(r.id, judged);
+    if (theirs && privateChain(lineageOfId(r.id)).some(c => catalogPrivate.has(c))) return; /* plant:lib-private */
+    if (theirs && lineageOfId(r.id).some(c => openedElsewhere(c, use.seal.team, judged))) return;
     const row = { name: r.name };
     if (r.loaded) row.loaded = true;
     out.push(row);
@@ -3748,10 +3755,12 @@ function libraryTell(raw, win) {
   return { ok: true };
 }
 /* Whether in-use.ec may name `doc` to the team `use` names: a catalog that is the team's (teamListedDoc) always; a personal
-   catalog unless it is marked private, which is the member's whole control. */
+   catalog unless it is marked private, which is the member's whole control, or opened from another team's envelope. */
 function inUseNames(doc, use) {
   if (teamListedDoc(doc, use)) return true;
-  return !catalogMarkedPrivate(doc) && contentApplies(use.seal.team);
+  let pin = "";
+  try { pin = signedSha(doc); } catch { pin = ""; }
+  return !catalogMarkedPrivate(doc) && contentApplies(use.seal.team) && !sealedForOther(doc, pin, use.seal.team);
 }
 /* The catalog in use is kept on this desk and named nowhere: in-use.ec is written cleared, naming no catalog, under the key
    held now, so Studio reads the desk as using none, refuses an older file that named one (its n floor), and still sees the desk
@@ -4056,6 +4065,8 @@ function branchGate(doc) {
   if (!onTeam && teamWriteHere()) return { hold: true }; /* plant:team-write-hold */
   if (!onTeam) return {};
   if (teamListedDoc(doc, use)) return {};
+  /* A copy of another team's catalog is not this leader's to read. A copy is judged by what it grew from, not its own id. */
+  if (sealedForOther(doc.grew && doc.grew.id ? { grew: doc.grew } : doc, "", use.seal.team)) return { hold: true };
   if (!/^[0-9a-f]{64}$/.test(String(use.seal.box || ""))) return { hold: true };
   return { box: use.seal, at: contentStamp(use.seal.team) };
 }
