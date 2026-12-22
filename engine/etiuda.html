@@ -9533,7 +9533,6 @@ What is typed here stays in this browser.`;
     "Your own wording stays in use: {TITLE}": "W użyciu zostaje własna treść: {TITLE}",
     "Revision {E} is waiting to be loaded. The offer is under the catalog's name.": "Wydanie {E} czeka na wczytanie. Propozycja jest pod nazwą katalogu.",
     "Rev {R} is waiting to be loaded. The offer is under the catalog's name.": "Wersja {R} czeka na wczytanie. Propozycja jest pod nazwą katalogu.",
-    "This desk carries on as it is until the update is loaded.": "Do wczytania aktualizacji stanowisko działa bez zmian.",
     "Note from the team leader": "Notatka od lidera zespołu",
     "Changed in revision {E}": "Zmieniona w wydaniu {E}",
     "Changed in rev {R}": "Zmieniona w wersji {R}",
@@ -10280,8 +10279,6 @@ What is typed here stays in this browser.`;
     "Not ready: {TITLE} needs your name, and none is set yet. Set it in Settings, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje imienia do podpisu, a żadne nie jest ustawione. Należy wpisać je w Ustawieniach i skopiować ponownie.",
     "No catalog loaded": "Nie wczytano katalogu",
     "Test service": "Usługa testowa",
-    "This catalog has changed since it was loaded.": "Ten katalog zmienił się od czasu wczytania.",
-    "This file is an earlier revision than the one loaded now.": "Ten plik to wcześniejsze wydanie niż wczytane teraz.",
     "The tour of Etiuda Desk's controls, one at a time": "Przewodnik po Etiudzie Desk, krok po kroku",
     "The tour waits in the Menu, under Show tour…": "Przewodnik czeka w Menu, pod Pokaż przewodnik…",
     "First, the name customers see. Replies that introduce you use it. It can be changed at any time in Settings, under Account.": "Na początek imię, które widzą klienci. Używają go odpowiedzi, w których się przedstawiasz. Można je zmienić w każdej chwili w Ustawieniach, w części Konto.",
@@ -38985,7 +38982,7 @@ What is typed here stays in this browser.`;
     const note = editionNoteText(c, uiLang()), items = changes.items;
     if (!items.length && !note) return "";
     const shown2 = editionShown(items), more = items.length - shown2;
-    return '<div class="ec-change">' + (note ? editionNoteHtml(note, "ec-note") : "") + (items.length ? editionCountsHtml(changes.counts) : "") + (items.length ? '<ul class="ec-list">' + items.slice(0, shown2).map((it) => '<li data-ec-id="' + esc(it.id) + '">' + editionRowInner(it, held2, c) + "</li>").join("") + "</ul>" : "") + (more > 0 ? '<div class="ec-more">' + esc(t("and {N} more").split("{N}").join(String(more))) + "</div>" : "") + "</div>" + (items.length ? '<button type="button" class="ec-diff" id="ecDiff">' + esc(t("Show the differences")) + "</button>" : "");
+    return '<div class="ec-change">' + (note ? editionNoteHtml(note, "ec-note") : "") + (more > 0 ? editionCountsHtml(changes.counts) : "") + (items.length ? '<ul class="ec-list">' + items.slice(0, shown2).map((it) => '<li data-ec-id="' + esc(it.id) + '">' + editionRowInner(it, held2, c) + "</li>").join("") + "</ul>" : "") + (more > 0 ? '<div class="ec-more">' + esc(t("and {N} more").split("{N}").join(String(more))) + "</div>" : "") + "</div>" + (items.length ? '<button type="button" class="ec-diff" id="ecDiff">' + esc(t("Show the differences")) + "</button>" : "");
   }
   function editionSide(ops, mine) {
     return ops.filter((o) => o.op === "same" || o.op === mine).map((o) => o.op === "same" ? esc(o.text) : '<span class="ed-' + mine + '">' + esc(o.text) + "</span>").join("");
@@ -43125,6 +43122,8 @@ What is typed here stays in this browser.`;
     const shown2 = eOfferCatalogDialog(c, {
       file,
       foundHtml: eFoundHtml(file, dir, shipped),
+      located: true,
+      builtIn: shipped,
       refusedKey: "CatalogNo",
       force: !!force,
       asked: !!asked,
@@ -43188,6 +43187,7 @@ What is typed here stays in this browser.`;
       const shown2 = eOfferCatalogDialog(c, {
         file: got.name,
         foundHtml: eFoundHtml(got.name, eCatalogFolder()),
+        located: true,
         refusedKey: "CatalogNo",
         force: true,
         asked: true,
@@ -43714,7 +43714,7 @@ What is typed here stays in this browser.`;
         if (!print || prints.indexOf(print) >= 0 || !wrap.isConnected || wrap.querySelector(".ec-signer")) return;
         const line = t("This file is not signed by the team leader.");
         wrap.querySelectorAll(".ec-trust").forEach((n) => n.remove());
-        (wrap.querySelector(".ec-holds") || wrap.querySelector(".tour-actions")).insertAdjacentHTML(
+        wrap.querySelector(".tour-actions").insertAdjacentHTML(
           "beforebegin",
           '<p class="ec-signer">' + esc(line) + "</p>"
         );
@@ -43813,26 +43813,29 @@ What is typed here stays in this browser.`;
     wrap.setAttribute("role", "dialog");
     wrap.setAttribute("aria-labelledby", "ecTitle");
     const shownName = catalogShownName(String(src.file || "")) || t("Unnamed catalog");
+    const codes = String(src.foundHtml || "").match(/<code\b[\s\S]*?<\/code>/g);
+    const folder = codes && codes.length > 1 ? codes[codes.length - 1] : "";
+    const atName = updating && src.located;
+    const whence = !atName ? "" : src.builtIn ? ", " + esc(t("comes with Etiuda Desk")) : folder ? esc(t(", in")) + " " + folder : "";
+    const under = [atName ? "" : src.foundHtml, updating ? esc(t("Your own replies and edits are kept.")) : ""].filter(Boolean).join(" ");
     const trustLines = (src.offTeam ? '<p class="ec-roster">' + esc(t("This file comes from outside the team.")) + "</p>" : "") + bracketNoteHtml(c) + trustHtml(trustOfferLine(trustSettled(c), updating, trustLed(c)));
     if (dressed) {
       const day = editionNameOf(c).e, yours = editionNameOf(active);
-      const codes = src.asked ? String(src.foundHtml || "").match(/<code\b[\s\S]*?<\/code>/g) : null;
-      const folder = codes && codes.length > 1 ? codes[codes.length - 1] : "";
-      const where = [esc(shownName.replace(/\.ec$/i, ""))].concat(day ? [esc(editionDay(day))] : []).join(", ") + (folder ? esc(t(", in")) + " " + folder : "");
+      const where = [esc(shownName.replace(/\.ec$/i, ""))].concat(day ? [esc(editionDay(day))] : []).join(", ") + (src.asked && folder ? esc(t(", in")) + " " + folder : "");
       const have = yours.e ? t("You have rev {R} from {DATE}.").split("{DATE}").join(editionDay(yours.e)) : t("You have rev {R}.");
       wrap.innerHTML = '<h3 id="ecTitle">' + esc(t(revOlder ? "Older than yours: rev {R}" : "Rev {R} is ready to load").split("{R}").join(String(c.rev))) + '</h3><p class="e-rv-sub">' + where + ". " + esc(have.split("{R}").join(String(active.rev))) + '</p><p class="e-rv-what">' + esc(news2.what) + '</p><div class="ec-change">' + news2.box + "</div>" + (changes.items.length ? '<button type="button" class="e-rv-link" id="ecDiff">' + esc(changes.items.length < 2 ? t("Compare the texts") : t("Show all: {N}").split("{N}").join(String(changes.items.length))) + "</button>" : "") + trustLines + news2.kept + '<div class="tour-actions">' + (revOlder ? '<button type="button" class="btn" id="ecYes">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + '</button><button type="button" class="btn primary" id="ecNo">' + esc(t("Keep rev {R}").split("{R}").join(String(active.rev))) + "</button>" : '<button type="button" class="btn" id="ecNo">' + esc(t(replacing && !fresh ? "Keep current" : "Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + "</button>") + "</div>";
     } else
       wrap.innerHTML = /* REPLACING IS THE MIRROR OF LOADING, ruled 2026-09-17: one catalog is being put down and
          another taken up, which the question asks and no sentence beneath it can improve on. The
-         two editions of ONE catalog keep their sentence: what is at stake there is what happens to
-         this desk's own work, which the screen cannot show. */
-      '<h3 id="ecTitle">' + esc(t(olderSure || older ? "Older catalog file found" : updating && !plain ? "Updated catalog file found" : replacing ? "Replace catalog?" : "Load catalog file?")) + "</h3>" + (olderSure ? '<p class="ec-warn">' + esc(t("This revision is older than the one in use on this desk, so some of its replies may be out of date.")) + "</p>" : olderSaid ? '<p class="ec-warn">' + esc(t("By its own revision number, this file is older than the catalog in use on this desk.")) + "</p>" : "") + (updating && !olderSure && !plain ? '<p class="ec-sub">' + esc(t(older ? "This file is an earlier revision than the one loaded now." : "This catalog has changed since it was loaded.")) + "</p>" : "") + '<div class="ec-what"><b>' + esc(catalogShownName(String(src.file || "")) || t("Unnamed catalog")) + "</b>" + offerEditionHtml(editionNameOf(c)) + (updating && editionLabel(editionNameOf(active)) && editionLabel(editionNameOf(active)) !== editionLabel(editionNameOf(c)) ? '<div class="ec-counts">' + esc(editionSaid(editionNameOf(active), t("You have rev {R}."), t("You have {E}."))) + "</div>" : "") + (changeHtml ? "" : '<div class="ec-counts">' + catalogCountsLine(
+         two editions of ONE catalog say what happens to this desk's own work, which the screen
+         cannot show. */
+      '<h3 id="ecTitle">' + esc(t(olderSure || older ? "Older catalog file found" : updating && !plain ? "Updated catalog file found" : replacing ? "Replace catalog?" : "Load catalog file?")) + "</h3>" + (olderSure ? '<p class="ec-warn">' + esc(t("This revision is older than the one in use on this desk, so some of its replies may be out of date.")) + "</p>" : olderSaid ? '<p class="ec-warn">' + esc(t("By its own revision number, this file is older than the catalog in use on this desk.")) + "</p>" : "") + '<div class="ec-what"><b>' + esc(shownName) + "</b>" + offerEditionHtml(editionNameOf(c)) + whence + (updating && editionLabel(editionNameOf(active)) && editionLabel(editionNameOf(active)) !== editionLabel(editionNameOf(c)) ? '<div class="ec-counts">' + esc(editionSaid(editionNameOf(active), t("You have rev {R}."), t("You have {E}."))) + "</div>" : "") + (changeHtml ? "" : '<div class="ec-counts">' + catalogCountsLine(
         "{CARDS} · {MACROS} · {INTENTS} · {CATEGORIES}",
         n,
         catalogMacroCount(c),
         i,
         k
-      ) + "</div>") + "</div>" + changeHtml + '<p class="ec-sub">' + src.foundHtml + (updating ? " " + esc(t("Your own replies and edits are kept.")) : "") + "</p>" + trustLines + (fresh && !src.asked ? '<p class="ec-holds">' + esc(t("This desk carries on as it is until the update is loaded.")) + "</p>" : "") + '<div class="tour-actions"><button type="button" class="btn" id="ecNo">' + esc(t(olderSure ? "Keep the newer one" : replacing && !fresh ? "Keep current" : "Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t(olderSure ? "Open the older revision" : older ? "Load it anyway" : updating && !plain ? "Load the new revision" : "Confirm")) + "</button></div>";
+      ) + "</div>") + "</div>" + changeHtml + (under ? '<p class="ec-sub">' + under + "</p>" : "") + trustLines + '<div class="tour-actions"><button type="button" class="btn" id="ecNo">' + esc(t(olderSure ? "Keep the newer one" : replacing && !fresh ? "Keep current" : "Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t(olderSure ? "Open the older revision" : older ? "Load it anyway" : updating && !plain ? "Load the new revision" : "Confirm")) + "</button></div>";
     cutLeaves();
     if (fresh) {
       edWaiting = { c, src };
@@ -43856,7 +43859,7 @@ What is typed here stays in this browser.`;
     if (!wrap.querySelector(".ec-trust")) catalogTrust(c).then((state) => {
       const line = trustOfferLine(state, updating, trustLed(c));
       if (!line || !wrap.isConnected || wrap.querySelector(".ec-trust") || wrap.querySelector(".ec-signer")) return;
-      (wrap.querySelector(".ec-holds") || wrap.querySelector(".tour-actions")).insertAdjacentHTML("beforebegin", trustHtml(line));
+      wrap.querySelector(".tour-actions").insertAdjacentHTML("beforebegin", trustHtml(line));
       place2();
     });
     noteForeignSigner(c, wrap, place2);
@@ -43865,8 +43868,6 @@ What is typed here stays in this browser.`;
     const turnPlain = () => {
       claimed = false;
       offerPlainly(wrap, revOlder);
-      const holdsLine = wrap.querySelector(".ec-holds");
-      if (holdsLine) holdsLine.remove();
       fresh = false;
       if (edWaiting && edWaiting.c === c) {
         edWaiting = null;
@@ -44187,6 +44188,7 @@ What is typed here stays in this browser.`;
     const shown2 = eOfferCatalogDialog(c, {
       file: name,
       foundHtml: eFoundHtml(name, ""),
+      located: true,
       force: true,
       asked: true,
       direct: !offTeam,
@@ -44370,6 +44372,7 @@ What is typed here stays in this browser.`;
     const shown2 = eOfferCatalogDialog(c, {
       file: name,
       foundHtml: name ? eFoundHtml(name, "") : "",
+      located: true,
       force: true,
       asked: true,
       direct: true,

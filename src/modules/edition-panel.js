@@ -72,7 +72,8 @@ function editionOfferHtml(c,held,changes){
   const shown=editionShown(items), more=items.length-shown;
   return '<div class="ec-change">'
     +(note?editionNoteHtml(note,"ec-note"):'')
-    +(items.length?editionCountsHtml(changes.counts):'')
+    // The rows say their own kinds; the counts stand only where some rows are not shown.
+    +(more>0?editionCountsHtml(changes.counts):'')
     +(items.length?'<ul class="ec-list">'+items.slice(0,shown)
         .map(it=>'<li data-ec-id="'+esc(it.id)+'">'+editionRowInner(it,held,c)+'</li>').join("")+'</ul>':'')
     +(more>0?'<div class="ec-more">'+esc(t("and {N} more").split("{N}").join(String(more)))+'</div>':'')
