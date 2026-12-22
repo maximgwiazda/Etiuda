@@ -35,18 +35,19 @@ const scratch = name => { const d = path.join(WORK, name + "-" + (++folders)); f
 const bytesOf = f => { try { return REAL.readFileSync(f, "utf8"); } catch (e) { return "(" + e.code + ")"; } };
 
 /* THE HOLD: hold(file, code, times) refuses that many reads of the file, for good where none is said; let it go with release(). `reads`
-   counts what was asked while it was held. */
-const REAL = { readFileSync: fs.readFileSync, copyFileSync: fs.copyFileSync };
+   counts what was asked while it was held. `ops` what is refused, where it is not a read: a program that shares reading alone refuses a delete
+   and a rename, of the file and onto it. */
+const READS = ["readFileSync", "copyFileSync"], REAL = Object.fromEntries(READS.concat("unlinkSync", "renameSync").map(k => [k, fs[k]]));
 const cjsFs = nodeRequire("node:fs");
 const holds = new Map();
-const refusal = f => {
+const refusal = (op, f) => {
   const h = typeof f === "string" ? holds.get(path.resolve(f)) : null;
-  if (!h || h.left <= 0) return null;
+  if (!h || h.left <= 0 || !h.ops.includes(op)) return null;
   h.left--; h.reads++;
   return Object.assign(new Error(h.code + ": resource busy or locked, open '" + f + "'"), { code: h.code, syscall: "open", path: f });
 };
-for (const k of ["readFileSync", "copyFileSync"]) cjsFs[k] = (f, ...a) => { const e = refusal(f); if (e) throw e; return REAL[k](f, ...a); };
-function hold(file, code = "EBUSY", times = Infinity) { const h = { code, left: times, reads: 0 }; holds.set(path.resolve(file), h); return h; }
+for (const k of Object.keys(REAL)) cjsFs[k] = (f, ...a) => { const e = refusal(k, f) || (k === "renameSync" && refusal(k, a[0])); if (e) throw e; return REAL[k](f, ...a); };
+function hold(file, code = "EBUSY", times = Infinity, ops = READS) { const h = { code, left: times, reads: 0, ops }; holds.set(path.resolve(file), h); return h; }
 const release = () => holds.clear();
 
 /* ---- the relay channel's record and its mirror ---- */
@@ -368,8 +369,8 @@ function syncLeg() {
 
 /* ---- the conversations open on the desk ---- */
 async function tabsLeg() {
-  const more = "\n__test.T.write = (w, f) => writeSavedTabs(w || null, f || tabsFile()); __test.T.pages = () => sessionHeld.clear(); __test.T.aside = (d, o) => storeTabsAside(d, o); __test.T.taken = d => storeTabsTaken(d); __test.T.sweep = () => storeTabsSweep();"
-    + "\n__test.T.back = id => storeTabsBack(id); __test.T.whose = w => { tabsWho = w; }; __test.T.pend = () => pendingSavedTabs;";
+  const more = "\n__test.T.write = (w, f) => writeSavedTabs(w || null, f || tabsFile()); __test.T.pages = () => sessionHeld.clear(); __test.T.aside = (d, o) => storeTabsAside(d, o); __test.T.taken = (d, o) => storeTabsTaken(d, o); __test.T.sweep = () => storeTabsSweep();"
+    + "\n__test.T.back = id => storeTabsBack(id); __test.T.whose = w => { tabsWho = w; }; __test.T.pend = () => pendingSavedTabs; __test.T.who = () => tabsWho; __test.T.forget = () => storeTabsForget();";
   const talk = (id, pax) => JSON.stringify({ v: 1, tabs: [{ id, pax }], activeTabId: id });
   const said = text => { try { return JSON.parse(text).tabs.map(t => t.pax).sort().join(); } catch { return ""; } };
   const saved = (ud, id, pax) => { const S = boot(ud, { tail: more }); S.ask("etiuda:desk"); S.ask("etiuda:session", "set", "eSessionTabs", talk(id, pax)); return S.T.write() === true; };
@@ -428,8 +429,69 @@ async function tabsLeg() {
     try { S.T.aside(dir, WHO_A); } catch { stopped = true; }
     release();
     const there = fs.existsSync(at);
-    S.T.aside(dir, WHO_A); S.T.taken(dir);
+    S.T.aside(dir, WHO_A); S.T.taken(dir, WHO_A);
     check(stopped && there && fs.existsSync(path.join(dir, "tabs.json")) && !fs.existsSync(at), "a set-aside waits for conversations another program holds: " + brief({ stopped, there })); }
+  /* Read but not removed, by a program that shares reading alone: after a switch of account nobody else's page is handed them, at a restart
+     either, and they go once they can. */
+  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json"), dir = path.join(ud, "Previous account", "2026-01-02 03.04"), soon = { main: MAIN.replace("const HELD_AGAIN_MS = 5000;", "const HELD_AGAIN_MS = 100;"), tail: more };
+    saved(ud, "t1", "earlier");
+    fs.mkdirSync(dir, { recursive: true });
+    const S = open(ud);
+    S.T.whose(WHO_A);
+    hold(at, "EPERM", Infinity, ["unlinkSync", "renameSync"]);
+    const own = said(S.ask("etiuda:session", "get", "eSessionTabs"));
+    S.T.aside(dir, WHO_A); S.T.taken(dir, WHO_A);
+    const stuck = fs.existsSync(at), copy = fs.existsSync(path.join(dir, "tabs.json")), N = boot(ud, soon);
+    N.ask("etiuda:desk");
+    const other = said(N.ask("etiuda:session", "get", "eSessionTabs"));
+    release();
+    const gone = await until(() => !fs.existsSync(at), 1500);
+    N.ask("etiuda:session", "set", "eSessionTabs", talk("t2", "other"));
+    const wrote = N.T.write(), theirs = inFile(ud);
+    check(own === "earlier" && stuck && copy && other === "" && gone && wrote === true && theirs === "other", "conversations read and not removed reach nobody else's page after a switch, go once they can, and a later quit keeps its own: " + brief({ own, stuck, copy, other, gone, wrote, theirs })); }
+  /* The same desk's quit writes over them, and what it wrote is the next start's. */
+  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json");
+    saved(ud, "t1", "earlier");
+    const S = open(ud);
+    hold(at, "EPERM", Infinity, ["unlinkSync"]);
+    S.ask("etiuda:session", "get", "eSessionTabs");
+    S.ask("etiuda:session", "set", "eSessionTabs", talk("t1", "since"));
+    const wrote = S.T.write(), got = inFile(ud);
+    release();
+    check(wrote === true && got === "since", "a quit keeps what is open over conversations read and not removed: " + brief({ wrote, got })); }
+  /* The owner back, their copy refusing to go: its note stands until it has gone. */
+  { const ud = scratch("tabs"), at = path.join(ud, "tabs.json"), note = path.join(ud, "tabs-at.json");
+    saved(ud, "t1", "earlier");
+    fs.writeFileSync(note, JSON.stringify({ format: 1, who: WHO_A, at: Date.now() }));
+    const S = open(ud);
+    hold(at, "EPERM", Infinity, ["unlinkSync"]);
+    S.T.forget();
+    const stands = fs.existsSync(note);
+    release();
+    S.T.forget();
+    check(stands && !fs.existsSync(note) && !fs.existsSync(at), "the note saying whose copy it is goes only once the copy has: " + brief({ stands })); }
+  /* A new account seated while the set-aside is still owed: what the page holds stays the earlier one's. */
+  { const ud = scratch("tabs"), S = boot(ud, { tail: more + "\n__test.T.seated = (w, h) => { signinWorksNow = () => true; storeWho = () => w; storeHeld = () => h; };" });
+    S.ask("etiuda:desk"); S.ask("etiuda:session", "set", "eSessionTabs", talk("t1", "theirs"));
+    S.T.whose(WHO_A); S.T.seated(WHO_B, true); S.T.back(7);
+    const owed = S.T.who();
+    S.T.seated(WHO_B, false); S.T.back(7);
+    check(owed === WHO_A && S.T.who() === WHO_B, "the page's conversations stay the earlier account's until its set-aside is made: " + brief({ owed: owed === WHO_A, then: S.T.who() === WHO_B })); }
+  /* Typing kept by an earlier run and held as the page loads is read again, kept with what is typed since, and given to the page's next load. */
+  { const ud = scratch("tabs"), at = path.join(ud, "typing.json"), typed = o => JSON.stringify({ v: 1, tabs: [], activeTabId: null, typing: { editors: [], facts: o } });
+    const S = boot(ud, { main: MAIN.replace("const HELD_AGAIN_MS = 5000;", "const HELD_AGAIN_MS = 100;"), tail: more + "\n__test.T.seated = w => { signinWorksNow = () => true; storeWho = () => w; };"
+      + " __test.T.keep = o => writeReplacing(typingAt(TYPING_FILE), safeStorage.encryptString(JSON.stringify({ v: 1, who: tabsWho, typing: { editors: [], facts: o } })));"
+      + " __test.T.typing = () => JSON.parse(safeStorage.decryptString(fs.readFileSync(typingAt(TYPING_FILE)))).typing.facts; __test.T.typingBack = id => typingBack(id); __test.T.typingWrite = () => typingWrite();" });
+    S.ask("etiuda:desk"); S.T.seated(WHO_A); S.T.whose(WHO_A); S.T.keep({ one: "earlier" });
+    hold(at);
+    S.ask("etiuda:session", "get", "eSessionTabs"); S.T.typingBack(7);
+    S.ask("etiuda:session", "set", "eSessionTabs", typed({ two: "since" })); S.T.typingWrite();
+    release();
+    const whole = brief(S.T.typing()) === brief({ one: "earlier" });
+    const joined = await until(() => { S.T.typingWrite(); return Object.keys(S.T.typing()).sort().join() === "one,two"; }, 1500);
+    S.ask("etiuda:session", "set", "eSessionTabs", typed({ two: "later" })); S.T.typingWrite();
+    const kept = S.T.typing(), page = JSON.parse(S.ask("etiuda:session", "get", "eSessionTabs")).typing.facts;
+    check(whole && joined && kept.one === "earlier" && kept.two === "later" && page.one === "earlier" && page.two === "later", "typing held as the page loads is kept with what is typed since, once it reads: " + brief({ whole, joined, kept, page })); }
   /* The note saying whose they are and since when. */
   { const ud = scratch("tabs"), dir = path.join(ud, "Previous account", "2026-01-02 03.04"), note = path.join(dir, "tabs-at.json"), at = Date.now() - 5 * 24 * 60 * 60 * 1000;
     fs.mkdirSync(dir, { recursive: true });
