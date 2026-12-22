@@ -1,32 +1,28 @@
-/* "THIS LOOKS WRONG" ON THE DESK: the card's own button, its blue bubbles and the mark beside the card's name.
+/* "THIS LOOKS WRONG" ON THE DESK: the card's own button, its blue bubble and the line under the reply.
  *
  *   node tests/desk-flag.mjs [--engine <file>]
  *
- * Headless Chrome on the built engine page and the shipped sample catalog, one card's title made long. The shell's half of
- * the flag is stood in by a host answering branchReach, so an offered desk and a desk where no flag can be made are both
- * shown. In English light, English dark, Polish light and Polish dark, as the eye finds it:
+ * Headless Chrome on the built engine page and the shipped sample catalog. The shell's half of the flag is stood in by a host
+ * answering branchReach, so an offered desk and a desk where no flag can be made are both shown. In English light, English dark,
+ * Polish light and Polish dark, as the eye finds it:
  *   f1  offered: the button on every card on screen, second after edit; not offered: no card has it, and the row of buttons
  *       closes over the place it would take
  *   f2  one click: the flag stands before the bubble is put on the page; the bubble's words are the copywriter's, it hangs
- *       from the button, and its words do not select
- *   f3  Enter with a note keeps the note and closes; Esc, Done and a press elsewhere close and leave the flag; Take it back
- *       removes it; a note refused keeps the bubble and the typed text; the card's own button pressed while its bubble
- *       stands (pointer, Enter) closes the bubble and keeps the flag
- *   f4  sent: the button lit, the mark "With the team leader" 22 high, radius 7, 10 after the name, unselectable, whole beside a long
- *       name that gives way; a card kept across an intent pick files its badge after the mark (the pool's own check); a
- *       click on the lit button takes the flag back
- *   f5  answered, each outcome: kept and changed say so in the mark and the bubble, and once opened the mark and the lit
- *       button are gone; Esc closes the answer's bubble; the lit button pressed while the answer's bubble stands closes it
- *       and sends nothing; a card the edition took away shows nothing
- *   f6  an answer arriving with an edition while the page is open changes the mark with no reload and PAX left as typed
+ *       below the reply's words, and its words do not select
+ *   f3  the note is saved however the bubble is left: Enter, Esc, Done, a press elsewhere, the card's own button, another
+ *       conversation, another card's bubble, and typing kept over a restart; a break or a tab is a space; a note the computer
+ *       refuses is said; Take it back removes the flag with an Undo that brings it back with its note
+ *   f4  sent: the button lit, and under the reply one line with the note, Change the note and Take it back; a click on the lit
+ *       button opens the note again
+ *   f5  answered, each outcome: the line says so until it is closed; a card the edition took away shows nothing
+ *   f6  an answer arriving with an edition while the page is open changes the line with no reload and PAX left as typed
  *   f7  nothing of this in the top bar
  *   f8  the keyboard: Tab from edit reaches the button, Enter sends and opens, Esc closes and gives the focus back
- *   f9  the 101st press: nothing sent, and a bubble from the button in the copywriter's words; the line under a refused note
- *       for each case; and the facts both rest on, held here so the words cannot outlive them: a line break and a tab are
- *       refused as control, and a flag taken back or answered leaves the count of a hundred
+ *   f9  the 101st press and a write refused: nothing sent, a refusal said in the copywriter's words, no bubble; a flag taken back
+ *       or answered leaves the count of a hundred
  * Inline plant proofs in scratch copies of the page: the bubble shown before the flag is sent turns f2 red, a greyed button
- * drawn where no flag can be made turns f1 red, an answer whose mark stays after it was opened turns f5 red, and the button pressed
- * while its bubble stands acting on the flag turns f3 red; each is
+ * drawn where no flag can be made turns f1 red, a note dropped on a press elsewhere turns f3 red, an answer's line that stays
+ * after it was closed turns f5 red, and the button pressed while its bubble stands acting on the flag turns f3 red; each is
  * skipped with a NOT RUN line when ETIUDA_PLANTS=off. With DESK_FLAG_STILLS naming a folder, stills of each state are written
  * there, and nowhere otherwise.
  *
@@ -60,18 +56,18 @@ const at = argv.indexOf("--engine");
 const ENGINE = at >= 0 ? path.resolve(argv[at + 1]) : E.ENGINE_PATH;
 
 const WORDS = {
-  en: { button: "This looks wrong", title: "Sent to the team leader",
-    line: "The team leader sees this in Studio. The answer comes in the team's next revision. Details of what needs correcting can be added here.",
-    hint: "What looks wrong (optional)", back: "Take it back", done: "Done", sent: "With the team leader", answered: "Answered",
-    answerTitle: "The team leader has answered", kept: "Left as it is.", changed: "The reply has been corrected.",
-    tooLong: "The note can be up to 500 characters long.", control: "The note holds a character it cannot keep, such as a line break or a tab.",
-    full: "This desk has already sent as many flags on this catalog as it can, so this one was not sent. The limit eases as the team leader answers." },
-  pl: { button: "Coś się nie zgadza", title: "Przekazano liderowi zespołu",
-    line: "Lider zespołu zobaczy to zgłoszenie w Studiu. Decyzja lidera przyjdzie z następnym wydaniem zespołu. Tu można opisać, co wymaga poprawy.",
-    hint: "Co się nie zgadza (nieobowiązkowo)", back: "Wycofaj", done: "Gotowe", sent: "U lidera zespołu", answered: "Jest decyzja",
-    answerTitle: "Jest decyzja lidera zespołu", kept: "Bez zmian.", changed: "Odpowiedź poprawiono.",
-    tooLong: "Notatka może mieć najwyżej 500 znaków.", control: "Notatka zawiera znak, którego nie może zachować, na przykład podział wiersza lub tabulator.",
-    full: "To stanowisko wysłało już tyle zgłoszeń do tego katalogu, ile może, więc tego nie wysłano. Limit odnawia się w miarę odpowiedzi lidera zespołu." },
+  en: { button: "This looks wrong", title: "Sent to the team leader", again: "Note to the team leader",
+    line: "The answer comes with the team's next revision.", hint: "What looks wrong? (optional)", back: "Take it back", done: "Done",
+    sent: "With the team leader", add: "Add a note", change: "Change the note", kept: "The team leader has looked and left it as it is.",
+    changed: "The team leader has corrected this reply.", taken: "Taken back from the team leader",
+    refused: "The note was not saved: this computer refused it. The flag itself was sent.",
+    full: "Not sent: 100 of your flags still wait for an answer.", unwritten: "Not sent: the flag could not be saved on this computer." },
+  pl: { button: "Coś się nie zgadza", title: "Przekazano liderowi zespołu", again: "Notatka do lidera zespołu",
+    line: "Odpowiedź przyjdzie z następną wersją katalogu.", hint: "Co się nie zgadza? (nieobowiązkowo)", back: "Wycofaj", done: "Gotowe",
+    sent: "U lidera zespołu", add: "Dodaj notatkę", change: "Zmień notatkę", kept: "Lider zespołu sprawdził i zostawił bez zmian.",
+    changed: "Lider zespołu poprawił tę odpowiedź.", taken: "Wycofano od lidera zespołu",
+    refused: "Nie zapisano notatki na tym komputerze. Samo zgłoszenie zostało wysłane.",
+    full: "Nie wysłano: 100 zgłoszeń czeka jeszcze na odpowiedź.", unwritten: "Nie wysłano: nie udało się zapisać zgłoszenia na tym komputerze." },
 };
 const CARD = "c-opening-the-order-in-hand";
 const LONG = "c-opening-a-familiar-name";
@@ -165,7 +161,8 @@ if(!window.__appendHooked){
 
 const cardSel = (id) => '#list .card[data-id="' + id + '"]';
 const btnSel = (id) => cardSel(id) + ' > .chead .cacts [data-act="flag"]';
-const markSel = (id) => cardSel(id) + " > .chead .cflag";
+const lineSel = (id) => cardSel(id) + " > .e-line";
+const txtSel = (id) => cardSel(id) + " > .txt:last-of-type";
 const BUB = "body > .e-flag-bub";
 
 async function toCard(p, id) {
@@ -181,6 +178,14 @@ async function clickFlag(p, id) {
   await p.click(btnSel(id));
   await sleep(250);
 }
+/* The line under the reply: what it says and what it offers, or null where there is none. */
+const lineNow = (p, id) => p.evaluate((sel) => {
+  const l = document.querySelector(sel);
+  if (!l || !l.getClientRects().length) return null;
+  return { say: l.querySelector(".e-line-say").textContent.trim(), acts: [...l.querySelectorAll("[data-line]")].map((b) => b.getAttribute("data-line")),
+    words: [...l.querySelectorAll(".e-line-t")].map((b) => b.textContent.trim()), shown: l.getClientRects().length };
+}, lineSel(id));
+const toastNow = (p) => p.evaluate(() => { const t = document.getElementById("toast"); return t && t.classList.contains("show") ? { say: t.textContent.trim(), refusal: t.classList.contains("refusal") } : null; });
 /* No flag on the card, drawn again. */
 async function clear(p, id) {
   await p.evaluate((id) => {
@@ -245,7 +250,7 @@ async function runOffered(pageUrl, lang, theme) {
   try {
     const topBar = [];
     const noTopBar = async (when) => {
-      const n = await p.evaluate(() => document.querySelectorAll('header [data-act="flag"], header .cflag, header .flag-btn, header .e-flag-bub').length);
+      const n = await p.evaluate(() => document.querySelectorAll('header [data-act="flag"], header .e-line, header .flag-btn, header .e-flag-bub').length);
       if (n) topBar.push(when + ": " + n);
     };
     await noTopBar("at rest");
@@ -267,234 +272,156 @@ async function runOffered(pageUrl, lang, theme) {
     check(order.length >= 1 && /"state":"sent"/.test(order[0]) && b2, tag + "f2 the flag stands before its bubble is on the page", { order, bubble: !!b2 });
     check(!!b2 && b2.title === W.title && b2.line === W.line && b2.hint === W.hint && b2.back === W.back && b2.done === W.done,
       tag + "f2 the bubble's words are the copywriter's", b2);
-    const hang = await p.evaluate((b, s) => window.__bubAt(document.querySelector(b), document.querySelector(s)), BUB, btnSel(CARD));
+    const hang = await p.evaluate((b, s) => {
+      const bub = document.querySelector(b), txt = document.querySelector(s);
+      return Object.assign(window.__bubAt(bub, txt), { clear: bub.getBoundingClientRect().top >= txt.getBoundingClientRect().bottom - 1 });
+    }, BUB, txtSel(CARD));
     await noTopBar("bubble open");
-    await still(p, lang + "-" + theme + "-1-sent-bubble", [BUB, cardSel(CARD) + " > .chead"]);
-    check(!!hang.ok, tag + "f2 the bubble hangs from the button", hang);
-    const unsel = await p.evaluate((b, m) => ({ bub: getComputedStyle(document.querySelector(b + " h3")).userSelect, line: getComputedStyle(document.querySelector(b + " p")).userSelect }), BUB, markSel(CARD));
+    await still(p, lang + "-" + theme + "-1-sent-bubble", [BUB, cardSel(CARD)]);
+    check(!!hang.ok && hang.clear && hang.side === "below", tag + "f2 the bubble hangs below the reply's words and covers none of them", hang);
+    const unsel = await p.evaluate((b) => ({ bub: getComputedStyle(document.querySelector(b + " h3")).userSelect, line: getComputedStyle(document.querySelector(b + " p")).userSelect }), BUB);
     check(unsel.bub === "none" && unsel.line === "none", tag + "f2 the bubble's words do not select", unsel);
+    await p.keyboard.press("Escape");
+    await sleep(150);
 
-    /* f3 */
-    await p.keyboard.type("The date is old");
-    await p.keyboard.press("Enter");
-    await sleep(200);
-    const f3a = { bubble: await bubNow(p), flag: await flagOf(p, CARD) };
-    check(!f3a.bubble && f3a.flag && f3a.flag.state === "sent" && f3a.flag.note === "The date is old", tag + "f3 Enter keeps the note and closes", f3a);
+    /* f3 the note, saved however the bubble is left */
     const closes = [];
-    for (const how of ["Escape", "done", "outside"]) {
+    for (const how of ["Enter", "Escape", "done", "outside", "button", "tab", "another"]) {
       await clear(p, CARD);
+      await clear(p, LONG);
       await clickFlag(p, CARD);
       const open = !!(await bubNow(p));
       await p.keyboard.type("Note kept by " + how);
-      if (how === "Escape") await p.keyboard.press("Escape");
+      if (how === "Enter" || how === "Escape") await p.keyboard.press(how);
       else if (how === "done") await p.click(BUB + ' [data-flag="done"]');
-      else { const pt = await emptyPoint(p); if (pt) await p.mouse.click(pt.x, pt.y); else closes.push({ how, why: "no empty point" }); }
-      await sleep(200);
-      const after = { how, open, bubble: !!(await bubNow(p)), flag: await flagOf(p, CARD) };
+      else if (how === "button") await p.click(btnSel(CARD));
+      else if (how === "outside") { const pt = await emptyPoint(p); if (pt) await p.mouse.click(pt.x, pt.y); else closes.push({ how, why: "no empty point" }); }
+      else if (how === "tab") { await p.evaluate(() => addTab()); }
+      else { await toCard(p, LONG); await p.click(btnSel(LONG)); }
+      await sleep(250);
+      const after = { how, open, flag: await flagOf(p, CARD), bubble: !!(await bubNow(p)) };
       closes.push(after);
-      if (how === "Escape") {
-        /* Esc sends nothing: the words wait in the box, which the button opens again, and Enter sends them. */
-        await p.click(btnSel(CARD));
-        await sleep(200);
-        const again = (await bubNow(p) || {}).value;
-        await p.keyboard.press("Enter");
-        await sleep(200);
-        const then = await flagOf(p, CARD);
-        check(open && !after.bubble && after.flag && after.flag.state === "sent" && after.flag.note === "" && again === "Note kept by Escape"
-          && !!then && then.note === "Note kept by Escape", tag + "f3 Esc closes and sends nothing; the button opens the bubble again with the words, and Enter sends them", { after, again, then });
-      } else check(open && !after.bubble && after.flag && after.flag.state === "sent" && after.flag.note === "Note kept by " + how,
-        tag + "f3 " + (how === "done" ? "Done" : "a press elsewhere") + " closes, keeps the typed note and leaves the flag", after);
+      if (how === "another") { await p.keyboard.press("Escape"); await sleep(150); }
+      if (how === "tab") { await p.evaluate(() => closeActiveTab()); await sleep(250); }
+      check(open && after.flag && after.flag.state === "sent" && after.flag.note === "Note kept by " + how && (how === "another" || !after.bubble),
+        tag + "f3 the note is saved where the bubble is left by " + how, after);
     }
+    /* A restart takes the page away with the bubble standing: what is typed goes aside and is written when it comes back. */
     await clear(p, CARD);
     await clickFlag(p, CARD);
-    await p.click(BUB + ' [data-flag="back"]');
+    await p.keyboard.type("Kept over a restart");
+    const aside = await p.evaluate(() => heldTyping().flag);
+    await sleep(500);
+    const inSession = await p.evaluate(() => { const s = JSON.parse(sessionStorage.getItem("eSessionTabs") || "null"); return s && s.typing && s.typing.flag; });
+    const given = await p.evaluate((id, t) => {
+      const before = cardFlag(id).note;
+      document.querySelector("body > .e-flag-bub").remove();
+      typingBack({ editors: [], facts: {}, flag: t });
+      return { before, after: cardFlag(id).note };
+    }, CARD, aside);
+    check(!!aside && aside.card === CARD && aside.note === "Kept over a restart" && !!inSession && inSession.note === "Kept over a restart"
+      && given.before === "" && given.after === "Kept over a restart", tag + "f3 typing not saved is kept in the session and written when the page comes back", { aside, inSession, given });
+    /* A break or a tab, which the flag cannot keep, is a space; a note the computer refuses is said. */
+    await clear(p, CARD);
+    await clickFlag(p, CARD);
+    await p.evaluate((b) => { const i = document.querySelector(b + " input"); i.value = "one" + String.fromCharCode(9) + "two"; }, BUB);
+    await p.keyboard.press("Enter");
     await sleep(200);
-    const f3b = { bubble: !!(await bubNow(p)), flag: await flagOf(p, CARD) };
-    check(!f3b.bubble && f3b.flag === null, tag + "f3 Take it back removes the flag and closes", f3b);
-    /* The card's own button while its bubble stands: closes the bubble and nothing else, by the pointer and by Enter. Space
-       presses no card button on the desk (the star neither, before the flag), so it is not asked here. */
-    const own = [];
-    for (const how of ["pointer", "Enter"]) {
-      await clear(p, CARD);
-      await clickFlag(p, CARD);
-      const open = !!(await bubNow(p));
-      if (how === "pointer") await p.click(btnSel(CARD));
-      else { await p.evaluate((b) => document.querySelector(b).focus(), btnSel(CARD)); await p.keyboard.press(how); }
-      await sleep(200);
-      const fl = await flagOf(p, CARD);
-      own.push({ how, open, bubble: !!(await bubNow(p)), sent: !!(fl && fl.state === "sent"),
-        focus: await p.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-act")) });
-    }
-    check(own.every((o) => o.open && !o.bubble && o.sent) && own.slice(1).every((o) => o.focus === "flag"),
-      tag + "f3 the card's own button, pressed while its bubble stands (pointer, Enter), closes the bubble and keeps the flag", own);
+    const spaced = (await flagOf(p, CARD) || {}).note;
+    check(spaced === "one two", tag + "f3 a tab typed in the note is kept as a space", { spaced });
     await clear(p, CARD);
     await clickFlag(p, CARD);
-    const typed = "x".repeat(501), ctl = "a" + String.fromCharCode(9) + "b";
-    const refused = [];
-    for (const v of [typed, ctl]) {
-      await p.evaluate((b, v) => { const i = document.querySelector(b + " input"); i.focus(); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); }, BUB, v);
-      await p.keyboard.press("Enter");
-      await sleep(150);
-      const now = await bubNow(p), fl = await flagOf(p, CARD);
-      const why = await p.evaluate((b) => { const e = document.querySelector(b + " .e-flag-why"); return e && !e.hidden && e.getClientRects().length ? { t: e.textContent.trim(), sel: getComputedStyle(e).userSelect } : null; }, BUB);
-      refused.push({ open: !!now, kept: !!now && now.value === v, note: fl && fl.note, why });
-      if (v === typed) await still(p, lang + "-" + theme + "-1b-note-too-long", [BUB, cardSel(CARD) + " > .chead"]);
-      else await still(p, lang + "-" + theme + "-1c-note-control", [BUB, cardSel(CARD) + " > .chead"]);
-    }
-    check(refused.every((r) => r.open && r.kept && r.note === ""), tag + "f3 a note refused (too long, a control character) keeps the bubble and the typed text", refused);
-    check(!!refused[0].why && refused[0].why.t === W.tooLong && !!refused[1].why && refused[1].why.t === W.control
-      && refused.every((r) => r.why && r.why.sel === "none"), tag + "f3 under a refused note, the copywriter's line for its case, unselectable", refused.map((r) => r.why));
-    /* The control line names a line break and a tab: true only while the refusal covers both. */
-    const ctlFact = await p.evaluate((id) => [10, 9, 13].map((c) => { const r = flagNote(id, "a" + String.fromCharCode(c) + "b"); return [c, r && r.refused]; }), CARD);
-    check(ctlFact.every((x) => x[1] === "control"), tag + "f3 a line break, a tab and a carriage return are each refused as control (the line's example holds)", ctlFact);
-    /* The box is emptied first, so no words wait and the button takes the flag back below. */
-    await p.evaluate((b) => { document.querySelector(b + " input").value = ""; }, BUB);
-    await p.keyboard.press("Escape");
-    await sleep(150);
+    await p.keyboard.type("Refused note");
+    await p.evaluate(() => { const s = Storage.prototype.setItem; window.__unrefuse = () => { Storage.prototype.setItem = s; };
+      Storage.prototype.setItem = function (k, v) { if (/Flags$/.test(k)) throw new Error("full"); return s.call(this, k, v); }; });
+    await p.keyboard.press("Enter");
+    await sleep(200);
+    const refusedSaid = await toastNow(p);
+    await p.evaluate(() => window.__unrefuse());
+    check(!!refusedSaid && refusedSaid.say === W.refused && refusedSaid.refusal && (await flagOf(p, CARD)).note === "",
+      tag + "f3 a note this computer refuses is said, and the flag stands", refusedSaid);
+
+    /* Take it back, from the bubble, and its Undo */
+    await clear(p, CARD);
+    await clickFlag(p, CARD);
+    await p.keyboard.type("Why it went");
+    await p.click(BUB + ' [data-flag="back"]');
+    await sleep(250);
+    const back = { bubble: !!(await bubNow(p)), flag: await flagOf(p, CARD), line: await lineNow(p, CARD),
+      said: await p.evaluate(() => { const u = document.querySelector("#eUndo p"); return u && u.textContent.trim(); }) };
+    check(!back.bubble && back.flag === null && !back.line && back.said === W.taken, tag + "f3 Take it back removes the flag and closes, and says so with Undo", back);
+    await p.click("#eUndoBtn");
+    await sleep(250);
+    const undone = await flagOf(p, CARD);
+    check(!!undone && undone.state === "sent" && undone.note === "Why it went", tag + "f3 Undo flags the reply again with the note typed", undone);
 
     /* f4 */
     await toCard(p, CARD);
-    const f4 = await p.evaluate((b, m, card) => {
-      const btn = document.querySelector(b), mark = document.querySelector(m), title = document.querySelector(card + " > .chead .ctitle");
-      if (!btn || !mark || !title) return { why: "missing", btn: !!btn, mark: !!mark, title: !!title };
-      const cs = getComputedStyle(btn), ms = getComputedStyle(mark), br = btn.getBoundingClientRect(), mr = mark.getBoundingClientRect(), tr = title.getBoundingClientRect();
-      return { lit: btn.classList.contains("on") && btn.getAttribute("aria-pressed") === "true", edge: cs.boxShadow, shown: br.width > 10 && cs.opacity === "1",
-        words: mark.textContent.trim(), h: Math.round(mr.height * 10) / 10, radius: ms.borderTopLeftRadius, gap: Math.round((mr.left - tr.right) * 10) / 10,
-        sel: ms.userSelect, font: ms.fontSize + " " + ms.fontWeight };
-    }, btnSel(CARD), markSel(CARD), cardSel(CARD));
-    await still(p, lang + "-" + theme + "-2-sent-lit-and-mark", [cardSel(CARD) + " > .chead"]);
-    check(!!f4.lit && f4.shown && /217, 138, 31/.test(f4.edge || ""), tag + "f4 the button is lit amber", f4);
-    check(f4.words === W.sent && Math.abs(f4.h - 22) <= 0.5 && f4.radius === "7px" && Math.abs(f4.gap - 10) <= 0.5 && f4.sel === "none"
-      && f4.font === "12px 600", tag + "f4 the mark: its words, 22 high, radius 7, 10 after the name, unselectable", f4);
-    /* A kept card patched by an intent pick files its badge after the mark, the bytes a rebuild writes. */
-    /* A card the pick keeps (its node the same across the pick) and the pick marks as linked: the patched path. */
-    const pair = await p.evaluate(async () => {
-      const sl = (ms) => new Promise((r) => setTimeout(r, ms));
-      for (let k = 0; k < 60; k++) {
-        try { pickIntent(k, false); } catch (e) { break; }
-        await sl(120);
-        const hits = [...document.querySelectorAll("#list .card[data-id]")].filter((c) => cardHitsSelectedIntent(findCard(c.dataset.id)));
-        pickIntent(k, true);
-        await sl(120);
-        if (!hits.length) continue;
-        const was = new Map(hits.map((c) => [c.dataset.id, document.querySelector('#list .card[data-id="' + c.dataset.id + '"]')]));
-        pickIntent(k, false);
-        await sl(120);
-        const kept = [...was].find(([id, el]) => el && el === document.querySelector('#list .card[data-id="' + id + '"]'));
-        pickIntent(k, true);
-        await sl(120);
-        if (kept) return { si: k, id: kept[0] };
-      }
-      return null;
-    });
-    await sleep(200);
-    if (pair) {
-      await p.evaluate((pr) => { flagCard(pr.id); }, pair);
-      await sleep(200);
-      await p.evaluate((pr) => { window.__keptEl = document.querySelector('#list .card[data-id="' + pr.id + '"]'); window.__verifyPool = true; window.__poolMismatch = null; pickIntent(pr.si, false); }, pair);
-      await sleep(400);
-    }
-    const pool = !pair ? { found: -1 } : await p.evaluate((pr) => {
-      const head = document.querySelector('#list .card[data-id="' + pr.id + '"] > .chead');
-      const order = head ? [...head.children].map((c) => c.className.split(" ")[0]) : null;
-      const patched = !!head && head.parentNode === window.__keptEl;
-      const bad = window.__poolMismatch;
-      window.__verifyPool = false;
-      const mine = bad ? bad.filter((b) => b.id === pr.id) : null;
-      if (mine && mine.length) { const w = mine[0].want, g = mine[0].got; let i = 0; while (i < w.length && w[i] === g[i]) i++; window.__poolDiff = { want: w.slice(i - 60, i + 120), got: g.slice(i - 60, i + 120) }; }
-      pickIntent(pr.si, true);
-      unflagCard(pr.id);
-      return { found: pr.si, id: pr.id, patched, bad: mine ? mine.length : null, order, diff: window.__poolDiff || null };
-    }, pair);
-    await sleep(200);
-    const at = pool.order ? pool.order.indexOf("cflag") : -1;
-    check(pool.found >= 0 && pool.patched && pool.bad === 0 && at >= 0 && pool.order[at + 1] === "cbadge",
-      tag + "f4 a card kept across an intent pick files its badge after the mark, the bytes a rebuild writes for it", pool);
-    await p.evaluate((id) => { flagCard(id); }, LONG);
-    await sleep(150);
-    const longs = [];
-    for (const hovered of [false, true]) {
-      if (hovered) await toCard(p, LONG); else { await toCard(p, LONG); await rest(p); }
-      longs.push(await p.evaluate((card) => {
-        const head = document.querySelector(card + " > .chead"), mark = head && head.querySelector(".cflag"), title = head && head.querySelector(".ctitle"), acts = head && head.querySelector(".cacts");
-        if (!mark || !title) return { why: "missing" };
-        const mr = mark.getBoundingClientRect(), hr = head.getBoundingClientRect(), ar = acts.getBoundingClientRect();
-        return { whole: mark.scrollWidth <= mark.clientWidth + 0.5 && mr.right <= hr.right + 0.5 && (ar.width < 1 || mr.right <= ar.left + 0.5),
-          shortened: title.scrollWidth > title.clientWidth + 1, words: mark.textContent.trim() };
-      }, cardSel(LONG)));
-    }
-    if (lang === "en" && theme === "light") await still(p, "en-light-2b-long-name", [cardSel(LONG) + " > .chead"]);
-    check(longs.every((l) => l.whole && l.shortened && l.words === W.sent), tag + "f4 beside a long name the mark stays whole and the name gives way, at rest and hovered", longs);
-    await p.evaluate((id) => { unflagCard(id); }, LONG);
-    await toCard(p, CARD);
+    const f4 = await p.evaluate((b, card) => {
+      const btn = document.querySelector(b), line = document.querySelector(card + " > .e-line"), txt = document.querySelector(card + " > .txt:last-of-type");
+      return { lit: btn.classList.contains("on") && btn.getAttribute("aria-pressed") === "true", edge: getComputedStyle(btn).boxShadow,
+        under: !!line && !!txt && line.getBoundingClientRect().top >= txt.getBoundingClientRect().bottom, inHead: !!document.querySelector(card + " > .chead .cflag") };
+    }, btnSel(CARD), cardSel(CARD));
+    const l4 = await lineNow(p, CARD);
+    await still(p, lang + "-" + theme + "-2-sent-lit-and-line", [cardSel(CARD)]);
+    check(!!f4.lit && /217, 138, 31/.test(f4.edge || "") && f4.under && !f4.inHead, tag + "f4 the button is lit amber and the line stands under the reply, not beside the title", f4);
+    check(!!l4 && l4.say.indexOf(W.sent + ": ") === 0 && l4.say.indexOf("Why it went") > 0 && l4.acts.join() === "note,unflag"
+      && l4.words.join("|") === W.change + "|" + W.back, tag + "f4 the line says where the reply is, with the note, and offers Change the note and Take it back", l4);
     await p.click(btnSel(CARD));
     await sleep(200);
-    const f4c = { flag: await flagOf(p, CARD), mark: await p.evaluate((m) => !!document.querySelector(m), markSel(CARD)),
-      lit: await p.evaluate((b) => { const e = document.querySelector(b); return !!(e && e.classList.contains("on")); }, btnSel(CARD)) };
-    check(f4c.flag === null && !f4c.mark && !f4c.lit, tag + "f4 a click on the lit button takes the flag back", f4c);
-
-    /* f6, and f5 kept: the answer arrives with an edition while PAX holds what the agent typed. */
+    const again = await bubNow(p);
+    check(!!again && again.title === W.again && again.value === "Why it went" && (await flagOf(p, CARD)).state === "sent",
+      tag + "f4 a click on the lit button opens the note again and takes nothing back", again);
+    await p.keyboard.press("Escape");
+    await sleep(150);
+    await p.click(lineSel(CARD) + ' [data-line="unflag"]');
+    await sleep(250);
+    const gone4 = { flag: await flagOf(p, CARD), line: await lineNow(p, CARD) };
+    await p.click("#eUndoBtn");
+    await sleep(250);
+    const back4 = await flagOf(p, CARD);
+    check(gone4.flag === null && !gone4.line && !!back4 && back4.note === "Why it went", tag + "f4 the line's Take it back removes the flag, and Undo brings it back", { gone4, back4 });
+    await clear(p, CARD);
     await clickFlag(p, CARD);
     await p.keyboard.press("Escape");
+    const bare = await lineNow(p, CARD);
+    check(!!bare && bare.say === W.sent && bare.words[0] === W.add, tag + "f4 a flag with no note offers Add a note", bare);
+
+    /* f6, and f5 kept: the answer arrives with an edition while PAX holds what the agent typed. */
     await p.evaluate(() => { window.__sameDoc = 1; });
     await p.click("#pax", { clickCount: 3 });
     await p.keyboard.type("Ann Lee");
     const taken = await takeEdition(p, CATALOG, EDIT_KEPT);
     await sleep(300);
-    const f6 = await p.evaluate((m) => {
-      const mark = document.querySelector(m);
-      return { sameDoc: window.__sameDoc === 1, pax: document.getElementById("pax").value, words: mark ? mark.textContent.trim() : null,
-        ink: mark ? getComputedStyle(mark).color : null, accent: (() => { const s = document.createElement("span"); s.style.color = "var(--accent)"; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; })() };
-    }, markSel(CARD));
-    f6.taken = taken;
+    const f6 = await lineNow(p, CARD);
+    const same = await p.evaluate(() => ({ sameDoc: window.__sameDoc === 1, pax: document.getElementById("pax").value }));
     await noTopBar("answered");
-    check(f6.sameDoc && f6.pax === "Ann Lee" && f6.words === W.answered && f6.ink === f6.accent,
-      tag + "f6 an answer arriving with an edition turns the mark to Answered in the accent, with no reload and PAX as typed", f6);
+    check(same.sameDoc && same.pax === "Ann Lee" && !!f6 && f6.say === W.kept && f6.acts.join() === "seen",
+      tag + "f6 an answer arriving with an edition turns the line into the outcome, with no reload and PAX as typed", { f6, same, taken });
     await toCard(p, CARD);
-    await still(p, lang + "-" + theme + "-3-answered-mark", [cardSel(CARD) + " > .chead"]);
-    await p.click(markSel(CARD));
+    await still(p, lang + "-" + theme + "-3-answered-line", [cardSel(CARD)]);
+    await p.click(lineSel(CARD) + ' [data-line="seen"]');
     await sleep(250);
-    const k = { bubble: await bubNow(p), flag: await flagOf(p, CARD),
-      hang: await p.evaluate((b, m) => window.__bubAt(document.querySelector(b), document.querySelector(m)), BUB, markSel(CARD)) };
-    await still(p, lang + "-" + theme + "-4-answer-bubble", [BUB, cardSel(CARD) + " > .chead"]);
-    check(!!k.bubble && k.bubble.title === W.answerTitle && k.bubble.line === W.kept && k.bubble.done === W.done && k.flag === null && !!k.hang.ok,
-      tag + "f5 kept: the answer's bubble says so, hangs from the mark, and opening it is the answer seen", k);
-    await p.click(BUB + ' [data-flag="done"]');
-    await sleep(200);
-    await toCard(p, CARD);
-    const goneAfter = (sel) => p.evaluate((m, b) => ({ mark: !!document.querySelector(m), lit: !!document.querySelector(b + ".on") }), markSel(CARD), btnSel(CARD));
+    const goneAfter = (sel) => p.evaluate((m, b) => ({ line: !!document.querySelector(m), lit: !!document.querySelector(b + ".on") }), lineSel(CARD), btnSel(CARD));
     const k2 = await goneAfter();
-    check(!k2.mark && !k2.lit, tag + "f5 kept: once opened, the mark and the lit button are gone", k2);
+    check(!k2.line && !k2.lit && (await flagOf(p, CARD)) === null, tag + "f5 kept: once closed, the line and the lit button are gone", k2);
 
-    /* f5 changed, closed by Esc. */
+    /* f5 changed. */
     await p.evaluate((id) => flagCard(id), CARD);
     await takeEdition(p, CATALOG, EDIT_CHANGED);
     await sleep(300);
+    const c1 = await lineNow(p, CARD);
+    check(!!c1 && c1.say === W.changed, tag + "f5 changed: the line says the reply was corrected", c1);
     await toCard(p, CARD);
-    const cw = await p.evaluate((m) => { const e = document.querySelector(m); return e ? e.textContent.trim() : null; }, markSel(CARD));
-    await p.click(markSel(CARD));
-    await sleep(250);
-    const c1 = await bubNow(p);
-    await p.keyboard.press("Escape");
-    await sleep(200);
-    const c2 = { bubble: !!(await bubNow(p)), ...(await goneAfter()) };
-    check(cw === W.answered && !!c1 && c1.title === W.answerTitle && c1.line === W.changed && !c2.bubble && !c2.mark && !c2.lit,
-      tag + "f5 changed: Answered, the mended line, Esc closes, and the mark and the lit button are gone", { cw, c1, c2 });
-    /* The lit button pressed while the answer's bubble stands closes it and sends nothing new. */
-    await p.evaluate((id) => flagCard(id), CARD);
-    await takeEdition(p, CATALOG, EDIT_KEPT);
-    await sleep(300);
-    await toCard(p, CARD);
-    await p.click(markSel(CARD));
-    await sleep(250);
-    const a1 = !!(await bubNow(p));
     await p.click(btnSel(CARD));
     await sleep(250);
-    const a2 = { bubble: !!(await bubNow(p)), flag: await flagOf(p, CARD), ...(await goneAfter()) };
-    check(a1 && !a2.bubble && a2.flag === null && !a2.mark && !a2.lit,
-      tag + "f5 the lit button pressed while the answer's bubble stands closes it and sends no new flag", { a1, a2 });
+    const a2 = { flag: await flagOf(p, CARD), bubble: (await bubNow(p) || {}).title };
+    check(!!a2.flag && a2.flag.state === "sent" && a2.bubble === W.title, tag + "f5 the button on an answered reply flags it anew", a2);
+    await p.keyboard.press("Escape");
+    await sleep(150);
 
     /* f8 the keyboard. */
+    await clear(p, CARD);
     await rest(p);
     await p.evaluate((card) => { document.querySelector(card + ' > .chead .cacts [data-act="edit"]').focus(); }, cardSel(CARD));
     await p.keyboard.press("Tab");
@@ -509,7 +436,7 @@ async function runOffered(pageUrl, lang, theme) {
     check(kb1 === "flag" && kb2.bubble && kb2.flag && kb2.flag.state === "sent" && !kb3.bubble && kb3.focus === "flag",
       tag + "f8 Tab from edit reaches the button, Enter sends and opens, Esc closes and gives the focus back", { kb1, kb2, kb3 });
 
-    /* f9 the 101st press: a hundred other cards flagged, the card's own press is not sent and the bubble says so. */
+    /* f9 the 101st press: a hundred other cards flagged, the card's own press is not sent and the desk says so. */
     await clear(p, CARD);
     const hundred = await p.evaluate((id) => {
       const ids = [...document.querySelectorAll("#list .card[data-id]")].map((c) => c.dataset.id).filter((x) => x !== id).slice(0, 100);
@@ -519,73 +446,12 @@ async function runOffered(pageUrl, lang, theme) {
     await toCard(p, CARD);
     await p.click(btnSel(CARD));
     await sleep(250);
-    const full = await p.evaluate((b, s, id, theme) => {
-      const e = document.querySelector(b), btn = document.querySelector(s);
-      const btns = e ? [...e.querySelectorAll("button")] : [];
-      const done = e ? e.querySelector('.tour-actions [data-flag="done"]') : null;
-      const bg = done ? (getComputedStyle(done).backgroundColor.match(/[\d.]+/g) || []) : [];
-      const filled = bg.length >= 3 && (theme === "dark" ? +bg[0] === 214 && +bg[1] === 230 && +bg[2] === 255
-        : +bg[0] > 240 && +bg[1] > 240 && +bg[2] > 240 && (bg[3] === undefined || +bg[3] > 0.9));
-      return { words: e ? e.querySelector("p").textContent.trim() : null, sel: e ? getComputedStyle(e.querySelector("p")).userSelect : null,
-        hang: e ? window.__bubAt(e, btn) : null, flag: cardFlag(id), lit: !!(btn && btn.classList.contains("on")),
-        btnCount: btns.length, done: done ? done.textContent.trim() : null,
-        primary: !!(done && done.classList.contains("primary")), filled, focused: !!done && document.activeElement === done };
-    }, BUB, btnSel(CARD), CARD, theme);
-    await still(p, lang + "-" + theme + "-5-full-bubble", [BUB, cardSel(CARD) + " > .chead"]);
-    await p.keyboard.press("Escape");
-    await sleep(150);
-    const fullGone = !(await bubNow(p));
-    check(hundred.n === 100 && full.words === W.full && full.sel === "none" && !!full.hang && full.hang.ok && full.flag === null && !full.lit && fullGone,
-      tag + "f9 the 101st press sends nothing, and a bubble from the button says so in the copywriter's words; Esc closes it", { n: hundred.n, full, fullGone });
-    check(full.btnCount === 1 && full.done === W.done && full.primary && full.filled && full.focused,
-      tag + "f9 the full bubble carries one filled Done button (white; the pale tint of the fill in the dark) in the desk's language, focused", full);
-    const fullDone = [];
-    for (const how of ["click", "Enter"]) {
-      await toCard(p, CARD);
-      await p.click(btnSel(CARD));
-      await sleep(200);
-      const open = !!(await bubNow(p));
-      if (how === "click") {
-        const hasDone = !!(await p.$(BUB + ' [data-flag="done"]'));
-        if (hasDone) await p.click(BUB + ' [data-flag="done"]');
-      } else {
-        await p.keyboard.press("Enter");
-      }
-      await sleep(200);
-      const st = await p.evaluate((s, id) => ({
-        focusOwn: document.activeElement === document.querySelector(s),
-        flag: cardFlag(id), n: flagFileList().length
-      }), btnSel(CARD), CARD);
-      fullDone.push({ how, open, closed: !(await bubNow(p)), ...st });
-    }
-    check(fullDone.every((x) => x.open && x.closed && x.focusOwn && x.flag === null && x.n === 100),
-      tag + "f9 Done (click, Enter) closes the full bubble, returns focus to the card's flag button, and sends nothing", fullDone);
-    const fullClose = [];
-    for (const how of ["outside", "pointer", "Enter"]) {
-      await toCard(p, CARD);
-      await p.click(btnSel(CARD));
-      await sleep(200);
-      const open = !!(await bubNow(p));
-      if (how === "outside") {
-        const pt = await emptyPoint(p);
-        if (pt) await p.mouse.click(pt.x, pt.y);
-      } else if (how === "pointer") {
-        await p.click(btnSel(CARD));
-      } else {
-        await p.evaluate((s) => document.querySelector(s).focus(), btnSel(CARD));
-        await p.keyboard.press("Enter");
-      }
-      await sleep(200);
-      const st = await p.evaluate((s, id) => ({
-        focusOwn: document.activeElement === document.querySelector(s),
-        flag: cardFlag(id), n: flagFileList().length
-      }), btnSel(CARD), CARD);
-      fullClose.push({ how, open, closed: !(await bubNow(p)), ...st });
-    }
-    check(fullClose.every((x) => x.open && x.closed && x.flag === null && x.n === 100 && (x.how === "outside" || x.focusOwn)),
-      tag + "f9 a press elsewhere or on the card's flag button (pointer, Enter) closes the full bubble and sends nothing", fullClose);
+    const full = { said: await toastNow(p), bubble: !!(await bubNow(p)), flag: await flagOf(p, CARD),
+      lit: await p.evaluate((b) => !!document.querySelector(b + ".on"), btnSel(CARD)) };
+    check(hundred.n === 100 && !!full.said && full.said.say === W.full && full.said.refusal && !full.bubble && full.flag === null && !full.lit,
+      tag + "f9 the 101st press sends nothing and the desk refuses it in the copywriter's words, with no bubble", { n: hundred.n, full });
     /* "Room comes back as the lead answers": true only while a flag taken back and a flag answered each leave the count. */
-    const back = await p.evaluate((ids, id) => {
+    const room = await p.evaluate((ids, id) => {
       unflagCard(ids[0]);
       const r = flagCard(id); const ok = !!(r && r.card === id);
       unflagCard(id); flagCard(ids[0]);
@@ -602,15 +468,24 @@ async function runOffered(pageUrl, lang, theme) {
       return { before, freed: ok, after: flagFileList().length };
     }, hundred.ids, CARD);
     await sleep(200);
-    check(back.freed && back.n === 100 && ans.before === 99 && ans.freed && ans.after === 0,
-      tag + "f9 a flag taken back and a flag answered each free a place among the hundred (the second sentence holds)", { back, ans });
+    check(room.freed && room.n === 100 && ans.before === 99 && ans.freed && ans.after === 0,
+      tag + "f9 a flag taken back and a flag answered each free a place among the hundred", { room, ans });
+    await p.evaluate(() => { const s = Storage.prototype.setItem; window.__unrefuse = () => { Storage.prototype.setItem = s; };
+      Storage.prototype.setItem = function (k, v) { if (/Flags$/.test(k)) throw new Error("full"); return s.call(this, k, v); }; });
+    await toCard(p, CARD);
+    await p.click(btnSel(CARD));
+    await sleep(250);
+    const unwritten = { said: await toastNow(p), bubble: !!(await bubNow(p)), flag: await flagOf(p, CARD) };
+    await p.evaluate(() => window.__unrefuse());
+    check(!!unwritten.said && unwritten.said.say === W.unwritten && !unwritten.bubble && unwritten.flag === null,
+      tag + "f9 a flag this computer cannot write is refused in words, with no bubble", unwritten);
 
     /* f5 gone, last: the card leaves the catalog. */
     await takeEdition(p, CATALOG, EDIT_GONE);
     await sleep(400);
-    const g = await p.evaluate((id) => ({ card: !!document.querySelector('#list .card[data-id="' + id + '"]'), marks: document.querySelectorAll("#list .cflag").length,
+    const g = await p.evaluate((id) => ({ card: !!document.querySelector('#list .card[data-id="' + id + '"]'), lines: document.querySelectorAll("#list .e-line").length,
       flag: cardFlag(id), ended: flagEndedIds() }), CARD);
-    check(!g.card && g.marks === 0 && g.flag === null && g.ended.indexOf(CARD) < 0, tag + "f5 gone: nothing shows, and the outcome is told as seen", g);
+    check(!g.card && g.lines === 0 && g.flag === null && g.ended.indexOf(CARD) < 0, tag + "f5 gone: nothing shows, and the outcome is told as seen", g);
 
     check(!topBar.length, tag + "f7 nothing of the flag is in the top bar", topBar);
   } finally { await closePage(p); }
@@ -620,7 +495,7 @@ async function runOffered(pageUrl, lang, theme) {
 async function noButton(p) {
   await toCard(p, CARD);
   return p.evaluate((card) => {
-    const any = document.querySelectorAll('[data-act="flag"], .flag-btn, .cflag').length;
+    const any = document.querySelectorAll('[data-act="flag"], .flag-btn, .e-line').length;
     const acts = document.querySelector(card + " > .chead .cacts"), ed = acts && acts.querySelector('[data-act="edit"]'), next = ed && ed.nextElementSibling;
     const gap = ed && next ? Math.round((next.getBoundingClientRect().left - ed.getBoundingClientRect().right) * 10) / 10 : null;
     const flexGap = acts ? parseFloat(getComputedStyle(acts).columnGap) || 0 : null;
@@ -649,13 +524,11 @@ try {
   if (PLANTS_OFF) {
     skip("plant:flag-bubble-first the bubble shown before the flag is sent turns f2 red (ETIUDA_PLANTS=off)");
     skip("plant:flag-greyed a greyed button drawn where no flag can be made turns f1 red (ETIUDA_PLANTS=off)");
-    skip("plant:flag-mark-stays an answer's mark that stays after it was opened turns f5 red (ETIUDA_PLANTS=off)");
+    skip("plant:flag-note-dropped a note dropped on a press elsewhere turns f3 red (ETIUDA_PLANTS=off)");
+    skip("plant:flag-line-stays an answer's line that stays after it was closed turns f5 red (ETIUDA_PLANTS=off)");
     skip("plant:flag-own-press the button pressed while its bubble stands acting on the flag turns f3 red (ETIUDA_PLANTS=off)");
-    skip("plant:flag-why-silent a refused note with no line under it turns f3 red (ETIUDA_PLANTS=off)");
-    skip("plant:flag-full-silent the 101st press with no bubble turns f9 red (ETIUDA_PLANTS=off)");
-    skip("plant:flag-full-done a full bubble with no Done button turns f9 red (ETIUDA_PLANTS=off)");
   } else {
-    const u1 = plant("plant-first", /const (\w+) = flagCard\((\w+)\);/, "showFlagSent($2);\n    const $1 = flagCard($2);");
+    const u1 = plant("plant-first", /const (\w+) = flagCard\((\w+)\);(\s+if \(!\1 \|\| \1\.refused\))/, "showFlagNote($2);\n    const $1 = flagCard($2);$3");
     let red1 = null;
     if (u1) {
       const p = await boot(u1, { offered: true });
@@ -667,7 +540,7 @@ try {
     let red2 = null;
     if (u2) { const p = await boot(u2, { offered: false }); try { red2 = await noButton(p); } finally { await closePage(p); } }
     check(!!u2 && !!red2 && !red2.ok, "plant:flag-greyed a greyed button drawn where no flag can be made turns f1 red", { located: !!u2, red2 });
-    const u3 = plant("plant-stays", /const seen = flagSeen\(id\);/, "const seen = false;");
+    const u3 = plant("plant-stays", /flagSeen\(id\);(\s+)hooks\.render\(\);/, "$1hooks.render();");
     let red3 = null;
     if (u3) {
       const p = await boot(u3, { offered: true });
@@ -677,14 +550,12 @@ try {
         await takeEdition(p, CATALOG, EDIT_KEPT);
         await sleep(300);
         await toCard(p, CARD);
-        await p.click(markSel(CARD));
+        await p.click(lineSel(CARD) + ' [data-line="seen"]');
         await sleep(200);
-        await p.keyboard.press("Escape");
-        await sleep(200);
-        red3 = await p.evaluate((m) => !!document.querySelector(m), markSel(CARD));
+        red3 = await p.evaluate((m) => !!document.querySelector(m), lineSel(CARD));
       } finally { await closePage(p); }
     }
-    check(!!u3 && red3 === true, "plant:flag-mark-stays an answer's mark that stays after it was opened turns f5 red", { located: !!u3, red3 });
+    check(!!u3 && red3 === true, "plant:flag-line-stays an answer's line that stays after it was closed turns f5 red", { located: !!u3, red3 });
     const u4 = plant("plant-own", /if \(closeOpen && \(sentOpen === id \|\|/, "if (false && (sentOpen === id ||");
     let red4 = null;
     if (u4) {
@@ -698,47 +569,19 @@ try {
         red4 = { bubble: !!(await bubNow(p)), sent: !!(fl && fl.state === "sent") };
       } finally { await closePage(p); }
     }
-    const u5 = plant("plant-why", /why\.textContent = line;/, 'why.textContent = "";');
+    const u5 = plant("plant-note", /if \(!back\) saveFlagNote\(id, note\.value\);/, "");
     let red5 = null;
     if (u5) {
       const p = await boot(u5, { offered: true });
       try {
         await clickFlag(p, CARD);
-        await p.evaluate((b) => { const i = document.querySelector(b + " input"); i.focus(); i.value = "x".repeat(501); i.dispatchEvent(new Event("input", { bubbles: true })); }, BUB);
-        await p.keyboard.press("Enter");
-        await sleep(150);
-        red5 = await p.evaluate((b) => { const e = document.querySelector(b + " .e-flag-why"); return e ? e.textContent.trim() : null; }, BUB);
+        await p.keyboard.type("Dropped");
+        const pt = await emptyPoint(p); if (pt) await p.mouse.click(pt.x, pt.y);
+        await sleep(200);
+        red5 = await flagOf(p, CARD);
       } finally { await closePage(p); }
     }
-    check(!!u5 && red5 !== null && red5 !== WORDS.en.tooLong, "plant:flag-why-silent a refused note with no line under it turns f3 red", { located: !!u5, red5 });
-    const u6 = plant("plant-full", /if \(got && got\.refused === "full"\) showFlagFull\(id\);/, "");
-    let red6 = null;
-    if (u6) {
-      const p = await boot(u6, { offered: true });
-      try {
-        await p.evaluate((id) => { [...document.querySelectorAll("#list .card[data-id]")].map((c) => c.dataset.id).filter((x) => x !== id).slice(0, 100).forEach((x) => flagCard(x)); }, CARD);
-        await toCard(p, CARD);
-        await p.click(btnSel(CARD));
-        await sleep(250);
-        red6 = { bubble: !!(await bubNow(p)) };
-      } finally { await closePage(p); }
-    }
-    check(!!u6 && !!red6 && !red6.bubble, "plant:flag-full-silent the 101st press with no bubble turns f9 red", { located: !!u6, red6 });
-    const u7 = plant("plant-full-done",
-      /(The limit eases as the team leader answers\."\)\)\s*\+\s*)["']<\/p><div class="tour-actions"><button type="button" class="btn primary" data-flag="done">["']\s*\+\s*esc\(t\("Done"\)\)\s*\+\s*["']<\/button><\/div>["']/,
-      '$1"</p>"');
-    let red7 = null;
-    if (u7) {
-      const p = await boot(u7, { offered: true });
-      try {
-        await p.evaluate((id) => { [...document.querySelectorAll("#list .card[data-id]")].map((c) => c.dataset.id).filter((x) => x !== id).slice(0, 100).forEach((x) => flagCard(x)); }, CARD);
-        await toCard(p, CARD);
-        await p.click(btnSel(CARD));
-        await sleep(250);
-        red7 = await p.evaluate((b) => { const e = document.querySelector(b); return { open: !!e, btns: e ? e.querySelectorAll("button").length : -1 }; }, BUB);
-      } finally { await closePage(p); }
-    }
-    check(!!u7 && !!red7 && red7.open && red7.btns === 0, "plant:flag-full-done a full bubble with no Done button turns f9 red", { located: !!u7, red7 });
+    check(!!u5 && !!red5 && red5.note === "", "plant:flag-note-dropped a note dropped on a press elsewhere turns f3 red", { located: !!u5, red5 });
     check(!!u4 && !!red4 && !(red4.sent && !red4.bubble), "plant:flag-own-press the button pressed while its bubble stands acting on the flag turns f3 red", { located: !!u4, red4 });
   }
 } catch (e) {
@@ -748,7 +591,7 @@ try {
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
 }
 
-const want = EXPECTED - (PLANTS_OFF ? 7 : 0);
+const want = EXPECTED - (PLANTS_OFF ? 5 : 0);
 console.log("RESULT checks=" + checks + " failed=" + fails + (notRun ? " notRun=" + notRun : ""));
 console.log("#counts checks=" + checks + " skipped=" + notRun + " failed=" + fails + " expected=" + want);
 process.exit(fails || checks !== want ? 1 : 0);
