@@ -694,7 +694,7 @@ const legs = [["f1", f1], ["D2", d2], ["D2 hashed", d2hashed], ["D2 unread", d2u
 const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(from).join(to) : null);
 const PLANTS = [
   ["f1", "shell/sync/sync.cjs", swap("      if (backup) { /* plant:restored-back */", "      if (false) { /* plant:restored-back */"), "a desk read from its backup merged as it stands, its missing card published as this computer's removal"],
-  ["D2", "shell/main.js", swap("    if (!deskFromBackup) deskFromBackup = deskRestoredKept(); /* plant:restored-kept */\n", ""), "the restore kept from an earlier run not read at a start, so its first merge publishes the card the backup lacked as a removal"],
+  ["D2", "shell/main.js", swap("    if (!deskFromBackup) try { deskFromBackup = deskRestoredKept(); } /* plant:restored-kept */\n", "    try { void 0; }\n"), "the restore kept from an earlier run not read at a start, so its first merge publishes the card the backup lacked as a removal"],
   ["D2", "shell/main.js", swap("writeReplacing(storeSyncDir(\"restored.json\"), JSON.stringify({ kind: DESK_RESTORED_KIND, format: 1, items: deskFromBackup }));", "void 0;"), "the restore held in memory alone, so a run that merges nothing forgets it"],
   ["D2 hashed", "shell/main.js", swap("JSON.stringify({ kind: DESK_RESTORED_KIND, format: 1, items: deskFromBackup })", "JSON.stringify({ kind: DESK_RESTORED_KIND, format: 1, items: Object.assign({}, keys) })"), "the restore kept as the backup's own text, a copy of the desk"],
   ["D2 unread", "shell/main.js", swap("  try { /* plant:restored-unread */", "  if (false) try { /* plant:restored-unread */"), "a restore file that does not read as one left where it is, unsaid"],

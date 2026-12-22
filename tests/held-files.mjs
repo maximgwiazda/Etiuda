@@ -303,7 +303,70 @@ async function startLeg() {
   }
 }
 
+/* ---- the person's store: what this computer synced, and what waits ---- */
+function syncLeg() {
+  const RT = "a1b2c3d4e5f60718", OTHER = "k-" + "d".repeat(16);
+  const keysOf = S => { const me = S.T.branchIdentity(true); return { rt: RT, s: "1".repeat(64), k: "2".repeat(64), url: "https://relay.test", rev: 1, devices: [{ id: me.id, pub: me.key, desk: me.id }, { id: OTHER, pub: "3".repeat(64), desk: OTHER }] }; };
+  const stand = c => Object.assign({}, CHANNEL, { createChannel: opts => { c.onHere = opts.onHere; if (c.held) throw Object.assign(new Error("held"), { code: "EBUSY", held: true }); c.made++; return { program: { loadTeamFile() {}, state: () => ({ sent: {} }) }, start() {}, kick() {}, stop: async () => {}, idle: async () => {} }; } });
+  const more = "\n__test.T.syncOf = r => { relayLayer = r; return storeSyncOf(); }; __test.T.syncing = () => storeSyncing; __test.T.local = () => storeSyncLocal(); __test.T.turnBy = (r, look) => { relayLayer = r; storeNow = { state: look.state }; storeSyncTurn(look, false); };"
+    + "\n__test.T.asides = w => storeAsides(w); __test.T.folder = () => storeSyncFolder(); __test.T.bring = w => storeBringBack(w);";
+  const shell = ud => { const S = boot(ud, { tail: more }), c = { made: 0 }; S.ask("etiuda:desk"); S.T.branchIdentity(true); fs.mkdirSync(S.T.folder(), { recursive: true }); return Object.assign(S, { c, layer: stand(c), look: { state: "on", made: true, store: { cert: true }, keys: keysOf(S) } }); };
+  /* A computer that has synced a card, its ledger naming it. */
+  const synced = () => {
+    const ud = scratch("sync"), S = shell(ud);
+    S.T.patchDesk(JSON.stringify({ ePack: JSON.stringify({ custom: [{ id: "u1", t: "One" }] }) }));
+    const sync = S.T.syncOf(S.layer);
+    sync.turn(S.look); S.c.onHere();
+    return { ud, S, at: path.join(ud, "store", "sync.json"), own: path.join(ud, "store", "mirror", RT, "desks", S.T.branchIdentity(true).id, "sync.json") };
+  };
+  { const a = synced(), was = bytesOf(a.at), names = Object.keys(JSON.parse(was).ledger).length, S = shell(a.ud);
+    hold(a.at);
+    const none = S.T.syncOf(S.layer);
+    if (none) none.turn(S.look);
+    release();
+    const whole = bytesOf(a.at) === was, back = S.T.syncOf(S.layer);
+    check(names > 0 && none === null && whole && Object.keys(back.state().ledger).length === names, "a sync state held makes no sync and is not written over, and is read at the next ask: " + brief({ names, none: none === null, whole })); }
+  { const a = synced(), S = shell(a.ud);
+    hold(a.at);
+    let err = "";
+    try { S.T.turnBy(S.layer, S.look); } catch (e) { err = e.code || e.message; }
+    release();
+    S.c.held = true;
+    try { S.T.turnBy(S.layer, S.look); } catch (e) { err = err || e.code || e.message; }
+    check(err === "" && S.c.made === 0 && S.said.filter(l => /held by another program/.test(l)).length === 2, "a look that finds the sync's state or its channel's record held waits and turns it later: " + brief({ err, made: S.c.made })); }
+  /* The other computer's file held: nothing merges, so nothing is judged as missing. */
+  { const a = synced(), sync = a.S.T.syncing(), other = path.join(a.ud, "store", "mirror", RT, "desks", OTHER, "sync.json");
+    fs.mkdirSync(path.dirname(other), { recursive: true });
+    fs.writeFileSync(other, "{}");
+    hold(other);
+    const merged = sync.merge(), unsent = sync.unsent(), carried = sync.carried(RT);
+    release();
+    check(merged === null && unsent === null && carried === false && sync.merge() !== null, "another computer's file held stops the merge, and nothing is said to be sent or carried: " + brief({ merged, unsent, carried })); }
+  /* The folder last read: its record held is no first look, after which every catalog that stayed behind reads as removed. */
+  { const ud = scratch("sync"), S = shell(ud), at = path.join(ud, "store", "folder.json");
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.writeFileSync(at, JSON.stringify({ folder: path.join(ud, "elsewhere"), names: ["a.ec"], away: ["b.ec"] }));
+    const was = bytesOf(at);
+    hold(at);
+    const local = S.T.local();
+    release();
+    const whole = bytesOf(at) === was;
+    S.T.local();
+    const away = JSON.parse(bytesOf(at)).away;
+    check(local === null && whole && away.join() === "a.ec,b.ec", "the record of the catalog folder held lets nothing merge, and what stayed in the earlier folder is still held back: " + brief({ local, whole, away })); }
+  /* A set-aside folder whose owner's name is held may be this account's. */
+  { const ud = scratch("sync"), S = shell(ud), dir = path.join(ud, "Previous account", "2026-01-02 03.04"), at = path.join(dir, "owner.json");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(at, JSON.stringify({ format: 1, kind: "etiuda-set-aside", who: WHO_A, at: 5, files: true }));
+    S.T.storeState().who = WHO_A;
+    hold(at);
+    const list = S.T.asides(WHO_A), local = S.T.local(), back = S.T.bring(WHO_A);
+    release();
+    check(list.length === 0 && list.held === true && local === null && back === false && S.T.asides(WHO_A).length === 1, "a set-aside folder whose owner is held is not passed over: no merge, and its return is not called done: " + brief({ held: list.held, local, back })); }
+}
+
 if (wanted("channel")) channelLeg();
+if (wanted("sync")) syncLeg();
 if (wanted("start")) await startLeg();
 
 try { fs.rmSync(WORK, { recursive: true, force: true }); } catch { /* the system clears it */ }

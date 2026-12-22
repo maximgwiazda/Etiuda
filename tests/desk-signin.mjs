@@ -7868,7 +7868,7 @@ if (!PLANTS_OFF) {
   await plant("dswp17", ["    if (cert.issued > issued) { desk = cert.issued; issued = cert.issued; } /* plant:clock-anchor */","    { desk = cert.issued; issued = cert.issued; }"], "clockReplay");
   await plant("dswp18", ["  if (!/^[0-9a-f]{64}$/.test(String(deskKey || \"\")) || !signinVerified(String(deskKey), signinClockBytes(c), d.clockMark)) return null; /* plant:clock-mark */\n", ""], "clockMark");
   await plant("dswp19", ["Object.assign(d, { clock: c, clockMark: mark })", "Object.assign(d, { clock: c, mark: mark })"], "clockApart");
-  await plantWire("dswp20", ["    signinClock = signinClockStart(signinClockRead(text, key), held, key, wall); /* plant:clock-kept-read */","    signinClock = signinClockStart(null, held, key, wall);"], "clockMark");
+  await plantWire("dswp20", ["    signinClock = signinClockStart(signinClockRead(signinFileNow(), key), held, key, wall); /* plant:clock-kept-read */","    signinClock = signinClockStart(null, held, key, wall);"], "clockMark");
   await plantWire("dswp21", ["signinClockText(signinFileMarkText(signinFileText(signinSaved(signinState())), signinSign), signinClock, signinSign)", "signinFileMarkText(signinFileText(signinSaved(signinState())), signinSign)"], "clockFast");
   await plantWire("dswp22", ["if (c.desk > 0 && (!signinClockKept || c.desk - signinClockKept >= SIGNIN_CLOCK_KEEP_MS)) signinSave(); /* plant:clock-keep */", "if (c.desk > 0 && !signinClockKept) signinSave();"], "clockTick");
   await plantWire("dswp23", ["  if (online !== signinOnline) { signinOnline = online; tellSignin(); } /* plant:online-told */", "  if (online !== signinOnline) { signinOnline = online; }"], "clockTick");
