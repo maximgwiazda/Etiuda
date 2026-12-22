@@ -1387,7 +1387,7 @@ try {
       "Nic z katalogu oznaczonego jako Prywatny, nawet tego, że jest używany",
       "Lider zespołu widzi każdy katalog używany na tym stanowisku, razem z treścią, i zmiany wprowadzone w nim tutaj: zarówno katalogi osobiste, jak i zespołowe.",
       "Studio lidera zespołu może w każdej chwili skopiować każdy z nich bez pytania na tym stanowisku. Kopia katalogu zespołowego jest szyfrowana dla zespołu, a osobistego tylko dla lidera zespołu.",
-      "Studio lidera zespołu pokazuje to stanowisko z imieniem agenta, chyba że organizacja ukrywa imiona, wraz z katalogiem, wydaniem i okresem zliczania. Katalog Prywatny nie jest pokazywany. Stanowisko pozostaje na liście także wtedy, gdy przestaje się zgłaszać. Liczby użycia są szyfrowane i doliczane do sum zespołu, z wyjątkiem katalogu Prywatnego."],
+      "Studio lidera zespołu pokazuje to stanowisko z imieniem agenta, chyba że organizacja ukrywa imiona, wraz z katalogiem, wersją i okresem zliczania. Katalog Prywatny nie jest pokazywany. Stanowisko pozostaje na liście także wtedy, gdy przestaje się zgłaszać. Liczby użycia są szyfrowane i doliczane do sum zespołu, z wyjątkiem katalogu Prywatnego."],
   };
   const discWhole = (html, lang) => { const yes = html.indexOf('data-join="invite"'); return DISC[lang].every(x => { const at = html.indexOf(escPage(x)); return at >= 0 && at < yes; }); };
   const discEn = DISC.en[0];
@@ -4305,10 +4305,13 @@ try {
         rev: 0, langs: shareCat.langs, tags: shareCat.tags, cards: [keepVerdict && keepVerdict.card ? keepVerdict.card : sharedCard],
         desk: { id: dB.me.id, key: dB.me.key, box: dB.me.box }, grew: { id: "lamp-shop", rev: 1, sha: dB.api.signedSha(shareCat) } }));
     const refAlready = await dB.join("share-keep", JSON.stringify({ from: bItem.from, team: TEAM_S, card: JSON.stringify(bItem.card) }), "lamp-shop");
+    /* The same reply corrected by its sender is not the one kept. */
+    const corrected = await dB.join("share-keep", JSON.stringify({ from: bItem.from, team: TEAM_S, card: JSON.stringify(Object.assign({}, bItem.card, { body: { en: "Hello again from Ada." } })) }), "lamp-shop");
     check(!!refOther && refOther.ok === false && !!refShelf && refShelf.ok === false && !!refBad && refBad.ok === false
-      && !!refAlready && refAlready.ok === false && refAlready.already === true,
-      "1013s4 share-keep verdict refusals (other catalog, missing shelf, unreadable, already kept) each refuse and write nothing: "
-      + JSON.stringify({ refOther, refShelf, refBad, refAlready }));
+      && !!refAlready && refAlready.ok === false && refAlready.already === true
+      && !!corrected && corrected.ok === true && !!corrected.card && corrected.card.id !== keepVerdict.card.id,
+      "1013s4 share-keep verdict refusals (other catalog, missing shelf, unreadable, already kept) each refuse and write nothing, and a corrected reply is kept anew: "
+      + JSON.stringify({ refOther, refShelf, refBad, refAlready, corrected }));
 
     const dropped = await dB.join("share-drop", String(bItem.id || ""));
     const inboxAfterDrop = await dB.join("share-inbox");

@@ -51,6 +51,7 @@
  *        shows that section
  *   sb32 in a chat, at widths from 1500 to 720 and in both languages, a key hint stands whole or not at all, and the
  *        second goes before the first
+ *   sb33 in a narrow window the scenario panel a search opens leaves once the search field is left
  *
  * The catalog is the shipped sample. Exit code is the number of failed checks; 78 when the run could not complete.
  */
@@ -70,7 +71,7 @@ const check = (ok, what, seen) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 32;
+const EXPECTED = 33;
 const argv = process.argv.slice(2);
 const at = argv.indexOf("--engine");
 const ENGINE = at >= 0 ? path.resolve(argv[at + 1]) : E.ENGINE_PATH;
@@ -598,6 +599,18 @@ try {
   const hintsPl = await hintsAt();
   check(hintsOk(hintsEn) && hintsOk(hintsPl), "sb32 a key hint in the chat's bar stands whole or not at all, the second going first, at every width",
     { en: hintsEn.map(([w, h]) => w + " " + h), pl: hintsPl.map(([w, h]) => w + " " + h) });
+  /* sb33: in a narrow window the scenario panel stands over the replies only while the search is worked at */
+  await p.evaluate(() => localStorage.setItem("eUiLang", "en"));
+  await p.setViewport({ width: 900, height: 800 });
+  await boot();
+  await typeBar("order");
+  await sleep(500);
+  const peeking = () => p.evaluate(() => document.body.classList.contains("rail-peek"));
+  const typed = await peeking();
+  await p.evaluate(() => document.getElementById("intent").blur());
+  await sleep(150);
+  const left = await peeking();
+  check(typed && !left, "sb33 in a narrow window the scenario panel that a search opens leaves the replies once the search field is left", { typed, left });
   done = true;
 } catch (e) {
   console.log("  FAIL the run stopped: " + String(e && e.message || e));

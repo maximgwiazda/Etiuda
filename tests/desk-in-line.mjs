@@ -29,8 +29,8 @@
  *               rows, as Studio's card of rows (a row's top line, no gap, no radius of its own); the rows of a group may stand
  *               two to a line where the group is wide (MOVED: the sentence was "the shortcuts stand in one card", the list
  *               having been one card before it was grouped by task)
- *   ilw1, ilw2  a plain button inside a white card wears Studio's thin edge and white face, on the light theme only;
- *               the toolbar's button keeps its grey fill, and a primary or danger button keeps its own colour
+ *   ilw1, ilw2  a plain button inside a card wears Studio's thin edge and the panel's face, light and dark (the product
+ *               designer's values); the toolbar's button keeps its grey fill, and a primary or danger button its own colour
  *   ild1..ild6  Settings, the Library and Maintenance, light and dark: the page is dotted as Studio's is, measured as the
  *               pixels of an empty 48 px patch that stand off the ground, and its first words stand on the ground
  *               (the case: Desk had no dotted background behind Settings, the Library and Maintenance, as the same tabs in Studio have)
@@ -453,8 +453,8 @@ try {
   // shortcuts>>
 
   // <<buttons
-  /* Studio's plain button on a white card is a white face with a 1px edge in the strong line. The desk's toolbar
-     button is the control: the same grey fill, in both themes. Dark cards are not white, so the edge stays off them. */
+  /* Studio's plain button on a card is the panel's face with a 1px edge in the strong line, in both themes. The
+     desk's toolbar button is the control: the same grey fill, in both themes. */
   EXPECTED += 2;
   for (const theme of ["light", "dark"]) {
     const p = await boot(browser, theme);
@@ -488,9 +488,8 @@ try {
     const fill = (b) => b && b.w === "1px" && b.borderAlpha === 0 && b.bg === got.mix && b.bg !== got.panel;
     const thin = (b) => b && b.w === "1px" && b.c === got.lineStrong && b.bg === got.panel;
     const own = (b) => b && b.c !== got.lineStrong && b.bg !== got.panel;
-    const light = theme === "light";
-    check((light ? thin(got.card) : fill(got.card)) && fill(got.tool) && own(got.danger) && fill(got.primary),
-      "ilw" + (light ? "1" : "2") + " " + theme + ": a plain button in a card " + (light ? "wears the thin edge and a white face" : "keeps the grey fill")
+    check(thin(got.card) && fill(got.tool) && own(got.danger) && fill(got.primary),
+      "ilw" + (theme === "light" ? "1" : "2") + " " + theme + ": a plain button in a card wears the thin edge and the panel's face"
         + ", the toolbar keeps its fill, and primary and danger keep their own colour",
       got);
     await closePage(p);

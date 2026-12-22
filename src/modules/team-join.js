@@ -47,6 +47,7 @@ function normalizeContent(v){
   const team=typeof v.team==="string"?v.team:"";
   return {
     team:team,
+    away:v.away===true,
     private:Array.isArray(v.private)?v.private.map(String):[],
     listed:Array.isArray(v.listed)?v.listed.map(String):[],
     teamCatalogPins:Array.isArray(v.teamCatalogPins)?v.teamCatalogPins.map(String):[]

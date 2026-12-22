@@ -563,7 +563,17 @@ eq("st01", [copyOf("a\u0003b\u0004c", "en"), say("a\u0001b\u0002", "en")], ["abc
     const NW = s => typeof s !== "string" ? s : [["your name|Twoje imię", "AGENT"], ["role|rola|ROLA", "ROLE"], ["NAME|IMIĘ I NAZWISKO", "PAX"]]
       .reduce((t, p) => t.replace(new RegExp("\u0003(?:" + p[0] + ")\u0004", "g"), "\u0003" + p[1] + "\u0004"), s);
     const norm = o => (o.out = (o.out || []).map(NP).map(NS).map(NW), o.twin = (o.twin || []).map(NP).map(NS).map(NW), o);
+    /* The other empty places read in lower-case words too: the old build's mark is rewritten to the word this tree must say, in the same
+       language, and each rewrite is counted. */
+    const SAID = [["INIT", "your initials"], ["INICJAŁY", "Twoje inicjały"], ["GREET", "greeting"], ["POWITANIE", "powitanie"],
+      ["DAYPART", "time of day"], ["PORA DNIA", "pora dnia"], ["GENDER", "gender"], ["PŁEĆ", "płeć"], ["ACTION", "action"], ["CZYNNOŚĆ", "czynność"]];
+    const said = {};
+    const NL = s => typeof s !== "string" ? s : SAID.reduce((t, p) => t.split("\u0003" + p[0] + "\u0004").join("\u0003" + p[1] + "\u0004"), s);
+    const count = s => SAID.forEach(p => { if (typeof s === "string") said[p[1]] = (said[p[1]] || 0) + s.split("\u0003" + p[0] + "\u0004").length - 1; });
+    const rewritten = () => Object.values(said).reduce((n, x) => n + x, 0);
     try { a = norm(JSON.parse(was.stdout)); b = norm(JSON.parse(now.stdout)); c = norm(JSON.parse(ctl.stdout)); } catch (e) { /* counted below */ }
+    (a.out || []).forEach(count);
+    a.out = (a.out || []).map(NL);
     /* The one declared difference: BASE agreed a {Z} written against {INTENT} with no space ("zezmianą"),
        and this tree leaves a z written against the token as written ("zzmianą"). Counted, so the grid shows it ran. */
     const glued = (x, y) => x !== y && typeof x === "string" && x.replace(/(^|[^\p{L}])([zZ])[eE](?=\u0001?\p{L})/gu, "$1$2") === y;
@@ -579,9 +589,9 @@ eq("st01", [copyOf("a\u0003b\u0004c", "en"), say("a\u0001b\u0002", "en")], ["abc
       if (glued(was, now)) { gluedCells++; return false; }
       return was !== now;
     });
-    check((a.out || []).length > 3000 && (a.out || []).length === (b.out || []).length && diff < 0 && gluedCells > 0,
+    check((a.out || []).length > 3000 && (a.out || []).length === (b.out || []).length && diff < 0 && gluedCells > 0 && rewritten() > 0,
       "fcg1 " + (a.out || []).length + " desk fills of " + BASE + " and " + (b.out || []).length + " of this tree, every one the text " + BASE + " wrote for that card at the catalog's address"
-      + " but " + gluedCells + " where a z written against the token is left as written, and " + openedCells + " opening with a missing name"
+      + " but " + gluedCells + " where a z written against the token is left as written, and " + openedCells + " opening with a missing name, its " + rewritten() + " old empty places read as the words " + J(said)
       + (diff < 0 ? "" : ": the first to differ, " + J([gridOwn(a.out, diff), b.out[diff]])) + ((was.stderr || now.stderr) ? " " + String(was.stderr || now.stderr).slice(0, 200) : ""));
     const moved = (a.out || []).filter((x, i) => x !== (c.out || [])[i]).length;
     check(moved > 0 && (c.out || []).length === (a.out || []).length,

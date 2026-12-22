@@ -505,7 +505,7 @@ CASES.seatRemovedContact = async (s, set, pg) => {
   const want = {
     en: { withC: "This desk keeps its catalog and works with it as before, but new revisions from the team no longer reach it. To ask for access: Service desk <4400>.",
       noC: "The organisation's IT department can give access again." },
-    pl: { withC: "To stanowisko zachowuje swój katalog i działa z nim jak dotąd, ale nowe wydania od zespołu już do niego nie trafiają. W sprawie dostępu: Service desk <4400>.",
+    pl: { withC: "To stanowisko zachowuje swój katalog i działa z nim jak dotąd, ale nowe wersje od zespołu już do niego nie trafiają. W sprawie dostępu: Service desk <4400>.",
       noC: "Dostęp może przywrócić dział IT organizacji." },
   };
   for (const lang of ["en", "pl"]) {

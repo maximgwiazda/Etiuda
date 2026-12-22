@@ -1,6 +1,6 @@
 import { $, focusRingOn } from "./dom.js";
 import { t, toastRefusal } from "./ui-lang.js";
-import { lsGet, lsSet, nsGet, eDeskTake, eDeskShut, noteDeskLayers } from "./storage.js";
+import { lsGet, lsSet, lsPut, nsGet, eDeskTake, eDeskShut, noteDeskLayers } from "./storage.js";
 import { eCatalog, eCatalogAccepted, eCatalogHanded, storedCatalog } from "./catalog.js";
 import { pack, setStatsFlush } from "./pack.js";
 import { statsDoc } from "./desk-stats.js";
@@ -520,13 +520,16 @@ function eAiOn(){
   if(aiDeskShut===null) aiDeskShut=eDeskShut(); /* asked once: the shell answers it synchronously */
   return !aiDeskShut && !aiOffHere && lsGet(E_AI_OFF_KEY)!=="1"; /* plant:ai-desk-shut */
 }
-// False where the choice was not written.
+// False where the choice was not written: an off holds all the same, an on leaves the switch as it stood.
 function eAiSet(on){
-  const held=lsSet(E_AI_OFF_KEY, on?"0":"1", true);
+  const held=lsPut({[E_AI_OFF_KEY]: on?"0":"1"});
+  if(!held && on) return false;
   aiOffHere=!on && !held; /* plant:ai-off-holds */
   eTellAi();
   return held;
 }
+// Reset defaults lets go of an off held in memory alone.
+function eAiRelease(){ aiOffHere=false; }
 // Whether this desk carries the model at all: false in a browser, and where the package holds none.
 function eAiModel(){
   const st=eAsk("aiState");
@@ -743,6 +746,7 @@ export {
   E_AI_OFF_KEY,
   eAiOn,
   eAiSet,
+  eAiRelease,
   eAsk,
   eAskOnce,
   eAiModel,

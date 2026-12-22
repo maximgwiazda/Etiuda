@@ -1,10 +1,10 @@
 import { colMode, colCount } from "./columns.js";
 import { loadShortcuts, formatActionChord } from "./shortcuts.js";
 import { scStopCapture, wireShortcutsList, shortcutsShown, scFold, scCaptureId } from "./shortcuts-list.js";
-import { lsGet, lsSet, lsDel, nsGet, nsSet, nsDel, nsKey, eDeskFileShown } from "./storage.js";
+import { lsGet, lsPut, nsGet, nsKey, eDeskFileShown, eSaveWhy } from "./storage.js";
 import { catalogStoreRefusal } from "./catalog.js";
 import { drawPills, drawTabs } from "./tabs.js";
-import { UI_LANGS, uiLang, offerUndo, t, toast, toastRefusal, dateWords, editionDay, counted, translateTree, hugDottedGround } from "./ui-lang.js";
+import { UI_LANGS, uiLang, offerUndo, t, toast, toastRefusal, unsavedWords, dateWords, editionDay, counted, translateTree, hugDottedGround } from "./ui-lang.js";
 import { setUiLang } from "./repaint.js";
 import { applyDefaultRailWidth, applyStoredRailWidth, railLocked, rebuildRailMQ, syncRailLayout, toggleRailLock } from "./rail-panel.js";
 import { esc } from "./esc.js";
@@ -16,7 +16,7 @@ import { syncLayoutPrefs } from "./pills-box.js";
 import { rereadCollapsed } from "./collapse.js";
 import { applyStoredFactsSize } from "./facts.js";
 import { agentName, accountAddress, typeAgentName, agentNameNote, markAgentNameNoteSeen } from "./agent.js";
-import { eHost, eAskOnce, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiSet, eAiModel, eAiFacts, eAiBroken, eTellAi } from "./host.js";
+import { eHost, eAskOnce, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiSet, eAiRelease, eAiModel, eAiFacts, eAiBroken, eTellAi } from "./host.js";
 import { armSearch, clearSearchMeaning } from "./search-meaning.js";
 import { hooks } from "./hooks.js";
 import { lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, heldOffTeam, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, forgetTeamLead, onJoinPainted } from "./team-join.js";
@@ -89,7 +89,7 @@ function hotkeyWhy(why,accel){
 function hotkeyRowHtml(){
   if(!hotkeyHost()) return "";
   const st=hotkeyState();
-  return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">'
+  return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow" data-row="hotkey"><div class="sc-label">'
     +esc(t("Quick replies"))
     +'<small id="setHotkeyNote">'+esc(hotkeyNoteSay(st))+'</small>'
     +'<div class="sgn-code" id="setHotkeyDoor"'+(st.desktop?'':' hidden')+'><code>'+esc(st.door)+'</code>'
@@ -126,10 +126,12 @@ function hotkeyTry(box,accel,said){
     hotkeyListen(box,false);
     return;
   }
+  const was=hotkeyState().accel;
   Promise.resolve(h.setHotkey(want)).then(r=>{
     /* The desktop's refusal is said by the row itself, with the command beside it. */
     if(!(r && r.ok)){ if(!(r && r.why==="desktop")) toast(hotkeyWhy(r&&r.why,want)); return undefined; }
-    if(accel==null) lsDel(E_HOTKEY_KEY); else lsSet(E_HOTKEY_KEY,accel,true);
+    /* Held and not saved, the combination that was saved is held again. */
+    if(!rowSaved("hotkey", lsPut({[E_HOTKEY_KEY]: accel==null ? null : accel}))) return Promise.resolve(h.setHotkey(was)).then(()=>undefined);
     toast(said);
     return want;
   }).catch(()=>undefined).then(now=>hotkeyListen(box,false,now));
@@ -198,7 +200,7 @@ function teamRowHtml(l,status,bar){
   const named=teamNameOf(l);
   if(named && l.lead) notes.unshift(t("Led by {LEAD}").split("{LEAD}").join(l.lead)); /* plant:team-name-lead */
   return '<div class="set-row"><div class="set-label">'+(named?'<span data-i18n-skip>'+esc(named)+'</span>':esc(teamTitle(l)))
-    +notes.filter(Boolean).map(n=>typeof n==="object"?'<small title="'+esc(n.tip)+'">'+esc(n.text)+'</small>':'<small>'+esc(n)+'</small>').join("")+'</div><div class="set-ctl">'
+    +notes.filter(Boolean).map(n=>typeof n==="object"?'<small title="'+esc(n.tip)+'">'+esc(n.text)+'</small>':'<small>'+esc(n)+'</small>').join("")+'</div><div class="set-ctl" data-team-row>'
     +(l.policy||l.waiting?'':'<button type="button" class="btn danger" data-leave-team="'+esc(l.team)+'">'+esc(t("Leave this team"))+'</button>')
     +'</div></div>';
 }
@@ -540,7 +542,7 @@ function askSyncDelete(){
     e.preventDefault(); e.stopPropagation(); shut();
   };
   addEventListener("keydown", onEsc, true);
-  el.querySelector("#eSyncDel").onclick=()=>{ shut(); syncSet("everywhere").then(()=>{ if(document.getElementById("setBody")) paintSettings(); }); };
+  el.querySelector("#eSyncDel").onclick=()=>{ shut(); syncSet("everywhere").then(s=>syncStored(s,false)); };
   el.querySelector("#eSyncStay").onclick=shut;
   try{ el.querySelector("#eSyncStay").focus({preventScroll:true}); }catch(_){}
 }
@@ -647,27 +649,27 @@ function teamsGroups(){
     +policySaid.map(l=>'<small>'+esc(l)+'</small>').join("")+'</div></div>'});
   return rows.length ? [{rows}] : [];
 }
-/* THE ONE LINE UNDER THE SWITCH: where the text goes, with what became of the last ask where it failed, or why no
-   organisation's model ranks. A failed ask was still sent, so the sending sentence stays. */
+/* THE ONE LINE UNDER THE SWITCH: where the text goes, with what became of the last ask where it failed. A failed ask was still sent,
+   so the sending sentence stays. */
 function aiUseLine(st){
-  if(!eAiOn()) return t("Off, it matches words only.");
-  const built=aiBuiltinWorks();
-  if(orgRanks(st)){
-    const why=orgWhy(), host=String(st.host||"");
-    const sent=t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.");
-    const failed=why==="unreached" ? (built ? t("{HOST} cannot be reached, so the built-in model ranks on this computer.") : t("{HOST} cannot be reached, so search and suggestions match words only."))
-      : why==="refused" ? (built ? t("{HOST} is refusing the requests, so the built-in model ranks on this computer.") : t("{HOST} is refusing the requests, so search and suggestions match words only."))
-      : "";
-    return (failed ? sent+" "+failed : sent).split("{HOST}").join(host);
-  }
-  /* What the organisation's policy set and this desk cannot use. */
-  const ignored=(st && st.ignored) || [];
-  if(st && ignored.length && (st.on || ignored.indexOf("DeskOrganisationModel")>-1))
-    return t("Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: {NAME}").split("{NAME}").join(ignored.join(", "));
-  if(st && st.on && st.keyNoService) return t("The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it.");
-  if(st && st.on) return t("Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer.");
-  return t("The built-in model works on this computer only.");
+  if(!eAiOn()) return t("Suggestions and search by meaning are off.");
+  if(!orgRanks(st)) return t("Suggestions and search work on this computer.");
+  const why=orgWhy(), built=aiBuiltinWorks();
+  const sent=t("Suggestions and search send text to {HOST}, as the organisation has set.");
+  const failed=why==="unreached" ? (built ? t("{HOST} cannot be reached, so the built-in model ranks on this computer.") : t("{HOST} cannot be reached, so search and suggestions match words only."))
+    : why==="refused" ? (built ? t("{HOST} is refusing the requests, so the built-in model ranks on this computer.") : t("{HOST} is refusing the requests, so search and suggestions match words only."))
+    : "";
+  return (failed ? sent+" "+failed : sent).split("{HOST}").join(String(st.host||""));
 }
+/* What the organisation's policy set and this desk cannot use, said under the line, the only place that says it. */
+function aiUsePolicy(st){
+  const more=[];
+  if(!st) return more;
+  if(st.keyNoService) more.push(t("The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it."));
+  (st.ignored||[]).forEach(n=>more.push(t("Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: {NAME}").split("{NAME}").join(String(n))));
+  return more;
+}
+function aiUseHtml(st){ return [aiUseLine(st)].concat(aiUsePolicy(st)).map(esc).join("<br>"); }
 /* The AI section's lede. */
 function aiLede(){
   return eAiModel() && !orgRanks(orgModel()) ? t("The model that suggests scenarios and searches by meaning, and what it does on this computer.") : t("The model that ranks search and suggestions");
@@ -680,7 +682,7 @@ function syncAiWords(){
   const lede=sxOn==="ai" && !sxQuery ? box.querySelector("p.lede") : null;
   if(lede) lede.textContent=aiLede();
   const st=orgModel(), line=box.querySelector('[data-row="aiuse"] .set-label small:not(.set-unsaved)');
-  if(line) line.textContent=aiUseLine(st);
+  if(line) line.innerHTML=aiUseHtml(st);
   const pill=box.querySelector(".ai-state");
   if(pill){ pill.textContent=aiStateText(st); pill.classList.toggle("off", !eAiOn()); pill.hidden=aiStateUnknown(st); }
   hugDottedGround(box);
@@ -738,9 +740,10 @@ function aiGroups(){
   const card=aiCardHtml(st);
   if(card) groups.push({head:t("Model"), cls:"ai-card", rows:[{key:"aimodel", html:card}]});
   if(!eAiModel() && !orgRanks(st)) return groups;
-  return groups.concat([{head:t("Uses"), rows:[
-    row("aiuse","ai",t("Suggestions and search by meaning"), aiUseLine(st), onoff("aiuse", eAiOn(), "", ""))
-  ].concat(rw.at ? [
+  const use=row("aiuse","ai",t("Suggestions and search by meaning"), [aiUseLine(st)].concat(aiUsePolicy(st)).join(" "),
+    onoff("aiuse", eAiOn(), aiUseLine(st), t("Off, it matches words only.")));
+  use.hintHtml=aiUseHtml(st);
+  return groups.concat([{head:t("Uses"), rows:[use].concat(rw.at ? [
     /* The person's own switch for rewording: a row only where the organisation's model is in force, since it would turn nothing on or off
        elsewhere; its sentence names the address a reword goes to, the shell's one reading of it. */
     row("aireword","ai",t("Paraphrasing and translation"),
@@ -963,7 +966,7 @@ function paintNav(){
 }
 function showAll(){
   const was=sxOn, had=!!sxQuery;
-  sxOn=""; sxQuery="";
+  sxOn=""; sxQuery=""; forgetUnsaved();
   const host=settingsHost();
   if(had) screenFindChanged();
   const fk=focusKey(document.activeElement,host);
@@ -975,7 +978,7 @@ function showAll(){
 function showSection(id){
   if(!id || id==="all"){ showAll(); return; }
   const had=!!sxQuery;
-  sxOn=id; sxQuery="";
+  sxOn=id; sxQuery=""; forgetUnsaved();
   const host=settingsHost();
   if(had) screenFindChanged();
   const fk=focusKey(document.activeElement,host);
@@ -1060,6 +1063,7 @@ function paintPage(){
   wirePage(box);
   translateTree(box);
   syncAgentNameBubble(box); /* plant:agent-note-show */
+  sayUnsaved();
   if (whyWas) syncWhyOpen(box.querySelector('[data-sync-act="why"]'));
   flowColumns(box.querySelector(".sx-all"));
 }
@@ -1081,7 +1085,7 @@ function wirePage(box){
   wireAccountRows(box);
   /* Stored on the keystroke, like every other row here: there is no Save on this screen. */
   const nameBox=box.querySelector("#setAgentName");
-  if(nameBox) nameBox.oninput=()=>typeAgentName(nameBox.value);
+  if(nameBox) nameBox.oninput=()=>{ rowSaved("name",true); typeAgentName(nameBox.value); };
   const act=(id,fn)=>{ const b=box.querySelector(id); if(b) b.onclick=fn; };
   act("#setReset",resetAllSettings);
   act("#setUpdateSee",()=>openUpdatePage());
@@ -1096,30 +1100,33 @@ function wirePage(box){
         /* Sync's Off is this computer, at once; the class moves only once the shell has acted. */
         if(seg==="sync"){
           if(b.classList.contains("on")) return;
-          syncSet(on ? "on" : "here").then(()=>{ if(document.getElementById("setBody")) paintSettings(); });
+          syncSet(on ? "on" : "here").then(s=>syncStored(s,on));
           return;
         }
         /* THE CLASS MOVES, THE ELEMENT STAYS: a rebuilt seg arrives with .on already on the right button, so
            the thumb would be born at its destination with nothing to travel from. */
         if(b.classList.contains("on")) return;
+        const now=sbox.querySelector("button.on"), was=now ? now.getAttribute("data-val") : "";
         sbox.querySelectorAll("button").forEach(x=>x.classList.remove("on"));
         b.classList.add("on");
+        /* A desk key is on the disk, or the switch goes back and nothing follows it. */
+        const keep=changes=>{ const held=lsPut(changes); segStored(sbox, held ? v : was, v); return held; };
         if(seg==="theme"){
           /* "System" is the state eTheme is in before anyone touches the header toggle; deleting the key restores it. */
-          if(v==="system") lsDel("eTheme"); else lsSet("eTheme",v);
+          if(!keep({eTheme: v==="system" ? null : v})) return;
           applyTheme();
           if(v==="system") toast(t("Theme follows the system"));
         }
         else if(seg==="size"){ const z=eSizeSet(+v); if(z){ eSizeShow(z.percent); segStored(sbox, String(z.percent), v); } } /* plant:size-seg */
         else if(seg==="cols"){
-          nsSet("Cols",v);
+          if(!keep({[nsKey("Cols")]:v})) return;
           rebuildRailMQ(); syncRailLayout();   // single column asks the panel for less room
           render();
           syncDeskLook();
           toast(v==="auto"?t("Columns fit the window"):(v==="1"?t("Single column"):t("Two columns")));
         }
         else if(seg==="motion"){
-          if(on) lsDel("eMotionOff"); else lsSet("eMotionOff","1");
+          if(!keep({eMotionOff: on ? null : "1"})) return;
           syncStill();
           toast(on?t("Animations on"):t("Animations reduced"));
         }
@@ -1128,6 +1135,8 @@ function wirePage(box){
         else if(seg==="aiuse"){
           const held=eAiSet(on);
           segStored(sbox, eAiOn()?"on":"off", v, held);
+          /* A refused on changes nothing; a refused off has taken effect and everything follows it. */
+          if(!held && on) return;
           syncOrgMark();
           syncAiWords();
           if(eAiOn()) armSearch(); else clearSearchMeaning();
@@ -1142,7 +1151,7 @@ function wirePage(box){
           syncAiWords();
           try{ render(); }catch(e){}
         }
-        else if(seg==="raillock"){ if(railLocked()!==on) toggleRailLock(); }
+        else if(seg==="raillock"){ if(railLocked()!==on) segStored(sbox, toggleRailLock() ? v : was, v); }
         else if(seg==="startwin"){
           const host=closeHost();
           if(host){
@@ -1154,7 +1163,7 @@ function wirePage(box){
         }
         else if(seg==="closehow"){
           const quit=v==="quit";
-          if(quit) lsSet("eQuitOnClose","1"); else lsDel("eQuitOnClose");
+          if(!keep({eQuitOnClose: quit ? "1" : null})) return;
           const host=closeHost();
           if(host){ try{ host.setClosePolicy(quit); }catch(e){} }
           toast(quit?t("Closing the window will quit Etiuda Desk."):t("Stay in the tray"));
@@ -1169,7 +1178,7 @@ function wirePage(box){
           }
         }
         else if(seg==="notecatalog"){
-          if(on) lsDel("eNotifyCatalogOff"); else lsSet("eNotifyCatalogOff","1");
+          keep({eNotifyCatalogOff: on ? null : "1"});
         }
         /* No repaint: the class above is the whole visual change, and rebuilding would undo the slide it started. */
       };
@@ -1179,6 +1188,7 @@ function wirePage(box){
      changes, the tab's name with them, so the whole screen is drawn again. */
   const ls=box.querySelector("#setUiLang");
   if(ls) ls.onchange=()=>{
+    if(!rowSaved("uilang", lsPut({eUiLang:ls.value}))){ ls.value=uiLang(); return; }
     setUiLang(ls.value);
     const name=(UI_LANGS.filter(l=>l.code===uiLang())[0]||{}).label||ls.value;
     const host=settingsHost();
@@ -1188,20 +1198,57 @@ function wirePage(box){
   };
   syncDeskLook();
 }
-/* A SETTING THE SHELL STORES IS READ BACK: where it was not taken the row shows what holds and says so.
-   `held` false is a write the shell reports lost though the choice holds until it closes. */
+/* A switch the shell could not record stands where it was; only then is there a cause to say. */
+function syncStored(s, on){
+  const why=s && s.on===on ? "" : eSaveWhy();
+  rowSaved("sync", !why, why);
+  if(document.getElementById("setBody")) paintSettings();
+}
+/* A SETTING IS READ BACK: where it was not taken the row shows what holds and says why. `held` false is the shell's own word that it
+   was not written. */
 function segStored(sbox, holds, asked, held){
-  const label=sbox.closest(".set-row").querySelector(".set-label"), was=label.querySelector(".set-unsaved");
-  if(was) was.remove();
-  if(holds===asked && held!==false) return;
-  sbox.querySelectorAll("button").forEach(x=>x.classList.toggle("on", x.getAttribute("data-val")===holds));
-  label.insertAdjacentHTML("beforeend",'<small class="set-unsaved" role="alert">'+esc(t("That setting could not be saved."))+'</small>');
+  const ok=holds===asked && held!==false, row=sbox.getAttribute("data-seg");
+  if(!ok) sbox.querySelectorAll("button").forEach(x=>x.classList.toggle("on", x.getAttribute("data-val")===holds));
+  /* An off that holds but was not written lasts until the program closes, and the row says so, through a refused on too. */
+  rowSaved(row, ok, undefined, !ok && holds==="off" && (asked==="off" || !!(sxUnsaved.get(row)||[])[1]));
+}
+/* The settings the last press could not save, {row or shortcut: its cause and whether it holds until a restart}: said on each row
+   through every repaint until it saves or the section is left, and spoken where the row is not on screen. One that holds until a
+   restart outlasts the section. */
+const sxUnsaved=new Map();
+function forgetUnsaved(){ sxUnsaved.forEach(([,untilRestart],row)=>{ if(!untilRestart) sxUnsaved.delete(row); }); }
+function sayUnsaved(){
+  const host=settingsHost(), box=host && host.querySelector("#setBody");
+  if(!box) return;
+  box.querySelectorAll(".set-unsaved").forEach(x=>x.remove());
+  sxUnsaved.forEach(([why,untilRestart],row)=>{
+    const label=box.querySelector('[data-row="'+row+'"] .set-label, [data-row="'+row+'"] .sc-label, [data-sc="'+row+'"] .sc-label');
+    if(label) label.insertAdjacentHTML("beforeend",'<small class="set-unsaved" role="alert">'+esc(unsavedWords(why,untilRestart))+'</small>');
+  });
+}
+/* `why` is the shell's cause where the caller has already asked for it. Answers `held`. */
+function rowSaved(row, held, why, untilRestart){
+  if(held){ if(sxUnsaved.delete(row)) sayUnsaved(); return true; }
+  const cause=why===undefined ? eSaveWhy() : why;
+  sxUnsaved.set(row, [cause, !!untilRestart]);
+  sayUnsaved();
+  const host=settingsHost();
+  if(!(host && host.querySelector("#setBody .set-unsaved"))) toastRefusal(unsavedWords(cause,untilRestart));
+  return false;
+}
+function shortcutSaved(id, held){ return rowSaved(id, held); }
+/* The name the field shows is the stored one again (agent.js setAgentName). */
+function nameRefused(){
+  const field=typeof document!=="undefined" ? document.getElementById("setAgentName") : null;
+  if(field) field.value=agentName();
+  rowSaved("name",false);
 }
 function paintKeysInline(){
   const host=settingsHost(), box=host && host.querySelector("#scListInline");
   const q=scFold(sxQuery).trim();
   /* The section's own name brings every shortcut, as settingsFound brings the section whole. */
   if(box) wireShortcutsList(box, paintKeysInline, q && scFold(t("Keyboard shortcuts")).indexOf(q)>=0 ? "" : q);
+  sayUnsaved();
 }
 
 /* EVERY SETTING, and nothing that is not one: a card edit, a favourite, a hidden entry or a hand-sorted order is
@@ -1210,13 +1257,18 @@ function paintKeysInline(){
    HERE, where both a reader and tests/storage-keys.js look for the list. */
 function resetAllSettings(){
   const from=originOf(document.getElementById("setReset"));
-  const was={};
+  const was={}, gone={};
   ["eTheme","eMotionOff","eUiLang","eRailLock","ePills","eRail",
    "eShortcuts","eHdrPills","eRailW","eFactsW","eFactsH","eEdPlace","eCollapsed",E_HOTKEY_KEY,"eQuitOnClose",
    "eNotifyCatalogOff",E_AI_OFF_KEY]
-    .forEach(k=>{ was[k]=lsGet(k); try{ lsDel(k); }catch(e){} });
+    .forEach(k=>{ was[k]=lsGet(k); gone[k]=null; });
   was[nsKey("Cols")]=nsGet("Cols");
-  nsDel("Cols");
+  gone[nsKey("Cols")]=null;
+  /* The desk's keys go together or not at all: refused, nothing is reset and no Undo is offered. */
+  const aiWas=eAiOn();
+  if(!rowSaved("reset", lsPut(gone))) return;
+  eAiRelease();
+  sxUnsaved.clear();
   /* Start with Windows is not a desk key. Reset turns the login item off, and tray notices back on. */
   const host=eHost();
   let loginWas=false, notesWere=true, bubbleWas=true;
@@ -1234,22 +1286,40 @@ function resetAllSettings(){
   if(host && typeof host.setTrayNotes==="function"){ try{ host.setTrayNotes(true); }catch(e){} }
   /* Rewording lives in the shell. */
   const rewordWas=rewordState().on;
-  if(!rewordWas) rewordSwitchSet(true); /* plant:reset-reword */
+  let rewordHeld=true;
+  if(!rewordWas) rewordHeld=rewordSwitchSet(true); /* plant:reset-reword */
   /* The size of everything goes back to 100 in every open window at once, and Undo gives it back. */
   const sizeWas=eSizeState();
   eSizeShow((eSizeSet(100) || { percent:100 }).percent); /* plant:size-reset */
   applyPrefs();
   repaintScreen();
+  shellKept({login:false, notes:true, bubble:true, size:100}, {loginWas, notesWere, bubbleWas, sizeWas}, rewordHeld);
   offerUndo("Settings reset", ()=>{
-    Object.keys(was).forEach(k=>{ const v=was[k]; if(v==null) lsDel(k); else lsSet(k,v); });
+    if(!rowSaved("reset", lsPut(was))) return;
+    if(!aiWas && eAiOn() && !eAiSet(false)) rowSaved("aiuse", false, undefined, true);
     if(host && typeof host.setLoginItem==="function"){ try{ host.setLoginItem(loginWas); }catch(e){} }
     if(host && typeof host.setTrayNotes==="function"){ try{ host.setTrayNotes(notesWere); }catch(e){} }
     if(host && typeof host.setTrayBubble==="function"){ try{ host.setTrayBubble(bubbleWas); }catch(e){} }
     if(sizeWas){ const z=eSizeSet(sizeWas.percent); if(z) eSizeShow(z.percent); }
-    if(!rewordWas) rewordSwitchSet(false);
+    let held=true;
+    if(!rewordWas) held=rewordSwitchSet(false);
     applyPrefs();
     repaintScreen();
+    shellKept({login:loginWas, notes:notesWere, bubble:bubbleWas, size:sizeWas ? sizeWas.percent : null}, null, held);
   }, null, from);
+}
+/* What Reset or its Undo asked of the shell, read back: anything it did not take is said on the Reset row. `before`, at a reset, leaves
+   out what already stood as asked. */
+function shellKept(want, before, rewordHeld){
+  const host=eHost(), missed=[];
+  const read=(fn,pick)=>{ try{ return host && typeof host[fn]==="function" ? pick(host[fn]()) : undefined; }catch(e){ return undefined; } };
+  const is=(held,asked)=>{ if(held!==undefined && asked!==null && held!==asked) missed.push(true); };
+  if(!before || before.loginWas!==want.login) is(read("loginItemState",s=>!!(s && s.openAtLogin)), want.login);
+  if(!before || before.notesWere!==want.notes) is(read("trayNotesState",s=>!(s && s.on===false)), want.notes);
+  if(!before || before.bubbleWas!==want.bubble) is(read("trayBubbleState",s=>!(s && s.on===false)), want.bubble);
+  if(!before || (before.sizeWas && before.sizeWas.percent!==want.size)){ const z=eSizeState(); is(z ? z.percent : undefined, want.size); }
+  if(!rewordHeld) missed.push(true);
+  if(missed.length) rowSaved("reset",false);
 }
 // The language may have changed with the keys, so the whole screen and the tab's name are drawn again.
 /* The page keeps its place through the repaint, so a control pressed low on it, Reset defaults among them, is still
@@ -1301,6 +1371,7 @@ function openSettings(section){
   const had=!!sxQuery;
   if(id && id!=="all"){ sxOn=id; sxQuery=""; }
   else if(!screens.includes("settings")){ sxOn=""; sxQuery=""; }
+  if(!screens.includes("settings")) forgetUnsaved();
   else if(id==="all"){ sxOn=""; sxQuery=""; }
   openScreenTab("settings");
   if(had && !sxQuery) screenFindChanged();
@@ -1329,6 +1400,8 @@ export {
   hotkeyFromEvent,
   hotkeyNoteSay,
   wireHotkeyRow,
+  shortcutSaved,
+  nameRefused,
   settingsBodyHtml,
   settingsSections,
   settingsNavHtml,

@@ -84,7 +84,10 @@ const eDeskOwed=new Set(), eDeskCarried=new Map();   // key -> the latest send c
    came, the one before, so the host knows a write from a copy that never held what its sync put there (shell/main.js patchDesk). */
 let eDeskSeen=0;
 const eDeskBehind=new Map();                         // key -> the tell its copy holds, while behind
-function deskPatchSend(all){
+/* A key written by lsTry, until a send settles it: {held: what the disk holds, null for nothing, refused}. A refusal takes it back. */
+const eDeskTrying=new Map();
+/* `mine`: keys whose refusal the caller takes back and speaks of, so they are neither owed nor counted as lost. */
+function deskPatchSend(all,mine){
   const n=++eDeskSent, keys=new Set(eDeskOwed), out={}, took={};
   if(all) eDeskCarried.forEach((m,k)=>keys.add(k));
   eDeskOwed.clear();
@@ -92,8 +95,20 @@ function deskPatchSend(all){
   let p;
   try{ p=keys.size ? E_DESK.patch(JSON.stringify(out),all,JSON.stringify(took)) : true; }catch(e){ p=false; }
   const heard=ok=>keys.forEach(k=>{
+    const tried=eDeskTrying.get(k);
+    if(tried && ok) tried.held=out[k];
     if(eDeskCarried.get(k)!==n) return;           // a later send carries it
     eDeskCarried.delete(k);
+    if(!ok && mine && mine.has(k)) return;
+    if(tried && !ok){
+      if(eDeskOwed.has(k)) return;                // a newer value is on its way
+      eDeskTrying.delete(k);
+      if(tried.held===null) delete E_DESK.map[k]; else E_DESK.map[k]=tried.held;
+      storedHeard(n,k,false);
+      tried.refused();
+      return;
+    }
+    if(tried && !eDeskOwed.has(k)) eDeskTrying.delete(k);
     if(!ok) eDeskOwed.add(k);
     noteSave(ok,k);
     storedHeard(n,k,ok);
@@ -102,14 +117,14 @@ function deskPatchSend(all){
   Promise.resolve(p).then(ok=>heard(ok!==false),()=>heard(false));
   return true;
 }
-function deskSave(){
+function deskSave(mine){
   eDeskDue=false;
   if(E_DESK.unread) return false;
-  if(E_DESK.patch) return deskPatchSend(true);
+  if(E_DESK.patch) return deskPatchSend(true,mine);
   const n=++eDeskSent;
   let ok;
   try{ ok=E_DESK.save(JSON.stringify(E_DESK.map))!==false; }catch(e){ ok=false; }
-  deskHeard(n,ok);
+  if(ok || !mine) deskHeard(n,ok);
   return ok;
 }
 /* Main can answer an earlier send after a later one; only the latest answer speaks. */
@@ -327,6 +342,48 @@ function lsSet(k,v,own){
   if(ok || !own) noteSave(ok,k);
   return ok;
 }
+/* A SETTING IS ON THE DISK OR IT DID NOT CHANGE: {key: value, or null to delete}, all of them or none, answered before it returns.
+   False leaves the copy as it was, with nothing owed and no lasting notice: the caller says it beside its own control. */
+function lsPut(changes){
+  if(eWiping) return false;
+  /* Deleting what is not there is no change to send, unless an earlier write is still owed. */
+  const keys=Object.keys(changes).filter(k=>changes[k]!==null || eUnsaved || lsGet(k)!==null), was={};
+  if(!keys.length) return true;
+  keys.forEach(k=>{ was[k]=lsGet(k); });
+  const put=(to,set,del)=>keys.forEach(k=>{ if(to[k]===null) del(k); else set(k,String(to[k])); });
+  if(E_DESK){
+    if(E_DESK.unread) return false;
+    const mine=new Set(keys.filter(k=>!eDeskOwed.has(k) && !eDeskCarried.has(k) && !(eUnsaved && eUnsaved.has(k))));
+    const set=(k,v)=>{ E_DESK.map[k]=v; }, del=k=>{ delete E_DESK.map[k]; };
+    put(changes,set,del);
+    keys.forEach(k=>eDeskOwed.add(k));
+    if(deskSave(mine)) return true;
+    put(was,set,del);
+    return false;
+  }
+  if(!E_LS_OK){ put(changes,(k,v)=>{ E_MEM[k]=v; },k=>{ delete E_MEM[k]; }); return true; }
+  const set=(k,v)=>localStorage.setItem(k,v), del=k=>localStorage.removeItem(k);
+  try{ put(changes,set,del); return true; }
+  catch(e){ try{ put(was,set,del); }catch(x){} return false; }
+}
+/* lsPut for a value typed letter by letter, which must not hold the keys: sent as any write is, and `refused` once it was taken back. */
+function lsTry(k,v,refused){
+  if(eWiping) return;
+  if(E_DESK && !E_DESK.unread && E_DESK.patch){
+    const t=eDeskTrying.get(k) || {held:(k in E_DESK.map)?E_DESK.map[k]:null};
+    t.refused=refused;
+    eDeskTrying.set(k,t);
+    E_DESK.map[k]=String(v);
+    eDeskOwed.add(k);
+    deskSoon();
+    return;
+  }
+  if(!lsPut({[k]:v})) refused();
+}
+/* Why the shell's last refused write was refused, "full", "denied", "held" or "other", taken as it is read; "" where it said none. */
+function eSaveWhy(){
+  try{ return E_DESK && typeof E_DESK.host.saveWhy==="function" ? String(E_DESK.host.saveWhy()||"") : ""; }catch(e){ return ""; }
+}
 function lsDel(k){
   if(eHandedOver) return;
   if(E_DESK && E_DESK.unread){ noteSave(false,k); return; }
@@ -395,6 +452,9 @@ export {
   eResetClear,
   lsSet,
   lsDel,
+  lsPut,
+  lsTry,
+  eSaveWhy,
   lsKeys,
   ssGet,
   ssSet,

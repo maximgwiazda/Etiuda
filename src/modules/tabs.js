@@ -345,13 +345,19 @@ function heldTypingNow(){
   try{ now=typeof hooks.heldTyping==="function" ? hooks.heldTyping() : null; }catch(e){ now=null; }
   const due=typingDue||{}, eds=(now && Array.isArray(now.editors) ? now.editors : []).concat(Array.isArray(due.editors) ? due.editors : []);
   const facts=Object.assign({}, due.facts && typeof due.facts==="object" ? due.facts : {}, now && now.facts && typeof now.facts==="object" ? now.facts : {});
-  return eds.length || Object.keys(facts).length ? {editors:eds, facts:facts} : null;
+  const flag=now && now.flag || due.flag;
+  return eds.length || Object.keys(facts).length || flag ? Object.assign({editors:eds, facts:facts}, flag ? {flag:flag} : {}) : null;
 }
-/* Handed to `back` once, then the session says what stands. */
+/* Handed to `back` once, then the session says what stands. What it returns waits for its catalog, and is handed again at a switch
+   (restart.js), with no `back` named: nothing is given before the first call has named one. */
+let typingGive=null;
 function giveTypingDue(back){
-  const t=typingDue;
-  typingDue=null;
-  if(t && typeof back==="function") back(t);
+  typingGive=back||typingGive;
+  if(typingDue && typeof typingGive==="function"){
+    const t=typingDue;
+    typingDue=null;
+    typingDue=typingGive(t)||null;
+  }
   clearTimeout(tabSaveTimer);
   tabSaveTimer=setTimeout(saveTabSession, 250);
 }
@@ -363,11 +369,12 @@ function wireTypingSave(){
   typingWired=true;
   const soon=e=>{
     const tg=e.target;
-    if(!tg || typeof tg.closest!=="function" || !tg.closest("#modal, #factsPanel")) return;
+    if(!tg || typeof tg.closest!=="function" || !tg.closest("#modal, #factsPanel, .e-flag-bub")) return;
     clearTimeout(tabSaveTimer);
     tabSaveTimer=setTimeout(saveTabSession, 250);
   };
-  ["input","change","click"].forEach(n=>document.addEventListener(n, soon, true));
+  // keyup too: the caret's place is kept with the typing.
+  ["input","change","click","keyup"].forEach(n=>document.addEventListener(n, soon, true));
 }
 function saveTabSession(){
   try{

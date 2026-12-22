@@ -2,14 +2,14 @@ import { placeBubble } from "./bubble.js";
 import { catalogVariables } from "./variables.js";
 import { CONTENT_LANGS } from "./content-model.js";
 import { cardFieldKey } from "./card-fields.js";
-import { langFieldId, langEndonym } from "./lang-tabs.js";
+import { langEndonym } from "./lang-tabs.js";
 import { E_SPRING, M_MS, mgReduceMotion, dismissNode } from "./motion.js";
 import { t, uiLang } from "./ui-lang.js";
 import { plBindHtml } from "./pl-bind.js";
 import { wireTokenBubble } from "./token-bubble.js";
 import { esc } from "./esc.js";
 import { sayLive } from "./tabs.js";
-import { modalCard } from "./dom.js";
+import { modalCard, modalEl } from "./dom.js";
 import { v2PlainMarker } from "./catalog-v2.js";
 
 /* THE CARD EDITOR'S MARGIN: in the Macro box the fields read as chips, and the two things a desk can check
@@ -97,7 +97,8 @@ function marginFindings(o){
     nth[x.raw]=(nth[x.raw]||0)+1;
     out.push({kind:"field", at:x.at, end:x.end, raw:x.raw, nth:nth[x.raw], sug:marginNear(x.inner,known)});
   });
-  if(o.base!=null && marginNorm(text)!==marginNorm(o.base)) (o.others||[]).forEach(x=>{
+  // `whole`: this language's words entire, where the box holds one block of them.
+  if(o.base!=null && marginNorm(o.whole!=null ? o.whole : text)!==marginNorm(o.base)) (o.others||[]).forEach(x=>{
     const now=marginNorm(x.text);
     if(!marginNorm(x.base) || now!==marginNorm(x.base)) return;
     if(sil.langs && Object.prototype.hasOwnProperty.call(sil.langs,x.l) && sil.langs[x.l]===now) return;
@@ -191,28 +192,35 @@ function marginSay(words){ sayLive(words); }
 // The same finding across edits: a language by its tab, a marker line by its place among them, a field by its words and which of them it is.
 const marginSame=(a,b)=>!!a && !!b && a.kind===b.kind && (a.kind==="lang" ? a.l===b.l : a.nth===b.nth && (a.kind==="mark" || a.raw===b.raw));
 
-let MG=null;
-function marginDown(){ if(MG){ const m=MG; MG=null; m.down(); } }
-/** Wires the margin onto the card editor just drawn; `base` is the catalog's card, or null for one of this
- *  desk's own. Whatever the previous editor wired comes down first. */
-function wireCardMargin(base){
-  marginDown();
-  const boxes=CONTENT_LANGS.map(l=>{
-    const ta=document.getElementById(langFieldId("me","body",l)), mir=ta&&ta.nextElementSibling;
-    if(!ta || !mir || !mir.classList || !mir.classList.contains("me-mirror")) return null;
-    return {l:l, ta:ta, mir:mir, base:base?String(base[cardFieldKey("body",l)]==null?"":base[cardFieldKey("body",l)]):null};
+/** Wires the margin onto the reply boxes of one editor, those under `root` marked data-margin; `base` is the catalog's
+ *  card, or null for one of this desk's own. Each editor holds its own, standing or aside; `silenced` keeps what Leave it
+ *  as it is answered across a redraw of the boxes. Answers {down, mark, again}. */
+function wireCardMargin(root, base, silenced){
+  const baseOf=l=>base ? String(base[cardFieldKey("body",l)]==null?"":base[cardFieldKey("body",l)]) : null;
+  const whole=l=>{ const h=root.querySelector('textarea[data-me-body="'+l+'"]'); return h ? h.value : ""; };
+  const boxes=Array.from(root.querySelectorAll("textarea[data-margin]")).map(ta=>{
+    const l=ta.getAttribute("data-l"), mir=ta.nextElementSibling;
+    if(!mir || !mir.classList || !mir.classList.contains("me-mirror")) return null;
+    return {l:l, ta:ta, mir:mir, base:baseOf(l)};
   }).filter(Boolean);
-  if(!boxes.length) return;
+  if(!boxes.length) return {down:()=>{}, mark:()=>false, again:()=>{}};
   const known=marginKnown(catalogVariables());
-  const sil={fields:{}, langs:{}};
-  let bub=null, box=null, cur=null, folded=false, spoken=new Set(), pauseT=0, acting=false, dead=false, away=false;
+  const sil=silenced||{};
+  sil.fields=sil.fields||{}; sil.langs=sil.langs||{};
+  let bub=null, box=null, cur=null, folded=false, spoken=new Set(), pauseT=0, acting=false, dead=false, away=false, last=null;
   /* THE TOKEN'S BUBBLE GOES FIRST: while it stands, a finding the pause would show waits, and one already shown is hidden;
      both come back when it closes. A key always closes it first, so F8 is never held. */
   let tokUp=false, held=null;
-  const active=()=>boxes.find(b=>b.ta.closest && b.ta.closest(".lang-pane.on"))||null;
-  const plain=()=>{ const a=document.getElementById("meAlt"); return !!a && !a.checked; };
-  const findings=b=>marginFindings({text:b.ta.value, base:b.base, known:known, silenced:sil, plain:plain(),
-    others:b.base==null ? [] : boxes.filter(o=>o!==b).map(o=>({l:o.l, text:o.ta.value, base:o.base}))});
+  /* The box in hand, else the one last in hand, else the first showing; none while another editor stands in front. */
+  const shown=b=>!!(b && b.ta.closest && b.ta.closest(".lang-pane.on"));
+  const active=()=>{
+    if(!modalCard.contains(root)) return null;
+    const at=boxes.find(b=>b.ta===document.activeElement);
+    return at || (shown(last) ? last : null) || boxes.find(shown) || null;
+  };
+  const plain=()=>{ const a=root.querySelector("[data-me-alt]"); return !!a && !a.checked; };
+  const findings=b=>marginFindings({text:b.ta.value, whole:whole(b.l), base:b.base, known:known, silenced:sil, plain:plain(),
+    others:b.base==null ? [] : CONTENT_LANGS.filter(l=>l!==b.l).map(l=>({l:l, text:whole(l), base:baseOf(l)}))});
   const metrics=b=>{
     const cs=getComputedStyle(b.ta);
     ["fontFamily","fontSize","fontWeight","fontStyle","lineHeight","letterSpacing","wordSpacing","tabSize",
@@ -231,11 +239,8 @@ function wireCardMargin(base){
     if(f) b.ta.setAttribute("aria-description",t("Finding: {HEADING}").replace("{HEADING}",()=>marginHeading(f,known)));
     else b.ta.removeAttribute("aria-description");
   };
-  const tabFor=(b,l)=>{
-    const pane=b.ta.closest(".lang-pane"), strip=pane&&pane.parentNode&&pane.parentNode.querySelector(".lang-tabs");
-    return strip ? strip.querySelector('button[data-l="'+l+'"]') : null;
-  };
-  const unmarkTabs=()=>{ if(modalCard) modalCard.querySelectorAll(".lang-tabs .me-stale").forEach(x=>x.classList.remove("me-stale")); };
+  const tabFor=(b,l)=>root.querySelector('.lang-tabs button[data-l="'+l+'"]');
+  const unmarkTabs=()=>root.querySelectorAll(".lang-tabs .me-stale").forEach(x=>x.classList.remove("me-stale"));
   /* THE TARGET SPANS THE BOX, so whichever side placeBubble() chooses lies outside it; where no side fits,
      the bubble stays hidden rather than cover the words being typed. */
   const place=()=>{
@@ -348,6 +353,7 @@ function wireCardMargin(base){
   /* A press anywhere but the bubble and the box it speaks of, or the window losing the focus, puts the bubble away and nothing else:
      the wave, the count and F8 keep every finding, and the caret coming back to the marked word brings the bubble back. */
   const onAway=e=>{
+    if(!root.isConnected){ down(); return; }
     if(!bub) return;
     if(e && e.target && e.target.nodeType && (bub.contains(e.target) || (box && box.ta===e.target))) return; /* plant:margin-away-inside */
     hide(); /* plant:margin-away-hides */
@@ -362,7 +368,7 @@ function wireCardMargin(base){
     if(i>-1) show(b,fl,i,false); /* plant:margin-caret-back */
   };
   const onCaretKey=e=>{ if(/^(Arrow|Home$|End$|Page)/.test(e.key)) onCaret(e); };
-  const onFocus=e=>{ setTimeout(()=>onCaret(e),0); };
+  const onFocus=e=>{ last=boxes.find(x=>x.ta===e.target)||last; setTimeout(()=>onCaret(e),0); };
   const onBubKey=e=>{
     if(e.key!=="Escape") return;
     e.preventDefault(); e.stopPropagation();
@@ -389,7 +395,7 @@ function wireCardMargin(base){
       fold(t("Changed to {SUGGESTED}. Still to answer: {N}. F8: next").replace("{SUGGESTED}",()=>f.sug));
     } else if(act==="leave"){
       if(f.kind==="field") sil.fields[f.raw]=marginCount(b.ta.value,f.raw);
-      else { const o=boxes.find(x=>x.l===f.l); sil.langs[f.l]=marginNorm(o?o.ta.value:""); }
+      else sil.langs[f.l]=marginNorm(whole(f.l));
       fold(t("Left as it is. Still to answer: {N}. F8: next"));
       b.ta.focus({preventScroll:true});
     } else if(act==="open"){
@@ -406,13 +412,14 @@ function wireCardMargin(base){
   };
   const onResize=()=>{ boxes.forEach(b=>{ if(b.ta.offsetWidth) metrics(b); }); place(); };
   const ro=typeof ResizeObserver==="function" ? new ResizeObserver(onResize) : null;
-  const mo=(typeof MutationObserver==="function" && modalCard) ? new MutationObserver(()=>{
-    if(!modalCard.contains(boxes[0].ta)) down();
+  /* Closed or redrawn, the margin goes; an editor standing aside keeps it and puts its bubble away. */
+  const mo=(typeof MutationObserver==="function" && modalEl) ? new MutationObserver(()=>{
+    if(!boxes[0].ta.isConnected) down();
+    else if(bub && !modalCard.contains(root)) hide();
   }) : null;
   function down(){
     if(dead) return;
     dead=true;
-    if(MG && MG.down===down) MG=null;
     clearTimeout(pauseT);
     tok.down();
     if(bub){ const b=bub; bub=null; b.remove(); }
@@ -428,7 +435,7 @@ function wireCardMargin(base){
     document.removeEventListener("pointerdown",onAway,true);
     removeEventListener("blur",onAway);
     removeEventListener("resize",onResize);
-    if(modalCard){ modalCard.removeEventListener("click",onTabs); modalCard.removeEventListener("scroll",place,true); }
+    root.removeEventListener("click",onTabs); root.removeEventListener("scroll",place,true);
     if(ro) ro.disconnect();
     if(mo) mo.disconnect();
   }
@@ -452,8 +459,8 @@ function wireCardMargin(base){
   document.addEventListener("pointerdown",onAway,true);
   addEventListener("blur",onAway);
   addEventListener("resize",onResize);
-  if(modalCard){ modalCard.addEventListener("click",onTabs); modalCard.addEventListener("scroll",place,true); }
-  if(mo) mo.observe(modalCard,{childList:true});
+  root.addEventListener("click",onTabs); root.addEventListener("scroll",place,true);
+  if(mo) mo.observe(modalEl,{childList:true, subtree:true});
   /* What a refused Save asks: the marker line of that language's box, said beside it until the line is gone. Answers whether it is in view. */
   const mark=l=>{
     const b=boxes.find(x=>x.l===l), fl=b ? findings(b) : [];
@@ -462,12 +469,8 @@ function wireCardMargin(base){
     show(b,fl,0,true);
     return bub.style.visibility!=="hidden";
   };
-  MG={down:down, mark:mark, again:()=>{ const b=active(); if(b && !mark(b.l)) pause(b); }};
+  return {down:down, mark:mark, again:()=>{ const b=active(); if(b && !mark(b.l)) pause(b); }};
 }
-function marginShowMark(l){ return !!MG && MG.mark(l); }
-// Alternatives ticked or unticked: whether a marker line is a finding has changed under the words.
-function marginAgain(){ if(MG) MG.again(); }
-
 export {
   MARGIN_BARE,
   MARGIN_ARGS,
@@ -483,7 +486,6 @@ export {
   marginSame,
   marginSay,
   marginMarkWords,
-  marginShowMark,
-  marginAgain,
+  marginWhat,
   wireCardMargin
 };

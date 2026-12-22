@@ -172,7 +172,7 @@ try {
   const noteOf = h => ((/<small id="setHotkeyNote">([^<]*)<\/small>/.exec(h) || [])[1] || "");
   const maxPlHint = (() => { ST.lsSet("eUiLang", "pl"); try { return Math.max(...SC.SC_DEFS.map(d => UL.t(d.hint || "").length)); } finally { ST.lsSet("eUiLang", "en"); } })();
   const hkEnNote = noteOf(hkEn), hkPlNote = noteOf(hkPl);
-  check(/<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow">/.test(hkEn)
+  check(/<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow" data-row="hotkey">/.test(hkEn)
     && hkEn.indexOf("setSuggestNote") < 0 && hkEn.indexOf("setSuggestCounts") < 0
     && hkEnNote.length > 0 && hkEnNote.length <= maxHint
     && hkPlNote.length > 0 && hkPlNote.length <= maxPlHint && hkPlNote !== hkEnNote,
