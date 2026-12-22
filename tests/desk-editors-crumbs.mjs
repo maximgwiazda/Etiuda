@@ -40,6 +40,8 @@
  *        category back to Automatic
  *   ec22 in the dark the chosen colour is ringed in the accent, an unchosen one is not, and Automatic chosen wears the fill and
  *        no ring
+ *   ec23 what the page's session carries of an editor's typing goes as the editor closes, by Escape and by Save, comes back
+ *        with the Undo, and a page loaded again opens the editor with it; what is typed in Quick facts goes by Escape
  *   ec10 at 546 px and at 1280 px the side lists of Settings, the Library and Maintenance stay on screen, and Settings' All settings row
  *       takes a section back to the one page
  */
@@ -55,7 +57,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 23;
+const EXPECTED = 24;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -553,6 +555,28 @@ try {
     && !r22.picked.auto.on && clear(r22.picked.auto.ground) && r22.picked.auto.ring === "none"
     && !clear(r22.auto.ground) && r22.auto.ring === "none" && !r22.auto.swatchOn,
     "ec22 in the dark the chosen colour is ringed in the accent, an unchosen one is not, and Automatic chosen wears the fill with no ring", r22);
+
+  /* ---- The typing the session carries, which the shell keeps on the disk. */
+  const ty = await boot({ width: 1280, height: 900 });
+  const NAME = '#modalCard input[id^="ce_name_"]', key23 = await ty.evaluate(() => catOrder.filter(k => CATS[k])[1]);
+  const carried = async () => { await sleep(600); return ty.evaluate(() => { const s = JSON.parse(sessionStorage.getItem("eSessionTabs") || "null");
+    return JSON.stringify((s && s.typing) || "").indexOf("Typed here") >= 0; }); };
+  const typeName = async () => { await ty.evaluate(k => openCategoryEditor(k, true), key23); await sleep(250);
+    await ty.evaluate(q => { const f = document.querySelector(q); f.focus(); f.select(); }, NAME); await ty.keyboard.type("Typed here"); };
+  const r23 = {};
+  await typeName(); r23.typed = await carried();
+  await ty.keyboard.press("Escape"); r23.escaped = await carried();
+  await ty.evaluate(() => { const u = document.getElementById("eUndoBtn"); if (u) u.click(); }); r23.undone = await carried();
+  await ty.reload({ waitUntil: "load" });
+  r23.again = await ty.waitForFunction(q => { const f = document.querySelector(q); return !!f && f.value === "Typed here"; }, { timeout: 8000 }, NAME).then(() => true, () => false);
+  if (r23.again) await ty.evaluate(() => document.querySelector("#modalCard #ceSave").click());
+  r23.saved = await carried();
+  await ty.evaluate(() => { toggleFactsPanel(); document.getElementById("factsEditBtn").click(); const f = document.getElementById("factsEdit"); f.focus(); f.select(); });
+  await ty.keyboard.type("Typed here"); r23.facts = await carried();
+  await ty.keyboard.press("Escape"); r23.factsEscaped = await carried();
+  await ty.close();
+  check(r23.typed && !r23.escaped && r23.undone && r23.again && !r23.saved && r23.facts && !r23.factsEscaped,
+    "ec23 an editor's typing leaves the session as the editor closes by Escape or Save, comes back with the Undo, and opens with a page loaded again; the Quick facts' goes by Escape", r23);
 
   /* ---- The screens' headings (item 25). */
   const q = await boot({ width: 1500, height: 950 });
