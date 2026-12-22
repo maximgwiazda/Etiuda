@@ -20,7 +20,7 @@ E.ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensur
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 85;
+const EXPECTED = 86;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DOOR_VIEW = extra => Object.assign({ offered: ["microsoft", "google"], signedIn: "", works: false, registered: true, online: true, reached: true }, extra || {});
 const SEATED_VIEW = extra => {
@@ -407,19 +407,24 @@ async function nextPerson(url, { before = "first@example.invalid", out = true, s
 }
 /* WHAT A PERSON HAD TYPED COMES BACK TO THEM: the session the shell hands this person's page at its load carries an editor's typing and
    a Quick facts draft (shell/main.js storeTabsBack). The page typed both, its session was read, the page then put them down; at its next
-   load with that session handed back the editor stands open on that reply with the typing in it and Quick facts resumes the draft. With
-   `changed`, the reply was saved with other words in between, and the editor says so as it says a change made elsewhere. */
-async function typedBack(url, changed) {
+   load with that session handed back the editor stands open on that reply, or on that category, with the typing in it and Quick facts
+   resumes the draft. With `changed`, the reply was saved with other words in between, and the editor says so as it says a change made
+   elsewhere. */
+async function typedBack(url, changed, category = false) {
   const { ctx, page } = await workingDesk(browser, url, "");
   const wait = ms => page.evaluate(ms => new Promise(r => setTimeout(r, ms)), ms);
-  const id = await page.evaluate(() => { const c = document.querySelector("#list .card"); c.querySelector('[data-act="edit"]').click(); return c.dataset.id; });
-  await page.waitForSelector("#modalCard textarea", { visible: true, timeout: 10000 });
-  await page.evaluate(() => {
-    const ta = document.querySelector("#modalCard textarea");
+  const box = category ? '#modalCard input[id^="ce"]:not([type="checkbox"])' : "#modalCard textarea";
+  const id = await page.evaluate(category => {
+    if (category) { const k = Object.keys(CATS).find(k => k !== "gen"); openCategoryEditor(k); return k; }
+    const c = document.querySelector("#list .card"); c.querySelector('[data-act="edit"]').click(); return c.dataset.id;
+  }, category);
+  await page.waitForSelector(box, { visible: true, timeout: 10000 });
+  await page.evaluate(box => {
+    const ta = document.querySelector(box);
     ta.value = "ZZZ " + ta.value; ta.dispatchEvent(new Event("input", { bubbles: true }));
     toggleFactsPanel(); document.getElementById("factsEditBtn").click();
     const f = document.getElementById("factsEdit"); f.value += " QQDRAFT"; f.dispatchEvent(new Event("input", { bubbles: true })); closeFactsPanel();
-  });
+  }, box);
   await wait(600);
   const handed = await page.evaluate(() => sessionStorage.getItem("eSessionTabs") || "");
   let saved = !changed;
@@ -439,16 +444,16 @@ async function typedBack(url, changed) {
   await page.evaluateOnNewDocument(h => { if (!sessionStorage.getItem("handedOnce")) { sessionStorage.setItem("handedOnce", "1"); sessionStorage.setItem("eSessionTabs", h); } }, handed);
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.querySelector("#list .card") && !document.querySelector(".e-launch-veil") && !document.body.classList.contains("e-launch-out"), { timeout: 20000 });
-  await page.waitForFunction(() => !!document.querySelector("#modalCard textarea"), { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(box => !!document.querySelector(box), { timeout: 5000 }, box).catch(() => {});
   await wait(400);
-  const r = await page.evaluate(() => {
-    const ta = document.querySelector("#modalCard textarea"), note = document.querySelector("#modal .modal-note");
+  const r = await page.evaluate(box => {
+    const ta = document.querySelector(box), note = document.querySelector("#modal .modal-note");
     const out = { editor: !!ta && /^ZZZ /.test(ta.value), elsewhere: !!note && /changed elsewhere/.test(note.textContent) };
     if (!factsPanelOpen()) toggleFactsPanel();
     const fp = document.getElementById("factsPanel");
     out.facts = !!fp && fp.classList.contains("editing") && /QQDRAFT/.test(document.getElementById("factsEdit").value);
     return out;
-  });
+  }, box);
   await ctx.close();
   return Object.assign(r, { carried: /ZZZ/.test(handed) && /QQDRAFT/.test(handed), saved });
 }
@@ -1084,6 +1089,11 @@ try {
     [true, "fs7k with the reply saved with other words in between, the editor given back keeps the typing and says the reply changed elsewhere"]]) {
     const r = await typedBack(ENGINE_URL, changed).catch(e => ({ threw: e.message }));
     check(r.carried === true && r.saved === true && r.editor === true && r.facts === true && r.elsewhere === changed, label + " (" + JSON.stringify(r) + ")");
+  }
+  {
+    const r = await typedBack(ENGINE_URL, false, true).catch(e => ({ threw: e.message }));
+    check(r.carried === true && r.editor === true && r.facts === true && r.elsewhere === false,
+      "fs7l a category editor's typing and a Quick facts draft, handed back at a load, both return: the editor on that category (" + JSON.stringify(r) + ")");
   }
 
   for (const [how, label] of [

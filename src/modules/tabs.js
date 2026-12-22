@@ -476,7 +476,6 @@ function loadTabSession(){
       lang:tabLangCode(t.lang)||lang,
       // A tab given back by Bring back names its scenarios by id (local-memory.js heldWithIds); the id is read once and not kept.
       intentIdxs:(Array.isArray(t.intentIds)?t.intentIds.map(intentIdxOfId):Array.isArray(t.intentIdxs)?t.intentIdxs:[]).filter(intentOk),
-      intentIds:undefined,
       cats:Array.isArray(t.cats)?t.cats.filter(catOk):[],
       path:Array.isArray(t.path)?t.path.filter(x=>typeof x==="string"&&x).slice(-TAB_PATH_MAX):[],
       log:Array.isArray(t.log)?t.log.filter(tabLogEntry).slice(-TAB_LOG_MAX):[],
@@ -485,6 +484,7 @@ function loadTabSession(){
       who:String(t.who||"")||soleRole(), /* plant:sole-role-restore */
       title:typeof t["title"] === "string" ? t["title"] : (typeof t.customName === "string" ? t.customName : "")
     }));
+    tabs.forEach(t=>{ delete t.intentIds; }); // no tab holds the key, as none from a fresh start does
     activeTabId=data.activeTabId;
     if(!tabs.some(t=>t.id===activeTabId)) activeTabId=tabs[0].id;
     if(Array.isArray(data.screens) && typeof screens !== "undefined" && Array.isArray(screens)){
