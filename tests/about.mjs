@@ -42,7 +42,7 @@ const ROWS = {
     items: [
       ["The team's catalog in revisions.", "When the team leader publishes a new revision, it loads between conversations, never during one, and the desk then shows what changed."],
       ["Signed by the team leader.", "Etiuda Desk checks the team leader's signature on every revision and marks a file changed after signing."],
-      ["The timeline.", "Space shows the timeline of the conversation in front: the last reply sent, in full, and what can follow it. Space again brings the replies back."],
+      ["Next replies.", "Space shows the next replies in the conversation in front: the last reply sent, whole, and what can follow it. Space again brings the replies back."],
       ["Next replies on {KEY1} to {KEY4}.", "After each reply sent, up to four that can follow wait one key each: the catalog's own first, then those this desk has learnt."],
     ],
     licTitle: "Etiuda End-User Licence Agreement",
@@ -65,7 +65,7 @@ const ROWS = {
     items: [
       ["Nowe wersje katalogu.", "Gdy lider zespołu opublikuje nową wersję, wczytuje się ona między rozmowami, nigdy w trakcie rozmowy, a stanowisko pokazuje potem, co się zmieniło."],
       ["Podpis lidera zespołu.", "Etiuda Desk sprawdza podpis lidera zespołu na każdej wersji i oznacza plik zmieniony po podpisaniu."],
-      ["Oś czasu.", "Spacja pokazuje oś czasu bieżącej rozmowy: ostatnią wysłaną odpowiedź w całości i to, co może po niej nastąpić. Ponowna spacja wraca do odpowiedzi."],
+      ["Kolejne odpowiedzi.", "Spacja pokazuje kolejne odpowiedzi w bieżącej rozmowie: ostatnią wysłaną odpowiedź w całości i to, co może po niej nastąpić. Ponowna spacja przywraca listę odpowiedzi."],
       ["Kolejne odpowiedzi pod {KEY1} do {KEY4}.", "Po każdej wysłanej odpowiedzi czekają do czterech następnych, każda pod własnym klawiszem: najpierw te z katalogu, potem te z praktyki tego stanowiska."],
     ],
     licTitle: "Umowa licencyjna Etiudy",

@@ -72,7 +72,7 @@ const SC_DEFS=[
   /* inField so an empty search box still switches. Space is the lanes' key where no typing
      field, dialog, bubble, menu or ringed control holds the focus; a control wearing the
      keyboard's focus ring keeps Space for itself (lanesKeyFree). */
-  {id:"lanes",label:"Replies or the timeline",hint:"Switch between the replies and the timeline while nothing is being typed",
+  {id:"lanes",label:"Replies or next replies",hint:"Switch between the replies and the next replies while nothing is being typed",
     def:{code:"Space",key:" ",ctrl:0,alt:0,shift:0,meta:0},inField:1},
   {id:"expandPills",label:"Reveal / expand categories",
     hint:"Hold Ctrl (Cmd on Mac): show the category bar when hidden, or expand it past two rows",
