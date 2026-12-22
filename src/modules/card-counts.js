@@ -4,37 +4,28 @@ import { cardSearchScore } from "./card-score.js";
 import { intentAffinityGroups } from "./affinity.js";
 import { cardSearchTerms, dropCatalogVocab } from "./spell.js";
 import { dropIntentKeywords } from "./intent-text.js";
-import { cardCounts, cards, cats, setCardCounts, editionView } from "./app-state.js";
+import { cardCounts, cards, cats, intentIdxs, setCardCounts, editionView } from "./app-state.js";
 import { editionMarkOf } from "./edition-marks.js";
 
 function recountMacros(){
   eSCountsKey=null; eSCatRank=null; eSCatRankKey=null;   // cards rebuilding; the memos are stale
   dropCatalogVocab();                     // and so are the vocabulary and its corrections
   dropIntentKeywords();                   // and the rare-keyword sets built from those cards
-  counts={}; setCardCounts({});
-  (cards||[]).forEach(m=>{
-    if(!m) return;
-    /* Both count what is put away. cardCounts answers whether a category can be deleted,
-       which is a question about the DATA; counts is what the pill shows, and opening that
-       category is exactly where a put-away card appears. Only All leaves them out. */
-    cardCounts[m.c]=(cardCounts[m.c]||0)+1;
-    counts[m.c]=(counts[m.c]||0)+macroBlockCount(m);
-  });
+  setCardCounts({});
+  /* Put-away replies are counted: the category is where they appear, and it cannot be deleted while it holds any. */
+  (cards||[]).forEach(m=>{ if(m) cardCounts[m.c]=(cardCounts[m.c]||0)+1; });
 }
-/* Displayed counts are MACROS in the user's sense - what an agent chooses between.
-   cardCounts keeps the container tally separately, and it is not cosmetic: it guards
-   category deletion, since a card empty in this language contributes zero segments. */
-let counts={};
+/* A catalog's summary counts texts beside replies: a reply in steps or alternatives holds several. */
 /* cardLang, not lang: a pinned card splits into the same blocks whichever way the toggle
    points, so a tally that asked the toggle counted the wrong language's blocks for it. */
 function macroBlockCount(m){ return m ? parts(m,cardLang(m)).length : 0; }
-/* What ALL shows, so put-away is not in it. Each category's own count still carries them,
-   because opening that category is where they appear. */
+/* What ALL shows, so put-away is not in it. */
+function totalReplyCount(){
+  return (cards||[]).reduce((n,m)=>n+((m&&!m._hidden)?1:0),0);
+}
 function totalMacroCount(){
   return (cards||[]).reduce((t,m)=>t+((m&&m._hidden)?0:macroBlockCount(m)),0);
 }
-/* Recomputed on language switch as well as on rebuild: segment counts are per-language, since a
-   catalog may split a card into a different number of blocks in EN and PL. */
 /* Per-category MATCH counts for the live query, null when nothing is typed: the pills
    already carry a number, so the number means matches while a query runs - the answer
    sits where you act on it. Same predicate as the list minus the category filter (the
@@ -53,12 +44,21 @@ function searchCounts(){
   (cards||[]).forEach(m=>{
     if(!m || m._hidden) return;                 // a query never reaches one, so it never counts one
     if(!cardMatchesSearch(m,terms)) return;
-    const n=macroBlockCount(m);
-    out[m.c]=(out[m.c]||0)+n;
-    out.__all+=n;
+    out[m.c]=(out[m.c]||0)+1;
+    out.__all++;
   });
   eSCounts=out; eSCountsKey=key;
   return out;
+}
+/* The one number a category's button shows, "" being All: replies the query matches, else replies it holds. */
+function pillCount(k){
+  const sc=searchCounts();
+  if(sc) return (k==="" ? sc.__all : sc[k]) || 0;
+  return k==="" ? totalReplyCount() : (cardCounts[k]||0);
+}
+/* A category with nothing to show goes while a search or a scenario is on. The one chosen stays, or it could not be left. */
+function pillGone(k){
+  return !!k && (!!searchCounts() || !!intentIdxs.length) && !pillCount(k) && cats.indexOf(k)<0;
 }
 /* SEPARATE from searchCounts, its own memo key: the counts are cheap and per-keystroke,
    this scores every match and feeds the debounced ORDER. DAMPED SUM (best full, second
@@ -104,9 +104,10 @@ function cardInActiveCats(m,terms){
 }
 export {
   cardInActiveCats,
-  counts,
   macroBlockCount,
   totalMacroCount,
+  pillCount,
+  pillGone,
   searchCounts,
   searchCatRank,
   recountMacros,

@@ -5645,6 +5645,7 @@ function pillRow(W, spec) {
     p.style.setProperty = (name, value) => { (props[name] = props[name] || []).push(String(value)); };
     p.style.removeProperty = () => {};
     p.w = () => px(wd) || p.nat;
+    Object.defineProperty(p, "offsetWidth", { get: () => p.w() });
     p.m = () => [px(ml) || 0, px(mr) || 0];
     Object.defineProperty(p, "offsetTop", { get: () => lay().at.get(p).y });
     p.getBoundingClientRect = () => { const a = lay().at.get(p), s = shift(tf);
@@ -5742,13 +5743,13 @@ function activeStateTests() {
     return (+m[3]) + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m[2] - 1] + (+m[1] === new Date().getUTCFullYear() ? "" : " " + m[1]); };
   const pillsAt = (sel, ed) => {
     const pills = new El("div"), view = !!(ed && ed.view);
-    const H = new Function("document", "pills", "cats", "CATS", "intentCats", "searchCounts", "catIconSvg", "esc", "t", "ICON_EDIT",
-      "ICON_ALL", "ICON_PLUS", "catSlot", "dragState", "totalMacroCount", "counts", "displayCatOrder", "syncPillsCollapseNow",
+    const H = new Function("document", "pills", "cats", "CATS", "intentCats", "catIconSvg", "esc", "t", "ICON_EDIT",
+      "ICON_ALL", "ICON_PLUS", "catSlot", "dragState", "pillCount", "pillGone", "displayCatOrder", "syncPillsCollapseNow",
       "schedulePillsCollapse", "editionView", "setEditionView", "editionMarkedCount", "editionMarks", "editionDay",
       slice("catalog.js", "function editionRevText(") + "\n" + slice("catalog.js", "function editionSaid(") + "\n"
       + slice("pills-bar.js", "function editionPill(") + "\n" + slice("pills-bar.js", "function drawPillsCore(") + "\nreturn drawPillsCore;")(
-      doc, pills, sel, { a: "Alpha", b: "Beta" }, () => ({ specific: [], always: [] }), () => null, () => "", s => s, s => s, "",
-      "", "", () => -1, null, () => 3, { a: 1, b: 2 }, () => ["a", "b"], () => {}, () => {},
+      doc, pills, sel, { a: "Alpha", b: "Beta" }, () => ({ specific: [], always: [] }), () => "", s => s, s => s, "",
+      "", "", () => -1, null, k => (k ? { a: 1, b: 2 }[k] : 3), () => false, () => ["a", "b"], () => {}, () => {},
       view, () => {}, () => (ed ? ed.n : 0), () => (ed && ed.marks) || { r: 7, e: "" }, editionDay);
     H();
     if (ed && ed.words) { const p = pills.kids.find(k => k.cls.has("pill-ed"));

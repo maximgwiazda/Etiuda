@@ -979,7 +979,6 @@ html.tabdrag, html.tabdrag .tab, html.tabdrag *{cursor:default!important}
 .tab-beads .bd+.bd-open::before{height:0;background:none;border-top:1px dotted currentColor}
 .tab-beads .bd-more{flex:none;width:calc(var(--bd) * 1.6);height:0;margin-right:calc(var(--bd) * -1);
   border-top:1px dotted currentColor}
-.ln-head .tab-beads{--bd:7px;color:var(--accent)}
 .tab-x{border:0;background:transparent;color:rgba(var(--band-ink-rgb),.7);cursor:default;padding:2px;
   border-radius:4px;flex:0 0 auto;opacity:.75;
   display:inline-flex;align-items:center;justify-content:center}
@@ -1869,6 +1868,8 @@ main{max-width:none;margin:16px 0 0;padding:0}
   background-image:radial-gradient(circle at center,color-mix(in srgb,var(--dots-ink) var(--dots-share),transparent) 0 .7px,
     color-mix(in srgb,var(--dots-ink) 0%,transparent) 1.2px);
   background-size:16px 16px}
+/* The timeline covers the panel, so no lane is left for it: the field reaches as it does with the panel hidden. */
+body.e-lanes .dotfield>div{margin-left:-12px}
 /* ONE INK AT EVERY DISPLAY SCALE, the 150% render the reference (tests/desk-dots-scale.mjs): at 100% every dot is thinned
    to --dots-share of its ink. The step sits at 1.15dppx, not 1.25: the shell reports 125% as 1.2499999701976776, and a
    ratio of 1.2 already carries the 150% ink unthinned. */
@@ -1999,6 +2000,11 @@ html.carddrag, html.carddrag .card, html.carddrag *{cursor:default!important;use
 /* A silent spelling correction must say so, or the one wrong guess reads as the
    catalog's fault. Quiet: dim ink, above the list, only the substituted word weighted.
    Results only - the empty state stays clean by design. */
+#found,.empty .e-none{font:350 21px/1.35 var(--sans-display);overflow-wrap:anywhere}
+#found{margin:0 2px 16px;color:var(--dim)}
+#found b,.empty .e-none b{font-weight:600;color:var(--ink)}
+.empty p.e-none{margin:0 0 6px}
+.empty .e-none+p{margin:0}
 .e-spellfix{margin:0 2px 12px;font-size:12.5px;color:var(--dim)}
 .e-spellfix b{font-weight:650;color:var(--ink)}
 /* 12px below = the card gap; 22 above opens the boundary. BOTH classes on purpose: at
@@ -2154,6 +2160,11 @@ html.txtdrag, html.txtdrag .txt, html.txtdrag *{cursor:default!important;user-se
 .tag{position:absolute;top:8px;right:10px;font:10px var(--mono);color:var(--dim);
   letter-spacing:.5px;pointer-events:none}
 .txt.plx .tag{color:var(--pl)}
+#list .tag .lm{font-style:normal;opacity:0}
+body:not(.e-kbdnav) #list .card:hover .tag .lm,#list .txt.sel .tag .lm{opacity:1}
+/* Few replies under a search, a scenario or a category are set to be read at arm's length. */
+#list.e-few .txt{font-size:16.5px;line-height:1.6;padding-top:16px;padding-bottom:16px;padding-left:20px}
+#list.e-few .ctitle{font-size:17px}
 /* THE DECK, the sheet's half; deck.js sets the classes and the --deck-* lengths. At rest each reply
    behind the front sits with its bottom edge out by its depth, narrower and darker; dealt, they
    spring into their places one after another, front first, and slide back on the house curve. */
@@ -2367,10 +2378,8 @@ body.ctrl-held .pill:hover .pill-e{visibility:visible}
    already carries, made a dead Delete visibly fainter than the dead Reset beside it -
    same state, two greys. Taking the base ink leaves the fade as the only difference. */
 .btn.danger[disabled]{color:var(--ink);border-color:transparent}
-/* No matches for the live query. Dimmed rather than hidden: the row keeps its shape and its
-   drag order, and a category you know holds nothing is more useful than one that vanished. */
-.pill-nohit{opacity:.4}
-.pill-nohit.on{opacity:.72}
+/* Nothing to show under a search or a scenario: the pill goes, and returns when they are cleared. */
+.pill.pill-nohit{display:none}
 /* Square from the inside out: 15px mark + 7px padding + 1px border = 31px both axes -
    equal padding cannot go oblong whatever the metrics do (aspect-ratio on a stretched flex
    item does not transfer). align-self:center opts out of the row's stretch. A drawn plus
@@ -5219,35 +5228,25 @@ body.e-lanes #pillsSlot{display:none}
 .ln-wrap.ln-step .ln-next{animation:eLanesIn var(--m-move) var(--m-ease) both}
 @keyframes eLanesIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .ln-head{display:flex;align-items:center;gap:12px;min-width:0;padding:0 2px 14px}
-.ln-title{flex:none;font:600 15px var(--sans);color:var(--ink)}
-.ln-since{flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;font-size:13px;color:var(--dim)}
 .ln-hint{margin-left:auto;flex:none;font-size:13px;color:var(--dim);white-space:nowrap}
 .ln-hint kbd{margin-right:6px;font:12px var(--mono);border:1px solid var(--line-strong);border-radius:4px;padding:1px 5px;
   color:var(--dim);background:var(--panel)}
 .ln-key{flex:none}
-#lanes .ln-lang,#lanes .ln-key{border:0;background:var(--ln-chip);color:var(--ink);border-radius:6px;padding:1px 6px;
+#lanes .ln-key{border:0;background:var(--ln-chip);color:var(--ink);border-radius:6px;padding:1px 6px;
   font:600 10.5px var(--sans)}
 .ln-empty{margin:48px 0;text-align:center;font-size:14px;color:var(--dim)}
-.ln-cols{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.25fr);
+.ln-cols{position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.25fr);
   column-gap:88px;row-gap:2px;align-items:start}
 .ln-h{grid-row:1;padding:0 2px 8px;font:600 11.5px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
-.ln-h1{grid-column:1}
-.ln-h2{grid-column:2}
-.ln-h3{grid-column:3}
-/* A reply sent: its time, card and language on the head line the thread passes through. */
-.ln-sent{grid-column:1;min-width:0;padding:7px 0 9px 24px}
-.ln-sent-h{display:flex;align-items:baseline;gap:7px;min-width:0}
-.ln-sent .ctitle{min-width:0;font-size:14px}
-#lanes .ln-sent .ctitle,#lanes .ln-row .ctitle,#lanes .ln-now .ctitle{white-space:normal;overflow:visible;-webkit-mask-image:none;mask-image:none}
-.ln-at{flex:none;font:12.5px var(--mono);color:var(--dim)}
-.ln-lang{flex:none;margin-left:auto}
+.ln-h-now{grid-column:1}
+.ln-h-next{grid-column:2}
+#lanes .ln-row .ctitle,#lanes .ln-now .ctitle{white-space:normal;overflow:visible;-webkit-mask-image:none;mask-image:none}
 .ln-when{flex:none;margin-left:auto;font:12px var(--mono);color:var(--dim)}
 .ln-cols .cat-ic{flex:none;width:14px;height:14px;margin:0}
-.ln-sent .cstamp{flex:none;display:inline-flex;color:var(--warn)}
-.ln-now{grid-column:2;margin:0}
+.ln-now{grid-column:1;grid-row:2;margin:0}
 #lanes .ln-now .txt{box-shadow:0 0 0 1.5px var(--accent),var(--card-shadow,0 0 #0000)}
 /* One track no wider than the lane: left to its rows' longest line, Next ran off a narrow window. */
-.ln-next{grid-column:3;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start}
+.ln-next{grid-column:2;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start}
 .ln-row{margin:0}
 .ln-txt,.ln-blk{padding-right:16px}
 /* The clamp is on the text and not the slab, whose padding would show the start of a fourth line. */
@@ -5265,25 +5264,9 @@ body.e-lanes #pillsSlot{display:none}
 .ln-dot{fill:var(--accent);stroke:var(--bg);stroke-width:2.5}
 .ln-arrow{fill:var(--accent)}
 .ln-ghost{position:absolute;margin:0;pointer-events:none;z-index:1}
-.ln-trail{display:none}
-/* Where three lanes would not fit, Sent folds into a trail above, and Now and Next share the width.
-   The lanes set their rows inline, so the fold's rows win by importance. */
+/* A narrow window gives Next a little more and the threads less room. */
 @media (max-width:999px){
-  .ln-trail{display:flex;align-items:center;min-width:0;margin:-4px 2px 14px}
-  .ln-crumb{display:inline-flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;padding:3px 10px 3px 8px;border-radius:999px;
-    background:var(--panel-raised);box-shadow:0 0 0 1px var(--line);font-size:12.5px;color:var(--ink)}
-  .ln-crumb .ctitle{font-size:12.5px}
-  .ln-crumb .cat-ic{flex:none;width:13px;height:13px;margin:0}
-  .ln-crumb .cstamp{flex:none;display:inline-flex;color:var(--warn)}
-  .ln-crumb+.ln-crumb,.ln-crumb.ln-older{margin-left:18px;position:relative}
-  .ln-crumb+.ln-crumb::before,.ln-crumb.ln-older::before{content:"";position:absolute;left:-15px;top:50%;width:12px;height:1.6px;background:var(--accent)}
-  .ln-crumb.ln-older::before{background:none;border-top:1.6px dotted var(--dim)}
-  .ln-crumb:last-child{box-shadow:0 0 0 1.6px var(--accent)}
-  .ln-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:28px;grid-template-rows:auto auto 1fr!important}
-  .ln-h1,.ln-sent{display:none}
-  .ln-h2,.ln-now{grid-column:1}
-  .ln-h3,.ln-next{grid-column:2}
-  .ln-now,.ln-next{grid-row:2!important}
+  .ln-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:28px}
 }
 #sampleMark{position:fixed;inset:0;z-index:49;pointer-events:none;overflow:hidden;
   display:flex;align-items:center;justify-content:center}
@@ -5590,6 +5573,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
 </aside>
 </div>
 <main>
+  <p id="found" data-i18n-skip hidden></p>
   <div id="list"></div>
 </main>
 </div>

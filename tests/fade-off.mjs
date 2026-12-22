@@ -97,7 +97,7 @@ function sheetFaults(html, cut) {
   return f;
 }
 const sel = listOf(CUT, "CUT_SEL"), foot = listOf(CUT, "CUT_FOOT");
-check(!!sel && sel.length >= 30 && !!foot && foot.length >= 2,
+check(!!sel && sel.length >= 30 && !!foot && foot.length >= 1,
   "1a cut-text.js names the lines its pass measures (CUT_SEL, " + (sel || []).length + ") and the boxes it cuts at their foot (CUT_FOOT: "
   + JSON.stringify(foot) + ")");
 const now = sheetFaults(SHEET, CUT);

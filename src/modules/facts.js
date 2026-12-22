@@ -166,13 +166,13 @@ function setFactsEditMode(on){
    goes; closing the panel does not mean it, so the text is kept in memory and the panel
    reopens straight into edit. Nothing touches storage - Save remains the only commit.
    A DRAFT IS ITS CATALOG'S: kept by the layer it was typed over, so it is there when that catalog is in use again and is never
-   saved into another, with the catalog's words it began over, which Save keeps beside it. `factsTyped` is the layer, the
-   text and those words the open edit began from. */
+   saved into another, with the text it was typed over (`was`) and the catalog's words it began over, which Save keeps beside it.
+   `factsTyped` is the layer, the text and those words the open edit began from. */
 const factsDrafts=new Map();
 let factsTyped=null;
 function keepFactsDraft(text){
   const at=factsTyped ? factsTyped.at : eLayer(), was=factsTyped ? factsTyped.was : getFactsText();
-  if(text!=null && text!==was) factsDrafts.set(at,{text:text, base:factsTyped ? factsTyped.base : factsWords()}); else factsDrafts.delete(at);
+  if(text!=null && text!==was) factsDrafts.set(at,{text:text, was:was, base:factsTyped ? factsTyped.base : factsWords()}); else factsDrafts.delete(at);
 }
 /* How many catalogs' Quick facts the page holds typed and unsaved, open or interrupted, for the question the window's close asks: a draft
    lives in the page alone. The open edit speaks for its own catalog's draft. */
@@ -191,7 +191,7 @@ function factsTypingNow(){
   factsDrafts.forEach((v,k)=>{ out[k]=v; });
   const panel=$("#factsPanel"), ta=$("#factsEdit");
   if(factsTyped && panel && panel.classList.contains("editing") && ta){
-    if(ta.value!==factsTyped.was) out[factsTyped.at]={text:ta.value, base:factsTyped.base}; else delete out[factsTyped.at];
+    if(ta.value!==factsTyped.was) out[factsTyped.at]={text:ta.value, was:factsTyped.was, base:factsTyped.base}; else delete out[factsTyped.at];
   }
   return out;
 }
@@ -207,12 +207,23 @@ function leaveFactsEdit(){
   factsTyped=null;
   setFactsEditMode(false);
 }
+/* Typing over words that are no longer the facts as they stand, changed by a revision or by the person's other computer: the newer lines
+   are taken into it, theirs first where both changed one, so neither opening nor Save puts older words over newer ones. */
+function factsOver(d){
+  const now=getFactsText();
+  if(typeof d.was!=="string" || d.was===now) return {text:d.text, base:d.base};
+  const got=mergeFacts(d.was, d.text, now), words=factsWords();
+  if(got.both && words!==d.base) sayAfterLoad("The team changed Quick facts you had edited. Your lines are kept under theirs.");
+  return {text:got.text, base:words};
+}
+/* Every way out of the edit is said to the session at once, which carries what is typed and not saved (tabs.js heldTypingNow). */
 function exitFactsEdit(save,discard){
   const panel=$("#factsPanel");
   if(!panel||!panel.classList.contains("editing")) return;
   const ta=$("#factsEdit");
   if(save){
-    const next=ta?ta.value:getFactsText(), base=factsTyped ? factsTyped.base : factsWords();
+    const typed=ta?ta.value:getFactsText();
+    const over=factsOver(factsTyped ? {text:typed, was:factsTyped.was, base:factsTyped.base} : {text:typed, base:factsWords()}), next=over.text, base=over.base;
     if(next===defaultFacts()){ pack.facts=null; delete pack.factsBase; }
     else{ pack.facts=next; if(typeof base==="string") pack.factsBase=base; else delete pack.factsBase; }
     const stored=savePack();
@@ -228,7 +239,7 @@ function exitFactsEdit(save,discard){
     /* Undo puts the words back as a draft of their own catalog, and reopens the edit where that catalog is in use. */
     if(text!=null && text!==was) offerUndo("Changes not saved", ()=>{
       exitFactsEdit(false);
-      factsDrafts.set(at,{text:text, base:base});
+      factsDrafts.set(at,{text:text, was:was, base:base});
       if(eLayer()===at) openFactsPanel();
     }, null, originOf($("#factsCancelBtn"), ()=>$("#factsEditBtn")));
   }else{
@@ -237,6 +248,7 @@ function exitFactsEdit(save,discard){
   }
   factsTyped=null;
   setFactsEditMode(false);
+  if(typeof hooks.saveSession==="function") hooks.saveSession();
 }
 /* Esc during an edit is the editor's Cancel wherever it is pressed from; false when no edit
    was open. */
@@ -250,7 +262,7 @@ function enterFactsEdit(){
   const ta=$("#factsEdit");
   if(!ta) return;
   // A draft only exists when a previous edit was interrupted rather than cancelled.
-  const draft=factsDrafts.get(eLayer());
+  const held=factsDrafts.get(eLayer()), draft=held ? factsOver(held) : null;
   factsTyped={at:eLayer(), was:getFactsText(), base:draft ? draft.base : factsWords()};
   ta.value=draft ? draft.text : getFactsText();
   setFactsEditMode(true);

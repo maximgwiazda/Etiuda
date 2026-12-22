@@ -106,9 +106,8 @@ function blankTab(who){
    kept. A card copied again straight after itself (another block, the other language) is the same
    step. Answers the card before this one, or null where there is none. */
 const TAB_PATH_MAX=40;
-/* THE CONVERSATION'S HISTORY, the same steps with when each was sent, its language and its block, and never its
-   words, which the lanes read back from the card. The same step copied again moves the last entry. */
-const TAB_LOG_MAX=200;
+/* THE LAST STEP'S RECORD, `log` of one entry: when it was sent, its language and its block, never its words,
+   which the lanes read back from the card. The same step copied again replaces it. */
 function tabLogEntry(e){
   return !!e && typeof e.id==="string" && !!e.id && Number.isFinite(e.at) && typeof e.l==="string" && Number.isInteger(e.b) && e.b>=0;
 }
@@ -119,10 +118,9 @@ function tabPathStep(id, how){
   if(!tb||!at) return null;
   endPaxConversation(tb);
   const path=Array.isArray(tb.path) ? tb.path : [], prev=path.length ? path[path.length-1] : null;
-  const log=Array.isArray(tb.log) ? tb.log : [], e={id:at, at:Date.now(), l:String(how&&how.l||""), b:Math.max(0,(how&&how.b)|0)};
-  tb.log=(prev===at && log.length && log[log.length-1].id===at ? log.slice(0,-1) : log).concat(e).slice(-TAB_LOG_MAX);
+  tb.log=[{id:at, at:Date.now(), l:String(how&&how.l||""), b:Math.max(0,(how&&how.b)|0)}];
   if(prev===at){
-    // The same step copied again moved its entry: kept and drawn as a step is, and told as no step.
+    // The same step copied again renewed its record: kept and drawn as a step is, and told as no step.
     clearTimeout(tabSaveTimer);
     tabSaveTimer=setTimeout(saveTabSession, 250);
     if(tabPathWatch) tabPathWatch(false);
@@ -177,11 +175,10 @@ function syncTabBeads(){
 // The tab in front's path as it stands, read without adding to it.
 function tabPathNow(){
   const tb=tabs.find(x=>x.id===activeTabId);
-  return {tab:tb ? tb.id : "", path:tb&&Array.isArray(tb.path) ? tb.path.slice() : [], log:tb&&Array.isArray(tb.log) ? tb.log.slice() : [],
-    name:tabCustomerName(tb)};
+  return {tab:tb ? tb.id : "", path:tb&&Array.isArray(tb.path) ? tb.path.slice() : [], log:tb&&Array.isArray(tb.log) ? tb.log.slice() : []};
 }
 /* The customer's first name as a reply's {NAME_VOCATIVE} writes it (Jan, not the JAN or anna the chat gave), the name the tab and
-   the timeline's title go by; "" for none. */
+   the tab goes by; "" for none. */
 function tabCustomerName(tb){ return tb ? paxFirstName(tb.pax) : ""; } /* plant:tab-pax-form */
 function tabLabel(tb){
   if(tb){
@@ -530,7 +527,7 @@ function loadTabSession(){
       intentIdxs:(Array.isArray(t.intentIds)?t.intentIds.map(intentIdxOfId):Array.isArray(t.intentIdxs)?t.intentIdxs:[]).filter(intentOk),
       cats:Array.isArray(t.cats)?t.cats.filter(catOk):[],
       path:Array.isArray(t.path)?t.path.filter(x=>typeof x==="string"&&x).slice(-TAB_PATH_MAX):[],
-      log:Array.isArray(t.log)?t.log.filter(tabLogEntry).slice(-TAB_LOG_MAX):[],
+      log:Array.isArray(t.log)?t.log.filter(tabLogEntry).slice(-1):[],
       paxNamed:Boolean(t.paxNamed||String(t.pax||"").trim()),
       customName:typeof t.customName === "string" ? t.customName : "",
       who:String(t.who||"")||soleRole(), /* plant:sole-role-restore */

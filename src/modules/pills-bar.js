@@ -1,6 +1,6 @@
 import { pills } from "./dom.js";
 import { intentCats, scrollRailTop, displayCatOrder } from "./cat-relevance.js";
-import { searchCounts, totalMacroCount, counts } from "./card-counts.js";
+import { pillCount, pillGone } from "./card-counts.js";
 import { catIconSvg, catSlot } from "./cat-identity.js";
 import { ICON_ALL, ICON_EDIT, ICON_PLUS } from "./icons.js";
 import { esc } from "./esc.js";
@@ -62,7 +62,7 @@ function drawPillsCore(){
       else if(hc.always.indexOf(id)>-1) extra=" hint";      // always needed - blue ring
     }
     b.className="pill"+(on?" on":"")+extra
-      +((searchCounts() && id && !n) ? " pill-nohit" : "");
+      +(pillGone(id) ? " pill-nohit" : "");
     // Count including 0 - an empty category gets a 0 badge rather than no badge.
     // esc(label): names come from catalogs and renames - Import promises the file is
     // "read as data, never executed", and an unescaped label here broke that promise.
@@ -121,10 +121,7 @@ function drawPillsCore(){
     };
     pills.appendChild(b);
   };
-  const _sc=searchCounts();
-  const PN=k=>_sc ? (k==="" ? (_sc.__all||0) : (_sc[k]||0))
-                  : (k==="" ? totalMacroCount() : (counts[k]||0));
-  mk("",t("All"),PN(""),false);   // cards, like every other pill - not cards
+  mk("",t("All"),pillCount(""),false);
   // double-click "All" restores the original order
   pills.firstChild.title=t("Show all categories; double-click to reset their order");
   pills.firstChild.ondblclick=()=>animateReorder(()=>{
@@ -136,7 +133,7 @@ function drawPillsCore(){
   if(edN) pills.appendChild(editionPill(edN));
   displayCatOrder(hc).forEach(k=>{
     if(!CATS[k]) return;
-    mk(k,CATS[k],PN(k),true);          // empty categories included, with a 0 badge
+    mk(k,CATS[k],pillCount(k),true);   // empty categories included, with a 0 badge
   });
   /* "+" sits after the last category, mirroring Manage's. Appended outside catOrder and
      not draggable: a control, not a category. A real <button>, so Tab reaches it and Enter
@@ -237,7 +234,8 @@ function startPillCatAdd(addEl){
 function capturePills(){
   if(!pills || mgReduceMotion()) return null;
   const before=new Map();
-  pills.querySelectorAll(".pill").forEach(p=>{ const k=pillKey(p); if(k!==undefined) before.set(k,p.getBoundingClientRect()); });
+  // A pill that is not drawn has no place to glide from.
+  pills.querySelectorAll(".pill").forEach(p=>{ const k=pillKey(p), r=p.getBoundingClientRect(); if(k!==undefined && r.width) before.set(k,r); });
   return before;
 }
 export {
