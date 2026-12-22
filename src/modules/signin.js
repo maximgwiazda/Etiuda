@@ -632,7 +632,7 @@ function deskDoorLines(ds){
   if(ds.state==="working" && ds.seatOn==="studio-trial"){
     return ["", t("This account's one trial covers both Etiuda Desk and Etiuda Studio.")];
   }
-  if(ds.state==="working" && ds.seatOn==="own") return ["", t("Own licence")];
+  if(ds.state==="working" && ds.seatOn==="own") return ["", ""]; // the dated short form alone says whose seat
   if(ds.state==="working" && ds.seatOn==="team"){
     const team=signinTeam(), teamName=team ? team.name : ""; /* plant:seat-team-name */
     return ["", teamName ? fill(t("A seat on the team {TEAM}; it renews by itself."), {"{TEAM}":teamName})
