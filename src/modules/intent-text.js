@@ -216,7 +216,8 @@ function deskContext(){
 function varMark(name){
   switch(name){
     case "NAME": return t("customer's name");
-    case "GENDER": return t("GENDER");
+    case "GENDER": return t("gender");
+    case "INIT": return t("your initials");
     case "GREET": return t("GREET");
     case "PAX": return t("customer's name");
     case "NAME_VOCATIVE": return t("customer's name");
@@ -454,7 +455,7 @@ function fill(s,m,mark,inL,X){
     s=s.replace(/\{AGENT\}/g, mark?MISS(t("your name")):"");
   }
   if(s.includes("{INIT}") && !a.init) noteBlank("INIT",false,X);
-  s=s.replace(/\{INIT\}/g, ()=>M(a.init,t("INIT")));
+  s=s.replace(/\{INIT\}/g, ()=>M(a.init,varMark("INIT")));
   const w=String(X.role||"").trim(); /* plant:fc-role */
   /* Empty ROLE strips the token and any following space, so "{ROLE} chatted" reads
      "chatted"; before punctuation it takes the space in front instead, so "odpowie {ROLE}, bo"
