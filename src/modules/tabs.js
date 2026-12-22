@@ -1538,8 +1538,8 @@ function markTabName(el,span,name){
 /* A narrow tab's close button comes and goes with the pointer and the keyboard, and takes its room from the name, which
    no strip pass sees: the name is measured again, a frame on, once the button stands or has gone. */
 function watchTabName(el){
-  if(el.eWatched || !el.addEventListener || typeof requestAnimationFrame!=="function") return;
-  el.eWatched=true;
+  if(el.eCutSeen || !el.addEventListener || typeof requestAnimationFrame!=="function") return;
+  el.eCutSeen=true;
   const again=()=>requestAnimationFrame(()=>{
     const span=el.querySelector(".tab-label>span");
     if(el.dataset.narrow!==undefined && span) markTabName(el,span,span.textContent);

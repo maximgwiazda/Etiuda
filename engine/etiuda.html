@@ -16760,8 +16760,8 @@ What is typed here stays in this browser.`;
     el.title = el.dataset && el.dataset.sid ? name : (c.l || c.r ? name + " · " : "") + t("Click to switch, or drag to reorder");
   }
   function watchTabName(el) {
-    if (el.eWatched || !el.addEventListener || typeof requestAnimationFrame !== "function") return;
-    el.eWatched = true;
+    if (el.eCutSeen || !el.addEventListener || typeof requestAnimationFrame !== "function") return;
+    el.eCutSeen = true;
     const again = () => requestAnimationFrame(() => {
       const span = el.querySelector(".tab-label>span");
       if (el.dataset.narrow !== void 0 && span) markTabName(el, span, span.textContent);
