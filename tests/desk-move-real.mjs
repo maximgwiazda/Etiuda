@@ -62,7 +62,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 19, PLANTS = 23;
+const LEGS = 20, PLANTS = 23;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -828,6 +828,31 @@ function ownLeaveRun(src) {
   return { ok: row.ok, detail: brief(row) };
 }
 
+/* mr20: the catalog in use is kept on leaving where the folder no longer gives it: taken off, damaged or without its key. */
+function inUseLeaveRun(src) {
+  REG.policy = null;
+  const rows = {};
+  const spoil = {
+    gone: (D, T, file) => fs.unlinkSync(file),
+    damaged: (D, T, file) => fs.writeFileSync(file, "not a catalog"),
+    locked: (D, T, file) => { const doc = JSON.parse(fs.readFileSync(file, "utf8")); doc.epoch = 9; fs.writeFileSync(file, JSON.stringify(doc)); },
+    foreign: (D, T, file) => fs.unlinkSync(file),
+  };
+  for (const how of Object.keys(spoil)) {
+    const name = "mr20-" + how + "-" + hex(3), D = loadDesk(name, src), T = memberOf(D, teamOn(D));
+    const signed = how === "foreign" ? leadCatalog(D, teamAhead()) : T.cat;
+    spoil[how](D, T, path.join(D.mirror(T.rt), T.cat.id + ".ec"));
+    D.peek("deskSetOwn('eCatalogFrom', 'front.ec'); loadedText = " + JSON.stringify(JSON.stringify(signed)) + "; 0");
+    D.ask("etiuda:team-join", "leave", T.id);
+    const E = loadDesk(name, src, true), rec = (keptOn(E) || {})[signed.id];
+    let same = false;
+    try { same = JSON.stringify(JSON.parse(rec.text)) === JSON.stringify(signed); } catch { same = false; }
+    rows[how] = how === "foreign" ? !pinned(E, T) && !rec
+      : !pinned(E, T) && same && rec.from === "front.ec" && !!rec.left && rec.left.team === T.id;
+  }
+  return { ok: Object.values(rows).every(x => x === true), detail: brief(rows) };
+}
+
 /* mr19: the door back to a team this desk left says it by name, under the lead it was pinned by, after a restart too. */
 function doorNamedRun(src) {
   REG.policy = null;
@@ -981,6 +1006,7 @@ const CASES = {
   mr15: [offRun, "taken off with no new team, the catalog in use, the pin and the keys stand across a restart, and the row says the desk is off"],
   mr16: [doorLeaveRun, "a team left at the door the person asked at is kept on the list first, and not left where it cannot be"],
   mr18: [ownLeaveRun, "a team left by hand keeps its catalog on the desk's own list before its keys go, readable after a restart, and is not left where the catalog cannot be kept"],
+  mr20: [inUseLeaveRun, "a team left by hand keeps the catalog in use its leader signed, though its folder no longer gives it, and none another leader signed"],
   mr19: [doorNamedRun, "a team this desk left is named again at its door, by its own name and its lead's, and for that lead's key alone"],
   mr17: [ownRun, "someone who leads a team is offered it by place on a desk of theirs on no team, joined at its door, and on one on another team, moved by one ask with that team's catalog in use until theirs is here; on no team while the account is on another's, it says so and the press is that one move; taken off it, or on a next computer, no renewal joins it without a press, while a computer on the team left still moves; the service not reached is said as that; offered on no other desk, a refusal changing nothing"],
 };

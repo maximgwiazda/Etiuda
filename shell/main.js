@@ -6848,7 +6848,7 @@ function leaveTeam(team) {
   if (deskKeys === undefined) deskKeys = readDesk();
   /* What forgetLead would refuse keeps nothing, so no catalog is marked left for a team that stays. */
   if (!SEALED_TEAM_RE.test(team) || !teamPins[team] || policyWaits() || policyHoldsTeam(team, readJoinPolicy("en"))) return joinView();
-  if (!keepTeamCatalogs(team, "")) return Object.assign({}, joinView(), { refused: "kept" });
+  if (!keepTeamCatalogs(team, "", true)) return Object.assign({}, joinView(), { refused: "kept" });
   return forgetLead(team);
 }
 
@@ -12281,13 +12281,13 @@ function moveSettle(team) {
 /* THE CATALOGS OF A TEAM ABOUT TO BE LEFT, kept on the desk's own list (the page's eKeptCatalogs) while its keys still open them: the newest
    of each its lead signed, as the file's own text, which the page reads at its next look, `left` naming the team. True where every one this
    desk can open is in the desk file, or there is none; false where one could not be read or written, and then the team is not left. */
-function keepTeamCatalogs(team, name) {
+function keepTeamCatalogs(team, name, inUse) {
   /* The pin kept, not the one trusted: machine policy naming another lead leaves this team's own catalogs to keep. */
   const pin = teamPins[team], ch = teamChannel[team], newest = new Map();
   if (!pin || !ch || ch.kind !== "relay") return true;
   const dir = relayMirrorOf(ch.rt), stopped = why => { console.error("etiuda: team " + team + " is not left yet, its catalog not kept - " + why); return false; };
   let names = [];
-  try { names = fs.readdirSync(dir).filter(n => /\.ec$/i.test(n)); } catch (e) { return e.code === "ENOENT" ? true : stopped(e.message); }
+  try { names = fs.readdirSync(dir).filter(n => /\.ec$/i.test(n)); } catch (e) { if (e.code !== "ENOENT") return stopped(e.message); }
   for (const n of names) {
     let doc = null;
     try { doc = catalogPayload(fs.readFileSync(path.join(dir, n), "utf8")).data; }
@@ -12302,6 +12302,10 @@ function keepTeamCatalogs(team, name) {
     const had = newest.get(doc.id);
     if (!had || (+doc.rev || 0) > (+had.doc.rev || 0)) newest.set(doc.id, { doc: doc, from: n });
   }
+  /* The catalog in use too, where the folder no longer gives it: taken off, damaged or without its key. */
+  const held = inUse && loadedText ? catalogDocIn(loadedText) : null;
+  if (held && isV2(held) && typeof held.id === "string" && held.id && !newest.has(held.id) && catalogSigValid(held, pin.public, pin.keyId))
+    newest.set(held.id, { doc: held, from: String(deskKeys.eCatalogFrom || "") });
   if (!newest.size) return true;
   let all = null;
   try { all = JSON.parse(deskKeys[KEPT_CATALOGS_KEY] || "{}"); } catch { all = null; }
