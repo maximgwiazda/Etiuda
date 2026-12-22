@@ -367,7 +367,8 @@ function wireTypingSave(){
     clearTimeout(tabSaveTimer);
     tabSaveTimer=setTimeout(saveTabSession, 250);
   };
-  ["input","change","click"].forEach(n=>document.addEventListener(n, soon, true));
+  // keyup too: the caret's place is kept with the typing.
+  ["input","change","click","keyup"].forEach(n=>document.addEventListener(n, soon, true));
 }
 function saveTabSession(){
   try{

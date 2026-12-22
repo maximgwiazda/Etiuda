@@ -1,21 +1,17 @@
 import { edUnsaved, edTypingNow, edTypingBack } from "./dialog.js";
 import { factsUnsaved, factsTypingNow, factsTypingBack } from "./facts.js";
-import { findCard } from "./card-model.js";
-import { openCardEditor } from "./card-editor.js";
-import { openIntentEditor, openCategoryEditor } from "./editors.js";
-import { intentIdxOfId } from "./intent-id.js";
-import { CATS } from "./content-model.js";
+import { CARD_KIND } from "./card-editor.js";
+import { SCENARIO_KIND, CATEGORY_KIND } from "./editors.js";
 
 /* WHAT IS TYPED AND NOT SAVED, the editors' and Quick facts' together: counted for the close question, taken as plain data to go
    aside with its person (tabs.js heldTypingNow), and given back. It stands above both, so main.js alone imports it. */
 function unsavedEditors(){ return edUnsaved()+factsUnsaved(); }
 function heldTyping(){ return {editors:edTypingNow(), facts:factsTypingNow()}; }
+/* Every kind of editor, so that kept typing can open one before any is open. */
+const editorKinds=()=>[CARD_KIND, SCENARIO_KIND, CATEGORY_KIND];
 function typingBack(t){
-  /* An entry no longer here is not opened: a reply, a scenario or a category by its id. */
-  edTypingBack(t.editors, {
-    card: id=>{ if(id==null || findCard(id)) openCardEditor(id); },
-    intent: id=>{ const i=id==null ? null : intentIdxOfId(id); if(i==null || i>=0) openIntentEditor(i); },
-    category: k=>{ if(k!=null && CATS[k]) openCategoryEditor(k); }});
+  /* An entry no longer here is not opened: each kind asks by its own key. */
+  edTypingBack(t.editors, Object.fromEntries(editorKinds().map(k=>[k.place, k.back])));
   factsTypingBack(t.facts);
 }
 

@@ -4,9 +4,10 @@ import { cards } from "./app-state.js";
 import { esc } from "./esc.js";
 import { t } from "./ui-lang.js";
 import { foldDiacritics } from "./words.js";
-import { ICON_PLUS, ICON_STAMP, ICON_X } from "./icons.js";
+import { ICON_STAMP, ICON_X } from "./icons.js";
 import { modalResize } from "./dialog.js";
 import { modalCard, focusKey, focusSame } from "./dom.js";
+import { edpIcon } from "./ed-panel.js";
 import { markCutText } from "./cut-text.js";
 import { mgReduceMotion } from "./motion.js";
 import { formatActionChord } from "./shortcuts.js";
@@ -17,6 +18,8 @@ import { formatActionChord } from "./shortcuts.js";
 
 const NX_DOT=" "+String.fromCharCode(0xb7)+" ";
 const NX_HITS=6;
+// The candidates standing under the search box before anything is typed, and with it.
+const NX_OFFERED=4, NX_FOUND=8;
 // The places the action button offers, each on its own key: the first rows of a list are those keys.
 const NEXT_KEYS=4;
 
@@ -117,10 +120,12 @@ function nextReplies(card,base,ov){
     const m=live.get(e.to), added=own() && catIds.indexOf(e.to)<0, key=i<NEXT_KEYS ? formatActionChord("nextCopy"+(i+1)) : "";
     return '<li class="nx-row'+(added?" nx-new":"")+'" data-to="'+esc(e.to)+'">'
       +'<button type="button" class="nx-grip" title="'+esc(t("Drag to reorder"))+'" aria-label="'+esc(t("Drag to reorder"))+'"></button>'
-      +(key&&key!=="-" ? '<kbd class="nx-key">'+esc(key)+'</kbd>' : "")
+      +(key&&key!=="-" ? '<kbd class="nx-key">'+esc(key)+'</kbd>' : '<span class="nx-nokey"></span>')
       +'<span class="nx-t">'+esc(m?cardTitle(m):e.to)+'</span>'
       +(m&&cardCommits(m) ? stampHtml("nx-stamp") : "")
       +(added ? '<span class="nx-tag">'+esc(t("added"))+'</span>' : "")
+      +'<button type="button" class="nx-mv nx-up" title="'+esc(t("Move up"))+'" aria-label="'+esc(t("Move up"))+'"'+(i?"":" disabled")+'>'+edpIcon("up")+'</button>'
+      +'<button type="button" class="nx-mv nx-dn" title="'+esc(t("Move down"))+'" aria-label="'+esc(t("Move down"))+'"'+(i<rows.length-1?"":" disabled")+'>'+edpIcon("down")+'</button>'
       +'<button type="button" class="nx-x" title="'+esc(t("Take it off the list"))+'" aria-label="'+esc(t("Take it off the list"))+'">'+ICON_X+'</button></li>';
   }
   function srcHtml(){
@@ -144,11 +149,9 @@ function nextReplies(card,base,ov){
       +'<input type="hidden" id="meNextIds" value="'+esc(JSON.stringify(nextIdsOf(rows)))+'">'
       +(catalog ? '<div class="nx-src" id="meNextSrc">'+srcHtml()+'</div>' : "")
       +'<ol class="nx-list" id="meNextList">'+rows.map(rowHtml).join("")+'</ol>'
-      +'<div class="nx-add"><button type="button" class="btn nx-add-btn" id="meNextAdd">'+ICON_PLUS
-        +'<span>'+esc(t("Add a reply"))+'</span></button></div>'
-      +'<div class="nx-find" id="meNextFindBox" hidden><input type="text" id="meNextFind" autocomplete="off"'
+      +'<div class="nx-find mf"><input type="text" id="meNextFind" data-ed-skip autocomplete="off"'
         +' spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="meNextHits"'
-        +' aria-label="'+esc(t("Find a reply to add"))+'" placeholder="'+esc(t("a reply's title"))+'">'
+        +' aria-label="'+esc(t("Add a reply"))+'" placeholder="'+esc(t("Add a reply: search by its title"))+'">'
         +'<div class="nx-hits" id="meNextHits" role="listbox"></div></div>'
       +(catalog ? '<p class="nx-was" id="meNextWas" hidden>'+esc(wasText())+'</p>' : "")
       +'</div>';
@@ -164,6 +167,7 @@ function nextReplies(card,base,ov){
     const was=el("meNextWas", root); if(was){ was.textContent=wasText(); was.hidden=!own(); }
     const s=el("meNextSum", root); if(s) s.textContent=sum();
     markCutText(list);
+    drawHits(root);
     drawn=drawSig();
     if(focus) focus();
   }
@@ -185,36 +189,34 @@ function nextReplies(card,base,ov){
     touched=true;
     modalResize(()=>{ mutate(); sync(focus); });
   }
+  // Where the named control of the row can take no press, its grip has the focus.
   function focusRow(i,sel){
     const li=el("meNextList") && el("meNextList").children[i];
-    const b=li ? li.querySelector(sel) : el("meNextAdd");
+    let b=li ? li.querySelector(sel) : el("meNextFind");
+    if(b && b.disabled) b=li.querySelector(".nx-grip");
     if(b) b.focus();
   }
-  function drawHits(){
-    const box=el("meNextHits"), q=el("meNextFind");
+  /* The candidates: the replies not yet offered, a few before anything is typed. None is marked until there is a word or an
+     arrow, so Enter in an empty box adds nothing. */
+  function drawHits(root){
+    const box=el("meNextHits", root), q=el("meNextFind", root);
     if(!box||!q) return;
-    hits=nextHits(q.value,self,new Set(nextIdsOf(rows)));
+    const taken=new Set(nextIdsOf(rows)), typed=String(q.value||"").trim();
+    hits=typed ? nextHits(typed,self,taken,NX_FOUND)
+      : (cards||[]).filter(m=>m&&m.id&&m.id!==self&&!taken.has(m.id)).slice(0,NX_OFFERED);
     if(marked>=hits.length) marked=0;
+    if(typed && marked<0 && hits.length) marked=0;
     box.innerHTML=hits.map((m,i)=>'<div class="nx-hit'+(i===marked?" on":"")+'" role="option" id="meNextHit'+i+'"'
-      +' aria-selected="'+(i===marked?"true":"false")+'" data-to="'+esc(m.id)+'"><span>'+nextHitHtml(cardTitle(m),q.value)+'</span>'
-      +'<small>'+esc(CATS[m.c]||"")+'</small></div>').join("");
+      +' aria-selected="'+(i===marked?"true":"false")+'" data-to="'+esc(m.id)+'">'+edpIcon("plus")+'<span>'+nextHitHtml(cardTitle(m),typed)+'</span>'
+      +'<small>'+esc(CATS[m.c]||"")+'</small></div>').join("")
+      +(typed && !hits.length ? '<p class="edp-none">'+esc(t("No reply has that title."))+'</p>' : "");
     markCutText(box);
     q.setAttribute("aria-expanded",hits.length?"true":"false");
-    if(hits.length) q.setAttribute("aria-activedescendant","meNextHit"+marked); else q.removeAttribute("aria-activedescendant");
-  }
-  function openFind(on){
-    const box=el("meNextFindBox"), q=el("meNextFind"), add=el("meNextAdd");
-    if(!box||!q) return;
-    modalResize(()=>{
-      box.hidden=!on;
-      if(add) add.parentNode.hidden=on;
-      if(!on){ q.value=""; marked=0; drawHits(); }
-    });
-    (on?q:add).focus();
+    if(hits.length && marked>=0) q.setAttribute("aria-activedescendant","meNextHit"+marked); else q.removeAttribute("aria-activedescendant");
   }
   function take(id){
     if(!id || !live.has(id)) return;
-    change(()=>{ rows.push(entryFor(id)); }, ()=>{ const q=el("meNextFind"); if(q){ q.value=""; marked=0; drawHits(); q.focus(); } });
+    change(()=>{ rows.push(entryFor(id)); }, ()=>{ const q=el("meNextFind"); if(q){ q.value=""; marked=-1; drawHits(); q.focus(); } });
   }
   function move(from,to){
     if(to<0||to>=rows.length||from===to) return;
@@ -238,10 +240,9 @@ function nextReplies(card,base,ov){
     const list=el("meNextList"), q=el("meNextFind"), root=list && list.closest(".nx");
     if(!list||!root) return;
     const was=el("meNextWas"); if(was) was.hidden=!own();
+    marked=-1;
+    drawHits();
     drawn=drawSig();
-    // A shut fold lays nothing out, so the cut is read again as it opens.
-    const fold=root.closest("details");
-    if(fold) fold.addEventListener("toggle",()=>{ if(fold.open) markCutText(list); });
     root.addEventListener("click",e=>{
       const x=e.target.closest(".nx-x");
       if(x){
@@ -249,8 +250,13 @@ function nextReplies(card,base,ov){
         if(i>-1) change(()=>{ rows.splice(i,1); }, ()=>focusRow(Math.min(i,rows.length-1),".nx-x"));
         return;
       }
+      const mv=e.target.closest(".nx-mv");
+      if(mv){
+        const i=Array.from(list.children).indexOf(mv.closest(".nx-row")), up=mv.classList.contains("nx-up"), to=i+(up?-1:1);
+        if(i>-1 && to>=0 && to<rows.length) change(()=>move(i,to), ()=>focusRow(to, up?".nx-up":".nx-dn"));
+        return;
+      }
       if(e.target.closest(".nx-back")){ change(()=>{ rows=catalog.slice(); }, ()=>focusRow(-1)); return; }
-      if(e.target.closest("#meNextAdd")){ openFind(true); return; }
       const hit=e.target.closest(".nx-hit");
       if(hit) take(hit.getAttribute("data-to"));
     });
@@ -265,24 +271,24 @@ function nextReplies(card,base,ov){
       change(()=>move(i,to), ()=>focusRow(to,".nx-grip"));
     });
     if(q){
-      q.addEventListener("input",()=>{ marked=0; modalResize(drawHits); });
+      q.addEventListener("input",()=>{ marked=String(q.value||"").trim() ? 0 : -1; drawHits(); });
       /* Inside a dialog, Enter and Escape are the dialog's own keys: both are taken and stopped here,
          as the category editor's new-chip field does. */
       q.addEventListener("keydown",e=>{
         if(e.key==="ArrowDown"||e.key==="ArrowUp"){
           if(!hits.length) return;
           e.preventDefault();
-          marked=(marked+(e.key==="ArrowDown"?1:hits.length-1))%hits.length;
+          marked=marked<0 ? (e.key==="ArrowDown"?0:hits.length-1) : (marked+(e.key==="ArrowDown"?1:hits.length-1))%hits.length;
           drawHits();
         } else if(e.key==="Enter"){
           e.preventDefault(); e.stopPropagation();
           if(hits[marked]) take(hits[marked].id);
-        } else if(e.key==="Escape"){
+        } else if(e.key==="Escape" && q.value){
+          // A word typed here goes first; Escape on an empty box is the editor's.
           e.preventDefault(); e.stopPropagation();
-          openFind(false);
+          q.value=""; marked=-1; drawHits();
         }
       });
-      q.addEventListener("blur",()=>{ setTimeout(()=>{ if(document.activeElement!==q && !q.value.trim() && !el("meNextFindBox").hidden) openFind(false); },0); });
     }
     const ids=el("meNextIds");
     if(ids) ids.addEventListener("input",()=>{
@@ -292,7 +298,7 @@ function nextReplies(card,base,ov){
     });
     // The drag: a row follows the pointer slot by slot, the others slide aside, and the order lands on release.
     list.addEventListener("pointerdown",e=>{
-      if(e.button!==0 || e.pointerType==="touch" || e.target.closest(".nx-x")) return;
+      if(e.button!==0 || e.pointerType==="touch" || e.target.closest(".nx-x,.nx-mv")) return;
       const li=e.target.closest(".nx-row");
       if(!li) return;
       drag={li:li, y:e.clientY, moved:false};

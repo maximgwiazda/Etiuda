@@ -4317,14 +4317,10 @@ const CARD_B = {
       CM.CATS["k-harbour"] = "Harbour lights";
       DL.edSubjectCheck();
       const renamed = [/Harbour lights/.test(pick().innerHTML), /class="cat-chip on" data-k="k-harbour"/.test(pick().innerHTML), /Harbour lights/.test(sum().innerHTML)].join(",");
-      pick().innerHTML += '<span class="cat-chip cat-chip-new"><input type="text"></span>';
-      const w1 = pick().sets;
-      CM.CATS["k-harbour"] = "Harbour again";
-      DL.edSubjectCheck();
-      got = [still, renamed, pick().sets - w1, /Harbour again/.test(pick().innerHTML)].join("|");
+      got = [still, renamed].join("|");
     } catch (e) { err = "threw: " + e.message; }
-    check("card-editor.js", "983z4 an open card editor's category chips follow a category renamed, the card's own kept on and its fold's summary renamed; nothing is drawn where nothing differs, and a category being named in it is left as it is",
-      () => eq(err || got, "0|true,true,true|0|false"));
+    check("card-editor.js", "983z4 an open card editor's categories follow a category renamed, the card's own kept on and its panel line renamed; nothing is drawn where nothing differs",
+      () => eq(err || got, "0|true,true,true"));
   } finally {
     await settleTimers();
     DL.closeAllDialogs && (() => { try { DL.closeAllDialogs(); } catch (e) { /* the stand-in ends here */ } })();
@@ -4387,13 +4383,11 @@ const CARD_B = {
     check("card-editor.js", "1007pl1 the editor draws no switch, no forms of address and no name boxes on a card that carries them",
       () => { const h = run().drawn;
         return eq([h.length > 0, /id="me(Own|OwnRow|OwnBody|First|Voc)"|mf-own|mf-addr|mf-switch|meAddr_/.test(h)].join(","), "true,false"); });
-    check("card-editor.js", "1007pl2 the flags are drawn alternatives and steps, then the two intent boxes, then the pin, and the sheet lays them in three rows with the pin across both columns",
-      () => { const h = run().drawn, at = id => h.indexOf('id="' + id + '"');
-        const ids = ["meAlt", "meSeq", "meAllIntents", "meIntentTop", "meLockRow"].map(at);
-        const css = fs.readFileSync(join(MODDIR, "..", "template.html"), "utf8");
-        const grid = (css.match(/\.mf-cols\{display:grid[^}]*\}/) || [""])[0], pin = (css.match(/\.mf-cols \.mf-pin\{[^}]*\}/) || [""])[0];
-        return eq([ids.every((v, i) => v > -1 && (!i || v > ids[i - 1])), /class="mf-cols"[^>]*style=/.test(h),
-          /grid-template-rows:repeat\(3,auto\)/.test(grid), /grid-row:3/.test(pin) && /grid-column:1\/-1/.test(pin)].join(","), "true,false,true,true"); });
+    check("card-editor.js", "1007pl2 the shape and the language are radios, and the ticks a save reads stand hidden behind them, the two ranking flags carried with no control",
+      () => { const h = run().drawn, hid = id => new RegExp('<input type="checkbox" id="' + id + '"[^>]* hidden').test(h);
+        return eq([["meAlt", "meSeq", "meAllIntents", "meIntentTop"].map(hid).join(""), ["plain", "alts", "steps"].every(x => h.indexOf('data-shape="' + x + '"') > -1),
+          [""].concat(CM.CONTENT_LANGS).every(l => h.indexOf('data-v="' + l + '"') > -1), h.indexOf('id="meLockSeg"') > -1, /mf-cols|mf-pin/.test(h)].join(","),
+          "truetruetruetrue,true,true,true,false"); });
     check("card-editor.js", "1007pl3 an own card saves without error and dead name fields are not stored",
       () => { const r = run(), e = (PK.pack.custom || []).find(x => x && x.id === "u:name-a") || {};
         return eq([r.err || "saved", JSON.stringify(Object.keys(NAMED).map(k => e[k]))].join(" | "), "saved | " + JSON.stringify(Object.keys(NAMED).map(() => undefined))); });
@@ -4542,10 +4536,10 @@ const CARD_B = {
       return eq(JSON.stringify([none, some]), JSON.stringify([{ hid: 1, placed: 0, said: "Every finding is answered.", html: "" },
         { hid: 0, placed: 1, said: "line", html: '<p class="e-margin-said">Left. Still to answer: 2.</p>' }]));
     });
-  const ed = fs.readFileSync(join(MODDIR, "card-editor.js"), "utf8");
-  check("card-margin.js", "1007mg9 the card editor's Macro box carries the mirror, hidden from the ear and the translation sweep, and wires the margin",
-    () => eq([/<div class="me-macro"><textarea id="'\+id\("body"\)\+'"[^\n]*\n[^\n]*<\/textarea><div class="me-mirror" aria-hidden="true" data-i18n-skip><\/div><\/div>/.test(ed),
-      /^[ \t]*wireCardMargin\(base\);[ \t]*$/m.test(ed)].join(","), "true,true"));
+  const ed = fs.readFileSync(join(MODDIR, "card-editor.js"), "utf8"), mt = fs.readFileSync(join(MODDIR, "me-text.js"), "utf8");
+  check("card-margin.js", "1007mg9 each of the reply editor's text boxes carries the mirror, hidden from the ear and the translation sweep, and the editor wires the margin wherever they are drawn",
+    () => eq([(mt.match(/data-margin spellcheck="true"[\s\S]{0,200}?<\/textarea>'\s*\+'<div class="me-mirror" aria-hidden="true" data-i18n-skip><\/div><\/div>/g) || []).length,
+      /margin=wireCardMargin\(panel, base, silenced\);/.test(ed)].join(","), "2,true"));
 
   /* A pair of braces round a name is another platform's placeholder to the import's field hints (they read a single-brace
      token only), so the margin says nothing of it: it is no chip, no finding and no bubble. A name with one stray brace
@@ -6604,14 +6598,9 @@ const CARD_B = {
     : sel === "[data-v]" ? nodes.filter(x => x.attrs["data-v"] != null) : [];
   byId["#toast"] = toastEl; byId["#modal"] = modalEl; byId["#modalCard"] = modalCard;
   byId["#list"] = listEl; byId["#pills"] = pillsEl; byId["#intent"] = intentEl;
-  const strayTab = () => { const first = nodes.find(x => x.tag === "BUTTON" && x.attrs.role === "tab");
-    return first ? mkNode({ tag: "BUTTON", className: "on", attrs: { "data-l": first.attrs["data-l"], role: "tab" } }) : null; };
   globalThis.document = {
     body, activeElement: body,
-    /* The page's first strip is another editor's, still on its primary tab: an editor that reads its tab from the page
-       instead of its own strip previews the primary name, and 908ce2 and 908ce3 say so. */
-    querySelector: sel => sel === ".lang-tabs button.on" ? strayTab()
-      : sel === "#eUndo" ? made.filter(n => n.id === "eUndo" && !n.gone).pop() || null
+    querySelector: sel => sel === "#eUndo" ? made.filter(n => n.id === "eUndo" && !n.gone).pop() || null
       : byId[sel] || null,
     querySelectorAll: () => [],
     getElementById: id => byId["#" + id] || made.filter(n => n.id === id && !n.gone).pop() || null,
@@ -6646,10 +6635,6 @@ const CARD_B = {
     const m = /<span class="pill-lab">([^<]*)<\/span>/.exec((byId["#cePrev"] && byId["#cePrev"].innerHTML) || "");
     return m ? un(m[1]) : "";
   };
-  const switchTab = code => {
-    nodes.filter(x => x.tag === "BUTTON" && x.attrs["data-l"] != null)
-      .forEach(b => b.classList.toggle("on", b.attrs["data-l"] === code));
-  };
 
   try {
     check("editors.js", "908ce1 on a one-language catalog the category editor opens with every button live, focuses its input, previews edits, saves them, and resets to the catalog",
@@ -6670,14 +6655,13 @@ const CARD_B = {
           "true|true|true|true|Allgemein||true|Allgemein|true || Grundlagen || Grundlagen|Grundlagen|true|false || |Allgemein|Allgemein|true");
       });
 
-    check("editors.js", "908ce2 on a two-language catalog that is neither en nor pl, each language's name is shown, previewed, edited, saved and reset as written",
+    check("editors.js", "908ce2 on a two-language catalog that is neither en nor pl, each language's name is shown, edited, saved and reset as written, and the preview shows the first one's",
       () => {
         setupCat(["de", "uk"], "Allgemein", { uk: { gen: "Загальне" } });
         ED.openCategoryEditor("gen", true);
         const de = byId["#ce_name_de"], uk = byId["#ce_name_uk"];
         const opened = [liveButtons(), de && de.value, de && de.placeholder, uk && uk.value, uk && uk.placeholder,
           typeof (de && de.oninput) === "function" && typeof (uk && uk.oninput) === "function", globalThis.document.activeElement === de].join("|");
-        switchTab("uk");
         uk.oninput();
         const prevUk = prevText();
         uk.value = "";
@@ -6694,17 +6678,16 @@ const CARD_B = {
         byId["#ceReset"].onclick();
         const reset = [byId["#ce_name_de"].value, byId["#ce_name_uk"].value, CI.categoryIsOverridden("gen")].join("|");
         return eq([opened, prevUk, prevFallback, prevEdited, reopened, reset].join(" || "),
-          "true|Allgemein||Загальне|Allgemein|true|true || Загальне || Allgemein || Основи || Grundlagen|Основи|true|Grundlagen|Основи || Allgemein|Загальне|false");
+          "true|Allgemein||Загальне|Allgemein|true|true || Allgemein || Allgemein || Grundlagen || Grundlagen|Основи|true|Grundlagen|Основи || Allgemein|Загальне|false");
       });
 
-    check("editors.js", "908ce3 on a catalog of three languages, the third language shows its own name rather than Polish, previews, saves and resets alongside the first two",
+    check("editors.js", "908ce3 on a catalog of three languages, the third language shows its own name rather than Polish, saves and resets alongside the first two, and the preview keeps the first one's",
       () => {
         setupCat(["en", "pl", "uk"], "General", { pl: { gen: "Ogólne" }, uk: { gen: "Загальне" } });
         ED.openCategoryEditor("gen", true);
         const en = byId["#ce_name_en"], pl = byId["#ce_name_pl"], uk = byId["#ce_name_uk"];
         const opened = [liveButtons(), en && en.value, pl && pl.value, uk && uk.value, uk && uk.placeholder,
           typeof (uk && uk.oninput) === "function"].join("|");
-        switchTab("uk");
         uk.value = "Основи";
         uk.oninput();
         const prevUk = prevText();
@@ -6717,7 +6700,7 @@ const CARD_B = {
         byId["#ceReset"].onclick();
         const reset = [byId["#ce_name_en"].value, byId["#ce_name_pl"].value, byId["#ce_name_uk"].value, CI.categoryIsOverridden("gen")].join("|");
         return eq([opened, prevUk, reopened, reset].join(" || "),
-          "true|General|Ogólne|Загальне|General|true || Основи || Core|Podstawy|Основи|Core|Podstawy|Основи || General|Ogólne|Загальне|false");
+          "true|General|Ogólne|Загальне|General|true || General || Core|Podstawy|Основи|Core|Podstawy|Основи || General|Ogólne|Загальне|false");
       });
 
     check("editors.js", "908ce4 CONTROL, green before and after: an en and pl catalog opens, previews, saves and reverts exactly as today, into catLabels and catLabelsPl alone",
@@ -9073,7 +9056,13 @@ const CARD_B = {
     Object.assign(view, { W: 1280, H: 800, band: 36, tools: 85, ch: 500 }); animated.length = 0; captured.length = 0; T += 10000;
     winHeard.pointerup = []; globalThis.document.activeElement = deskBtn;
   };
-  const open = (place, more) => DL.openDialog(Object.assign({ title: "Edit card", place: place }, more || {}));
+  /* A kind's three lines, as the module that draws it gives them to openDialog. */
+  const kindLines = place => {
+    const src = ["card-editor.js", "editors.js"].map(n => fs.readFileSync(join(MODDIR, n), "utf8")).join("\n");
+    const m = new RegExp('place:"' + place + '",\\s*lines:(\\{[^}]*\\})').exec(src);
+    return m ? new Function("return " + m[1])() : undefined;
+  };
+  const open = (place, more) => DL.openDialog(Object.assign({ title: "Edit card", place: place, lines: kindLines(place) }, more || {}));
   Date.now = () => T;
   const hadMotion = ST.lsGet("eMotionOff");
 
@@ -9410,7 +9399,7 @@ const CARD_B = {
       () => {
         const rd = n => fs.readFileSync(join(MODDIR, n), "utf8");
         const ce = rd("card-editor.js"), ed = rd("editors.js"), dl = rd("dialog.js"), ul = rd("ui-lang.js");
-        const lines = [...dl.slice(dl.indexOf("const ED_LINES={"), dl.indexOf("const ED_LOCKS=")).matchAll(/:"([^"]+)"/g)].map(m => m[1]);
+        const lines = ["card", "intent", "category"].flatMap(k => Object.values(kindLines(k) || {}));
         const pl = lines.filter(l => ul.indexOf(JSON.stringify(l) + ":") < 0);
         const got = [(ce.match(/\n\s*subject: \(\)=>/g) || []).length, (ed.match(/\n\s*subject: \(\)=>/g) || []).length,
           /function render\(\)\{\n[^\n]*\n\s*closeNotePane\(\);\n\s*edSubjectSoon\(\);/.test(rd("render.js")),
@@ -9428,7 +9417,7 @@ const CARD_B = {
 
     /* ---- Stage 3 (board 983): several editors, one window for each kind. */
     const titleOf = el => ((el.kids || [])[0] || {}).title || "";
-    const openK = (kind, entry, more) => DL.openDialog(Object.assign({ title: "Edit " + kind, place: kind, entry: entry,
+    const openK = (kind, entry, more) => DL.openDialog(Object.assign({ title: "Edit " + kind, place: kind, entry: entry, lines: kindLines(kind),
       wire: () => { modalCard.kids[0].title = "Edit " + kind; modalCard.kids[0].fields = [mkField(kind + " text")]; } }, more || {}));
     const shellAt = () => modalEl.shells.map(s => [titleOf(s), s.offsetLeft, s.offsetTop].join(" ")).join(" + ");
 
