@@ -3,6 +3,7 @@
    wording was written over, and the revision that last changed it. The offered text is always the catalog's own, so it is not stored. */
 import { pack, packSnapshot, packUndoFor, savePack } from "./pack.js";
 import { baseCard, cardTitle, findCard, splitPartsRaw } from "./card-model.js";
+import { takeAsked } from "./card-carry.js";
 import { cardFieldKey } from "./card-fields.js";
 import { CONTENT_LANGS } from "./content-model.js";
 import { v2PartText } from "./catalog-v2.js";
@@ -38,34 +39,28 @@ function choiceHtml(m,L){
   const html=editionDiffHtml(was,now,marks,{del:t("before:")+" ", ins:t("now:")+" "}) || escFilled(now);
   const head=c.r!=null ? t("Changed in rev {R}. Your own wording is in use.").split("{R}").join(String(c.r))
     : t("Changed by the team. Your own wording is in use.");
-  return '<div class="e-own" data-id="'+esc(m.id)+'"><div class="e-own-h">'
+  return '<div class="e-own" data-id="'+esc(m.id)+'" data-key="'+esc(c.key)+'"><div class="e-own-h">'
     +esc(head)
     +'</div><div class="e-own-t" data-i18n-skip>'+html+'</div><div class="rw-ans">'
     +'<button type="button" class="btn" data-choice="keep">'+esc(t("Keep mine"))+'</button>'
     +'<button type="button" class="btn" data-choice="take">'+esc(t("Take the new text"))+'</button></div></div>';
 }
-/* Taking the new text drops their words in the fields asked about, and the shape that came with them once no words of theirs are left. */
-function takeWords(id,rec){
-  const o=(pack.overrides||{})[id];
-  if(!o) return;
-  Object.keys(rec.was).forEach(k=>{ delete o[k]; });
-  if(!CONTENT_LANGS.some(l=>cardFieldKey("body",l) in o)){ delete o.alt; delete o.seq; }
-  if(!Object.keys(o).some(k=>k!=="changedAt")) delete pack.overrides[id];
-}
-/** An answer, keep or take, with its Undo. */
-function answerChoice(id,take){
+/** An answer, keep or take, for the language asked about (`key`, its body field), with its Undo. */
+function answerChoice(id,key,take){
   const rec=(pack.unanswered||{})[id];
-  if(!rec) return;
+  if(!rec || !(key in rec.was)) return;
   const at=document.querySelector('#list .card[data-id="'+cssEsc(id)+'"] .e-own');
   const from=originOf(at, ()=>document.querySelector('#list .card[data-id="'+cssEsc(id)+'"] > .chead'));
   const title=cardTitle(findCard(id)||{}), marks=editionMarks(), held=marks ? JSON.stringify(marks) : null;
   const before=packSnapshot();
-  if(take) takeWords(id,rec);
-  delete pack.unanswered[id];
+  if(take) takeAsked(id,key,rec);
+  else delete rec.was[key];
+  const left=Object.keys(rec.was).length;
+  if(!left) delete pack.unanswered[id];
   const back=packUndoFor(before);
   savePack([id]);
   // Keeping theirs reads the new words and declines them; taking them leaves them marked until the reply is copied.
-  if(!take) useEditionMark(id);
+  if(!take && !left) useEditionMark(id);
   hooks.rebuildCards();
   offerUndo((take ? t("The team's text is in use: {TITLE}") : t("Your own wording stays in use: {TITLE}")).split("{TITLE}").join(title), ()=>{
     back();

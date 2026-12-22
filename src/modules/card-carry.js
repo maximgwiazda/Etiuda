@@ -8,8 +8,8 @@ import { uid } from "./ids.js";
 import { lyGet, lySet, ssGet, ssSet, ssDel } from "./storage.js";
 import { catalogCountsLine, sayAfterLoad, toast } from "./ui-lang.js";
 import { CAT_LABELS_PL } from "./icons.js";
-import { CARD_BOOL_FLAGS } from "./card-fields.js";
-import { splitPartsRaw } from "./card-model.js";
+import { CARD_BOOL_FLAGS, cardFieldKey } from "./card-fields.js";
+import { baseCard, splitPartsRaw } from "./card-model.js";
 import { editionFieldKeys } from "./edition-changes.js";
 import { v2AltLabel, v2BracketLines, v2PlainMarker } from "./catalog-v2.js";
 
@@ -292,6 +292,20 @@ function noteChoice(c,id,o,b,m,bodyKeys,same,answered){
   q[id]=next;
   return true;
 }
+/* THE TEAM'S TEXT TAKEN for the one language asked about (choices.js). Another still asked about whose words are word for word what
+   stood before holds the team's old text, kept there for a shape, and goes too. What words of theirs remain settle the shape as a
+   load with a take does (keepShape). */
+function takeAsked(id,key,rec){
+  const o=(pack.overrides||{})[id], m=baseCard(id);
+  if(!o || !m) return;
+  const b=(pack.editBases||{})[id]||m, all=CONTENT_LANGS.map(l=>cardFieldKey("body",l)).filter(Boolean);
+  const bodies=all.filter(k=>k in o), shape=bodies.length ? editShape(o,b,bodies) : null;
+  Object.keys(rec.was).forEach(k=>{
+    if(k===key || o[k]===rec.was[k]){ delete o[k]; delete rec.was[k]; }
+  });
+  if(shape) keepShape(o,m,b,shape,bodies,bodies.filter(k=>k in o),true,all);
+  if(!Object.keys(o).some(k=>k!=="changedAt")) delete pack.overrides[id];
+}
 /* AFTER A MERGE, each of this desk's edits is read against the edition arriving: a field it now holds
    as the agent wrote it is dropped, so a later change of the lead's reaches this desk; one the lead
    changed otherwise stays the agent's unless the offer took the team's text; an own card the edition
@@ -400,6 +414,7 @@ function tellCarried(){
 export {
   carryCardLayer,
   carryAtBoot,
+  takeAsked,
   takeTeamText,
   teamTextTaken
 };
