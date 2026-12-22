@@ -13048,7 +13048,8 @@ ipcMain.handle("etiuda:signin-check", async (e) => {
   const since = Date.now() - signinCheckAt;
   if (since >= 0 && since < SIGNIN_CHECK_GAP_MS) return signinView(); /* plant:check-gap */
   signinCheckAt = Date.now();
-  await signinPressNow(true).catch(() => false);
+  /* Held up by the press a sign-in has just made, it asks all the same: the page then says Checked. */
+  if (!(await signinPressNow(true).catch(() => false))) await signinRenewNow({ person: true }).catch(() => "");
   return signinView();
 });
 /* The quiet renewal, for a desk holding a sign-in for a provider still offered: a new certificate kept and written, or the
