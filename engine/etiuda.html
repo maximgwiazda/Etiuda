@@ -15300,11 +15300,14 @@ What is typed here stays in this browser.`;
     } catch (_) {
     }
   });
+  function newConv() {
+    return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
   function blankTab(who) {
     return {
       id: "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       /* The conversation itself: a cleared tab keeps its id and starts another, and one brought back keeps its own. */
-      conv: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      conv: newConv(),
       title: "",
       customName: "",
       /* Seeded from the language on screen, which at boot is the one restored from storage and
@@ -15657,12 +15660,17 @@ What is typed here stays in this browser.`;
   var paxBlurWired = null;
   var paxTabId = null;
   function endPaxConversation(tb) {
-    if (tb && tb.paxNamed && !String(tb.pax || "").trim() && Array.isArray(tb.path) && tb.path.length) {
+    if (!tb || !tb.paxNamed || String(tb.pax || "").trim()) return;
+    const sent = Array.isArray(tb.path) && tb.path.length, held2 = rewordHeld(tb.conv);
+    tb.paxNamed = false;
+    tb.conv = newConv();
+    if (tb.id === activeTabId) rewordHand(tb.conv);
+    if (sent) {
       tb.path = [];
       tb.log = [];
-      tb.paxNamed = false;
       hooks.syncNextDock();
     }
+    if (held2) hooks.render();
   }
   function wirePaxBlur() {
     if (!pax || paxBlurWired === pax || typeof pax.addEventListener !== "function") return;

@@ -75,12 +75,13 @@ wireScreenTabsReturn(id => {
   try{ intentEl&&intentEl.focus({preventScroll:true}); }catch(_){}
 });
 
+function newConv(){ return "c"+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 /* A tab opens with the role given, the tab in front's, else the catalog's one role where it has exactly one. */
 function blankTab(who){
   return {
     id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
     /* The conversation itself: a cleared tab keeps its id and starts another, and one brought back keeps its own. */
-    conv:"c"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),
+    conv:newConv(),
     title:"",
     customName:"",
     /* Seeded from the language on screen, which at boot is the one restored from storage and
@@ -428,10 +429,16 @@ function activeHeard(field){
    tab's name and its filter's accent, and the rest of the snapshot, the scroll read included,
    waits for the save, which takes it anyway. */
 let paxBlurWired=null, paxTabId=null;
+/* A NAMED CONVERSATION ENDS WHEN ITS NAME BOX IS LEFT EMPTY: left, cleared by its x, or empty at a copy or a switch of tab. Emptied and
+   retyped without leaving the box is one name set right. What was sent goes, and the paraphrases with the old conversation's mark. */
 function endPaxConversation(tb){
-  if(tb && tb.paxNamed && !String(tb.pax||"").trim() && Array.isArray(tb.path) && tb.path.length){
-    tb.path=[]; tb.log=[]; tb.paxNamed=false; hooks.syncNextDock();
-  }
+  if(!tb || !tb.paxNamed || String(tb.pax||"").trim()) return;
+  const sent=Array.isArray(tb.path) && tb.path.length, held=rewordHeld(tb.conv);
+  tb.paxNamed=false;
+  tb.conv=newConv();
+  if(tb.id===activeTabId) rewordHand(tb.conv);
+  if(sent){ tb.path=[]; tb.log=[]; hooks.syncNextDock(); }
+  if(held) hooks.render();
 }
 function wirePaxBlur(){
   if(!pax || paxBlurWired===pax || typeof pax.addEventListener!=="function") return;

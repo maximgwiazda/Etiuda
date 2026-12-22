@@ -39,7 +39,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHOTS = process.env.CARD_SHOTS || "";
-const EXPECTED = 33;
+const EXPECTED = 34;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -591,6 +591,24 @@ try {
     const home = await cardFace(p, PLAIN);
     check(!there.on && home.on && home.text.indexOf(MARK) > -1,
       "cr16 an answer that arrives with another conversation in front, before the menu has left, is kept for the one that asked", { there: there.on, home: home.on });
+    await p.close();
+  }
+
+  /* cr17: the name box left empty ends the conversation, its paraphrase with it; a name set right without leaving the box keeps it. */
+  {
+    const p = await desk({});
+    await openMenu(p, PLAIN);
+    await press(p, "shorter", { ok: true, text: rewordOf(await raw(p, PLAIN)) });
+    const shown = async () => { await sleep(200); const f = await cardFace(p, PLAIN); return !!(f && f.on && f.text.indexOf(MARK) > -1); };
+    const type = async name => { await p.keyboard.type(name); await p.evaluate(() => document.getElementById("pax").blur()); };
+    await p.evaluate(() => { const x = document.getElementById("pax"); x.focus(); x.select(); });
+    await p.keyboard.press("Backspace");
+    await type("Wiktorja Planted");
+    const corrected = await shown();
+    await p.click("#paxClear");
+    await type("Piotr");
+    const next = await shown();
+    check(corrected && !next, "cr17 a name set right in the box keeps the paraphrase, and the box cleared and left for another customer's drops it", { corrected, next });
     await p.close();
   }
 
