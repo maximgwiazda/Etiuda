@@ -27220,9 +27220,12 @@ What is typed here stays in this browser.`;
     const waits = [];
     (Array.isArray(list2) ? list2 : []).forEach((h) => {
       if (!h || !open2 || typeof open2[h.kind] !== "function" || !h.typed || !Array.isArray(h.typed.fields)) return;
-      if (h.at !== eLayer()) {
+      const later = () => {
         h.waits = true;
         waits.push(h);
+      };
+      if (h.at !== eLayer()) {
+        later();
         return;
       }
       const was = { fields: h.typed.fields, keys: h.typed.keys || [], segs: h.typed.segs || [] };
@@ -27231,10 +27234,14 @@ What is typed here stays in this browser.`;
       try {
         line = open2[h.kind](h.entry);
       } catch (e) {
+        later();
         return;
       }
       const on = line ? null : h.entry;
-      if (modalEl.hidden || edPlaceKind !== h.kind || String(edEntry == null ? "" : edEntry) !== String(on == null ? "" : on)) return;
+      if (modalEl.hidden || edPlaceKind !== h.kind || String(edEntry == null ? "" : edEntry) !== String(on == null ? "" : on)) {
+        later();
+        return;
+      }
       if (line) {
         edAsNew(was, line);
         return;

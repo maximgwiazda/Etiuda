@@ -1570,18 +1570,20 @@ function edTypingNow(){
 /* The typing given back to its person: each editor opened again on its entry by `open[kind]`, and the fields the person typed put back over
    what the entry holds now, as a change made elsewhere is met (edMergeUnder). Where a typed field changed underneath, the editor says the
    entry changed elsewhere. An entry no longer here opens as a new one holding everything that was in its boxes. Typing made in
-   another catalog's layer opens nothing, so that no catalog takes another's words: it is returned, marked as waiting for its own. */
+   another catalog's layer opens nothing, so that no catalog takes another's words. That, and typing whose editor did not open, is returned
+   marked as waiting, for the next switch or start. */
 function edTypingBack(list, open){
   const waits=[];
   (Array.isArray(list) ? list : []).forEach(h=>{
     if(!h || !open || typeof open[h.kind]!=="function" || !h.typed || !Array.isArray(h.typed.fields)) return;
-    if(h.at!==eLayer()){ h.waits=true; waits.push(h); return; }
+    const later=()=>{ h.waits=true; waits.push(h); };
+    if(h.at!==eLayer()){ later(); return; }
     const was={fields:h.typed.fields, keys:h.typed.keys||[], segs:h.typed.segs||[]};
     const base=h.base && Array.isArray(h.base.fields) ? h.base : null;
     let line;
-    try{ line=open[h.kind](h.entry); }catch(e){ return; }
+    try{ line=open[h.kind](h.entry); }catch(e){ later(); return; }
     const on=line ? null : h.entry;
-    if(modalEl.hidden || edPlaceKind!==h.kind || String(edEntry==null ? "" : edEntry)!==String(on==null ? "" : on)) return;
+    if(modalEl.hidden || edPlaceKind!==h.kind || String(edEntry==null ? "" : edEntry)!==String(on==null ? "" : on)){ later(); return; }
     if(line){ edAsNew(was, line); return; }
     const keep=base ? edTouched(was, base) : null;
     const under=keep ? edChangedUnder(base, was, edTyped(), keep) : null;
