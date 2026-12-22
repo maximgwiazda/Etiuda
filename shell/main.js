@@ -14551,7 +14551,7 @@ function typingBack(id) {
   typingOpened = true;
   try { kept = JSON.parse(safeStorage.decryptString(raw)); } catch { kept = null; }
   if (!kept || kept.v !== 1 || !tabsTyped(kept) || kept.who !== tabsWho || (signinWorksNow() && !typingMine())) {
-    try { fs.renameSync(typingAt(TYPING_FILE), typingAt(TYPING_UNREAD)); } catch (e) { typingOpened = false; console.error("etiuda: the typing kept could not be put by - " + e.message); }
+    try { renamePatiently(typingAt(TYPING_FILE), typingAt(TYPING_UNREAD)); } catch (e) { typingOpened = false; console.error("etiuda: the typing kept could not be put by - " + e.message); }
     return;
   }
   let here = null;
