@@ -11491,8 +11491,10 @@ function signinFileRead(text, packed) {
   if (d.licenceManaged === true) out.licenceManaged = true;
   /* When Microsoft last refused this desk's sign-in for the picture's scope: asked without it until PICTURE_OFF_MS has passed. */
   if (Number.isSafeInteger(d.pictureOff) && d.pictureOff > 0) out.pictureOff = d.pictureOff; /* plant:picture-off-file */
-  if (/^(?:none|[0-9a-f]{64})$/.test(String(d.pictureSent))) out.pictureSent = String(d.pictureSent); /* plant:picture-sent-file */
-  if (d.pictureGone === true) out.pictureGone = true;
+  const sentAs = /^[0-9a-f]{64}:(?:none|[0-9a-f]{64})$/;
+  if (sentAs.test(String(d.pictureSent))) out.pictureSent = String(d.pictureSent); /* plant:picture-sent-file */
+  const w = d.pictureWait;
+  if (w && sentAs.test(String(w.sent)) && Number.isSafeInteger(w.until)) out.pictureWait = { sent: String(w.sent), until: w.until }; /* plant:picture-wait-file */
   return out;
 }
 /* THE FILE'S MARK: as signin.json is written this desk's key signs the certificate's signature, the code and the revocation list the
@@ -11532,7 +11534,7 @@ function signinFileText(s) {
   const revoked = signinRevokedNext(s.revoked || null, s.held ? s.held.revoked : null);
   return JSON.stringify(Object.assign({ format: 2, held: s.held ? Object.assign({}, s.held, { revoked: undefined }) : null }, s.out ? { out: s.out } : {},
     revoked ? { revoked } : {}, s.licenceManaged ? { licenceManaged: true } : {}, s.pictureOff > 0 ? { pictureOff: s.pictureOff } : {},
-    s.pictureSent ? { pictureSent: s.pictureSent } : {}, s.pictureGone ? { pictureGone: true } : {}), null, 1) + "\n";
+    s.pictureSent ? { pictureSent: s.pictureSent } : {}, s.pictureWait ? { pictureWait: s.pictureWait } : {}), null, 1) + "\n";
 }
 
 /* The sign-in's wiring: the person's click, the browser, the service, seat.json, the quiet renewal and what the page is told.
@@ -12884,8 +12886,8 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       if (got.pictureDropped) { signinState().pictureOff = Date.now(); signinSave(); } /* plant:picture-off-keep */
       signinFlush();
       if ((ans.ok || ans.reason === "full") && typeof signinNameTake === "function") signinNameTake(got.idToken);
-      if (ans.ok || ans.reason === "full") delete signinState().pictureSent; /* plant:picture-resend */
-      if ((ans.ok || ans.reason === "full") && typeof signinPictureTake === "function") signinPictureTake(p.id, got).then(() => signinPictureShare()).catch(() => false); /* plant:picture-signin */
+      if (ans.ok || ans.reason === "full") { delete signinState().pictureSent; delete signinState().pictureWait; } /* plant:picture-resend */
+      if ((ans.ok || ans.reason === "full") && typeof signinPictureTake === "function") signinPictureTake(p.id, got, true).catch(() => false); /* plant:picture-signin */
       if (ans.ok && ans.cert) {
         storeEndAgain().catch(() => false); storeLeaveNow(null);
         await storeStartSeated(); /* plant:start-before-told */
@@ -12959,7 +12961,7 @@ function signinLeave(s, me, sent) {
   if (typeof storeTabsTurn === "function") storeTabsTurn(); /* before another account's sign-in goes on */
   if (typeof signinNameForget === "function") signinNameForget(); /* plant:name-forget-leave */
   if (typeof signinPictureKeep === "function") signinPictureKeep(null); /* plant:picture-forget-leave */
-  delete s.pictureSent; delete s.pictureGone;
+  delete s.pictureSent; delete s.pictureWait;
   if (typeof signinRelaySeatClear === "function") signinRelaySeatClear("out"); /* plant:relay-seat-leave */
   storeForget();
   /* Signed out, the account's organisation no longer stands in for this desk: Buy, which needs no sign-in, is offered again. */
@@ -13130,7 +13132,7 @@ async function signinRenewNow(o) {
   signinSave();
   signinFlush();
   if (r.idToken && typeof signinNameTake === "function") signinNameTake(r.idToken);
-  if (r.idToken && s.held && typeof signinPictureTake === "function") signinPictureTake(s.held.provider, { idToken: r.idToken }).then(() => signinPictureShare()).catch(() => false); /* plant:picture-renew */
+  if (r.idToken && s.held && typeof signinPictureTake === "function") signinPictureTake(s.held.provider, { idToken: r.idToken }).catch(() => false); /* plant:picture-renew */
   if (typeof signinMoveNow === "function") signinMoveNow(); /* plant:move-renew */
   if (typeof signinJoinKnockNow === "function") signinJoinKnockNow(); /* plant:knock-renew */
   if (typeof signinOrderNow === "function") signinOrderNow();
@@ -13250,12 +13252,48 @@ function signinPictureType(b) {
 }
 /* THE ACCOUNT'S PICTURE AT THE LICENCE SERVICE (person/picture), shown beside the person's name in their leaders' lists: cut square from
    its middle at PICTURE_SIDE, a JPEG within PICTURE_SEND_MAX, signed by the desk's key over the service's bytes (requests.mjs
-   personPictureBytes), and sent only when the picture kept differs from the one sent, so a desk and a Studio of one person never send back and
-   forth; each sign-in sends it again. */
-const PICTURE_SIDE = 96, PICTURE_SEND_MAX = 8192, PICTURE_BODY_MAX = 12 * 1024;
+   personPictureBytes). ONLY WHAT A LOOK AT THE PROVIDER HAS JUST FOUND IS SENT, with the time of that look, so a failed look sends nothing and
+   an older picture never replaces a newer one. It is sent only where it differs from the one the service last answered for (pictureSent: this
+   key and the SHA-256 sent, or "none"), so a desk and a Studio of one person never send back and forth; each sign-in sends it again. */
+const PICTURE_SIDE = 96, PICTURE_SEND_MAX = 8192, PICTURE_BODY_MAX = 12 * 1024, PICTURE_WAIT_DAY = 24 * 60 * 60 * 1000;
 const PICTURE_SEND_LINE = "etiuda-licence-person-picture";
 function personPictureBytes(o) {
-  return Buffer.from(PICTURE_SEND_LINE + "\n" + [o.from, o.hash, o.key, o.t].map(String).join("\n"), "utf8");
+  return Buffer.from(PICTURE_SEND_LINE + "\n" + [o.from, o.hash, o.key, o.at, o.t].map(String).join("\n"), "utf8");
+}
+/* APP0 of sixteen bytes naming JFIF, which has room for no thumbnail; the segment at `at`, ending at `end`. */
+const jfifAt = (b, at, end) => b[at + 1] === 0xe0 && end - at === 18 && b[at + 4] === 0x4a && b[at + 5] === 0x46 && b[at + 6] === 0x49 && b[at + 7] === 0x46 && b[at + 8] === 0;
+/* What a sender makes of an encoder's JPEG before it hashes it: SOI, one JFIF APP0 if there is one, the tables, the frame, the scans and
+   EOI, every other segment dropped and nothing kept after the end. Null for what is no whole JPEG. Nothing is decoded or encoded. */
+function pictureNormalise(b) {
+  if (!(b instanceof Uint8Array) || b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null;
+  const kept = [b.subarray(0, 2)];
+  let at = 2, scan = false, jfif = false;
+  while (at + 1 < b.length) {
+    const m = b[at + 1];
+    if (b[at] !== 0xff || m === 0x00 || (m >= 0xd0 && m <= 0xd7)) { /* a scan's own bytes */
+      if (!scan) return null;
+      let end = at + (b[at] === 0xff ? 2 : 1);
+      while (end < b.length && b[end] !== 0xff) end++;
+      kept.push(b.subarray(at, end));
+      at = end;
+      continue;
+    }
+    if (m === 0xff) { at++; continue; }
+    if (m === 0xd9) {
+      kept.push(b.subarray(at, at + 2));
+      const out = new Uint8Array(kept.reduce((n, x) => n + x.length, 0));
+      kept.reduce((n, x) => (out.set(x, n), n + x.length), 0);
+      return out;
+    }
+    const end = at + 2 + ((b[at + 2] << 8) | b[at + 3]);
+    if (!(end >= at + 4) || end > b.length) return null;
+    const first = !jfif && jfifAt(b, at, end);
+    if (first || [0xc0, 0xc1, 0xc2, 0xc4, 0xda, 0xdb, 0xdd].includes(m)) kept.push(b.subarray(at, end)); /* plant:picture-normalised */
+    jfif = jfif || first;
+    scan = scan || m === 0xda;
+    at = end;
+  }
+  return null;
 }
 /* Null where there is none to be had: a GIF or a WebP is read by no nativeImage, and the service is then told there is none. */
 function signinPictureSmall(url) {
@@ -13264,43 +13302,77 @@ function signinPictureSmall(url) {
   const { width, height } = img.getSize(), side = Math.min(width, height);
   const square = img.crop({ x: Math.floor((width - side) / 2), y: Math.floor((height - side) / 2), width: side, height: side })
     .resize({ width: PICTURE_SIDE, height: PICTURE_SIDE, quality: "best" });
-  for (const q of [85, 70, 55, 40, 25]) { const jpeg = square.toJPEG(q); if (jpeg.length <= PICTURE_SEND_MAX) return jpeg; }
+  for (const q of [85, 70, 55, 40, 25]) {
+    /* What the encoder writes beside the picture is dropped before it is hashed or signed. */
+    const jpeg = pictureNormalise(square.toJPEG(q)); /* plant:picture-small-normalised */
+    if (jpeg && jpeg.length <= PICTURE_SEND_MAX) return Buffer.from(jpeg);
+  }
   return null;
 }
-let signinPictureSharing = null;
-/* Never rejects; true where the service kept what was sent. */
-function signinPictureShare() {
-  if (!signinPictureSharing) signinPictureSharing = signinPictureSend().catch(() => false).finally(() => { signinPictureSharing = null; });
+let signinPictureSharing = Promise.resolve();
+/* Sends what a look found for `who` (`url`, or null for an account with none) after any send before it; never rejects, true where the
+   service kept it. */
+function signinPictureShare(who, url, at) {
+  signinPictureSharing = signinPictureSharing.then(() => signinPictureSend(who, url, at)).catch(() => false);
   return signinPictureSharing;
 }
-async function signinPictureSend() {
+function signinPictureShared() { return signinPictureSharing; }
+/* A refusal waited out: the picture it was for is fetched again and sent. */
+function signinPictureDue() { const w = signinState().pictureWait; return !!w && !(w.until > Date.now()); }
+async function signinPictureSend(who, url, fetched) {
   const s = signinState(), held = s.held, me = held ? signinIdentity(false) : null;
-  if (!me) return false;
-  const who = storeWho(held), url = signinPictureNow(held), source = url ? crypto.createHash("sha256").update(url).digest("hex") : s.pictureGone === true ? "none" : "";
-  if (!source || s.pictureSent === source) return false; /* plant:picture-send-once */
-  const small = url ? signinPictureSmall(url) : null, t = Date.now();
+  if (!me || storeWho(held) !== who) return false; /* plant:picture-account */
+  const small = url ? signinPictureSmall(url) : null, t = Date.now(), at = Math.min(fetched, t);
   const hash = small ? crypto.createHash("sha256").update(small).digest("hex") : "-";
-  const sig = String(signinSign(personPictureBytes({ from: "desk", hash, key: me.key, t })) || ""); /* plant:picture-signed */
-  const res = await signinServiceAsk((u, init) => deskFetch(u, init), storeServiceAt("person/picture"), { from: "desk", key: me.key, picture: small ? small.toString("base64") : "", t, sig });
+  const sent = me.key + ":" + (small ? hash : "none");
+  if (s.pictureSent === sent || (s.pictureWait && s.pictureWait.sent === sent && !signinPictureDue())) return false; /* plant:picture-send-once */
+  const sig = String(signinSign(personPictureBytes({ from: "desk", hash, key: me.key, at, t })) || ""); /* plant:picture-signed */
   let j = null;
-  try { j = JSON.parse(Buffer.from(res && res.bytes || []).toString("utf8")); } catch { j = null; }
-  if (!res || res.status !== 200 || !j || j.ok !== true || j.kept !== true || storeWho(signinState().held) !== who) return false; /* plant:picture-kept */
-  signinState().pictureSent = source;
-  signinSave();
-  return true;
+  try {
+    const res = await signinServiceAsk((u, init) => deskFetch(u, init), storeServiceAt("person/picture"), { from: "desk", key: me.key, picture: small ? small.toString("base64") : "", at, t, sig });
+    j = JSON.parse(Buffer.from(res && res.bytes || []).toString("utf8"));
+  } catch { j = null; }
+  if (storeWho(signinState().held) !== who) return false;
+  if (j && j.ok === true) {
+    /* Kept, or not to be: either way answered, and asked again only at the next sign-in. */
+    signinState().pictureSent = sent; /* plant:picture-answered */
+    delete signinState().pictureWait;
+    signinSave();
+    return j.kept === true;
+  }
+  /* Refused: nothing for a day. */
+  if (j && j.ok === false && j.reason !== "slow-down" && j.reason !== "unavailable") {
+    signinState().pictureWait = { sent, until: Date.now() + PICTURE_WAIT_DAY }; /* plant:picture-wait */
+    signinSave();
+    return false;
+  }
+  /* Not answered: nothing to say of it, so the next look fetches again. */
+  const k = signinPictureRead();
+  if (url && k && k.url === url) signinPictureKeep(Object.assign({}, k, { source: "" })); /* plant:picture-refetch */
+  return false;
 }
 /* The picture of `provider`'s account just seated or renewed, `got` the sign-in's {idToken, pictureToken}: asked only where there is one to
-   ask (Google's only where its address is new); true where what is kept changed. Never rejects. */
-async function signinPictureTake(provider, got) {
+   ask (Google's only where its address is new), and what a look finds is sent; true where what is kept changed. Never rejects. */
+async function signinPictureTake(provider, got, signingIn) {
   try {
     const held = signinState().held, who = held && held.provider === provider ? storeWho(held) : "";
     if (!who) return false;
     let url = "", headers = {};
     if (provider === "google") {
       const c = signinClaims(String(got && got.idToken || "")) || {};
+      /* Google's token at a sign-in naming the account and no picture says there is none; a renewal's says nothing. */
+      if (signingIn && c.picture === undefined && ["name", "given_name", "family_name", "profile", "locale"].some((n) => typeof c[n] === "string" && !!c[n])) { /* plant:picture-google-none */
+        const had = !!signinPictureNow(held);
+        signinPictureKeep(null);
+        signinPictureShare(who, null, Date.now());
+        if (had) tellSignin();
+        return had;
+      }
       url = typeof c.picture === "string" && PICTURE_GOOGLE.test(c.picture) ? c.picture : "";
       const k = signinPictureRead();
-      if (!url || (k && k.who === who && k.source === url)) return false; /* plant:picture-new-only */
+      /* A sign-in naming the address already kept is a look at it: sent with this time. */
+      if (signingIn && url && k && k.who === who && k.source === url) { signinPictureShare(who, k.url, Date.now()); return false; } /* plant:picture-same-address */
+      if (!url || (k && k.who === who && k.source === url && !signinPictureDue())) return false; /* plant:picture-new-only */
     } else if (provider === "microsoft" && got && typeof got.pictureToken === "string" && got.pictureToken) {
       url = PICTURE_GRAPH;
       headers = { authorization: "Bearer " + got.pictureToken };
@@ -13315,11 +13387,12 @@ async function signinPictureTake(provider, got) {
     if (provider === "microsoft" && res.status !== 200 && res.status !== 429 && (res.status < 500 || res.status === 501)) res = await ask(PICTURE_GRAPH_PLAIN); /* plant:picture-fallback */
     const bytes = res.status === 200 ? await signinPictureBytes(res) : null;
     if (storeWho(signinState().held) !== who) return false;
-    if (res.status === 404 && provider === "microsoft") { const had = !!signinPictureNow(held); signinPictureKeep(null); signinState().pictureGone = true; signinSave(); if (had) tellSignin(); return had; } /* plant:picture-none */
+    if (res.status === 404 && provider === "microsoft") { const had = !!signinPictureNow(held); signinPictureKeep(null); signinPictureShare(who, null, Date.now()); if (had) tellSignin(); return had; } /* plant:picture-none */
     const type = bytes ? signinPictureType(bytes) : ""; /* plant:picture-type */
     if (!type) return false;
-    signinPictureKeep({ who: who, provider: provider, source: provider === "google" ? url : "graph", url: "data:image/" + type + ";base64," + bytes.toString("base64") });
-    if (signinState().pictureGone) { delete signinState().pictureGone; signinSave(); }
+    const data = "data:image/" + type + ";base64," + bytes.toString("base64");
+    signinPictureKeep({ who: who, provider: provider, source: provider === "google" ? url : "graph", url: data });
+    signinPictureShare(who, data, Date.now()); /* plant:picture-share */
     tellSignin();
     return true;
   } catch { return false; }
