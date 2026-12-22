@@ -4849,22 +4849,15 @@ function managedPolicy() {
   if (policyWaits()) return Object.assign({}, MANAGED_WAITING); /* plant:mp-waits */
   return managedPolicyFrom(joinPolicyRead && joinPolicyRead.values);
 }
-/* THE DESK'S OPTIONAL CUSTOMER MODEL (board 992). Off by default; on, the organisation's own service ranks the search and the
-   suggestions, and deskAiConfig is the one place its address and key are handed on. The person's choice and fields are kept in
-   desk-ai.json beside desk.json, the key apart in desk-ai-key.json, sealed by safeStorage with the address it was given for,
-   and machine policy wins field by field. Nothing in this part makes a request. */
-const DESK_AI_FILE = "desk-ai.json";
-const DESK_AI_KEY_FILE = "desk-ai-key.json";
-const DESK_AI_KIND = "etiuda-desk-ai";
-const DESK_AI_KEY_KIND = "etiuda-desk-ai-key";
-/* Each service's published address, the one used only where neither the person nor the policy named one, "" meaning one
-   must be given: the adapter module's table, the only one, so Settings, the policy and the requests cannot disagree. */
+/* THE DESK'S OPTIONAL CUSTOMER MODEL. Off by default; machine policy alone turns it on and gives the service, its address,
+   the model and the key, and deskAiConfig is the one place they are handed on. Nothing of it is kept on this computer.
+   Nothing in this part makes a request. */
+/* Each service's published address, the one used only where the policy named none, "" meaning one must be given: the
+   adapter module's table, the only one, so the policy and the requests cannot disagree. */
 const DESK_AI_SERVICES = deskAi.PROVIDERS;
 const DESK_AI_MODEL_MAX = 256;
 const DESK_AI_KEY_MAX = 8192;
 const DESK_AI_CONTROL_RE = /[\x00-\x1f\x7f]/;
-/* The connection test's whole question: a fixed prompt, and no catalog text with it, the one the door sends. */
-const DESK_AI_TEST_PROMPT = deskAi.TEST_PROMPT;
 function deskAiService(provider) {
   return typeof provider === "string" && Object.prototype.hasOwnProperty.call(DESK_AI_SERVICES, provider) ? DESK_AI_SERVICES[provider] : null;
 }
@@ -4872,9 +4865,9 @@ function deskAiService(provider) {
  *  whole; "" where it is not https or carries a user, a password, a query or a fragment. */
 function deskAiEndpointShape(text, provider) { return deskAi.endpointShape(text, provider); }
 /* MACHINE POLICY FOR THE OPTION, from policyValues' reading: AiProvider, AiEndpoint, AiModel and AiKey, the values Studio's
-   template names, and the desk's own switch DeskOrganisationModel, 1 for on and 0 for off, either one fixed here, absent or
-   empty leaving the choice to the person. Strings are taken as written, an expandable one too. A value that cannot be used is
-   left out alone and named in `ignored`. Answers {on: true, false or null, provider, endpoint, model, key, ignored}. */
+   template names, and the desk's own switch DeskOrganisationModel, 1 for on and 0 for off. Strings are taken as written, an
+   expandable one too. A value that cannot be used is left out alone and named in `ignored`. Answers {on: true, false or null,
+   provider, endpoint, model, key, ignored}. */
 function deskAiPolicyFrom(values) {
   const out = { on: null, provider: "", endpoint: "", model: "", key: "", ignored: [] };
   if (!values) return out;
@@ -4906,197 +4899,54 @@ function deskAiPolicyFrom(values) {
   if (key) { if (held(key, DESK_AI_KEY_MAX)) out.key = key; else out.ignored.push("AiKey"); }
   return out;
 }
-/** The person's fields `me` ({choice, provider, endpoint, model}) under `org` (deskAiPolicyFrom's answer), policy first, field
- *  by field: {on, provider, given, endpoint, model, managed, keyAway}, `given` the address written and `endpoint` the one a
- *  request would go to. `keyAway` is true where the policy set a key and that address is neither the policy's own nor, with
- *  none set, the service's published one, since the organisation's key never goes to an address typed here. Pure. */
-function deskAiJoin(me, org) {
-  const p = me || {}, o = org || {};
-  const pick = (a, b) => (a ? { value: a, managed: true } : { value: typeof b === "string" ? b : "", managed: false });
-  const choiceSet = o.on === true || o.on === false;
-  const provider = pick(o.provider, p.provider), model = pick(o.model, p.model);
+/** What the policy's values (deskAiPolicyFrom's answer) make: {on, provider, endpoint, model, key, keyNoService}, `endpoint`
+ *  where a request would go, "" where it cannot. `keyNoService` is a key with neither a service nor an address named. Pure. */
+function deskAiJoin(org) {
+  const o = org || {};
+  const service = deskAiService(o.provider);
   const endpointBad = Array.isArray(o.ignored) && o.ignored.indexOf("AiEndpoint") > -1; /* plant:policy-bad-endpoint */
-  /* The person's address belongs to the service the person chose, so it is not carried over to another the policy chose. */
-  const endpoint = pick(o.endpoint, o.provider && o.provider !== p.provider ? "" : p.endpoint);
-  const service = deskAiService(provider.value);
-  const at = !service || endpointBad ? "" : endpoint.value ? deskAiEndpointShape(endpoint.value, provider.value) : service.endpoint;
-  /* A policy key goes only to a service or address the policy itself named, never to a vendor chosen here alone. */
-  const keyUnpinned = !!o.key && !provider.managed && !endpoint.managed && !endpointBad; /* plant:policy-key-pinned-service */
-  const home = !endpointBad && !keyUnpinned && (endpoint.managed || (at !== "" && service && at === service.endpoint));
-  return {
-    on: choiceSet ? o.on : p.choice === "organisation",
-    provider: provider.value, given: endpointBad ? "" : endpoint.value, endpoint: at, model: model.value,
-    managed: { choice: choiceSet, provider: provider.managed, endpoint: endpoint.managed || endpointBad, model: model.managed, key: !!o.key },
-    keyAway: !!o.key && !home, keyNoService: keyUnpinned,
-  };
+  const at = !service || endpointBad ? "" : o.endpoint ? deskAiEndpointShape(o.endpoint, o.provider) : service.endpoint;
+  return { on: o.on === true, provider: o.provider || "", endpoint: at, model: o.model || "", key: o.key || "",
+    keyNoService: !!o.key && !o.provider && !o.endpoint && !endpointBad };
 }
-function deskAiReadyOf(j, key) { return !!(j && deskAiService(j.provider) && j.endpoint && j.model && key); }
-/** What Settings is told, the key never among it: whether one is in force, and nothing of it. Pure. */
-function deskAiAnswer(j, keyIn, ignored, sealable, stored) {
+function deskAiReadyOf(j) { return !!(j && deskAiService(j.provider) && j.endpoint && j.model && j.key); }
+/** What Settings is told, the key never among it. Pure. */
+function deskAiAnswer(j, ignored) {
   let host = "";
   try { host = j.endpoint ? new URL(j.endpoint).host : ""; } catch { host = ""; }
-  return {
-    choice: j.on ? "organisation" : "builtin", on: !!j.on, ready: !!j.on && deskAiReadyOf(j, keyIn),
-    provider: j.provider, endpoint: j.given, at: j.endpoint, host: host, model: j.model,
-    keyKept: !!keyIn || !!stored, keyAway: !!j.keyAway, keyNoService: !!j.keyNoService, managed: Object.assign({}, j.managed),
-    ignored: Array.isArray(ignored) ? ignored.slice() : [], sealable: !!sealable,
-    services: Object.keys(DESK_AI_SERVICES).map(id => ({ id: id, endpoint: DESK_AI_SERVICES[id].endpoint })),
-  };
-}
-/** Why a save from Settings is refused, or "": a field machine policy set ("managed"), a choice, a service, an address, a model
- *  or a key this desk cannot hold, each by its own name. `fields` holds only the strings the page sent. Pure. */
-function deskAiRefusal(fields, j) {
-  const f = fields || {}, has = k => typeof f[k] === "string";
-  if (["choice", "provider", "endpoint", "model", "key"].some(k => has(k) && j.managed[k])) return "managed";
-  if (has("choice") && f.choice !== "organisation" && f.choice !== "builtin") return "choice";
-  if (has("provider") && f.provider !== "" && !deskAiService(f.provider)) return "provider";
-  if (has("endpoint") && f.endpoint.trim() !== "" && !deskAiEndpointShape(f.endpoint, has("provider") ? f.provider : j.provider)) return "endpoint";
-  if (has("model") && (f.model.trim().length > DESK_AI_MODEL_MAX || DESK_AI_CONTROL_RE.test(f.model))) return "model";
-  if (has("key") && (f.key.trim().length > DESK_AI_KEY_MAX || DESK_AI_CONTROL_RE.test(f.key.trim()))) return "key";
-  return "";
+  return { on: !!j.on, ready: !!j.on && deskAiReadyOf(j), provider: j.provider, host: host, model: j.model,
+    keyNoService: !!j.keyNoService, ignored: Array.isArray(ignored) ? ignored.slice() : [] };
 }
 function deskAiPath(name) { return path.join(app.getPath("userData"), name); }
-/* The person's own choice and fields, or the defaults, off, where the file is absent or not of this kind. */
-function deskAiPerson() {
-  const none = { choice: "builtin", provider: "", endpoint: "", model: "" };
-  let doc = null;
-  try { doc = JSON.parse(fs.readFileSync(deskAiPath(DESK_AI_FILE), "utf8")); } catch { return none; }
-  if (!doc || typeof doc !== "object" || doc.kind !== DESK_AI_KIND || doc.format !== 1) return none;
-  const str = v => (typeof v === "string" ? v : "");
-  return { choice: doc.choice === "organisation" ? "organisation" : "builtin", provider: str(doc.provider), endpoint: str(doc.endpoint), model: str(doc.model) };
-}
-/* The person's key as sealed, {for, key}, or null where there is none or this account cannot open it. ONLY A SAVE FROM SETTINGS
-   READS IT WHOLE, to carry the key to the address the person chose; a request takes it through deskAiKeyFor alone. */
-function deskAiKeyInner() {
-  try {
-    const doc = JSON.parse(fs.readFileSync(deskAiPath(DESK_AI_KEY_FILE), "utf8"));
-    if (!doc || doc.kind !== DESK_AI_KEY_KIND || doc.format !== 1 || typeof doc.sealed !== "string") return null;
-    const inner = JSON.parse(safeStorage.decryptString(Buffer.from(doc.sealed, "base64")));
-    return inner && typeof inner.for === "string" && typeof inner.key === "string" && inner.key ? inner : null;
-  } catch { return null; }
-}
-/* The person's key where it was given for `endpoint`, else "": a key goes only to the address it was sealed with. */
-function deskAiKeyFor(endpoint) {
-  if (!endpoint) return "";
-  const inner = deskAiKeyInner();
-  return inner && inner.for === endpoint ? inner.key : "";
-}
 function deskAiPolicy() {
   try { readJoinPolicy("en"); } catch { /* no policy is read as none */ }
   return deskAiPolicyFrom(joinPolicyRead && joinPolicyRead.values);
 }
-/* WHAT IS IN FORCE, KEPT IN MEMORY: every search, picker opening and the page's two-second look asks deskAiConfig, so the two
-   files are read and the key unsealed once, and again only after deskAiForget (every save or forget from Settings), a file
-   change on disk (such as deleting the key file) or a new reading of machine policy (at most once a minute). */
-let deskAiKept = null;
-function deskAiForget() { deskAiKept = null; }
-/* Everything in force now: {joined, policy, key}, the key the one a request would carry, "" where none would go. */
-function deskAiNow() {
-  const policy = deskAiPolicy();
-  const stampOf = name => { try { const st = fs.statSync(deskAiPath(name)); return st.mtimeMs + ":" + st.size; } catch { return ""; } };
-  const stamp = stampOf(DESK_AI_FILE) + "|" + stampOf(DESK_AI_KEY_FILE);
-  if (deskAiKept && deskAiKept.from === joinPolicyRead && deskAiKept.stamp === stamp) return deskAiKept.now; /* plant:desk-ai-key-stamp */
-  const joined = deskAiJoin(deskAiPerson(), policy);
-  const key = policy.key ? (joined.keyAway ? "" : policy.key) : deskAiKeyFor(joined.endpoint);
-  const now = { joined: joined, policy: policy, key: key };
-  deskAiKept = { from: joinPolicyRead, stamp: stamp, now: now };
-  return now;
-}
 /** THE ONE PLACE THE ADDRESS AND THE KEY ARE HANDED ON. Null while the option is off or anything a request needs is missing;
- *  else {provider, endpoint, model, key, managed}, endpoint the address a request goes to, as deskAiEndpointShape writes it.
- *  Null on a harness launch too, as the note look is, so no test start sends a query to a service configured on this desk. */
+ *  else {provider, endpoint, model, key}, endpoint the address a request goes to, as deskAiEndpointShape writes it. Null on a
+ *  harness launch too, as the note look is, so no test start sends a query to a service this computer's policy sets. */
 function deskAiConfig() {
   if (harnessLaunch()) return null;
-  if (policyWaits()) return null; /* plant:ai-waits */
-  let now = null;
-  try { now = deskAiNow(); } catch { return null; }
-  const j = now.joined;
-  if (!j.on || !deskAiReadyOf(j, now.key)) return null;
-  return { provider: j.provider, endpoint: j.endpoint, model: j.model, key: now.key, managed: Object.assign({}, j.managed) };
+  let j = null;
+  try { j = deskAiJoin(deskAiPolicy()); } catch { return null; }
+  if (!j.on || !deskAiReadyOf(j)) return null;
+  return { provider: j.provider, endpoint: j.endpoint, model: j.model, key: j.key };
 }
 function deskAiSettings() {
-  const now = deskAiNow(), inner = now.policy.key ? null : deskAiKeyInner();
-  return deskAiAnswer(now.joined, !!now.key, now.policy.ignored, branchSealable(), !!(inner && inner.for === ""));
+  const policy = deskAiPolicy();
+  return deskAiAnswer(deskAiJoin(policy), policy.ignored);
 }
-/* A save from Settings: only the fields sent change, and a key typed is sealed for the address the save leaves in force. A key
-   kept for one address is forgotten by a save that moves to another (below). An empty key leaves the kept one as it is.
-   Answers {ok, why, keyDropped, settings}, settings as deskAiSettings, and writes nothing where it refuses. */
-function deskAiSave(fields) {
-  const f = {};
-  if (fields && typeof fields === "object") {
-    for (const k of ["choice", "provider", "endpoint", "model", "key"]) if (typeof fields[k] === "string") f[k] = fields[k];
+/* Nothing of the AI service is kept on this computer, so a choice or a key found in this folder is removed at the start. */
+function deskAiClearSaved() {
+  for (const name of ["desk-ai-key.json", "desk-ai.json"]) {
+    try { fs.unlinkSync(deskAiPath(name)); } catch { /* none was there */ }
   }
-  let before = null;
-  deskAiForget();
-  try { before = deskAiNow(); } catch { return { ok: false, why: "unwritten", settings: null }; }
-  const answer = () => { deskAiForget(); try { return deskAiSettings(); } catch { return null; } };
-  const why = deskAiRefusal(f, before.joined);
-  if (why) return { ok: false, why: why, settings: answer() };
-  const me = deskAiPerson();
-  const provider = f.provider !== undefined ? f.provider : me.provider;
-  const next = {
-    choice: f.choice !== undefined ? f.choice : me.choice, provider: provider,
-    endpoint: f.endpoint !== undefined ? (f.endpoint.trim() ? deskAiEndpointShape(f.endpoint, provider) : "") : me.endpoint,
-    model: f.model !== undefined ? f.model.trim() : me.model,
-  };
-  const after = deskAiJoin(next, before.policy);
-  const typed = f.key !== undefined ? f.key.trim() : "";
-  const moves = f.provider !== undefined || f.endpoint !== undefined;
-  const kept = before.policy.key || !moves ? null : deskAiKeyInner();
-  /* A KEY NEVER FOLLOWS A CHANGED ADDRESS (finding 1 of the 992 review, as Studio's a9a3c5bc): a key kept for a real
-     address is forgotten by a save that moves to another and no key typed, and Settings says to give it again. Only a key
-     typed before any address was named, sealed for "", goes to the first address named. */
-  const carried = kept && kept.for === "" && after.endpoint ? kept.key : "";
-  const dropped = !typed && !carried && !!kept && kept.for !== "" && kept.for !== after.endpoint;
-  const key = typed || carried;
-  if (key && !branchSealable()) return { ok: false, why: keyringAbsent(safeStorage, process.platform) ? "keyring" : "unsealed", settings: answer() }; /* plant:ai-key-keyring */
-  try {
-    if (key) {
-      const sealed = safeStorage.encryptString(JSON.stringify({ for: after.endpoint, key: key })).toString("base64");
-      writeReplacing(deskAiPath(DESK_AI_KEY_FILE), JSON.stringify({ format: 1, kind: DESK_AI_KEY_KIND, sealed: sealed }));
-    } else if (dropped) fs.unlinkSync(deskAiPath(DESK_AI_KEY_FILE));
-    writeReplacing(deskAiPath(DESK_AI_FILE), JSON.stringify(Object.assign({ format: 1, kind: DESK_AI_KIND }, next), null, 2) + "\n");
-  } catch { return { ok: false, why: "unwritten", settings: answer() }; }
-  return { ok: true, why: "", keyDropped: dropped, settings: answer() };
-}
-/* The door's one ask of `config` with the test's fixed prompt (shell/desk-ai.cjs connectionTest), answered {ok, why, ms,
-   status}: why "busy", "late", "unreached" or "answer" (an error or an answer with no text), ms the service's own time. */
-function deskAiProbe(config, prompt) {
-  if (!config || prompt !== DESK_AI_TEST_PROMPT) return Promise.resolve({ ok: false, why: "none" });
-  return deskAi.connectionTest(deskAiFetch, config).then(r => ({ ok: r.ok === true, why: r.ok === true ? "" : String(r.why || "answer"),
-    ms: r.ms, status: r.status }));
-}
-/* The connection test, on the fields in force: the fixed prompt, through the door. Answers {ok, why, host, model, ms}, why naming
-   what is missing before anything is asked and ms the wait for the answer. While the option is off, as deskAiConfig reads it,
-   nothing is sent (why "off"): the licence's privacy clause lets no prompt or key leave then. */
-function deskAiTest() {
-  let now = null;
-  try { now = deskAiNow(); } catch { return Promise.resolve({ ok: false, why: "none", host: "", model: "" }); }
-  const j = now.joined, a = deskAiAnswer(j, !!now.key, [], false);
-  const said = why => Promise.resolve({ ok: false, why: why, host: a.host, model: j.model });
-  if (!j.on) return said("off");
-  /* The address and key policy might set are not known yet, so nothing is sent to the ones written here. */
-  if (policyWaits()) return said("waiting"); /* plant:ai-test-waits */
-  if (j.keyNoService) return said("keyNoService");
-  if (!deskAiService(j.provider)) return said("provider");
-  if (!j.endpoint) return said("endpoint");
-  if (!j.model) return said("model");
-  if (j.keyAway) return said("keyAway");
-  if (!now.key) return said("key");
-  const config = { provider: j.provider, endpoint: j.endpoint, model: j.model, key: now.key, managed: Object.assign({}, j.managed) };
-  const t0 = Date.now();
-  return Promise.resolve().then(() => deskAiProbe(config, DESK_AI_TEST_PROMPT))
-    .then(r => ({ ok: !!(r && r.ok === true), why: r && r.ok === true ? "" : String((r && r.why) || "failed"), host: a.host, model: j.model,
-      ms: r && Number.isFinite(r.ms) && r.ms > 0 ? r.ms : Date.now() - t0 }),
-      () => ({ ok: false, why: "failed", host: a.host, model: j.model }));
 }
 ipcMain.on("etiuda:desk-ai-settings", (e) => {
   let v = null;
   try { v = fromEngine(e) ? deskAiSettings() : null; } catch { v = null; }
   e.returnValue = v;
 });
-ipcMain.handle("etiuda:desk-ai-save", (e, fields) => (fromEngine(e) ? deskAiSave(fields) : { ok: false, why: "refused", settings: null }));
-ipcMain.handle("etiuda:desk-ai-test", (e) => (fromEngine(e) ? deskAiTest() : { ok: false, why: "refused", host: "", model: "" }));
 let joinPolicySaid = null;
 function sayJoinPolicy() {
   let lang = "en";
@@ -15769,8 +15619,8 @@ let lastCountedText = "";
 let lastProfiles = null, lastProfilesEpoch = null;
 
 /* THE ORGANISATION'S MODEL (shell/desk-ai.cjs). deskAiConfig, above with Settings' part, is the one reader of the
-   configuration in force, {provider, endpoint, model, key, managed}, or null while the option is off or not ready.
-   The page hears each ask's outcome on etiuda:ai-ranking, {ranking, failures, pausedUntil, slow}, for the mark and its
+   configuration in force, {provider, endpoint, model, key}, or null while the option is off or not ready.
+   The page hears each ask's outcome on etiuda:ai-ranking, {ranking, failures, pausedUntil, slow, why}, for the mark and its
    lines: a channel of its own, since etiuda:ai-state is the page's sync request of the shell, the other way. */
 function deskAiState(state) {
   const win = theWindow;
@@ -16953,6 +16803,7 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
       resetNotice = { paths: honoured.paths.slice() };
   }
   catch (e) { console.error("etiuda: a pending reset could not be finished - " + (e && e.message)); }
+  deskAiClearSaved();
   syncLoginItemPath();
   app.on("second-instance", (e, argv) => { onSecondInstance(argv); });
   openedWith = ecFromArgv(process.argv);

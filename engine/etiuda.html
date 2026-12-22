@@ -1571,12 +1571,12 @@ body.role-waits #roleDrum{display:none}
    selector was `.fill select` alone until Settings needed a language list; widened rather than
    copied, for the reason the rest of this release keeps repeating. A text field on that screen
    joins them: one dressing for anything in a settings row that takes a value. */
-.fill select,.set-row select,.set-row input[type=text],.om-fields select,.om-fields input{padding:7px 9px;border:1px solid var(--edge);border-radius:var(--radius-sm);
+.fill select,.set-row select,.set-row input[type=text]{padding:7px 9px;border:1px solid var(--edge);border-radius:var(--radius-sm);
   background:var(--field);color:var(--ink);font:13px var(--sans);cursor:default;
   box-shadow:inset 0 -1px 0 0 var(--field-edge)}
-.set-row input[type=text],.om-fields input{outline:none}
-.set-row input[type=text]:focus,.om-fields input:focus,
-.set-row input[type=text]:focus-visible,.om-fields input:focus-visible{
+.set-row input[type=text]{outline:none}
+.set-row input[type=text]:focus,
+.set-row input[type=text]:focus-visible{
   outline:none;border-color:var(--edge);box-shadow:inset 0 -2px 0 0 var(--accent)}
 .set-row input[type=text]{width:var(--name-field);max-width:100%;cursor:text}
 /* {INTENT} combobox - a real dropdown that still accepts free text */
@@ -4278,14 +4278,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx-keys kbd{font:600 12px var(--sans);padding:3px 8px;border-bottom-width:2px;border-radius:5px;background:var(--panel);color:var(--ink)}
 .sx-none{margin:12px 0;color:var(--dim)}
 .sx-page h2.sx-found{margin-bottom:18px}
-/* The organisation's model's fields, inside its row on the AI page while it is chosen, on a line of their own under
-   the words (settings.js); the values out-specify the settings row's one-field width. */
-.om-fields{flex:1 1 100%;margin-left:42px;display:grid;grid-template-columns:max-content minmax(0,440px);gap:8px 12px;align-items:center;padding:2px 0}
-.om-fields label{font:12.5px var(--sans);color:var(--dim)}
-.set-row .om-fields input[type=text],.set-row .om-fields input[type=password],.set-row .om-fields select{width:100%;max-width:none;min-width:0}
-.om-fields input{cursor:text}
-.om-test{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px;font:12.5px var(--sans);color:var(--dim)}
-/* THE AI PAGE'S MODEL CARD: the model's name, maker and state over its facts, the choice of which model ranks beneath, in one card of ruled
+/* THE AI PAGE'S MODEL CARD: the model's name, maker and state over its facts, in one card of ruled
    parts. The page is plain groups, not tiles, so the card keeps its one border. */
 .sx:not(.lm) .sx-card.ai-card,.sx:not(.lm) .sx-block .sx-card.ai-card{display:block;background:var(--panel);border-radius:var(--radius-sm);overflow:hidden;container:aicard/inline-size}
 .ai-model{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 18px;align-items:center;padding:20px 22px 16px}
@@ -4297,15 +4290,13 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .ai-state{grid-column:3;grid-row:1 / 3;justify-self:end;display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;
   font:600 12.5px var(--sans);color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
 .ai-state::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.ai-state[hidden]{display:none}
 .ai-state.off{color:var(--dim);background:color-mix(in srgb,var(--dim) 12%,transparent)}
 .ai-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:0 -1px -1px 0;border-top:1px solid var(--line)}
 .ai-facts>div{padding:12px 22px;min-width:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .ai-facts dt{font:600 11px/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:0 0 5px}
 .ai-facts dd{margin:0;font-size:13.5px;color:var(--ink);line-height:1.4}
 .ai-gone{padding-top:16px;padding-bottom:16px}
-.ai-card>.set-row{padding-left:22px;padding-right:22px}
-.ai-card>.set-row>.sx-ic{display:none}
-.ai-card .om-fields{margin-left:0}
 @container aicard (max-width:600px){
   .ai-model{grid-template-columns:auto minmax(0,1fr)}
   .ai-state{grid-column:1 / -1;grid-row:auto;justify-self:start}
@@ -7462,6 +7453,7 @@ What is typed here stays in this browser.`;
     eDeskNewer: () => eDeskNewer,
     eDeskRefused: () => eDeskRefused,
     eDeskRefusedSeen: () => eDeskRefusedSeen,
+    eDeskShut: () => eDeskShut,
     eDeskTake: () => eDeskTake,
     eHomeless: () => eHomeless,
     eLastSaved: () => eLastSaved,
@@ -7569,7 +7561,8 @@ What is typed here stays in this browser.`;
     "unsavedEditors",
     "heldTyping",
     "typingBack",
-    "saveSession"
+    "saveSession",
+    "syncAiWords"
   ];
   var hooks = /* @__PURE__ */ Object.create(null);
   function wireHooks(map) {
@@ -7897,6 +7890,9 @@ What is typed here stays in this browser.`;
     } catch (e) {
       return null;
     }
+  }
+  function eDeskShut() {
+    return !!(E_DESK && E_DESK.unread) || !!eDeskNewer();
   }
   function eDeskRefusedSeen(kept) {
     try {
@@ -10050,8 +10046,11 @@ What is typed here stays in this browser.`;
     "Settings": "Ustawienia",
     "AI": "AI",
     "The built-in model is not available on this computer.": "Wbudowany model nie jest dostępny na tym komputerze.",
-    "Suggest scenarios": "Propozycje sytuacji",
-    "Search by meaning": "Wyszukiwanie według znaczenia",
+    "Suggestions and search by meaning": "Propozycje i wyszukiwanie według znaczenia",
+    "{HOST} cannot be reached, so the built-in model ranks on this computer.": "Nie udało się połączyć z {HOST}, więc kolejność ustala model wbudowany na tym komputerze.",
+    "{HOST} cannot be reached, so search and suggestions match words only.": "Nie udało się połączyć z {HOST}, więc wyszukiwanie i propozycje dopasowują tylko słowa.",
+    "{HOST} is refusing the requests, so the built-in model ranks on this computer.": "{HOST} odrzuca zapytania, więc kolejność ustala model wbudowany na tym komputerze.",
+    "{HOST} is refusing the requests, so search and suggestions match words only.": "{HOST} odrzuca zapytania, więc wyszukiwanie i propozycje dopasowują tylko słowa.",
     "The model that suggests scenarios and searches by meaning, and what it does on this computer.": "Model, który proponuje sytuacje i szuka według znaczenia, oraz to, co robi na tym komputerze.",
     "Uses": "Zastosowania",
     "Runs": "Działa",
@@ -10069,79 +10068,29 @@ What is typed here stays in this browser.`;
     "{SERVICE}, the organisation's own service": "{SERVICE}, usługa własna organizacji",
     "At {HOST}, not on this computer.": "Pod adresem {HOST}, nie na tym komputerze.",
     "Every setting at its default.": "Wszystkie ustawienia mają wartości domyślne.",
-    "Reads the selected message on this computer and suggests the scenarios it is closest to. Off, suggestions come from matching words.": "Odczytuje zaznaczoną wiadomość na tym komputerze i proponuje najbliższe jej sytuacje. Wyłączone: propozycje wynikają z dopasowania słów.",
-    "The model ranks the suggestions on this computer": "Model ustala kolejność propozycji na tym komputerze",
-    "Suggestions come from matching words, without the model": "Propozycje wynikają z dopasowania słów, bez modelu",
-    "Suggestions from the built-in model": "Propozycje z wbudowanego modelu",
-    "Suggestions from matching words": "Propozycje z dopasowania słów",
-    "From the third letter typed, the main search adds the replies and scenarios closest in meaning after those that match the words, ranked by the model on this computer. Off, it matches words only.": "Od trzeciej wpisanej litery główne wyszukiwanie pokazuje, po wynikach pasujących do słów, odpowiedzi i sytuacje najbliższe znaczeniem, uporządkowane przez model na tym komputerze. Wyłączone dopasowuje tylko słowa.",
     "Preparing the catalog for search by meaning; word search works meanwhile.": "Trwa przygotowanie katalogu do wyszukiwania według znaczenia; w tym czasie działa wyszukiwanie po słowach.",
-    "The model ranks the search beside word matches, on this computer": "Model porządkuje wyniki obok dopasowań słów, na tym komputerze",
     "Off, it matches words only.": "Wyłączone dopasowuje tylko słowa.",
     /* The organisation's model (board 992): the copywriter's words, but for the lines marked as placeholders. */
-    "Sends the selected message, with up to 12 short pieces of the replies being ranked, to the organisation's model at {HOST} and suggests the scenarios it is closest to. Off, suggestions come from matching words.": "Wysyła zaznaczoną wiadomość, razem z najwyżej 12 krótkimi fragmentami porządkowanych odpowiedzi, do modelu organizacji pod adresem {HOST} i proponuje najbliższe jej sytuacje. Wyłączone: propozycje wynikają z dopasowania słów.",
-    "The organisation's model ranks the suggestions. The selected message and up to 12 short pieces of the replies are sent to {HOST}.": "Model organizacji ustala kolejność propozycji. Zaznaczona wiadomość i najwyżej 12 krótkich fragmentów odpowiedzi trafiają do {HOST}.",
-    "Suggestions from the organisation's model": "Propozycje z modelu organizacji",
-    "From the third letter typed, the main search adds the replies and scenarios closest in meaning after those that match the words, ranked by the organisation's model at {HOST}, to which the search text is sent with up to 12 short pieces of the replies being ranked. Off, it matches words only.": "Od trzeciej wpisanej litery główne wyszukiwanie pokazuje, po wynikach pasujących do słów, odpowiedzi i sytuacje najbliższe znaczeniem, uporządkowane przez model organizacji pod adresem {HOST}, do którego trafia tekst wyszukiwania razem z najwyżej 12 krótkimi fragmentami porządkowanych odpowiedzi. Wyłączone dopasowuje tylko słowa.",
-    "The organisation's model ranks the search beside word matches. The search text and up to 12 short pieces of the replies are sent to {HOST}.": "Model organizacji porządkuje wyniki obok dopasowań słów. Tekst wyszukiwania i najwyżej 12 krótkich fragmentów odpowiedzi trafiają do {HOST}.",
     "The model that ranks search and suggestions": "Model, który ustala kolejność wyszukiwania i propozycji",
-    "Built-in, on this computer": "Wbudowany, na tym komputerze",
-    "The organisation's": "Model organizacji",
     "The built-in model works on this computer only.": "Wbudowany model działa wyłącznie na tym komputerze.",
     "The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.": "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych odpowiedzi trafiają do {HOST} i nigdzie indziej.",
-    "The search text, the selected message the suggestions come from, and up to 12 short pieces of the replies being ranked are sent to {HOST} and nowhere else. So are the text to paraphrase, correct or translate and the instruction, when pressed.": "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych odpowiedzi trafiają do {HOST} i nigdzie indziej. Po kliknięciu trafiają tam też tekst do sparafrazowania, poprawienia albo przetłumaczenia i polecenie.",
-    "Set by the organisation": "Ustawione przez organizację",
-    "Whoever manages Etiuda for the organisation can change this.": "Zmienić to może osoba, która zarządza Etiudą w organizacji.",
     "Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: {NAME}": "Zasady grupy ustawiają dla usługi AI wartość, której Etiuda Desk nie może użyć, więc zostaje pominięta: {NAME}",
-    "Service": "Usługa",
     "Another OpenAI-compatible service": "Usługa zgodna z OpenAI",
-    "Address": "Adres",
-    "Left empty, the service's own address is used: {URL}": "Puste pole oznacza własny adres usługi: {URL}",
-    "Needed for this service: the full https address the organisation gives for it.": "Wymagany dla tej usługi: pełny adres https, który podaje dla niej organizacja.",
     "Model": "Model",
-    "The model's name exactly as the service lists it.": "Nazwa modelu dokładnie taka, jak podaje ją usługa.",
     "Key": "Klucz",
-    "Kept on this computer, sealed by the system for this account, and never written to a log.": "Przechowywany na tym komputerze, zapieczętowany przez system dla tego konta i nigdy niezapisywany w dzienniku.",
-    "A key is saved. A new one replaces it.": "Klucz jest zapisany. Wpisanie nowego go zastąpi.",
-    "Test the connection": "Sprawdź połączenie",
-    "Asks the model for a one-word answer. Nothing from the catalog or a conversation is sent.": "Prosi model o odpowiedź jednym słowem. Nic z katalogu ani z rozmowy nie jest wysyłane.",
-    "Testing…": "Sprawdzanie…",
-    "Connected: {HOST} answered, model {MODEL}.": "Połączono: {HOST} odpowiada, model {MODEL}.",
-    "Connected: {HOST} answered in {SECONDS} s, model {MODEL}.": "Połączono: {HOST}, odpowiedź w {SECONDS} s, model {MODEL}.",
     "organisation's model too slow to reorder": "model organizacji zbyt wolny, by zmieniać kolejność",
     "{HOST} usually takes more than 4 seconds to answer, too long to reorder a list already being read, so the built-in model's order stands, and the desk still sends one query a minute to {HOST}.": "{HOST} na ogół odpowiada dłużej niż 4 sekundy, za długo, by zmieniać kolejność listy, która jest już czytana, więc zostaje kolejność modelu wbudowanego, a stanowisko nadal wysyła do {HOST} jedno zapytanie na minutę.",
     "{HOST} usually takes more than 4 seconds to answer, too long to reorder a list already being read, so the word matches' order stands, and the desk still sends one query a minute to {HOST}.": "{HOST} na ogół odpowiada dłużej niż 4 sekundy, za długo, by zmieniać kolejność listy, która jest już czytana, więc zostaje kolejność dopasowań słów, a stanowisko nadal wysyła do {HOST} jedno zapytanie na minutę.",
-    "The AI service is set by the organisation's Group Policy, so this setting cannot be changed here.": "Usługę AI ustawiono w zasadach grupy organizacji, więc tego ustawienia nie można tu zmienić.",
-    "Not sent. Etiuda Desk does not know the AI service named in the settings: {NAME}": "Nie wysłano. Etiuda Desk nie zna usługi AI wskazanej w ustawieniach: {NAME}",
-    "Not sent. The AI service's address must be a full https address with no user name, query or fragment: {URL}": "Nie wysłano. Adres usługi AI musi być pełnym adresem https, bez nazwy użytkownika, zapytania i fragmentu: {URL}",
-    "The key was not saved. This computer has no open keyring to store it for this account.": "Nie zapisano klucza. Na tym komputerze nie jest otwarty żaden magazyn kluczy, w którym można go przechować dla tego konta.",
-    "No AI service is set up yet. One is chosen from the Menu, under Settings, then AI.": "Usługa AI nie jest jeszcze ustawiona. Wybiera się ją z menu, w Ustawieniach, w części AI.",
-    "Not sent. No model is named for the AI service. Name it in Settings, under AI.": "Nie wysłano. Dla usługi AI nie wskazano modelu. Model wskazuje się w Ustawieniach, w części AI.",
-    "Not sent. The key set in Group Policy is used only with the address the policy sets or the service's own, not an address typed here.": "Nie wysłano. Klucz z zasad grupy działa tylko z adresem z tych zasad albo z własnym adresem usługi, nie z adresem wpisanym tutaj.",
     "The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it.": "Organizacja ustawiła klucz usługi AI bez wskazania usługi, więc nie można z niej korzystać. Może ją wskazać dział IT organizacji.",
-    "Not sent: the organisation set a key without naming its service.": "Nie wysłano: organizacja ustawiła klucz bez wskazania usługi.",
-    "The AI service did not answer in time, so the request was given up.": "Usługa AI nie odpowiedziała na czas, więc zapytanie przerwano.",
-    "The AI service is busy. Try again later.": "Usługa AI jest zajęta. Należy spróbować ponownie później.",
     "organisation's model": "model organizacji",
     "The organisation's model at {HOST} ranks the search and the suggestions. The search text, the selected message the suggestions are made from, and up to 12 short pieces of the replies being ranked are sent there.": "Model organizacji pod adresem {HOST} ustala kolejność wyszukiwania i propozycji. Trafia tam tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych odpowiedzi.",
-    "The organisation's model at {HOST} ranks the search. The search text is sent there, with up to 12 short pieces of the replies being ranked.": "Model organizacji pod adresem {HOST} ustala kolejność wyszukiwania. Trafia tam tekst wyszukiwania, razem z najwyżej 12 krótkimi fragmentami porządkowanych odpowiedzi.",
-    "The organisation's model at {HOST} ranks the suggestions. The selected message they are made from is sent there, with up to 12 short pieces of the replies being ranked.": "Model organizacji pod adresem {HOST} ustala kolejność propozycji. Trafia tam zaznaczona wiadomość, z której powstają, razem z najwyżej 12 krótkimi fragmentami porządkowanych odpowiedzi.",
     "At your press, the text to paraphrase, correct or translate and the instruction go there too.": "Po kliknięciu trafiają tam też tekst do sparafrazowania, poprawienia albo przetłumaczenia i polecenie.",
-    "The organisation's model at {HOST} is set, and with both switches and Paraphrasing and translation off, nothing is sent to it.": "Model organizacji pod adresem {HOST} jest ustawiony, a przy wyłączonych obu przełącznikach oraz Parafrazowaniu i tłumaczeniu nic do niego nie trafia.",
-    "The organisation's model at {HOST} is set. With both switches off, only the text to paraphrase, correct or translate and the instruction are sent to it, at your press.": "Model organizacji pod adresem {HOST} jest ustawiony. Przy wyłączonych obu przełącznikach trafiają do niego tylko, po kliknięciu, tekst do sparafrazowania, poprawienia albo przetłumaczenia i polecenie.",
     "organisation's model not answering, built-in model ranking": "model organizacji nie odpowiada, kolejność ustala model wbudowany",
     "{HOST} has not answered three times in a row, so the built-in model ranks on this computer, sending nothing, and the desk asks {HOST} again in a minute.": "{HOST} nie odpowiedział trzy razy z rzędu, więc kolejność ustala model wbudowany na tym komputerze, niczego nie wysyłając, a stanowisko zapyta {HOST} ponownie za minutę.",
     "organisation's model not answering, word matches only": "model organizacji nie odpowiada, tylko dopasowanie słów",
     "{HOST} has not answered three times in a row, so the search matches words alone, and the desk asks {HOST} again in a minute.": "{HOST} nie odpowiedział trzy razy z rzędu, więc wyszukiwanie dopasowuje tylko słowa, a stanowisko zapyta {HOST} ponownie za minutę.",
     "Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer.": "Dopóki usługa, jej adres, model i klucz nie są uzupełnione, kolejność ustala model wbudowany na tym komputerze.",
-    "That model name could not be kept, so the one before stands.": "Tej nazwy modelu nie udało się zachować, więc obowiązuje poprzednia.",
-    "The new key could not be saved. The previous key is still in use.": "Nie udało się zapisać nowego klucza. Nadal obowiązuje poprzedni.",
-    "The setting could not be saved.": "Nie udało się zapisać ustawienia.",
     // placeholder: the copywriter's, this line, which her words do not cover
-    "Not sent. No key is saved for this address.": "Nie wysłano. Dla tego adresu nie zapisano klucza.",
-    "The saved key belonged to the previous service or address and was removed. Enter a key for this one in the Key field.": "Zapisany klucz należał do poprzedniej usługi lub adresu i został usunięty. Klucz dla nowego adresu należy wpisać w polu Klucz.",
-    "{HOST} could not be reached, so the connection is not confirmed.": "Nie udało się połączyć z {HOST}, więc połączenie nie zostało potwierdzone.",
-    "{HOST} answered with an error, so the connection is not confirmed.": "{HOST} odpowiedział błędem, więc połączenie nie zostało potwierdzone.",
     "General": "Ogólne",
     "Notifications": "Powiadomienia",
     "Notifications from Etiuda Desk, also while its window is closed.": "Powiadomienia od Etiudy Desk, także gdy jej okno jest zamknięte.",
@@ -10235,8 +10184,6 @@ What is typed here stays in this browser.`;
     "Scenarios suggested from the text selected before Quick replies opened. None is chosen until one is clicked.": "Sytuacje zaproponowane na podstawie tekstu zaznaczonego przed otwarciem Szybkich odpowiedzi. Żadna nie jest wybrana, dopóki się jej nie kliknie.",
     "Opens Quick replies over any program": "Otwiera Szybkie odpowiedzi nad dowolnym programem",
     "This desktop does not let programs set their own shortcuts, so {KEYS} could not be set. A shortcut can be set in the system Settings, under Keyboard, View and Customize Shortcuts, Custom Shortcuts, then Add Shortcut, with this command:": "Ten pulpit nie pozwala programom ustawiać własnych skrótów, więc nie udało się ustawić {KEYS}. Skrót można ustawić w Ustawieniach systemu: Klawiatura, Wyświetl i dostosuj skróty, Niestandardowe skróty, a potem Dodaj skrót, z tym poleceniem:",
-    "Suggests up to five scenarios from text selected in another program. The text is not kept or sent.": "Proponuje do pięciu sytuacji na podstawie tekstu zaznaczonego w innym programie. Tekst nie jest zapisywany ani wysyłany.",
-    "Suggests up to five scenarios from text selected in another program. Its first 1,500 characters are sent to {HOST} for this, with up to 12 short pieces of the replies, and not kept here.": "Proponuje do pięciu sytuacji na podstawie tekstu zaznaczonego w innym programie. W tym celu jego pierwsze 1500 znaków trafia do {HOST} razem z najwyżej 12 krótkimi fragmentami odpowiedzi. To stanowisko nie zachowuje kopii.",
     "Another program uses this combination. Choose another.": "Tej kombinacji używa inny program. Należy wybrać inną.",
     "{KEYS} is used by another program. Choose another combination.": "Kombinacji {KEYS} używa inny program. Należy wybrać inną.",
     "Browsers and chat tools use most combinations like {KEYS}. Ctrl+Shift with Space or a function key is free.": "Przeglądarki i czaty używają większości kombinacji takich jak {KEYS}. Ctrl+Shift ze spacją lub klawiszem funkcyjnym jest wolne.",
@@ -10597,7 +10544,6 @@ What is typed here stays in this browser.`;
     /* The desk waits for machine policy to be read, or machine policy names another lead. */
     "Waiting for the organisation's settings": "Oczekiwanie na ustawienia organizacji",
     "Etiuda Desk could not yet read what the organisation's IT set for this computer, so signing in waits. It tries again by itself, every few seconds at first and then once a minute, and everything already on this computer works as before.": "Etiuda Desk nie mogła jeszcze odczytać tego, co dział IT organizacji ustawił dla tego komputera, więc logowanie czeka. Sama ponawia próbę, najpierw co kilka sekund, potem raz na minutę, a wszystko, co już jest na tym komputerze, działa jak dotąd.",
-    "Not sent: Etiuda Desk could not yet read what the organisation's IT set for this computer.": "Nie wysłano: Etiuda Desk nie mogła jeszcze odczytać tego, co dział IT organizacji ustawił dla tego komputera.",
     "Your organisation has assigned this computer to a different team leader. Contact: {CONTACT}.": "Organizacja przypisała ten komputer do innego lidera zespołu. Kontakt: {CONTACT}.",
     "Your organisation has assigned this computer to a different team leader. Contact your IT department.": "Organizacja przypisała ten komputer do innego lidera zespołu. Należy skontaktować się z działem IT.",
     /* Another account refused on a managed computer. */
@@ -10671,7 +10617,6 @@ What is typed here stays in this browser.`;
     "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, keeps it.": "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu logowanie będzie zachowywane.",
     "A team key needs a keyring to be kept, and none is open on this computer.": "Przechowanie klucza zespołu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty.",
     "Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer.": "Przenoszenie własnych katalogów, zmian i ustawień na inne komputery wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty.",
-    "The AI service's key needs a keyring to be kept, and none is open on this computer, so it was not saved.": "Przechowanie klucza usługi AI wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty, więc klucz nie został zapisany.",
     "What happens": "Co się stanie",
     "The browser opens the sign-in page": "W przeglądarce otwiera się strona logowania",
     "You choose your account there": "Tam wybiera się konto",
@@ -13694,13 +13639,13 @@ What is typed here stays in this browser.`;
   __export(host_exports, {
     E_AI_OFF_KEY: () => E_AI_OFF_KEY,
     E_CATALOG_FOLDER_KEY: () => E_CATALOG_FOLDER_KEY,
-    E_SEARCH_AI_OFF_KEY: () => E_SEARCH_AI_OFF_KEY,
     TEST_BAND_EN: () => TEST_BAND_EN,
     dispatchTabChord: () => dispatchTabChord,
     eAiBroken: () => eAiBroken,
     eAiFacts: () => eAiFacts,
     eAiModel: () => eAiModel,
     eAiOn: () => eAiOn,
+    eAiSet: () => eAiSet,
     eAsk: () => eAsk,
     eAskOnce: () => eAskOnce,
     eBranchIdentity: () => eBranchIdentity,
@@ -13745,14 +13690,12 @@ What is typed here stays in this browser.`;
     eReadCatalogFile: () => eReadCatalogFile,
     eSaveCatalogFile: () => eSaveCatalogFile,
     eSaveOwnFiles: () => eSaveOwnFiles,
-    eSearchOn: () => eSearchOn,
     eSetAccent: () => eSetAccent,
     eSetMaximized: () => eSetMaximized,
     eSizeSet: () => eSizeSet,
     eSizeShow: () => eSizeShow,
     eSizeState: () => eSizeState,
     eTellAi: () => eTellAi,
-    eTellSearch: () => eTellSearch,
     eWriteBranch: () => eWriteBranch,
     noteCatalogFolderHold: () => noteCatalogFolderHold,
     syncBandHeight: () => syncBandHeight,
@@ -19224,8 +19167,17 @@ What is typed here stays in this browser.`;
     return String(accel || "").split("+").map((k) => k === "Control" ? "Ctrl" : k).join("+");
   }
   var E_AI_OFF_KEY = "eAiOff";
+  var aiOffHere = false;
+  var aiDeskShut = null;
   function eAiOn() {
-    return lsGet(E_AI_OFF_KEY) !== "1";
+    if (aiDeskShut === null) aiDeskShut = eDeskShut();
+    return !aiDeskShut && !aiOffHere && lsGet(E_AI_OFF_KEY) !== "1";
+  }
+  function eAiSet(on) {
+    const held2 = lsSet(E_AI_OFF_KEY, on ? "0" : "1", true);
+    aiOffHere = !on && !held2;
+    eTellAi();
+    return held2;
   }
   function eAiModel() {
     const st = eAsk("aiState");
@@ -19245,15 +19197,8 @@ What is typed here stays in this browser.`;
       if (h && typeof h.setAi === "function") h.setAi(eAiOn());
     } catch (e) {
     }
-  }
-  var E_SEARCH_AI_OFF_KEY = "eSearchAiOff";
-  function eSearchOn() {
-    return lsGet(E_SEARCH_AI_OFF_KEY) !== "1";
-  }
-  function eTellSearch() {
-    const h = eHost();
     try {
-      if (h && typeof h.setSearchAi === "function") h.setSearchAi(eSearchOn());
+      if (h && typeof h.setSearchAi === "function") h.setSearchAi(eAiOn());
     } catch (e) {
     }
   }
@@ -29077,7 +29022,7 @@ What is typed here stays in this browser.`;
     return out;
   }
   function meaningLive() {
-    return !!(eSearchOn() && meaning && meaning.gen === searchGen && meaning.query === currentQuery() && searchAlnumLen(currentQuery()) >= 3);
+    return !!(eAiOn() && meaning && meaning.gen === searchGen && meaning.query === currentQuery() && searchAlnumLen(currentQuery()) >= 3);
   }
   function builtinNone() {
     return !meaningLive() || !meaning.cards.length && !meaning.intents.length;
@@ -29177,7 +29122,7 @@ What is typed here stays in this browser.`;
     return h.toString(16);
   }
   function noteCatalog() {
-    if (!eSearchOn() || !shellRanks()) return;
+    if (!eAiOn() || !shellRanks()) return;
     const cheap = cheapStamp();
     if (cheap === cheapSeen && (sentText || sending)) return;
     const rows = searchPassages();
@@ -29234,7 +29179,7 @@ What is typed here stays in this browser.`;
     return wordHits.concat(tail);
   }
   function orgCardsTail(wordHits, keep) {
-    if (!eSearchOn() || !orgLive() || searchAlnumLen(currentQuery()) < 3) return null;
+    if (!eAiOn() || !orgLive() || searchAlnumLen(currentQuery()) < 3) return null;
     const byId = /* @__PURE__ */ new Map();
     for (const m of cards || []) if (m && m.id != null && !byId.has(String(m.id))) byId.set(String(m.id), m);
     const seen = new Set(wordHits.map((m) => String(m && m.id)));
@@ -29258,7 +29203,7 @@ What is typed here stays in this browser.`;
     return (words || wordHits).concat(orgOrdered(tail, ids, idOf) || tail);
   }
   function mixIntentRows(rows) {
-    const fromOrg = builtinNone() && eSearchOn() && orgLive() && orgOrder.intents.length > 0 && searchAlnumLen(currentQuery()) >= 3;
+    const fromOrg = builtinNone() && eAiOn() && orgLive() && orgOrder.intents.length > 0 && searchAlnumLen(currentQuery()) >= 3;
     if (!meaningLive() && !fromOrg || !Array.isArray(rows)) return null;
     const byIdx = /* @__PURE__ */ new Map();
     const byId = /* @__PURE__ */ new Map();
@@ -29298,7 +29243,7 @@ What is typed here stays in this browser.`;
   }
   function searchOnSettle() {
     const q = currentQuery();
-    if (!eSearchOn()) {
+    if (!eAiOn()) {
       meaning = null;
       askedQuery = null;
       boxDirty = false;
@@ -29325,7 +29270,7 @@ What is typed here stays in this browser.`;
     }
     if (boxDirty) return;
     if (!acceptSearchAnswer(ticket, { gen: searchGen, query: currentQuery() })) return;
-    if (!eSearchOn()) return;
+    if (!eAiOn()) return;
     if (!ans || !Array.isArray(ans.cards) || !Array.isArray(ans.intents)) {
       if (retryQuery !== q) {
         retryQuery = q;
@@ -29349,7 +29294,7 @@ What is typed here stays in this browser.`;
     }
   }
   function scheduleSearchRank() {
-    if (!eSearchOn() || !shellRanks()) return;
+    if (!eAiOn() || !shellRanks()) return;
     noteCatalog();
     const q = currentQuery();
     if (searchAlnumLen(q) < 3) return;
@@ -29367,14 +29312,14 @@ What is typed here stays in this browser.`;
   }
   function armSearch() {
     try {
-      eTellSearch();
+      eTellAi();
     } catch (e) {
     }
-    if (!eSearchOn() || !shellRanks()) return;
+    if (!eAiOn() || !shellRanks()) return;
     noteCatalog();
   }
   function searchShortlist(q) {
-    if (!eSearchOn() || q !== currentQuery() || boxDirty || searchAlnumLen(q) < 3) return null;
+    if (!eAiOn() || q !== currentQuery() || boxDirty || searchAlnumLen(q) < 3) return null;
     const cardIds = [];
     const list2 = Array.isArray(shown) ? shown : [];
     for (let i = 0; i < list2.length && cardIds.length < ORG_CARDS_MAX; i++) if (list2[i] && list2[i].id != null) cardIds.push(String(list2[i].id));
@@ -29421,7 +29366,7 @@ What is typed here stays in this browser.`;
   }
   function searchReorder(a) {
     const o = a || {};
-    if (!eSearchOn() || boxDirty || o.q !== currentQuery() || o.gen !== orgGen) return { ok: 0 };
+    if (!eAiOn() || boxDirty || o.q !== currentQuery() || o.gen !== orgGen) return { ok: 0 };
     if (orgOrder && orgOrder.gen === orgGen && orgOrder.query === o.q) return { ok: 0 };
     orgOrder = {
       gen: orgGen,
@@ -34644,7 +34589,7 @@ What is typed here stays in this browser.`;
   var STARDUST_URL = "https://stardustcore.com";
   var MAKER = { en: "Made by {STARDUST}.", pl: "Etiuda. Tworzy ją {STARDUST}." };
   var TERMS = { en: "Free for your own affairs; at work, each person has a subscription of their own.", pl: "Do własnych spraw bezpłatnie; w pracy każda osoba ma własną subskrypcję." };
-  var EULA = { en: "Etiuda End-User Licence Agreement\n\nStardust Maxim Gwiazda, NIP 5242711262, Poland. This licence covers Etiuda: its two programs, Etiuda Desk and Etiuda Studio.\n\nThe licence. Etiuda is licensed to you, not sold: the right to install and use the software on the terms below. This licence governs each program as it is installed from its installer. The Etiuda Source-Available Licence 1.0 governs the published source, and each keeps to its own.\n\nSeats. A licence covers one named person and up to three devices they work on. An organisation holds a licence for each person who uses the software. Etiuda Studio is covered by the licence that includes it, held for each author an organisation names.\n\nPersonal use and work. Etiuda is free for your own affairs. A licence is bought when the software is used for work, whether for an employer, a client, or a business of your own.\n\nTrial. An organisation may use Etiuda in full for fourteen days to see whether it suits the work. After that a licence is bought, or the software is removed.\n\nUpdates. A licence carries the versions released in the twelve months after purchase, and the last of those stays in use without limit of time. Etiuda does not update itself.\n\nPrivacy. Neither Etiuda Desk nor Etiuda Studio sends an organisation's catalogs, its replies or its conversations with customers to us or to anyone else unless they are first encrypted on the computer that sends them, except to an AI service the organisation itself sets up in the programs' settings or by machine policy. Etiuda Desk's Settings name what it sends to that service, and it sends nothing while that use is turned off. Etiuda Studio sends that service an organisation's text only when a team leader starts a job and selects Send: old replies to bring in, with the names of the catalog's categories and scenarios; a reply to put into its other language, with replies of the same catalog already written in that language; or a short description to draft a new reply from, with the names of the catalog's categories and scenarios and, where a category is chosen, its replies. Before each send it shows what will be sent and where, and it sends nothing while no service is set up. A team's files travel through our servers, sealed on the team's own computers before they are sent. Outside the sealed files, the servers that carry them see only: identifiers, random or derived under a key those servers do not hold, for the team, the team leader's key, each person on the licence and their store, and the licence itself, from which those servers cannot work out a name, a number or a seat's code, though some stay the same across one leader's or one person's teams; the public keys of the team's devices, what kind of seat each holds, and which were released and when; whether the licence is paid or on trial, whether it counts seats, when a seat on it was last confirmed and whether the team leader's seat has been given up; what kind each message is and which of the team's devices it is for; which file replaces or deletes which, and how many files each device has sent; each file's size rounded up and when it was sent; and the IP address and time of each connection, and so how often each device writes. The signed pass that comes with the licence and admits the team to those servers carries some of these, and holds no name, no email address and no payment details. Our licence service keeps the name and email address of each person who signs in, so that it can admit them, and a record of who leads each team, of who is on it and since when, which that team's leader can see, and of what the licence's administrators change and who changed it. It also keeps, encrypted, the keys that open each team's files, each person's synced files and each team leader's signing key. It gives a team's keys only to the people on that team, and a person's keys only to that person, when they sign in; so we hold what opens all of these. It also keeps, encrypted, the name a team leader gives a team, and shows it to the licence's owner and administrators, to a leader giving up or taking over the team or some of its people, to the people on it, to the leader of another team that a person leaves to join it by invitation, and to those invited to it, asking to join it or choosing a team to join, and to those a licence's administrator adds to it, moves to it or takes off it. It receives no catalog. With sync across computers turned on, a person's own catalogs, their changes to catalogs and their settings travel between that person's computers through our servers, sealed on the computer that sends them. A team leader's signing key, teams and lists of people travel in the same way, also when sync is turned off. The files are stored in the European Union and may pass, still sealed, through Cloudflare's network elsewhere. When and why the programs connect to us is set out in the privacy notice on etiuda.dev.\n\nTransfer. A licence stays with the person named on it and may not be sold, rented, lent or sublicensed. When that person leaves, an organisation may name a colleague instead.\n\nWarranty. The software is supplied as it stands, without a promise that it fits a particular purpose or runs without fault. Nothing here narrows the rights a consumer holds by law.\n\nLiability. Our liability is limited to what was paid for the licence in the twelve months before the claim; lost profit, lost time and lost or damaged data are excluded. Liability for death or personal injury caused by our negligence, for fraud, and wherever the law forbids a limit, is unlimited.\n\nTermination. The licence ends whenever you remove the software. We may end it if its terms are broken and not put right within thirty days of our asking, and the software is then removed from every device.\n\nGoverning law. Polish law governs this licence. A consumer may bring a claim before the courts of their own country; other claims go to the courts of the seller's registered seat.\n\nBuilt-in model. When this installer includes the built-in suggestion model, that model is EmbeddingGemma 2, Google DeepMind, Apache 2.0. The conversion to ONNX and the quantisation, made by Maxim Gwiazda on 9 November 2026, modify the original weights. The program does not fetch the model. An install without it suggests from matching words alone.\n\nThe model is published under the Apache Licence 2.0. Its text follows.\n\nApache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n\"License\" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.\n\n\"Licensor\" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.\n\n\"Legal Entity\" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, \"control\" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.\n\n\"You\" (or \"Your\") shall mean an individual or Legal Entity exercising permissions granted by this License.\n\n\"Source\" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.\n\n\"Object\" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.\n\n\"Work\" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).\n\n\"Derivative Works\" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.\n\n\"Contribution\" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, \"submitted\" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as \"Not a Contribution.\"\n\n\"Contributor\" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:\n\n(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and\n\n(b) You must cause any modified files to carry prominent notices stating that You changed the files; and\n\n(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and\n\n(d) If the Work includes a \"NOTICE\" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.\n\nYou may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS\n\nEtiuda is a trademark of Maxim Gwiazda.\n", pl: "Umowa licencyjna użytkownika końcowego Etiudy\n\nStardust Maxim Gwiazda, NIP 5242711262, Polska. Licencja obejmuje Etiudę: jej dwa programy, Etiudę Desk i Etiudę Studio.\n\nLicencja. Etiuda jest licencjonowana, a nie sprzedawana: to prawo do zainstalowania i używania oprogramowania na warunkach poniżej. Ta licencja reguluje każdy z programów zainstalowany z jego instalatora. Opublikowany kod źródłowy reguluje Licencja Etiuda Source-Available 1.0, a każdy z tych dokumentów zostaje przy swoim.\n\nStanowiska. Licencja obejmuje jedną wskazaną z imienia i nazwiska osobę oraz do trzech urządzeń, na których ta osoba pracuje. Organizacja ma licencję dla każdej osoby, która korzysta z oprogramowania. Etiuda Studio jest objęta licencją, która ją zawiera, po jednej na każdego autora wskazanego przez organizację.\n\nUżytek własny i praca. Do własnych spraw Etiuda jest bezpłatna. Licencję kupuje się wtedy, gdy oprogramowanie służy pracy: dla pracodawcy, dla klienta albo we własnej firmie.\n\nOkres próbny. Organizacja może korzystać z pełnej Etiudy przez czternaście dni i sprawdzić, czy narzędzie odpowiada jej pracy. Potem kupuje licencję albo usuwa oprogramowanie.\n\nAktualizacje. Licencja obejmuje wersje wydane w ciągu dwunastu miesięcy od zakupu, a ostatnia z nich zostaje do używania bez ograniczenia w czasie. Etiuda nie aktualizuje się sama.\n\nPrywatność. Ani Etiuda Desk, ani Etiuda Studio nie wysyłają do nas ani do nikogo innego katalogów organizacji, jej odpowiedzi ani rozmów z klientami bez wcześniejszego zaszyfrowania na komputerze, z którego są wysyłane, z wyjątkiem usługi AI, którą organizacja sama ustawi w ustawieniach programów albo w zasadach grupy. Co Etiuda Desk wysyła do tej usługi, wskazują jej Ustawienia, a gdy to użycie jest wyłączone, nic do niej nie wysyła. Etiuda Studio wysyła do tej usługi treści organizacji tylko wtedy, gdy lider zespołu rozpocznie zadanie i wybierze Wyślij: dawne odpowiedzi do zaimportowania, razem z nazwami kategorii i sytuacji katalogu; odpowiedź do przełożenia na drugi język, razem z odpowiedziami tego samego katalogu już napisanymi w tym języku; albo krótki opis, z którego ma powstać nowa odpowiedź, razem z nazwami kategorii i sytuacji katalogu oraz, jeśli wybrano kategorię, jej odpowiedziami. Przed każdym wysłaniem pokazuje, co i dokąd zostanie wysłane, a gdy żadna usługa nie jest ustawiona, nic nie wysyła. Pliki zespołu przechodzą przez nasze serwery, zapieczętowane jeszcze na komputerach zespołu. Poza zapieczętowanymi plikami serwery, które je przenoszą, widzą tylko: identyfikatory, losowe albo wyprowadzone kluczem, którego te serwery nie znają, dla zespołu, klucza lidera zespołu, każdej osoby na licencji i jej magazynu oraz samej licencji, z których te serwery nie ustalą żadnej nazwy, numeru ani kodu miejsca, choć niektóre są takie same we wszystkich zespołach jednego lidera lub jednej osoby; klucze publiczne urządzeń zespołu, rodzaj miejsca każdego z nich oraz to, które zwolniono i kiedy; to, czy licencja jest opłacona czy próbna, czy liczy miejsca, kiedy ostatnio potwierdzono na niej miejsce i czy miejsce lidera zespołu zostało zwolnione; rodzaj każdej wiadomości i to, do którego z urządzeń zespołu jest skierowana; to, który plik zastępuje lub usuwa który, i ile plików wysłało każde urządzenie; rozmiar każdego pliku zaokrąglony w górę i czas jego wysłania; oraz adres IP i czas każdego połączenia, a z tego także, jak często które urządzenie zapisuje. Podpisana przepustka, która wraz z licencją otwiera zespołowi te serwery, niesie część tych danych i nie zawiera nazwy, adresu e-mail ani danych płatności. Nasza usługa licencyjna przechowuje imię i nazwisko oraz adres e-mail każdej osoby, która się loguje, aby móc ją wpuścić, a także zapis, kto prowadzi każdy zespół oraz kto i od kiedy do niego należy, dostępny dla lidera tego zespołu, oraz zapis zmian wprowadzanych przez administratorów licencji i tego, kto je wprowadził. Przechowuje też, w postaci zaszyfrowanej, klucze do plików każdego zespołu, do zsynchronizowanych plików każdej osoby i do klucza podpisującego każdego lidera zespołu. Klucze zespołu przekazuje tylko osobom z tego zespołu, a klucze danej osoby tylko tej osobie, gdy się zalogują; mamy więc to, co to wszystko otwiera. Przechowuje też, w postaci zaszyfrowanej, nazwę, którą lider nadał zespołowi, i pokazuje ją właścicielowi i administratorom licencji, liderowi, który oddaje lub przejmuje ten zespół albo część jego członków, członkom tego zespołu, liderowi innego zespołu, z którego ktoś przechodzi do tego na zaproszenie, oraz osobom zaproszonym do tego zespołu, proszącym o przyjęcie lub wybierającym zespół, do którego chcą dołączyć, a także tym, które administrator licencji do niego dodaje lub przenosi albo z niego usuwa. Nie otrzymuje żadnego katalogu. Gdy włączona jest synchronizacja między komputerami, własne katalogi danej osoby, jej zmiany w katalogach i jej ustawienia przechodzą między komputerami tej osoby przez nasze serwery, zapieczętowane na komputerze, który je wysyła. Klucz podpisujący lidera zespołu, jego zespoły i listy osób przechodzą tak samo, także przy wyłączonej synchronizacji. Pliki są przechowywane w Unii Europejskiej, a po drodze mogą, nadal zapieczętowane, przejść przez sieć Cloudflare poza nią. Kiedy i po co programy łączą się z nami, opisuje polityka prywatności na etiuda.dev.\n\nPrzeniesienie. Licencja zostaje przy osobie, na którą została wystawiona, i nie podlega sprzedaży, najmowi, użyczeniu ani dalszemu licencjonowaniu. Gdy ta osoba odchodzi, organizacja może wskazać na jej miejsce kogoś innego.\n\nZapewnienia. Oprogramowanie jest udostępniane w takiej postaci, w jakiej jest, bez zapewnienia, że nadaje się do określonego celu albo że działa bez usterek. Nic w tej licencji nie uszczupla praw, które przysługują konsumentowi z mocy prawa.\n\nOdpowiedzialność. Nasza odpowiedzialność ogranicza się do kwoty zapłaconej za licencję w ciągu dwunastu miesięcy przed zgłoszeniem roszczenia; nie obejmuje utraconych korzyści, straconego czasu ani utraty lub uszkodzenia danych. Odpowiedzialność za śmierć lub uszczerbek na zdrowiu wskutek naszego niedbalstwa, za oszustwo oraz wszędzie tam, gdzie prawo nie dopuszcza ograniczenia, pozostaje nieograniczona.\n\nZakończenie. Licencja kończy się, kiedy usuwasz oprogramowanie. Możemy ją zakończyć, jeśli jej warunki zostaną naruszone i naruszenie nie ustanie w ciągu trzydziestu dni od naszego wezwania; wtedy oprogramowanie usuwa się z każdego urządzenia.\n\nPrawo właściwe. Licencję reguluje prawo polskie. Konsument może wnieść sprawę przed sąd swojego kraju; pozostałe sprawy rozpatrują sądy właściwe dla siedziby sprzedawcy.\n\nWbudowany model. Gdy ten instalator zawiera wbudowany model podpowiedzi, jest to EmbeddingGemma 2, Google DeepMind, Apache 2.0. Konwersja do ONNX i kwantyzacja, wykonane przez Maxima Gwiazdę 9 listopada 2026 r., zmieniają oryginalne wagi. Program nie pobiera tego modelu. Instalacja bez niego podpowiada wyłącznie przez dopasowanie słów.\n\nModel jest publikowany na licencji Apache 2.0. Dalej jest jej tekst.\n\nApache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n\"License\" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.\n\n\"Licensor\" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.\n\n\"Legal Entity\" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, \"control\" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.\n\n\"You\" (or \"Your\") shall mean an individual or Legal Entity exercising permissions granted by this License.\n\n\"Source\" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.\n\n\"Object\" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.\n\n\"Work\" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).\n\n\"Derivative Works\" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.\n\n\"Contribution\" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, \"submitted\" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as \"Not a Contribution.\"\n\n\"Contributor\" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:\n\n(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and\n\n(b) You must cause any modified files to carry prominent notices stating that You changed the files; and\n\n(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and\n\n(d) If the Work includes a \"NOTICE\" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.\n\nYou may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS\n\nEtiuda jest znakiem towarowym Maxima Gwiazdy.\n" };
+  var EULA = { en: "Etiuda End-User Licence Agreement\n\nStardust Maxim Gwiazda, NIP 5242711262, Poland. This licence covers Etiuda: its two programs, Etiuda Desk and Etiuda Studio.\n\nThe licence. Etiuda is licensed to you, not sold: the right to install and use the software on the terms below. This licence governs each program as it is installed from its installer. The Etiuda Source-Available Licence 1.0 governs the published source, and each keeps to its own.\n\nSeats. A licence covers one named person and up to three devices they work on. An organisation holds a licence for each person who uses the software. Etiuda Studio is covered by the licence that includes it, held for each author an organisation names.\n\nPersonal use and work. Etiuda is free for your own affairs. A licence is bought when the software is used for work, whether for an employer, a client, or a business of your own.\n\nTrial. An organisation may use Etiuda in full for fourteen days to see whether it suits the work. After that a licence is bought, or the software is removed.\n\nUpdates. A licence carries the versions released in the twelve months after purchase, and the last of those stays in use without limit of time. Etiuda does not update itself.\n\nPrivacy. Neither Etiuda Desk nor Etiuda Studio sends an organisation's catalogs, its replies or its conversations with customers to us or to anyone else unless they are first encrypted on the computer that sends them, except to an AI service the organisation itself sets up in Etiuda Studio's settings or by machine policy. Etiuda Desk's Settings name what it sends to that service, and it sends nothing while that use is turned off. Etiuda Studio sends that service an organisation's text only when a team leader starts a job and selects Send: old replies to bring in, with the names of the catalog's categories and scenarios; a reply to put into its other language, with replies of the same catalog already written in that language; or a short description to draft a new reply from, with the names of the catalog's categories and scenarios and, where a category is chosen, its replies. Before each send it shows what will be sent and where, and it sends nothing while no service is set up. A team's files travel through our servers, sealed on the team's own computers before they are sent. Outside the sealed files, the servers that carry them see only: identifiers, random or derived under a key those servers do not hold, for the team, the team leader's key, each person on the licence and their store, and the licence itself, from which those servers cannot work out a name, a number or a seat's code, though some stay the same across one leader's or one person's teams; the public keys of the team's devices, what kind of seat each holds, and which were released and when; whether the licence is paid or on trial, whether it counts seats, when a seat on it was last confirmed and whether the team leader's seat has been given up; what kind each message is and which of the team's devices it is for; which file replaces or deletes which, and how many files each device has sent; each file's size rounded up and when it was sent; and the IP address and time of each connection, and so how often each device writes. The signed pass that comes with the licence and admits the team to those servers carries some of these, and holds no name, no email address and no payment details. Our licence service keeps the name and email address of each person who signs in, so that it can admit them, and a record of who leads each team, of who is on it and since when, which that team's leader can see, and of what the licence's administrators change and who changed it. It also keeps, encrypted, the keys that open each team's files, each person's synced files and each team leader's signing key. It gives a team's keys only to the people on that team, and a person's keys only to that person, when they sign in; so we hold what opens all of these. It also keeps, encrypted, the name a team leader gives a team, and shows it to the licence's owner and administrators, to a leader giving up or taking over the team or some of its people, to the people on it, to the leader of another team that a person leaves to join it by invitation, and to those invited to it, asking to join it or choosing a team to join, and to those a licence's administrator adds to it, moves to it or takes off it. It receives no catalog. With sync across computers turned on, a person's own catalogs, their changes to catalogs and their settings travel between that person's computers through our servers, sealed on the computer that sends them. A team leader's signing key, teams and lists of people travel in the same way, also when sync is turned off. The files are stored in the European Union and may pass, still sealed, through Cloudflare's network elsewhere. When and why the programs connect to us is set out in the privacy notice on etiuda.dev.\n\nTransfer. A licence stays with the person named on it and may not be sold, rented, lent or sublicensed. When that person leaves, an organisation may name a colleague instead.\n\nWarranty. The software is supplied as it stands, without a promise that it fits a particular purpose or runs without fault. Nothing here narrows the rights a consumer holds by law.\n\nLiability. Our liability is limited to what was paid for the licence in the twelve months before the claim; lost profit, lost time and lost or damaged data are excluded. Liability for death or personal injury caused by our negligence, for fraud, and wherever the law forbids a limit, is unlimited.\n\nTermination. The licence ends whenever you remove the software. We may end it if its terms are broken and not put right within thirty days of our asking, and the software is then removed from every device.\n\nGoverning law. Polish law governs this licence. A consumer may bring a claim before the courts of their own country; other claims go to the courts of the seller's registered seat.\n\nBuilt-in model. When this installer includes the built-in suggestion model, that model is EmbeddingGemma 2, Google DeepMind, Apache 2.0. The conversion to ONNX and the quantisation, made by Maxim Gwiazda on 9 November 2026, modify the original weights. The program does not fetch the model. An install without it suggests from matching words alone.\n\nThe model is published under the Apache Licence 2.0. Its text follows.\n\nApache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n\"License\" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.\n\n\"Licensor\" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.\n\n\"Legal Entity\" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, \"control\" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.\n\n\"You\" (or \"Your\") shall mean an individual or Legal Entity exercising permissions granted by this License.\n\n\"Source\" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.\n\n\"Object\" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.\n\n\"Work\" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).\n\n\"Derivative Works\" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.\n\n\"Contribution\" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, \"submitted\" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as \"Not a Contribution.\"\n\n\"Contributor\" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:\n\n(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and\n\n(b) You must cause any modified files to carry prominent notices stating that You changed the files; and\n\n(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and\n\n(d) If the Work includes a \"NOTICE\" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.\n\nYou may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS\n\nEtiuda is a trademark of Maxim Gwiazda.\n", pl: "Umowa licencyjna użytkownika końcowego Etiudy\n\nStardust Maxim Gwiazda, NIP 5242711262, Polska. Licencja obejmuje Etiudę: jej dwa programy, Etiudę Desk i Etiudę Studio.\n\nLicencja. Etiuda jest licencjonowana, a nie sprzedawana: to prawo do zainstalowania i używania oprogramowania na warunkach poniżej. Ta licencja reguluje każdy z programów zainstalowany z jego instalatora. Opublikowany kod źródłowy reguluje Licencja Etiuda Source-Available 1.0, a każdy z tych dokumentów zostaje przy swoim.\n\nStanowiska. Licencja obejmuje jedną wskazaną z imienia i nazwiska osobę oraz do trzech urządzeń, na których ta osoba pracuje. Organizacja ma licencję dla każdej osoby, która korzysta z oprogramowania. Etiuda Studio jest objęta licencją, która ją zawiera, po jednej na każdego autora wskazanego przez organizację.\n\nUżytek własny i praca. Do własnych spraw Etiuda jest bezpłatna. Licencję kupuje się wtedy, gdy oprogramowanie służy pracy: dla pracodawcy, dla klienta albo we własnej firmie.\n\nOkres próbny. Organizacja może korzystać z pełnej Etiudy przez czternaście dni i sprawdzić, czy narzędzie odpowiada jej pracy. Potem kupuje licencję albo usuwa oprogramowanie.\n\nAktualizacje. Licencja obejmuje wersje wydane w ciągu dwunastu miesięcy od zakupu, a ostatnia z nich zostaje do używania bez ograniczenia w czasie. Etiuda nie aktualizuje się sama.\n\nPrywatność. Ani Etiuda Desk, ani Etiuda Studio nie wysyłają do nas ani do nikogo innego katalogów organizacji, jej odpowiedzi ani rozmów z klientami bez wcześniejszego zaszyfrowania na komputerze, z którego są wysyłane, z wyjątkiem usługi AI, którą organizacja sama ustawi w ustawieniach Etiudy Studio albo w zasadach grupy. Co Etiuda Desk wysyła do tej usługi, wskazują jej Ustawienia, a gdy to użycie jest wyłączone, nic do niej nie wysyła. Etiuda Studio wysyła do tej usługi treści organizacji tylko wtedy, gdy lider zespołu rozpocznie zadanie i wybierze Wyślij: dawne odpowiedzi do zaimportowania, razem z nazwami kategorii i sytuacji katalogu; odpowiedź do przełożenia na drugi język, razem z odpowiedziami tego samego katalogu już napisanymi w tym języku; albo krótki opis, z którego ma powstać nowa odpowiedź, razem z nazwami kategorii i sytuacji katalogu oraz, jeśli wybrano kategorię, jej odpowiedziami. Przed każdym wysłaniem pokazuje, co i dokąd zostanie wysłane, a gdy żadna usługa nie jest ustawiona, nic nie wysyła. Pliki zespołu przechodzą przez nasze serwery, zapieczętowane jeszcze na komputerach zespołu. Poza zapieczętowanymi plikami serwery, które je przenoszą, widzą tylko: identyfikatory, losowe albo wyprowadzone kluczem, którego te serwery nie znają, dla zespołu, klucza lidera zespołu, każdej osoby na licencji i jej magazynu oraz samej licencji, z których te serwery nie ustalą żadnej nazwy, numeru ani kodu miejsca, choć niektóre są takie same we wszystkich zespołach jednego lidera lub jednej osoby; klucze publiczne urządzeń zespołu, rodzaj miejsca każdego z nich oraz to, które zwolniono i kiedy; to, czy licencja jest opłacona czy próbna, czy liczy miejsca, kiedy ostatnio potwierdzono na niej miejsce i czy miejsce lidera zespołu zostało zwolnione; rodzaj każdej wiadomości i to, do którego z urządzeń zespołu jest skierowana; to, który plik zastępuje lub usuwa który, i ile plików wysłało każde urządzenie; rozmiar każdego pliku zaokrąglony w górę i czas jego wysłania; oraz adres IP i czas każdego połączenia, a z tego także, jak często które urządzenie zapisuje. Podpisana przepustka, która wraz z licencją otwiera zespołowi te serwery, niesie część tych danych i nie zawiera nazwy, adresu e-mail ani danych płatności. Nasza usługa licencyjna przechowuje imię i nazwisko oraz adres e-mail każdej osoby, która się loguje, aby móc ją wpuścić, a także zapis, kto prowadzi każdy zespół oraz kto i od kiedy do niego należy, dostępny dla lidera tego zespołu, oraz zapis zmian wprowadzanych przez administratorów licencji i tego, kto je wprowadził. Przechowuje też, w postaci zaszyfrowanej, klucze do plików każdego zespołu, do zsynchronizowanych plików każdej osoby i do klucza podpisującego każdego lidera zespołu. Klucze zespołu przekazuje tylko osobom z tego zespołu, a klucze danej osoby tylko tej osobie, gdy się zalogują; mamy więc to, co to wszystko otwiera. Przechowuje też, w postaci zaszyfrowanej, nazwę, którą lider nadał zespołowi, i pokazuje ją właścicielowi i administratorom licencji, liderowi, który oddaje lub przejmuje ten zespół albo część jego członków, członkom tego zespołu, liderowi innego zespołu, z którego ktoś przechodzi do tego na zaproszenie, oraz osobom zaproszonym do tego zespołu, proszącym o przyjęcie lub wybierającym zespół, do którego chcą dołączyć, a także tym, które administrator licencji do niego dodaje lub przenosi albo z niego usuwa. Nie otrzymuje żadnego katalogu. Gdy włączona jest synchronizacja między komputerami, własne katalogi danej osoby, jej zmiany w katalogach i jej ustawienia przechodzą między komputerami tej osoby przez nasze serwery, zapieczętowane na komputerze, który je wysyła. Klucz podpisujący lidera zespołu, jego zespoły i listy osób przechodzą tak samo, także przy wyłączonej synchronizacji. Pliki są przechowywane w Unii Europejskiej, a po drodze mogą, nadal zapieczętowane, przejść przez sieć Cloudflare poza nią. Kiedy i po co programy łączą się z nami, opisuje polityka prywatności na etiuda.dev.\n\nPrzeniesienie. Licencja zostaje przy osobie, na którą została wystawiona, i nie podlega sprzedaży, najmowi, użyczeniu ani dalszemu licencjonowaniu. Gdy ta osoba odchodzi, organizacja może wskazać na jej miejsce kogoś innego.\n\nZapewnienia. Oprogramowanie jest udostępniane w takiej postaci, w jakiej jest, bez zapewnienia, że nadaje się do określonego celu albo że działa bez usterek. Nic w tej licencji nie uszczupla praw, które przysługują konsumentowi z mocy prawa.\n\nOdpowiedzialność. Nasza odpowiedzialność ogranicza się do kwoty zapłaconej za licencję w ciągu dwunastu miesięcy przed zgłoszeniem roszczenia; nie obejmuje utraconych korzyści, straconego czasu ani utraty lub uszkodzenia danych. Odpowiedzialność za śmierć lub uszczerbek na zdrowiu wskutek naszego niedbalstwa, za oszustwo oraz wszędzie tam, gdzie prawo nie dopuszcza ograniczenia, pozostaje nieograniczona.\n\nZakończenie. Licencja kończy się, kiedy usuwasz oprogramowanie. Możemy ją zakończyć, jeśli jej warunki zostaną naruszone i naruszenie nie ustanie w ciągu trzydziestu dni od naszego wezwania; wtedy oprogramowanie usuwa się z każdego urządzenia.\n\nPrawo właściwe. Licencję reguluje prawo polskie. Konsument może wnieść sprawę przed sąd swojego kraju; pozostałe sprawy rozpatrują sądy właściwe dla siedziby sprzedawcy.\n\nWbudowany model. Gdy ten instalator zawiera wbudowany model podpowiedzi, jest to EmbeddingGemma 2, Google DeepMind, Apache 2.0. Konwersja do ONNX i kwantyzacja, wykonane przez Maxima Gwiazdę 9 listopada 2026 r., zmieniają oryginalne wagi. Program nie pobiera tego modelu. Instalacja bez niego podpowiada wyłącznie przez dopasowanie słów.\n\nModel jest publikowany na licencji Apache 2.0. Dalej jest jej tekst.\n\nApache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n\"License\" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.\n\n\"Licensor\" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.\n\n\"Legal Entity\" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, \"control\" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.\n\n\"You\" (or \"Your\") shall mean an individual or Legal Entity exercising permissions granted by this License.\n\n\"Source\" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.\n\n\"Object\" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.\n\n\"Work\" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).\n\n\"Derivative Works\" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.\n\n\"Contribution\" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, \"submitted\" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as \"Not a Contribution.\"\n\n\"Contributor\" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:\n\n(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and\n\n(b) You must cause any modified files to carry prominent notices stating that You changed the files; and\n\n(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and\n\n(d) If the Work includes a \"NOTICE\" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.\n\nYou may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS\n\nEtiuda jest znakiem towarowym Maxima Gwiazdy.\n" };
   var ABOUT_NEW = [
     { title: "The team's catalog in revisions.", body: "When the team leader publishes a new revision, it loads between conversations, never during one, and the desk then shows what changed." },
     { title: "Signed by the team leader.", body: "Etiuda Desk checks the team leader's signature on every revision and marks a file changed after signing." },
@@ -34964,8 +34909,7 @@ What is typed here stays in this browser.`;
     orgMarkWords: () => orgMarkWords,
     orgModel: () => orgModel,
     orgRanks: () => orgRanks,
-    orgSaid: () => orgSaid,
-    rewordSent: () => rewordSent,
+    orgWhy: () => orgWhy,
     syncOrgMark: () => syncOrgMark,
     wireOrgModel: () => wireOrgModel
   });
@@ -34985,14 +34929,15 @@ What is typed here stays in this browser.`;
     const s = eAsk("aiState");
     return !!(s && s.rewordOn === true && typeof s.rewordAt === "string" && s.rewordAt !== "");
   }
-  function orgSaid(search, suggest) {
-    const line = search && suggest ? t("The organisation's model at {HOST} ranks the search and the suggestions. The search text, the selected message the suggestions are made from, and up to 12 short pieces of the replies being ranked are sent there.") : search ? t("The organisation's model at {HOST} ranks the search. The search text is sent there, with up to 12 short pieces of the replies being ranked.") : suggest ? t("The organisation's model at {HOST} ranks the suggestions. The selected message they are made from is sent there, with up to 12 short pieces of the replies being ranked.") : "";
-    const rewords = rewordSent();
-    if (line) return rewords ? line + " " + t("At your press, the text to paraphrase, correct or translate and the instruction go there too.") : line;
-    return rewords ? t("The organisation's model at {HOST} is set. With both switches off, only the text to paraphrase, correct or translate and the instruction are sent to it, at your press.") : t("The organisation's model at {HOST} is set, and with both switches and Paraphrasing and translation off, nothing is sent to it.");
+  function orgSaid() {
+    const line = t("The organisation's model at {HOST} ranks the search and the suggestions. The search text, the selected message the suggestions are made from, and up to 12 short pieces of the replies being ranked are sent there.");
+    return rewordSent() ? line + " " + t("At your press, the text to paraphrase, correct or translate and the instruction go there too.") : line;
   }
-  var orgOutcome = { ranking: "organisation", failures: 0, pausedUntil: 0, slow: false };
+  var orgOutcome = { ranking: "organisation", failures: 0, pausedUntil: 0, slow: false, why: "" };
   var orgPauseT = 0;
+  function orgWhy() {
+    return orgOutcome.why || "";
+  }
   function orgMarkWords(st, outcome, now) {
     const host = String(st && st.host || "");
     const o = outcome || {};
@@ -35015,15 +34960,14 @@ What is typed here stays in this browser.`;
       label: t("organisation's model too slow to reorder"),
       title: at(t("{HOST} usually takes more than 4 seconds to answer, too long to reorder a list already being read, so the word matches' order stands, and the desk still sends one query a minute to {HOST}."))
     };
-    const search = eSearchOn(), suggest = eAiOn();
-    const title = orgSaid(search, suggest);
+    const title = orgSaid();
     return { paused: false, label: t("organisation's model"), title: at(title) };
   }
   function syncOrgMark(st) {
     const mark = $("#orgMark");
     if (!mark) return;
     const s = st === void 0 ? orgModel() : st;
-    const on = orgRanks(s) && (eAiOn() || eSearchOn());
+    const on = orgRanks(s) && eAiOn();
     mark.hidden = !on;
     clearTimeout(orgPauseT);
     orgPauseT = 0;
@@ -35044,6 +34988,10 @@ What is typed here stays in this browser.`;
         h.onAiRanking((v) => {
           orgOutcome = v && typeof v === "object" ? v : orgOutcome;
           syncOrgMark();
+          try {
+            hooks.syncAiWords();
+          } catch (e) {
+          }
         });
       } catch (e) {
       }
@@ -46933,7 +46881,6 @@ What is typed here stays in this browser.`;
     hotkeyFromEvent: () => hotkeyFromEvent,
     hotkeyNoteSay: () => hotkeyNoteSay,
     openSettings: () => openSettings,
-    orgModelWhy: () => orgModelWhy,
     repaintScreen: () => repaintScreen,
     resetAllSettings: () => resetAllSettings,
     settingsBodyHtml: () => settingsBodyHtml,
@@ -46941,6 +46888,7 @@ What is typed here stays in this browser.`;
     settingsNavHtml: () => settingsNavHtml,
     settingsPageHtml: () => settingsPageHtml,
     settingsSections: () => settingsSections,
+    syncAiWords: () => syncAiWords,
     wireHotkeyRow: () => wireHotkeyRow,
     wireTeamRows: () => wireTeamRows
   });
@@ -47599,27 +47547,37 @@ What is typed here stays in this browser.`;
     if (policySaid.length) rows.unshift({ key: "teampolicy", html: '<div class="set-row" data-row="teampolicy">' + sxIcon("desks") + '<div class="set-label">' + esc(t("Team")) + policySaid.map((l) => "<small>" + esc(l) + "</small>").join("") + "</div></div>" });
     return rows.length ? [{ rows }] : [];
   }
-  function aiWords(st, builtin, organisation) {
-    return orgRanks(st) ? organisation.split("{HOST}").join(String(st.host || "")) : builtin;
+  function aiUseLine(st) {
+    if (!eAiOn()) return t("Off, it matches words only.");
+    const built = aiBuiltinWorks();
+    if (orgRanks(st)) {
+      const why = orgWhy(), host = String(st.host || "");
+      const sent = t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.");
+      const failed = why === "unreached" ? built ? t("{HOST} cannot be reached, so the built-in model ranks on this computer.") : t("{HOST} cannot be reached, so search and suggestions match words only.") : why === "refused" ? built ? t("{HOST} is refusing the requests, so the built-in model ranks on this computer.") : t("{HOST} is refusing the requests, so search and suggestions match words only.") : "";
+      return (failed ? sent + " " + failed : sent).split("{HOST}").join(host);
+    }
+    const ignored = st && st.ignored || [];
+    if (st && ignored.length && (st.on || ignored.indexOf("DeskOrganisationModel") > -1))
+      return t("Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: {NAME}").split("{NAME}").join(ignored.join(", "));
+    if (st && st.on && st.keyNoService) return t("The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it.");
+    if (st && st.on) return t("Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer.");
+    return t("The built-in model works on this computer only.");
   }
   function aiLede() {
-    const st = orgModel();
-    if (orgRanks(st)) return orgSaid(eSearchOn(), eAiOn()).split("{HOST}").join(String(st.host || ""));
-    return eAiModel() ? t("The model that suggests scenarios and searches by meaning, and what it does on this computer.") : t("The model that ranks search and suggestions");
+    return eAiModel() && !orgRanks(orgModel()) ? t("The model that suggests scenarios and searches by meaning, and what it does on this computer.") : t("The model that ranks search and suggestions");
   }
   function syncAiWords() {
     const box = settingsHost();
     if (!box) return;
     const lede = sxOn === "ai" && !sxQuery ? box.querySelector("p.lede") : null;
     if (lede) lede.textContent = aiLede();
-    const st = orgModel(), rowLine = orgRanks(st) ? box.querySelector('[data-row="orgmodel"] .set-label small') : null;
-    if (rowLine) rowLine.textContent = orgModelSentLine(st);
-    const note = box.querySelector("#setSuggestNote");
-    if (note) note.textContent = suggestNoteText(st);
+    const st = orgModel(), line = box.querySelector('[data-row="aiuse"] .set-label small:not(.set-unsaved)');
+    if (line) line.textContent = aiUseLine(st);
     const pill = box.querySelector(".ai-state");
     if (pill) {
       pill.textContent = aiStateText(st);
-      pill.classList.toggle("off", aiSwitchedOff(st));
+      pill.classList.toggle("off", !eAiOn());
+      pill.hidden = aiStateUnknown(st);
     }
     hugDottedGround(box);
   }
@@ -47627,12 +47585,13 @@ What is typed here stays in this browser.`;
     const name = { openai: "OpenAI", anthropic: "Anthropic", google: "Google Gemini", azure: "Azure OpenAI", compatible: t("Another OpenAI-compatible service") };
     return name[id] || String(id || "");
   }
-  function aiSwitchedOff(st) {
-    return !orgRanks(st) && !eAiOn() && !eSearchOn();
-  }
   function aiStateText(st) {
+    if (!eAiOn()) return t("Switched off");
     if (orgRanks(st)) return t("Ready, at {HOST}").split("{HOST}").join(String(st.host || ""));
-    return aiSwitchedOff(st) ? t("Switched off") : t("Ready, on this computer");
+    return t("Ready, on this computer");
+  }
+  function aiStateUnknown(st) {
+    return eAiOn() && orgRanks(st) && !!orgWhy();
   }
   function aiBuiltinWorks() {
     return eAiModel() && !eAiBroken();
@@ -47659,46 +47618,15 @@ What is typed here stays in this browser.`;
       state = aiStateText(st);
       facts = part(t("Runs"), t("The model runs on this computer's processor.")) + part(t("Size"), t("{SIZE}, inside the installer").split("{SIZE}").join(Math.round(f.bytes / 1e6) + " MB")) + part(t("Languages"), t("{N}+ languages, English and Polish among them").split("{N}").join(parseInt(f.languages, 10) || "")) + part(t("Licence"), String(f.licence || "")) + part(t("Does"), t("Ranks by meaning. Writes no text."));
     }
-    return '<div class="ai-model" data-row="aimodel"><span class="ai-mark">' + sxIcon("ai") + '</span><div class="ai-name">' + esc(name) + "<small>" + esc(small) + '</small></div><span class="ai-state' + (aiSwitchedOff(st) ? " off" : "") + '">' + esc(state) + "</span>" + (by ? '<div class="ai-by">' + esc(by) + "</div>" : "") + '</div><dl class="ai-facts">' + facts + "</dl>";
+    return '<div class="ai-model" data-row="aimodel"><span class="ai-mark">' + sxIcon("ai") + '</span><div class="ai-name">' + esc(name) + "<small>" + esc(small) + '</small></div><span class="ai-state' + (eAiOn() ? "" : " off") + '"' + (aiStateUnknown(st) ? " hidden" : "") + ">" + esc(state) + "</span>" + (by ? '<div class="ai-by">' + esc(by) + "</div>" : "") + '</div><dl class="ai-facts">' + facts + "</dl>";
   }
   function aiGroups() {
     const st = orgModel(), rw = rewordState(), groups = [];
-    const card = aiCardHtml(st), choice = orgModelRows();
-    if (card || choice.length) groups.push({ head: t("Model"), cls: "ai-card", rows: (card ? [{ key: "aimodel", html: card }] : []).concat(choice) });
+    const card = aiCardHtml(st);
+    if (card) groups.push({ head: t("Model"), cls: "ai-card", rows: [{ key: "aimodel", html: card }] });
     if (!eAiModel() && !orgRanks(st)) return groups;
     return groups.concat([{ head: t("Uses"), rows: [
-      row(
-        "aisuggest",
-        "ai",
-        t("Suggest scenarios"),
-        aiWords(
-          st,
-          t("Reads the selected message on this computer and suggests the scenarios it is closest to. Off, suggestions come from matching words."),
-          t("Sends the selected message, with up to 12 short pieces of the replies being ranked, to the organisation's model at {HOST} and suggests the scenarios it is closest to. Off, suggestions come from matching words.")
-        ),
-        onoff(
-          "aisuggest",
-          eAiOn(),
-          aiWords(st, t("The model ranks the suggestions on this computer"), t("The organisation's model ranks the suggestions. The selected message and up to 12 short pieces of the replies are sent to {HOST}.")),
-          t("Suggestions come from matching words, without the model")
-        )
-      ),
-      row(
-        "aisearch",
-        "ai",
-        t("Search by meaning"),
-        aiWords(
-          st,
-          t("From the third letter typed, the main search adds the replies and scenarios closest in meaning after those that match the words, ranked by the model on this computer. Off, it matches words only."),
-          t("From the third letter typed, the main search adds the replies and scenarios closest in meaning after those that match the words, ranked by the organisation's model at {HOST}, to which the search text is sent with up to 12 short pieces of the replies being ranked. Off, it matches words only.")
-        ),
-        onoff(
-          "aisearch",
-          eSearchOn(),
-          aiSearchOnLine(st),
-          t("Off, it matches words only.")
-        )
-      )
+      row("aiuse", "ai", t("Suggestions and search by meaning"), aiUseLine(st), onoff("aiuse", eAiOn(), "", ""))
     ].concat(rw.at ? [
       /* The person's own switch for rewording: a row only where the organisation's model is in force, since it would turn nothing on or off
          elsewhere; its sentence names the address a reword goes to, the shell's one reading of it. */
@@ -47710,106 +47638,6 @@ What is typed here stays in this browser.`;
         onoff("aireword", rw.on)
       )
     ] : []) }]);
-  }
-  function aiSearchOnLine(st) {
-    return aiWords(
-      st,
-      t("The model ranks the search beside word matches, on this computer"),
-      t("The organisation's model ranks the search beside word matches. The search text and up to 12 short pieces of the replies are sent to {HOST}.")
-    );
-  }
-  function orgModelSentLine(st) {
-    return (rewordSent() ? t("The search text, the selected message the suggestions come from, and up to 12 short pieces of the replies being ranked are sent to {HOST} and nowhere else. So are the text to paraphrase, correct or translate and the instruction, when pressed.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the replies being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host || ""));
-  }
-  function suggestNoteText(st) {
-    return orgRanks(st) && eAiOn() ? t("Suggests up to five scenarios from text selected in another program. Its first 1,500 characters are sent to {HOST} for this, with up to 12 short pieces of the replies, and not kept here.").split("{HOST}").join(String(st.host || "")) : t("Suggests up to five scenarios from text selected in another program. The text is not kept or sent.");
-  }
-  function orgModelRows() {
-    const st = orgModel();
-    if (!st) return [];
-    const m = st.managed || {}, org = st.choice === "organisation", set = t("Set by the organisation");
-    const lines = [];
-    if (!org) lines.push(t("The built-in model works on this computer only."));
-    else if (orgRanks(st)) lines.push(orgModelSentLine(st));
-    else if (!st.keyNoService) lines.push(t("Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer."));
-    if (st.keyNoService) lines.push(t("The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it."));
-    if (m.choice) lines.push(set, t("Whoever manages Etiuda for the organisation can change this."));
-    (st.ignored || []).forEach((n) => lines.push(t("Group Policy names an AI service setting Etiuda Desk cannot use, so it is ignored: {NAME}").split("{NAME}").join(String(n))));
-    const choice = seg2("orgmodel", [{ v: "builtin", t: t("Built-in, on this computer") }, { v: "organisation", t: t("The organisation's") }], org ? "organisation" : "builtin", !!m.choice);
-    const html = '<div class="set-row" data-row="orgmodel">' + sxIcon("ai") + '<div class="set-label">' + esc(t("The model that ranks search and suggestions")) + lines.map((l) => "<small>" + esc(l) + "</small>").join("") + (hotkeyHost() ? '<small id="setSuggestNote">' + esc(suggestNoteText(st)) + "</small>" : "") + '</div><div class="set-ctl">' + choice + "</div>" + (org ? orgModelFieldsHtml(st, set) : "") + "</div>";
-    return [{ key: "orgmodel", html }];
-  }
-  function orgModelFieldsHtml(st, set) {
-    const m = st.managed || {};
-    const services = Array.isArray(st.services) ? st.services : [];
-    const own = (services.filter((s) => s.id === st.provider)[0] || {}).endpoint || "";
-    const opts = (st.provider ? "" : '<option value="" selected></option>') + services.map((s) => '<option value="' + esc(s.id) + '"' + (s.id === st.provider ? " selected" : "") + ">" + esc(orgServiceName(s.id)) + "</option>").join("");
-    const tip = (fixed, words) => ' title="' + esc(fixed ? set : words) + '"' + (fixed ? " disabled" : "");
-    const field = (id, label2, ctl) => '<label for="' + id + '">' + esc(label2) + "</label>" + ctl;
-    let h = '<div class="om-fields" data-row="orgmodel-fields">' + field("omService", t("Service"), '<select id="omService"' + (m.provider ? tip(true, "") : "") + ">" + opts + "</select>");
-    if (st.provider && (!own || st.endpoint)) h += field("omAddress", t("Address"), '<input type="text" id="omAddress" autocomplete="off" spellcheck="false" placeholder="' + esc(own || "https://") + '" value="' + esc(st.endpoint || "") + '"' + tip(m.endpoint, own ? t("Left empty, the service's own address is used: {URL}").split("{URL}").join(own) : t("Needed for this service: the full https address the organisation gives for it.")) + ">");
-    h += field("omModel", t("Model"), '<input type="text" id="omModel" autocomplete="off" spellcheck="false" value="' + esc(st.model || "") + '"' + tip(m.model, t("The model's name exactly as the service lists it.")) + ">");
-    h += field("omKey", t("Key"), '<input type="password" id="omKey" autocomplete="off" spellcheck="false" value=""' + tip(m.key, t("Kept on this computer, sealed by the system for this account, and never written to a log.")) + (m.key ? ' placeholder="' + esc(set) + '"' : st.keyKept ? ' placeholder="' + esc(t("A key is saved. A new one replaces it.")) + '"' : "") + ">");
-    h += '<div class="om-test"><button type="button" class="btn" id="omTest" title="' + esc(t("Asks the model for a one-word answer. Nothing from the catalog or a conversation is sent.")) + '">' + esc(t("Test the connection")) + '</button><span id="omTestLine" role="status"></span></div></div>';
-    return h;
-  }
-  function orgModelWhy(why, fields) {
-    const f = fields || {};
-    return why === "managed" ? t("The AI service is set by the organisation's Group Policy, so this setting cannot be changed here.") : why === "provider" ? t("Not sent. Etiuda Desk does not know the AI service named in the settings: {NAME}").split("{NAME}").join(String(f.provider || "")) : why === "endpoint" ? t("Not sent. The AI service's address must be a full https address with no user name, query or fragment: {URL}").split("{URL}").join(String(f.endpoint || "")) : why === "unsealed" ? t("The key was not saved. This computer has no open keyring to store it for this account.") : why === "keyring" ? t("The AI service's key needs a keyring to be kept, and none is open on this computer, so it was not saved.") + " " + t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, makes it available.") : why === "model" ? t("That model name could not be kept, so the one before stands.") : why === "key" ? t("The new key could not be saved. The previous key is still in use.") : t("The setting could not be saved.");
-  }
-  function orgTestLine(r) {
-    const host = String(r && r.host || ""), model = String(r && r.model || ""), why = r && r.why;
-    const at = (s) => s.split("{HOST}").join(host).split("{MODEL}").join(model);
-    if (r && r.ok && Number.isFinite(r.ms)) return at(t("Connected: {HOST} answered in {SECONDS} s, model {MODEL}.")).split("{SECONDS}").join((r.ms / 1e3).toFixed(1).replace(".", uiLang() === "pl" ? "," : "."));
-    if (r && r.ok) return at(t("Connected: {HOST} answered, model {MODEL}."));
-    return why === "provider" ? t("No AI service is set up yet. One is chosen from the Menu, under Settings, then AI.") : why === "endpoint" ? t("Needed for this service: the full https address the organisation gives for it.") : why === "model" ? t("Not sent. No model is named for the AI service. Name it in Settings, under AI.") : why === "key" ? t("Not sent. No key is saved for this address.") : why === "keyNoService" ? t("Not sent: the organisation set a key without naming its service.") : why === "waiting" ? t("Not sent: Etiuda Desk could not yet read what the organisation's IT set for this computer.") : why === "keyAway" ? t("Not sent. The key set in Group Policy is used only with the address the policy sets or the service's own, not an address typed here.") : why === "late" ? t("The AI service did not answer in time, so the request was given up.") : why === "busy" ? t("The AI service is busy. Try again later.") : why === "unreached" ? at(t("{HOST} could not be reached, so the connection is not confirmed.")) : at(t("{HOST} answered with an error, so the connection is not confirmed."));
-  }
-  function orgModelHostCall() {
-    const h = eHost();
-    return h && typeof h.deskAiSave === "function" ? h : null;
-  }
-  function orgModelSave(fields) {
-    const h = orgModelHostCall();
-    if (!h) return;
-    const was = document.activeElement && document.activeElement.id;
-    Promise.resolve().then(() => h.deskAiSave(fields)).then((r) => {
-      if (!r || r.ok !== true) toastRefusal(orgModelWhy(r && r.why, fields));
-      else if (r.keyDropped === true) toast(t("The saved key belonged to the previous service or address and was removed. Enter a key for this one in the Key field."));
-      paintSettings();
-      syncOrgMark();
-      const host = settingsHost(), back = was && host && host.querySelector("#" + was);
-      if (back) try {
-        back.focus({ preventScroll: true });
-      } catch (e) {
-        back.focus();
-      }
-    }, () => toastRefusal(orgModelWhy("")));
-  }
-  function wireOrgModelRow(box) {
-    const on = (id, ev, fn) => {
-      const el = box.querySelector(id);
-      if (el) el["on" + ev] = fn;
-    };
-    on("#omService", "change", (e) => orgModelSave({ provider: String(e.target.value || "") }));
-    on("#omAddress", "change", (e) => orgModelSave({ endpoint: String(e.target.value || "") }));
-    on("#omModel", "change", (e) => orgModelSave({ model: String(e.target.value || "") }));
-    on("#omKey", "change", (e) => {
-      const v = String(e.target.value || "");
-      e.target.value = "";
-      if (v.trim()) orgModelSave({ key: v });
-    });
-    const test = box.querySelector("#omTest"), line = box.querySelector("#omTestLine"), h = eHost();
-    if (test && h && typeof h.deskAiTest === "function") test.onclick = () => {
-      if (line) line.textContent = t("Testing…");
-      test.disabled = true;
-      Promise.resolve().then(() => h.deskAiTest()).then((r) => {
-        test.disabled = false;
-        if (line) line.textContent = orgTestLine(r);
-      }, () => {
-        test.disabled = false;
-        if (line) line.textContent = orgTestLine({});
-      });
-    };
   }
   function resetGroups() {
     return [{ rows: [
@@ -48179,7 +48007,6 @@ What is typed here stays in this browser.`;
       b.onclick = () => showSection(b.getAttribute("data-open"));
     });
     wireTeamRows(box);
-    wireOrgModelRow(box);
     wireAccountRows(box);
     const nameBox = box.querySelector("#setAgentName");
     if (nameBox) nameBox.oninput = () => typeAgentName(nameBox.value);
@@ -48231,29 +48058,12 @@ What is typed here stays in this browser.`;
             else lsSet("eMotionOff", "1");
             syncStill();
             toast(on ? t("Animations on") : t("Animations reduced"));
-          } else if (seg3 === "aisuggest") {
-            if (on) lsDel(E_AI_OFF_KEY);
-            else lsSet(E_AI_OFF_KEY, "1");
-            eTellAi();
+          } else if (seg3 === "aiuse") {
+            const held2 = eAiSet(on);
+            segStored(sbox, eAiOn() ? "on" : "off", v, held2);
             syncOrgMark();
             syncAiWords();
-            toast(on ? aiWords(orgModel(), t("Suggestions from the built-in model"), t("Suggestions from the organisation's model")) : t("Suggestions from matching words"));
-          } else if (seg3 === "aireword") {
-            const held2 = rewordSwitchSet(on);
-            segStored(sbox, rewordState().on ? "on" : "off", v, held2);
-            syncOrgMark();
-            syncAiWords();
-            try {
-              render();
-            } catch (e) {
-            }
-          } else if (seg3 === "aisearch") {
-            if (on) lsDel(E_SEARCH_AI_OFF_KEY);
-            else lsSet(E_SEARCH_AI_OFF_KEY, "1");
-            eTellSearch();
-            syncOrgMark();
-            syncAiWords();
-            if (on) armSearch();
+            if (eAiOn()) armSearch();
             else clearSearchMeaning();
             try {
               render();
@@ -48263,9 +48073,17 @@ What is typed here stays in this browser.`;
               hooks.drawIntentRail();
             } catch (e) {
             }
-            toast(on ? aiSearchOnLine(orgModel()) : t("Off, it matches words only."));
-          } else if (seg3 === "orgmodel") orgModelSave({ choice: v === "organisation" ? "organisation" : "builtin" });
-          else if (seg3 === "raillock") {
+            if (held2) toast(aiUseLine(orgModel()));
+          } else if (seg3 === "aireword") {
+            const held2 = rewordSwitchSet(on);
+            segStored(sbox, rewordState().on ? "on" : "off", v, held2);
+            syncOrgMark();
+            syncAiWords();
+            try {
+              render();
+            } catch (e) {
+            }
+          } else if (seg3 === "raillock") {
             if (railLocked() !== on) toggleRailLock();
           } else if (seg3 === "startwin") {
             const host = closeHost();
@@ -48361,8 +48179,7 @@ What is typed here stays in this browser.`;
       E_HOTKEY_KEY,
       "eQuitOnClose",
       "eNotifyCatalogOff",
-      E_AI_OFF_KEY,
-      E_SEARCH_AI_OFF_KEY
+      E_AI_OFF_KEY
     ].forEach((k) => {
       was[k] = lsGet(k);
       try {
@@ -48413,18 +48230,8 @@ What is typed here stays in this browser.`;
       } catch (e) {
       }
     }
-    const rewordWas = rewordState().on, ai = orgModel();
-    const choiceWas = ai && ai.choice === "organisation" && !(ai.managed && ai.managed.choice) ? "organisation" : "";
+    const rewordWas = rewordState().on;
     if (!rewordWas) rewordSwitchSet(true);
-    const setChoice = (c) => {
-      if (!host || typeof host.deskAiSave !== "function") return;
-      Promise.resolve().then(() => host.deskAiSave({ choice: c })).then(() => {
-        repaintScreen();
-        syncOrgMark();
-      }, () => {
-      });
-    };
-    if (choiceWas) setChoice("builtin");
     const sizeWas = eSizeState();
     eSizeShow((eSizeSet(100) || { percent: 100 }).percent);
     applyPrefs();
@@ -48458,7 +48265,6 @@ What is typed here stays in this browser.`;
         if (z) eSizeShow(z.percent);
       }
       if (!rewordWas) rewordSwitchSet(false);
-      if (choiceWas) setChoice(choiceWas);
       applyPrefs();
       repaintScreen();
     }, null, from);
@@ -48513,7 +48319,6 @@ What is typed here stays in this browser.`;
       drawPills();
     } catch (e) {
     }
-    eTellSearch();
     try {
       render();
     } catch (e) {
@@ -51979,6 +51784,7 @@ What is typed here stays in this browser.`;
       drawIntentRail,
       cardOrderTouched,
       openSettings,
+      syncAiWords,
       endTour,
       startTour,
       tourActive,

@@ -259,6 +259,7 @@ function boot(){
     drawIntentRail: railList.drawIntentRail,
     cardOrderTouched: cardOrder.cardOrderTouched,
     openSettings: settings.openSettings,
+    syncAiWords: settings.syncAiWords,
     endTour: tour.endTour,
     startTour: tour.startTour,
     tourActive: tour.tourActive,

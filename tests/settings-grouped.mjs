@@ -218,7 +218,7 @@ try {
   const openings = settings => {
     const state = { signinState: SIGNED, buyState: { offer: true }, storeState: OFFER.storeState(), loginItemState: { openAtLogin: false },
       sizeState: { steps: [90, 100, 110], percent: 100 }, hotkeyState: { accel: "Control+Shift+Space", def: "Control+Shift+Space" }, trayNotesState: { on: true },
-      deskAiSettings: { on: false, ready: false, choice: "builtin", managed: {} },
+      deskAiSettings: { on: false, ready: false, host: "", ignored: [] },
       aiState: { model: true, broken: false, rewordAt: "", rewordOn: true, facts: { name: "Model", maker: "Maker", licence: "MIT", bits: 8, bytes: 1e8, parameters: "100M", languages: "100", converted: "2026-01-01" } } };
     const asked = [];
     const host = { platform: "win32", setHotkey() {}, setLoginItem() {}, setClosePolicy() {}, setTrayNotes() {}, sizeSet() {}, reword() {} };
