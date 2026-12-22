@@ -1395,6 +1395,7 @@ html.e-still .sgn-run::after{animation:none;transform:translateX(80%)}
 .sgn-code{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-top:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 .sgn-code code,.sgn-mono{font:600 14.5px var(--mono);letter-spacing:.04em;color:var(--ink);white-space:nowrap}
 .sgn-code code{flex:1 1 auto;font-size:13px;letter-spacing:.02em}
+.sgn-code .sgn-door-team{flex:1 1 auto;min-width:0;font-weight:600;color:var(--ink)}
 .sgn-invite span{flex:1 1 12em;font-size:13.5px;line-height:1.45;color:var(--ink)}
 .sgn-invite small{display:block;margin-top:6px;font-size:13px;line-height:1.4;color:var(--dim)}
 .sgn-join-no{margin-top:8px}
@@ -33536,7 +33537,13 @@ What is typed here stays in this browser.`;
       outStale: !signedIn && o.outOwed === true && o.outStale === true,
       /* The doors the sign-in handed, offered while the desk keeps no team (the door-finding): each by its place, the relay's host
          and the lead's print, so two leads' doors of one team are told apart. */
-      doors: signedIn && Array.isArray(o.doors) ? o.doors.filter((d) => d && Number.isInteger(d.n) && typeof d.host === "string" && d.host.length <= 256 && /^[0-9a-f]{16}$/.test(String(d.print))).slice(0, 16).map((d) => ({ n: d.n, host: d.host, print: String(d.print) })) : [],
+      doors: signedIn && Array.isArray(o.doors) ? o.doors.filter((d) => d && Number.isInteger(d.n) && typeof d.host === "string" && d.host.length <= 256 && /^[0-9a-f]{16}$/.test(String(d.print))).slice(0, 16).map((d) => ({
+        n: d.n,
+        host: d.host,
+        print: String(d.print),
+        name: typeof d.name === "string" && d.name.length <= 120 ? d.name : "",
+        leadName: typeof d.leadName === "string" && d.leadName.length <= 120 ? d.leadName : ""
+      })) : [],
       /* Machine policy (decision 49), only where it sets anything: {on, shared, personal, provider, closed, contact}. */
       managed: signinManagedRead(o.managed),
       /* Whether the desk works, judged by the shell on its own clock: that clock, the held certificate's end, the last one's where it
@@ -34684,8 +34691,13 @@ What is typed here stays in this browser.`;
   function signinSeatTaken(ds) {
     return ds.state === "working" && (ds.seatOn === "team" || ds.seatOn === "org" || ds.seatOn === "own");
   }
+  function signinDoorSaid(d) {
+    const name = teamNameOf({ name: d.name, lead: d.leadName }), by = d.leadName;
+    const said2 = name ? (by ? t("{TEAM}, led by {LEAD}") : "{TEAM}").split("{TEAM}").map((x) => esc(named(x, "{LEAD}", by))).join("<span data-i18n-skip>" + esc(name) + "</span>") : esc(teamDefaultName(by));
+    return said2 ? '<span class="sgn-door-team">' + said2 + "</span>" : '<span class="k">' + esc(d.host) + "</span><code>" + esc(d.print) + "</code>";
+  }
   function signinDoorsHtml(doors) {
-    return doors.map((d) => '<div class="sgn-code" data-signin-door-row><span class="k">' + esc(d.host) + "</span><code>" + esc(d.print) + '</code><button type="button" class="btn primary" data-signin-act="door" data-signin-door="' + esc(String(d.n)) + '">' + esc(t("Ask to join")) + "</button></div>").join("");
+    return doors.map((d) => '<div class="sgn-code" data-signin-door-row>' + signinDoorSaid(d) + '<button type="button" class="btn primary" data-signin-act="door" data-signin-door="' + esc(String(d.n)) + '">' + esc(t("Ask to join")) + "</button></div>").join("");
   }
   function signinActsHtml(acts) {
     return '<div class="sgn-acts">' + acts.map((a) => '<button type="button" class="btn' + (a.solid ? " primary" : "") + '" data-signin-act="' + esc(a.act) + '">' + esc(signinCheckWords(a.act, a.label)) + "</button>").join("") + "</div>";

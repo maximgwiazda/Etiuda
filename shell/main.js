@@ -1727,6 +1727,7 @@ function deskEnvelopeBody(keysText) {
     + (teamOpened.size ? ',"teamOpened":' + JSON.stringify(Array.from(teamOpened)) : "")
     + (teamBarred.size ? ',"teamBarred":' + JSON.stringify(Array.from(teamBarred)) : "")
     + (Object.keys(teamLeft).length ? ',"teamLeft":' + JSON.stringify(teamLeft) : "")
+    + (Object.keys(teamKnown).length ? ',"teamKnown":' + JSON.stringify(teamKnown) : "")
     + (Object.keys(teamLapseSeen).length ? ',"teamLapseSeen":' + JSON.stringify(teamLapseSeen) : "")
     + (Object.keys(teamContentSaid).length ? ',"teamContentSaid":' + JSON.stringify(teamContentSaid) : "")
     + (Object.keys(teamContentLead).length ? ',"teamContentLead":' + JSON.stringify(teamContentLead) : "")
@@ -2949,7 +2950,7 @@ function deskSetForget() {
   deskBranch = null; deskBranchOld = []; deskStranded = false; deskStrandedFor = "";
   branchRevs = {}; readRevs = {}; catalogRevs = {}; heldBranch.clear();
   teamPins = {}; teamKeys = {}; teamEpochSeen = {}; teamRoster = {}; teamRevSeen = {}; teamChannel = {}; teamPinFrom = {}; teamShown = {};
-  teamLeft = {}; teamLapseSeen = {}; teamContentLead = {}; teamContentSaid = {}; teamRelayGone = {}; teamGoneSeen = {}; teamWas = {}; teamForks = {}; teamPauseSeen = {};
+  teamLeft = {}; teamKnown = {}; teamLapseSeen = {}; teamContentLead = {}; teamContentSaid = {}; teamRelayGone = {}; teamGoneSeen = {}; teamWas = {}; teamForks = {}; teamPauseSeen = {};
   shareSent = {}; shareKept = {}; catalogLineage = {}; catalogRoots = {}; answerKept = null;
   for (const set of [teamOpened, teamBarred, teamElsewhere, teamDoorFull, teamHanded, teamSaid, catalogPrivate, editionTeam, editionTeams, leadPinsSeen, relayCatalogNamed, relaySaidFor]) set.clear();
   for (const map of [catalogLineageSha, teamListedLast]) for (const k of Object.keys(map)) delete map[k];
@@ -4345,6 +4346,7 @@ const teamElsewhere = new Set();               // team ids whose last file read 
 const teamOpened = new Set();                  // catalog ids this desk has opened from an envelope, kept in the desk envelope
 const teamBarred = new Set();                  // teams whose lead the agent forgot: no first admission but by an answered request
 let teamLeft = {};                             // of those, a team the agent left with Leave this team -> when, as an ISO date
+let teamKnown = {};                            // team id -> {public, name, lead}: what a forgotten team was called, under the lead it was pinned by
 let teamLapseSeen = {};                        // team id -> "<step>:<until>": the lapse notice the agent dismissed; it holds for every later step of that lapse (the same until), so a renewed grant's next lapse shows again
 let teamContentLead = {};                      // team id -> the lead key (keyId:public) the stamp was minted under (contentStamp)
 let teamContentSaid = {};                      // team id -> ISO timestamp the stamp (contentStamp) was minted
@@ -6783,6 +6785,9 @@ function forgetLead(team) {
      said about the team. The mirror is the relay's; releaseInUse below runs after the channel is gone and reaches neither. */
   const mirrorOfTeam = ch && ch.kind === "relay" && /^[0-9a-f]{32}$/.test(String(ch.rt)) ? relayMirrorOf(ch.rt) : ""; /* plant:forget-note-relay */
   const noteInMirror = deskBranch && mirrorOfTeam ? path.join(mirrorOfTeam, "desks", branchIdOf(deskBranch.sign.pub), IN_USE_STEM + ".ec") : "";
+  /* What the team was called, kept past its forgetting so that a door back to it is offered by name. */
+  const was = teamShown[team];
+  if (was && (was.name || was.lead)) teamKnown[team] = { public: teamPins[team].public, name: was.name || "", lead: was.lead || "" }; /* plant:leave-names */
   delete teamPins[team];
   delete teamKeys[team];
   delete teamShown[team];
@@ -7756,6 +7761,10 @@ function readDesk() {
     if (doc && table(doc.teamLeft)) Object.keys(doc.teamLeft).forEach(t => {
       const at = doc.teamLeft[t];
       if (SEALED_TEAM_RE.test(t) && typeof at === "string" && /^\d{4}-\d\d-\d\dT[0-9:.]+Z$/.test(at)) teamLeft[t] = at;
+    });
+    if (doc && table(doc.teamKnown)) Object.keys(doc.teamKnown).forEach(t => {
+      const k = doc.teamKnown[t], said = v => typeof v === "string" && v.length <= 120 && !/[\u0000-\u001f\u007f]/.test(v);
+      if (SEALED_TEAM_RE.test(t) && k && typeof k.public === "string" && said(k.name) && said(k.lead)) teamKnown[t] = { public: k.public, name: k.name, lead: k.lead };
     });
     if (doc && table(doc.teamLapseSeen)) Object.keys(doc.teamLapseSeen).forEach(t => {
       const v = doc.teamLapseSeen[t];
@@ -11935,6 +11944,11 @@ function doorLeavesOwed(at) {
 function signinDoorLeaves(team) {
   return otherTeamsHeld(team).filter(t => !teamPinStands(t));
 }
+/* What a door's team was called while this desk held it, for that lead alone; nothing where the desk never knew. */
+function doorNamed(d) {
+  const k = teamKnown[d.team];
+  return k && k.public === d.lead ? { name: k.name, leadName: k.lead } : null;
+}
 /* THE DOORS OFFERED (the door-finding): while this desk is signed in with a certificate that stands, keeps no team (no lead pinned)
    and asks to join none, each door it was handed, by the relay's host and the lead's print, the 16 hex Studio's Settings show, so
    two doors of one team id from two leads are told apart and the person presses one. */
@@ -11954,7 +11968,7 @@ function signinDoorsShown(held, now) {
     if (pin && (pin.keyId !== d.keyId || pin.public !== d.lead)) return null; /* plant:door-pinned */
     let host = "";
     try { host = new URL(d.url).host; } catch { host = ""; }
-    return { n: n, host: host, print: leadPrint(d.lead) };
+    return Object.assign({ n: n, host: host, print: leadPrint(d.lead) }, typeof doorNamed === "function" ? doorNamed(d) : null);
   }).filter(Boolean);
 }
 /* THE TEAMS THIS ACCOUNT LEADS THAT THIS DESK MAY JOIN, [{n, door, team, leaves?, noteam?}] by place in the seat's list and the place of its door: on

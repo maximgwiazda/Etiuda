@@ -62,7 +62,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 18, PLANTS = 23;
+const LEGS = 19, PLANTS = 23;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -828,6 +828,20 @@ function ownLeaveRun(src) {
   return { ok: row.ok, detail: brief(row) };
 }
 
+/* mr19: the door back to a team this desk left says it by name, under the lead it was pinned by, after a restart too. */
+function doorNamedRun(src) {
+  REG.policy = null;
+  const name = "mr19-" + hex(3), D = loadDesk(name, src), T = memberOf(D, teamOn(D)), at = JSON.stringify(T.id);
+  D.peek("teamShown[" + at + "].name = 'Front desk'; teamShown[" + at + "].lead = 'Anna Kowalska'; 0");
+  const pub = D.peek("teamPins[" + at + "].public");
+  D.ask("etiuda:team-join", "leave", T.id);
+  const E = loadDesk(name, src, true);
+  const named = lead => E.peek("typeof doorNamed === 'function' ? JSON.stringify(doorNamed({ team: " + at + ", lead: " + JSON.stringify(lead) + " })) : 'absent'");
+  const row = { kept: named(pub) === JSON.stringify({ name: "Front desk", leadName: "Anna Kowalska" }), other: named("ab".repeat(32)) === "null" };
+  row.ok = Object.values(row).every(x => x === true);
+  return { ok: row.ok, detail: brief(row) };
+}
+
 /* mr17: the team the account leads. The service and the provider are stood in: signinIo keeps the ask it is handed, signinRenewNow puts on the
    seat what the service then answers with and runs the shell's own three steps after a renewal. */
 async function ownRun(src) {
@@ -967,6 +981,7 @@ const CASES = {
   mr15: [offRun, "taken off with no new team, the catalog in use, the pin and the keys stand across a restart, and the row says the desk is off"],
   mr16: [doorLeaveRun, "a team left at the door the person asked at is kept on the list first, and not left where it cannot be"],
   mr18: [ownLeaveRun, "a team left by hand keeps its catalog on the desk's own list before its keys go, readable after a restart, and is not left where the catalog cannot be kept"],
+  mr19: [doorNamedRun, "a team this desk left is named again at its door, by its own name and its lead's, and for that lead's key alone"],
   mr17: [ownRun, "someone who leads a team is offered it by place on a desk of theirs on no team, joined at its door, and on one on another team, moved by one ask with that team's catalog in use until theirs is here; on no team while the account is on another's, it says so and the press is that one move; taken off it, or on a next computer, no renewal joins it without a press, while a computer on the team left still moves; the service not reached is said as that; offered on no other desk, a refusal changing nothing"],
 };
 const results = {};

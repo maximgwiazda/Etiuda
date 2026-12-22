@@ -79,7 +79,8 @@ function signinRead(v){
     /* The doors the sign-in handed, offered while the desk keeps no team (the door-finding): each by its place, the relay's host
        and the lead's print, so two leads' doors of one team are told apart. */
     doors: signedIn && Array.isArray(o.doors) ? o.doors.filter(d=>d && Number.isInteger(d.n) && typeof d.host==="string" && d.host.length<=256
-      && /^[0-9a-f]{16}$/.test(String(d.print))).slice(0,16).map(d=>({n:d.n, host:d.host, print:String(d.print)})) : [],
+      && /^[0-9a-f]{16}$/.test(String(d.print))).slice(0,16).map(d=>({n:d.n, host:d.host, print:String(d.print),
+      name:typeof d.name==="string" && d.name.length<=120 ? d.name : "", leadName:typeof d.leadName==="string" && d.leadName.length<=120 ? d.leadName : ""})) : [],
     /* Machine policy (decision 49), only where it sets anything: {on, shared, personal, provider, closed, contact}. */
     managed: signinManagedRead(o.managed),
     /* Whether the desk works, judged by the shell on its own clock: that clock, the held certificate's end, the last one's where it
@@ -1102,9 +1103,16 @@ function signinJoinWaitWords(v){
 }
 /* Whether the seat a Join waited for is here: a team's, the organisation's or the person's own licence. */
 function signinSeatTaken(ds){ return ds.state==="working" && (ds.seatOn==="team" || ds.seatOn==="org" || ds.seatOn==="own"); }
-/* The doors offered, one row each in the code's own row: the relay's host, the lead's print, and Ask to join. */
+/* The doors offered, one row each with Ask to join: a team the desk knows by name is said so, any other by its relay and its lead's print. */
+function signinDoorSaid(d){
+  const name=teamNameOf({name:d.name, lead:d.leadName}), by=d.leadName;
+  const said=name ? (by ? t("{TEAM}, led by {LEAD}") : "{TEAM}").split("{TEAM}").map(x=>esc(named(x,"{LEAD}",by))).join('<span data-i18n-skip>'+esc(name)+'</span>')
+    : esc(teamDefaultName(by));
+  return said ? '<span class="sgn-door-team">'+said+'</span>' /* plant:door-named */
+    : '<span class="k">'+esc(d.host)+'</span><code>'+esc(d.print)+'</code>';
+}
 function signinDoorsHtml(doors){
-  return doors.map(d=>'<div class="sgn-code" data-signin-door-row><span class="k">'+esc(d.host)+'</span><code>'+esc(d.print)+'</code>'
+  return doors.map(d=>'<div class="sgn-code" data-signin-door-row>'+signinDoorSaid(d)
     +'<button type="button" class="btn primary" data-signin-act="door" data-signin-door="'+esc(String(d.n))+'">'+esc(t("Ask to join"))+'</button></div>').join("");
 }
 function signinActsHtml(acts){

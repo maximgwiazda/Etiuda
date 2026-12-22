@@ -18,7 +18,7 @@ const SETTINGS_PATH = path.join(ROOT, "src", "modules", "settings.js");
 const TEMPLATE_PATH = path.join(ROOT, "src", "template.html");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
-const CHECKS = 56, PLANTS = 70; /* - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
+const CHECKS = 57, PLANTS = 70; /* - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -1056,6 +1056,22 @@ CASES.undated = (pg = P) => {
   return true;
 };
 
+/* A door to a team the desk knows says the team and its leader; only a team it never knew is told by its relay and its lead's print. */
+CASES.doorNamed = (pg = P) => {
+  const PRINT = "0123456789abcdef", door = over => Object.assign({ n: 0, host: "relay.example.test", print: PRINT }, over);
+  const view = d => ({ offered: ["microsoft"], signedIn: "microsoft", code: CODE, seat: "held", reached: true, keeps: true, doors: [d] });
+  const want = { en: "Front desk, led by " + LEAD, pl: "Front desk, prowadzi " + LEAD };
+  for (const lang of ["en", "pl"]) {
+    const known = panelHtml(pg, view(door({ name: "Front desk", leadName: LEAD })), lang, { noTeam: true }), txt = textOf(known).replace(/\s+,/g, ",").replace(/\s+/g, " ");
+    if (!txt.includes(want[lang]) || known.includes(PRINT) || known.includes("relay.example.test")) return false;
+    const unnamed = panelHtml(pg, view(door({ leadName: LEAD })), lang, { noTeam: true });
+    if (!textOf(unnamed).includes(LEAD) || unnamed.includes(PRINT)) return false;
+    const never = panelHtml(pg, view(door({})), lang, { noTeam: true });
+    if (!never.includes(PRINT) || !never.includes("relay.example.test")) return false;
+  }
+  return true;
+};
+
 /* Run all checks. */
 const RUN_LIST = [
   ["dd1", "seam", "deskDoorState(view) returns the closed state set and all word facts"],
@@ -1108,6 +1124,7 @@ const RUN_LIST = [
   ["dd79", "trialFullAccount", "Account (EN & PL): the Etiuda Desk on this computer tile says the designer's sentence for trial-full, the wait's own words for waiting, and nothing new for an unknown refusal"],
   ["dd80", "unchecked", "door (EN & PL): a certificate that ran out while the seat's own end is later says since when the sign-in was not checked, with Sign in again and Check now, never ended and never a purchase"],
   ["dd81", "undated", "door (EN & PL): a seat refused with no request sent is said as no free seat, a company with no running licence as no seat for the account, and no sentence stands around a trial or a stop that has no date"],
+  ["dd82", "doorNamed", "panel (EN & PL): a door to a team the desk knows says its name and its leader, with no host and no print; a team it never knew keeps both"],
   ["dd34", "doorNotNoneWhenDue", "review 51 B2: deskDoorState never answers none while signed in and due (waiting, full, no licence, team seat marked by another key), and paintFirstSignin never draws the retired fallback (its old left column and Signing in; was: the Sign in to Etiuda heading, which every door now carries)"],
 ];
 
