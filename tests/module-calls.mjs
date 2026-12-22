@@ -7725,6 +7725,19 @@ const CARD_B = {
       return !hasScreen && parsed.tabs.length === 2;
     });
 
+    // 7b. saved with a screen tab in front, the session comes back to the conversation last in front
+    check("screen-tabs.js", "D1-7b a session saved with a screen tab in front comes back to the conversation last in front", () => {
+      start([["t-a", "Anna"], ["t-b", "Bartek"]], "t-a");
+      T.switchTab("t-b");
+      STAB.openScreenTab("maintenance");
+      T.saveTabSession();
+      const named = JSON.parse(ST.ssGet(T.TAB_KEY)).activeTabId;
+      STAB.clearScreenOn(false);
+      T.tabs.splice(0, T.tabs.length);
+      T.initTabs();
+      return eq(named + "|" + T.getActiveTabId() + "|" + Dom.pax.value, "t-b|t-b|Bartek");
+    });
+
     // 7plant: planted removal for eSessionTabs exclusion
     check("screen-tabs.js", "D1-7plant lifting plant:screen-tabs-session-exclusion turns the leg red", () => {
       const tabsSrc = fs.readFileSync(join(MODDIR, "tabs.js"), "utf8");

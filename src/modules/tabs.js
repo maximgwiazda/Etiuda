@@ -313,9 +313,8 @@ function tabSessionPayload(){
   snapshotActiveTab();
   /* plant:screen-tabs-session-exclusion */
   const convTabs=tabs.filter(t=>!t.id.startsWith("screen-") && t.id!=="maintenance");
-  const active=screenOn ? (convTabs[0] ? convTabs[0].id : activeTabId) : activeTabId;
   const curScreens = typeof screens !== "undefined" && Array.isArray(screens) ? screens.slice() : [];
-  const out={v:1, tabs:convTabs, activeTabId:active, order:getTabOrder().slice(), screens:curScreens};
+  const out={v:1, tabs:convTabs, activeTabId:activeTabId, order:getTabOrder().slice(), screens:curScreens};
   const typing=heldTypingNow();
   if(typing) out.typing=typing;
   return out;
