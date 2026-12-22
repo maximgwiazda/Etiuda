@@ -1433,6 +1433,7 @@ UI_STRINGS.pl={
   "Beside the customer's name there is now a wheel: it chooses who in the team this reply names.":"Obok imienia klienta jest teraz kółko: wybiera się nim osobę z zespołu, którą wymienia ta odpowiedź.",
   "Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.":"Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje roli, a żadna nie jest wybrana. Należy wybrać ją obok imienia klienta i skopiować ponownie.",
   "Not ready: {TITLE} needs a scenario, and none is chosen yet. Choose one, then copy again.":"Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje sytuacji, a żadna nie jest wybrana. Należy ją wybrać i skopiować ponownie.",
+  // placeholder: the four lines below, which the copywriter's words do not cover
   "Not ready: {TITLE} needs a scenario in {LANG}, and the chosen one has no {LANG} words. Choose another, then copy again.":"Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje sytuacji w wersji {LANG}, a wybrana jej nie ma. Należy wybrać inną i skopiować ponownie.",
   "Not ready: {TITLE} needs the customer's name, and none is typed yet. Type it, then copy again.":"Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje imienia klienta, a żadne nie jest wpisane. Należy je wpisać i skopiować ponownie.",
   "Not ready: {TITLE} needs the customer's gender, and it is still open. Choose it beside the customer's name, then copy again.":"Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje płci klienta, a nie jest ona jeszcze wybrana. Należy wybrać ją obok imienia klienta i skopiować ponownie.",
