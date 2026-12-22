@@ -2136,10 +2136,9 @@ html.carddrag, html.carddrag .card, html.carddrag *{cursor:default!important;use
    error. In a reply it is a soft chip. The note, the editor columns and the tour keep the
    outlined tag: the tour sits on a filled panel, and the override below only recolours it.
    Never copied. See FILL_M_A. */
-.mf-cols .cbadge{vertical-align:1px}
 .txt .fillmiss{background:var(--accent-soft);color:var(--accent);border:0;border-radius:6px;
   padding:1px 5px;font:600 11px var(--sans);letter-spacing:.2px}
-.mf-cols .fillmiss,#tourBody .fillmiss,.note-pane .fillmiss{font:600 11px var(--mono);letter-spacing:.3px;vertical-align:1px;
+#tourBody .fillmiss,.note-pane .fillmiss{font:600 11px var(--mono);letter-spacing:.3px;vertical-align:1px;
   padding:1px 5px;border-radius:4px;border:1px dashed color-mix(in srgb,var(--ink) 34%,transparent);
   color:var(--dim);background:color-mix(in srgb,var(--ink) 5%,transparent)}
 /* The PL claim is a QUIET FIELD - 7% violet folded into the panel, no edge of its own: the
@@ -3108,6 +3107,66 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp-status{color:var(--edp-di);font-size:13px;margin-right:6px}
 @media (max-width:960px){.edp{grid-template-columns:200px minmax(0,1fr)}}
 /*@EDPANEL-END*/
+/* THE DESK'S COLOURS for the panel. */
+.edp-card{--edp-ac:var(--accent-fill);--edp-acs:var(--accent-soft);--edp-act:var(--accent);--edp-card:var(--panel-raised);--edp-rail:var(--header-bg);--edp-on:var(--panel);
+  --edp-ln:var(--line);--edp-ln2:var(--line-strong);--edp-in:var(--ink);--edp-di:var(--dim);--edp-fd:var(--field);--edp-am:var(--warn);--edp-rd:#b42318;--edp-dot:var(--flag)}
+:root:not([data-theme=light]) .edp-card{--edp-on:var(--field);--edp-rd:#ff8a7d}
+/* The kind's disc before the title; unsaved work's dot stands after the name. */
+.edp-card>h2>.edp-kind{width:26px;height:26px;flex:none;border-radius:50%;background:var(--edp-acs);color:var(--edp-act);display:grid;place-items:center}
+.edp-card>h2>.edp-kind .edp-ic{width:16px;height:16px}
+.edp-card.ed-unsaved>h2::before{display:none}
+.edp-card.ed-unsaved>h2::after{content:"";order:1;flex:none;width:8px;height:8px;border-radius:50%;background:var(--edp-dot)}
+.edp-card>h2>:is(.modal-nav,.modal-x){order:2}
+/* The heading's tightened spacing would push a whole name's last letter out of its box, to be faded as cut. */
+.edp-card>h2 .modal-name{letter-spacing:0}
+/* THE SECTIONS OF THE DESK'S OWN EDITORS. Content: the panes, the text's boxes, the customer's view and the fields to insert. */
+.edp-card .lang-pane.on{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.edp-card .lang-tabs{margin:-4px 0 0}
+.edp-card .lang-tabs em{font-style:normal;font-weight:400;font-size:12.5px;color:var(--edp-am);margin-left:7px}
+.edp .me-text-lab{font-weight:600}
+.edp .me-blocks:empty{display:none}
+.edp .me-bl{border-left:2px solid var(--edp-ln);padding-left:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin-bottom:7px}
+.edp .me-bl.on{border-color:var(--edp-ac)}
+.edp .me-bh{display:flex;align-items:center;gap:4px}
+.edp .me-bh>b{font-size:13px;width:16px}
+.edp .me-bl-gap{flex:1}
+.edp .mf .me-bh input.me-bl-name[type=text]{flex:1;min-width:0;border-color:transparent;background:transparent;padding:3px 6px;font-weight:600;font-size:13.5px;box-shadow:none}
+.edp .mf .me-bh input.me-bl-name[type=text]:is(:hover,:focus){border-color:var(--edp-ln2);background:var(--edp-fd)}
+.edp .me-under{display:flex;gap:8px;align-items:center;margin-top:3px}
+.edp .me-vars-wrap{position:relative}
+.edp .me-vars-menu{position:absolute;left:0;top:calc(100% + 5px);z-index:5;width:330px;max-height:240px;overflow:auto;scrollbar-width:thin;background:var(--edp-card);border:1px solid var(--edp-ln2);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.24);padding:5px}
+.edp .me-vars-menu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:inherit;font:inherit;border-radius:8px;padding:6px 10px;cursor:default}
+.edp .me-vars-menu button:is(:hover,:focus-visible){background:var(--edp-acs)}
+.edp .me-vars-menu b{display:block;font:600 12.5px var(--mono)}
+.edp .me-vars-menu span{display:block;color:var(--edp-di);font-size:13px;white-space:nowrap;overflow:hidden}
+.edp .me-see{background:var(--edp-rail);border-radius:12px;padding:10px 14px 13px}
+.edp .me-see h4{font-size:13px;font-weight:600;margin-bottom:7px}
+.edp .me-see h4 small{font-weight:400;color:var(--edp-di);margin-left:6px}
+.edp .me-see p{background:var(--edp-on);border-radius:12px;padding:10px 14px;box-shadow:0 1px 2px rgba(15,23,42,.1);white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;user-select:text;-webkit-user-select:text}
+.edp .me-see p+p{margin-top:7px}
+.edp .me-see p.none{color:var(--edp-di);background:transparent;box-shadow:none;padding:2px 0}
+.edp .me-see .fillx{color:var(--edp-act)}
+.edp .me-see .fillmiss{font:600 11px var(--mono);letter-spacing:.3px;background:var(--edp-acs);color:var(--edp-act);border-radius:5px;padding:0 4px}
+/* Category: the categories in two columns, each with its own disc. */
+.edp .cat-pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;border:0;padding:0;margin:0;background:transparent;max-height:none;overflow:visible}
+.edp .cat-pick .cat-chip[data-k]{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid transparent;border-radius:11px;background:transparent;padding:7px 10px;font-size:14px;color:var(--edp-in);min-width:0}
+.edp .cat-pick .cat-chip[data-k]:hover{background:color-mix(in srgb,var(--edp-in) 5%,transparent)}
+.edp .cat-pick.pick-one .cat-chip.on[data-k]{border-color:var(--edp-ac);background:var(--edp-acs);color:var(--edp-in);font-weight:600}
+.edp .me-disc{width:26px;height:26px;flex:none;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center}
+.edp .me-disc svg{width:16px;height:16px}
+.edp .cat-pick .cat-chip>b{font-weight:inherit;min-width:0;white-space:nowrap;overflow:hidden}
+.edp .cat-pick.is-missing{box-shadow:none}
+/* Scenarios: the ticks as a plain list, no box of its own to scroll. */
+.edp .intent-pick{max-height:none;overflow:visible;border:0;background:transparent;padding:0}
+.edp .mf .intent-pick label,.edp .intent-pick label{border-bottom:1px solid var(--edp-ln);border-radius:8px}
+/* Radios as a list: the shape of the text and the language it keeps to. */
+.edp .edp-radios{display:grid;gap:2px}
+.edp .edp-radio{display:flex;gap:12px;align-items:flex-start;width:100%;border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:10px;color:var(--edp-di);font:13.5px/1.4 var(--sans);cursor:default}
+.edp .edp-radio:hover{background:color-mix(in srgb,var(--edp-in) 4%,transparent)}
+.edp .edp-radio b{display:block;color:var(--edp-in);font-weight:550;font-size:14px}
+.edp .edp-radio i{width:18px;height:18px;flex:none;margin-top:1px;border-radius:50%;border:1.5px solid var(--edp-ln2)}
+.edp .edp-radio.on i{border:5.5px solid var(--edp-ac)}
+.edp .mf textarea#me_k{min-height:110px}
 body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-warm),.facts-panel:not([hidden])){z-index:57}
 /* The intent panel, the dialogs, the menus, Quick facts and the opened pill bar wear the rim over their
    border without touching overflow or resize; their bevel gives way to it. The first four paint their
@@ -3358,22 +3417,6 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
 .mf .field-wrap:focus-within{outline:none;border-color:var(--edge);box-shadow:inset 0 -2px 0 0 var(--accent)}
 .mf .field-wrap:has(>input.is-missing){border-color:#c44;box-shadow:0 0 0 2px rgba(196,68,68,.16)}
 .mf .field-wrap>input:not([type=checkbox]):not([type=radio]):not([type=hidden]){border:0;background:transparent;box-shadow:none;border-radius:0;outline:none}
-/* The card editor's flags: one grid, filled column-first (grid-auto-flow:column with an explicit
-   row count), so reading down a column keeps related toggles together. Collapses to a single
-   column on a narrow dialog, which is the width the modal actually reaches on a small laptop. */
-/* COLUMN flow over three rows. Left column: the reply's shape. Right column: how the card behaves
-   among intents. The language pin is the third row, across both, so no cell is empty. */
-.mf-cols{display:grid;grid-auto-flow:column;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,auto);
-  gap:8px 18px;margin:2px 0 12px}
-@media (max-width:560px){
-  .mf-cols{grid-auto-flow:row;grid-template-columns:1fr;grid-template-rows:none}
-}
-.mf-cols label{display:flex;gap:7px;align-items:flex-start;font:13px var(--sans);color:var(--ink);
-  cursor:default;line-height:1.35;min-width:0}
-.mf-cols label input{margin-top:1px;flex:0 0 auto}
-/* The whole label goes quiet, not just the box. A greyed control beside live text reads as
-   a rendering fault; the text is the part that says what is unavailable. */
-.mf-cols label:has(input:disabled){opacity:.45}
 .modal-actions .mf-left{display:flex;gap:8px;margin-right:auto}
 /* Like the plain hover, in red rather than accent - a destructive control should not light
    up like a safe one, but it should light up the same WAY.
@@ -3921,22 +3964,6 @@ body.screen-on #seg button.on,body.screen-on #seg button[data-alt].on{color:var(
 .set-row.team-off .set-ctl{pointer-events:none}
 .set-row.team-off .seg::before{background:var(--dim)}
 .set-row.team-off .seg button:disabled{cursor:default}
-/* The language pin, under the Advanced flags. Dimmed rather than hidden while off: a
-   dimmed control says when it belongs. */
-.mf-pin{display:flex;align-items:center;gap:10px;margin-top:8px}
-/* A cell like the others, so it drops the standalone spacing: the third row, across both columns,
-   its segment straight after the label at the label's own gap. Too narrow for one line, the
-   segment wraps under the label, left-aligned. */
-.mf-cols .mf-pin{margin-top:0;grid-row:3;grid-column:1/-1;flex-wrap:wrap;justify-content:flex-start}
-@media (max-width:560px){
-  .mf-cols .mf-pin{grid-row:auto}
-}
-/* Narrower than the app's other segs because it sits in a denser place, at the same
-   proportion - the shared rule fixes button WIDTH, so padding cannot do this. */
-.mf-cols .mf-pin .mf-pin-seg button{width:34px}
-.mf-pin .mf-pin-seg{flex:none}
-.mf-pin .mf-pin-seg button{padding:4px 12px;font:600 12px var(--sans)}
-.mf-pin.off .mf-pin-seg{opacity:.4;pointer-events:none}
 /* The stamp toggle sits on the Title row of every language, beside its label. */
 .mf-titled{position:relative}
 .me-stamp{position:absolute;right:0;top:-5px;display:inline-flex;align-items:center;gap:6px;height:24px;
@@ -3973,8 +4000,15 @@ body.screen-on #seg button.on,body.screen-on #seg button[data-alt].on{color:var(
 .nx-x{flex:none;width:26px;height:26px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;
   background:transparent;color:var(--dim);cursor:default}
 .nx-x:hover,.nx-x:focus-visible{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
-.nx-add-btn{display:inline-flex;align-items:center;gap:6px}
-.nx-add-btn .ic{width:14px;height:14px}
+.nx-nokey{flex:none;width:44px}
+.nx-key{min-width:44px}
+.nx-mv{flex:none;width:26px;height:26px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dim)}
+.nx-mv:hover:not(:disabled),.nx-mv:focus-visible{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.nx-mv:disabled{opacity:.3}
+.nx-mv .edp-ic{width:18px;height:18px}
+.nx-find.mf{margin:0}
+.nx-hit .edp-ic{width:16px;height:16px;flex:none;color:var(--dim)}
+.nx-hits .edp-none{margin:0;padding:7px 10px;color:var(--dim);font-size:13.5px}
 .nx-hits{margin-top:4px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--panel-raised);overflow:hidden}
 .nx-hits:empty{display:none}
 .nx-hit{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:14px;cursor:default}

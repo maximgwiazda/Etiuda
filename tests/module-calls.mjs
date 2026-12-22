@@ -4387,13 +4387,11 @@ const CARD_B = {
     check("card-editor.js", "1007pl1 the editor draws no switch, no forms of address and no name boxes on a card that carries them",
       () => { const h = run().drawn;
         return eq([h.length > 0, /id="me(Own|OwnRow|OwnBody|First|Voc)"|mf-own|mf-addr|mf-switch|meAddr_/.test(h)].join(","), "true,false"); });
-    check("card-editor.js", "1007pl2 the flags are drawn alternatives and steps, then the two intent boxes, then the pin, and the sheet lays them in three rows with the pin across both columns",
-      () => { const h = run().drawn, at = id => h.indexOf('id="' + id + '"');
-        const ids = ["meAlt", "meSeq", "meAllIntents", "meIntentTop", "meLockRow"].map(at);
-        const css = fs.readFileSync(join(MODDIR, "..", "template.html"), "utf8");
-        const grid = (css.match(/\.mf-cols\{display:grid[^}]*\}/) || [""])[0], pin = (css.match(/\.mf-cols \.mf-pin\{[^}]*\}/) || [""])[0];
-        return eq([ids.every((v, i) => v > -1 && (!i || v > ids[i - 1])), /class="mf-cols"[^>]*style=/.test(h),
-          /grid-template-rows:repeat\(3,auto\)/.test(grid), /grid-row:3/.test(pin) && /grid-column:1\/-1/.test(pin)].join(","), "true,false,true,true"); });
+    check("card-editor.js", "1007pl2 the shape and the language are radios, and the ticks a save reads stand hidden behind them, the two ranking flags carried with no control",
+      () => { const h = run().drawn, hid = id => new RegExp('<input type="checkbox" id="' + id + '"[^>]* hidden').test(h);
+        return eq([["meAlt", "meSeq", "meAllIntents", "meIntentTop"].map(hid).join(""), ["plain", "alts", "steps"].every(x => h.indexOf('data-shape="' + x + '"') > -1),
+          [""].concat(CM.CONTENT_LANGS).every(l => h.indexOf('data-v="' + l + '"') > -1), h.indexOf('id="meLockSeg"') > -1, /mf-cols|mf-pin/.test(h)].join(","),
+          "truetruetruetrue,true,true,true,false"); });
     check("card-editor.js", "1007pl3 an own card saves without error and dead name fields are not stored",
       () => { const r = run(), e = (PK.pack.custom || []).find(x => x && x.id === "u:name-a") || {};
         return eq([r.err || "saved", JSON.stringify(Object.keys(NAMED).map(k => e[k]))].join(" | "), "saved | " + JSON.stringify(Object.keys(NAMED).map(() => undefined))); });
@@ -4542,10 +4540,10 @@ const CARD_B = {
       return eq(JSON.stringify([none, some]), JSON.stringify([{ hid: 1, placed: 0, said: "Every finding is answered.", html: "" },
         { hid: 0, placed: 1, said: "line", html: '<p class="e-margin-said">Left. Still to answer: 2.</p>' }]));
     });
-  const ed = fs.readFileSync(join(MODDIR, "card-editor.js"), "utf8");
-  check("card-margin.js", "1007mg9 the card editor's Macro box carries the mirror, hidden from the ear and the translation sweep, and wires the margin",
-    () => eq([/<div class="me-macro"><textarea id="'\+id\("body"\)\+'"[^\n]*\n[^\n]*<\/textarea><div class="me-mirror" aria-hidden="true" data-i18n-skip><\/div><\/div>/.test(ed),
-      /^[ \t]*wireCardMargin\(base\);[ \t]*$/m.test(ed)].join(","), "true,true"));
+  const ed = fs.readFileSync(join(MODDIR, "card-editor.js"), "utf8"), mt = fs.readFileSync(join(MODDIR, "me-text.js"), "utf8");
+  check("card-margin.js", "1007mg9 each of the reply editor's text boxes carries the mirror, hidden from the ear and the translation sweep, and the editor wires the margin wherever they are drawn",
+    () => eq([(mt.match(/data-margin spellcheck="true"[\s\S]{0,200}?<\/textarea>'\s*\+'<div class="me-mirror" aria-hidden="true" data-i18n-skip><\/div><\/div>/g) || []).length,
+      /margin=wireCardMargin\(panel, base, silenced\);/.test(ed)].join(","), "2,true"));
 
   /* A pair of braces round a name is another platform's placeholder to the import's field hints (they read a single-brace
      token only), so the margin says nothing of it: it is no chip, no finding and no bubble. A name with one stray brace

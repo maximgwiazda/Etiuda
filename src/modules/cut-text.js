@@ -14,7 +14,8 @@ const CUT_SEL=".ctitle,.ccat,.modal-name,.mg-card-lab,.mg-int-t,.mg-count,.acc-n
   +"#toast,#intentPh,#roleDrum span,.tab-label>span,.fills input,.cat-now .cn-name,"
   +".mf input:not([type]),.mf input[type=text],.rail-t,.nx-t,.nx-hit>span,.nd-t,.nd-b,.nd-from,"
   +".lw-name .n,.lw-drum span,.lw-drumfield,.lw-ct .t,.lw-c,.lw-date,.mg-cat-fixed,"
-  +"#eTestBand,.screen-head .screen-name,.ec-name b,.eh-head b,.mg-int.chips-open .lw-chip,.lk-t,.e-share-name";
+  +"#eTestBand,.screen-head .screen-name,.ec-name b,.eh-head b,.mg-int.chips-open .lw-chip,.lk-t,.e-share-name,"
+  +".edp-says,.me-vars-menu span,.edp-cut";
 // Boxes of more than one line, a whole number of lines high: one that runs out is cut at its foot.
 const CUT_FOOT=".ln-clamp";
 const CUT_MARGIN=400;

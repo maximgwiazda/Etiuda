@@ -1,6 +1,7 @@
 /* The window every dialog is drawn inside: the fold families, the opener and its chrome, the
    pass that fades a cut line, and the navigation an editor carries. */
 import { markCutText } from "./cut-text.js";
+import { edPanelClean } from "./ed-panel.js";
 import { ICON_CHEVRON_R, ICON_MIN, ICON_X } from "./icons.js";
 import { mgOpen } from "./app-state.js";
 import { animateModalHeightFrom, animatePinnedHeight, cutLeaves, dismissNode, mgAccordion, mgPinCard, mgReduceMotion, M_MS, E_EASE, E_FLY } from "./motion.js";
@@ -235,18 +236,22 @@ function edNavHtml(){
 let edBaseline=null, edBaseTyped=null;
 /* The editor's own way back, the go edWireNav already undoes through. */
 let edReturn=null;
+/* The fields an editor holds; data-ed-skip marks a view of another field, or a box that only searches. */
+function edFields(root){
+  return Array.from(root.querySelectorAll("input,textarea,select")).filter(el=>!el.getAttribute || el.getAttribute("data-ed-skip")==null);
+}
 function edFormState(root){
   root=root||modalCard;
   if(!root) return "";
   const out=[];
-  root.querySelectorAll("input,textarea,select").forEach(el=>{
+  edFields(root).forEach(el=>{
     out.push((el.type==="checkbox"||el.type==="radio")?(el.checked?"1":"0"):String(el.value||""));
   });
   // segmented controls are buttons, not fields - the chosen one carries .on and its value
   root.querySelectorAll(".on[data-v]").forEach(el=>out.push(String(el.dataset.v||"")));
   return out.join("\u0001");
 }
-function edMarkClean(){ edBaseline=edFormState(); edBaseTyped=edTyped(); }
+function edMarkClean(){ edBaseline=edFormState(); edBaseTyped=edTyped(); edPanelClean(modalCard); }
 /* The typing itself, to be put back: every field's value in document order, its key, and which of the segmented
    buttons carried .on. A field is put back by its key, so a row that appears or goes between two arrivals moves no
    typing into another box: its id, else for a box or a radio its name and value, since a group shares one name.
@@ -259,7 +264,7 @@ function edKeyOf(el){
 function edTyped(root){
   root=root||modalCard;
   if(!root) return null;
-  const els=Array.from(root.querySelectorAll("input,textarea,select"));
+  const els=edFields(root);
   return { fields:els.map(el=>(el.type==="checkbox"||el.type==="radio")?el.checked:String(el.value||"")),
            keys:els.map(edKeyOf),
            segs:Array.from(root.querySelectorAll("[data-v]")).map(el=>el.classList.contains("on")) };
@@ -269,7 +274,7 @@ function edRetype(was, keep){
   if(!was || !modalCard) return;
   const segs=Array.from(modalCard.querySelectorAll("[data-v]"));
   if(segs.length===was.segs.length) segs.forEach((el,i)=>{ if(was.segs[i] && (!keep || keep.s(i)) && !el.classList.contains("on")) el.click(); });
-  const els=Array.from(modalCard.querySelectorAll("input,textarea,select"));
+  const els=edFields(modalCard);
   const once=new Map(), twice=new Set();
   (was.keys||[]).forEach((k,j)=>{ if(!k) return; if(once.has(k)) twice.add(k); else once.set(k,j); });
   const same=els.length===was.fields.length;
@@ -1333,7 +1338,7 @@ function edRefreshShells(){
     if(!r.shell || !r.state || !r.state.refresh) return;
     const clean=r.state.baseline===null || edFormState(r.shell)===r.state.baseline;
     try{ r.state.refresh(r.shell); }catch(e){}
-    if(clean && r.state.baseline!==null){ r.state.baseline=edFormState(r.shell); r.state.baseTyped=edTyped(r.shell); }
+    if(clean && r.state.baseline!==null){ r.state.baseline=edFormState(r.shell); r.state.baseTyped=edTyped(r.shell); edPanelClean(r.shell); }
   });
 }
 /* Asked from outside for an entry an editor already shows: that window comes forward, minimised or not, untouched, and the

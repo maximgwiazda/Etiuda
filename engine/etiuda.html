@@ -2136,10 +2136,9 @@ html.carddrag, html.carddrag .card, html.carddrag *{cursor:default!important;use
    error. In a reply it is a soft chip. The note, the editor columns and the tour keep the
    outlined tag: the tour sits on a filled panel, and the override below only recolours it.
    Never copied. See FILL_M_A. */
-.mf-cols .cbadge{vertical-align:1px}
 .txt .fillmiss{background:var(--accent-soft);color:var(--accent);border:0;border-radius:6px;
   padding:1px 5px;font:600 11px var(--sans);letter-spacing:.2px}
-.mf-cols .fillmiss,#tourBody .fillmiss,.note-pane .fillmiss{font:600 11px var(--mono);letter-spacing:.3px;vertical-align:1px;
+#tourBody .fillmiss,.note-pane .fillmiss{font:600 11px var(--mono);letter-spacing:.3px;vertical-align:1px;
   padding:1px 5px;border-radius:4px;border:1px dashed color-mix(in srgb,var(--ink) 34%,transparent);
   color:var(--dim);background:color-mix(in srgb,var(--ink) 5%,transparent)}
 /* The PL claim is a QUIET FIELD - 7% violet folded into the panel, no edge of its own: the
@@ -3108,6 +3107,66 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp-status{color:var(--edp-di);font-size:13px;margin-right:6px}
 @media (max-width:960px){.edp{grid-template-columns:200px minmax(0,1fr)}}
 /*@EDPANEL-END*/
+/* THE DESK'S COLOURS for the panel. */
+.edp-card{--edp-ac:var(--accent-fill);--edp-acs:var(--accent-soft);--edp-act:var(--accent);--edp-card:var(--panel-raised);--edp-rail:var(--header-bg);--edp-on:var(--panel);
+  --edp-ln:var(--line);--edp-ln2:var(--line-strong);--edp-in:var(--ink);--edp-di:var(--dim);--edp-fd:var(--field);--edp-am:var(--warn);--edp-rd:#b42318;--edp-dot:var(--flag)}
+:root:not([data-theme=light]) .edp-card{--edp-on:var(--field);--edp-rd:#ff8a7d}
+/* The kind's disc before the title; unsaved work's dot stands after the name. */
+.edp-card>h2>.edp-kind{width:26px;height:26px;flex:none;border-radius:50%;background:var(--edp-acs);color:var(--edp-act);display:grid;place-items:center}
+.edp-card>h2>.edp-kind .edp-ic{width:16px;height:16px}
+.edp-card.ed-unsaved>h2::before{display:none}
+.edp-card.ed-unsaved>h2::after{content:"";order:1;flex:none;width:8px;height:8px;border-radius:50%;background:var(--edp-dot)}
+.edp-card>h2>:is(.modal-nav,.modal-x){order:2}
+/* The heading's tightened spacing would push a whole name's last letter out of its box, to be faded as cut. */
+.edp-card>h2 .modal-name{letter-spacing:0}
+/* THE SECTIONS OF THE DESK'S OWN EDITORS. Content: the panes, the text's boxes, the customer's view and the fields to insert. */
+.edp-card .lang-pane.on{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.edp-card .lang-tabs{margin:-4px 0 0}
+.edp-card .lang-tabs em{font-style:normal;font-weight:400;font-size:12.5px;color:var(--edp-am);margin-left:7px}
+.edp .me-text-lab{font-weight:600}
+.edp .me-blocks:empty{display:none}
+.edp .me-bl{border-left:2px solid var(--edp-ln);padding-left:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin-bottom:7px}
+.edp .me-bl.on{border-color:var(--edp-ac)}
+.edp .me-bh{display:flex;align-items:center;gap:4px}
+.edp .me-bh>b{font-size:13px;width:16px}
+.edp .me-bl-gap{flex:1}
+.edp .mf .me-bh input.me-bl-name[type=text]{flex:1;min-width:0;border-color:transparent;background:transparent;padding:3px 6px;font-weight:600;font-size:13.5px;box-shadow:none}
+.edp .mf .me-bh input.me-bl-name[type=text]:is(:hover,:focus){border-color:var(--edp-ln2);background:var(--edp-fd)}
+.edp .me-under{display:flex;gap:8px;align-items:center;margin-top:3px}
+.edp .me-vars-wrap{position:relative}
+.edp .me-vars-menu{position:absolute;left:0;top:calc(100% + 5px);z-index:5;width:330px;max-height:240px;overflow:auto;scrollbar-width:thin;background:var(--edp-card);border:1px solid var(--edp-ln2);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.24);padding:5px}
+.edp .me-vars-menu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:inherit;font:inherit;border-radius:8px;padding:6px 10px;cursor:default}
+.edp .me-vars-menu button:is(:hover,:focus-visible){background:var(--edp-acs)}
+.edp .me-vars-menu b{display:block;font:600 12.5px var(--mono)}
+.edp .me-vars-menu span{display:block;color:var(--edp-di);font-size:13px;white-space:nowrap;overflow:hidden}
+.edp .me-see{background:var(--edp-rail);border-radius:12px;padding:10px 14px 13px}
+.edp .me-see h4{font-size:13px;font-weight:600;margin-bottom:7px}
+.edp .me-see h4 small{font-weight:400;color:var(--edp-di);margin-left:6px}
+.edp .me-see p{background:var(--edp-on);border-radius:12px;padding:10px 14px;box-shadow:0 1px 2px rgba(15,23,42,.1);white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;user-select:text;-webkit-user-select:text}
+.edp .me-see p+p{margin-top:7px}
+.edp .me-see p.none{color:var(--edp-di);background:transparent;box-shadow:none;padding:2px 0}
+.edp .me-see .fillx{color:var(--edp-act)}
+.edp .me-see .fillmiss{font:600 11px var(--mono);letter-spacing:.3px;background:var(--edp-acs);color:var(--edp-act);border-radius:5px;padding:0 4px}
+/* Category: the categories in two columns, each with its own disc. */
+.edp .cat-pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;border:0;padding:0;margin:0;background:transparent;max-height:none;overflow:visible}
+.edp .cat-pick .cat-chip[data-k]{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid transparent;border-radius:11px;background:transparent;padding:7px 10px;font-size:14px;color:var(--edp-in);min-width:0}
+.edp .cat-pick .cat-chip[data-k]:hover{background:color-mix(in srgb,var(--edp-in) 5%,transparent)}
+.edp .cat-pick.pick-one .cat-chip.on[data-k]{border-color:var(--edp-ac);background:var(--edp-acs);color:var(--edp-in);font-weight:600}
+.edp .me-disc{width:26px;height:26px;flex:none;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center}
+.edp .me-disc svg{width:16px;height:16px}
+.edp .cat-pick .cat-chip>b{font-weight:inherit;min-width:0;white-space:nowrap;overflow:hidden}
+.edp .cat-pick.is-missing{box-shadow:none}
+/* Scenarios: the ticks as a plain list, no box of its own to scroll. */
+.edp .intent-pick{max-height:none;overflow:visible;border:0;background:transparent;padding:0}
+.edp .mf .intent-pick label,.edp .intent-pick label{border-bottom:1px solid var(--edp-ln);border-radius:8px}
+/* Radios as a list: the shape of the text and the language it keeps to. */
+.edp .edp-radios{display:grid;gap:2px}
+.edp .edp-radio{display:flex;gap:12px;align-items:flex-start;width:100%;border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:10px;color:var(--edp-di);font:13.5px/1.4 var(--sans);cursor:default}
+.edp .edp-radio:hover{background:color-mix(in srgb,var(--edp-in) 4%,transparent)}
+.edp .edp-radio b{display:block;color:var(--edp-in);font-weight:550;font-size:14px}
+.edp .edp-radio i{width:18px;height:18px;flex:none;margin-top:1px;border-radius:50%;border:1.5px solid var(--edp-ln2)}
+.edp .edp-radio.on i{border:5.5px solid var(--edp-ac)}
+.edp .mf textarea#me_k{min-height:110px}
 body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-warm),.facts-panel:not([hidden])){z-index:57}
 /* The intent panel, the dialogs, the menus, Quick facts and the opened pill bar wear the rim over their
    border without touching overflow or resize; their bevel gives way to it. The first four paint their
@@ -3358,22 +3417,6 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
 .mf .field-wrap:focus-within{outline:none;border-color:var(--edge);box-shadow:inset 0 -2px 0 0 var(--accent)}
 .mf .field-wrap:has(>input.is-missing){border-color:#c44;box-shadow:0 0 0 2px rgba(196,68,68,.16)}
 .mf .field-wrap>input:not([type=checkbox]):not([type=radio]):not([type=hidden]){border:0;background:transparent;box-shadow:none;border-radius:0;outline:none}
-/* The card editor's flags: one grid, filled column-first (grid-auto-flow:column with an explicit
-   row count), so reading down a column keeps related toggles together. Collapses to a single
-   column on a narrow dialog, which is the width the modal actually reaches on a small laptop. */
-/* COLUMN flow over three rows. Left column: the reply's shape. Right column: how the card behaves
-   among intents. The language pin is the third row, across both, so no cell is empty. */
-.mf-cols{display:grid;grid-auto-flow:column;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,auto);
-  gap:8px 18px;margin:2px 0 12px}
-@media (max-width:560px){
-  .mf-cols{grid-auto-flow:row;grid-template-columns:1fr;grid-template-rows:none}
-}
-.mf-cols label{display:flex;gap:7px;align-items:flex-start;font:13px var(--sans);color:var(--ink);
-  cursor:default;line-height:1.35;min-width:0}
-.mf-cols label input{margin-top:1px;flex:0 0 auto}
-/* The whole label goes quiet, not just the box. A greyed control beside live text reads as
-   a rendering fault; the text is the part that says what is unavailable. */
-.mf-cols label:has(input:disabled){opacity:.45}
 .modal-actions .mf-left{display:flex;gap:8px;margin-right:auto}
 /* Like the plain hover, in red rather than accent - a destructive control should not light
    up like a safe one, but it should light up the same WAY.
@@ -3921,22 +3964,6 @@ body.screen-on #seg button.on,body.screen-on #seg button[data-alt].on{color:var(
 .set-row.team-off .set-ctl{pointer-events:none}
 .set-row.team-off .seg::before{background:var(--dim)}
 .set-row.team-off .seg button:disabled{cursor:default}
-/* The language pin, under the Advanced flags. Dimmed rather than hidden while off: a
-   dimmed control says when it belongs. */
-.mf-pin{display:flex;align-items:center;gap:10px;margin-top:8px}
-/* A cell like the others, so it drops the standalone spacing: the third row, across both columns,
-   its segment straight after the label at the label's own gap. Too narrow for one line, the
-   segment wraps under the label, left-aligned. */
-.mf-cols .mf-pin{margin-top:0;grid-row:3;grid-column:1/-1;flex-wrap:wrap;justify-content:flex-start}
-@media (max-width:560px){
-  .mf-cols .mf-pin{grid-row:auto}
-}
-/* Narrower than the app's other segs because it sits in a denser place, at the same
-   proportion - the shared rule fixes button WIDTH, so padding cannot do this. */
-.mf-cols .mf-pin .mf-pin-seg button{width:34px}
-.mf-pin .mf-pin-seg{flex:none}
-.mf-pin .mf-pin-seg button{padding:4px 12px;font:600 12px var(--sans)}
-.mf-pin.off .mf-pin-seg{opacity:.4;pointer-events:none}
 /* The stamp toggle sits on the Title row of every language, beside its label. */
 .mf-titled{position:relative}
 .me-stamp{position:absolute;right:0;top:-5px;display:inline-flex;align-items:center;gap:6px;height:24px;
@@ -3973,8 +4000,15 @@ body.screen-on #seg button.on,body.screen-on #seg button[data-alt].on{color:var(
 .nx-x{flex:none;width:26px;height:26px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;
   background:transparent;color:var(--dim);cursor:default}
 .nx-x:hover,.nx-x:focus-visible{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
-.nx-add-btn{display:inline-flex;align-items:center;gap:6px}
-.nx-add-btn .ic{width:14px;height:14px}
+.nx-nokey{flex:none;width:44px}
+.nx-key{min-width:44px}
+.nx-mv{flex:none;width:26px;height:26px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dim)}
+.nx-mv:hover:not(:disabled),.nx-mv:focus-visible{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.nx-mv:disabled{opacity:.3}
+.nx-mv .edp-ic{width:18px;height:18px}
+.nx-find.mf{margin:0}
+.nx-hit .edp-ic{width:16px;height:16px;flex:none;color:var(--dim)}
+.nx-hits .edp-none{margin:0;padding:7px 10px;color:var(--dim);font-size:13.5px}
 .nx-hits{margin-top:4px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--panel-raised);overflow:hidden}
 .nx-hits:empty{display:none}
 .nx-hit{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:14px;cursor:default}
@@ -8640,7 +8674,7 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/cut-text.js
-  var CUT_SEL = ".ctitle,.ccat,.modal-name,.mg-card-lab,.mg-int-t,.mg-count,.acc-note,.mf-sum,#toast,#intentPh,#roleDrum span,.tab-label>span,.fills input,.cat-now .cn-name,.mf input:not([type]),.mf input[type=text],.rail-t,.nx-t,.nx-hit>span,.nd-t,.nd-b,.nd-from,.lw-name .n,.lw-drum span,.lw-drumfield,.lw-ct .t,.lw-c,.lw-date,.mg-cat-fixed,#eTestBand,.screen-head .screen-name,.ec-name b,.eh-head b,.mg-int.chips-open .lw-chip,.lk-t,.e-share-name";
+  var CUT_SEL = ".ctitle,.ccat,.modal-name,.mg-card-lab,.mg-int-t,.mg-count,.acc-note,.mf-sum,#toast,#intentPh,#roleDrum span,.tab-label>span,.fills input,.cat-now .cn-name,.mf input:not([type]),.mf input[type=text],.rail-t,.nx-t,.nx-hit>span,.nd-t,.nd-b,.nd-from,.lw-name .n,.lw-drum span,.lw-drumfield,.lw-ct .t,.lw-c,.lw-date,.mg-cat-fixed,#eTestBand,.screen-head .screen-name,.ec-name b,.eh-head b,.mg-int.chips-open .lw-chip,.lk-t,.e-share-name,.edp-says,.me-vars-menu span,.edp-cut";
   var CUT_FOOT = ".ln-clamp";
   var CUT_MARGIN = 400;
   var CUT_EPS = 0.01;
@@ -9658,9 +9692,54 @@ What is typed here stays in this browser.`;
     "1 word": "1 słowo",
     "{N} words": "słów: {N}",
     "extra words for search": "dodatkowe słowa do wyszukiwania",
-    "a short name you will recognise": "krótka, łatwa do rozpoznania nazwa",
-    "the text the customer receives": "tekst, który otrzyma klient",
-    "guidance for you, never sent": "wskazówka dla agenta, nigdy niewysyłana",
+    "Sections": "Części",
+    "What the team will look for": "Tego będzie szukać zespół",
+    "Never sent to the customer": "Nigdy nie trafia do klienta",
+    "Note for the team": "Notatka dla zespołu",
+    "Write as the customer should read it": "Tak, jak ma to przeczytać klient",
+    "Insert variable": "Wstaw zmienną",
+    "Alternatives": "Warianty",
+    "Steps": "Kroki",
+    "Add an alternative": "Dodaj wariant",
+    "Add a step": "Dodaj krok",
+    "Its name": "Nazwa",
+    "What this one is for": "Do czego służy",
+    "Remove": "Usuń",
+    "Alternative {N}": "Wariant {N}",
+    "Step {N}": "Krok {N}",
+    "As it goes to {NAME}": "Tak dotrze: {NAME}",
+    "As it goes to the customer": "Tak dotrze do klienta",
+    "alternative {AT} of {ALL}": "wariant {AT} z {ALL}",
+    "The reply shows here as it is written.": "Tu widać odpowiedź w trakcie pisania.",
+    "Where the reply stands among the others.": "Miejsce odpowiedzi wśród innych.",
+    "What the customer writes about. The reply is offered under each one ticked.": "O czym pisze klient. Odpowiedź pojawia się przy każdej zaznaczonej.",
+    "Offered after this one, in this order. The first four have a key.": "Podpowiadane po tej odpowiedzi, w tej kolejności. Cztery pierwsze mają klawisz.",
+    "Words an agent might search for that are not in the reply itself.": "Słowa, których można szukać, a których nie ma w samej odpowiedzi.",
+    "Layout and language": "Układ i język",
+    "One text": "Jeden tekst",
+    "One press copies all of it.": "Jedno naciśnięcie kopiuje całość.",
+    "Several ways to say it. The agent picks one.": "Kilka sposobów. Konsultant wybiera jeden.",
+    "Sent one after another. Each press copies the next.": "Wysyłane po kolei. Każde naciśnięcie kopiuje następny.",
+    "Language": "Język",
+    "The conversation's": "Język rozmowy",
+    "As every other reply.": "Tak jak pozostałe odpowiedzi.",
+    "Always {L}": "Zawsze {L}",
+    "always {L}": "zawsze {L}",
+    "one text": "jeden tekst",
+    "steps, {N}": "kroki, {N}",
+    "alternatives, {N}": "warianty, {N}",
+    "No {L} text": "Brak: {L}",
+    "not written yet": "brak tekstu",
+    "none yet": "jeszcze brak",
+    "Not saved yet": "Jeszcze niezapisane",
+    "Saved": "Zapisano",
+    "Create": "Utwórz",
+    "Add a reply: search by its title": "Dodaj odpowiedź: szukaj po tytule",
+    "No reply has that title.": "Żadna odpowiedź nie ma takiego tytułu.",
+    "Something is missing": "Czegoś brakuje",
+    "A reply needs a title.": "Odpowiedź musi mieć tytuł.",
+    "A reply needs a text.": "Odpowiedź musi mieć tekst.",
+    "Choose a category.": "Należy wybrać kategorię.",
     "Note": "Notatka",
     "Blank lines split the text into separately copyable alternatives.": "Puste linie dzielą tekst na osobno kopiowane warianty.",
     "Numbers the alternatives as ordered steps.": "Numeruje warianty jako kolejne kroki.",
@@ -10644,8 +10723,6 @@ What is typed here stays in this browser.`;
     "The catalog's list has changed since you made yours: {LIST}": "Lista z katalogu zmieniła się od utworzenia własnej: {LIST}",
     "The catalog's list: {LIST}": "Lista z katalogu: {LIST}",
     "Add a reply": "Dodaj odpowiedź",
-    "Find a reply to add": "Znajdź odpowiedź do dodania",
-    "a reply's title": "tytuł odpowiedzi",
     "Yours, not the catalog's.": "Pieczątka własna, nie z katalogu.",
     "The catalog does not stamp this reply; your desk and your exports will.": "Katalog nie oznacza tej odpowiedzi pieczątką; to stanowisko i jego eksporty tak.",
     "The catalog stamps this reply.": "Katalog oznacza tę odpowiedź pieczątką.",
@@ -23612,6 +23689,178 @@ What is typed here stays in this browser.`;
     wireModalX: () => wireModalX
   });
 
+  // src/modules/ed-panel.js
+  var EDP_ICONS = {
+    reply: '<path d="M4.5 4.5h11a1.5 1.5 0 0 1 1.5 1.5v6.5a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3h-1A1.5 1.5 0 0 1 3 12.5V6a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M6.5 8h7M6.5 10.8h4.5"/>',
+    next: '<path d="M4 4.5v5a2.5 2.5 0 0 0 2.5 2.5H16"/><path d="M12.5 8.5L16 12l-3.5 3.5"/>',
+    keys: '<circle cx="8.8" cy="8.8" r="4.8"/><path d="M12.5 12.5l4 4"/>',
+    category: '<path d="M3.5 6.5V15a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V8A1.5 1.5 0 0 0 15 6.5h-5L8.3 4.5H5a1.5 1.5 0 0 0-1.5 1.5z"/>',
+    scenario: '<circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="2.3"/>',
+    layout: '<rect x="3.5" y="4" width="13" height="5" rx="1.2"/><rect x="3.5" y="11.5" width="13" height="4.5" rx="1.2"/>',
+    look: '<path d="M10 3.5a6.5 6.5 0 1 0 0 13c1.3 0 1.6-.9 1.2-1.8-.5-1.1.2-2.2 1.5-2.2h1.6c1.3 0 2.2-1 2.2-2.4 0-3.7-3-6.6-6.5-6.6z"/><path d="M6.8 9.5h.01M9 6.7h.01M12.5 7.3h.01" stroke-width="2.2"/>',
+    name: '<path d="M4.5 5.5h11M10 5.5v10M7.8 15.5h4.4M4.5 5.5v2M15.5 5.5v2"/>',
+    up: '<path d="M6 11.8L10 8l4 3.8"/>',
+    down: '<path d="M6 8.2l4 3.8 4-3.8"/>',
+    x: '<path d="M6 6l8 8M14 6l-8 8"/>',
+    plus: '<path d="M10 5v10M5 10h10"/>',
+    pen: '<path d="M4.5 15.5l.8-3.2 8-8 2.4 2.4-8 8z"/>'
+  };
+  function edpIcon(name) {
+    return '<svg class="edp-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + (EDP_ICONS[name] || "") + "</svg>";
+  }
+  function edPanelHtml(o) {
+    const open = o.open || o.sections[0].key;
+    return '<div class="edp"><div class="edp-nav" role="tablist" aria-orientation="vertical" aria-label="' + (o.label || "") + '">' + o.sections.map((s) => {
+      const on = s.key === open;
+      return '<button type="button" role="tab" class="edp-s' + (on ? " edp-on" : "") + '" data-sec="' + s.key + '" aria-selected="' + (on ? "true" : "false") + '" tabindex="' + (on ? 0 : -1) + '">' + edpIcon(s.icon) + '<span class="edp-t"><b class="edp-lab">' + s.label + '</b><small class="edp-says"' + (s.saysId ? ' id="' + s.saysId + '"' : "") + ' data-i18n-skip></small></span><i class="edp-dot" data-i18n-skip hidden></i></button>';
+    }).join("") + '</div><div class="edp-pages">' + o.sections.map((s) => '<div class="edp-page" role="tabpanel" data-page="' + s.key + '"' + (s.key === open ? "" : " hidden") + '><div class="edp-in">' + s.body + "</div></div>").join("") + "</div></div>";
+  }
+  var panelOf = (root) => !root ? null : root.classList && root.classList.contains("edp") ? root : root.querySelector ? root.querySelector(".edp") : null;
+  var rowsOf = (p) => Array.from(p.querySelectorAll(".edp-nav > .edp-s"));
+  var pagesOf = (p) => Array.from(p.querySelectorAll(".edp-pages > .edp-page"));
+  function edPanelOpen(root) {
+    const p = panelOf(root), on = p && p.querySelector(".edp-nav > .edp-s.edp-on");
+    return on ? on.getAttribute("data-sec") : "";
+  }
+  function edPanelShow(root, key, focus) {
+    const p = panelOf(root);
+    if (!p || !rowsOf(p).some((b) => b.getAttribute("data-sec") === key)) return false;
+    const was = edPanelOpen(p);
+    rowsOf(p).forEach((b) => {
+      const on = b.getAttribute("data-sec") === key;
+      b.classList.toggle("edp-on", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus({ preventScroll: true });
+    });
+    pagesOf(p).forEach((g) => {
+      g.hidden = g.getAttribute("data-page") !== key;
+    });
+    if (was !== key && p.edpHost && p.edpHost.shown) p.edpHost.shown(key, was);
+    return true;
+  }
+  function edPanelWire(root, o) {
+    const p = panelOf(root);
+    if (!p) return;
+    p.edpHost = o || {};
+    p.addEventListener("click", (e) => {
+      const b = e.target.closest ? e.target.closest(".edp-nav > .edp-s") : null;
+      if (b) edPanelShow(p, b.getAttribute("data-sec"), true);
+    });
+    p.addEventListener("keydown", (e) => {
+      const b = e.target.closest ? e.target.closest(".edp-nav > .edp-s") : null;
+      if (!b || e.ctrlKey || e.altKey || e.metaKey) return;
+      const rows = rowsOf(p), i = rows.indexOf(b);
+      const to = e.key === "ArrowDown" ? i + 1 : e.key === "ArrowUp" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? rows.length - 1 : null;
+      if (to === null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (to >= 0 && to < rows.length) edPanelShow(p, rows[to].getAttribute("data-sec"), true);
+    });
+    const typed2 = (e) => {
+      const at = e.target.closest ? e.target.closest("[data-missing]") : null;
+      if (at) edPanelUnmiss(p, at);
+      edPanelDraw(p);
+    };
+    p.addEventListener("input", typed2);
+    p.addEventListener("change", typed2);
+  }
+  function edPanelDraw(root) {
+    const p = panelOf(root);
+    if (!p) return [];
+    const host = p.edpHost || {}, words = host.words || {}, says = host.says ? host.says(p) : {};
+    const dirty = edPanelDirty(p);
+    rowsOf(p).forEach((b) => {
+      const key = b.getAttribute("data-sec"), miss = b.classList.contains("edp-miss"), s = says && says[key] || { text: "" };
+      const line = b.querySelector(".edp-says"), dot = b.querySelector(".edp-dot");
+      const text = miss ? words.missing || "" : String(s.text || "");
+      if (line.textContent !== text) line.textContent = text;
+      line.classList.toggle("edp-warn", miss || !!s.warn);
+      dot.hidden = dirty.indexOf(key) < 0;
+      dot.title = words.unsaved || "";
+      if (dot.hidden) dot.removeAttribute("aria-label");
+      else dot.setAttribute("aria-label", words.unsaved || "");
+    });
+    const status = p.parentNode && p.parentNode.parentNode && p.parentNode.parentNode.querySelector(".edp-status");
+    if (status) status.textContent = dirty.length ? words.unsaved || "" : p.edpSaved ? words.saved || "" : "";
+    if (host.drawn) host.drawn(p);
+    return dirty;
+  }
+  function edPanelSaved(root) {
+    const p = panelOf(root);
+    if (!p) return;
+    p.edpSaved = true;
+    edPanelDraw(p);
+  }
+  function edPanelState(p, key) {
+    const own = (el) => (el.getAttribute("data-edp-page") || (el.closest(".edp-page") || { getAttribute: () => "" }).getAttribute("data-page")) === key;
+    const out = [];
+    p.querySelectorAll("input,textarea,select").forEach((el) => {
+      if (el.hasAttribute("data-ed-skip") || !own(el)) return;
+      out.push(el.type === "checkbox" || el.type === "radio" ? el.checked ? "1" : "0" : String(el.value || ""));
+    });
+    p.querySelectorAll(".on[data-v]").forEach((el) => {
+      if (own(el)) out.push(el.getAttribute("data-v"));
+    });
+    return out.join("");
+  }
+  function edPanelClean(root) {
+    const p = panelOf(root);
+    if (!p) return;
+    pagesOf(p).forEach((g) => {
+      g.edpBase = edPanelState(p, g.getAttribute("data-page"));
+    });
+    edPanelDraw(p);
+  }
+  function edPanelDirty(root) {
+    const p = panelOf(root);
+    if (!p) return [];
+    return pagesOf(p).map((g) => [g.getAttribute("data-page"), g]).filter((x) => x[1].edpBase != null && edPanelState(p, x[0]) !== x[1].edpBase).map((x) => x[0]);
+  }
+  function edPanelMiss(root, list2) {
+    const p = panelOf(root);
+    if (!p || !list2.length) return false;
+    edPanelUnmiss(p);
+    list2.forEach((m) => {
+      const row2 = rowsOf(p).filter((b) => b.getAttribute("data-sec") === m.sec)[0];
+      if (row2) row2.classList.add("edp-miss");
+      if (!m.field) return;
+      m.field.setAttribute("data-missing", m.sec);
+      m.field.setAttribute("aria-invalid", "true");
+      const say = p.ownerDocument.createElement("div");
+      say.className = "edp-missing";
+      say.setAttribute("role", "alert");
+      say.textContent = m.message || "";
+      (m.after || m.field).after(say);
+      m.field.edpSays = say;
+    });
+    const first = list2[0];
+    edPanelDraw(p);
+    edPanelShow(p, first.sec);
+    if (first.land) first.land();
+    else if (first.field && first.field.focus) first.field.focus({ preventScroll: true });
+    return true;
+  }
+  function edPanelUnmiss(root, field) {
+    const p = panelOf(root);
+    if (!p) return;
+    const marked = field ? [field] : Array.from(p.querySelectorAll("[data-missing]"));
+    marked.forEach((f) => {
+      const sec = f.getAttribute("data-missing");
+      f.removeAttribute("data-missing");
+      f.removeAttribute("aria-invalid");
+      if (f.edpSays) {
+        f.edpSays.remove();
+        f.edpSays = null;
+      }
+      if (!p.querySelector('[data-missing="' + sec + '"]'))
+        rowsOf(p).forEach((b) => {
+          if (b.getAttribute("data-sec") === sec) b.classList.remove("edp-miss");
+        });
+    });
+    edPanelDraw(p);
+  }
+
   // src/modules/shortcuts-list.js
   var shortcuts_list_exports = {};
   __export(shortcuts_list_exports, {
@@ -23841,11 +24090,14 @@ What is typed here stays in this browser.`;
   var edBaseline = null;
   var edBaseTyped = null;
   var edReturn = null;
+  function edFields(root) {
+    return Array.from(root.querySelectorAll("input,textarea,select")).filter((el) => !el.getAttribute || el.getAttribute("data-ed-skip") == null);
+  }
   function edFormState(root) {
     root = root || modalCard;
     if (!root) return "";
     const out = [];
-    root.querySelectorAll("input,textarea,select").forEach((el) => {
+    edFields(root).forEach((el) => {
       out.push(el.type === "checkbox" || el.type === "radio" ? el.checked ? "1" : "0" : String(el.value || ""));
     });
     root.querySelectorAll(".on[data-v]").forEach((el) => out.push(String(el.dataset.v || "")));
@@ -23854,6 +24106,7 @@ What is typed here stays in this browser.`;
   function edMarkClean() {
     edBaseline = edFormState();
     edBaseTyped = edTyped();
+    edPanelClean(modalCard);
   }
   function edKeyOf(el) {
     const id = el.id || el.getAttribute && el.getAttribute("data-ed-id");
@@ -23863,7 +24116,7 @@ What is typed here stays in this browser.`;
   function edTyped(root) {
     root = root || modalCard;
     if (!root) return null;
-    const els = Array.from(root.querySelectorAll("input,textarea,select"));
+    const els = edFields(root);
     return {
       fields: els.map((el) => el.type === "checkbox" || el.type === "radio" ? el.checked : String(el.value || "")),
       keys: els.map(edKeyOf),
@@ -23876,7 +24129,7 @@ What is typed here stays in this browser.`;
     if (segs.length === was.segs.length) segs.forEach((el, i) => {
       if (was.segs[i] && (!keep || keep.s(i)) && !el.classList.contains("on")) el.click();
     });
-    const els = Array.from(modalCard.querySelectorAll("input,textarea,select"));
+    const els = edFields(modalCard);
     const once = /* @__PURE__ */ new Map(), twice = /* @__PURE__ */ new Set();
     (was.keys || []).forEach((k, j) => {
       if (!k) return;
@@ -25147,6 +25400,7 @@ What is typed here stays in this browser.`;
       if (clean && r.state.baseline !== null) {
         r.state.baseline = edFormState(r.shell);
         r.state.baseTyped = edTyped(r.shell);
+        edPanelClean(r.shell);
       }
     });
   }
@@ -26045,6 +26299,8 @@ What is typed here stays in this browser.`;
   });
   var NX_DOT = " " + String.fromCharCode(183) + " ";
   var NX_HITS = 6;
+  var NX_OFFERED = 4;
+  var NX_FOUND = 8;
   var NEXT_KEYS = 4;
   function nextIdsOf(list2) {
     return (Array.isArray(list2) ? list2 : []).map((e) => String(e && e.to != null ? e.to : "")).filter(Boolean);
@@ -26130,7 +26386,7 @@ What is typed here stays in this browser.`;
     }
     function rowHtml2(e, i) {
       const m = live.get(e.to), added = own() && catIds.indexOf(e.to) < 0, key = i < NEXT_KEYS ? formatActionChord("nextCopy" + (i + 1)) : "";
-      return '<li class="nx-row' + (added ? " nx-new" : "") + '" data-to="' + esc(e.to) + '"><button type="button" class="nx-grip" title="' + esc(t("Drag to reorder")) + '" aria-label="' + esc(t("Drag to reorder")) + '"></button>' + (key && key !== "-" ? '<kbd class="nx-key">' + esc(key) + "</kbd>" : "") + '<span class="nx-t">' + esc(m ? cardTitle(m) : e.to) + "</span>" + (m && cardCommits(m) ? stampHtml("nx-stamp") : "") + (added ? '<span class="nx-tag">' + esc(t("added")) + "</span>" : "") + '<button type="button" class="nx-x" title="' + esc(t("Take it off the list")) + '" aria-label="' + esc(t("Take it off the list")) + '">' + ICON_X + "</button></li>";
+      return '<li class="nx-row' + (added ? " nx-new" : "") + '" data-to="' + esc(e.to) + '"><button type="button" class="nx-grip" title="' + esc(t("Drag to reorder")) + '" aria-label="' + esc(t("Drag to reorder")) + '"></button>' + (key && key !== "-" ? '<kbd class="nx-key">' + esc(key) + "</kbd>" : '<span class="nx-nokey"></span>') + '<span class="nx-t">' + esc(m ? cardTitle(m) : e.to) + "</span>" + (m && cardCommits(m) ? stampHtml("nx-stamp") : "") + (added ? '<span class="nx-tag">' + esc(t("added")) + "</span>" : "") + '<button type="button" class="nx-mv nx-up" title="' + esc(t("Move up")) + '" aria-label="' + esc(t("Move up")) + '"' + (i ? "" : " disabled") + ">" + edpIcon("up") + '</button><button type="button" class="nx-mv nx-dn" title="' + esc(t("Move down")) + '" aria-label="' + esc(t("Move down")) + '"' + (i < rows.length - 1 ? "" : " disabled") + ">" + edpIcon("down") + '</button><button type="button" class="nx-x" title="' + esc(t("Take it off the list")) + '" aria-label="' + esc(t("Take it off the list")) + '">' + ICON_X + "</button></li>";
     }
     function srcHtml() {
       if (!catalog) return "";
@@ -26146,7 +26402,7 @@ What is typed here stays in this browser.`;
       return t(changed() ? "The catalog's list has changed since you made yours: {LIST}" : "The catalog's list: {LIST}").replace("{LIST}", list2);
     }
     function body() {
-      return '<div class="nx" data-i18n-skip><input type="hidden" id="meNextIds" value="' + esc(JSON.stringify(nextIdsOf(rows))) + '">' + (catalog ? '<div class="nx-src" id="meNextSrc">' + srcHtml() + "</div>" : "") + '<ol class="nx-list" id="meNextList">' + rows.map(rowHtml2).join("") + '</ol><div class="nx-add"><button type="button" class="btn nx-add-btn" id="meNextAdd">' + ICON_PLUS + "<span>" + esc(t("Add a reply")) + '</span></button></div><div class="nx-find" id="meNextFindBox" hidden><input type="text" id="meNextFind" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="meNextHits" aria-label="' + esc(t("Find a reply to add")) + '" placeholder="' + esc(t("a reply's title")) + '"><div class="nx-hits" id="meNextHits" role="listbox"></div></div>' + (catalog ? '<p class="nx-was" id="meNextWas" hidden>' + esc(wasText()) + "</p>" : "") + "</div>";
+      return '<div class="nx" data-i18n-skip><input type="hidden" id="meNextIds" value="' + esc(JSON.stringify(nextIdsOf(rows))) + '">' + (catalog ? '<div class="nx-src" id="meNextSrc">' + srcHtml() + "</div>" : "") + '<ol class="nx-list" id="meNextList">' + rows.map(rowHtml2).join("") + '</ol><div class="nx-find mf"><input type="text" id="meNextFind" data-ed-skip autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="meNextHits" aria-label="' + esc(t("Add a reply")) + '" placeholder="' + esc(t("Add a reply: search by its title")) + '"><div class="nx-hits" id="meNextHits" role="listbox"></div></div>' + (catalog ? '<p class="nx-was" id="meNextWas" hidden>' + esc(wasText()) + "</p>" : "") + "</div>";
     }
     function sync(focus, root) {
       const list2 = el("meNextList", root);
@@ -26164,6 +26420,7 @@ What is typed here stays in this browser.`;
       const s = el("meNextSum", root);
       if (s) s.textContent = sum();
       markCutText(list2);
+      drawHits(root);
       drawn2 = drawSig();
       if (focus) focus();
     }
@@ -26193,33 +26450,22 @@ What is typed here stays in this browser.`;
     }
     function focusRow(i, sel) {
       const li = el("meNextList") && el("meNextList").children[i];
-      const b = li ? li.querySelector(sel) : el("meNextAdd");
+      let b = li ? li.querySelector(sel) : el("meNextFind");
+      if (b && b.disabled) b = li.querySelector(".nx-grip");
       if (b) b.focus();
     }
-    function drawHits() {
-      const box = el("meNextHits"), q = el("meNextFind");
+    function drawHits(root) {
+      const box = el("meNextHits", root), q = el("meNextFind", root);
       if (!box || !q) return;
-      hits = nextHits(q.value, self, new Set(nextIdsOf(rows)));
+      const taken = new Set(nextIdsOf(rows)), typed2 = String(q.value || "").trim();
+      hits = typed2 ? nextHits(typed2, self, taken, NX_FOUND) : (cards || []).filter((m) => m && m.id && m.id !== self && !taken.has(m.id)).slice(0, NX_OFFERED);
       if (marked >= hits.length) marked = 0;
-      box.innerHTML = hits.map((m, i) => '<div class="nx-hit' + (i === marked ? " on" : "") + '" role="option" id="meNextHit' + i + '" aria-selected="' + (i === marked ? "true" : "false") + '" data-to="' + esc(m.id) + '"><span>' + nextHitHtml(cardTitle(m), q.value) + "</span><small>" + esc(CATS[m.c] || "") + "</small></div>").join("");
+      if (typed2 && marked < 0 && hits.length) marked = 0;
+      box.innerHTML = hits.map((m, i) => '<div class="nx-hit' + (i === marked ? " on" : "") + '" role="option" id="meNextHit' + i + '" aria-selected="' + (i === marked ? "true" : "false") + '" data-to="' + esc(m.id) + '">' + edpIcon("plus") + "<span>" + nextHitHtml(cardTitle(m), typed2) + "</span><small>" + esc(CATS[m.c] || "") + "</small></div>").join("") + (typed2 && !hits.length ? '<p class="edp-none">' + esc(t("No reply has that title.")) + "</p>" : "");
       markCutText(box);
       q.setAttribute("aria-expanded", hits.length ? "true" : "false");
-      if (hits.length) q.setAttribute("aria-activedescendant", "meNextHit" + marked);
+      if (hits.length && marked >= 0) q.setAttribute("aria-activedescendant", "meNextHit" + marked);
       else q.removeAttribute("aria-activedescendant");
-    }
-    function openFind(on) {
-      const box = el("meNextFindBox"), q = el("meNextFind"), add = el("meNextAdd");
-      if (!box || !q) return;
-      modalResize(() => {
-        box.hidden = !on;
-        if (add) add.parentNode.hidden = on;
-        if (!on) {
-          q.value = "";
-          marked = 0;
-          drawHits();
-        }
-      });
-      (on ? q : add).focus();
     }
     function take(id) {
       if (!id || !live.has(id)) return;
@@ -26229,7 +26475,7 @@ What is typed here stays in this browser.`;
         const q = el("meNextFind");
         if (q) {
           q.value = "";
-          marked = 0;
+          marked = -1;
           drawHits();
           q.focus();
         }
@@ -26263,11 +26509,9 @@ What is typed here stays in this browser.`;
       if (!list2 || !root) return;
       const was = el("meNextWas");
       if (was) was.hidden = !own();
+      marked = -1;
+      drawHits();
       drawn2 = drawSig();
-      const fold = root.closest("details");
-      if (fold) fold.addEventListener("toggle", () => {
-        if (fold.open) markCutText(list2);
-      });
       root.addEventListener("click", (e) => {
         const x = e.target.closest(".nx-x");
         if (x) {
@@ -26277,14 +26521,16 @@ What is typed here stays in this browser.`;
           }, () => focusRow(Math.min(i, rows.length - 1), ".nx-x"));
           return;
         }
+        const mv = e.target.closest(".nx-mv");
+        if (mv) {
+          const i = Array.from(list2.children).indexOf(mv.closest(".nx-row")), up2 = mv.classList.contains("nx-up"), to = i + (up2 ? -1 : 1);
+          if (i > -1 && to >= 0 && to < rows.length) change(() => move(i, to), () => focusRow(to, up2 ? ".nx-up" : ".nx-dn"));
+          return;
+        }
         if (e.target.closest(".nx-back")) {
           change(() => {
             rows = catalog.slice();
           }, () => focusRow(-1));
-          return;
-        }
-        if (e.target.closest("#meNextAdd")) {
-          openFind(true);
           return;
         }
         const hit = e.target.closest(".nx-hit");
@@ -26304,29 +26550,26 @@ What is typed here stays in this browser.`;
       });
       if (q) {
         q.addEventListener("input", () => {
-          marked = 0;
-          modalResize(drawHits);
+          marked = String(q.value || "").trim() ? 0 : -1;
+          drawHits();
         });
         q.addEventListener("keydown", (e) => {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             if (!hits.length) return;
             e.preventDefault();
-            marked = (marked + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length;
+            marked = marked < 0 ? e.key === "ArrowDown" ? 0 : hits.length - 1 : (marked + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length;
             drawHits();
           } else if (e.key === "Enter") {
             e.preventDefault();
             e.stopPropagation();
             if (hits[marked]) take(hits[marked].id);
-          } else if (e.key === "Escape") {
+          } else if (e.key === "Escape" && q.value) {
             e.preventDefault();
             e.stopPropagation();
-            openFind(false);
+            q.value = "";
+            marked = -1;
+            drawHits();
           }
-        });
-        q.addEventListener("blur", () => {
-          setTimeout(() => {
-            if (document.activeElement !== q && !q.value.trim() && !el("meNextFindBox").hidden) openFind(false);
-          }, 0);
         });
       }
       const ids = el("meNextIds");
@@ -26341,7 +26584,7 @@ What is typed here stays in this browser.`;
         });
       });
       list2.addEventListener("pointerdown", (e) => {
-        if (e.button !== 0 || e.pointerType === "touch" || e.target.closest(".nx-x")) return;
+        if (e.button !== 0 || e.pointerType === "touch" || e.target.closest(".nx-x,.nx-mv")) return;
         const li = e.target.closest(".nx-row");
         if (!li) return;
         drag = { li, y: e.clientY, moved: false };
@@ -29494,7 +29737,6 @@ What is typed here stays in this browser.`;
     MARGIN_ARGS: () => MARGIN_ARGS,
     MARGIN_BARE: () => MARGIN_BARE,
     MARGIN_KEPT: () => MARGIN_KEPT,
-    marginAgain: () => marginAgain,
     marginBubbleHtml: () => marginBubbleHtml,
     marginFindings: () => marginFindings,
     marginHeading: () => marginHeading,
@@ -29505,8 +29747,8 @@ What is typed here stays in this browser.`;
     marginReplace: () => marginReplace,
     marginSame: () => marginSame,
     marginSay: () => marginSay,
-    marginShowMark: () => marginShowMark,
     marginTokens: () => marginTokens,
+    marginWhat: () => marginWhat,
     wireCardMargin: () => wireCardMargin
   });
 
@@ -29920,7 +30162,7 @@ What is typed here stays in this browser.`;
       nth[x.raw] = (nth[x.raw] || 0) + 1;
       out.push({ kind: "field", at: x.at, end: x.end, raw: x.raw, nth: nth[x.raw], sug: marginNear(x.inner, known) });
     });
-    if (o.base != null && marginNorm(text) !== marginNorm(o.base)) (o.others || []).forEach((x) => {
+    if (o.base != null && marginNorm(o.whole != null ? o.whole : text) !== marginNorm(o.base)) (o.others || []).forEach((x) => {
       const now = marginNorm(x.text);
       if (!marginNorm(x.base) || now !== marginNorm(x.base)) return;
       if (sil.langs && Object.prototype.hasOwnProperty.call(sil.langs, x.l) && sil.langs[x.l] === now) return;
@@ -30026,38 +30268,44 @@ What is typed here stays in this browser.`;
     sayLive(words);
   }
   var marginSame = (a, b) => !!a && !!b && a.kind === b.kind && (a.kind === "lang" ? a.l === b.l : a.nth === b.nth && (a.kind === "mark" || a.raw === b.raw));
-  var MG = null;
-  function marginDown() {
-    if (MG) {
-      const m = MG;
-      MG = null;
-      m.down();
-    }
-  }
-  function wireCardMargin(base) {
-    marginDown();
-    const boxes = CONTENT_LANGS.map((l) => {
-      const ta = document.getElementById(langFieldId("me", "body", l)), mir = ta && ta.nextElementSibling;
-      if (!ta || !mir || !mir.classList || !mir.classList.contains("me-mirror")) return null;
-      return { l, ta, mir, base: base ? String(base[cardFieldKey("body", l)] == null ? "" : base[cardFieldKey("body", l)]) : null };
+  function wireCardMargin(root, base, silenced) {
+    const baseOf = (l) => base ? String(base[cardFieldKey("body", l)] == null ? "" : base[cardFieldKey("body", l)]) : null;
+    const whole = (l) => {
+      const h = root.querySelector('textarea[data-me-body="' + l + '"]');
+      return h ? h.value : "";
+    };
+    const boxes = Array.from(root.querySelectorAll("textarea[data-margin]")).map((ta) => {
+      const l = ta.getAttribute("data-l"), mir = ta.nextElementSibling;
+      if (!mir || !mir.classList || !mir.classList.contains("me-mirror")) return null;
+      return { l, ta, mir, base: baseOf(l) };
     }).filter(Boolean);
-    if (!boxes.length) return;
+    if (!boxes.length) return { down: () => {
+    }, mark: () => false, again: () => {
+    } };
     const known = marginKnown(catalogVariables());
-    const sil = { fields: {}, langs: {} };
-    let bub = null, box = null, cur = null, folded = false, spoken = /* @__PURE__ */ new Set(), pauseT = 0, acting = false, dead = false, away = false;
+    const sil = silenced || {};
+    sil.fields = sil.fields || {};
+    sil.langs = sil.langs || {};
+    let bub = null, box = null, cur = null, folded = false, spoken = /* @__PURE__ */ new Set(), pauseT = 0, acting = false, dead = false, away = false, last = null;
     let tokUp = false, held2 = null;
-    const active = () => boxes.find((b) => b.ta.closest && b.ta.closest(".lang-pane.on")) || null;
+    const shown2 = (b) => !!(b && b.ta.closest && b.ta.closest(".lang-pane.on"));
+    const active = () => {
+      if (!modalCard.contains(root)) return null;
+      const at = boxes.find((b) => b.ta === document.activeElement);
+      return at || (shown2(last) ? last : null) || boxes.find(shown2) || null;
+    };
     const plain = () => {
-      const a = document.getElementById("meAlt");
+      const a = root.querySelector("[data-me-alt]");
       return !!a && !a.checked;
     };
     const findings = (b) => marginFindings({
       text: b.ta.value,
+      whole: whole(b.l),
       base: b.base,
       known,
       silenced: sil,
       plain: plain(),
-      others: b.base == null ? [] : boxes.filter((o) => o !== b).map((o) => ({ l: o.l, text: o.ta.value, base: o.base }))
+      others: b.base == null ? [] : CONTENT_LANGS.filter((l) => l !== b.l).map((l) => ({ l, text: whole(l), base: baseOf(l) }))
     });
     const metrics = (b) => {
       const cs = getComputedStyle(b.ta);
@@ -30095,13 +30343,8 @@ What is typed here stays in this browser.`;
       if (f) b.ta.setAttribute("aria-description", t("Finding: {HEADING}").replace("{HEADING}", () => marginHeading(f, known)));
       else b.ta.removeAttribute("aria-description");
     };
-    const tabFor = (b, l) => {
-      const pane = b.ta.closest(".lang-pane"), strip = pane && pane.parentNode && pane.parentNode.querySelector(".lang-tabs");
-      return strip ? strip.querySelector('button[data-l="' + l + '"]') : null;
-    };
-    const unmarkTabs = () => {
-      if (modalCard) modalCard.querySelectorAll(".lang-tabs .me-stale").forEach((x) => x.classList.remove("me-stale"));
-    };
+    const tabFor = (b, l) => root.querySelector('.lang-tabs button[data-l="' + l + '"]');
+    const unmarkTabs = () => root.querySelectorAll(".lang-tabs .me-stale").forEach((x) => x.classList.remove("me-stale"));
     const place2 = () => {
       if (!bub || !box) return;
       if (!box.ta.isConnected) {
@@ -30249,6 +30492,10 @@ What is typed here stays in this browser.`;
       show2(b, fl, at < 0 ? 0 : (at + 1) % fl.length, true);
     };
     const onAway = (e) => {
+      if (!root.isConnected) {
+        down();
+        return;
+      }
       if (!bub) return;
       if (e && e.target && e.target.nodeType && (bub.contains(e.target) || box && box.ta === e.target)) return;
       hide();
@@ -30266,6 +30513,7 @@ What is typed here stays in this browser.`;
       if (/^(Arrow|Home$|End$|Page)/.test(e.key)) onCaret(e);
     };
     const onFocus = (e) => {
+      last = boxes.find((x) => x.ta === e.target) || last;
       setTimeout(() => onCaret(e), 0);
     };
     const onBubKey = (e) => {
@@ -30303,10 +30551,7 @@ What is typed here stays in this browser.`;
         fold(t("Changed to {SUGGESTED}. Still to answer: {N}. F8: next").replace("{SUGGESTED}", () => f.sug));
       } else if (act === "leave") {
         if (f.kind === "field") sil.fields[f.raw] = marginCount(b.ta.value, f.raw);
-        else {
-          const o = boxes.find((x) => x.l === f.l);
-          sil.langs[f.l] = marginNorm(o ? o.ta.value : "");
-        }
+        else sil.langs[f.l] = marginNorm(whole(f.l));
         fold(t("Left as it is. Still to answer: {N}. F8: next"));
         b.ta.focus({ preventScroll: true });
       } else if (act === "open") {
@@ -30328,13 +30573,13 @@ What is typed here stays in this browser.`;
       place2();
     };
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
-    const mo = typeof MutationObserver === "function" && modalCard ? new MutationObserver(() => {
-      if (!modalCard.contains(boxes[0].ta)) down();
+    const mo = typeof MutationObserver === "function" && modalEl ? new MutationObserver(() => {
+      if (!boxes[0].ta.isConnected) down();
+      else if (bub && !modalCard.contains(root)) hide();
     }) : null;
     function down() {
       if (dead) return;
       dead = true;
-      if (MG && MG.down === down) MG = null;
       clearTimeout(pauseT);
       tok.down();
       if (bub) {
@@ -30354,10 +30599,8 @@ What is typed here stays in this browser.`;
       document.removeEventListener("pointerdown", onAway, true);
       removeEventListener("blur", onAway);
       removeEventListener("resize", onResize);
-      if (modalCard) {
-        modalCard.removeEventListener("click", onTabs);
-        modalCard.removeEventListener("scroll", place2, true);
-      }
+      root.removeEventListener("click", onTabs);
+      root.removeEventListener("scroll", place2, true);
       if (ro) ro.disconnect();
       if (mo) mo.disconnect();
     }
@@ -30394,11 +30637,9 @@ What is typed here stays in this browser.`;
     document.addEventListener("pointerdown", onAway, true);
     addEventListener("blur", onAway);
     addEventListener("resize", onResize);
-    if (modalCard) {
-      modalCard.addEventListener("click", onTabs);
-      modalCard.addEventListener("scroll", place2, true);
-    }
-    if (mo) mo.observe(modalCard, { childList: true });
+    root.addEventListener("click", onTabs);
+    root.addEventListener("scroll", place2, true);
+    if (mo) mo.observe(modalEl, { childList: true, subtree: true });
     const mark = (l) => {
       const b = boxes.find((x) => x.l === l), fl = b ? findings(b) : [];
       if (!fl.length || fl[0].kind !== "mark") return false;
@@ -30406,16 +30647,10 @@ What is typed here stays in this browser.`;
       show2(b, fl, 0, true);
       return bub.style.visibility !== "hidden";
     };
-    MG = { down, mark, again: () => {
+    return { down, mark, again: () => {
       const b = active();
       if (b && !mark(b.l)) pause(b);
     } };
-  }
-  function marginShowMark(l) {
-    return !!MG && MG.mark(l);
-  }
-  function marginAgain() {
-    if (MG) MG.again();
   }
 
   // src/modules/card-reword.js
@@ -41087,11 +41322,249 @@ What is typed here stays in this browser.`;
     openCardEditor: () => openCardEditor,
     syncAddFab: () => syncAddFab
   });
+
+  // src/modules/me-text.js
+  function meSplit(raw) {
+    return String(raw == null ? "" : raw).split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean).map((b) => {
+      const label2 = v2AltLabel(b);
+      return { label: label2, head: label2 ? b.split("\n")[0].trim() : "", text: v2PartText(b) };
+    });
+  }
+  function meJoin(blocks, named2) {
+    return blocks.map((b) => {
+      const text = String(b.text || "").replace(/\n[ \t]*(?=\n)/g, "").trim();
+      if (!text) return "";
+      const label2 = named2 ? String(b.label || "").replace(/[\]\r\n]/g, "").trim() : "";
+      if (!label2) return text;
+      return (b.head && v2AltLabel(b.head) === label2 ? b.head : "[alt: " + label2 + "]") + "\n" + text;
+    }).filter(Boolean).join("\n\n");
+  }
+  var ME_VARS_FIRST = ["NAME_VOCATIVE", "NAME", "GREET", "AGENT"];
+  function meVarNames() {
+    const own = ((catalogVariables() || {}).list || []).map((v) => v && v.name).filter(Boolean);
+    return Array.from(new Set(ME_VARS_FIRST.concat(MARGIN_BARE, own)));
+  }
+  function meTextHtml(l, raw, langLabel) {
+    return '<div class="mf me-text"><label class="me-text-lab" data-i18n-skip></label><div class="me-one"><div class="me-macro"><textarea id="me_body_' + l + '" data-me-body="' + l + '" data-l="' + l + '" data-margin spellcheck="true" aria-label="' + esc(t("Text") + ", " + langLabel) + '" placeholder="' + esc(t("Write as the customer should read it")) + '">' + esc(raw) + '</textarea><div class="me-mirror" aria-hidden="true" data-i18n-skip></div></div></div><div class="me-blocks" data-i18n-skip></div><div class="me-under"><button type="button" class="btn me-small me-add-block" data-i18n-skip hidden></button><span class="me-vars-wrap"><button type="button" class="btn me-small me-vars" data-i18n-skip aria-haspopup="menu" aria-expanded="false">{} ' + esc(t("Insert variable")) + '</button></span></div></div><section class="me-see" data-i18n-skip></section>';
+  }
+  function wireMeText(root, o) {
+    const pane = (l) => root.querySelector('.lang-pane[data-l="' + l + '"]');
+    const held2 = (l) => root.querySelector('textarea[data-me-body="' + l + '"]');
+    const altBox = root.querySelector("[data-me-alt]"), seqBox = root.querySelector("[data-me-seq]");
+    const shape = () => !altBox.checked ? "plain" : seqBox.checked ? "steps" : "alts";
+    const lastBox = {};
+    let hand = 0, drawn2 = "";
+    const rowsOf2 = (l) => Array.from(pane(l).querySelectorAll(".me-bl"));
+    const readRows = (l) => rowsOf2(l).map((r) => {
+      const name = r.querySelector(".me-bl-name");
+      return { label: name ? name.value : "", head: r.getAttribute("data-head") || "", text: r.querySelector("textarea").value };
+    });
+    const ib = (cls, icon, say, off) => '<button type="button" class="edp-i ' + cls + '" title="' + esc(say) + '" aria-label="' + esc(say) + '"' + (off ? " disabled" : "") + ">" + edpIcon(icon) + "</button>";
+    function rowHtml2(l, b, k, n, sh) {
+      const name = sh === "alts" ? '<input type="text" class="me-bl-name" data-ed-skip data-l="' + l + '" value="' + esc(b.label || "") + '" autocomplete="off" aria-label="' + esc(t("Its name")) + '" placeholder="' + esc(t("What this one is for")) + '">' : '<span class="me-bl-gap"></span>';
+      return '<div class="me-bl' + (k === hand ? " on" : "") + '" data-head="' + esc(b.head || "") + '"><div class="me-bh"><b>' + (k + 1) + "</b>" + name + ib("me-bl-up", "up", t("Move up"), !k) + ib("me-bl-down", "down", t("Move down"), k === n - 1) + ib("me-bl-x", "x", t("Remove")) + '</div><div class="me-macro"><textarea id="me_body' + (k + 1) + "_" + l + '" class="me-bl-text" data-ed-skip data-l="' + l + '" data-margin spellcheck="true" aria-label="' + esc((sh === "steps" ? t("Step {N}") : t("Alternative {N}")).replace("{N}", k + 1) + ", " + langEndonym(l)) + '">' + esc(b.text || "") + '</textarea><div class="me-mirror" aria-hidden="true" data-i18n-skip></div></div></div>';
+    }
+    function draw(by) {
+      const sh = shape();
+      by = by || CONTENT_LANGS.map((l) => meSplit(held2(l).value));
+      const n = sh === "plain" ? 1 : Math.max.apply(null, [2].concat(by.map((x) => x.length)));
+      hand = Math.min(hand, n - 1);
+      CONTENT_LANGS.forEach((l, i) => {
+        const p = pane(l), box = p.querySelector(".me-blocks"), main = held2(l), add = p.querySelector(".me-add-block");
+        p.querySelector(".me-one").hidden = sh !== "plain";
+        if (sh === "plain") main.setAttribute("data-margin", "");
+        else main.removeAttribute("data-margin");
+        const list2 = by[i].slice();
+        while (list2.length < n) list2.push({ label: "", head: "", text: "" });
+        box.innerHTML = sh === "plain" ? "" : list2.map((b, k) => rowHtml2(l, b, k, n, sh)).join("");
+        p.querySelector(".me-text-lab").textContent = t(sh === "plain" ? "Text" : sh === "steps" ? "Steps" : "Alternatives");
+        add.hidden = sh === "plain";
+        add.innerHTML = edpIcon("plus") + esc(t(sh === "steps" ? "Add a step" : "Add an alternative"));
+        delete lastBox[l];
+      });
+      drawn2 = sh;
+      if (o.redrawn) o.redrawn();
+      CONTENT_LANGS.forEach(see);
+    }
+    function see(l) {
+      const out = pane(l).querySelector(".me-see"), sh = shape();
+      const words = sh === "plain" ? [held2(l).value] : readRows(l).map((b) => b.text);
+      const at = Math.max(0, Math.min(hand, words.length - 1));
+      const who = formatPaxName(deskContext().pax || "");
+      const card = o.card();
+      const head = who ? t("As it goes to {NAME}").replace("{NAME}", () => who) : t("As it goes to the customer");
+      out.innerHTML = "<h4>" + esc(head) + (sh === "alts" ? " <small>" + esc(t("alternative {AT} of {ALL}").replace("{AT}", at + 1).replace("{ALL}", words.length)) + "</small>" : "") + "</h4>" + (sh === "alts" ? [words[at]] : words).map((w) => String(w || "").trim() ? '<p lang="' + l + '">' + escFilled(fill(String(w).trim(), card, true, l)) + "</p>" : '<p class="none">' + esc(t("The reply shows here as it is written.")) + "</p>").join("");
+    }
+    function keep(l) {
+      held2(l).value = meJoin(readRows(l), shape() === "alts");
+    }
+    function setShape(to) {
+      const from = shape();
+      if (to === from) return;
+      const by = CONTENT_LANGS.map((l) => from === "plain" ? meSplit(held2(l).value) : readRows(l));
+      altBox.checked = to !== "plain";
+      seqBox.checked = to === "steps";
+      CONTENT_LANGS.forEach((l, i) => {
+        if (to === "plain") held2(l).value = by[i].map((b) => String(b.text || "").trim()).filter(Boolean).join("\n\n");
+        else if (to === "steps") held2(l).value = meJoin(by[i], false);
+      });
+      hand = 0;
+      draw(to === "plain" ? null : by);
+      altBox.dispatchEvent(new Event("change", { bubbles: true }));
+      seqBox.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    function blocks(mutate, focus) {
+      const by = CONTENT_LANGS.map(readRows);
+      by.forEach(mutate);
+      CONTENT_LANGS.forEach((l, i) => {
+        held2(l).value = meJoin(by[i], shape() === "alts");
+      });
+      if (by[0].length < 2) {
+        draw(by);
+        setShape("plain");
+        return;
+      }
+      draw(by);
+      if (o.changed) o.changed();
+      if (focus) {
+        const el = focus();
+        if (el) el.focus();
+      }
+    }
+    let menu = null;
+    function shut(back) {
+      if (!menu) return;
+      const m = menu;
+      menu = null;
+      m.el.remove();
+      m.button.setAttribute("aria-expanded", "false");
+      document.removeEventListener("pointerdown", m.away, true);
+      if (back) m.button.focus({ preventScroll: true });
+    }
+    function put2(l, name) {
+      const sh = shape();
+      const ta = lastBox[l] && lastBox[l].isConnected ? lastBox[l] : sh === "plain" ? held2(l) : rowsOf2(l)[0].querySelector("textarea");
+      const tok = "{" + name + "}", a = ta.selectionStart, z = ta.selectionEnd, want = ta.value.slice(0, a) + tok + ta.value.slice(z);
+      ta.focus({ preventScroll: true });
+      ta.setSelectionRange(a, z);
+      try {
+        document.execCommand("insertText", false, tok);
+      } catch (e) {
+      }
+      if (ta.value !== want) {
+        ta.value = want;
+        ta.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      ta.setSelectionRange(a + tok.length, a + tok.length);
+    }
+    function open(button, l) {
+      const known = marginKnown(catalogVariables());
+      const el = document.createElement("div");
+      el.className = "me-vars-menu";
+      el.setAttribute("role", "menu");
+      el.innerHTML = meVarNames().map((n) => {
+        const w = String(marginWhat(n, known) || "");
+        return '<button type="button" role="menuitem" data-var="' + esc(n) + '"><b>{' + esc(n) + "}</b><span>" + esc(w.charAt(0).toUpperCase() + w.slice(1)) + "</span></button>";
+      }).join("");
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-var]");
+        if (!b) return;
+        shut();
+        put2(l, b.getAttribute("data-var"));
+      });
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          shut(true);
+        }
+      });
+      const away = (e) => {
+        if (!el.contains(e.target) && !button.contains(e.target)) shut();
+      };
+      button.parentNode.appendChild(el);
+      button.setAttribute("aria-expanded", "true");
+      menu = { el, button, away };
+      document.addEventListener("pointerdown", away, true);
+      const first = el.querySelector("button");
+      if (first) first.focus({ preventScroll: true });
+      el.scrollIntoView({ block: "nearest" });
+    }
+    CONTENT_LANGS.forEach((l) => {
+      const p = pane(l);
+      p.addEventListener("input", (e) => {
+        const t0 = e.target;
+        if (t0.matches(".me-bl-text,.me-bl-name")) {
+          keep(l);
+          see(l);
+        } else if (t0.matches("textarea[data-me-body]")) {
+          if (shape() === "plain") see(l);
+          else draw();
+        }
+      });
+      p.addEventListener("focusin", (e) => {
+        const t0 = e.target;
+        if (t0.matches(".me-bl-text,textarea[data-me-body]")) lastBox[l] = t0;
+        const row2 = t0.closest(".me-bl");
+        if (!row2) return;
+        const k = rowsOf2(l).indexOf(row2);
+        if (k < 0 || k === hand) return;
+        hand = k;
+        CONTENT_LANGS.forEach((x) => rowsOf2(x).forEach((r, i) => r.classList.toggle("on", i === k)));
+        see(l);
+      });
+      p.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b || !p.contains(b)) return;
+        if (b.classList.contains("me-vars")) {
+          if (menu && menu.button === b) shut(true);
+          else {
+            shut();
+            open(b, l);
+          }
+          return;
+        }
+        if (b.classList.contains("me-add-block")) {
+          const n = rowsOf2(l).length;
+          hand = n;
+          blocks((list2) => list2.push({ label: "", head: "", text: "" }), () => rowsOf2(l)[n] && rowsOf2(l)[n].querySelector("textarea"));
+          return;
+        }
+        const row2 = b.closest(".me-bl");
+        if (!row2) return;
+        const k = rowsOf2(l).indexOf(row2);
+        const swap = (list2, i, j) => {
+          const x = list2[i];
+          list2[i] = list2[j];
+          list2[j] = x;
+        };
+        const at = (j, cls) => () => {
+          const r = rowsOf2(l)[Math.min(j, rowsOf2(l).length - 1)];
+          return r && (r.querySelector("." + cls + ":not([disabled])") || r.querySelector("textarea"));
+        };
+        if (b.classList.contains("me-bl-up")) {
+          hand = k - 1;
+          blocks((list2) => swap(list2, k, k - 1), at(k - 1, "me-bl-up"));
+        } else if (b.classList.contains("me-bl-down")) {
+          hand = k + 1;
+          blocks((list2) => swap(list2, k, k + 1), at(k + 1, "me-bl-down"));
+        } else if (b.classList.contains("me-bl-x")) blocks((list2) => list2.splice(k, 1), at(k, "me-bl-x"));
+      });
+    });
+    [altBox, seqBox].forEach((x) => x.addEventListener("change", () => {
+      if (shape() !== drawn2) draw();
+    }));
+    draw();
+    return { setShape, shape, see: () => CONTENT_LANGS.forEach(see) };
+  }
+
+  // src/modules/card-editor.js
   function cardCatPickHtml(selected) {
     const sel = String(selected || "");
     const chips = Object.keys(CATS).sort((a, b) => catSortIdx(a) - catSortIdx(b)).map((k) => {
       const on = k === sel;
-      return '<button type="button" class="cat-chip' + (on ? " on" : "") + '" data-k="' + esc(k) + '" aria-pressed="' + (on ? "true" : "false") + '">' + catIconSvg(k, "cat-ic") + esc(CATS[k]) + "</button>";
+      const hue = catSlot(k);
+      return '<button type="button" class="cat-chip' + (on ? " on" : "") + '" data-k="' + esc(k) + '" aria-pressed="' + (on ? "true" : "false") + '"><i class="me-disc" style="--c:var(--e-c' + (hue < 0 ? 0 : hue) + ')">' + catIconSvg(k, "cat-ic") + '</i><b class="edp-cut">' + esc(CATS[k]) + "</b></button>";
     }).join("");
     return chips + '<button type="button" class="cat-chip cat-chip-add" title="' + esc(t("Add a category")) + '" aria-label="' + esc(t("Add a category")) + '">' + ICON_PLUS + "</button>";
   }
@@ -41109,7 +41582,7 @@ What is typed here stays in this browser.`;
   function cardEditorRefresh(nx, root) {
     const box = edScopeEl(root, "meCatPick");
     if (box && !box.querySelector(".cat-chip-new")) redrawPick(box, cardCatPickHtml(readCardCatPick(root)));
-    const k = readCardCatPick(root), sum = edScopeEl(root, "meCatSum"), said2 = k ? catIconSvg(k, "cat-ic") + esc(CATS[k] || k) : "";
+    const k = readCardCatPick(root), sum = edScopeEl(root, "meCatSum"), said2 = k ? esc(CATS[k] || k) : "";
     if (sum && said2 && sum._drawn !== said2) {
       sum.innerHTML = said2;
       sum._drawn = said2;
@@ -41230,20 +41703,6 @@ What is typed here stays in this browser.`;
       const cb = lab.querySelector("input");
       lab.classList.toggle("on", !!(cb && cb.checked));
     });
-    const ids = readMeIntentIds(root);
-    const sum = edScopeEl(root, "meIntentSum");
-    if (sum) {
-      const count = counted(ids.length, "{N} scenario", "{N} scenarios");
-      let txt = t("none");
-      if (ids.length) {
-        const named2 = ids.length <= 2 ? ids.map((id) => {
-          const i = intentIdxOfId(id);
-          return i > -1 ? intentNavName(i) : "";
-        }).filter(Boolean) : [];
-        txt = named2.length === ids.length ? named2.join(" · ") : count;
-      }
-      sum.textContent = txt;
-    }
   }
   function refreshMeIntentList(keepChecked, follow, root) {
     const box = edScopeEl(root, "meIntents");
@@ -41270,53 +41729,97 @@ What is typed here stays in this browser.`;
   function meFieldId(field, l) {
     return langFieldId("me", field, l);
   }
+  function meLayoutMarks(panel) {
+    const alt = panel.querySelector("[data-me-alt]"), seq = panel.querySelector("[data-me-seq]");
+    const shape = !alt || !alt.checked ? "plain" : seq.checked ? "steps" : "alts";
+    panel.querySelectorAll(".edp-radio").forEach((b) => {
+      const s = b.getAttribute("data-shape");
+      if (s) b.classList.toggle("on", s === shape);
+      b.setAttribute("aria-checked", b.classList.contains("on") ? "true" : "false");
+    });
+  }
   function meLangPanel(m, l, i) {
     const id = (f) => meFieldId(f, l), v = (f) => esc(cardText(m, f, l));
-    return langPane(l, i, '<div class="mf mf-titled"><label>Title</label>' + stampToggleHtml(cardCommits(m)) + '<input id="' + id("t") + '" value="' + v("t") + '" autocomplete="off" placeholder="' + esc(t("a short name you will recognise")) + '"><p class="me-stamp-note" data-i18n-skip hidden></p></div><div class="mf"><label>' + esc(t("Text")) + '</label><div class="me-macro"><textarea id="' + id("body") + '" spellcheck="true" placeholder="' + esc(t("the text the customer receives")) + '">' + v("body") + '</textarea><div class="me-mirror" aria-hidden="true" data-i18n-skip></div></div></div><div class="mf"><label>Note</label><input id="' + id("note") + '" value="' + v("note") + '" autocomplete="off" placeholder="' + esc(t("guidance for you, never sent")) + '"></div>');
+    return langPane(l, i, '<div class="mf mf-titled"><label>Title</label>' + stampToggleHtml(cardCommits(m)) + '<input id="' + id("t") + '" value="' + v("t") + '" autocomplete="off" placeholder="' + esc(t("What the team will look for")) + '"><p class="me-stamp-note" data-i18n-skip hidden></p></div>' + meTextHtml(l, cardText(m, "body", l), langEndonym(l)) + '<div class="mf"><label>Note for the team</label><input id="' + id("note") + '" value="' + v("note") + '" autocomplete="off" placeholder="' + esc(t("Never sent to the customer")) + '"></div>');
   }
-  function meSharedFields(m) {
-    return '<div class="mf mf-shared"><input id="me_k" value="' + esc(String(m && m.k || "")) + '" autocomplete="off" placeholder="extra words for search"></div>';
+  function meHead(title, says, side) {
+    return '<div class="edp-head"><div><h3>' + esc(title) + "</h3>" + (says ? "<p>" + esc(says) + "</p>" : "") + "</div>" + (side || "") + "</div>";
   }
-  function meKeysSummary(m) {
-    const raw = String(m && m.k || "").trim().replace(/\s+/g, " ");
-    if (!raw) return t("none");
-    if (raw.length <= 64) return raw;
-    const n = raw.split(" ").length;
-    return n === 1 ? t("1 word") : t("{N} words").replace("{N}", n);
+  function meRadio(attr, on, name, says) {
+    return '<button type="button" role="radio" class="edp-radio' + (on ? " on" : "") + '" ' + attr + ' aria-checked="' + (on ? "true" : "false") + '"><i aria-hidden="true"></i><span><b>' + esc(name) + "</b>" + (says ? esc(says) : "") + "</span></button>";
+  }
+  var meShapeOf = (m) => !m.alt ? "plain" : m.seq ? "steps" : "alts";
+  function meLayoutHtml(m) {
+    const shape = meShapeOf(m), pin = CONTENT_LANGS.indexOf(m.lockLang) > -1 ? m.lockLang : "";
+    const tick = (id, on) => '<input type="checkbox" id="' + id + '" hidden' + (on ? " checked" : "") + ">";
+    return meHead(t("Layout and language")) + '<div class="edp-radios" role="radiogroup" data-i18n-skip aria-label="' + esc(t("Layout")) + '">' + meRadio('data-shape="plain"', shape === "plain", t("One text"), t("One press copies all of it.")) + meRadio('data-shape="alts"', shape === "alts", t("Alternatives"), t("Several ways to say it. The agent picks one.")) + meRadio('data-shape="steps"', shape === "steps", t("Steps"), t("Sent one after another. Each press copies the next.")) + "</div>" + tick("meAlt", m.alt).replace('id="meAlt"', 'id="meAlt" data-me-alt') + tick("meSeq", m.seq).replace('id="meSeq"', 'id="meSeq" data-me-seq') + tick("meAllIntents", m.allIntents) + tick("meIntentTop", m.intentTop) + (CONTENT_LANGS.length < 2 ? "" : '<h4 class="edp-sub">' + esc(t("Language")) + '</h4><div class="edp-radios" role="radiogroup" id="meLockSeg" data-i18n-skip aria-label="' + esc(t("Language")) + '">' + meRadio('data-v=""', !pin, t("The conversation's"), t("As every other reply.")) + CONTENT_LANGS.map((l) => meRadio('data-v="' + esc(l) + '"', pin === l, t("Always {L}").replace("{L}", meLangName(l)))).join("") + "</div>");
+  }
+  function meLangName(l) {
+    try {
+      return new Intl.DisplayNames([uiLang()], { type: "language" }).of(l) || l;
+    } catch (e) {
+      return String(l).toUpperCase();
+    }
   }
   function meFocusField(field, l) {
     langFocus(meFieldId(field, l), l);
   }
-  function meRefuseMarker(at) {
-    meFocusField("body", at.l);
-    if (!marginShowMark(at.l)) toastRefusal(marginMarkWords(at.line));
+  function meBodyBox(l) {
+    const one = $("#" + meFieldId("body", l)), alt = $("#meAlt");
+    return alt && alt.checked && modalCard.querySelector('.lang-pane[data-l="' + l + '"] .me-bl-text') || one;
   }
-  function meFocusCat() {
-    const box = $("#meCatPick");
-    if (!box) return;
-    const fold = box.closest("details.mf-fold");
-    if (fold && !fold.open) fold.open = true;
-    markMissing(box, "click");
+  function meLangTab(l) {
+    const b = modalCard.querySelector('.lang-tabs button[data-l="' + l + '"]');
+    if (b) b.click();
   }
   function readMeLockLang() {
-    const box = $("#meLockLang");
-    if (!box || !box.checked) return "";
-    return (($("#meLockSeg .on") || {}).dataset || {}).v || CONTENT_LANGS[0];
+    const on = $("#meLockSeg .on");
+    return on && on.dataset && on.dataset.v || "";
   }
-  function meLangSummary(m) {
-    const have = CONTENT_LANGS.filter((l) => String(m && m[cardFieldKey("body", l)] || "").trim());
-    if (!have.length) return t("no text yet");
-    const names = have.map((l) => l.toUpperCase()).join(" + ");
-    return have.length === CONTENT_LANGS.length ? names : t("{L} only").replace("{L}", names);
+  function meWords(s) {
+    const raw = String(s || "").trim();
+    if (!raw) return "";
+    const n = raw.split(/[\s,;]+/).filter(Boolean).length;
+    return n === 1 ? t("1 word") : t("{N} words").replace("{N}", n);
   }
-  function meAdvSummary(m) {
-    const on = [];
-    if (m && m.alt) on.push(t(m.seq ? "steps" : "alt"));
-    if (m && m.allIntents) on.push(t("every scenario"));
-    if (m && m.intentTop) on.push(t("top"));
-    if (m && CONTENT_LANGS.indexOf(m.lockLang) > -1)
-      on.push(t("{L} only").replace("{L}", m.lockLang.toUpperCase()));
-    return on.length ? on.join(" · ") : t("nothing set");
+  function meSays() {
+    const body = (l) => (($("#" + meFieldId("body", l)) || {}).value || "").trim();
+    const have = CONTENT_LANGS.filter(body), lack = have.length ? CONTENT_LANGS.filter((l) => !body(l)) : [];
+    const none = t("none yet");
+    const cat = readCardCatPick();
+    const ids = readMeIntentIds(modalCard);
+    const first = ids.length ? intentNavName(intentIdxOfId(ids[0])) : "";
+    let next = [];
+    try {
+      next = JSON.parse(($("#meNextIds") || {}).value || "[]");
+    } catch (e) {
+    }
+    const shape = ($("#meAlt") || {}).checked ? ($("#meSeq") || {}).checked ? "steps" : "alts" : "plain";
+    const n = shape === "plain" ? 0 : Math.max.apply(null, [2].concat(CONTENT_LANGS.map((l) => meSplit(body(l)).length)));
+    const lock = readMeLockLang();
+    return {
+      content: lack.length ? { text: t("No {L} text").replace("{L}", lack.map(meLangName).join(", ")), warn: true } : { text: have.length ? have.map(meLangName).join(", ") : t("not written yet") },
+      cat: { text: cat ? CATS[cat] || cat : none },
+      scn: { text: ids.length ? (first || counted(1, "{N} scenario", "{N} scenarios")) + (ids.length > 1 ? " " + t("and {N} more").replace("{N}", ids.length - 1) : "") : none },
+      next: { text: next.length ? counted(next.length, "{N} reply", "{N} replies") : none },
+      keys: { text: meWords(($("#me_k") || {}).value) || none },
+      layout: { text: (shape === "plain" ? t("one text") : (shape === "steps" ? t("steps, {N}") : t("alternatives, {N}")).replace("{N}", n)) + (lock ? ", " + t("always {L}").replace("{L}", meLangName(lock)) : "") }
+    };
+  }
+  function meMarkTabs() {
+    const body = (l) => (($("#" + meFieldId("body", l)) || {}).value || "").trim();
+    const some = CONTENT_LANGS.some(body);
+    modalCard.querySelectorAll(".lang-tabs button[data-l]").forEach((b) => {
+      const want = some && !body(b.getAttribute("data-l"));
+      const em = b.querySelector(".me-lack");
+      if (want && !em) {
+        const x = document.createElement("em");
+        x.className = "me-lack";
+        x.setAttribute("data-i18n-skip", "");
+        x.textContent = t("not written yet");
+        b.appendChild(x);
+      } else if (!want && em) em.remove();
+    });
   }
   function libraryOpenCat() {
     const open = document.querySelectorAll('#screenHost .lib-list details.manage-sec[data-mg="catmac"]:not([hidden]) .mg-cat.is-open:not([hidden])[data-cat]');
@@ -41364,9 +41867,11 @@ What is typed here stays in this browser.`;
          here - which is how Escape came to close outright where Cancel went back. */
       back: backToManage ? doneCardEditor : null,
       title: isNew ? "New reply" : "Edit reply",
+      cls: "edp-card",
+      lead: '<i class="edp-kind">' + edpIcon("reply") + "</i>",
       place: "card",
       entry: savedId,
-      /* What another editor saved shows here: the category chips and the linked intents, the picks kept. */
+      /* What another editor saved shows here: the category chips and the linked scenarios, the picks kept. */
       refresh: (root) => cardEditorRefresh(nx, root),
       again: () => openCardEditor(savedId, presetCat, fromManage),
       /* The card as stored, its own fields only: a star, putting it away or moving it is not an edit. */
@@ -41390,183 +41895,87 @@ What is typed here stays in this browser.`;
       resetOff: isCustom || isNew ? "This is yours, so the catalog has no version to restore." : "Nothing to discard - this matches the catalog.",
       // A new card has no neighbours yet.
       nav: isNew ? "" : edNavHtml(),
-      body: (
-        /* The card itself - title, both languages, note and keywords - in one fold at the top, open
-           by default because it is what you came here for. Folding it is what makes the dialog short
-           enough to see whole: with it shut, Category, Linked intents and Advanced all fit on screen
-           at once. Its summary is the title, so a closed fold still says which card this is. */
-        mfSec({
-          key: "text",
-          cls: "mf-main",
-          open: true,
+      /* Every section stands in the document at once (ed-panel.js), so what is typed anywhere is read by one Save. */
+      body: edPanelHtml({ label: esc(t("Sections")), sections: [
+        {
+          key: "content",
           label: "Content",
-          sum: esc(meLangSummary(m)),
-          sumId: "meTextSum",
-          sumSkip: true,
+          icon: "reply",
           body: '<input type="checkbox" id="meCommits" hidden' + (cardCommits(m) ? " checked" : "") + ">" + langTabs() + CONTENT_LANGS.map((l, i) => meLangPanel(m, l, i)).join("")
-        }) + mfSec({
+        },
+        {
+          key: "cat",
+          label: "Category",
+          icon: "category",
+          saysId: "meCatSum",
+          body: meHead(t("Category"), t("Where the reply stands among the others.")) + '<div class="cat-pick pick-one" id="meCatPick">' + cardCatPickHtml(m.c) + "</div>"
+        },
+        {
+          key: "scn",
+          label: "Scenarios",
+          icon: "scenario",
+          body: meHead(t("Scenarios"), t("What the customer writes about. The reply is offered under each one ticked.")) + '<div class="intent-pick" id="meIntents">' + intentPickHtml(linked, m.c) + '</div><input type="hidden" id="meCat" data-edp-page="cat" value="' + esc(String(m.c || "")) + '">'
+        },
+        {
           key: "next",
           label: "Next replies",
-          sum: esc(nx.sum()),
-          sumId: "meNextSum",
-          sumSkip: true,
-          body: nx.body()
-        }) + mfSec({
+          icon: "next",
+          body: meHead(t("Next replies"), t("Offered after this one, in this order. The first four have a key.")) + nx.body()
+        },
+        {
           key: "keys",
           label: "Keywords",
-          sum: esc(meKeysSummary(m)),
-          sumId: "meKeysSum",
-          sumSkip: true,
-          body: meSharedFields(m)
-        }) + /* Category and Linked intents open CLOSED. They are the two tallest blocks in the dialog and
-           between them they pushed the macro text - the thing you almost always came here to edit -
-           below the fold. Each summary carries what is inside it, so collapsed does not mean unknown:
-           you can read the category and the number of links without opening anything. They keep their
-           position above the text, because that is the reading order of a card. */
-        /* A NEW CARD GETS THE PICKER TOO. Every other card treats its category as a field; only
-           the one being made had it decided by the door, which stopped being one door. */
-        mfSec({
-          key: "cat",
-          label: "Parent category",
-          sum: m.c && CATS[m.c] ? catIconSvg(m.c, "cat-ic") + esc(CATS[m.c]) : esc(t("none")),
-          sumId: "meCatSum",
-          sumSkip: true,
-          body: '<div class="cat-pick pick-one" id="meCatPick">' + cardCatPickHtml(m.c) + "</div>"
-        }) + mfSec({
-          key: "intents",
-          label: "Linked scenarios",
-          sum: "",
-          sumId: "meIntentSum",
-          body: '<div class="intent-pick" id="meIntents">' + intentPickHtml(linked, m.c) + '</div><input type="hidden" id="meCat" value="' + esc(String(m.c || "")) + '">'
-        }) + /* The flags fold under "Advanced" - the least-touched part by a distance, and open
-           they pushed the buttons below the fold. Favourite and Hidden were here briefly and
-           removed: they are not edits - one click on the card or in Manage - and a toggle
-           behind a Save button is not a toggle. Delete stays: destructive belongs where you
-           can see the whole card before doing it. */
-        mfSec({
-          key: "adv",
-          label: "Advanced",
-          sum: esc(meAdvSummary(m)),
-          sumId: "meAdvSum",
-          body: (function() {
-            const rows = [];
-            const intTag = '<span class="cbadge hit" title="' + esc(t("Linked to the selected scenario")) + '">' + esc(t("Linked")) + "</span>";
-            const box = (id2, on, dis, tip, label2) => rows.push('<label title="' + esc(t(tip)) + '"><input type="checkbox" id="' + id2 + '"' + (on ? " checked" : "") + (dis ? " disabled" : "") + "> " + esc(t(label2)).split("{INT}").join(intTag) + "</label>");
-            box(
-              "meAlt",
-              m.alt,
-              false,
-              "Blank lines split the text into separately copyable alternatives.",
-              "Alternatives, split by blank lines"
-            );
-            box(
-              "meSeq",
-              m.seq,
-              !m.alt,
-              "Numbers the alternatives as ordered steps.",
-              "Steps, in order (STEP badges)"
-            );
-            box(
-              "meAllIntents",
-              m.allIntents,
-              false,
-              "Rings green under every scenario - for text that always applies, like an opener.",
-              "Wears {INT} under every scenario"
-            );
-            box(
-              "meIntentTop",
-              m.intentTop,
-              false,
-              "Sorts above the other linked replies when a scenario is picked.",
-              "First among the replies marked {INT}"
-            );
-            const pinned2 = CONTENT_LANGS.indexOf(m.lockLang) > -1 ? m.lockLang : "";
-            const pin = '<div class="mf-pin' + (pinned2 ? "" : " off") + '" id="meLockRow"><label title="' + esc(t("The reply keeps this language whatever the EN|PL toggle says, tokens included")) + '"><input type="checkbox" id="meLockLang"' + (pinned2 ? " checked" : "") + "> " + esc(t("Always one language")) + '</label><div class="seg mf-pin-seg" id="meLockSeg" data-n="' + CONTENT_LANGS.length + '">' + CONTENT_LANGS.map((l) => '<button type="button" data-v="' + esc(l) + '"' + ((pinned2 || CONTENT_LANGS[0]) === l ? ' class="on"' : "") + ">" + esc(l.toUpperCase()) + "</button>").join("") + "</div></div>";
-            return '<div class="mf-cols">' + rows.concat(pin).join("") + "</div>";
-          })()
-        })
-      ),
+          icon: "keys",
+          body: meHead(t("Keywords"), t("Words an agent might search for that are not in the reply itself.")) + '<div class="mf mf-shared"><textarea id="me_k" rows="5" aria-label="' + esc(t("Keywords")) + '" placeholder="extra words for search">' + esc(String(m.k || "")) + "</textarea></div>"
+        },
+        { key: "layout", label: "Layout", icon: "layout", body: meLayoutHtml(m) }
+      ] }),
       actions: (
-        // Pushed to the far left by .mf-del, away from Save - a destructive action should not sit
-        // under the thumb that is heading for the primary button.
-        /* Delete and Reset are both "undo my work", so they sit together at the left, away from
-           Save. Reset only exists when there is something to reset, which is why it is the one
-           button whose absence must not move the others - .mf-left holds the pair. */
-        '<span class="mf-left">' + (isNew ? "" : '<button type="button" class="btn danger mf-del" id="meDelete" title="Delete this reply">Delete</button>') + '<button type="button" class="btn mf-reset" id="meReset">Reset</button></span><button type="button" class="btn" id="meCancel" title="Close without saving any change">Cancel</button><button type="button" class="btn primary" id="meSave" title="Save this reply on this computer">Save</button>'
+        /* Delete and Reset are both "undo my work", so they sit together at the left, away from Save. Reset only exists when
+           there is something to reset, so .mf-left holds the pair and its absence moves no other button. */
+        '<span class="mf-left">' + (isNew ? "" : '<button type="button" class="btn danger mf-del" id="meDelete" title="Delete this reply">Delete</button>') + '<button type="button" class="btn mf-reset" id="meReset">Reset</button></span><span class="edp-status" role="status" data-i18n-skip></span><button type="button" class="btn" id="meCancel" title="Close without saving any change">Cancel</button><button type="button" class="btn primary" id="meSave" title="Save this reply on this computer">' + (isNew ? "Create" : "Save") + "</button>"
       )
     });
-    $("#meCancel").onclick = doneCardEditor;
-    function syncMeSeqEnabled() {
-      const altEl = $("#meAlt"), seqEl = $("#meSeq");
-      if (!altEl || !seqEl) return;
-      if (!altEl.checked) {
-        seqEl.checked = false;
-        seqEl.disabled = true;
-      } else seqEl.disabled = false;
+    $("#meCancel").onclick = () => dismissModal();
+    const panel = modalCard.querySelector(".edp");
+    let margin = null, text = null;
+    const silenced = {};
+    const cardNow = () => Object.assign({}, m, { c: readCardCatPick() || startCat, lockLang: readMeLockLang() });
+    if (panel) {
+      edPanelWire(panel, {
+        says: meSays,
+        words: { unsaved: t("Not saved yet"), saved: t("Saved"), missing: t("Something is missing") },
+        shown: () => markCutText(panel),
+        drawn: () => {
+          meMarkTabs();
+          markCutText(panel);
+        }
+      });
+      text = wireMeText(panel, {
+        card: cardNow,
+        changed: () => edPanelDraw(panel),
+        redrawn: () => {
+          if (margin) margin.down();
+          margin = wireCardMargin(panel, base, silenced);
+        }
+      });
+      panel.addEventListener("click", (e) => {
+        const b = e.target.closest(".edp-radio");
+        if (!b) return;
+        const shape = b.getAttribute("data-shape");
+        if (shape) text.setShape(shape);
+        else {
+          b.parentNode.querySelectorAll(".edp-radio").forEach((x) => x.classList.toggle("on", x === b));
+          text.see();
+        }
+        meLayoutMarks(panel);
+        edPanelDraw(panel);
+      });
+      panel.addEventListener("change", () => meLayoutMarks(panel));
     }
     if ($("#meAlt")) $("#meAlt").onchange = () => {
-      syncMeSeqEnabled();
-      marginAgain();
+      if (margin) margin.again();
     };
-    syncMeSeqEnabled();
-    (function syncMeFoldSummaries() {
-      const mePrimary = CONTENT_LANGS[0];
-      const read = () => {
-        const cur = {
-          note: ($("#" + meFieldId("note", mePrimary)) || {}).value || "",
-          k: ($("#me_k") || {}).value || "",
-          lockLang: readMeLockLang()
-        };
-        CARD_FLAGS.forEach((f) => {
-          const el = $("#" + CARD_FLAG_BOX[f]);
-          cur[f] = el && el.checked ? 1 : 0;
-        });
-        return cur;
-      };
-      const upd = () => {
-        const cur = read();
-        const d = $("#meTextSum");
-        if (d) {
-          const live = {};
-          CONTENT_LANGS.forEach((l) => {
-            const el = $("#" + meFieldId("body", l));
-            live[cardFieldKey("body", l)] = el ? el.value : "";
-          });
-          d.textContent = meLangSummary(live);
-        }
-        const a = $("#meAdvSum");
-        if (a) a.textContent = meAdvSummary(cur);
-        const k = $("#meKeysSum");
-        if (k) k.textContent = meKeysSummary(cur);
-      };
-      document.querySelectorAll(".lang-pane input, .lang-pane textarea").forEach((el) => el.addEventListener("input", upd));
-      (function() {
-        const kb = $("#me_k");
-        if (kb) kb.addEventListener("input", upd);
-      })();
-      CARD_FLAGS.forEach((f) => {
-        const el = $("#" + CARD_FLAG_BOX[f]);
-        if (el) el.addEventListener("change", upd);
-      });
-      const pinBox = $("#meLockLang"), pinRow = $("#meLockRow"), pinSeg = $("#meLockSeg");
-      if (pinBox && pinRow) {
-        pinBox.addEventListener("change", () => {
-          pinRow.classList.toggle("off", !pinBox.checked);
-          upd();
-        });
-      }
-      if (pinSeg) {
-        pinSeg.addEventListener("click", (e) => {
-          const b = e.target.closest("button[data-v]");
-          if (!b || b.classList.contains("on")) return;
-          e.preventDefault();
-          pinSeg.querySelectorAll("button").forEach((x) => x.classList.remove("on"));
-          b.classList.add("on");
-          upd();
-        });
-      }
-      upd();
-    })();
     if ($("#meDelete")) $("#meDelete").onclick = () => {
       if (removeCard(id)) {
         render();
@@ -41588,16 +41997,15 @@ What is typed here stays in this browser.`;
       };
       meCatBox._onPick = (k) => {
         catField.value = k;
-        const sum = $("#meCatSum");
-        if (sum) sum.innerHTML = catIconSvg(k, "cat-ic") + esc(CATS[k] || k || "");
+        edPanelUnmiss(modalCard, meCatBox);
         refreshMeIntentList(readMeIntentIds());
+        if (text) text.see();
+        edPanelDraw(modalCard);
       };
       bindCatPick(meCatBox, true);
     }
-    wireFolds(modalCard, "details.mf-fold", "details.mf-fold");
     nx.wire();
     wireStampToggle(base);
-    wireCardMargin(base);
     syncMeIntentPick();
     if ($("#meReset")) $("#meReset").onclick = () => {
       const from = originOf($("#meReset")), was = packSnapshot();
@@ -41617,17 +42025,17 @@ What is typed here stays in this browser.`;
     };
     $("#meSave").onclick = () => {
       if (!edCanSave()) return;
-      const text = {};
+      const text2 = {};
       CARD_TEXT_FIELDS.forEach((f) => CONTENT_LANGS.forEach((l) => {
         const el = $("#" + meFieldId(f, l)), key = cardFieldKey(f, l);
-        if (el && key) text[key] = String(el.value || "").trim();
+        if (el && key) text2[key] = String(el.value || "").trim();
       }));
       CARD_SHARED_FIELDS.forEach((f) => {
         const el = $("#me_" + f);
-        if (el) text[f] = String(el.value || "").trim();
+        if (el) text2[f] = String(el.value || "").replace(/\s*\n\s*/g, " ").trim();
       });
       const primary = CONTENT_LANGS[0];
-      const t2 = text[cardFieldKey("t", primary)] || "";
+      const name = text2[cardFieldKey("t", primary)] || "", say = t;
       const c = readCardCatPick() || startCat;
       const intentIds = keepUndrawnLinks(isNew ? null : findCard(id), readMeIntentIds());
       const alt = $("#meAlt").checked ? 1 : 0;
@@ -41637,29 +42045,52 @@ What is typed here stays in this browser.`;
       const lockLang = readMeLockLang();
       const commits = $("#meCommits") && $("#meCommits").checked ? 1 : 0;
       const need = [];
-      const fld = (field, msg) => ({
-        msg,
-        mark: () => markMissing($("#" + meFieldId(field, primary))),
-        land: () => meFocusField(field, primary)
+      const titleBox = $("#" + meFieldId("t", primary));
+      if (!name) need.push({
+        sec: "content",
+        field: titleBox,
+        after: titleBox && titleBox.closest && titleBox.closest(".field-wrap"),
+        message: say("A reply needs a title."),
+        land: () => meFocusField("t", primary)
       });
-      if (!t2) need.push(fld("t", "Title is required"));
-      if (!text[cardFieldKey("body", primary)]) need.push(fld("body", "Text is required"));
+      if (!text2[cardFieldKey("body", primary)]) {
+        const box = meBodyBox(primary);
+        need.push({
+          sec: "content",
+          field: box,
+          after: box && box.parentNode,
+          message: say("A reply needs a text."),
+          land: () => {
+            meLangTab(primary);
+            if (box) box.focus();
+          }
+        });
+      }
       if (!c || !CATS[c]) need.push({
-        msg: "Pick a category",
-        mark: () => markMissing($("#meCatPick"), "click"),
-        land: meFocusCat
+        sec: "cat",
+        field: $("#meCatPick"),
+        message: say("Choose a category."),
+        land: () => {
+          const chip = modalCard.querySelector("#meCatPick .cat-chip");
+          if (chip) chip.focus();
+        }
       });
-      if (edReportMissing(need)) return;
-      const marked = CONTENT_LANGS.map((l) => ({ l, line: v2PlainMarker(alt, text[cardFieldKey("body", l)]) })).find((x) => x.line);
+      if (need.length) {
+        edPanelMiss(modalCard, need);
+        return;
+      }
+      const marked = CONTENT_LANGS.map((l) => ({ l, line: v2PlainMarker(alt, text2[cardFieldKey("body", l)]) })).find((x) => x.line);
       if (marked) {
-        meRefuseMarker(marked);
+        edPanelShow(modalCard, "content");
+        meFocusField("body", marked.l);
+        if (!margin || !margin.mark(marked.l)) toastRefusal(marginMarkWords(marked.line));
         return;
       }
       const intentsStored = storeIntentIds(intentIds);
       if (isNew || isCustom) {
         const entry = Object.assign(
           { id: isNew ? savedId = uid("u:") : id, c },
-          text,
+          text2,
           { alt, seq, allIntents, intentTop, lockLang, commits, intents: intentsStored }
         );
         carryUnwritten(entry, isNew ? null : pack.custom.find((x) => x && x.id === id));
@@ -41682,7 +42113,7 @@ What is typed here stays in this browser.`;
           else pack.custom.push(entry);
         }
       } else {
-        const full = Object.assign({ c }, text, {
+        const full = Object.assign({ c }, text2, {
           intents: intentsStored,
           alt: alt ? 1 : 0,
           seq: seq ? 1 : 0,
@@ -41693,7 +42124,10 @@ What is typed here stays in this browser.`;
         }, nx.fields());
         putOverride(id, overrideAgainstBase(baseCard(id), full));
       }
-      if (!isNew) edMarkClean();
+      if (!isNew) {
+        edMarkClean();
+        edPanelSaved(modalCard);
+      }
       const reopen = isNew ? edReopenHere() : null;
       afterPaint(() => {
         const stored = savePack([savedId]);
@@ -41701,7 +42135,10 @@ What is typed here stays in this browser.`;
         eWhenStored(stored, (ok) => {
           if (ok) toast(isNew ? "Reply added" : "Reply saved");
         });
-        if (reopen) reopen(() => openCardEditor(savedId, null, fromManage));
+        if (reopen) reopen(() => {
+          openCardEditor(savedId, null, fromManage);
+          edPanelSaved(modalCard);
+        });
         else refreshDialogChrome();
       });
     };
@@ -41710,6 +42147,7 @@ What is typed here stays in this browser.`;
       id,
       (nid) => openCardEditor(nid, null, fromManage)
     );
+    if (panel) edPanelDraw(panel);
     const focusTitle = () => {
       const el = $("#" + meFieldId("t", CONTENT_LANGS[0]));
       if (el) {
@@ -43551,10 +43989,10 @@ What is typed here stays in this browser.`;
   function ecGroupedRows(tops, under, alone, grouped, onTeam2) {
     const withUnder = (k) => [tops[k].html].concat(under[k]);
     const all = tops.map((x, k) => k), firstOn = (ks) => ks.filter((k) => tops[k].on).concat(ks.filter((k) => !tops[k].on));
-    const rowsOf = (ks) => [].concat(...firstOn(ks).map(withUnder));
-    if (!grouped) return all.length || alone.length ? [ecPanelHtml("Catalogs", rowsOf(all).concat(alone), !!onTeam2 || all.some((k) => tops[k].team))] : [];
+    const rowsOf2 = (ks) => [].concat(...firstOn(ks).map(withUnder));
+    if (!grouped) return all.length || alone.length ? [ecPanelHtml("Catalogs", rowsOf2(all).concat(alone), !!onTeam2 || all.some((k) => tops[k].team))] : [];
     const team = all.filter((k) => tops[k].team), own = all.filter((k) => !tops[k].team);
-    return (team.length ? [ecPanelHtml("Team catalogs", rowsOf(team), true)] : []).concat(own.length || alone.length ? [ecPanelHtml("Personal catalogs", rowsOf(own).concat(alone), !!onTeam2)] : []);
+    return (team.length ? [ecPanelHtml("Team catalogs", rowsOf2(team), true)] : []).concat(own.length || alone.length ? [ecPanelHtml("Personal catalogs", rowsOf2(own).concat(alone), !!onTeam2)] : []);
   }
   function listingNoticeFiles(all, held2) {
     return (all || []).filter((f) => !f.desk && !f.builtIn && !f.sample && f.id && !(held2 && held2.id === f.id)).filter((f) => f.leadSigned === true);

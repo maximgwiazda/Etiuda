@@ -1,21 +1,24 @@
-import { cardFieldKey, cardStorageKeys, cardRequiredKeys, CARD_TEXT_FIELDS, CARD_FLAG_BOX, CARD_FLAGS, CARD_BOOL_FLAGS, carryUnwritten, CARD_SHARED_FIELDS } from "./card-fields.js";
+import { cardFieldKey, cardStorageKeys, cardRequiredKeys, CARD_TEXT_FIELDS, CARD_BOOL_FLAGS, carryUnwritten, CARD_SHARED_FIELDS } from "./card-fields.js";
 import { baseCard, cardCommits, cardText, cardTitle, findCard, overrideAgainstBase, putOverride, stampChanged } from "./card-model.js";
 import { nextReplies, stampToggleHtml, wireStampToggle } from "./card-chain.js";
 import { catSortIdx } from "./card-order.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
 import { v2PlainMarker } from "./catalog-v2.js";
-import { closeModal, syncCornerClass, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopenHere, edWireNav, mfSec, openDialog, refreshDialogChrome, wireFolds } from "./dialog.js";
+import { closeModal, dismissModal, syncCornerClass, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopenHere, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
+import { edpIcon, edPanelHtml, edPanelWire, edPanelDraw, edPanelSaved, edPanelShow, edPanelMiss, edPanelUnmiss } from "./ed-panel.js";
+import { meSplit, meTextHtml, wireMeText } from "./me-text.js";
 import { afterPaint } from "./motion.js";
 import { ICON_PLUS } from "./icons.js";
 import { intentNavName } from "./intent-text.js";
-import { langTabs, langPane, langFieldId, markMissing, edReportMissing, langFocus } from "./lang-tabs.js";
+import { langTabs, langPane, langFieldId, langFocus, langEndonym } from "./lang-tabs.js";
 import { lySet, eWhenStored } from "./storage.js";
 import { drawPills } from "./tabs.js";
 import { screenOn } from "./screen-tabs.js";
-import { t, counted, toast, toastRefusal, offerUndo } from "./ui-lang.js";
+import { t, counted, toast, toastRefusal, offerUndo, uiLang } from "./ui-lang.js";
+import { markCutText } from "./cut-text.js";
 import { BASE_CATS, pack, savePack, ePackEpoch, packSnapshot, packUndoFor } from "./pack.js";
 import { removeCard, syncFavouritesMeta } from "./favourites.js";
-import { catIconSvg } from "./cat-identity.js";
+import { catIconSvg, catSlot } from "./cat-identity.js";
 import { intentHasPrimaryCat } from "./cat-relevance.js";
 import { primaryCatLabel } from "./card-intent.js";
 import { normalizeCardIntents } from "./card-intent.js";
@@ -29,7 +32,7 @@ import { render } from "./render.js";
 import { uid, slugCat } from "./ids.js";
 import { cats, shown, catOrder, cards, cardCounts } from "./app-state.js";
 import { hooks } from "./hooks.js";
-import { wireCardMargin, marginMarkWords, marginShowMark, marginAgain } from "./card-margin.js";
+import { wireCardMargin, marginMarkWords } from "./card-margin.js";
 
 /** The card editor's variant. Two differences from the intent picker, both because a card is
  *  not an intent: it lists EVERY category including supporting ones, since a card genuinely
@@ -40,8 +43,9 @@ function cardCatPickHtml(selected){
     .sort((a,b)=>catSortIdx(a)-catSortIdx(b))
     .map(k=>{
       const on=k===sel;
+      const hue=catSlot(k);
       return '<button type="button" class="cat-chip'+(on?" on":"")+'" data-k="'+esc(k)+'" aria-pressed="'+(on?"true":"false")+'">'+
-        catIconSvg(k,"cat-ic")+esc(CATS[k])+'</button>';
+        '<i class="me-disc" style="--c:var(--e-c'+(hue<0?0:hue)+')">'+catIconSvg(k,"cat-ic")+'</i><b class="edp-cut">'+esc(CATS[k])+'</b></button>';
     }).join("");
   /* "+" last, after the categories, exactly where the pill strip puts its own. Without it the
      only answer to "this card belongs somewhere that does not exist yet" was to abandon the
@@ -67,7 +71,7 @@ function edScopeEl(root, id){
 function cardEditorRefresh(nx, root){
   const box=edScopeEl(root, "meCatPick");
   if(box && !box.querySelector(".cat-chip-new")) redrawPick(box, cardCatPickHtml(readCardCatPick(root))); /* plant:ce-chips-follow */
-  const k=readCardCatPick(root), sum=edScopeEl(root, "meCatSum"), said=k ? catIconSvg(k,"cat-ic")+esc(CATS[k]||k) : "";
+  const k=readCardCatPick(root), sum=edScopeEl(root, "meCatSum"), said=k ? esc(CATS[k]||k) : "";
   if(sum && said && sum._drawn!==said){ sum.innerHTML=said; sum._drawn=said; }
   if(edScopeEl(root, "meIntents")) refreshMeIntentList(readMeIntentIds(root), true, root);
   if(nx && typeof nx.refresh==="function") nx.refresh(root);
@@ -187,24 +191,6 @@ function syncMeIntentPick(root){
     const cb=lab.querySelector("input");
     lab.classList.toggle("on", !!(cb&&cb.checked));
   });
-  const ids=readMeIntentIds(root);
-  /* The fold is closed by default, so the summary is the only way to see what a card links to
-     without opening it - and a NAME says more than a number. One or two fit: the row holds
-     about 64 characters against a median topic of 21, so a pair of typical ones sits inside
-     it. Three would not, and would not help either: naming two of five arbitrarily tells you
-     less than counting all five. Falls back to the count if a link outlives its intent. */
-  const sum=edScopeEl(root, "meIntentSum");
-  if(sum){
-    const count=counted(ids.length,"{N} scenario","{N} scenarios");
-    let txt=t("none");
-    if(ids.length){
-      const named=ids.length<=2
-        ? ids.map(id=>{ const i=intentIdxOfId(id); return i>-1?intentNavName(i):""; }).filter(Boolean)
-        : [];
-      txt=named.length===ids.length ? named.join(" · ") : count;
-    }
-    sum.textContent=txt;
-  }
 }
 // `follow`: drawn only where the list differs, as another entry's change asks.
 function refreshMeIntentList(keepChecked, follow, root){
@@ -229,85 +215,123 @@ function storeIntentIds(ids){
   });
 }
 
-/* ONE PANEL PER CONTENT LANGUAGE, rather than a row of boxes per field. Four fields times three
-   languages is twelve boxes on one screen; four fields behind three tabs is four. The strip is
-   .seg, so a third language costs a data-n and nothing else. */
+/* ONE PANE PER CONTENT LANGUAGE under one strip of tabs: the title, the text in its boxes with the customer's view of it, and the
+   note for the team. */
 function meFieldId(field,l){ return langFieldId("me",field,l); }
+/* The radios of the Layout section read what the hidden ticks and the pin say, a shape put back by kept typing included. */
+function meLayoutMarks(panel){
+  const alt=panel.querySelector("[data-me-alt]"), seq=panel.querySelector("[data-me-seq]");
+  const shape=!alt || !alt.checked ? "plain" : seq.checked ? "steps" : "alts";
+  panel.querySelectorAll(".edp-radio").forEach(b=>{
+    const s=b.getAttribute("data-shape");
+    if(s) b.classList.toggle("on", s===shape);
+    b.setAttribute("aria-checked", b.classList.contains("on") ? "true" : "false");
+  });
+}
 function meLangPanel(m,l,i){
   const id=f=>meFieldId(f,l), v=f=>esc(cardText(m,f,l));
-  /* Each placeholder says what its LABEL does not: what the box is for, what the text becomes,
-     and who reads it. A placeholder that repeats its label is decoration. */
   return langPane(l,i,""
     +'<div class="mf mf-titled"><label>Title</label>'+stampToggleHtml(cardCommits(m))
       +'<input id="'+id("t")+'" value="'+v("t")+'"'
-      +' autocomplete="off" placeholder="'+esc(t("a short name you will recognise"))+'">'
+      +' autocomplete="off" placeholder="'+esc(t("What the team will look for"))+'">'
       +'<p class="me-stamp-note" data-i18n-skip hidden></p></div>'
-    +'<div class="mf"><label>'+esc(t("Text"))+'</label>'
-    +'<div class="me-macro"><textarea id="'+id("body")+'" spellcheck="true"'
-      +' placeholder="'+esc(t("the text the customer receives"))+'">'+v("body")+'</textarea><div class="me-mirror" aria-hidden="true" data-i18n-skip></div></div></div>'
-    +'<div class="mf"><label>Note</label>'
+    +meTextHtml(l, cardText(m,"body",l), langEndonym(l))
+    +'<div class="mf"><label>Note for the team</label>'
       +'<input id="'+id("note")+'" value="'+v("note")+'"'
-      +' autocomplete="off" placeholder="'+esc(t("guidance for you, never sent"))+'"></div>');
+      +' autocomplete="off" placeholder="'+esc(t("Never sent to the customer"))+'"></div>');
 }
-/* ITS OWN SECTION, not a fourth field under the tabs: keywords are one bag for the card rather
-   than one per language, and they were the only thing in Content that did not answer to the tab
-   above them - which the language sweep made plain, everything moving but this. No label and no
-   note: the section heading is the only name the box needs. */
-function meSharedFields(m){
-  return '<div class="mf mf-shared">'
-    +'<input id="me_k" value="'+esc(String(m&&m.k||""))+'" autocomplete="off" placeholder="extra words for search"></div>';
+/* A section's heading: its name, what it is for, and the one control that stands beside them. */
+function meHead(title, says, side){
+  return '<div class="edp-head"><div><h3>'+esc(title)+'</h3>'+(says?'<p>'+esc(says)+'</p>':"")+'</div>'+(side||"")+'</div>';
 }
-/* THE SAME RULING AS THE LINKED INTENTS FOLD, and for the same reason: the words themselves say
-   more than a count, but an arbitrary few of many say less than counting all of them. The row
-   holds about 64 characters, so most bags show whole and only long ones fall back to a tally. */
-function meKeysSummary(m){
-  const raw=String((m&&m.k)||"").trim().replace(/\s+/g," ");
-  if(!raw) return t("none");
-  if(raw.length<=64) return raw;
-  const n=raw.split(" ").length;
-  return n===1 ? t("1 word") : t("{N} words").replace("{N}",n);
+function meRadio(attr, on, name, says){
+  return '<button type="button" role="radio" class="edp-radio'+(on?" on":"")+'" '+attr+' aria-checked="'+(on?"true":"false")+'">'
+    +'<i aria-hidden="true"></i><span><b>'+esc(name)+'</b>'+(says?esc(says):"")+'</span></button>';
+}
+const meShapeOf=m=>!m.alt ? "plain" : m.seq ? "steps" : "alts";
+/* The three shapes of the text, and the language it is kept to. The ticks the save reads stand hidden behind the choice, and
+   so do the two ranking flags, which no control here sets: they are carried through a save as they were. */
+function meLayoutHtml(m){
+  const shape=meShapeOf(m), pin=CONTENT_LANGS.indexOf(m.lockLang)>-1 ? m.lockLang : "";
+  const tick=(id,on)=>'<input type="checkbox" id="'+id+'" hidden'+(on?" checked":"")+'>';
+  return meHead(t("Layout and language"))
+    +'<div class="edp-radios" role="radiogroup" data-i18n-skip aria-label="'+esc(t("Layout"))+'">'
+      +meRadio('data-shape="plain"', shape==="plain", t("One text"), t("One press copies all of it."))
+      +meRadio('data-shape="alts"', shape==="alts", t("Alternatives"), t("Several ways to say it. The agent picks one."))
+      +meRadio('data-shape="steps"', shape==="steps", t("Steps"), t("Sent one after another. Each press copies the next."))
+    +'</div>'
+    +tick("meAlt",m.alt).replace('id="meAlt"','id="meAlt" data-me-alt')+tick("meSeq",m.seq).replace('id="meSeq"','id="meSeq" data-me-seq')
+    +tick("meAllIntents",m.allIntents)+tick("meIntentTop",m.intentTop)
+    +(CONTENT_LANGS.length<2 ? "" :
+      '<h4 class="edp-sub">'+esc(t("Language"))+'</h4>'
+      +'<div class="edp-radios" role="radiogroup" id="meLockSeg" data-i18n-skip aria-label="'+esc(t("Language"))+'">'
+      +meRadio('data-v=""', !pin, t("The conversation's"), t("As every other reply."))
+      +CONTENT_LANGS.map(l=>meRadio('data-v="'+esc(l)+'"', pin===l, t("Always {L}").replace("{L}",meLangName(l)))).join("")
+      +'</div>');
+}
+/* A language's name in the UI's own language, lower case where that language writes it so. */
+function meLangName(l){
+  try{ return new Intl.DisplayNames([uiLang()],{type:"language"}).of(l) || l; }catch(e){ return String(l).toUpperCase(); }
 }
 function meFocusField(field,l){ langFocus(meFieldId(field,l),l); }
-function meRefuseMarker(at){
-  meFocusField("body",at.l);
-  if(!marginShowMark(at.l)) toastRefusal(marginMarkWords(at.line));   // a window with no room for the bubble still says it
+/* The primary language's text box in hand: the one text, else its first block. */
+function meBodyBox(l){
+  const one=$("#"+meFieldId("body",l)), alt=$("#meAlt");
+  return (alt && alt.checked && modalCard.querySelector('.lang-pane[data-l="'+l+'"] .me-bl-text')) || one;
 }
-/* THE SAME LANDING AS A MISSING FIELD, for the one required thing that is not a field: open
-   the fold hiding it, then mark it until a chip is chosen. */
-function meFocusCat(){
-  const box=$("#meCatPick");
-  if(!box) return;
-  const fold=box.closest("details.mf-fold");
-  if(fold && !fold.open) fold.open=true;      // its own toggle handler shuts the siblings
-  markMissing(box,"click");
+function meLangTab(l){
+  const b=modalCard.querySelector('.lang-tabs button[data-l="'+l+'"]');
+  if(b) b.click();
 }
-/** What a closed fold says about itself, so shutting one never hides that something is set. */
-/* The pin is read in two places that MUST agree. They did not, which is how the summary
-   came to be the only part of the dialog that could not see it. */
+/** The pinned language the radios say, "" for the conversation's. */
 function readMeLockLang(){
-  const box=$("#meLockLang");
-  if(!box||!box.checked) return "";
-  return ((($("#meLockSeg .on")||{}).dataset||{}).v)||CONTENT_LANGS[0];
+  const on=$("#meLockSeg .on");
+  return (on && on.dataset && on.dataset.v) || "";
 }
-/* The card's NAME is in the heading, so repeating it here said nothing twice. What a shut
-   fold genuinely hides is whether a language is missing, which is invisible everywhere else
-   and is the one thing worth catching while walking a catalog. */
-function meLangSummary(m){
-  const have=CONTENT_LANGS.filter(l=>String((m&&m[cardFieldKey("body",l)])||"").trim());
-  if(!have.length) return t("no text yet");
-  const names=have.map(l=>l.toUpperCase()).join(" + ");
-  return have.length===CONTENT_LANGS.length ? names : t("{L} only").replace("{L}",names);
+function meWords(s){
+  const raw=String(s||"").trim();
+  if(!raw) return "";
+  const n=raw.split(/[\s,;]+/).filter(Boolean).length;
+  return n===1 ? t("1 word") : t("{N} words").replace("{N}",n);
 }
-function meAdvSummary(m){
-  const on=[];
-  if(m&&m.alt) on.push(t(m.seq?"steps":"alt"));
-  if(m&&m.allIntents) on.push(t("every scenario"));
-  if(m&&m.intentTop) on.push(t("top"));
-  /* The pin is a toggle like the rest and was the only one leaving no trace. It carries a
-     VALUE, so the summary names the language rather than just reporting that one is set. */
-  if(m&&CONTENT_LANGS.indexOf(m.lockLang)>-1)
-    on.push(t("{L} only").replace("{L}",m.lockLang.toUpperCase()));
-  return on.length?on.join(" \u00b7 "):t("nothing set");
+/* What each row of the panel holds, read from the fields. */
+function meSays(){
+  const body=l=>(($("#"+meFieldId("body",l))||{}).value||"").trim();
+  const have=CONTENT_LANGS.filter(body), lack=have.length ? CONTENT_LANGS.filter(l=>!body(l)) : [];
+  const none=t("none yet");
+  const cat=readCardCatPick();
+  const ids=readMeIntentIds(modalCard);
+  const first=ids.length ? intentNavName(intentIdxOfId(ids[0])) : "";
+  let next=[];
+  try{ next=JSON.parse(($("#meNextIds")||{}).value||"[]"); }catch(e){}
+  const shape=($("#meAlt")||{}).checked ? (($("#meSeq")||{}).checked ? "steps" : "alts") : "plain";
+  const n=shape==="plain" ? 0 : Math.max.apply(null,[2].concat(CONTENT_LANGS.map(l=>meSplit(body(l)).length)));
+  const lock=readMeLockLang();
+  return {
+    content:lack.length ? {text:t("No {L} text").replace("{L}",lack.map(meLangName).join(", ")), warn:true}
+      : {text:have.length ? have.map(meLangName).join(", ") : t("not written yet")},
+    cat:{text:cat ? (CATS[cat]||cat) : none},
+    scn:{text:ids.length ? (first||counted(1,"{N} scenario","{N} scenarios"))+(ids.length>1 ? " "+t("and {N} more").replace("{N}",ids.length-1) : "") : none},
+    next:{text:next.length ? counted(next.length,"{N} reply","{N} replies") : none},
+    keys:{text:meWords(($("#me_k")||{}).value) || none},
+    layout:{text:(shape==="plain" ? t("one text") : (shape==="steps" ? t("steps, {N}") : t("alternatives, {N}")).replace("{N}",n))
+      +(lock ? ", "+t("always {L}").replace("{L}",meLangName(lock)) : "")}
+  };
+}
+/* A language left blank beside a written one is said on its tab. */
+function meMarkTabs(){
+  const body=l=>(($("#"+meFieldId("body",l))||{}).value||"").trim();
+  const some=CONTENT_LANGS.some(body);
+  modalCard.querySelectorAll(".lang-tabs button[data-l]").forEach(b=>{
+    const want=some && !body(b.getAttribute("data-l"));
+    const em=b.querySelector(".me-lack");
+    if(want && !em){
+      const x=document.createElement("em");
+      x.className="me-lack"; x.setAttribute("data-i18n-skip","");
+      x.textContent=t("not written yet");
+      b.appendChild(x);
+    } else if(!want && em) em.remove();
+  });
 }
 /* In the Library, the one category open in Categories & cards as it shows; none or several open, null, and the editor asks. */
 function libraryOpenCat(){
@@ -365,9 +389,11 @@ function openCardEditor(id, presetCat, fromManage){
        here - which is how Escape came to close outright where Cancel went back. */
     back: backToManage?doneCardEditor:null,
     title: isNew?"New reply":"Edit reply",
+    cls: "edp-card",
+    lead: '<i class="edp-kind">'+edpIcon("reply")+'</i>',
     place: "card",
     entry: savedId,
-    /* What another editor saved shows here: the category chips and the linked intents, the picks kept. */
+    /* What another editor saved shows here: the category chips and the linked scenarios, the picks kept. */
     refresh: root=>cardEditorRefresh(nx, root),
     again: ()=>openCardEditor(savedId, presetCat, fromManage),
     /* The card as stored, its own fields only: a star, putting it away or moving it is not an edit. */
@@ -387,153 +413,67 @@ function openCardEditor(id, presetCat, fromManage){
     resetOff: isCustom||isNew ? "This is yours, so the catalog has no version to restore." : "Nothing to discard - this matches the catalog.",
     // A new card has no neighbours yet.
     nav: isNew?"":edNavHtml(),
-    body:
-    /* The card itself - title, both languages, note and keywords - in one fold at the top, open
-       by default because it is what you came here for. Folding it is what makes the dialog short
-       enough to see whole: with it shut, Category, Linked intents and Advanced all fit on screen
-       at once. Its summary is the title, so a closed fold still says which card this is. */
-    mfSec({key:"text", cls:"mf-main", open:true, label:"Content",
-      sum:esc(meLangSummary(m)), sumId:"meTextSum", sumSkip:true,
-      body:
-      '<input type="checkbox" id="meCommits" hidden'+(cardCommits(m)?" checked":"")+'>'
-      +langTabs()+CONTENT_LANGS.map((l,i)=>meLangPanel(m,l,i)).join("")})+
-    mfSec({key:"next", label:"Next replies",
-      sum:esc(nx.sum()), sumId:"meNextSum", sumSkip:true,
-      body:nx.body()})+
-    mfSec({key:"keys", label:"Keywords",
-      sum:esc(meKeysSummary(m)), sumId:"meKeysSum", sumSkip:true,
-      body:meSharedFields(m)})+
-    /* Category and Linked intents open CLOSED. They are the two tallest blocks in the dialog and
-       between them they pushed the macro text - the thing you almost always came here to edit -
-       below the fold. Each summary carries what is inside it, so collapsed does not mean unknown:
-       you can read the category and the number of links without opening anything. They keep their
-       position above the text, because that is the reading order of a card. */
-    /* A NEW CARD GETS THE PICKER TOO. Every other card treats its category as a field; only
-       the one being made had it decided by the door, which stopped being one door. */
-    mfSec({key:"cat", label:"Parent category",
-      sum:(m.c&&CATS[m.c]) ? catIconSvg(m.c,"cat-ic")+esc(CATS[m.c]) : esc(t("none")),
-      sumId:"meCatSum", sumSkip:true,
-      body:
-      '<div class="cat-pick pick-one" id="meCatPick">'+cardCatPickHtml(m.c)+'</div>'})+
-    mfSec({key:"intents", label:"Linked scenarios",
-      sum:"", sumId:"meIntentSum",
-      body:'<div class="intent-pick" id="meIntents">'+intentPickHtml(linked, m.c)+'</div>'
-        /* The category picked above, as a field the unsaved check and the putting back of typing read. It stands after
-           the scenarios, since putting it back draws their list again and the ticks have to be back first. */
-        +'<input type="hidden" id="meCat" value="'+esc(String(m.c||""))+'">'})+
-
-    /* The flags fold under "Advanced" - the least-touched part by a distance, and open
-       they pushed the buttons below the fold. Favourite and Hidden were here briefly and
-       removed: they are not edits - one click on the card or in Manage - and a toggle
-       behind a Save button is not a toggle. Delete stays: destructive belongs where you
-       can see the whole card before doing it. */
-    mfSec({key:"adv", label:"Advanced",
-      sum:esc(meAdvSummary(m)), sumId:"meAdvSum",
-      body:(function(){
-        /* `rows`, not `t`: this list is built out of t() calls. */
-        const rows=[];
-        /* And the green tag as a card wears it, so a flag about intents names the mark rather
-           than a word for it. Its own title glosses the abbreviation. */
-        const intTag='<span class="cbadge hit" title="'+esc(t("Linked to the selected scenario"))+'">'+esc(t("Linked"))+'</span>';
-        const box=(id,on,dis,tip,label)=>rows.push('<label title="'+esc(t(tip))+'">'
-          +'<input type="checkbox" id="'+id+'"'+(on?" checked":"")+(dis?" disabled":"")+'> '
-          +esc(t(label)).split("{INT}").join(intTag)+'</label>');
-        box("meAlt",m.alt,false,"Blank lines split the text into separately copyable alternatives.",
-            "Alternatives, split by blank lines");
-        box("meSeq",m.seq,!m.alt,"Numbers the alternatives as ordered steps.",
-            "Steps, in order (STEP badges)");
-        box("meAllIntents",m.allIntents,false,
-            "Rings green under every scenario - for text that always applies, like an opener.",
-            "Wears {INT} under every scenario");
-        box("meIntentTop",m.intentTop,false,
-            "Sorts above the other linked replies when a scenario is picked.",
-            "First among the replies marked {INT}");
-        /* THE LANGUAGE PIN. Off by default, and off means "follow the EN/PL toggle", which is
-           what every card did before this existed. On, the card shows that version and resolves
-           every token in it whatever the toggle says - which is what an internal comment wants,
-           since a comment is English on every desk. The switcher greys out while the pin is off
-           rather than disappearing: a control that vanishes leaves no clue the setting exists. */
-        const pinned=(CONTENT_LANGS.indexOf(m.lockLang)>-1) ? m.lockLang : "";
-        const pin='<div class="mf-pin'+(pinned?"":" off")+'" id="meLockRow">'
-          +'<label title="'+esc(t("The reply keeps this language whatever the EN|PL toggle says, tokens included"))+'">'
-          +'<input type="checkbox" id="meLockLang"'+(pinned?" checked":"")+'> '
-          +esc(t("Always one language"))+'</label>'
-          +'<div class="seg mf-pin-seg" id="meLockSeg" data-n="'+CONTENT_LANGS.length+'">'
-          +CONTENT_LANGS.map(l=>'<button type="button" data-v="'+esc(l)+'"'
-            +((pinned||CONTENT_LANGS[0])===l?' class="on"':'')+'>'+esc(l.toUpperCase())+'</button>').join("")
-          +'</div></div>';
-        /* Alternatives over steps on the left, the two intent boxes on the right, the pin across beneath both. */
-        return '<div class="mf-cols">'+rows.concat(pin).join("")+'</div>';
-      })()})
-    ,actions:
-      // Pushed to the far left by .mf-del, away from Save - a destructive action should not sit
-      // under the thumb that is heading for the primary button.
-      /* Delete and Reset are both "undo my work", so they sit together at the left, away from
-         Save. Reset only exists when there is something to reset, which is why it is the one
-         button whose absence must not move the others - .mf-left holds the pair. */
+    /* Every section stands in the document at once (ed-panel.js), so what is typed anywhere is read by one Save. */
+    body: edPanelHtml({label:esc(t("Sections")), sections:[
+      {key:"content", label:"Content", icon:"reply",
+        body:'<input type="checkbox" id="meCommits" hidden'+(cardCommits(m)?" checked":"")+'>'
+          +langTabs()+CONTENT_LANGS.map((l,i)=>meLangPanel(m,l,i)).join("")},
+      {key:"cat", label:"Category", icon:"category", saysId:"meCatSum",
+        body:meHead(t("Category"), t("Where the reply stands among the others."))
+          +'<div class="cat-pick pick-one" id="meCatPick">'+cardCatPickHtml(m.c)+'</div>'},
+      {key:"scn", label:"Scenarios", icon:"scenario",
+        body:meHead(t("Scenarios"), t("What the customer writes about. The reply is offered under each one ticked."))
+          +'<div class="intent-pick" id="meIntents">'+intentPickHtml(linked, m.c)+'</div>'
+          /* The category picked, as a field the unsaved check and the putting back of typing read. It stands after the
+             scenarios, since putting it back draws their list again and the ticks have to be back first. */
+          +'<input type="hidden" id="meCat" data-edp-page="cat" value="'+esc(String(m.c||""))+'">'},
+      {key:"next", label:"Next replies", icon:"next",
+        body:meHead(t("Next replies"), t("Offered after this one, in this order. The first four have a key."))+nx.body()},
+      {key:"keys", label:"Keywords", icon:"keys",
+        body:meHead(t("Keywords"), t("Words an agent might search for that are not in the reply itself."))
+          +'<div class="mf mf-shared"><textarea id="me_k" rows="5" aria-label="'+esc(t("Keywords"))+'" placeholder="extra words for search">'
+          +esc(String(m.k||""))+'</textarea></div>'},
+      {key:"layout", label:"Layout", icon:"layout", body:meLayoutHtml(m)}
+    ]}),
+    actions:
+      /* Delete and Reset are both "undo my work", so they sit together at the left, away from Save. Reset only exists when
+         there is something to reset, so .mf-left holds the pair and its absence moves no other button. */
       '<span class="mf-left">'+
         (isNew ? "" : '<button type="button" class="btn danger mf-del" id="meDelete" '+
           'title="Delete this reply">Delete</button>')+
         '<button type="button" class="btn mf-reset" id="meReset">Reset</button>'+
       '</span>'+
+      '<span class="edp-status" role="status" data-i18n-skip></span>'+
       '<button type="button" class="btn" id="meCancel" title="Close without saving any change">Cancel</button>'+
-      '<button type="button" class="btn primary" id="meSave" title="Save this reply on this computer">Save</button>'
+      '<button type="button" class="btn primary" id="meSave" title="Save this reply on this computer">'+(isNew?"Create":"Save")+'</button>'
   });
-  $("#meCancel").onclick=doneCardEditor;
-  function syncMeSeqEnabled(){
-    const altEl=$("#meAlt"), seqEl=$("#meSeq");
-    if(!altEl||!seqEl) return;
-    if(!altEl.checked){ seqEl.checked=false; seqEl.disabled=true; }
-    else seqEl.disabled=false;
-  }
-  if($("#meAlt")) $("#meAlt").onchange=()=>{ syncMeSeqEnabled(); marginAgain(); };
-  syncMeSeqEnabled();
-  /* A summary that goes stale is worse than none: type a note, fold the section, and it would
-     still read "none". Recomputed from the live fields on every edit. */
-  (function syncMeFoldSummaries(){
-    const mePrimary=CONTENT_LANGS[0];
-    const read=()=>{
-      const cur={note:($("#"+meFieldId("note",mePrimary))||{}).value||"",
-        k:($("#me_k")||{}).value||"", lockLang:readMeLockLang()};
-      CARD_FLAGS.forEach(f=>{ const el=$("#"+CARD_FLAG_BOX[f]); cur[f]=el&&el.checked?1:0; });
-      return cur;
-    };
-    const upd=()=>{
-      const cur=read();
-      const d=$("#meTextSum");
-      if(d){
-        const live={};
-        CONTENT_LANGS.forEach(l=>{ const el=$("#"+meFieldId("body",l));
-          live[cardFieldKey("body",l)]=el?el.value:""; });
-        d.textContent=meLangSummary(live);
+  $("#meCancel").onclick=()=>dismissModal();
+  const panel=modalCard.querySelector(".edp");
+  let margin=null, text=null;
+  const silenced={};
+  /* The card as the fields now say it, for the customer's view: its category and the language it is kept to decide the words. */
+  const cardNow=()=>Object.assign({}, m, {c:readCardCatPick()||startCat, lockLang:readMeLockLang()});
+  if(panel){
+    edPanelWire(panel, {says:meSays, words:{unsaved:t("Not saved yet"), saved:t("Saved"), missing:t("Something is missing")},
+      shown:()=>markCutText(panel), drawn:()=>{ meMarkTabs(); markCutText(panel); }});
+    // The margin is wired again wherever the boxes it stands on are redrawn; what was answered stays answered.
+    text=wireMeText(panel, {card:cardNow, changed:()=>edPanelDraw(panel),
+      redrawn:()=>{ if(margin) margin.down(); margin=wireCardMargin(panel, base, silenced); }});
+    panel.addEventListener("click",e=>{
+      const b=e.target.closest(".edp-radio");
+      if(!b) return;
+      const shape=b.getAttribute("data-shape");
+      if(shape) text.setShape(shape);
+      else {
+        b.parentNode.querySelectorAll(".edp-radio").forEach(x=>x.classList.toggle("on", x===b));
+        text.see();
       }
-      const a=$("#meAdvSum"); if(a) a.textContent=meAdvSummary(cur);
-      const k=$("#meKeysSum"); if(k) k.textContent=meKeysSummary(cur);
-    };
-    // every language's boxes, so the summary follows whichever tab is being typed in
-    document.querySelectorAll(".lang-pane input, .lang-pane textarea")
-      .forEach(el=>el.addEventListener("input",upd));
-    // the keyword box sits outside every pane now, so it needs naming here
-    (function(){ const kb=$("#me_k"); if(kb) kb.addEventListener("input",upd); })();
-    CARD_FLAGS.forEach(f=>{
-      const el=$("#"+CARD_FLAG_BOX[f]); if(el) el.addEventListener("change",upd);
+      meLayoutMarks(panel);
+      edPanelDraw(panel);
     });
-    /* The pin greys its own switcher, and the switcher moves its own class - the same
-       "the class moves, the element stays" rule the Settings segs follow. */
-    const pinBox=$("#meLockLang"), pinRow=$("#meLockRow"), pinSeg=$("#meLockSeg");
-    if(pinBox && pinRow){
-      pinBox.addEventListener("change",()=>{ pinRow.classList.toggle("off",!pinBox.checked); upd(); });
-    }
-    if(pinSeg){
-      pinSeg.addEventListener("click",e=>{
-        const b=e.target.closest("button[data-v]"); if(!b||b.classList.contains("on")) return;
-        e.preventDefault();
-        pinSeg.querySelectorAll("button").forEach(x=>x.classList.remove("on"));
-        b.classList.add("on"); upd();
-      });
-    }
-    upd();
-  })();
+    panel.addEventListener("change",()=>meLayoutMarks(panel));
+  }
+  if($("#meAlt")) $("#meAlt").onchange=()=>{ if(margin) margin.again(); };
   if($("#meDelete")) $("#meDelete").onclick=()=>{
     // removeCard() owns the Undo and the built-in / custom split, so this cannot drift from
     // what the same action does in Manage.
@@ -543,16 +483,13 @@ function openCardEditor(id, presetCat, fromManage){
   $("#meIntents").onclick=e=>{
     if(e.target&&e.target.matches&&e.target.matches("input[type=checkbox]")) syncMeIntentPick();
   };
-  /* Only present when editing - a new card's category is fixed by where you added it.
-     Creating INTENTS from inside this dialog stays out: an intent invented mid-edit is
-     vocabulary, reached in a click from the main UI or Manage. A category wanted mid-edit
-     is a statement about THIS card, and leaving to make one meant losing the edit - so the
-     "+" chip is here, the same control as the strip's, wired to the same ensureCustomCat. */
+  /* Creating SCENARIOS from inside this dialog stays out: one invented mid-edit is vocabulary, reached in a click from the main
+     UI or Manage. A category wanted mid-edit is a statement about THIS card, and leaving to make one meant losing the edit. */
   const meCatBox=$("#meCatPick");
   if(meCatBox) meCatBox._drawn=cardCatPickHtml(readCardCatPick());
   if($("#meIntents")) $("#meIntents")._drawn=intentPickHtml(linked, m.c);
   if(meCatBox){
-    // Moving the card re-scopes the intent list, so rebuild it on a real change only
+    // Moving the card re-scopes the scenario list, so rebuild it on a real change only
     const catField=$("#meCat");
     catField.oninput=()=>{
       const chip=Array.from(meCatBox.querySelectorAll(".cat-chip[data-k]")).find(c=>c.getAttribute("data-k")===catField.value);
@@ -560,18 +497,15 @@ function openCardEditor(id, presetCat, fromManage){
     };
     meCatBox._onPick=k=>{
       catField.value=k;
-      const sum=$("#meCatSum"); if(sum) sum.innerHTML=catIconSvg(k,"cat-ic")+esc(CATS[k]||k||"");
+      edPanelUnmiss(modalCard, meCatBox);
       refreshMeIntentList(readMeIntentIds());
+      if(text) text.see();
+      edPanelDraw(modalCard);
     };
     bindCatPick(meCatBox, true);
   }
-  /* Reuses Manage's height animation wholesale - same modal card, same problem. mgPinCard()
-     freezes the current height on the way in so the <details> toggle has something to grow from,
-     and the toggle handler animates to the new one. */
-  wireFolds(modalCard,"details.mf-fold","details.mf-fold");
   nx.wire();
   wireStampToggle(base);
-  wireCardMargin(base);
   syncMeIntentPick();
   if($("#meReset")) $("#meReset").onclick=()=>{
     const from=originOf($("#meReset")), was=packSnapshot();
@@ -592,12 +526,13 @@ function openCardEditor(id, presetCat, fromManage){
       const el=$("#"+meFieldId(f,l)), key=cardFieldKey(f,l);
       if(el&&key) text[key]=String(el.value||"").trim();
     }));
+    // A field of several lines, stored as one.
     CARD_SHARED_FIELDS.forEach(f=>{
       const el=$("#me_"+f);
-      if(el) text[f]=String(el.value||"").trim();
+      if(el) text[f]=String(el.value||"").replace(/\s*\n\s*/g," ").trim();
     });
     const primary=CONTENT_LANGS[0];
-    const t=text[cardFieldKey("t",primary)]||"";
+    const name=text[cardFieldKey("t",primary)]||"", say=t;
     // No picker on a new card - the category is whichever one you added it from
     const c=readCardCatPick()||startCat;
     const intentIds=keepUndrawnLinks(isNew?null:findCard(id), readMeIntentIds());
@@ -611,18 +546,26 @@ function openCardEditor(id, presetCat, fromManage){
        read (see cardLang), so demanding both taxed every card for a language the desk may not
        write. In reading order, so the dialog lands on the topmost gap. */
     const need=[];
-    const fld=(field,msg)=>({msg:msg,
-      mark:()=>markMissing($("#"+meFieldId(field,primary))),
-      land:()=>meFocusField(field,primary)});
-    if(!t) need.push(fld("t","Title is required"));
-    if(!text[cardFieldKey("body",primary)]) need.push(fld("body","Text is required"));
-    if(!c||!CATS[c]) need.push({msg:"Pick a category",
-      mark:()=>markMissing($("#meCatPick"),"click"), land:meFocusCat});
-    if(edReportMissing(need)) return;
+    const titleBox=$("#"+meFieldId("t",primary));
+    if(!name) need.push({sec:"content", field:titleBox, after:titleBox && titleBox.closest && titleBox.closest(".field-wrap"), message:say("A reply needs a title."),
+      land:()=>meFocusField("t",primary)});
+    if(!text[cardFieldKey("body",primary)]){
+      const box=meBodyBox(primary);
+      need.push({sec:"content", field:box, after:box && box.parentNode, message:say("A reply needs a text."),
+        land:()=>{ meLangTab(primary); if(box) box.focus(); }});
+    }
+    if(!c||!CATS[c]) need.push({sec:"cat", field:$("#meCatPick"), message:say("Choose a category."),
+      land:()=>{ const chip=modalCard.querySelector("#meCatPick .cat-chip"); if(chip) chip.focus(); }});
+    if(need.length){ edPanelMiss(modalCard, need); return; }
     /* A marker in a reply of one text is a catalog file no desk opens, so it is not saved; one left by a label once the alternatives
        are unticked is the same. */
     const marked=CONTENT_LANGS.map(l=>({l:l, line:v2PlainMarker(alt,text[cardFieldKey("body",l)])})).find(x=>x.line); /* plant:plain-no-marker */
-    if(marked){ meRefuseMarker(marked); return; }
+    if(marked){
+      edPanelShow(modalCard,"content");
+      meFocusField("body",marked.l);
+      if(!margin || !margin.mark(marked.l)) toastRefusal(marginMarkWords(marked.line));   // a window with no room for the bubble still says it
+      return;
+    }
     // Linking is enough: categoriesForIntent() unions this card's category onto each intent.
     const intentsStored=storeIntentIds(intentIds);
     if(isNew || isCustom){
@@ -657,13 +600,13 @@ function openCardEditor(id, presetCat, fromManage){
        itself, or a second Save would add a second copy of it. edMarkClean is NOT deferred:
        it is cheap, and leaving it a frame behind opens a window where walking to the next
        card asks about changes that are already saved. */
-    if(!isNew) edMarkClean();
+    if(!isNew){ edMarkClean(); edPanelSaved(modalCard); }
     const reopen=isNew ? edReopenHere() : null;   // bound to this window now, since another may come forward before paint
     afterPaint(()=>{
       const stored=savePack([savedId]); rebuildCards();
       // Said once the disk has it; a refusal raises the lasting notice instead.
       eWhenStored(stored, ok=>{ if(ok) toast(isNew?"Reply added":"Reply saved"); });
-      if(reopen) reopen(()=>openCardEditor(savedId,null,fromManage));
+      if(reopen) reopen(()=>{ openCardEditor(savedId,null,fromManage); edPanelSaved(modalCard); });
       else refreshDialogChrome();   // the title may have changed, and Reset may have woken
     });
   };
@@ -676,6 +619,7 @@ function openCardEditor(id, presetCat, fromManage){
             nid=>openCardEditor(nid,null,fromManage));
   // Guarded: the dialog can be gone by the time this fires, and an unguarded .focus() on the
   // missing field throws an uncaught TypeError. Same for the intent editor below.
+  if(panel) edPanelDraw(panel);
   const focusTitle=()=>{
     const el=$("#"+meFieldId("t",CONTENT_LANGS[0]));
     if(el){ el.focus(); try{ el.select(); }catch(_){} }
