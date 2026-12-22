@@ -19927,6 +19927,7 @@ What is typed here stays in this browser.`;
     teamSaid: () => teamSaid,
     teamShareState: () => teamShareState,
     teamTitle: () => teamTitle,
+    teamsUnheard: () => teamsUnheard,
     tellLibrary: () => tellLibrary,
     wireTeamJoin: () => wireTeamJoin,
     wireTeamJoinEmpty: () => wireTeamJoinEmpty
@@ -20241,6 +20242,9 @@ What is typed here stays in this browser.`;
   }
   function teamLeads() {
     return (joinNow && joinNow.leads || []).slice();
+  }
+  function teamsUnheard() {
+    return !joinNow && eHasJoin();
   }
   function teamNameOf(l) {
     let ok = false;
@@ -42594,7 +42598,7 @@ What is typed here stays in this browser.`;
       const ownEntry = ownOf(heldId);
       const ownReached = !!(ownEntry && ownEntry.reached);
       const holdsEdits = deskBranchHolds();
-      const inTeam = !heldOff() && (!!(content && content.team) || teamLeads().some((l) => l && !l.removed) || desks.length > 0);
+      const inTeam = !heldOff() && (teamsUnheard() || !!(content && content.team) || teamLeads().some((l) => l && !l.removed));
       const keptLine = !inTeam ? t("Your edits are saved on this computer.") : t("Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.");
       const mineLine = ownEntry || holdsEdits ? ecMineHtml(ownReached ? t("Your edits are with the team") : keptLine, true) : "";
       const extraFor = (id, on) => on ? mineLine : id && id !== heldId && ownOf(id) ? ecMineHtml(t("Your edits to it come back when it is loaded again"), false) : "";

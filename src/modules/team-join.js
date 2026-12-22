@@ -290,6 +290,8 @@ function teamCanJoin(){
 }
 /* The leads this desk trusts, as the shell last said them. */
 function teamLeads(){ return ((joinNow&&joinNow.leads)||[]).slice(); }
+/* True while the shell has not yet said which teams this desk is on. */
+function teamsUnheard(){ return !joinNow && eHasJoin(); }
 /* The name the lead signed into a team's file, where v2TeamNameWhy takes it, else ""; a name that is only a default for that lead is none. */
 function teamNameOf(l){
   let ok=false;
@@ -985,4 +987,4 @@ function shareDropItem(blobId){
   catch(e){ return Promise.resolve({ok:false}); }
 }
 
-export { leavesSaid, ownLeavesSaid, teamOrder, orderRowName, orderJoinTitle, onHeldOff, heldOffTeam, syncOrderKnown, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamDefaultName, teamSaid, isDefaultName, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
+export { leavesSaid, ownLeavesSaid, teamOrder, orderRowName, orderJoinTitle, onHeldOff, heldOffTeam, syncOrderKnown, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamsUnheard, teamNameOf, teamTitle, teamDefaultName, teamSaid, isDefaultName, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
