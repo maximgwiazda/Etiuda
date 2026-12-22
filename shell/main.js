@@ -8156,14 +8156,22 @@ function tabsUnmark() {
   tabsSpentHere = false;
   return true;
 }
-/* Answers whether it has gone. */
+/* The note that names whose copy tabs.json was goes with it, or it would claim conversations opened since; one that says a removal stays. */
+function tabsUnnote() {
+  const ud = app.getPath("userData"), note = storeTabsNote(ud);
+  if (note.held) return false;
+  if (!note.who || note.removed) return true;
+  try { fs.unlinkSync(path.join(ud, STORE_TABS_AT)); } catch (e) { return e.code === "ENOENT"; }
+  return true;
+}
+/* Answers whether it has gone. The mark stands until its note has gone too. */
 function tabsSpend() {
   clearTimeout(tabsSpentTimer);
   let gone = true;
   try { fs.unlinkSync(tabsFile()); } catch (e) { gone = e.code === "ENOENT"; }
-  if (gone && tabsUnmark()) return true;
+  if (gone && tabsUnnote() && tabsUnmark()) return true;
   tabsSpentHere = true;
-  if (!gone) try { fs.writeFileSync(tabsSpentAt(), ""); } catch (e) { console.error("etiuda: the saved tabs could not be marked as read - " + e.message); } /* plant:tabs-spent-kept */
+  try { fs.writeFileSync(tabsSpentAt(), ""); } catch (e) { console.error("etiuda: the saved tabs could not be marked as read - " + e.message); } /* plant:tabs-spent-kept */
   tabsSpentTimer = setTimeout(() => { if (tabsSpent()) tabsSpend(); }, HELD_AGAIN_MS); /* plant:tabs-spent-again */
   if (tabsSpentTimer.unref) tabsSpentTimer.unref();
   return gone;
@@ -8232,6 +8240,8 @@ function readSavedTabs(file = tabsFile(), keep = false) {
   /* The copy of whoever left is read by storeTabsBack alone, which knows whose it is. */
   if (!keep && file === tabsFile() && storeTabsLeft()) return "";
   if (file === tabsFile() && tabsSpent()) { tabsSpend(); return ""; }
+  /* Whose they are is not known while the note is held, so they are handed to nobody. */
+  if (file === tabsFile() && fs.existsSync(file) && storeTabsNote(app.getPath("userData")).held) { tabsUnread = true; return null; }
   try {
     if (!fs.existsSync(file)) return "";
     const sealed = readOwn(file);
