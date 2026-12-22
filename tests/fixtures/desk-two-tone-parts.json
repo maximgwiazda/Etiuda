@@ -956,23 +956,6 @@
    ]
   ]
  },
- "inline:door-off": {
-  "grid": 24,
-  "parts": [
-   [
-    "<path d=\"M9.42 5.2A15 15 0 0 1 22 8.8M14.07 9.86A10 10 0 0 1 19 12.5M8.5 16.1A5 5 0 0 1 10.64 14.86\"/>",
-    ""
-   ],
-   [
-    "<circle cx=\"12\" cy=\"19.5\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>",
-    ""
-   ],
-   [
-    "<path stroke-width=\"2.16\" d=\"M3 3l18 18\"/>",
-    "a"
-   ]
-  ]
- },
  "inline:gender-m": {
   "grid": 20,
   "parts": [

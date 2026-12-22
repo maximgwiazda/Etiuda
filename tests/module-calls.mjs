@@ -1644,7 +1644,6 @@ const CARD_B = {
     if (TPL_AT[k]) return tplSvg(TPL_AT[k]);
     if (k === "inline:settings-lock") return lit("modules/settings.js", "const ICON_LOCK='");
     if (k === "inline:door-computers") return lit("modules/signin.js", "const DOOR_COMPUTERS_GLYPH='");
-    if (k === "inline:door-off") return lit("modules/signin.js", "const DOOR_OFF_GLYPH='");
     if (name.startsWith("gender-")) return lit("modules/gender-drum.js", "  " + name.slice(7) + ":'");
     return null;
   };

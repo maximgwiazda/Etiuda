@@ -18,7 +18,7 @@ const SETTINGS_PATH = path.join(ROOT, "src", "modules", "settings.js");
 const TEMPLATE_PATH = path.join(ROOT, "src", "template.html");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
-const CHECKS = 57, PLANTS = 70; /* - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
+const CHECKS = 56, PLANTS = 69; /* - dd32 and ddp18 (the offline sentence has no glyph); - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -105,7 +105,7 @@ const W = {
     l2: (d) => `Trial ended on ${d}. Catalogs open again once the team leader accepts the request: ${LEAD}.`,
     h3: "This account's trial has ended.",
     l3: (d) => `The trial ended on ${d}. This account's organisation has an Etiuda licence, so a team leader can add this account. Buying a licence also opens the catalogs.`,
-    l3b: (d) => `It ended on ${d}. Buying a licence opens the catalogs again.`,
+    l3b: (d) => `The trial ended on ${d}. Buying a licence opens the catalogs again.`,
     h4: (e) => `This account's seat ended on ${e}.`,
     l4: (d) => `Etiuda Desk works on this computer until ${d}, then stops. A purchase, or a team leader adding this account, restores the seat.`,
     band4: (e, d) => `Seat ended ${e} · Etiuda Desk stops ${d}`,
@@ -155,7 +155,7 @@ const W = {
     l2: (d) => `Okres próbny zakończył się ${d}. Katalogi otworzą się ponownie po przyjęciu prośby przez lidera zespołu: ${LEAD}.`,
     h3: "Okres próbny tego konta się skończył.",
     l3: (d) => `Okres próbny zakończył się ${d}. Organizacja tego konta ma licencję Etiudy, więc lider zespołu może dodać to konto. Katalogi otworzy też zakup licencji.`,
-    l3b: (d) => `Skończył się ${d}. Katalogi otworzy ponownie zakup licencji.`,
+    l3b: (d) => `Okres próbny zakończył się ${d}. Katalogi otworzy ponownie zakup licencji.`,
     h4: (e) => `Miejsce tego konta w licencji wygasło ${e}.`,
     l4: (d) => `Etiuda Desk działa na tym komputerze do ${d}, a potem się zatrzyma. Miejsce przywróci zakup albo dodanie tego konta przez lidera zespołu.`,
     band4: (e, d) => `Miejsce wygasło ${e} · Etiuda Desk zatrzyma się ${d}`,
@@ -203,7 +203,7 @@ const W = {
    rule, the press that opens what signing in does, and on the right only what the moment needs. */
 const DZ = {
   en: {
-    head: "Sign in to Etiuda",
+    head: "Sign in to Etiuda Desk",
     line: "Sign in with a work or personal account to use its licence or start a 14-day trial.",
     rule: "One person, on up to three computers.",
     more: "What signing in does",
@@ -234,7 +234,7 @@ const DZ = {
     managedGives: "Your organisation gave this account its licence and decides who uses Etiuda on this computer."
   },
   pl: {
-    head: "Logowanie do Etiudy",
+    head: "Logowanie do Etiudy Desk",
     line: "Logowanie kontem służbowym lub osobistym daje dostęp do jego licencji albo rozpoczyna 14-dniowy okres próbny.",
     rule: "Jedna osoba, najwyżej na trzech komputerach.",
     more: "Co daje logowanie",
@@ -619,7 +619,7 @@ for (const lang of ["en", "pl"]) {
   };
   CASES["state3b_" + lang] = (pg = P) => {
     const html = doorHtml(pg, VIEWS.trialOver, lang), w = W[lang];
-    return textOf(html).includes(w.h3 + " " + w.l3b(dayOf(T_DESK_END, lang))) && later(html, w, DZ[lang]);
+    return textOf(html).includes(w.l3b(dayOf(T_DESK_END, lang))) && !textOf(html).includes(w.h3) && later(html, w, DZ[lang]);
   };
 }
 
@@ -747,27 +747,15 @@ function cssText(src) {
   return typeof src === "string" ? src : fs.readFileSync(TEMPLATE_PATH, "utf8");
 }
 
-/* 11. Template CSS: exact band, dot, dashed offline box, and way-out measures from the sheet & harness. */
+/* 11. Template CSS: exact band, dot, the sentence over or in place of the buttons, and way-out measures. */
 CASES.css = (src) => {
   const tpl = cssText(src);
   return /\.door-band\{[^}]*height:30px[^}]*padding:0 16px[^}]*#d98a1f 14%[^}]*#d98a1f 32%/.test(tpl)
     && /\.door-band-dot\{[^}]*width:8px;height:8px;[^}]*#d98a1f/.test(tpl)
     && /\.door-btn-dot\{[^}]*right:-2px;top:-2px;width:8px;height:8px;[^}]*#d98a1f;box-shadow:0 0 0 2px/.test(tpl)
     && /\.door-seat-dot\{[^}]*left:-14px;top:7px;width:8px;height:8px;[^}]*#d98a1f/.test(tpl)
-    && /\.door-off\{[^}]*border:1px dashed var\(--line\);border-radius:8px;font:14px/.test(tpl)
-    && /\.door-out\{[^}]*margin-top:22px;padding-top:18px;border-top:1px solid var\(--line\)/.test(tpl);
-};
-
-/* The offline box leads with the sheet's 18px crossed-signal glyph at 70% opacity. */
-CASES.offlineGlyph = (pg = P) => {
-  const html = doorHtml(pg, VIEWS.firstOffline, "en");
-  const online = doorHtml(pg, VIEWS.first, "en");
-  const tpl = cssText();
-  return html.includes('class="door-off-glyph"') && html.includes('width="18"') && html.includes('height="18"')
-    && html.includes('viewBox="0 0 24 24"') && html.includes('stroke-width="1.8"') && html.includes('d="M3 3l18 18"')
-    && tpl.includes(".door-off-glyph{flex:none;margin-top:1px;opacity:.7}")
-    && tpl.includes(".door-off{display:flex;gap:10px;align-items:flex-start;")
-    && online.indexOf("door-off-glyph") < 0;
+    && /\.door-off\{margin:0 0 20px;max-width:460px;font:14px\/1\.5 var\(--sans\);color:var\(--dim\)\}/.test(tpl)
+    && /\.door-out\{[^}]*margin-top:18px;padding-top:18px;border-top:1px solid var\(--line\)/.test(tpl);
 };
 
 /* State 4's panel: the way on and Buy on one row, Check now and Account settings on the next. */
@@ -934,7 +922,7 @@ for (const lang of ["en", "pl"]) {
     hostOn(VIEWS.first); try { pg.signinStart("microsoft"); } finally { hostOff(); }
     const general = textOf(at("signin-refused"));
     const offline = doorHtml(pg, VIEWS.firstOffline, lang);
-    return general.includes(d.refused) && offline.indexOf("sgn-p ") < 0 && offline.includes("door-off-glyph");
+    return general.includes(d.refused) && offline.indexOf("sgn-p ") < 0 && offline.includes('class="door-off"');
   };
 }
 
@@ -955,8 +943,8 @@ for (const lang of ["en", "pl"]) {
 /* The door's frame: both columns anchored from the top, the one line in ink, and no catalog named in the title bar while the door stands. */
 CASES.doorFrame = (src) => {
   const tpl = cssText(src);
-  return tpl.includes("#firstSignin .fs-body{margin:0;padding-top:max(0px,calc(50vh - 230px))} /* plant:door-anchor */")
-    && tpl.includes("#firstSignin .fs-right-in{padding-top:max(0px,calc(50vh - 158px))}")
+  return tpl.includes("#firstSignin .fs-left{padding-top:calc(60px + max(24px,50vh - 250px))} /* plant:door-anchor */")
+    && tpl.includes("#firstSignin .fs-right{padding-top:calc(60px + max(96px,50vh - 178px))}")
     && tpl.includes("#firstSignin .fs-lede{color:var(--ink)} /* plant:door-lede-ink */")
     && tpl.includes("body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */")
     && tpl.includes(".dz-full[hidden]{display:none}");
@@ -1015,7 +1003,7 @@ const buyHolds = (pg, render, later) => {
   }
   return true;
 };
-CASES.noBuyDoor = (pg = P) => buyHolds(pg, doorHtml, (h) => h.includes("door-quiet"));
+CASES.noBuyDoor = (pg = P) => buyHolds(pg, doorHtml, (h) => h.includes("door-text"));
 CASES.noBuyPanel = (pg = P) => buyHolds(pg, panelHtml, (h) => h.includes("door-on-row"));
 
 /* A desk that could not check the sign-in says since when, and offers to sign in again or check now: never ended, never a purchase. */
@@ -1081,8 +1069,8 @@ const RUN_LIST = [
   ["dd4", "state1o_en", "State 1o (EN): dashed offline box with row 1o text in place of providers, the first sign-in's left column (was: and row 1's heading and line)"],
   ["dd5", "state1o_pl", "State 1o (PL): dashed offline box with row 1o text in place of providers, the first sign-in's left column (was: and row 1's heading and line)"],
   ["dd6", "sentencesBC", "Sentences (b) and (c) (EN & PL): left heading and line, no steps/foot, empty right side"],
-  ["dd7", "state2_en", "State 2 (EN): the waiting heading and line as the one line under Sign in to Etiuda, Check now filled, Buy a licence plain, quiet text presses, no way out (was: waiting heading/line, Check now filled, Buy plain, quiet text presses, no way out)"],
-  ["dd8", "state2_pl", "State 2 (PL): the waiting heading and line as the one line under Sign in to Etiuda, Check now filled, Buy a licence plain, quiet text presses, no way out (was: waiting heading/line, Check now filled, Buy plain, quiet text presses, no way out)"],
+  ["dd7", "state2_en", "State 2 (EN): the waiting heading and line as the one line under Sign in to Etiuda Desk, Check now filled, Buy a licence plain, quiet text presses, no way out (was: waiting heading/line, Check now filled, Buy plain, quiet text presses, no way out)"],
+  ["dd8", "state2_pl", "State 2 (PL): the waiting heading and line as the one line under Sign in to Etiuda Desk, Check now filled, Buy a licence plain, quiet text presses, no way out (was: waiting heading/line, Check now filled, Buy plain, quiet text presses, no way out)"],
   ["dd9", "state3_en", "State 3 (EN): trial over (org) as the one line, Buy a licence filled and Check now beside it, no Ask press, quiet presses, way out (a) (was: Buy filled and no Ask press, quiet presses, way out (a))"],
   ["dd10", "state3_pl", "State 3 (PL): trial over (org) as the one line, Buy a licence filled and Check now beside it, no Ask press, quiet presses, way out (a) (was: Buy filled and no Ask press, quiet presses, way out (a))"],
   ["dd11", "state3b_en", "State 3b (EN): trial over (no org) as the one line, Buy a licence filled and Check now beside it, quiet presses, way out (a) (was: Buy filled, quiet presses, way out (a))"],
@@ -1103,13 +1091,12 @@ const RUN_LIST = [
   ["dd75", "managedDoor_pl", "door (PL), a managed computer: its line, rule and four points, the pinned button alone, no trial promised; the licence full said in the copywriter's line with Check now and nothing to buy, try or switch"],
   ["dd77", "readComputers", "the page keeps the service's count of the account's computers only as whole numbers, held at most of, and only while signed in"],
   ["dd76", "doorFrame", "the door's columns anchored from the top, the one line in ink, and no catalog in the title bar while the door stands"],
-  ["dd21", "css", "template.html holds exact band, dot, offline box and way-out CSS measures"],
+  ["dd21", "css", "template.html holds exact band, dot, the one sentence and way-out CSS measures"],
   ["dd27", "wayOn", "the way on is filled var(--accent) with white text and an accent border, and the fill is restated on hover and focus"],
   ["dd28", "bandFixed", "the band is flex 0 0 30px with a 30px minimum, so it cannot shrink to its text"],
   ["dd29", "doorDates", "door lines use the short month, and a date in another year keeps the year"],
   ["dd30", "noName", "an unknown lead uses the words file's no-name forms, in English and Polish, and draws no blank"],
   ["dd31", "panelRows", "state 4 puts the way on and Buy on one row, then Check now and Account settings on the next"],
-  ["dd32", "offlineGlyph", "the offline box leads with an 18px crossed-signal glyph at 70% opacity"],
   ["dd33", "seamShape", "B-3a1 seam: same keys and types; waiting and both trial-over states come before stopped where their fields hold, on the stoppedAt the shell sends; stopped is !works with stoppedAt > 0 where those fields do not; trials-ended, busy and refusal map cleanly"],
   ["dd35", "seatFamily_en", "licence line (EN): the short form for an own trial, Studio's trial, an own licence and a team's seat; a team's seat with a kept licence is told as the team's, as the service sends nothing more; none elsewhere"],
   ["dd36", "seatFamily_pl", "licence line (PL): the short form for an own trial, Studio's trial, an own licence and a team's seat; a team's seat with a kept licence is told as the team's, as the service sends nothing more; none elsewhere"],
@@ -1235,9 +1222,6 @@ if (!PLANTS_OFF) {
   await plant("ddp12", SETTINGS_PATH,
     ["+'<p class=\"sgn-cap\">'+esc(t(\"This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name, address and picture. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see all three. Other team leaders and people on the same team see the name only.\"))+'</p></div>'; /* plant:account-privacy-full */", "+'<p class=\"sgn-cap\">'+esc(t(\"This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev.\"))+'</p></div>';"],
     "account_en");
-  await plant("ddp18", SIGNIN_PATH,
-    ["DOOR_OFF_GLYPH); /* plant:door-off-glyph */", "\"\");"],
-    "offlineGlyph");
   await plant("ddp17", SIGNIN_PATH,
     ["if(d.moment===\"ended\") h+=signinEndedActsHtml(d.acts); /* plant:door-panel-rows */", "if(false) h+=signinEndedActsHtml(d.acts); /* plant:door-panel-rows */"],
     "panelRows");
@@ -1347,7 +1331,7 @@ if (!PLANTS_OFF) {
     ["body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */", "body.e-first-signin #catNow{} /* plant:door-no-catalog */"],
     "doorFrame");
   plantText("ddp54", TEMPLATE_PATH,
-    ["#firstSignin .fs-body{margin:0;padding-top:max(0px,calc(50vh - 230px))} /* plant:door-anchor */", "#firstSignin .fs-body{margin:auto 0} /* plant:door-anchor */"],
+    ["#firstSignin .fs-left{padding-top:calc(60px + max(24px,50vh - 250px))} /* plant:door-anchor */", "#firstSignin .fs-left{} /* plant:door-anchor */"],
     "doorFrame");
   await plant("ddp40", SIGNIN_PATH,
     ["(asked.length===1 ? asked[0] : \"\"); /* plant:door-asked-lead */", "\"\";"],
@@ -1383,7 +1367,7 @@ if (!PLANTS_OFF) {
     ["    t(\"The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.\")];", "    \"\"];"],
     "trialFullDoor");
   plantText("ddp19", TEMPLATE_PATH,
-    [".door-out{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)} /* plant:door-out-gap */", ".door-out{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)} /* plant:door-out-gap */"],
+    [".door-out{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)} /* plant:door-out-gap */", ".door-out{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)} /* plant:door-out-gap */"],
     "css");
   plantText("ddp14", TEMPLATE_PATH,
     ["flex:0 0 30px;min-height:30px;height:30px;/* plant:door-band-fixed */", "height:30px;/* plant:door-band-fixed */"],
