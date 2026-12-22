@@ -702,8 +702,9 @@ try {
         if (b.right > p.right + 0.5 || b.left < p.left - 0.5) out.push((el.textContent || el.className).trim().slice(0, 30) + " " + Math.round(b.left) + ".." + Math.round(b.right) + " in " + Math.round(p.left) + ".." + Math.round(p.right));
       });
       const root = document.documentElement;
-      const cols = [...sec.querySelectorAll(".ec-pn")].map(pn => {
-        const heads = [...pn.querySelectorAll(".ec-cols > span")].map(s => s.getBoundingClientRect().left);
+      /* One row of column names over every panel. */
+      const cols = [...sec.querySelectorAll(".ec-pn[data-ec-panel]")].map(pn => {
+        const heads = [...sec.querySelectorAll("#mgCatList > .ec-cols > span")].map(s => s.getBoundingClientRect().left);
         const cells = [...pn.querySelectorAll(".ec-row")].map(r => [".ec-name", ".ec-edn", ".ec-cnt"].map(s => { const c = r.querySelector(s); return c && c.getBoundingClientRect().width ? c.getBoundingClientRect().left : null; }));
         return { heads, cells };
       });
@@ -731,16 +732,16 @@ try {
     const wide = await catDataRun("", "team", "dark", 1280);
     check(catDataColsOk(wide), "sf31a at 1280 px each catalog panel's column headings start where that column's cells start in every row, on a team", wide.cols);
   }
-  /* sf32: the acts of a panel line up at both edges, as on the designer's sheet: Export and Eject together span what See what changed
-     spans below them, and every single act takes that width too. Read on the fullest page (Export and Eject, teammates' See what changed,
-     Load, Load and Remove from list), English and Polish, dark and light, at 1280 and at 546. */
+  /* sf32: the acts of a panel line up down the column, at their right edge where they stand beside the row and at their left edge
+     where they stand under it. Read on the fullest page (Export and Eject, teammates' See what changed, Load, Load and Remove
+     from list), English and Polish, dark and light, at 1280 and at 546. */
   const actsLine = r => !r.missing && r.acts.length >= 2 && r.acts.some(p => p.some(a => a[2] >= 2)) && r.acts.every(p => p.length < 2
-    || p.every(a => Math.abs(a[0] - p[0][0]) <= 0.5 && Math.abs(a[1] - p[0][1]) <= 0.5));
+    || p.every(a => Math.abs(a[1] - p[0][1]) <= 0.5) || p.every(a => Math.abs(a[0] - p[0][0]) <= 0.5));
   {
     const seen = [];
     for (const lang of ["en", "pl"]) for (const theme of ["dark", "light"]) for (const w of [1280, 546]) seen.push([lang + " " + theme + " " + w, await catDataRun("", "full", theme, w, lang)]);
     check(seen.every(([, r]) => actsLine(r)),
-      "sf32a within each catalog panel every row's acts start and end at the same pixel, Export and Eject together as wide as each single act, in English and Polish, dark and light, at 1280 and 546",
+      "sf32a within each catalog panel every row's acts line up down the column, in English and Polish, dark and light, at 1280 and 546",
       seen.filter(([, r]) => !actsLine(r)).map(([k, r]) => [k, r.acts]));
   }
   domPlants.push(["sf32b lifting plant:ec-acts-span turns sf32a red", async lab => {

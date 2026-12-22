@@ -91,7 +91,8 @@ function markCutText(root){
   if(!all.length) return;
   const top=-CUT_MARGIN, bottom=innerHeight+CUT_MARGIN, live=[];
   for(let i=0;i<all.length;i++){
-    const el=all[i], card=el.closest?el.closest(".card"):null;
+    /* A Library row off the screen is one the browser has not laid out either (content-visibility), so it waits as a card does. */
+    const el=all[i], card=el.closest?el.closest(".card,.lm-lib .manage-row"):null;
     if(card){
       const r=card.getBoundingClientRect();
       if(r.bottom<top || r.top>bottom) continue;

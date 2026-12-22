@@ -1373,7 +1373,8 @@ let edWins=[], edHist=[], edActiveWin=null, edSeq=0, edEntry=null, edRefresh=nul
 function edWinEntry(r){ return r===edActiveWin ? edEntry : (r.state ? r.state.entry : r.entry); }
 function edWinOf(kind, entry){
   if(entry==null) return null;
-  return edWins.filter(r=>r.kind===kind && edWinEntry(r)===entry)[0]||null;
+  // An editor left over another catalog's words is not this entry's: two catalogs may share ids.
+  return edWins.filter(r=>r.kind===kind && r.at===eLayer() && edWinEntry(r)===entry)[0]||null;
 }
 function edFrontHist(rec){ edHist=edHist.filter(r=>r!==rec); edHist.push(rec); }
 function edMulti(){ modalEl.classList.toggle("ed-multi", edWins.length>1); edMarks(); }
@@ -1569,16 +1570,20 @@ function edTypingNow(){
 /* The typing given back to its person: each editor opened again on its entry by `open[kind]`, and the fields the person typed put back over
    what the entry holds now, as a change made elsewhere is met (edMergeUnder). Where a typed field changed underneath, the editor says the
    entry changed elsewhere. An entry no longer here opens as a new one holding everything that was in its boxes. Typing made in
-   another catalog's layer opens nothing, so that no catalog takes another's words. */
+   another catalog's layer opens nothing, so that no catalog takes another's words. That, and typing whose editor did not open, is returned
+   marked as waiting, for the next switch or start. */
 function edTypingBack(list, open){
+  const waits=[];
   (Array.isArray(list) ? list : []).forEach(h=>{
-    if(!h || h.at!==eLayer() || !open || typeof open[h.kind]!=="function" || !h.typed || !Array.isArray(h.typed.fields)) return;
+    if(!h || !open || typeof open[h.kind]!=="function" || !h.typed || !Array.isArray(h.typed.fields)) return;
+    const later=()=>{ h.waits=true; waits.push(h); };
+    if(h.at!==eLayer()){ later(); return; }
     const was={fields:h.typed.fields, keys:h.typed.keys||[], segs:h.typed.segs||[]};
     const base=h.base && Array.isArray(h.base.fields) ? h.base : null;
     let line;
-    try{ line=open[h.kind](h.entry); }catch(e){ return; }
+    try{ line=open[h.kind](h.entry); }catch(e){ later(); return; }
     const on=line ? null : h.entry;
-    if(modalEl.hidden || edPlaceKind!==h.kind || String(edEntry==null ? "" : edEntry)!==String(on==null ? "" : on)) return;
+    if(modalEl.hidden || edPlaceKind!==h.kind || String(edEntry==null ? "" : edEntry)!==String(on==null ? "" : on)){ later(); return; }
     if(line){ edAsNew(was, line); return; }
     const keep=base ? edTouched(was, base) : null;
     const under=keep ? edChangedUnder(base, was, edTyped(), keep) : null;
@@ -1587,6 +1592,7 @@ function edTypingBack(list, open){
     const now=edSubjectNow();
     if(h.sig!=null && now!=null && now!==h.sig && under!==false){ edSayLine(edActiveWin.lines.elsewhere); refreshDialogReset(); }
   });
+  return waits;
 }
 function edDirtyWins(){
   const out=[];

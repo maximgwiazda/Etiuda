@@ -21,6 +21,9 @@
  *   x5 where the host refuses, the toast says the file stays where it is, and the catalog in use is not put down
  *   x7 a catalog the desk also keeps on its list (one taken from elsewhere, as a sealed one is) and deleted while not in use is
  *      gone from the Library after a restart; put back in the folder, it is listed as a file again and loads from it
+ *   s1 a search in the Library shows only what matches: of the catalogs the rows that hold the words and the groups that have one,
+ *      of the replies the rows that hold them
+ *   f1 Team catalogs folds by its row, the arrows pass over its rows, a search opens it, and its chevron opens it again
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -376,6 +379,74 @@ try {
     "x7 a catalog the desk keeps on its list, deleted while not in use, is gone from the Library after a restart; put back in the folder it is a file row again and loads",
     { before: before7, afterRestart, restored, loadedRows, cards: cards7 });
   await forgets.close();
+
+  /* ---- a search and the two folding groups, on a desk on a team ---- */
+  const teamed = await boot(true, () => {
+    const rows = [
+      { name: "team.ec", mtime: 1767225400000, cards: 2, id: "team-shop", rev: 1, own: false, leadSigned: true },
+      { name: "gadfly.ec", mtime: 1767225300000, cards: 2, id: "gadfly-shop", rev: 1, own: true },
+      { name: "other.ec", mtime: 1767225200000, cards: 2, id: "other-shop", rev: 1, own: true },
+    ];
+    window.E_HOST = {
+      catalogFolder: "C:/lab/catalogs",
+      catalogFiles: () => Promise.resolve(rows),
+      catalogEject: () => {},
+      teamJoin: op => Promise.resolve(op === "content" ? { team: "t-1", told: true, private: [], listed: ["team-shop"], teamPins: [] } : { sealed: null, join: null, leads: [] }),
+      onTeamJoin: () => {},
+      onCatalogCopy: () => {},
+    };
+  });
+  await teamed.evaluate(() => window.openManage());
+  await teamed.waitForSelector('#mgCatList .ec-pn[data-ec-panel="Team catalogs"] .ec-row', { timeout: 15000 });
+  await sleep(500);
+  const seen = () => teamed.evaluate(() => {
+    const shown = sel => [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length);
+    return { rows: shown("#mgCatList .ec-row").map(r => r.querySelector(".ec-title b").textContent),
+      groups: shown("#mgCatList .ec-pn").map(p => p.getAttribute("data-ec-panel")),
+      replies: shown("#libPage .mg-card-row").map(r => r.textContent), local: shown("#libPage .ec-here .set-row").length };
+  });
+  const find = async words => {
+    await teamed.evaluate(() => { const i = document.getElementById("intent"); i.value = ""; i.dispatchEvent(new Event("input", { bubbles: true })); });
+    if (words) await teamed.type("#intent", words);
+    await sleep(600);
+  };
+  await find("gadfly");
+  const s1 = await seen();
+  await find("bowl");
+  const s1b = await seen();
+  await find("");
+  const s1c = await seen();
+  check(JSON.stringify(s1.rows) === '["gadfly.ec"]' && JSON.stringify(s1.groups) === '["Personal catalogs"]' && s1.local === 0
+    && s1b.rows.length === 0 && s1b.replies.length > 0 && s1b.replies.every(x => /bowl/i.test(x)) && s1c.rows.length >= 3,
+    "s1 a search shows only the catalog rows, groups and replies that match, and all come back when it is cleared",
+    { gadfly: s1, bowl: { rows: s1b.rows, replies: s1b.replies.length, odd: s1b.replies.filter(x => !/bowl/i.test(x)).slice(0, 2) }, cleared: s1c.rows });
+
+  await teamed.click('.sx-sec[data-lm="data"]');
+  await sleep(300);
+  const head = '#mgCatList .ec-pn[data-ec-panel="Team catalogs"] .ec-group';
+  const expanded = () => teamed.evaluate(sel => (document.querySelector(sel + " button") || { getAttribute: () => null }).getAttribute("aria-expanded"), head);
+  const open0 = await seen();
+  await teamed.click(head + " > span");
+  await sleep(200);
+  const shut = await seen(), shutSaid = await expanded();
+  await teamed.evaluate(() => [...document.querySelectorAll("#mgCatList .ec-row")].find(r => r.getClientRects().length).focus());
+  await teamed.keyboard.press("Home");
+  const home = await teamed.evaluate(() => { const r = document.activeElement.closest(".ec-pn"); return r && r.getAttribute("data-ec-panel"); });
+  await find("team");
+  const opened = await seen();
+  await find("");
+  await teamed.click('.sx-sec[data-lm="data"]');
+  await sleep(300);
+  const again = await seen();
+  const chevron = await teamed.$(head + " button");
+  if (chevron) await chevron.click();
+  await sleep(200);
+  const reopened = await seen();
+  check(open0.rows.includes("team.ec") && !shut.rows.includes("team.ec") && shutSaid === "false" && home === "Personal catalogs"
+    && opened.rows.includes("team.ec") && !again.rows.includes("team.ec") && reopened.rows.includes("team.ec") && (await expanded()) === "true",
+    "f1 Team catalogs folds by its row and passes under the arrows, a search opens it, and its chevron opens it again",
+    { open: open0.rows, shut: shut.rows, shutSaid, home, opened: opened.rows, again: again.rows, reopened: reopened.rows });
+  await teamed.close();
 } catch (e) {
   check(false, "run crashed: " + e.message, e.stack);
 } finally {
@@ -383,6 +454,6 @@ try {
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
 }
 
-console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=13");
+console.log("#counts checks=" + checks + " skipped=0 failed=" + fails + " expected=15");
 console.log(checks + " checks, " + fails + " failed");
-process.exit(fails || checks !== 13 ? 1 : 0);
+process.exit(fails || checks !== 15 ? 1 : 0);

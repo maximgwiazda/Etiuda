@@ -171,7 +171,7 @@ UI_STRINGS.pl={
   "maintenance␟right padding":"prawy margines wewnętrzny",
   "your initials":"Twoje inicjały",
   "greeting":"powitanie",
-  "ACTION":"CZYNNOŚĆ",
+  "action":"czynność",
   "time of day":"pora dnia",
   "Scenario panel locked - open, and fixed width":"Panel sytuacji zablokowany: zawsze otwarty, o stałej szerokości",
   "Scenario panel locked off - hold Ctrl to show it":"Panel sytuacji ukryty na stałe; pokazuje się po przytrzymaniu Ctrl",

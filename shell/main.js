@@ -14472,7 +14472,14 @@ function typingGone() {
   if (!typingOpened) return;
   try { fs.rmSync(typingAt(TYPING_FILE), { force: true, maxRetries: 4, retryDelay: 50 }); typingKept = ""; } catch (e) { console.error("etiuda: the typing kept could not be removed - " + e.message); }
 }
-function typingLetGo() { typingOver = true; typingGone(); }
+/* A close confirmed lets go the typing its question named. What waits for another catalog it did not name, and that is kept. */
+function typingLetGo() {
+  let waits = [];
+  try { waits = JSON.parse(typingNow || "{}").editors.filter(x => x && x.waits); } catch { /* none is held */ }
+  if (waits.length) { typingNow = JSON.stringify({ editors: waits, facts: {} }); typingWrite(); }
+  typingOver = true;
+  if (!waits.length) typingGone();
+}
 /* At the run's first page: what an earlier run left typed goes into the session window `id` is about to be handed, for the account it is of
    and no other. With nobody seated it waits where it is for its owner. A file that does not open, or is another account's, is put by for
    STORE_TABS_DAYS, and read again only for the account it is of; one held by another program waits for the next page. */

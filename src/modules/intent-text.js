@@ -228,6 +228,7 @@ function varMark(name){
     case "SCENARIO_NOMINATIVE": return t("scenario");
     case "AGENT": return t("your name");
     case "ROLE": return t("role");
+    case "ACTION": return t("action");
   }
   return name;
 }
@@ -467,7 +468,7 @@ function fill(s,m,mark,inL,X){
     s=s.replace(/([ \t]*)\{ROLE\}[ \t]*(?=[,.;:!?])/g, (_,sp)=>mark?(sp?" ":"")+MISS(t("role")):"");
     s=s.replace(/\{ROLE\}\s*/g, mark?MISS(t("role"))+" ":"");
   }
-  s=s.replace(/\{ACTION\}/g, ()=>M(commentPartCmt(L,noActionText(L),X),t("ACTION")));
+  s=s.replace(/\{ACTION\}/g, ()=>M(commentPartCmt(L,noActionText(L),X),varMark("ACTION")));
   /* NO generic fallback for the nominative: it reaches customer-facing English, where a vague
      stand-in reads finished and says something nobody chose. Empty behaves like the instrumental:
      a named hole on screen, nothing to the clipboard. {ACTION} keeps its fallback - "no action
