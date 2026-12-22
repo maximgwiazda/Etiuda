@@ -22,7 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 38;
+const EXPECTED = 39;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -642,6 +642,9 @@ try {
       const full = PICK.answerPick("copy", JSON.stringify({ id: "c-full", vi: 0 }));
       check(!!full && full.text === "Thank you." && rowOf("c-full") === full.text,
         "4d where the name falls out cleanly the row shows the words Enter pastes: " + JSON.stringify([full, rowOf("c-full")]));
+      const shift = PICK.answerPick("copy", JSON.stringify({ id: "c-full", vi: 0, other: 1 }));
+      check(!!shift && shift.say === "No PL version for this reply",
+        "4e Shift+Enter on a reply with no words in the other language says so: " + JSON.stringify(shift));
     } finally {
       navigator.clipboard = null;
       delete els["#list"]; delete els["#toast"]; els["#pax"].value = keepName; Dom.grabDom();

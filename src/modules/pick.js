@@ -287,7 +287,8 @@ function pickCopy(id,vi,other,of){
   const {l,ps}=pickBlocks(m,other);
   vi=vi|0;
   if(vi>=0 && ps.length && vi>=ps.length) return {say:missingBlockMsg(m,l,vi)};
-  if(vi<0 || vi>=ps.length) return null;
+  if(!ps.length) return {say:t("No {LANG} version for this reply").replace("{LANG}",l.toUpperCase())};
+  if(vi<0) return null;
   if(wantsAgentName(ps[vi]) || wantsRole(ps[vi])) return pickAskFor(m,vi,other,of);
   let text=null, refused="";
   withAgentName(ps[vi],()=>{
