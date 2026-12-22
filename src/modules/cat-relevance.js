@@ -37,14 +37,13 @@ function categoriesForIntent(i){
    order categoriesForIntent keeps is not kept here. Asked intent by intent, the rail walked the
    catalog once per row. */
 function intentCatSets(){
-  const per=new Map(), every=new Set();
+  const per=new Map();
   (cards||[]).forEach(m=>{
     if(!m||!m.c||!CATS[m.c]) return;
     const l=cardIntentLinks(m);
-    if(l===true) every.add(m.c);
-    else if(l) l.forEach(id=>{ let s=per.get(id); if(!s){ s=new Set(); per.set(id,s); } s.add(m.c); });
+    if(l) l.forEach(id=>{ let s=per.get(id); if(!s){ s=new Set(); per.set(id,s); } s.add(m.c); });
   });
-  return (i,k)=>{ const s=per.get(intentIdAt(i)); return every.has(k) || !!(s && s.has(k)); };
+  return (i,k)=>{ const s=per.get(intentIdAt(i)); return !!(s && s.has(k)); };
 }
 /* Picking a category RE-RANKS the panel, so a scrolled panel shows the middle of an
    order that has just been rewritten - the top is the only place the new ranking means

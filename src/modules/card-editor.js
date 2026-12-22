@@ -216,8 +216,7 @@ function meRadio(attr, on, name, says){
     +'<i aria-hidden="true"></i><span><b>'+esc(name)+'</b>'+(says?esc(says):"")+'</span></button>';
 }
 const meShapeOf=m=>!m.alt ? "plain" : m.seq ? "steps" : "alts";
-/* The three shapes of the text, and the language it is kept to. The ticks the save reads stand hidden behind the choice, and
-   so do the two ranking flags, which no control here sets: they are carried through a save as they were. */
+/* The three shapes of the text, and the language it is kept to. The ticks the save reads stand hidden behind the choice. */
 function meLayoutHtml(m){
   const shape=meShapeOf(m), pin=CONTENT_LANGS.indexOf(m.lockLang)>-1 ? m.lockLang : "";
   const tick=(id,on)=>'<input type="checkbox" id="'+id+'" hidden'+(on?" checked":"")+'>';
@@ -228,7 +227,6 @@ function meLayoutHtml(m){
       +meRadio('data-shape="steps"', shape==="steps", t("Steps"), t("Sent one after another. Each press copies the next."))
     +'</div>'
     +tick("meAlt",m.alt).replace('id="meAlt"','id="meAlt" data-me-alt')+tick("meSeq",m.seq).replace('id="meSeq"','id="meSeq" data-me-seq')
-    +tick("meAllIntents",m.allIntents)+tick("meIntentTop",m.intentTop)
     +(CONTENT_LANGS.length<2 ? "" :
       '<h4 class="edp-sub">'+esc(t("Language"))+'</h4>'
       +'<div class="edp-radios" role="radiogroup" id="meLockSeg" data-i18n-skip aria-label="'+esc(t("Language"))+'">'
@@ -514,8 +512,6 @@ function openCardEditor(id, presetCat, fromManage){
     const intentIds=keepUndrawnLinks(isNew?null:findCard(id), readMeIntentIds());
     const alt=$("#meAlt").checked?1:0;
     const seq=(alt && $("#meSeq")&&$("#meSeq").checked)?1:0;
-    const allIntents=$("#meAllIntents").checked?1:0;
-    const intentTop=$("#meIntentTop").checked?1:0;
     // One language draws no choice, so a pin the card carries is kept as it is.
     const lockLang=CONTENT_LANGS.length<2 ? String((findCard(id)||{}).lockLang||"") : readMeLockLang();
     const commits=$("#meCommits")&&$("#meCommits").checked?1:0;
@@ -556,12 +552,10 @@ function openCardEditor(id, presetCat, fromManage){
     // Linking is enough: categoriesForIntent() unions this card's category onto each intent.
     const intentsStored=storeIntentIds(intentIds);
     if(isNew || isCustom){
-      /* A custom entry is REPLACED wholesale, so every flag has to be written here. allIntents
-         and intentTop were missing, which silently stripped them from any custom card that had
-         them the first time it was edited. Built-ins never had the bug: their override is
-         partial and Object.assign keeps whatever the base declares. */
+      /* A custom entry is REPLACED wholesale, so every flag has to be written here. A built-in's
+         override is partial, and Object.assign keeps whatever the base declares. */
       const entry=Object.assign({id:isNew?(savedId=uid("u:")):(id),c},text,
-        {alt,seq,allIntents,intentTop,lockLang,commits,intents:intentsStored});
+        {alt,seq,lockLang,commits,intents:intentsStored});
       carryUnwritten(entry, isNew ? null : pack.custom.find(x=>x&&x.id===id));
       const own=nx.fields().next;
       if(own&&own.length) entry.next=own; else delete entry.next;
@@ -579,7 +573,7 @@ function openCardEditor(id, presetCat, fromManage){
       }
     } else {
       const full=Object.assign({c},text,{intents:intentsStored,
-        alt:alt?1:0, seq:seq?1:0, allIntents, intentTop, lockLang, commits}, nx.fields());
+        alt:alt?1:0, seq:seq?1:0, lockLang, commits}, nx.fields());
       // Nothing differs from the catalog any more - drop the override so the badge clears too
       putOverride(id, overrideAgainstBase(baseCard(id), full));
     }

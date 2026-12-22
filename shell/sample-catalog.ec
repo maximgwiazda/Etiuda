@@ -210,6 +210,17 @@
    "hue": 2
   },
   {
+   "id": "t-often-asked",
+   "kind": "shelf",
+   "label": {
+    "en": "Often asked",
+    "pl": "Częste pytania"
+   },
+   "icon": "bubble",
+   "hue": 5,
+   "supporting": true
+  },
+  {
    "id": "t-where-is-my-order",
    "kind": "request",
    "clause": {
@@ -4215,7 +4226,7 @@
   },
   {
    "id": "c-care-the-dishwasher",
-   "shelf": "t-care",
+   "shelf": "t-often-asked",
    "requests": [
     "t-dishwasher-safe"
    ],
@@ -4228,8 +4239,7 @@
     "pl": "Tak, wszystko z naszej pracowni można myć w zmywarce. Szkliwo dłużej zachowa jednak połysk przy myciu ręcznym, zwłaszcza w ciemnych kolorach, więc ulubionym kubkom warto czasem oszczędzić zmywarki."
    },
    "k": "zmywarka zmywarce dishwasher mycie washing połysk shine",
-   "bodyShape": "plain",
-   "intentTop": true
+   "bodyShape": "plain"
   },
   {
    "id": "c-care-keeping-dark-glazes-bright",
@@ -5467,7 +5477,7 @@
   },
   {
    "id": "c-availability-back-in-stock",
-   "shelf": "t-availability",
+   "shelf": "t-often-asked",
    "requests": [
     "t-back-in-stock"
    ],
@@ -5484,8 +5494,7 @@
     "pl": "Terminy wypałów są w kalendarzu pracowni: podajemy datę z kalendarza, a nie szacunkową."
    },
    "k": "restock zapas powiadomienie notify",
-   "bodyShape": "plain",
-   "intentTop": true
+   "bodyShape": "plain"
   },
   {
    "id": "c-availability-the-yellow-is-back",
@@ -5646,7 +5655,7 @@
   },
   {
    "id": "c-account-order-number",
-   "shelf": "t-account",
+   "shelf": "t-opening",
    "title": {
     "en": "Order number, where to find it",
     "pl": "Numer zamówienia, gdzie go znaleźć"
@@ -5656,12 +5665,11 @@
     "pl": "Czy mogę prosić o numer zamówienia, {NAME_VOCATIVE}? Jest na górze maila z potwierdzeniem. Jeśli trudno go znaleźć, wystarczy adres e-mail użyty przy zamówieniu, a zamówienie odszukam po nim."
    },
    "k": "numer number zamówienie order potwierdzenie confirmation",
-   "bodyShape": "plain",
-   "allIntents": true
+   "bodyShape": "plain"
   },
   {
    "id": "c-account-privacy-confirming-the-email",
-   "shelf": "t-account",
+   "shelf": "t-opening",
    "title": {
     "en": "Privacy, confirming the email",
     "pl": "Prywatność, potwierdzenie adresu"
@@ -5675,8 +5683,7 @@
     "pl": "Przed podaniem na czacie adresu, płatności lub faktury."
    },
    "k": "prywatność privacy potwierdzenie verify tożsamość identity adres address",
-   "bodyShape": "plain",
-   "allIntents": true
+   "bodyShape": "plain"
   },
   {
    "id": "c-account-ordering-without-one",

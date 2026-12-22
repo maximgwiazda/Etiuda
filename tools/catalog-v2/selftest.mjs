@@ -100,8 +100,8 @@ const SHOP = () => ({
     && (v2.cards[1].body.en.match(/^\[step\]$/gm) || []).length === 2
     && (v2.cards[2].body.en.match(/^\[alt\]$/gm) || []).length === 2,
     JSON.stringify(v2.cards[1].body.en.split(NL)[0]));
-  check('15 the card flags format 2 does not rename travel unchanged',
-    v2.cards[2].allIntents === true && v2.cards[2].lockLang === 'en' && v2.cards[0].allIntents === undefined);
+  check('15 the language pin travels, and a mark format 2 no longer has does not',
+    v2.cards[2].lockLang === 'en' && v2.cards[2].allIntents === undefined && v2.cards[0].lockLang === undefined);
   check('16 who becomes role, and facts is carried',
     JSON.stringify(v2.role) === '["customer"]' && v2.facts.length > 0);
   check('16b the sample marks itself in both directions, because the engine reads that mark',

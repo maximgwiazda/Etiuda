@@ -23,7 +23,7 @@ const CARD_PLAIN_FIELDS=["lockLang"];
    this set by hand and four had drifted, every one of them dropping a different member.
    The id belongs here rather than beside the markup for exactly that reason: a second list
    is a second thing to forget. */
-const CARD_FLAG_BOX={alt:"meAlt",seq:"meSeq",allIntents:"meAllIntents",intentTop:"meIntentTop"};
+const CARD_FLAG_BOX={alt:"meAlt",seq:"meSeq"};
 const CARD_FLAGS=Object.keys(CARD_FLAG_BOX);
 /* The flags with no box in Advanced: carried, compared and exported like the others, but a
    caller that does not hold one has not unticked it (overrideAgainstBase reads them only when carried). */

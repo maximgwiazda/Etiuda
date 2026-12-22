@@ -57,12 +57,11 @@ function v2Fns() {
     "function v2Extra(", "function v2Restore(", "function v2ChangedAt(",
     "const CARD_KEY=", "const REQ_KEY=", "const V2_RUNTIME_FIELD=", "function v2ColKey(",
     "const CAT_LABEL_KEY=", "function v2CatKey(",
-    'const CARD_FLAGS=["allIntents"',
     "function v2Mark(", "function v2Unmark(", "function v2AltLabel(", "function v2PartText(",
     "function catalogToV2(",
     "function catalogFromV2(",
   ].map(m => extractDecl(src, m)).join("\n");
-  return new Function(decls + "\nreturn {v2Problems,v2SignedBytes,v2SigState,catalogFromV2,"
+  return new Function(decls + "\nreturn {v2Problems,v2SignedBytes,v2SigState,catalogFromV2,catalogToV2,v2ContentHash,"
     + "v2RingRead,V2_RING_FORMAT,V2_RING_KIND,V2_RING_FILE,V2_HARNESS_TEST_KEYID,"
     + "v2TeamRead,v2TeamSigState,V2_TEAM_FORMAT,V2_TEAM_KIND,V2_TEAM_FILE,"
     + "V2_HARNESS_TEST_PUB,"
@@ -369,6 +368,29 @@ async function main() {
      && t8[1].problems[0] === "team recovery: wanted the team's current key under a passphrase, the team stands without it",
      "88k THE CONTROL: a recovery copy of another kdf, epoch, cost, cipher, salt, iv or ct length, or not an object, is"
      + " dropped with one line and the team stands: " + t8.map(r => r.problems.length).join(","));
+
+  /* A CATALOG FROM BEFORE THE TWO MARKS WENT. The signature and the hash cover the file as written, so it verifies
+     and opens as before; the runtime and an export hold neither mark, nor carry one in ext. */
+  const older = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "invented", "sample-catalog.ec"), "utf8"));
+  const marksIn = list => list.reduce((n, c) => n + ["allIntents", "intentTop"].filter(k => k in c || (c.ext && k in c.ext)).length, 0);
+  older.hash = v2.v2ContentHash(older);
+  const olderKeys = v2.v2RingRead(JSON.stringify({ format: v2.V2_RING_FORMAT, kind: v2.V2_RING_KIND,
+    keys: [entry(older.id, keyId, pair.publicKey)] })).ring;
+  const olderSigned = attachSig(v2, older, v2.V2_SIG_ALG, keyId, pair.privateKey);
+  const olderState = await v2.v2SigState(olderSigned, olderKeys);
+  ok(marksIn(olderSigned.cards) === 4 && olderState === v2.V2_SIG_VALID && opens(v2, olderSigned).ok,
+     "8m an older signed and hashed catalog with both marks verifies and opens: " + marksIn(olderSigned.cards)
+     + " marks in the file, " + olderState + " " + opens(v2, olderSigned).why);
+  const held = v2.catalogFromV2(olderSigned), back = v2.catalogToV2(held);
+  ok(marksIn(held.cards) === 0 && marksIn(back.cards) === 0 && back.cards.length === older.cards.length,
+     "8M and neither the runtime nor an export holds a mark: " + marksIn(held.cards) + " held, " + marksIn(back.cards) + " written");
+
+  const supporting = new Set(fixture.tags.filter(t => t.supporting).map(t => t.id));
+  const moved = ["c-care-the-dishwasher", "c-availability-back-in-stock", "c-account-order-number",
+    "c-account-privacy-confirming-the-email"].map(id => fixture.cards.find(c => c.id === id));
+  ok(marksIn(fixture.cards) === 0 && moved.every(c => c && supporting.has(c.shelf)),
+     "8n the sample carries no mark, and the four replies that had one stand in supporting categories: "
+     + marksIn(fixture.cards) + " marks, " + moved.map(c => c && c.shelf).join(","));
 
   console.log(fails ? "RESULT: FAIL, " + fails + " of " + n + " failed"
                     : "RESULT: OK, " + n + " checks");

@@ -143,9 +143,7 @@ function currentCatalog(opts){
     icons:(()=>{ const o={}; Object.keys(cats).forEach(k=>{ const v=catIconKey(k); if(v) o[k]=v; }); return o; })(),
     colors:(()=>{ const o={}; Object.keys(cats).forEach(k=>{ const v=catSlot(k); if(v>=0) o[k]=v; }); return o; })(),
     roles:{ always:ALWAYS_CATS.filter(k=>cats[k]),
-            /* `opener` is not written: the role no longer exists. An older build reading this
-               file simply finds none declared, which is the correct outcome - its cards carry
-               their own "linked to every intent" flag either way. */ },
+            /* `opener` is not written: the role no longer exists, and a reader finds none declared. */ },
     /* No `cat`: nothing reads it to decide anything - it was written only so a catalog
        round-tripped, and an export from here does not carry it. */
     /* topicPl is ABSENT, not empty, when no intent has one - `{topicPl:undefined}` still

@@ -24,7 +24,7 @@ import { drawPills } from "./tabs.js";
 import { t, catalogCountsLine, counted, toast, translateTree, offerUndo, dateWords, hugDottedGround, setGroundText, uiLang } from "./ui-lang.js";
 import { isFavourite, isIntentFavourite, pack, whoOptions, savePack } from "./pack.js";
 import { removeCard, removeIntent, setIntentHidden, syncIntentOrder, toggleFavourite, toggleIntentFavourite } from "./favourites.js";
-import { primaryCatKeys, intentCardCounts, allIntentCardCount, normalizeCardIntents } from "./card-intent.js";
+import { primaryCatKeys, intentCardCounts, normalizeCardIntents } from "./card-intent.js";
 import { catMarkHtml } from "./cat-identity.js";
 import { intentIdAt, intentIdxFromId, intentIsCustom, intentIsOverridden, intentOrder, isIntentHiddenIdx } from "./intent-id.js";
 import { applyCatsToGlobal, removeCategory, catPackKey, catCatalogLabel } from "./cat-set.js";
@@ -147,7 +147,6 @@ function mgCardRepliesHtml(m){
 }
 
 function mgCardIntentsText(m){
-  if(m.allIntents) return t("every scenario");
   const links = normalizeCardIntents(m);
   if(!links.length) return "";
   const firstIdx = intentIdxFromId(links[0]);
@@ -158,7 +157,6 @@ function mgCardIntentsText(m){
 }
 
 function mgCardIntentsHtml(m){
-  if(m.allIntents) return '<i class="lw-src">' + esc(t("every scenario")) + '</i>';
   const links = normalizeCardIntents(m);
   if(!links.length) return "";
   const firstIdx = intentIdxFromId(links[0]);
@@ -923,7 +921,7 @@ function mgShowHiddenBtn(kind,n){
 let mgIntentCardsCache=null;
 
 /* Builds a lookup of cards linked to each intent, ordered:
-   favourites first, then marked intentTop, then the Library tree's own order
+   favourites first, then the Library tree's own order
    (categories in bar order, then mgCardCmp). Hidden cards are excluded. */
 function mgIntentCardsMap(){
   const map=new Map();
@@ -942,9 +940,6 @@ function mgIntentCardsMap(){
       const fa=isFavourite(a.m.id)?0:1;
       const fb=isFavourite(b.m.id)?0:1;
       if(fa!==fb) return fa-fb;
-      const ta=a.m.intentTop?0:1;
-      const tb=b.m.intentTop?0:1;
-      if(ta!==tb) return ta-tb;
       const ca=catSortIdx(a.m.c);
       const cb=catSortIdx(b.m.c);
       if(ca!==cb) return ca-cb;
@@ -1188,10 +1183,7 @@ function applyLibView(page){
   if(title) setGroundText(title, q?String(libQuery||"").trim():(sec?sec.name:""));
   if(lede){
     const n=countEl&&countEl.textContent?countEl.textContent.trim():"";
-    /* Cards linked to every intent are said once here, not on each row, and only when there are any. */
-    const every=sec&&sec.key==="intents"?allIntentCardCount():0;
-    const everyLine=every?t("Replies linked to every scenario: {N}.").replace("{N}",every)+" ":"";
-    setGroundText(lede, !sec||q?"":(sec.key==="catmac"&&n)?(n+". "+sec.lede):(sec.key==="intents")?((n?t("Scenarios: {N}.").replace("{N}",n)+" ":"")+everyLine+sec.lede):sec.lede);
+    setGroundText(lede, !sec||q?"":(sec.key==="catmac"&&n)?(n+". "+sec.lede):(sec.key==="intents")?((n?t("Scenarios: {N}.").replace("{N}",n)+" ":"")+sec.lede):sec.lede);
   }
   libCountsShown(page, q, names);
   hugDottedGround(page.querySelector("#libPage") || page);
