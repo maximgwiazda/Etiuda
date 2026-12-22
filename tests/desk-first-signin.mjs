@@ -562,7 +562,9 @@ async function countPending(url, how) {
   /* A copy is counted once the clipboard has answered, so the scene waits for that answer, and goes on before the count is written. */
   const was = await page.evaluate(async () => {
     const d = JSON.parse(sessionStorage.getItem("desk")), was = JSON.stringify(Object.entries(d).filter(([k]) => /(^e|~)(Stats|Days)$/.test(k)));
-    document.querySelector("#list .card .txt").click();
+    /* A reply with an empty place is not copied, so not counted either: one that is whole. */
+    const whole = [...document.querySelectorAll("#list .card")].find(c => { const m = findCard(c.dataset.id), l = cardLang(m), p = parts(m, l)[0]; return p && c.querySelector(".txt") && !fillForCopy(p, m, l).gap; });
+    whole.querySelector(".txt").click();
     await new Promise(r => setTimeout(r, 100));
     return was;
   });
