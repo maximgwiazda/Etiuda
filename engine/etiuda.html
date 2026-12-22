@@ -26690,6 +26690,8 @@ What is typed here stays in this browser.`;
     let bottom = 0;
     const header = document.querySelector("header");
     if (header) bottom = Math.max(bottom, header.getBoundingClientRect().bottom);
+    const band = document.getElementById("doorBand");
+    if (band && !band.hidden) bottom = Math.max(bottom, band.getBoundingClientRect().bottom);
     return Math.ceil(bottom);
   }
   function syncRailGeometry() {
@@ -26867,7 +26869,7 @@ What is typed here stays in this browser.`;
       scheduleRailGeometry();
       syncFactsGeometry();
     });
-    ["header", "#pillsSlot", "#pills"].forEach((sel) => {
+    ["header", "#doorBand", "#pillsSlot", "#pills"].forEach((sel) => {
       const el = document.querySelector(sel);
       if (el) railRO.observe(el);
     });
