@@ -110,7 +110,7 @@ function mergeFacts(base,mine,theirs){
   const out=[];
   let held=[], both=false;
   /* The agent's lines wait here until the catalog's own changes about them are written, then stand under them. */
-  const put=()=>{ if(held.some(l=>l.trim())) out.push(...held); held=[]; };
+  const put=()=>{ out.push(...held); held=[]; };
   for(let p=0;p<=o.length;p++){
     if(!own.rep[p] && !own.ins[p]) put();
     out.push(...(cat.ins[p]||[]));
@@ -122,7 +122,7 @@ function mergeFacts(base,mine,theirs){
     else{
       const kept=wrote(m);
       out.push(...c);
-      held.push(...kept);
+      if(kept.some(l=>l.trim())) held.push(...kept);
       if(kept.some(l=>l.trim())) both=true;
     }
   }

@@ -25507,7 +25507,7 @@ What is typed here stays in this browser.`;
     const out = [];
     let held2 = [], both = false;
     const put2 = () => {
-      if (held2.some((l) => l.trim())) out.push(...held2);
+      out.push(...held2);
       held2 = [];
     };
     for (let p = 0; p <= o.length; p++) {
@@ -25525,7 +25525,7 @@ What is typed here stays in this browser.`;
       } else {
         const kept = wrote(m);
         out.push(...c);
-        held2.push(...kept);
+        if (kept.some((l) => l.trim())) held2.push(...kept);
         if (kept.some((l) => l.trim())) both = true;
       }
     }
