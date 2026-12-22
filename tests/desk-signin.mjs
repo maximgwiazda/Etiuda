@@ -105,7 +105,7 @@ const NAMES = ["SIGNIN_PROVIDERS", "signinOffered", "signinNonce", "signinAuthor
 NAMES.push("SIGNIN_TRACE_ASKED", "signinTraceLine", "signinTraceSaid");
 NAMES.push("signinLanding", "signinLandingHtml", "signinLandingCsp", "SIGNIN_LAND_MS");
 NAMES.push("signinAccessFor", "signinClaims", "signinPinOk");
-NAMES.push("signinJoinOf", "signinJoinSettle", "signinMoveOk");
+NAMES.push("signinJoinOf", "signinJoinSettle", "signinKnockOwed", "signinMoveOk");
 NAMES.push("signinWorks", "signinViewOf", "signinClockObserve", "signinClockRead", "signinClockText", "signinClockBytes", "signinVerified");
 NAMES.push("signinBuyOf", "signinBuyKept");
 NAMES.push("signinLeftOf", "signinLeftSeen");
@@ -3909,7 +3909,7 @@ CASES.doorsFile = s => {
 CASES.knockFile = s => {
   const back = h => s.signinFileRead(s.signinFileText({ held: h })).held, team = "t-0123456789abcdef", lead = "ef".repeat(32);
   const owed = back(heldOf({ joinKnock: { team, lead } })).joinKnock;
-  return !!owed && JSON.stringify(owed) === JSON.stringify({ team, lead }) && !("joinKnock" in back(heldOf({ joinKnock: team })))
+  return !!owed && JSON.stringify(owed) === JSON.stringify({ team, lead }) && back(heldOf({ joinKnock: { team, lead, over: 7 } })).joinKnock.over === 7 && !("joinKnock" in back(heldOf({ joinKnock: team })))
     && !("joinKnock" in back(heldOf({ joinKnock: { team: "t-xyz", lead } }))) && !("joinKnock" in back(heldOf({ joinKnock: { team, lead: "EF".repeat(32) } })))
     && !("joinKnock" in back(heldOf({ joinKnock: { team } }))) && !("joinKnock" in back(heldOf({ joinKnock: 7 }))) && !("joinKnock" in back(heldOf({})));
 };
@@ -7675,7 +7675,7 @@ if (!PLANTS_OFF) {
     "const doors = signinDoorsOk(j.doors, packed), signed = doors.length > 0;"], "doorsSigned");
   await plant("dsp109", ["if (signinDoorsSigned(doors, sig, out.held.cert)) Object.assign(out.held, { doors: doors, doorsSig: sig }); /* plant:file-doors-signed */",
     "Object.assign(out.held, { doors: doors, doorsSig: sig });"], "doorsFile");
-  await plant("dsjkp1", ["if (out.held && h.joinKnock && /^t-[0-9a-f]{16}$/.test(String(h.joinKnock.team)) && /^[0-9a-f]{64}$/.test(String(h.joinKnock.lead))) out.held.joinKnock = { team: String(h.joinKnock.team), lead: String(h.joinKnock.lead) }; /* plant:knock-file */", ""], "knockFile");
+  await plant("dsjkp1", ["if (out.held && h.joinKnock && /^t-[0-9a-f]{16}$/.test(String(h.joinKnock.team)) && /^[0-9a-f]{64}$/.test(String(h.joinKnock.lead))) out.held.joinKnock = Object.assign({ team: String(h.joinKnock.team), lead: String(h.joinKnock.lead) }, Number.isSafeInteger(h.joinKnock.over) ? { over: h.joinKnock.over } : {}); /* plant:knock-file */", ""], "knockFile");
   await plantWire("dsp110", ["  if (!signinDoorsSigned(held.doors, held.doorsSig, held.cert)) return []; /* plant:door-shown-signed */\n", ""], "doorsShownSigned");
   /* The page's half, imported again with the line planted. */
   const plantPage = async (id, swap, name) => {

@@ -11078,7 +11078,7 @@ function signinJoinSettle(held, n, said, now) {
   if (!out.invited.length) delete out.invited;
   if (said === "waiting") Object.assign(out, { joinWait: lead }, lead === "-" || asked.indexOf(lead) >= 0 ? {} : { asked: asked.concat([lead]).slice(0, 8) }); /* plant:join-wait */
   /* The knock a Join owes at its team's door under its lead's key, kept past an accepted or waiting Join until a renewal hands that door (signinJoinKnockOf). */
-  if ((said === "waiting" || said === "accepted") && inv.team && inv.lead.key) out.joinKnock = { team: inv.team, lead: inv.lead.key }; /* plant:join-knock */
+  if ((said === "waiting" || said === "accepted") && inv.team && inv.lead.key) out.joinKnock = signinKnockOwed(held, inv.team, inv.lead.key); /* plant:join-knock */
   else if (said === "accepted") delete out.joinKnock; /* plant:knock-accepted */
   /* An invitation naming no team and no key (one the provider does not vouch) owes its knock only once a later answer names the door its
      confirmation seated (signinConfirmedOf): until then the Join is a request waiting for the lead, and knocks nothing. A press answered
@@ -11117,23 +11117,35 @@ function signinConfirmedOf(v, cert) {
 function signinConfirmKnock(out, confirmed) {
   const c = out.joinConfirm && typeof out.joinConfirm === "object" ? out.joinConfirm : null;
   if (!c || !confirmed || confirmed.licence !== c.licence) return; /* plant:confirm-licence */
-  out.joinKnock = { team: confirmed.team, lead: confirmed.key };
+  out.joinKnock = signinKnockOwed(out, confirmed.team, confirmed.key);
   delete out.joinConfirm;
 }
 /* Whether this account leads `team`, by the teams its seat names as theirs (`own`). */
 function signinLeads(held, team) { return Array.isArray(held.own) && held.own.some(x => x.team === team); }
+/* The knock owed at the door of `team` under `lead`: `over` is the time of an order elsewhere that stood when the Join was made. */
+function signinKnockOwed(held, team, lead) {
+  const o = held && held.orders && held.orders.joining;
+  return Object.assign({ team: team, lead: lead }, o && o.team !== team ? { over: o.at } : {});
+}
+/* A knock still owed goes once a join or a move of this desk begins: it brings the desk to that team, or takes the person elsewhere. */
+function signinKnockGone() {
+  const h = signinState().held;
+  if (h && h.joinKnock) { delete h.joinKnock; signinSave(); }
+}
 /* The door a Join left waiting is owed, once the seat it waited for hands it: its place among the doors `shown`, and `held` without the
    debt, so it is knocked once; -1 and `held` as it was where no door of that team under the inviting lead's key is shown. Two leads'
    doors may name one team id, so the team alone picks none. Where the Join moved the person, the order that names the team brings this
    desk there (signinMoveNow, signinOrderNow), so at the door shown the debt goes without a knock; but at that of a team this account leads,
-   which no order joins, the knock is the person's press. An order that came before the door pays nothing. */
-function signinJoinKnockOf(held, shown) {
+   which no order joins, the knock is the person's press. An order that came before the door pays nothing. The debt goes unpaid where this desk
+   is `on` that team already, or a later order takes the person elsewhere. */
+function signinJoinKnockOf(held, shown, on) {
   const k = held && held.joinKnock && typeof held.joinKnock === "object" ? held.joinKnock : {};
   const team = typeof k.team === "string" ? k.team : "", lead = typeof k.lead === "string" ? k.lead : "";
   const want = held && held.orders && held.orders.joining;
   const d = team && lead ? (shown || []).find(x => held.doors[x.n] && held.doors[x.n].team === team && held.doors[x.n].lead === lead) : null; /* plant:knock-team */
-  if (!d) return { n: -1, held: held };
-  if (want && want.team === team && !signinLeads(held, team)) {
+  const gone = !!team && (on === true || (!!want && want.team !== team && want.at !== k.over)); /* plant:knock-gone */
+  if (!d && !gone) return { n: -1, held: held };
+  if (gone || (want && want.team === team && !signinLeads(held, team))) {
     const paid = Object.assign({}, held);
     delete paid.joinKnock;
     return { n: -1, held: paid };
@@ -11613,7 +11625,7 @@ function signinFileRead(text, packed) {
   if (out.held) Object.assign(out.held, signinAskedWords(signinAskedOf(Array.isArray(h.asked) ? h.asked.map(n => ({ lead: { name: n } })) : null))); /* plant:asked-file */
   if (out.held) Object.assign(out.held, signinInvitedWords(signinInvitedOf(h.invited)), signinJoinWaitKept(h, out.held) ? { joinWait: h.joinWait } : {});
   if (out.held && h.joinConfirm && /^[0-9a-f]{32}$/.test(String(h.joinConfirm.licence)) && Number.isSafeInteger(h.joinConfirm.at) && h.joinConfirm.at > 0) out.held.joinConfirm = { licence: String(h.joinConfirm.licence), at: h.joinConfirm.at }; /* plant:confirm-file */
-  if (out.held && h.joinKnock && /^t-[0-9a-f]{16}$/.test(String(h.joinKnock.team)) && /^[0-9a-f]{64}$/.test(String(h.joinKnock.lead))) out.held.joinKnock = { team: String(h.joinKnock.team), lead: String(h.joinKnock.lead) }; /* plant:knock-file */
+  if (out.held && h.joinKnock && /^t-[0-9a-f]{16}$/.test(String(h.joinKnock.team)) && /^[0-9a-f]{64}$/.test(String(h.joinKnock.lead))) out.held.joinKnock = Object.assign({ team: String(h.joinKnock.team), lead: String(h.joinKnock.lead) }, Number.isSafeInteger(h.joinKnock.over) ? { over: h.joinKnock.over } : {}); /* plant:knock-file */
   if (out.held && h.org && typeof h.org === "object") out.held.org = { tid: SIGNIN_TENANT.test(String(h.org.tid)) ? String(h.org.tid).toLowerCase() : "", /* plant:org-file */
     hd: typeof h.org.hd === "string" && h.org.hd.length <= 253 ? h.org.hd.toLowerCase() : "" };
   if (out.held && out.held.cert) {
@@ -12098,6 +12110,7 @@ function signinDoorJoin(n, chose) {
   /* The teams this desk was taken off are left once the request is written (signinDoorLeaves), so Cancel before then puts every pin
      back; where machine policy holds one, the press changes nothing. */
   if (inviteStays(d.team)) return Object.assign({}, joinView(), { refused: "door" });
+  if (typeof signinKnockGone === "function") signinKnockGone(); /* plant:knock-gone-join */
   const nonce = crypto.randomBytes(32).toString("hex");
   const before = inviteBeforeFor(d.team, teamJoin);
   const pins = !teamPins[d.team] || (typeof orderUnpins === "function" && orderUnpins(held, d)); /* the key it is pinned under is this door's */
@@ -12173,7 +12186,7 @@ async function signinJoinNow(n, own) {
   try { res = body ? await signinIo({ loop: null }).serviceAsk(storeServiceAt("ask"), body) : null; } catch { res = null; }
   const said = signinJoinOf(res);
   if (signinState().held !== held) return { refused: "join" };
-  if (mine) st.held = said === "accepted" ? Object.assign({}, held, { joinKnock: { team: mine.team, lead: mine.key } }) : held;
+  if (mine) st.held = said === "accepted" ? Object.assign({}, held, { joinKnock: signinKnockOwed(held, mine.team, mine.key) }) : held;
   else st.held = signinOfferSettle(held, n, said);
   signinSave();
   if (said === "accepted") {
@@ -12187,7 +12200,8 @@ async function signinJoinNow(n, own) {
 /* After a renewal: the knock a waiting Join owes, at the door of its team the renewal handed, as an accepted Join knocks; the debt is
    written gone before the knock, so no later renewal knocks again. True where it knocked. */
 function signinJoinKnockNow() {
-  const s = signinState(), k = signinJoinKnockOf(s.held, signinDoorsShown(s.held, Date.now()));
+  const s = signinState(), owed = s.held && s.held.joinKnock ? s.held.joinKnock.team : "";
+  const k = signinJoinKnockOf(s.held, signinDoorsShown(s.held, Date.now()), !!owed && (teamPinStands(owed) || (!!teamJoin && teamJoin.team === owed)));
   if (k.held !== s.held) { s.held = k.held; signinSave(); }
   if (k.n < 0) return false;
   signinDoorJoin(k.n, true);
@@ -12262,6 +12276,7 @@ function signinMoveNow(ordered) {
   }
   const me = branchIdentity(true);
   if (!me) return false;
+  if (typeof signinKnockGone === "function") signinKnockGone(); /* plant:knock-gone-move */
   /* A move not yet settled is superseded, never dropped: every team it would have let go, and its own new team, is let go at this
      move's settle, and the desk goes on showing the team it showed. */
   const prior = teamMove && !teamMove.held ? teamMove : null, shows = prior ? (prior.shows || prior.from) : from;
