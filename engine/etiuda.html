@@ -8891,6 +8891,24 @@ What is typed here stays in this browser.`;
     "maintenance␟this start": "to uruchomienie",
     "maintenance␟after a crash": "po awarii",
     "maintenance␟last crash": "ostatnia awaria",
+    "maintenance␟{LIST} (primary {LANG})": "{LIST} (główny: {LANG})",
+    "maintenance␟≤640 tight fills": "≤640 ciaśniejsze wypełnienia",
+    "maintenance␟≤560 strip clipped": "≤560 przycięty pasek",
+    "maintenance␟desktop": "pełny układ",
+    "maintenance␟{H} of {S} from y {Y}": "{H} z {S} od y {Y}",
+    "maintenance␟{W}px  (fits {N} at {F}px)": "{W}px  (mieści {N} po {F}px)",
+    "maintenance␟{P}px  ({O}px past the reading cap)": "{P}px  ({O}px ponad szerokość czytania)",
+    "maintenance␟{N} KB in {K} keys": "{N} KB, kluczy: {K}",
+    "maintenance␟{N} copies, {D} days": "kopie: {N}, dni: {D}",
+    "maintenance␟{N} copies, {D} days since {DATE}": "kopie: {N}, dni: {D}, od {DATE}",
+    "maintenance␟restored from {DATE}": "przywrócona z {DATE}",
+    "maintenance␟supported": "obsługiwane",
+    "maintenance␟NOT SUPPORTED": "NIEOBSŁUGIWANE",
+    "maintenance␟on (system)": "wł. (system)",
+    "maintenance␟on (system, and Animations off)": "wł. (system, a Animacje wyłączone)",
+    "maintenance␟on (Animations off)": "wł. (Animacje wyłączone)",
+    "maintenance␟{N}px window (met)": "okno {N}px (spełniony)",
+    "maintenance␟{N}px window (not met - panel auto-hides)": "okno {N}px (niespełniony, panel chowa się sam)",
     "maintenance␟ordinary": "zwykłe",
     "maintenance␟desk backup": "kopia zapasowa danych",
     "maintenance␟not needed": "niepotrzebna",
@@ -40937,7 +40955,11 @@ What is typed here stays in this browser.`;
   function mtReadings() {
     const S = mtSafe, r = [];
     const sec = (title) => r.push({ sec: title });
-    const row2 = (k, v, warn, panelOnly) => r.push({ k, v, warn: !!warn, panelOnly: !!panelOnly });
+    const fill2 = (s, f) => Object.keys(f || {}).reduce((o, k) => o.split("{" + k + "}").join(String(f[k])), s);
+    const row2 = (k, v, warn, panelOnly) => {
+      const f = typeof v === "function" ? v : null;
+      r.push({ k, v: f ? S(() => f(fill2)) : v, said: f ? S(() => f((s, o) => fill2(tc("maintenance", s), o))) : null, warn: !!warn, panelOnly: !!panelOnly });
+    };
     sec("Engine");
     row2("version", S(() => E_VERSION));
     row2("running from", S(() => location.protocol === "file:" ? "file://" : location.origin));
@@ -40956,7 +40978,7 @@ What is typed here stays in this browser.`;
     if (!edName || edName.e || edName.r == null) row2("date", edName === void 0 ? "unavailable" : edName && edName.e || "-");
     row2("replies / texts", S(() => cards.length + " / " + catalogMacroCount({ cards })));
     row2("scenarios / categories", S(() => intentOrder.length + " / " + Object.keys(CATS).length));
-    row2("content languages", S(() => CONTENT_LANGS.join(", ") + " (primary " + CONTENT_LANGS[0] + ")"));
+    row2("content languages", (say) => say("{LIST} (primary {LANG})", { LIST: CONTENT_LANGS.join(", "), LANG: CONTENT_LANGS[0] }));
     row2("showing", S(() => lang));
     row2("replies in one language", S(() => {
       const others = CONTENT_LANGS.slice(1);
@@ -40980,29 +41002,29 @@ What is typed here stays in this browser.`;
     row2("signature", S(() => mtSignature()));
     sec("Layout");
     row2("window", S(() => innerWidth + " x " + innerHeight));
-    row2("layout rungs", S(() => {
+    row2("layout rungs", (say) => {
       const a = [];
-      if (matchMedia("(max-width:640px)").matches) a.push("≤640 tight fills");
-      if (matchMedia("(max-width:560px)").matches) a.push("≤560 strip clipped");
-      return a.length ? a.join(", ") : "desktop";
-    }));
-    row2("scroll region", S(() => {
+      if (matchMedia("(max-width:640px)").matches) a.push(say("≤640 tight fills"));
+      if (matchMedia("(max-width:560px)").matches) a.push(say("≤560 strip clipped"));
+      return a.length ? a.join(", ") : say("desktop");
+    });
+    row2("scroll region", (say) => {
       const sc = pageScroller();
       if (!sc) return "-";
       const r2 = sc.getBoundingClientRect();
-      return Math.round(r2.height) + " of " + sc.scrollHeight + " from y " + Math.round(r2.top);
-    }));
+      return say("{H} of {S} from y {Y}", { H: Math.round(r2.height), S: sc.scrollHeight, Y: Math.round(r2.top) });
+    });
     row2("locked open", S(() => railLocked() ? "scenario panel" : "nothing"));
     row2("columns", S(() => {
       const n = colCount();
       return n + " (" + colMode() + ")";
     }));
-    row2("list width", S(() => {
+    row2("list width", (say) => {
       if (!list) return "-";
       const w = Math.round(list.getBoundingClientRect().width);
       const f = Math.round(COL_FLOOR * remPx());
-      return w + "px  (fits " + Math.max(1, Math.floor((w + COL_GAP) / (f + COL_GAP))) + " at " + f + "px)";
-    }));
+      return say("{W}px  (fits {N} at {F}px)", { W: w, N: Math.max(1, Math.floor((w + COL_GAP) / (f + COL_GAP))), F: f });
+    });
     row2("reply / text width", S(() => {
       const el = list && list.querySelector(".card .txt");
       if (!el) return "-";
@@ -41016,13 +41038,13 @@ What is typed here stays in this browser.`;
       p.remove();
       return Math.round(w) + "px / " + Math.round(w - pl - pr) + "px (" + Math.round((w - pl - pr) / ch) + "ch)";
     }));
-    row2("right padding", S(() => {
+    row2("right padding", (say) => {
       const el = list && list.querySelector(".card .txt");
       if (!el) return "-";
       const pr = parseFloat(getComputedStyle(el).paddingRight) || 0;
       const over = Math.max(0, Math.round(pr - 44));
-      return Math.round(pr) + "px" + (over ? "  (" + over + "px past the reading cap)" : "");
-    }, false));
+      return over ? say("{P}px  ({O}px past the reading cap)", { P: Math.round(pr), O: over }) : Math.round(pr) + "px";
+    });
     sec("Storage");
     {
       const lsBad = S(() => E_LS_OK) === "false", ssBad = S(() => E_SS_OK) === "false";
@@ -41033,14 +41055,14 @@ What is typed here stays in this browser.`;
       if (trouble) row2("not saved since", S(() => dateWords(trouble.since, { time: true })), true);
       row2("sessionStorage", ssBad ? "IN-MEMORY ONLY" : "OK", ssBad);
     }
-    row2("local memory used", S(() => {
+    row2("local memory used", (say) => {
       const ks = lsKeys();
       let n = 0;
       ks.forEach((k) => {
         n += (k.length + String(lsGet(k) || "").length) * 2;
       });
-      return Math.max(1, Math.round(n / 1024)) + " KB in " + ks.length + " keys";
-    }));
+      return say("{N} KB in {K} keys", { N: Math.max(1, Math.round(n / 1024)), K: ks.length });
+    });
     row2("namespace", S(() => E_NS));
     sec("Desk");
     row2("catalog folder", S(() => eHost() ? eHomeless(eCatalogFolder(), eDeskHome()) : ""));
@@ -41050,31 +41072,35 @@ What is typed here stays in this browser.`;
       const l = themeTrace().filter((x) => x[1] === "lost").pop();
       return l ? dateWords(l[4] || l[0], { time: true }) + ", " + l[2] + (l[3] != null ? " (" + l[3] + ")" : "") : "";
     }));
-    row2("desk backup", S(() => mtDeskBackup(eDeskRefused())), mtDeskBackup(eDeskRefused()) !== "not needed");
-    row2("statistics", S(() => {
+    row2("desk backup", (say) => {
+      const word = mtDeskBackup(eDeskRefused());
+      const at = word.indexOf("restored from ");
+      return at === 0 ? say("restored from {DATE}", { DATE: word.slice(14) }) : say(word);
+    }, mtDeskBackup(eDeskRefused()) !== "not needed");
+    row2("statistics", (say) => {
       const days = Object.keys(pack.days || {}).length;
       let n = 0;
       Object.values(pack.useCounts || {}).forEach((v) => {
         n += +v || 0;
       });
-      return n + " copies, " + days + " days" + (pack.daysSince ? " since " + pack.daysSince : "");
-    }));
+      return pack.daysSince ? say("{N} copies, {D} days since {DATE}", { N: n, D: days, DATE: pack.daysSince }) : say("{N} copies, {D} days", { N: n, D: days });
+    });
     sec("Display");
     row2("device pixel ratio", S(() => window.devicePixelRatio));
-    row2("backdrop-filter", S(() => CSS.supports("backdrop-filter", "blur(1px)") || CSS.supports("-webkit-backdrop-filter", "blur(1px)") ? "supported" : "NOT SUPPORTED"));
-    row2("reduced motion", S(() => {
+    row2("backdrop-filter", (say) => say(CSS.supports("backdrop-filter", "blur(1px)") || CSS.supports("-webkit-backdrop-filter", "blur(1px)") ? "supported" : "NOT SUPPORTED"));
+    row2("reduced motion", (say) => {
       const os = mgSystemStill();
       const off = lsGet("eMotionOff") === "1";
-      if (os && off) return "on (system, and Animations off)";
-      if (os) return "on (system)";
-      if (off) return "on (Animations off)";
-      return "off";
-    }));
+      if (os && off) return say("on (system, and Animations off)");
+      if (os) return say("on (system)");
+      if (off) return say("on (Animations off)");
+      return say("off");
+    });
     row2("forced colors", S(() => matchMedia("(forced-colors:active)").matches ? "ACTIVE" : "off"));
     sec("Scenario panel");
     row2("state", S(() => document.body.classList.contains("rail-on") ? "docked" : "hidden / overlay"));
     row2("panel width cap", S(() => railMaxWidth() + "px"));
-    row2("dock threshold", S(() => RAIL_DOCK_MIN + "px window (" + (innerWidth >= RAIL_DOCK_MIN ? "met" : "not met - panel auto-hides") + ")"));
+    row2("dock threshold", (say) => say(innerWidth >= RAIL_DOCK_MIN ? "{N}px window (met)" : "{N}px window (not met - panel auto-hides)", { N: RAIL_DOCK_MIN }));
     sec("Changes on this desk");
     row2("shortcuts rebound", S(() => {
       const raw = JSON.parse(lsGet("eShortcuts") || "null");
@@ -41300,7 +41326,7 @@ What is typed here stays in this browser.`;
         const th = (w) => '<span class="h">' + esc(tc("maintenance", w)) + "</span>";
         html += '<div class="mt-tab">' + th("") + x.tab.head.map(th).join("") + x.tab.rows.map((rw) => "<span>" + esc(tc("maintenance", rw[0])) + "</span>" + rw[1].map((v) => "<span>" + esc(String(v)) + "</span>").join("")).join("") + "</div>";
       } else {
-        html += '<div class="mt-row"><span class="k">' + esc(tc("maintenance", x.k)) + '</span><span class="v' + (x.warn ? " mt-warn" : "") + '">' + esc(tc("maintenance", x.v)) + "</span></div>";
+        html += '<div class="mt-row"><span class="k">' + esc(tc("maintenance", x.k)) + '</span><span class="v' + (x.warn ? " mt-warn" : "") + '">' + esc(x.said != null ? x.said : tc("maintenance", x.v)) + "</span></div>";
       }
     });
     if (open2) html += "</div>";
