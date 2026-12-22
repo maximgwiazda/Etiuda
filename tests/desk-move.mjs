@@ -105,6 +105,8 @@ function load(st, swap) {
     "const catalogPeek = text => ({ data: JSON.parse(text) });",
     "const isV2 = d => !!d && d.kind === \"etiuda-catalog\" && d.format === 2;",
     "const catalogSigValid = (d, pub, keyId) => !!d && !!d.sig && d.sig.by === pub && d.sig.keyId === keyId;",
+    /* No author but the lead publishes to these teams; another leader's catalog is tests/relay-authors.mjs's. */
+    "const teamTextChosen = () => ({ doc: null }), teamWhole = () => false, authorPub = () => null, RelayChannel = () => ({ authorsOf: () => [] });",
     "const editionRev = d => +d.rev || 0;",
     "const lineageOf = d => [String(d.id)];",
     "const contentStamp = () => st.stamp;",
