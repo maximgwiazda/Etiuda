@@ -473,7 +473,7 @@ function teamObject(deps) {
     if (what === "door") return answer(c.door(rt, body), r => ({ ok: true, refs: r.refs }));
     /* What was passed on goes at the end of its keep whether or not anyone of the team calls: the alarm rings for it. */
     if (what === "passed") { const r = c.passed(rt, body); if (r.ok) await arm(); return answer(r, x => ({ ok: true, passed: x.passed })); }
-    if (what === "passed/item") return answer(c.passedAct(rt, bearer(request), body), r => (r.ct === undefined ? { ok: true, id: r.id } : { ok: true, id: r.id, ct: r.ct }));
+    if (what === "passed/item") return answer(c.passedAct(rt, bearer(request), body), r => (r.ct === undefined ? { ok: true, id: r.id } : { ok: true, id: r.id, ct: r.ct, by: r.by }));
     if (what === "authors") return answer(c.authors(rt, body), r => ({ ok: true, authors: r.authors, ended: r.ended }));
     /* A person's store: a computer enrols or leaves by itself; a computer the cap or the leave takes off loses its sockets as any removal. */
     if (what === "enrol" || what === "leave") {

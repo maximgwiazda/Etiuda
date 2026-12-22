@@ -174,10 +174,14 @@ const doorBytes = (rt, t, refs) => Buffer.from("etiuda-relay-door\n" + rt + "\n"
 /* The permissions the lead has given, replacing the last list: each {by, over}, `by` signed by the lead on its own (blob.cjs) and `over`
    the blob of that catalog the team holds now, or null. */
 const authorsBytes = (rt, t, authors) => Buffer.from("etiuda-relay-authors\n" + rt + "\n" + t + "\n" + canon({ authors }), "utf8");
+/* One item as its author reads it: the lead's own signature over the permission, the item's id and the hash of its sealed bytes, kept and handed on
+   with it, so the author's Studio knows the leader's item from one the relay made. */
+const passedItemBytes = (rt, offer, id, sha) => Buffer.from("etiuda-relay-passed-item\n" + rt + "\n" + offer + "\n" + id + "\n" + sha, "utf8");
 /* The lead's items for authors: `put` each named by its id, its permission's id and the hash of its sealed bytes, `take` the ids taken back. */
 const passedBytes = (rt, t, put, take) => Buffer.from("etiuda-relay-passed\n" + rt + "\n" + t + "\n" + canon({ put, take }), "utf8");
-/* An author's answer to one, `said` sealed to the lead, signed by the author's key, so the lead's Studio reads it as the author's and not as the relay's word. */
-const passedAnswerBytes = (rt, offer, id, said) => Buffer.from("etiuda-relay-passed-answer\n" + rt + "\n" + offer + "\n" + id + "\n" + said, "utf8");
+/* An author's answer to one, `said` sealed to the lead, signed by the author's key, so the lead's Studio reads it as the author's and not as the relay's word. It names
+   the text it answers by its hash, so it never fits another one under the same id. */
+const passedAnswerBytes = (rt, offer, id, sha, said) => Buffer.from("etiuda-relay-passed-answer\n" + rt + "\n" + offer + "\n" + id + "\n" + sha + "\n" + said, "utf8");
 /* A desk's hello at the door, under a line of its own so that an ordinary hello's signature opens no door. It binds the desk's
    box, which the lead's answer and the request's seal are made with. */
 const doorHelloBytes = (rt, nonce, keyId, box) => Buffer.from("etiuda-relay-door-hello\n" + rt + "\n" + nonce + "\n" + keyId + "\n" + box + "\n", "utf8");
@@ -1485,7 +1489,8 @@ function createCore(deps) {
 
   /* THE LEAD PASSES SOMETHING ON TO THE AUTHOR OF A CATALOG, or takes it back. Signed by the lead over each item's id, permission and hash, fresh and
      later than the last taken. Only under a permission that stands. The same item again, its answer lost, changes nothing. An empty call reads
-     how each stands. The relay is told the sizes and the times, and never what an item says or whose work it is. */
+     how each stands. WHAT THE RELAY SEES: which team passed something on under which permission, how large it is, when, and when it was answered or
+     taken back. Not what it says, whose work it is, nor what the answer was. */
   function passed(rt, body) {
     const team = teamOf(rt);
     if (!team || team.store) return no("not-enrolled");
@@ -1493,12 +1498,14 @@ function createCore(deps) {
     if (blocked) return blocked;
     const b = bodyOf(body), put = b.put, take = b.take;
     if (!Array.isArray(put) || !Array.isArray(take) || put.length > ADDRESSED_MAX || take.length > PASSED_ROWS || !Number.isSafeInteger(b.t)) return no("bad-signature");
-    if (!put.every(x => plain(x) && Object.keys(x).sort().join() === "ct,id,offer" && is(HEX32, x.id) && is(HEX32, x.offer) && is(B64URL, x.ct)) || !take.every(x => is(HEX32, x))
+    if (!put.every(x => plain(x) && Object.keys(x).sort().join() === "ct,id,offer,sig" && is(HEX32, x.id) && is(HEX32, x.offer) && is(B64URL, x.ct)) || !take.every(x => is(HEX32, x))
       || new Set(put.map(x => x.id)).size !== put.length) return no("bad-signature");
+    if (put.some(x => take.indexOf(x.id) > -1)) return no("bad-signature"); /* plant:passed-both */
     if (put.some(x => x.ct.length > Math.ceil(ADDRESSED_BYTES * 4 / 3))) return no("blob-size"); /* plant:passed-size */
     if (!fresh(b.t)) return no("nonce-stale");
     const named = put.map(x => ({ id: x.id, offer: x.offer, sha: sha256(x.ct) }));
     if (!verified(team.lead.pub, passedBytes(rt, b.t, named, take), b.sig)) return no("bad-signature"); /* plant:passed-lead */
+    if (!put.every((x, i) => verified(team.lead.pub, passedItemBytes(rt, x.offer, x.id, named[i].sha), x.sig))) return no("bad-signature"); /* plant:passed-item-sig */
     const lapsedLead = leadSeat(team, b.seat, put.length === 0);
     if (lapsedLead) return lapsedLead;
     const was = store.get("passedT");
@@ -1509,14 +1516,15 @@ function createCore(deps) {
     if (!put.every(x => rows.some(r => r.by.id === x.offer && r.by.lead === team.lead.pub))) return no("author-ended"); /* plant:passed-standing */
     const held = passedRows(), fresh2 = named.filter(x => !held.some(m => m.id === x.id));
     if (named.some(x => held.some(m => m.id === x.id && (m.sha !== x.sha || m.offer !== x.offer)))) return no("superseded");
-    const waits = offer => held.filter(m => m.offer === offer && !m.said && take.indexOf(m.id) < 0).length + fresh2.filter(x => x.offer === offer).length;
-    if (fresh2.some(x => waits(x.offer) > ADDRESSED_MAX) || held.length + fresh2.length > PASSED_ROWS) return no("recipient-full"); /* plant:passed-count */
+    const stays = held.filter(m => take.indexOf(m.id) < 0); /* plant:passed-credit */
+    const waits = offer => stays.filter(m => m.offer === offer && !m.said).length + fresh2.filter(x => x.offer === offer).length;
+    if (fresh2.some(x => waits(x.offer) > ADDRESSED_MAX) || stays.length + fresh2.length > PASSED_ROWS) return no("recipient-full"); /* plant:passed-count */
     store.atomic(() => {
       store.put("passedT", b.t);
       for (const m of held) if (take.indexOf(m.id) > -1) { store.del("pass:" + m.id); store.del("passct:" + m.id); }
       for (const x of fresh2) {
-        const ct = put.find(p => p.id === x.id).ct;
-        store.put("pass:" + x.id, { id: x.id, offer: x.offer, sha: x.sha, at: clock(), size: ct.length });
+        const { ct, sig } = put.find(p => p.id === x.id);
+        store.put("pass:" + x.id, { id: x.id, offer: x.offer, sha: x.sha, by: sig, at: clock(), size: ct.length });
         store.put("passct:" + x.id, ct);
       }
     });
@@ -1537,8 +1545,8 @@ function createCore(deps) {
     if (!row || row.by.lead !== team.lead.pub || row.by.author.keyId !== s.key) return no("missing"); /* plant:passed-own */
     const lic = teamLicence(), seat = s.seat, pub = row.by.author.public;
     if (lic === null || !plain(seat) || seat.licence !== lic || seat.pub !== pub || clock() >= seat.until || freedBefore(seat, pub)) return no("seat-lapsed"); /* plant:passed-seat */
-    if (b.said === undefined) return m.said ? no("missing") : { ok: true, id: m.id, ct: store.get("passct:" + m.id) };
-    if (!is(B64URL, b.said) || b.said.length > PASSED_SAID || !verified(pub, passedAnswerBytes(rt, m.offer, m.id, b.said), b.sig)) return no("bad-signature"); /* plant:passed-answer-sig */
+    if (b.said === undefined) return m.said ? no("missing") : { ok: true, id: m.id, ct: store.get("passct:" + m.id), by: m.by };
+    if (!is(B64URL, b.said) || b.said.length > PASSED_SAID || !verified(pub, passedAnswerBytes(rt, m.offer, m.id, m.sha, b.said), b.sig)) return no("bad-signature"); /* plant:passed-answer-sig */
     if (m.said) return m.said === b.said ? { ok: true, id: m.id } : no("superseded");
     store.atomic(() => {
       store.del("passct:" + m.id); /* plant:passed-erase */
@@ -3224,7 +3232,7 @@ module.exports = {
   SESSIONS_MAX, SESSION_SHARE, KEYS_MAX, SINCE_MAX, SINCE_ROWS_MAX, ROOT_PUB, GRANT_MAX_MS, WORK_AFTER_MS, READ_AFTER_MS, TRIAL_KEEP_MS, lapseOf, keptGrant, canon, createBytes, create2Bytes, devicesBytes, invitesBytes, helloBytes,
   LEAD_PREFIX, leadBytes, judgeLead,
   DOOR_REFS_MAX, DOOR_CERT_MAX, DOOR_LIVE_MAX, DOOR_MOVE_LIVE_MAX, DOOR_PER_PERSON, DOOR_PER_ADDRESS, DOOR_RATE_MAX, DOOR_RATE_MS, DOOR_UNSENT_MS, DOOR_TRY_SHARE, CERT_SPAN_MS, SEAT_MARGIN_MS, POOLED_GRACE_MS, SEAT_QUIET_MS, FREED_MAX,
-  doorBytes, doorHelloBytes, authorsBytes, passedBytes, passedAnswerBytes, PASSED_ROWS, PASSED_SAID, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, wholeBytes, STORE_DEVICES_MAX,
+  doorBytes, doorHelloBytes, authorsBytes, passedBytes, passedItemBytes, passedAnswerBytes, PASSED_ROWS, PASSED_SAID, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, wholeBytes, STORE_DEVICES_MAX,
   STORE_GRANT_KIND, STORE_CERT_KIND, STORE_CERT_SPAN_MS, NOTICE_KIND, storeCertBytes, storeCertWhy, noticeBytes, noticeWhy,
   MOVE_KIND, MOVE_FIELDS, moveBytes, moveWhy,
   grantBytes, delegationBytes, revocationBytes, revokedKeysOf, acceptRevocations, grantWhy, grantOk, judgeCreate, isFresh, keyMatches, deskKeyMatches, deskIdOf, migrateDeskIds, MIGRATED, leadKeyMatches, parseMeta,
