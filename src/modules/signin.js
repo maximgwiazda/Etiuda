@@ -551,8 +551,9 @@ function deskDoorState(v){
     const left=Math.round((deskEnd-v.now)/86400000);
     day=Math.max(1, Math.min(14, 14-left));
   }
-  /* A certificate that ran out while the seat's own end is later was never checked again: nothing has ended. */
-  const unchecked=!works && v.signedIn && v.stoppedAt>0 && ends>v.stoppedAt && !(v.ended>0) && !signinNoSeat(v)
+  /* A certificate that ran out while the seat's own end is later was never checked again: nothing has ended. With no certificate, the
+     service gave the seat up. */
+  const unchecked=!works && v.signedIn && v.seat!=="none" && v.stoppedAt>0 && ends>v.stoppedAt && !(v.ended>0) && !signinNoSeat(v)
     && ["signin","no-role","signin-notassigned","removed","replaced"].indexOf(v.refused)<0; /* plant:door-unchecked */
   let state="none";
   if(works && v.ended>0) state="ended"; /* plant:door-state-ended */

@@ -294,7 +294,7 @@ const VIEWS = {
   }),
   /* The certificate ran out after the last check while the seat's own end is far off: nothing has ended. */
   unchecked: (on, extra) => Object.assign({ offered: ["microsoft", "google"], signedIn: "microsoft", code: CODE, works: false, now: T_UNTIL + 86400000,
-    at: T_NOW, stoppedAt: T_UNTIL, reached: false, online: false, holding: Object.assign({ on, ends: T_ENDS }, on === "team" ? { lead: LEAD } : {}) }, extra || {}),
+    at: T_NOW, stoppedAt: T_UNTIL, reached: false, online: false, seat: "lapsed", holding: Object.assign({ on, ends: T_ENDS }, on === "team" ? { lead: LEAD } : {}) }, extra || {}),
   working: (on, extra) => Object.assign({
     offered: ["microsoft", "google"], signedIn: "microsoft", code: CODE, works: true, now: T_NOW,
     trials: on === "studio-trial" ? { studio: T_STUDIO_END } : on === "trial" ? { desk: T_DESK_END } : null,
@@ -1029,7 +1029,7 @@ CASES.unchecked = (pg = P) => {
     if (!new RegExp('class="btn" data-signin-act="check">' + w[3] + "<").test(html)) return false;
     if (/data-e-open="buy"|wygas|ended|stopped on|zatrzyma|door-nobuy/.test(html) || !html.includes("data-door-save")) return false;
     /* What the service itself refused, and a licence that did end, are said as before. */
-    for (const other of [{ ended: T_ENDED }, { holding: { on, ends: T_UNTIL } }, { refused: "removed" }]) {
+    for (const other of [{ ended: T_ENDED }, { holding: { on, ends: T_UNTIL } }, { refused: "removed" }, { seat: "none" }]) {
       if (textOf(doorHtml(pg, VIEWS.unchecked(on, other), lang)).includes(w[1])) return false;
     }
   }

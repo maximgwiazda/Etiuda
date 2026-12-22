@@ -34090,7 +34090,7 @@ What is typed here stays in this browser.`;
       const left = Math.round((deskEnd - v.now) / 864e5);
       day = Math.max(1, Math.min(14, 14 - left));
     }
-    const unchecked = !works && v.signedIn && v.stoppedAt > 0 && ends > v.stoppedAt && !(v.ended > 0) && !signinNoSeat(v) && ["signin", "no-role", "signin-notassigned", "removed", "replaced"].indexOf(v.refused) < 0;
+    const unchecked = !works && v.signedIn && v.seat !== "none" && v.stoppedAt > 0 && ends > v.stoppedAt && !(v.ended > 0) && !signinNoSeat(v) && ["signin", "no-role", "signin-notassigned", "removed", "replaced"].indexOf(v.refused) < 0;
     let state = "none";
     if (works && v.ended > 0) state = "ended";
     else if (!works && v.signedIn && v.freed > 0 && v.refused !== "no-role") state = "freed";
