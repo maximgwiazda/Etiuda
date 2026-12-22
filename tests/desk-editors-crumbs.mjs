@@ -42,6 +42,8 @@
  *        no ring
  *   ec23 what the page's session carries of an editor's typing goes as the editor closes, by Escape and by Save, comes back
  *        with the Undo, and a page loaded again opens the editor with it; what is typed in Quick facts goes by Escape
+ *   ec24 Escape from another field than the one typed in, where the page is told of no change, takes the typing out of the session too,
+ *        an editor's and the Quick facts'
  *   ec10 at 546 px and at 1280 px the side lists of Settings, the Library and Maintenance stay on screen, and Settings' All settings row
  *       takes a section back to the one page
  */
@@ -57,7 +59,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 24;
+const EXPECTED = 25;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -559,10 +561,10 @@ try {
   /* ---- The typing the session carries, which the shell keeps on the disk. */
   const ty = await boot({ width: 1280, height: 900 });
   const NAME = '#modalCard input[id^="ce_name_"]', key23 = await ty.evaluate(() => catOrder.filter(k => CATS[k])[1]);
-  const carried = async () => { await sleep(600); return ty.evaluate(() => { const s = JSON.parse(sessionStorage.getItem("eSessionTabs") || "null");
-    return JSON.stringify((s && s.typing) || "").indexOf("Typed here") >= 0; }); };
-  const typeName = async () => { await ty.evaluate(k => openCategoryEditor(k, true), key23); await sleep(250);
-    await ty.evaluate(q => { const f = document.querySelector(q); f.focus(); f.select(); }, NAME); await ty.keyboard.type("Typed here"); };
+  const carried = async (words = "Typed here") => { await sleep(600); return ty.evaluate(words => { const s = JSON.parse(sessionStorage.getItem("eSessionTabs") || "null");
+    return JSON.stringify((s && s.typing) || "").indexOf(words) >= 0; }, words); };
+  const typeName = async (words = "Typed here") => { await ty.evaluate(k => openCategoryEditor(k, true), key23); await sleep(250);
+    await ty.evaluate(q => { const f = document.querySelector(q); f.focus(); f.select(); }, NAME); await ty.keyboard.type(words); };
   const r23 = {};
   await typeName(); r23.typed = await carried();
   await ty.keyboard.press("Escape"); r23.escaped = await carried();
@@ -574,9 +576,21 @@ try {
   await ty.evaluate(() => { toggleFactsPanel(); document.getElementById("factsEditBtn").click(); const f = document.getElementById("factsEdit"); f.focus(); f.select(); });
   await ty.keyboard.type("Typed here"); r23.facts = await carried();
   await ty.keyboard.press("Escape"); r23.factsEscaped = await carried();
+  const r24 = {};
+  await typeName("Typed again");
+  await ty.evaluate(q => { const f = [...document.querySelectorAll(q)]; f[1].focus(); }, NAME);
+  r24.typed = await carried("Typed again");
+  await ty.keyboard.press("Escape"); r24.escaped = await carried("Typed again");
+  await ty.evaluate(() => { if (!factsPanelOpen()) toggleFactsPanel(); document.getElementById("factsEditBtn").click(); const f = document.getElementById("factsEdit"); f.focus(); f.select(); });
+  await ty.keyboard.type("Typed here");
+  await ty.evaluate(() => document.getElementById("factsSaveBtn").focus()); r24.facts = await carried();
+  await ty.keyboard.press("Escape"); r24.factsEscaped = await carried();
   await ty.close();
   check(r23.typed && !r23.escaped && r23.undone && r23.again && !r23.saved && r23.facts && !r23.factsEscaped,
     "ec23 an editor's typing leaves the session as the editor closes by Escape or Save, comes back with the Undo, and opens with a page loaded again; the Quick facts' goes by Escape", r23);
+
+  check(r24.typed && !r24.escaped && r24.facts && !r24.factsEscaped,
+    "ec24 Escape pressed in another field than the one typed in takes the typing out of the session, an editor's and the Quick facts'", r24);
 
   /* ---- The screens' headings (item 25). */
   const q = await boot({ width: 1500, height: 950 });

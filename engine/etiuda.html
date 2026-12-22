@@ -23963,6 +23963,7 @@ What is typed here stays in this browser.`;
     const from = was ? originOf(modalOpener, () => document.getElementById("catNow")) : null;
     edBaseline = null;
     edReturn = null;
+    edSaidGone();
     const back = modalBack;
     modalBack = null;
     if (back && !alone) back();
@@ -24009,9 +24010,13 @@ What is typed here stays in this browser.`;
     });
     dismissNode(g);
   }
+  function edSaidGone() {
+    if (typeof hooks.saveSession === "function") hooks.saveSession();
+  }
   function closeModal() {
     edBaseline = null;
     edReturn = null;
+    edSaidGone();
     scStopCapture();
     modalBack = null;
     if (edHeld) {
@@ -25569,7 +25574,7 @@ What is typed here stays in this browser.`;
   var factsTyped = null;
   function keepFactsDraft(text) {
     const at = factsTyped ? factsTyped.at : eLayer(), was = factsTyped ? factsTyped.was : getFactsText();
-    if (text != null && text !== was) factsDrafts.set(at, { text, base: factsTyped ? factsTyped.base : factsWords() });
+    if (text != null && text !== was) factsDrafts.set(at, { text, was, base: factsTyped ? factsTyped.base : factsWords() });
     else factsDrafts.delete(at);
   }
   function factsUnsaved() {
@@ -25587,7 +25592,7 @@ What is typed here stays in this browser.`;
     });
     const panel = $("#factsPanel"), ta = $("#factsEdit");
     if (factsTyped && panel && panel.classList.contains("editing") && ta) {
-      if (ta.value !== factsTyped.was) out[factsTyped.at] = { text: ta.value, base: factsTyped.base };
+      if (ta.value !== factsTyped.was) out[factsTyped.at] = { text: ta.value, was: factsTyped.was, base: factsTyped.base };
       else delete out[factsTyped.at];
     }
     return out;
@@ -25606,12 +25611,20 @@ What is typed here stays in this browser.`;
     factsTyped = null;
     setFactsEditMode(false);
   }
+  function factsOver(d) {
+    const now = getFactsText();
+    if (typeof d.was !== "string" || d.was === now) return { text: d.text, base: d.base };
+    const got = mergeFacts(d.was, d.text, now), words = factsWords();
+    if (got.both && words !== d.base) sayAfterLoad("The team changed Quick facts you had edited. Your lines are kept under theirs.");
+    return { text: got.text, base: words };
+  }
   function exitFactsEdit(save, discard) {
     const panel = $("#factsPanel");
     if (!panel || !panel.classList.contains("editing")) return;
     const ta = $("#factsEdit");
     if (save) {
-      const next = ta ? ta.value : getFactsText(), base = factsTyped ? factsTyped.base : factsWords();
+      const typed2 = ta ? ta.value : getFactsText();
+      const over = factsOver(factsTyped ? { text: typed2, was: factsTyped.was, base: factsTyped.base } : { text: typed2, base: factsWords() }), next = over.text, base = over.base;
       if (next === defaultFacts()) {
         pack.facts = null;
         delete pack.factsBase;
@@ -25633,7 +25646,7 @@ What is typed here stays in this browser.`;
       factsDrafts.delete(at);
       if (text != null && text !== was) offerUndo("Changes not saved", () => {
         exitFactsEdit(false);
-        factsDrafts.set(at, { text, base });
+        factsDrafts.set(at, { text, was, base });
         if (eLayer() === at) openFactsPanel();
       }, null, originOf($("#factsCancelBtn"), () => $("#factsEditBtn")));
     } else {
@@ -25641,6 +25654,7 @@ What is typed here stays in this browser.`;
     }
     factsTyped = null;
     setFactsEditMode(false);
+    if (typeof hooks.saveSession === "function") hooks.saveSession();
   }
   function cancelFactsEdit() {
     const panel = $("#factsPanel");
@@ -25651,7 +25665,7 @@ What is typed here stays in this browser.`;
   function enterFactsEdit() {
     const ta = $("#factsEdit");
     if (!ta) return;
-    const draft = factsDrafts.get(eLayer());
+    const held2 = factsDrafts.get(eLayer()), draft = held2 ? factsOver(held2) : null;
     factsTyped = { at: eLayer(), was: getFactsText(), base: draft ? draft.base : factsWords() };
     ta.value = draft ? draft.text : getFactsText();
     setFactsEditMode(true);
