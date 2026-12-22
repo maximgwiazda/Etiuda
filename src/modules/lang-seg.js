@@ -43,7 +43,7 @@ function applyLangState(l){
 function applyLangHeavy(){
   syncShortcutTitles();
   drawIntentRail();    // the rail lists clauses in the language on screen
-  recountMacros();   // segment counts are per-language
+  recountMacros();   // the search's counts and vocabulary are per-language
 }
 /* `tail` cancels a language change still in flight and does nothing else. A tab that
    already speaks the language on screen asks for that: the heavy half would redraw the

@@ -219,7 +219,11 @@ UI_STRINGS.pl={
   "Paraphrasing and translation":"Parafrazowanie i tłumaczenie",
   "Paraphrase on a reply and Your own words? in Quick replies send the text and the instruction to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.":"Przycisk Sparafrazuj przy odpowiedzi i Własne słowa? w Szybkich odpowiedziach wysyłają tekst i polecenie do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu są ukryte i nic nie jest wysyłane.",
   "Press":"Naciśnij",
-  "{KEY} clears the search and the scenarios and shows every reply.":"{KEY} czyści wyszukiwanie i sytuacje i pokazuje wszystkie odpowiedzi.",
+  "{KEY} clears the search.":"{KEY} czyści wyszukiwanie.",
+  "No reply for {WHAT}":"Brak odpowiedzi: {WHAT}",
+  "{COUNT} for {WHAT}":"{COUNT}: {WHAT}",
+  // placeholder: the line below, the sentence over a chosen category
+  "{COUNT} in {WHAT}":"{COUNT}: {WHAT}",
   "Etiuda Desk is ready for its first replies.":"Etiuda Desk czeka na pierwsze odpowiedzi.",
   "Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.":"Większość osób odpowiada z katalogu swojego zespołu. Po dołączeniu do zespołu katalog trafia na to stanowisko, a z nim każda kolejna aktualizacja.",
   "Join your team":"Dołącz do zespołu",

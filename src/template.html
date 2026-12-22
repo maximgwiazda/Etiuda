@@ -1999,6 +1999,11 @@ html.carddrag, html.carddrag .card, html.carddrag *{cursor:default!important;use
 /* A silent spelling correction must say so, or the one wrong guess reads as the
    catalog's fault. Quiet: dim ink, above the list, only the substituted word weighted.
    Results only - the empty state stays clean by design. */
+#found,.empty .e-none{font:350 21px/1.35 var(--sans-display);overflow-wrap:anywhere}
+#found{margin:0 2px 16px;color:var(--dim)}
+#found b,.empty .e-none b{font-weight:600;color:var(--ink)}
+.empty p.e-none{margin:0 0 6px}
+.empty .e-none+p{margin:0}
 .e-spellfix{margin:0 2px 12px;font-size:12.5px;color:var(--dim)}
 .e-spellfix b{font-weight:650;color:var(--ink)}
 /* 12px below = the card gap; 22 above opens the boundary. BOTH classes on purpose: at
@@ -2154,6 +2159,11 @@ html.txtdrag, html.txtdrag .txt, html.txtdrag *{cursor:default!important;user-se
 .tag{position:absolute;top:8px;right:10px;font:10px var(--mono);color:var(--dim);
   letter-spacing:.5px;pointer-events:none}
 .txt.plx .tag{color:var(--pl)}
+#list .tag .lm{font-style:normal;opacity:0}
+body:not(.e-kbdnav) #list .card:hover .tag .lm,#list .txt.sel .tag .lm{opacity:1}
+/* Few replies under a search, a scenario or a category are set to be read at arm's length. */
+#list.e-few .txt{font-size:16.5px;line-height:1.6;padding-top:16px;padding-bottom:16px;padding-left:20px}
+#list.e-few .ctitle{font-size:17px}
 /* THE DECK, the sheet's half; deck.js sets the classes and the --deck-* lengths. At rest each reply
    behind the front sits with its bottom edge out by its depth, narrower and darker; dealt, they
    spring into their places one after another, front first, and slide back on the house curve. */
@@ -2367,10 +2377,8 @@ body.ctrl-held .pill:hover .pill-e{visibility:visible}
    already carries, made a dead Delete visibly fainter than the dead Reset beside it -
    same state, two greys. Taking the base ink leaves the fade as the only difference. */
 .btn.danger[disabled]{color:var(--ink);border-color:transparent}
-/* No matches for the live query. Dimmed rather than hidden: the row keeps its shape and its
-   drag order, and a category you know holds nothing is more useful than one that vanished. */
-.pill-nohit{opacity:.4}
-.pill-nohit.on{opacity:.72}
+/* Nothing to show under a search or a scenario: the pill goes, and returns when they are cleared. */
+.pill.pill-nohit{display:none}
 /* Square from the inside out: 15px mark + 7px padding + 1px border = 31px both axes -
    equal padding cannot go oblong whatever the metrics do (aspect-ratio on a stretched flex
    item does not transfer). align-self:center opts out of the row's stretch. A drawn plus
@@ -5602,6 +5610,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
 </aside>
 </div>
 <main>
+  <p id="found" data-i18n-skip hidden></p>
   <div id="list"></div>
 </main>
 </div>

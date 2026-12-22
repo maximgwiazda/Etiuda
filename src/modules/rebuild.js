@@ -71,7 +71,7 @@ function rebuildCards(){
     cards.push(c);
   });
   hooks.syncFavouritesMeta();          // drops dead favourites, then recounts
-  /* Every category that exists gets a pill, empty or not - requiring counts[k] made
+  /* Every category that exists gets a pill, empty or not - requiring a count made
      Manage list categories the header silently omitted. A 0 badge is honest and gives the
      first card of that kind somewhere to drop. */
   /* Migration off the retired "fav" pseudo-category: stored orders and filters carrying

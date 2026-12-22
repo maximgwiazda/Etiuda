@@ -186,7 +186,6 @@ Object.defineProperty(globalThis, "eRowNat", { get: () => shed.eRowNat });
 Object.defineProperty(globalThis, "RAIL_DOCK_MIN", { get: () => railPanel.RAIL_DOCK_MIN });
 // Filled in place and never replaced. The line reads as redundant and is not: the bridge
 // gate counts the write inside snapshotBaseIntents and requires it.
-Object.defineProperty(globalThis, "counts", { get: () => cardCounts.counts });
 Object.defineProperty(globalThis, "ePackEpoch", { get: () => personalPack.ePackEpoch });
 /* The tab's own state and the mark. These take a SETTER as well, which the others do not:
    each was a script-level binding the page itself could assign to, and the smoke suite does,

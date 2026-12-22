@@ -13,8 +13,9 @@ import { intentAffinityGroups } from "./affinity.js";
 import { cardSearchScore } from "./card-score.js";
 import { cardHitsSelectedIntent, cardHitsAlwaysCat } from "./card-intent.js";
 import { esc } from "./esc.js";
-import { list, $ } from "./dom.js";
-import { t, uiLang, hugDottedGround } from "./ui-lang.js";
+import { list, $, intentEl } from "./dom.js";
+import { t, uiLang, counted, hugDottedGround } from "./ui-lang.js";
+import { intentNavName } from "./intent-text.js";
 import { catIconSvg, catSlot } from "./cat-identity.js";
 import { chordChips } from "./shortcuts.js";
 import { ICON_TEAM } from "./icons.js";
@@ -106,10 +107,33 @@ function rankedCards(terms,keep){
   return {hits,sc};
 }
 
+const searchWords=()=>String((intentEl&&intentEl.value)||"").trim();
 /* The search's empty line, one block, so a meaning-only list can keep the same sentence the empty list shows. */
 function searchMissHtml(){
-  return '<div class="empty">'+esc(t("A different word may do better."))+'<br><br>'
-    +esc(t("{KEY} clears the search and the scenarios and shows every reply.")).replace("{KEY}","<kbd>Esc</kbd>")+'</div>';
+  return '<div class="empty"><p class="e-none">'+esc(t("No reply for {WHAT}")).split("{WHAT}").join('<b>'+esc(searchWords())+'</b>')
+    +'</p><p>'+esc(t("{KEY} clears the search.")).replace("{KEY}","<kbd>Esc</kbd>")+'</p></div>';
+}
+/* THE SENTENCE ABOVE THE REPLIES: how many, and for what, while a search, a scenario or a category is on. The number it
+   says (word matches, linked replies, the category's replies) also decides the larger setting. */
+function sayFound(terms,wordN){
+  const el=$("#found");
+  if(!el) return;
+  let n=0, what="", form="{COUNT} for {WHAT}";
+  if(terms.length){ n=wordN; what=wordN ? searchWords() : ""; }
+  else if(intentIdxs.length){
+    n=shown.filter(m=>cardHitsSelectedIntent(m)).length;
+    what=intentIdxs.map(i=>intentNavName(i)).filter(Boolean).join(", ");
+  }else if(cats.length){ n=shown.length; what=cats.map(k=>CATS[k]||k).join(", "); form="{COUNT} in {WHAT}"; }
+  const html=(what && shown.length)
+    ? t(form).split("{COUNT}").join(esc(counted(n,"{N} reply","{N} replies")).replace(/\d+/,"<b>$&</b>"))
+        .split("{WHAT}").join('<b>'+esc(what)+'</b>')
+    : "";
+  list.classList.toggle("e-few", !!html && n>0 && n<=6);
+  if(el.eSaid===html) return;
+  el.eSaid=html;
+  el.innerHTML=html;
+  el.hidden=!html;
+  if(html) hugDottedGround(el);
 }
 /* The model's cards, after the word matches. noMatchHtml and label are already escaped. Nothing is drawn
    when the model added no card. With no word match the empty line stays, or the list would read as a word hit. */
@@ -137,6 +161,7 @@ function render(){
   const wordN=mixed?ranked.hits.length:0;
   const tailN=mixed?mixed.length-ranked.hits.length:0;
   setShown(mixed||ranked.hits);
+  sayFound(terms, mixed ? wordN : shown.length);   // before the columns and decks measure the replies
 
   if(!shown.length){
     /* An empty category needs no prose: the add-card is the whole answer and already

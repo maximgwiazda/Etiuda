@@ -1999,6 +1999,11 @@ html.carddrag, html.carddrag .card, html.carddrag *{cursor:default!important;use
 /* A silent spelling correction must say so, or the one wrong guess reads as the
    catalog's fault. Quiet: dim ink, above the list, only the substituted word weighted.
    Results only - the empty state stays clean by design. */
+#found,.empty .e-none{font:350 21px/1.35 var(--sans-display);overflow-wrap:anywhere}
+#found{margin:0 2px 16px;color:var(--dim)}
+#found b,.empty .e-none b{font-weight:600;color:var(--ink)}
+.empty p.e-none{margin:0 0 6px}
+.empty .e-none+p{margin:0}
 .e-spellfix{margin:0 2px 12px;font-size:12.5px;color:var(--dim)}
 .e-spellfix b{font-weight:650;color:var(--ink)}
 /* 12px below = the card gap; 22 above opens the boundary. BOTH classes on purpose: at
@@ -2154,6 +2159,11 @@ html.txtdrag, html.txtdrag .txt, html.txtdrag *{cursor:default!important;user-se
 .tag{position:absolute;top:8px;right:10px;font:10px var(--mono);color:var(--dim);
   letter-spacing:.5px;pointer-events:none}
 .txt.plx .tag{color:var(--pl)}
+#list .tag .lm{font-style:normal;opacity:0}
+body:not(.e-kbdnav) #list .card:hover .tag .lm,#list .txt.sel .tag .lm{opacity:1}
+/* Few replies under a search, a scenario or a category are set to be read at arm's length. */
+#list.e-few .txt{font-size:16.5px;line-height:1.6;padding-top:16px;padding-bottom:16px;padding-left:20px}
+#list.e-few .ctitle{font-size:17px}
 /* THE DECK, the sheet's half; deck.js sets the classes and the --deck-* lengths. At rest each reply
    behind the front sits with its bottom edge out by its depth, narrower and darker; dealt, they
    spring into their places one after another, front first, and slide back on the house curve. */
@@ -2367,10 +2377,8 @@ body.ctrl-held .pill:hover .pill-e{visibility:visible}
    already carries, made a dead Delete visibly fainter than the dead Reset beside it -
    same state, two greys. Taking the base ink leaves the fade as the only difference. */
 .btn.danger[disabled]{color:var(--ink);border-color:transparent}
-/* No matches for the live query. Dimmed rather than hidden: the row keeps its shape and its
-   drag order, and a category you know holds nothing is more useful than one that vanished. */
-.pill-nohit{opacity:.4}
-.pill-nohit.on{opacity:.72}
+/* Nothing to show under a search or a scenario: the pill goes, and returns when they are cleared. */
+.pill.pill-nohit{display:none}
 /* Square from the inside out: 15px mark + 7px padding + 1px border = 31px both axes -
    equal padding cannot go oblong whatever the metrics do (aspect-ratio on a stretched flex
    item does not transfer). align-self:center opts out of the row's stretch. A drawn plus
@@ -5602,6 +5610,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
 </aside>
 </div>
 <main>
+  <p id="found" data-i18n-skip hidden></p>
   <div id="list"></div>
 </main>
 </div>
@@ -8921,7 +8930,11 @@ What is typed here stays in this browser.`;
     "Paraphrasing and translation": "Parafrazowanie i tłumaczenie",
     "Paraphrase on a reply and Your own words? in Quick replies send the text and the instruction to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.": "Przycisk Sparafrazuj przy odpowiedzi i Własne słowa? w Szybkich odpowiedziach wysyłają tekst i polecenie do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu są ukryte i nic nie jest wysyłane.",
     "Press": "Naciśnij",
-    "{KEY} clears the search and the scenarios and shows every reply.": "{KEY} czyści wyszukiwanie i sytuacje i pokazuje wszystkie odpowiedzi.",
+    "{KEY} clears the search.": "{KEY} czyści wyszukiwanie.",
+    "No reply for {WHAT}": "Brak odpowiedzi: {WHAT}",
+    "{COUNT} for {WHAT}": "{COUNT}: {WHAT}",
+    // placeholder: the line below, the sentence over a chosen category
+    "{COUNT} in {WHAT}": "{COUNT}: {WHAT}",
     "Etiuda Desk is ready for its first replies.": "Etiuda Desk czeka na pierwsze odpowiedzi.",
     "Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.": "Większość osób odpowiada z katalogu swojego zespołu. Po dołączeniu do zespołu katalog trafia na to stanowisko, a z nim każda kolejna aktualizacja.",
     "Join your team": "Dołącz do zespołu",
@@ -21167,8 +21180,9 @@ What is typed here stays in this browser.`;
   var card_counts_exports = {};
   __export(card_counts_exports, {
     cardInActiveCats: () => cardInActiveCats,
-    counts: () => counts,
     macroBlockCount: () => macroBlockCount,
+    pillCount: () => pillCount,
+    pillGone: () => pillGone,
     recountMacros: () => recountMacros,
     searchCatRank: () => searchCatRank,
     searchCounts: () => searchCounts,
@@ -21313,14 +21327,14 @@ What is typed here stays in this browser.`;
     });
     const at = (k) => EDITION_KINDS.indexOf(k);
     items.sort((x, y) => (y.commitment ? 1 : 0) - (x.commitment ? 1 : 0) || at(x.kind) - at(y.kind));
-    const counts2 = {};
+    const counts = {};
     EDITION_KINDS.forEach((k) => {
-      counts2[k] = 0;
+      counts[k] = 0;
     });
     items.forEach((i) => {
-      counts2[i.kind]++;
+      counts[i.kind]++;
     });
-    return { items, counts: counts2 };
+    return { items, counts };
   }
   function editionNoteText(c, ui) {
     const n = c && c.notes;
@@ -21540,17 +21554,16 @@ What is typed here stays in this browser.`;
     eSCatRankKey = null;
     dropCatalogVocab();
     dropIntentKeywords();
-    counts = {};
     setCardCounts({});
     (cards || []).forEach((m) => {
-      if (!m) return;
-      cardCounts[m.c] = (cardCounts[m.c] || 0) + 1;
-      counts[m.c] = (counts[m.c] || 0) + macroBlockCount(m);
+      if (m) cardCounts[m.c] = (cardCounts[m.c] || 0) + 1;
     });
   }
-  var counts = {};
   function macroBlockCount(m) {
     return m ? parts(m, cardLang(m)).length : 0;
+  }
+  function totalReplyCount() {
+    return (cards || []).reduce((n, m) => n + (m && !m._hidden ? 1 : 0), 0);
   }
   function totalMacroCount() {
     return (cards || []).reduce((t2, m) => t2 + (m && m._hidden ? 0 : macroBlockCount(m)), 0);
@@ -21572,13 +21585,20 @@ What is typed here stays in this browser.`;
     (cards || []).forEach((m) => {
       if (!m || m._hidden) return;
       if (!cardMatchesSearch(m, terms)) return;
-      const n = macroBlockCount(m);
-      out[m.c] = (out[m.c] || 0) + n;
-      out.__all += n;
+      out[m.c] = (out[m.c] || 0) + 1;
+      out.__all++;
     });
     eSCounts = out;
     eSCountsKey = key;
     return out;
+  }
+  function pillCount(k) {
+    const sc = searchCounts();
+    if (sc) return (k === "" ? sc.__all : sc[k]) || 0;
+    return k === "" ? totalReplyCount() : cardCounts[k] || 0;
+  }
+  function pillGone(k) {
+    return !!k && (!!searchCounts() || !!intentIdxs.length) && !pillCount(k) && cats.indexOf(k) < 0;
   }
   var eSCatRankKey = null;
   function searchCatRank() {
@@ -27264,12 +27284,12 @@ What is typed here stays in this browser.`;
     const els = [], bs = [], moved = [], deltas = [], wEls = [], wStarts = [];
     pills.querySelectorAll(".pill").forEach((p) => {
       const k = pillKey(p), b = k !== void 0 && before.get(k);
-      if (b) {
+      if (b && p.offsetWidth) {
         els.push(p);
         bs.push(b);
       }
     });
-    const kids = Array.prototype.slice.call(pills.children), tops = kids.map((c) => c.offsetTop);
+    const kids = Array.prototype.filter.call(pills.children, (c) => c.offsetWidth > 0), tops = kids.map((c) => c.offsetTop);
     const lines = pillLines();
     els.forEach((p, i) => {
       const w = p.getBoundingClientRect().width;
@@ -29048,7 +29068,7 @@ What is typed here stays in this browser.`;
         if (hc.specific.indexOf(id) > -1) extra = " hint2";
         else if (hc.always.indexOf(id) > -1) extra = " hint";
       }
-      b.className = "pill" + (on ? " on" : "") + extra + (searchCounts() && id && !n ? " pill-nohit" : "");
+      b.className = "pill" + (on ? " on" : "") + extra + (pillGone(id) ? " pill-nohit" : "");
       b.innerHTML = (id ? catIconSvg(id) : '<svg class="e-pillall" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + ICON_ALL + "</svg>") + '<span class="pill-lab" data-i18n-skip>' + esc(label2) + "</span>" + (id ? '<span class="pill-r">' + (n || n === 0 ? "<b>" + n + "</b>" : "") + '<span class="pill-e" data-editcat="' + esc(id) + '" title="' + esc(t("Edit this category's names, icon and colour")) + '" aria-label="' + esc(t("Edit this category")) + '">' + ICON_EDIT + "</span></span>" : n || n === 0 ? " <b>" + n + "</b>" : "");
       b.dataset.k = id;
       b.setAttribute("role", "button");
@@ -29086,9 +29106,7 @@ What is typed here stays in this browser.`;
       };
       pills.appendChild(b);
     };
-    const _sc = searchCounts();
-    const PN = (k) => _sc ? k === "" ? _sc.__all || 0 : _sc[k] || 0 : k === "" ? totalMacroCount() : counts[k] || 0;
-    mk("", t("All"), PN(""), false);
+    mk("", t("All"), pillCount(""), false);
     pills.firstChild.title = t("Show all categories; double-click to reset their order");
     pills.firstChild.ondblclick = () => animateReorder(() => {
       setCatOrder(Object.keys(CATS));
@@ -29099,7 +29117,7 @@ What is typed here stays in this browser.`;
     if (edN) pills.appendChild(editionPill(edN));
     displayCatOrder(hc).forEach((k) => {
       if (!CATS[k]) return;
-      mk(k, CATS[k], PN(k), true);
+      mk(k, CATS[k], pillCount(k), true);
     });
     const add = document.createElement("button");
     add.type = "button";
@@ -29190,8 +29208,8 @@ What is typed here stays in this browser.`;
     if (!pills || mgReduceMotion()) return null;
     const before = /* @__PURE__ */ new Map();
     pills.querySelectorAll(".pill").forEach((p) => {
-      const k = pillKey(p);
-      if (k !== void 0) before.set(k, p.getBoundingClientRect());
+      const k = pillKey(p), r = p.getBoundingClientRect();
+      if (k !== void 0 && r.width) before.set(k, r);
     });
     return before;
   }
@@ -31127,7 +31145,7 @@ What is typed here stays in this browser.`;
         const on = entrySel && entrySel.id === m.id && entrySel.vi === vi ? " sel" : "";
         const label2 = m.seq ? "" : altLabelAt(m, _L, vi);
         const tag = word + (label2 ? " " + label2 : many ? " " + (vi + 1) + "/" + ps.length : "");
-        return '<div class="txt' + cls + on + '" role="button" data-v="' + vi + '" data-l="' + esc(_L) + '"' + (many ? ' title="' + esc(t("Click to copy, or drag to reorder these")) + '"' : ' title="' + esc(t("Click to copy")) + '"') + '><span class="tag">' + esc(tag) + "</span>" + (tag.length > 4 ? '<i class="troom" style="--n:' + tag.length + '"></i>' : "") + (edDiff && edDiff[vi] != null ? edDiff[vi] : escFilled(fill(p, m, true))) + "</div>";
+        return '<div class="txt' + cls + on + '" role="button" data-v="' + vi + '" data-l="' + esc(_L) + '"' + (many ? ' title="' + esc(t("Click to copy, or drag to reorder these")) + '"' : ' title="' + esc(t("Click to copy")) + '"') + '><span class="tag">' + (m.seq ? esc(tag) : '<i class="lm">' + esc(word) + "</i>" + esc(tag.slice(word.length))) + "</span>" + (tag.length > 4 ? '<i class="troom" style="--n:' + tag.length + '"></i>' : "") + (edDiff && edDiff[vi] != null ? edDiff[vi] : escFilled(fill(p, m, true))) + "</div>";
       }).join("");
     } else {
       cardH += '<div class="miss">' + esc(t("No {LANG} version for this reply").replace("{LANG}", _L.toUpperCase())) + " - " + esc(t("switch to {LANG} to use it").replace("{LANG}", other.toUpperCase())) + ".</div>";
@@ -31438,13 +31456,7 @@ What is typed here stays in this browser.`;
     return Array.prototype.map.call(pills.querySelectorAll(".pill[data-k]"), (el) => el.dataset.k);
   }
   function navPillEnd(dir) {
-    let keys = listPillKeys();
-    if (!keys.length) return false;
-    const sc = searchCounts();
-    if (sc) {
-      const live = keys.filter((k2) => !k2 || (sc[k2] || 0) > 0);
-      if (live.length > 1) keys = live;
-    }
+    const keys = listPillKeys().filter((k2) => !pillGone(k2));
     const real = keys.filter(Boolean);
     if (!real.length) return false;
     const k = dir > 0 ? real[real.length - 1] : real[0];
@@ -31460,13 +31472,8 @@ What is typed here stays in this browser.`;
     return true;
   }
   function navPill(dir) {
-    let keys = listPillKeys();
+    const keys = listPillKeys().filter((k2) => !pillGone(k2));
     if (!keys.length) return false;
-    const sc = searchCounts();
-    if (sc) {
-      const live = keys.filter((k2) => !k2 || (sc[k2] || 0) > 0);
-      if (live.length > 1) keys = live;
-    }
     let i;
     if (!cats.length) i = 0;
     else {
@@ -31507,18 +31514,23 @@ What is typed here stays in this browser.`;
   }
   function writePillCounts() {
     if (!pills) return;
-    const sc = searchCounts();
     const els = Array.prototype.slice.call(pills.querySelectorAll(".pill[data-k]"));
     const before = capturePills();
     const w0 = els.map((el) => el.getBoundingClientRect().width);
+    let regrouped = false;
     els.forEach((el) => {
-      const k = el.dataset.k, b = el.querySelector("b");
-      if (!b) return;
-      const n = sc ? k === "" ? sc.__all || 0 : sc[k] || 0 : k === "" ? totalMacroCount() : counts[k] || 0;
-      b.textContent = String(n);
-      el.classList.toggle("pill-nohit", !!sc && !n && k !== "");
+      const k = el.dataset.k, b = el.querySelector("b"), gone = pillGone(k);
+      if (b) b.textContent = String(pillCount(k));
+      if (el.classList.contains("pill-nohit") === gone) return;
+      el.classList.toggle("pill-nohit", gone);
+      regrouped = true;
     });
-    tweenPillWidths(els, w0, before);
+    if (!regrouped) {
+      tweenPillWidths(els, w0, before);
+      return;
+    }
+    flipPills(before);
+    schedulePillsCollapse();
   }
   function tweenPillWidths(els, w0, before) {
     if (mgReduceMotion()) return;
@@ -31545,7 +31557,7 @@ What is typed here stays in this browser.`;
     });
     pills._eWN = [];
     const lines = pillLines();
-    const kids = Array.prototype.slice.call(pills.children);
+    const kids = Array.prototype.filter.call(pills.children, (el) => el.offsetWidth > 0);
     const end = /* @__PURE__ */ new Map();
     kids.forEach((el) => {
       const r = el.getBoundingClientRect();
@@ -31554,7 +31566,7 @@ What is typed here stays in this browser.`;
     const grew = /* @__PURE__ */ new Map();
     els.forEach((el, i) => {
       const box = end.get(el);
-      if (!box || !(box.w > 0) || Math.abs(box.w - w0[i]) < 1.5) return;
+      if (!box || !(w0[i] > 0) || Math.abs(box.w - w0[i]) < 1.5) return;
       el.style.transition = "none";
       el.style.width = w0[i] + "px";
       grew.set(el, { w0: w0[i], w1: box.w });
@@ -32970,8 +32982,32 @@ What is typed here stays in this browser.`;
     }
     return { hits, sc };
   }
+  var searchWords = () => String(intentEl && intentEl.value || "").trim();
   function searchMissHtml() {
-    return '<div class="empty">' + esc(t("A different word may do better.")) + "<br><br>" + esc(t("{KEY} clears the search and the scenarios and shows every reply.")).replace("{KEY}", "<kbd>Esc</kbd>") + "</div>";
+    return '<div class="empty"><p class="e-none">' + esc(t("No reply for {WHAT}")).split("{WHAT}").join("<b>" + esc(searchWords()) + "</b>") + "</p><p>" + esc(t("{KEY} clears the search.")).replace("{KEY}", "<kbd>Esc</kbd>") + "</p></div>";
+  }
+  function sayFound(terms, wordN) {
+    const el = $("#found");
+    if (!el) return;
+    let n = 0, what = "", form = "{COUNT} for {WHAT}";
+    if (terms.length) {
+      n = wordN;
+      what = wordN ? searchWords() : "";
+    } else if (intentIdxs.length) {
+      n = shown.filter((m) => cardHitsSelectedIntent(m)).length;
+      what = intentIdxs.map((i) => intentNavName(i)).filter(Boolean).join(", ");
+    } else if (cats.length) {
+      n = shown.length;
+      what = cats.map((k) => CATS[k] || k).join(", ");
+      form = "{COUNT} in {WHAT}";
+    }
+    const html = what && shown.length ? t(form).split("{COUNT}").join(esc(counted(n, "{N} reply", "{N} replies")).replace(/\d+/, "<b>$&</b>")).split("{WHAT}").join("<b>" + esc(what) + "</b>") : "";
+    list.classList.toggle("e-few", !!html && n > 0 && n <= 6);
+    if (el.eSaid === html) return;
+    el.eSaid = html;
+    el.innerHTML = html;
+    el.hidden = !html;
+    if (html) hugDottedGround(el);
   }
   function meaningBoundaryHtml(wordCount, tailCount, noMatchHtml, label2) {
     if (!tailCount) return "";
@@ -32996,6 +33032,7 @@ What is typed here stays in this browser.`;
     const wordN = mixed ? ranked.hits.length : 0;
     const tailN = mixed ? mixed.length - ranked.hits.length : 0;
     setShown(mixed || ranked.hits);
+    sayFound(terms, mixed ? wordN : shown.length);
     if (!shown.length) {
       const oneCat = cats.length === 1 ? cats[0] : null;
       list.innerHTML = terms.length ? searchMissHtml() : wholeThingEmpty() && teamJoinShown() ? teamJoinEmptyHtml() : wholeThingEmpty() ? '<div class="empty empty-desk"><h2>' + esc(t("Etiuda Desk is ready for its first replies.")) + "</h2>" + (teamCanJoin() ? '<p class="e-lede">' + esc(t("Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.")) + '</p><div class="e-joinp" id="emptyJoinPanel"><div class="e-join-t">' + ICON_TEAM + esc(t("Join your team")) + "</div><p>" + esc(t("The team leader invites this account by its email address. The invitation appears here.")) + '</p><div class="e-joinp-slot" id="emptyInvite"></div><div class="e-joinp-hint">' + esc(t("No invitation yet? The team leader sends one.")) + '</div></div><div class="mid-or">' + esc(t("Working on your own?")) + ' <button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + "</button></div>" : '<button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + "</button>") + "</div>" : oneCat ? cardCounts[oneCat] ? "" : '<div class="empty empty-cat">' + catIconSvg(oneCat, "cat-ic empty-ic") + esc(t("This category is empty.")) + "<br><br>" + esc(t("Press")) + " " + chordChips("newCard") + " " + esc(t("to create a reply here.")) + "</div>" : '<div class="empty">' + esc(t("Nothing here yet.")) + "</div>";
@@ -42037,10 +42074,10 @@ What is typed here stays in this browser.`;
     rec.list = rec.list.filter((x) => x.rev !== rev).concat([{ rev, e: editionNameOf(c).e, langs: catalogLangs(c).map((code) => ({ code })), notes: c.notes }]);
     keepNotes(c, rec);
   }
-  function leadNoteLoads(c, counts2) {
+  function leadNoteLoads(c, counts) {
     const rec = notesOf(c), mine = rec.list.find((x) => x.rev === +c.rev);
     if (!mine) return;
-    mine.counts = counts2;
+    mine.counts = counts;
     keepNotes(c, rec);
   }
   function leadNotesAsked(c) {
@@ -42102,8 +42139,8 @@ What is typed here stays in this browser.`;
       one.className = "eln-rev";
       if (x.counts) {
         put(one, "h3", "", editionSaid(name, t("Rev {R} loaded from the team leader"), t("Revision {E} loaded from the team leader")));
-        const counts2 = editionCountWords(x.counts);
-        if (counts2.length) put(one, "div", "eln-counts", counts2.join(", "));
+        const counts = editionCountWords(x.counts);
+        if (counts.length) put(one, "div", "eln-counts", counts.join(", "));
       } else put(one, "h3", "eln-passed", editionLabel(name));
       put(one, "small", "", t("Note from the team leader"));
       put(one, "p", "eln-note", editionNoteText(x, uiLang()));
@@ -42443,14 +42480,14 @@ What is typed here stays in this browser.`;
   }
   function loadedMeta(stamp, split) {
     const held2 = editionNameOf({ version: E_CATALOG_VERSION, rev: E_CATALOG_REV }), ver = held2.r != null || held2.e ? editionLabel(held2) : "";
-    const counts2 = catalogCountsLine(
+    const counts = catalogCountsLine(
       "{CARDS} · {MACROS} · {INTENTS} · {CATEGORIES}",
       (cards || []).length,
       totalMacroCount(),
       liveIntentCount(),
       Object.keys(CATS).length
     );
-    const parts2 = [ver || stamp, counts2].filter(Boolean).map(esc);
+    const parts2 = [ver || stamp, counts].filter(Boolean).map(esc);
     const all = parts2.concat(ecAwaitingHtml(liveAwaiting()));
     return split ? [ver || stamp ? esc(ver || stamp) : "", all.slice(ver || stamp ? 1 : 0).join(" · ")] : all.join(" · ");
   }
@@ -43130,14 +43167,14 @@ What is typed here stays in this browser.`;
       if (landed && !(ed && ed.told)) leadNotesAsked(c);
       paintCatWaiting();
       if (!ed || !landed) return;
-      const counts2 = editionCountWords(ed.changes.counts);
+      const counts = editionCountWords(ed.changes.counts);
       const told = !!ed.told;
       if (told && leadNoteShown(c.rev)) {
         if (marks) washEdition(marks);
         return;
       }
-      if (told) statusEvent(counts2.length ? editionSaid(ed.name, t("Rev {R} loaded from the team leader: {COUNTS}"), t("Revision {E} loaded from the team leader: {COUNTS}")).split("{COUNTS}").join(counts2.join(", ")) : editionSaid(ed.name, t("Rev {R} loaded from the team leader."), t("Revision {E} loaded from the team leader.")));
-      else if (counts2.length) toast(editionSaid(ed.name, t("Rev {R} loaded: {COUNTS}"), t("Revision {E} loaded: {COUNTS}")).split("{COUNTS}").join(counts2.join(", ")));
+      if (told) statusEvent(counts.length ? editionSaid(ed.name, t("Rev {R} loaded from the team leader: {COUNTS}"), t("Revision {E} loaded from the team leader: {COUNTS}")).split("{COUNTS}").join(counts.join(", ")) : editionSaid(ed.name, t("Rev {R} loaded from the team leader."), t("Revision {E} loaded from the team leader.")));
+      else if (counts.length) toast(editionSaid(ed.name, t("Rev {R} loaded: {COUNTS}"), t("Revision {E} loaded: {COUNTS}")).split("{COUNTS}").join(counts.join(", ")));
       if (marks) washEdition(marks);
     });
   }
@@ -51116,7 +51153,6 @@ What is typed here stays in this browser.`;
   Object.defineProperty(globalThis, "eShedNat", { get: () => eShedNat });
   Object.defineProperty(globalThis, "eRowNat", { get: () => eRowNat });
   Object.defineProperty(globalThis, "RAIL_DOCK_MIN", { get: () => RAIL_DOCK_MIN });
-  Object.defineProperty(globalThis, "counts", { get: () => counts });
   Object.defineProperty(globalThis, "ePackEpoch", { get: () => ePackEpoch });
   Object.defineProperty(globalThis, "railSel", { get: () => railSel, set: (v) => setRailSel(v) });
   Object.defineProperty(globalThis, "railOrder", { get: () => railOrder, set: (v) => setRailOrder(v) });
