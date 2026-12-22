@@ -181,6 +181,9 @@ function pureFns() {
     "const VAR_NAMES_F=",
     "const VAR_NAMES_N=",
     "function agentParts(",
+    "const PAX_TITLE=",
+    "const PAX_PARTICLE=",
+    "const PAX_PAIR=",
     "function formatPaxName(",
     "function catalogFileStem(",
     "function catalogNameOfFile(",
@@ -570,7 +573,12 @@ function runUnitTests() {
   eq("agentParts empty", F.agentParts(""), { display: "", init: "" });
 
   // PAX name casing
-  eq("formatPaxName caps+hyphen", F.formatPaxName("MARY-JANE   doe"), "Mary-Jane Doe");
+  eq("formatPaxName caps+hyphen", F.formatPaxName("MARY-JANE   DOE"), "Mary-Jane Doe");
+  eq("formatPaxName mixed case kept", ["Ronald McDonald", "Sinéad O'Brien", "Ludwig van der Berg"].map(F.formatPaxName),
+    ["Ronald McDonald", "Sinéad O'Brien", "Ludwig van der Berg"]);
+  eq("formatPaxName shouted apostrophe", F.formatPaxName("SINÉAD O'BRIEN"), "Sinéad O'Brien");
+  eq("formatPaxName booking form", ["SMITH/JOHN MR", "Smith/John Mrs", "O'BRIEN/SINÉAD"].map(F.formatPaxName),
+    ["John Smith", "John Smith", "Sinéad O'Brien"]);
   eq("formatPaxName lower", F.formatPaxName("anna"), "Anna");
 
   /* EXPORT'S FILENAME IS THE LOADED FILE'S: the suggestion keeps its stem whole, capitals and
@@ -1380,8 +1388,7 @@ function catNowTests() {
     set: (o, k, v) => { own[k] = v; return true; }
   });
   let activate = null;
-  try { activate = new Function("scope", "with(scope){\n" + extractDecl(fileSrc, "function activateCatalog(") + "\n"
-      + extractDecl(fileSrc, "function takeCatalog(") + "\nreturn activateCatalog;\n}")(scope); }
+  try { activate = new Function("scope", "with(scope){\n" + extractDecl(fileSrc, "function activateCatalog(") + "\nreturn activateCatalog;\n}")(scope); }
   catch (e) { eq("catalog-file.js carries activateCatalog", e.message, "sliced"); return; }
   const wrote = opts => { ns.CatalogFrom = "stale.ec"; activate({ cards: [] }, opts); return ns.CatalogFrom; };
   eq("activateCatalog records the file a route names, its folder file where that is all it names, and blanks it for a route that names none",
@@ -1392,21 +1399,21 @@ function catNowTests() {
 /* A CATALOG NO FOLDER FILE HOLDS KEEPS A ROW WHEN ANOTHER IS LOADED (board 1015's removal): its body is kept in the desk's own store at
    the take, edited or not, and its row loads it back with the edits its layer kept; a folder file makes no second row; a write that fails
    or lies refuses the Load with nothing changed; Eject takes the row off with an Undo and leaves the edits; a Reset leaves it. The store's
-   functions, activateCatalog and takeCatalog are sliced out of catalog-file.js, and the row's own out of catalog-offer.js, and run over an
+   functions and activateCatalog are sliced out of catalog-file.js, and the row's own out of catalog-offer.js, and run over an
    in-memory store in a scope whose every other name is a no-op. Each plant is lifted in a scratch copy and the same legs must go red. */
 function keptTests() {
   const fileSrc = fs.readFileSync(path.join(E.ROOT, "src", "modules", "catalog-file.js"), "utf8");
   const offerSrc = fs.readFileSync(path.join(E.ROOT, "src", "modules", "catalog-offer.js"), "utf8");
   const stFile = fs.readFileSync(path.join(E.ROOT, "src", "modules", "storage.js"), "utf8");
   const tplSrc = fs.readFileSync(path.join(E.ROOT, "src", "template.html"), "utf8");
-  const NAMES = ["Pack", "Stats", "Days", "CatOrder", "IntentOrder", "IntentsAside", "LinksAside", "RequestsAside", "Exported", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "LeadNotes", "Flags", "FlagEnds"];
+  const NAMES = ["Pack", "Stats", "Days", "CatOrder", "IntentOrder", "IntentsAside", "LinksAside", "RequestsAside", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "LeadNotes", "Flags", "FlagEnds"];
   const build = (fSrc, oSrc, world) => {
     const kv = world.kv;
     world.refused = []; world.undo = null; world.said = ""; world.painted = 0;
     const own = { LAYER_KEYS: NAMES, E_NS: "e", E_KEPT_KEY: "eKeptCatalogs", pack: {}, hooks: { restartDesk() {}, flushPillState() {} },
       esc: s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
       ICON_LOAD: "<i-load>", ICON_EJECT: "<i-eject>", ICON_X: "<i-x>", ICON_EXPORT: "<i-export>", ICON_SUCCESS: "<i-ok class=\"ic\">", catalogEdited: () => false, trustMarkHtml: () => "", teamLeads: () => [],
-      carryCardLayer: () => new Set(), pinned: c => c, looseUnexported: () => false, newCatalogId: () => "loose-new", t: x => x,
+      carryCardLayer: () => new Set(), pinned: c => c, newCatalogId: () => "loose-new", t: x => x,
       catalogStoreRefusal: () => "could not save", eDeskFileShown: () => "", toastRefusal: s => { world.refused.push(s); },
       offerUndo: (said, fn) => { world.said = said; world.undo = fn; }, paintCatalogList: () => { world.painted++; },
       lsGet: k => (kv.has(k) ? kv.get(k) : null),
@@ -1424,11 +1431,11 @@ function keptTests() {
       set: (o, k, v) => { own[k] = v; return true; }
     });
     const fromFile = ["const KEPT_KEY=", "const keptTexts=", "function keptRead(", "const onTeam=", "function heldOff(", "function keptStore(", "function keptWrite(", "function keepOutgoing(", "function listKept(", "function keptCatalog(",
-      "function dropKept(", "function putKept(", "function catalogNameOfFile(", "function catalogShownName(", "function looseOrigin(", "function deskMarkOf(", "function flushLayer(", "function activateCatalog(", "function takeCatalog("];
+      "function dropKept(", "function putKept(", "function catalogNameOfFile(", "function catalogShownName(", "function looseOrigin(", "function deskMarkOf(", "function flushLayer(", "function activateCatalog("];
     const fromOffer = ["function keptShown(", "function removeKept(", "function ecFileNameHtml(", "function ecInUseHtml(", "function ecSigHtml(", "function ecMetaHtml(",
       "function ecActHtml(", "function ecRowHtml("];
     return new Function("scope", "with(scope){\n" + fromFile.map(d => extractDecl(fSrc, d)).join("\n") + "\n" + fromOffer.map(d => extractDecl(oSrc, d)).join("\n")
-      + "\nreturn {takeCatalog, listKept, keptCatalog, keptShown, removeKept, ecRowHtml};\n}")(scope);
+      + "\nreturn {activateCatalog, listKept, keptCatalog, keptShown, removeKept, ecRowHtml};\n}")(scope);
   };
   const resetIn = (stSrc, desk) => {
     const own = { E_DESK: desk, deskSave: () => true, eDeskOwed: new Set() };
@@ -1458,35 +1465,35 @@ function keptTests() {
     function legs() {
     /* edited, from outside the folder: kept at the take, and loaded back whole */
     chk("a catalog from outside the folder leaves use edited: the Load goes ahead and its body is kept under its id, named by its file",
-      [api.takeCatalog(TEAM, { file: "team.ec" }), JSON.parse(w.kv.get("eCatalog")).id, api.listKept().map(r => [r.id, r.from])], [true, "team-1", [["mine-1", "Trade notes.ec"]]]);
+      [api.activateCatalog(TEAM, { file: "team.ec" }), JSON.parse(w.kv.get("eCatalog")).id, api.listKept().map(r => [r.id, r.from])], [true, "team-1", [["mine-1", "Trade notes.ec"]]]);
     chk("its edits stand under its own layer while another is in use", [w.kv.get("ezmine-1~Pack"), w.kv.get("ezmine-1~Days")], [EDITS, "{\"d\":1}"]);
     w.ns = "ezteam-1~";
     const back = api.keptCatalog("mine-1");
     chk("its row loads it back: the catalog byte for byte, named by its file, its edits there",
-      [api.takeCatalog(back.catalog, { from: back.from }), w.kv.get("eCatalog"), w.kv.get("eCatalogFrom"), w.kv.get("ezmine-1~Pack")], [true, MINE, "Trade notes.ec", EDITS]);
+      [api.activateCatalog(back.catalog, { from: back.from }), w.kv.get("eCatalog"), w.kv.get("eCatalogFrom"), w.kv.get("ezmine-1~Pack")], [true, MINE, "Trade notes.ec", EDITS]);
     chk("while it is the catalog in use its row is hidden: the head row is its row", api.keptShown(api.listKept(), "mine-1", []).length, 0);
     w.ns = "ezmine-1~";
-    api.takeCatalog(TEAM, { file: "team.ec" });
+    api.activateCatalog(TEAM, { file: "team.ec" });
     chk("loaded back and left again, it is kept once", api.listKept().map(r => r.id), ["mine-1"]);
     /* unedited */
     w = outside(false); api = build(fSrc, oSrc, w);
-    chk("a catalog from outside the folder leaves use unedited and is kept too", [api.takeCatalog(TEAM, { file: "team.ec" }), api.listKept().map(r => r.id)], [true, ["mine-1"]]);
+    chk("a catalog from outside the folder leaves use unedited and is kept too", [api.activateCatalog(TEAM, { file: "team.ec" }), api.listKept().map(r => r.id)], [true, ["mine-1"]]);
     /* a folder file */
     w = outside(true); w.kv.set("eCatalogFile", "Trade notes.ec"); api = build(fSrc, oSrc, w);
-    chk("a folder file that leaves use makes no second row", [api.takeCatalog(TEAM, { file: "team.ec" }), w.kv.has("eKeptCatalogs")], [true, false]);
+    chk("a folder file that leaves use makes no second row", [api.activateCatalog(TEAM, { file: "team.ec" }), w.kv.has("eKeptCatalogs")], [true, false]);
     chk("and a kept row is hidden while a folder file of its id has a row", api.keptShown([{ id: "mine-1" }, { id: "other" }], "team-1", [{ name: "x.ec", id: "mine-1" }]).map(r => r.id), ["other"]);
     /* the same catalog's new edition, and the empty desk */
     w = outside(true); w.ns = "ezmine-1~"; api = build(fSrc, oSrc, w);
     let sameTook;
-    try { sameTook = api.takeCatalog(JSON.parse(MINE), { from: "Trade notes.ec" }); } catch (e) { sameTook = e.message; }
+    try { sameTook = api.activateCatalog(JSON.parse(MINE), { from: "Trade notes.ec" }); } catch (e) { sameTook = e.message; }
     chk("a new edition of the same catalog keeps nothing", [sameTook, w.kv.has("eKeptCatalogs")], [true, false]);
     w = { ns: "e", kv: new Map([["ePack", EDITS]]) }; api = build(fSrc, oSrc, w);
-    chk("the empty desk keeps nothing: what it made is the loose layer's", [api.takeCatalog(TEAM, {}), w.kv.has("eKeptCatalogs")], [true, false]);
+    chk("the empty desk keeps nothing: what it made is the loose layer's", [api.activateCatalog(TEAM, {}), w.kv.has("eKeptCatalogs")], [true, false]);
     /* a write that fails, lies, or meets a store it cannot read refuses the Load with nothing changed */
     for (const [label, set] of [["fails", x => { x.failKey = "eKeptCatalogs"; }], ["lies", x => { x.failKey = "eKeptCatalogs"; x.lie = true; }],
       ["meets an unreadable store", x => { x.kv.set("eKeptCatalogs", "{not json"); }]]) {
       w = outside(true); set(w); const before = snap(w.kv); api = build(fSrc, oSrc, w);
-      chk("a keep that " + label + " refuses the Load, says so, and nothing has changed", [api.takeCatalog(TEAM, { file: "team.ec" }), snap(w.kv) === before, w.refused], [false, true, ["could not save"]]);
+      chk("a keep that " + label + " refuses the Load, says so, and nothing has changed", [api.activateCatalog(TEAM, { file: "team.ec" }), snap(w.kv) === before, w.refused], [false, true, ["could not save"]]);
     }
     /* the kept row's acts: Load, and Remove from list with its glyph and tooltip; the catalog in use keeps Eject */
     const actsOf = html => Array.from(html.matchAll(/<button[^>]*?(data-ec-[a-z-]+)="[^"]*"([^>]*)>(<i-[a-z]+>)<span>([^<]*)<\/span>/g)).map(m => [m[1], m[3], m[4], /title="Takes this catalog off this desk&#39;s list\.|title="Takes this catalog off this desk's list\./.test(m[2])]);
@@ -1498,7 +1505,7 @@ function keptTests() {
        "Remove from list on a kept row takes it off the list with an Undo, and its edits stay", its line "Removed from the list". */
     /* Remove from list on a kept row, and its Undo */
     w = outside(true); api = build(fSrc, oSrc, w);
-    api.takeCatalog(TEAM, { file: "team.ec" });
+    api.activateCatalog(TEAM, { file: "team.ec" });
     chk("Remove from list on a kept row takes it off the list with an Undo that names it and says its file is untouched, and its edits stay",
       [api.removeKept("mine-1"), api.listKept().length, w.said, typeof w.undo, w.kv.get("ezmine-1~Pack"), JSON.parse(w.kv.get("eCatalog")).id], [true, 0, "Trade notes.ec is off the list; its file is untouched." /* was "Trade notes is off the list...": a catalog is named by its file, extension and all */, "function", EDITS, "team-1"]);
     chk("its Undo puts the row back, the catalog whole", [w.undo(), api.listKept().map(r => r.id), JSON.stringify(api.keptCatalog("mine-1").catalog)], [true, ["mine-1"], MINE]);
@@ -1510,7 +1517,7 @@ function keptTests() {
     chk("a Remove from list that cannot be written says so and leaves the row", [api.removeKept("mine-1"), w.refused, api.listKept().map(r => r.id)], [false, ["could not save"], ["mine-1"]]);
     /* a Reset leaves the row, and clears the old records */
     w = outside(true); api = build(fSrc, oSrc, w);
-    api.takeCatalog(TEAM, { file: "team.ec" });
+    api.activateCatalog(TEAM, { file: "team.ec" });
     w.kv.set("eAsidePersonal", "{}"); w.kv.set("eAdoptedSeen", "{}");
     const desk = { map: Object.fromEntries(w.kv) };
     try { resetIn(stSrc, desk); } catch (e) { chk("reset runs", e.message, "ran"); }
@@ -2506,9 +2513,9 @@ function deskMarkTests() {
       + extractDecl(fileSrc, "function deskMarkOf(") + "\n"
       + extractDecl(fileSrc, "function deskPackHolds(") + "\n"
       + extractDecl(fileSrc, "function sampleUntouched(") + "\n"
-      + extractDecl(fileSrc, "function takeCatalog(") + "\n"
+      + extractDecl(fileSrc, "function activateCatalog(") + "\n"
       + extractDecl(fileSrc, "function syncSampleMark(") + "\n"
-      + "return {takeCatalog, syncSampleMark};\n}")(scope);
+      + "return {activateCatalog, syncSampleMark};\n}")(scope);
   } catch (e) {
     eq("catalog-file.js carries the desk mark", e.message, "sliced");
     return;
@@ -2546,7 +2553,7 @@ function deskMarkTests() {
   const clearNs = () => { delete ns.DeskMark; delete ns.Sample; };
   const take = (c) => {
     let err = "";
-    try { api.takeCatalog(c, {}); api.syncSampleMark(); }
+    try { api.activateCatalog(c, {}); api.syncSampleMark(); }
     catch (e) { err = e.message; }
     return err;
   };
@@ -5084,21 +5091,21 @@ function dismissWiringTests() {
   // Every surface's closer leaves on the tier and every opener cuts the leaves.
   const src = f => fs.readFileSync(path.join(E.ROOT, "src", "modules", f), "utf8");
   const has = (f, marker, needle) => { try { return extractDecl(src(f), marker).indexOf(needle) > -1; } catch (e) { return false; } };
-  eq("each closer leaves on the dismiss tier: the dialog, the loose content's question, the undo, the name, the offer, the note, the menus, quick facts, the tour", [
+  eq("each closer leaves on the dismiss tier: the dialog, the undo, the name, the offer, the note, the menus, quick facts, the tour", [
     has("dialog.js", "function closeModal(", "leaveModal();"), has("dialog.js", "function leaveModal(", "dismissNode(g)"),
-    has("catalog-file.js", "function askLoose(", "dismissNode(el)"), has("ui-lang.js", "function offerUndo(", "dismissNode(el)"),
+    has("ui-lang.js", "function offerUndo(", "dismissNode(el)"),
     has("agent.js", "function askAgentName(", "dismissNode(wrap)"), has("catalog-offer.js", "function eOfferCatalogDialog(", "dismissNode(wrap)"),
     has("note-pane.js", "function closeNotePane(", "dismissNode(notePaneEl)"),
     has("header-menus.js", "function closeMoreMenu(", "dismissCopy(m)"), has("header-menus.js", "function closeSettingsMenu(", "dismissCopy(menu)"),
     has("facts.js", "function closeFactsPanel(", "dismissCopy(p)"), has("tour.js", "function endTour(", "dismissCopy(els.card")],
-    [true, true, true, true, true, true, true, true, true, true, true]);
+    [true, true, true, true, true, true, true, true, true, true]);
   eq("each opener ends the leaves first", [
-    has("dialog.js", "function openDialog(", "cutLeaves()"), has("catalog-file.js", "function askLoose(", "cutLeaves()"),
+    has("dialog.js", "function openDialog(", "cutLeaves()"),
     has("ui-lang.js", "function offerUndo(", "cutLeaves()"), has("agent.js", "function askAgentName(", "cutLeaves()"),
     has("catalog-offer.js", "function eOfferCatalogDialog(", "cutLeaves()"), has("note-pane.js", "function openNotePane(", "cutLeaves()"),
     has("header-menus.js", "function openMoreMenu(", "cutLeaves()"), has("header-menus.js", "function openSettingsMenu(", "cutLeaves()"),
     has("facts.js", "function openFactsPanel(", "cutLeaves()"), has("tour.js", "function startTour(", "cutLeaves()")],
-    [true, true, true, true, true, true, true, true, true, true]);
+    [true, true, true, true, true, true, true, true, true]);
   const tpl = fs.readFileSync(path.join(E.ROOT, "src", "template.html"), "utf8");
   eq("the sheet fades e-gone on the dismiss tier, opacity only, and holds what is inside it still",
     [/\.e-gone\{animation:eLeave var\(--m-dismiss\) ease forwards!important;pointer-events:none!important\}/.test(tpl),
@@ -5990,17 +5997,17 @@ function pillsWidthWatchTests() {
   const build = () => {
     const decls = ["let pillsWidthSeen=", "function pillsTwoLines(", "function pillsWrapHeight(", "function syncPillsCollapse(",
       "function pillsClipDue(", "function wirePillsWidthWatch("].map(m => extractDecl(src, m)).join("\n");
-    return new Function("pills", "ResizeObserver", "$", "pillsSlot", "pillsWanted", "pillsLocked", "document",
+    return new Function("pills", "ResizeObserver", "$", "pillsSlot", "pillsWanted", "document",
       "getComputedStyle", "ePillsSettled", "counted",
       decls + "\nconst sync=syncPillsCollapse;\nsyncPillsCollapse=function(){ counted(); sync(); };" +
-      "\nreturn { wire: wirePillsWidthWatch, sync };")(bar, RO, () => probe, () => slot, () => true, () => st.locked, doc,
+      "\nreturn { wire: wirePillsWidthWatch, sync };")(bar, RO, () => probe, () => slot, () => true, doc,
       x => x === slot ? { getPropertyValue: k => pillsSlotComputed(tpl, k, st.vw) } : { rowGap: GAP + "px" }, true, () => { calls++; });
   };
   /* Boot at `from` with its clip decided, the observer's first delivery, then one frame at `to`:
      [clips in the observer, loop errors, the slot's height as painted]. */
   const frame = (from, to) => {
     cls.clear(); for (const k in vars) delete vars[k];
-    Object.assign(st, { locked: false }, from);
+    Object.assign(st, from);
     const m = build();
     m.wire(); m.sync();
     heard([{ contentRect: { width: st.probe, height: 0 } }]);
@@ -6015,7 +6022,6 @@ function pillsWidthWatchTests() {
     ["a narrower window keeps two lines", rest, { vw: 1190, probe: 1162, lines: 2 }, [0, 0, 69]],
     ["one device pixel narrower at 125 per cent wraps a third line", rest, { vw: 1199.2, probe: 1171.2, lines: 3 }, [1, 0, 69]],
     ["a clipped bar widens to fit in two", { vw: 1180, probe: 1152, lines: 3 }, { vw: 1300, probe: 1272, lines: 2 }, [0, 0, 69]],
-    ["a locked bar wraps a third line and grows", Object.assign({ locked: true }, rest), { vw: 1180, probe: 1152, lines: 3 }, [0, 0, 106.5]],
     ["at rest, the window a sixty-fourth under its measure, the cap is off", rest, { vw: 1200 - 1 / 64, probe: 1172, lines: 3 }, [0, 0, 106.5]],
   ];
   for (const [what, from, to, want] of cases) {
@@ -6086,9 +6092,9 @@ function pillsResizeCostTests() {
   try {
     const decls = ["let ePillsSettled=", "function pillsTwoLines(", "function pillsWrapHeight(", "function syncPillsCollapse(",
       "function schedulePillsCollapse(", "let pillsShapeT=", "function rememberPillsShape("].map(m => extractDecl(src, m)).join("\n");
-    const pass = new Function("pills", "pillsSlot", "pillsWanted", "pillsLocked", "document", "getComputedStyle",
+    const pass = new Function("pills", "pillsSlot", "pillsWanted", "document", "getComputedStyle",
       "requestAnimationFrame", "hooks", "lsSet", "lsDel", "window", decls + "\nreturn schedulePillsCollapse;")(
-      bar, () => slot, () => true, () => false, doc, computed, fn => fn(), { scheduleRailGeometry() {} }, () => {}, () => {},
+      bar, () => slot, () => true, doc, computed, fn => fn(), { scheduleRailGeometry() {} }, () => {}, () => {},
       { innerWidth: 1200 });
     const step = lines => {
       cls.clear(); for (const k in vars) delete vars[k];

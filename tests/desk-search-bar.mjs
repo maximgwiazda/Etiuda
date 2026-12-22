@@ -11,7 +11,7 @@
  *
  *   sb1  no small field stands in the left panel of Settings, the Library or Maintenance, whose sections stand there
  *   sb2  the bar says what it searches in each screen tab, without the chat's keys; a chat shows its words and keys
- *   sb3  a word typed in Settings: the found page, no crumb, the words as heading, the Layout section, nothing
+ *   sb3  a word typed in Settings: the found page, no crumb, the words as heading, the Appearance section, nothing
  *        on the left marked, and no chat opened
  *   sb4  a word found in several sections: the sections stand in two columns or more, placed by the packed columns
  *   sb5  a section's own name brings every row of that section
@@ -164,9 +164,9 @@ try {
       marked: document.querySelectorAll("#sxSecs .sx-sec.on").length };
   });
   const b3 = await bar();
-  check(!s3.crumb && s3.first === "H2" && s3.head === "column" && s3.secs.join() === "layout" && s3.marked === 0
+  check(!s3.crumb && s3.first === "H2" && s3.head === "column" && s3.secs.join() === "appearance" && s3.marked === 0
     && b3.screen === "settings" && b3.chats === chatsBefore && b3.value === "column" && b3.focused,
-    "sb3 a word typed in Settings shows the found page: no crumb, the words as heading, the Layout section, nothing marked, no chat opened",
+    "sb3 a word typed in Settings shows the found page: no crumb, the words as heading, the Appearance section, nothing marked, no chat opened",
     { s3, b3, chatsBefore });
 
   await typeBar("desk");

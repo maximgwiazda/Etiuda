@@ -48,12 +48,19 @@ function cardLang(m,langs,tab){
   const want=(ls.indexOf(p)>-1) ? p : (tab===undefined ? lang : tab); /* plant:fc-tab */
   return cardText(m,"body",want) ? want : ls[0];
 }
-/* A REWORDED CARD (card-reword.js), kept in this page's memory alone until Approve or Revert, {L, from, text, act, at} by id, `at` its catalog's layer:
-   parts() reads it while the card's own text is still `from`, so every reader shows and copies what is on screen. */
-const REWORDED=new Map();
+/* A REWORDED CARD (card-reword.js), kept in this page's memory alone until Approve or Revert, {L, from, text, act, at}, `at` its catalog's layer, for the
+   conversation it was made in (tabs.js `conv`) and by card id: parts() reads it while the card's own text is still `from`, so every reader in that
+   conversation shows and copies what is on screen. REWORDED reads the conversation in hand. */
+const rwKept=new Map();
+let rwHand="";
+function rewordHand(conv){ rwHand=String(conv||""); }
+function rewordConv(){ return rwHand; }
+const rwAt=(id,conv)=>(conv===undefined ? rwHand : conv)+"\n"+id;
+const REWORDED={ get:id=>rwKept.get(rwAt(id)), delete:id=>rwKept.delete(rwAt(id)) };
+function rewordHeld(conv){ return [...rwKept.keys()].some(k=>k.startsWith(conv+"\n")); }
 /* Each rewording numbered as it is kept, so the card pool's signature moves with it (rewordSig) and a kept node is redrawn. */
 let rewordN=0;
-function rewordKeep(id,r){ REWORDED.set(id, Object.assign({}, r, {n:++rewordN})); }
+function rewordKeep(id,r,conv){ rwKept.set(rwAt(id,conv), Object.assign({}, r, {n:++rewordN})); }
 function rewordSig(id){ const r=REWORDED.get(id); return r ? "rw"+r.n : ""; }
 /* The rewording shown on `m`: kept for the language on screen, and the card's own text still the one it was made from. */
 function rewordShown(m){
@@ -180,6 +187,9 @@ export {
   rewordKeep,
   rewordSig,
   rewordShown,
+  rewordHand,
+  rewordConv,
+  rewordHeld,
   findCard,
   baseCard,
   cardText,

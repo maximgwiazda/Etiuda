@@ -50,11 +50,11 @@ function openNotePane(card, id, btn){
   notePaneEl=pane; notePaneBtn=btn||null; if(btn) btn.setAttribute("aria-expanded","true");
   requestAnimationFrame(()=>{ if(notePaneEl===pane) pane.classList.add("in"); });
 }
-/* Hover opens the note where the switch is on and a hover exists; a rest of a third of a second,
+/* Hover opens the note where a hover exists; a rest of a third of a second,
    so a sweep across the list opens nothing. Leaving the card closes it unless the pointer went
    into the pane, and leaving the pane closes it unless it went back to the card. */
 let noteHoverT=0, noteHoverCard=null;
-function noteHoverOn(){ return document.body.classList.contains("note-hover") && matchMedia("(hover:hover)").matches; }
+function noteHoverOn(){ return matchMedia("(hover:hover)").matches; }
 function noteHoverLeave(to){
   clearTimeout(noteHoverT); noteHoverT=0;
   if(to && ((to.closest && to.closest(".note-pane")) || (noteHoverCard && noteHoverCard.contains(to)))) return;

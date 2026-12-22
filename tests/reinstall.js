@@ -650,7 +650,7 @@ const namedReadOf = said => {
 const SEEN = () => ({
   booted: typeof window.E_VERSION === "string",
   eHost: document.body.classList.contains("e-host"),
-  glassOff: document.body.classList.contains("glass-off"),
+  still: document.documentElement.classList.contains("e-still"),
   cards: document.querySelectorAll("#list .card").length,
   catalogThere: typeof window.E_CATALOG !== "undefined",
   offer: !!document.querySelector("#ecYes"),
@@ -683,10 +683,10 @@ const DRIVE_BLUR_OFF = async () => {
   if (!sec && !fold) return { step: "no appearance section or fold" };
   if (sec) sec.click(); else if (!fold.open) fold.querySelector("summary").click();
   await wait(500);
-  const off = document.querySelector((sec ? "#screenHost" : "#modalCard") + ' [data-seg="glass"] button[data-val="off"]');
-  if (!off) return { step: "no Off in the blur segment" };
+  const off = document.querySelector((sec ? "#screenHost" : "#modalCard") + ' [data-seg="motion"] button[data-val="off"]');
+  if (!off) return { step: "no Off in the animations segment" };
   off.click(); await wait(700);
-  return { step: "clicked", glass: document.body.classList.contains("glass-off") };
+  return { step: "clicked", still: document.documentElement.classList.contains("e-still") };
 };
 
 /* ---- the run --------------------------------------------------------------------------------- */
@@ -1061,7 +1061,7 @@ let newKey = "", lnkSm = "", lnkDt = "";
 
   const drive = await (await s.page()).evaluate(DRIVE_BLUR_OFF);
   await sleep(900);
-  check(drive.step === "clicked" && drive.glass === true,
+  check(drive.step === "clicked" && drive.still === true,
     "2c and a key was written the way a person writes one, through the menu, the fold and the"
     + " blur segment: " + JSON.stringify(drive));
   await s.stop();
@@ -1070,9 +1070,9 @@ let newKey = "", lnkSm = "", lnkDt = "";
   const inDesk = cardsInDesk();
   const deskBytes = fs.statSync(deskFile()).size;
   const sha2 = sha256Of(deskFile());
-  check(inDesk === FIXTURE_CARDS && keys2.eGlassOff === "1",
+  check(inDesk === FIXTURE_CARDS && keys2.eMotionOff === "1",
     "2d both are in desk.json on disk, read by this process: the stored catalog parses to "
-    + inDesk + " cards and eGlassOff is " + JSON.stringify(keys2.eGlassOff) + ", among "
+    + inDesk + " cards and eMotionOff is " + JSON.stringify(keys2.eMotionOff) + ", among "
     + Object.keys(keys2).length + " key(s) in " + deskBytes + " bytes, sha256 " + sha2.slice(0, 16));
   /* The app writes the desk WHOLE from the engine's own keys, so the pin survives only because
      it is an ordinary engine key rather than a second settings file. If that ever stops being
@@ -1135,9 +1135,9 @@ let newKey = "", lnkSm = "", lnkDt = "";
     "4c and the cards are on screen anyway, out of the desk: " + back.cards + " against the "
     + FIXTURE_CARDS + " that were stored");
   const keys4 = deskKeys();
-  check(back.glassOff === true && keys4.eGlassOff === "1",
-    "4d and the key is in effect, not merely on disk: body.glass-off " + back.glassOff
-    + " with eGlassOff " + JSON.stringify(keys4.eGlassOff) + " in the file");
+  check(back.still === true && keys4.eMotionOff === "1",
+    "4d and the key is in effect, not merely on disk: html.e-still " + back.still
+    + " with eMotionOff " + JSON.stringify(keys4.eMotionOff) + " in the file");
   const changed = Object.keys(keys2).filter(k => keys4[k] !== keys2[k]);
   const addedKeys = Object.keys(keys4).filter(k => !(k in keys2));
   check(changed.length === 0,
@@ -1202,10 +1202,10 @@ let newKey = "", lnkSm = "", lnkDt = "";
   E.pinCatalogFolder(USERDATA, LABCAT);
   s = await launch(PROG2);
   const bare = await s.p.evaluate(SEEN);
-  check(bare.booted && bare.cards === 0 && !bare.catalogThere && bare.glassOff === false
+  check(bare.booted && bare.cards === 0 && !bare.catalogThere && bare.still === false
         && Object.keys(deskKeys()).indexOf("eCatalog") < 0,
     "5b the same installed app, with the desk gone but for the pin, shows " + bare.cards
-    + " cards and body.glass-off " + bare.glassOff + " (it did boot: " + bare.booted
+    + " cards and html.e-still " + bare.still + " (it did boot: " + bare.booted
     + "), and no stored catalog came back into the desk (" + Object.keys(deskKeys()).join(", ")
     + "). So 4c and 4d were reading the desk and not an app that looks like that whatever it is"
     + " given, and not a catalog found in some folder of this machine's own");

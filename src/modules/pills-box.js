@@ -5,7 +5,6 @@ import { $, pills } from "./dom.js";
 import { hooks } from "./hooks.js";
 
 function pillsWanted(){ return lsGet("ePills")!=="0"; }
-function pillsLocked(){ return lsGet("ePillsLock")==="1"; }
 function syncLayoutPrefs(){
   document.documentElement.classList.remove("e-pills-off");   // the head script's early call
   document.body.classList.toggle("pills-off", !pillsWanted());
@@ -183,20 +182,9 @@ function togglePills(){
   });
   toast(pillsWanted()?"Categories shown":"Categories hidden");
 }
-function togglePillsLock(){
-  animatePillsBox(()=>{
-    lsSet("ePillsLock", pillsLocked() ? "0" : "1");
-    // Locking implies the category bar should be preferred on.
-    if(pillsLocked() && !pillsWanted()) lsSet("ePills","1");
-    syncLayoutPrefs();
-    syncPillsCollapse();
-  });
-  toast(pillsLocked() ? "Categories stay fully expanded" : "Categories may auto-collapse");
-}
 // Ctrl/Cmd: pills peek/expand + intent rail overlay when not docked.
 function pillsSlot(){ return $("#pillsSlot"); }
-// The category bar's SHAPE: whether it is wanted, whether it is locked open, the slot's height
-// as an animation, the two-line cap, and what the head script reserves on the next load.
+// The category bar's SHAPE: whether it is wanted, the slot's height as an animation, the two-line cap, and what the head script reserves on the next load.
 
 /* How far the pills wrap, from their layout boxes: scrollHeight also counts a pill a running
    glide still holds on its old line, and a clip decided from that re-wraps the row mid-glide. */
@@ -213,7 +201,6 @@ function pillsTwoLines(el){
   return first.getBoundingClientRect().height*2+gap;
 }
 // Cap the category bar at two lines of layout space; extra rows overlay when expanded.
-// Skipped when locked (⚙ → Lock categories).
 function syncPillsCollapse(){
   const el=pills;
   const slot=pillsSlot();
@@ -227,7 +214,6 @@ function syncPillsCollapse(){
   slot.classList.remove("pills-overflow","pills-expand");
   // The lanes take the bar off screen as a hidden bar is, without touching the preference.
   if(!pillsWanted()||document.body.classList.contains("pills-off")||document.body.classList.contains("e-lanes")
-    ||pillsLocked()                  // locked: always full height in flow (no 2-line clip / overlay expand)
     ||!el.querySelector(".pill")){
     slot.style.removeProperty("--pills-2line");
     slot.style.removeProperty("--pills-vw");
@@ -281,7 +267,7 @@ function schedulePillsCollapse(){
 let pillsWidthSeen=-1;
 function pillsClipDue(){
   const el=pills, slot=pillsSlot();
-  if(!el||!slot||!pillsWanted()||pillsLocked()||document.body.classList.contains("pills-off")
+  if(!el||!slot||!pillsWanted()||document.body.classList.contains("pills-off")
     ||document.body.classList.contains("e-lanes")) return false;
   if(slot.classList.contains("pills-overflow")) return false;
   const two=pillsTwoLines(el);
@@ -312,11 +298,9 @@ function rememberPillsShape(){
 }
 export {
   pillsWanted,
-  pillsLocked,
   syncLayoutPrefs,
   animatePillsBox,
   togglePills,
-  togglePillsLock,
   pillsSlot,
   syncPillsCollapse,
   syncPillsCollapseNow,

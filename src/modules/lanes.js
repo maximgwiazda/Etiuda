@@ -1,13 +1,12 @@
 import { baseCard, cardCommits, cardLang, cardTitle, parts } from "./card-model.js";
 import { pack } from "./pack.js";
-import { lang } from "./app-state.js";
 import { statsLearntAfter } from "./desk-stats.js";
 import { dockList, dockNow, foldNextDock, pathBeads, syncNextDock, watchNextDock } from "./next-dock.js";
 import { sayLive, tabBeadsHtml } from "./tabs.js";
 import { E_EASE, E_SPRING, M_MS, mgReduceMotion } from "./motion.js";
 import { E_SPRING_OK, eKickPump } from "./paint.js";
 import { formatActionChord } from "./shortcuts.js";
-import { t, uiLang, dateWords } from "./ui-lang.js";
+import { t, dateWords } from "./ui-lang.js";
 import { esc } from "./esc.js";
 import { catIconSvg, catSlot } from "./cat-identity.js";
 import { escFilled, fill } from "./intent-text.js";
@@ -84,8 +83,7 @@ function toggleLanes(on){
   } else { clearTimeout(laneBuildT); laneBuildT=0; syncNextDock(); }
 }
 
-/* What the lanes show for the tab in front, and a key that changes whenever any of it would. Next is the
-   card's whole list, the first four on the action button's keys, then what the button adds from what was
+/* What the lanes show for the tab in front. Next is the card's whole list, the first four on the action button's keys, then what the button adds from what was
    learnt; every reply there carries the batch after it. */
 function laneState(){
   const now=dockNow(), live=now.live, path=now.path.map(String);
@@ -96,9 +94,7 @@ function laneState(){
   const fold=nowCard ? nextFoldState(nowCard, baseCard(nowCard.id), pack.overrides && pack.overrides[nowCard.id], live) : null;
   const rows=(fold ? fold.rows.map(e=>({id:e.to, learnt:false, n:0})) : []).concat(now.rows.filter(r=>r.learnt));
   const after=rows.map(r=>dockList(r.id, live, statsLearntAfter(pack, r.id), new Set(path.concat(r.id))));
-  const key=[now.tab, now.name, log.map(e=>e.id+"@"+(e.at||"")+(e.l||"")+(e.b|0)).join(","), rows.map(r=>r.id+(r.learnt?"~":"")).join(","),
-    after.map(a=>a.map(x=>x.id).join("+")).join("/"), lang, uiLang()].join("|");
-  return {now:now, live:live, nowCard:nowCard, log:log, last:last, sent:sent, rows:rows, after:after, key:key};
+  return {now:now, live:live, nowCard:nowCard, log:log, last:last, sent:sent, rows:rows, after:after};
 }
 const laneClock=ms=>{ const d=new Date(ms); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); };
 /** The head of the history: how many replies, since when, and when the last, each as a date and its time. "" where a reply has no time. */
@@ -114,14 +110,12 @@ function laneWhen(e){
   const w=[Number.isFinite(e && e.at) ? laneClock(e.at) : "", e && e.l ? String(e.l).toUpperCase() : ""].filter(Boolean).join(LN_DOT);
   return w ? '<span class="ln-when">'+esc(w)+'</span>' : "";
 }
-// A reply sent: its time, its card, its language, and the first words of the block it sent as they went.
+// A reply sent: its time, its card and its language. The words sent are not kept, so none are shown.
 function laneSentHtml(st, e, i){
-  const m=st.live.get(String(e.id)), l=e.l && parts(m,e.l).length ? e.l : cardLang(m), ps=parts(m,l);
-  const words=String(ps.length ? fill(ps[Math.min(ps.length-1, e.b|0)],m,0,l)||"" : "").replace(/\s+/g," ").trim();
+  const m=st.live.get(String(e.id));
   return '<div class="ln-sent" style="grid-row:'+(i+2)+'"><div class="ln-sent-h">'
     +(Number.isFinite(e.at) ? '<span class="ln-at">'+esc(laneClock(e.at))+'</span>' : "")+laneTitleHtml(m)
-    +(e.l ? '<span class="ln-lang">'+esc(String(e.l).toUpperCase())+'</span>' : "")+'</div>'
-    +(words ? '<div class="ln-first"><span class="ln-clamp2">'+esc(words)+'</span></div>' : "")+'</div>';
+    +(e.l ? '<span class="ln-lang">'+esc(String(e.l).toUpperCase())+'</span>' : "")+'</div></div>';
 }
 function laneTitleHtml(m){
   return catIconSvg(m.c,"cat-ic")+'<span class="ctitle">'+esc(cardTitle(m))+'</span>'+(cardCommits(m) ? stampHtml("cstamp") : "");
@@ -139,10 +133,10 @@ function laneRowHtml(st, r, i){
   let txts="";
   for(let b=0;b<blocks;b++){
     const chip=blocks>1 ? '<span class="ln-chip ln-part">'+(b+1)+"/"+blocks+'</span>' : "";
-    txts+='<div class="txt ln-txt'+(i===laneMark&&b===0?" sel":"")+'" role="button" data-b="'+b+'">'
+    txts+='<div class="txt ln-txt" role="button" data-b="'+b+'">'
       +chip+'<span class="ln-clamp">'+escFilled(laneBody(m,b).replace(/\s+/g," ").trim())+'</span></div>';
   }
-  return '<div class="card ln-row'+(i===laneMark?" on":"")+'" data-k="'+i+'" data-to="'+esc(r.id)+'"'+(slot>=0 ? ' data-ec="'+slot+'"' : "")
+  return '<div class="card ln-row" data-k="'+i+'" data-to="'+esc(r.id)+'"'+(slot>=0 ? ' data-ec="'+slot+'"' : "")
     +(r.learnt ? ' data-learnt=""' : "")+'><div class="chead">'
     +(key&&key!=="-" ? '<kbd class="ln-key">'+esc(key)+'</kbd>' : "")+laneTitleHtml(m)
     +'</div>'+txts
@@ -271,19 +265,21 @@ function laneStepWords(n){
 function drawLanes(arrived){
   const el=lanesEl();
   if(!el || !lanesOn) return;
-  const st=laneState();
-  if(st.key===laneKey && arrived!==true) return;
+  const st=laneState(), html=lanesHtml(st);
+  // Drawn again whenever what is shown would differ: any change of what a reply is filled with shows in the drawing itself.
+  if(html===laneKey && arrived!==true) return;
   finishWalk();
   const was=arrived===true && st.nowCard ? walkFrom(el, String(st.nowCard.id)) : null;
-  if(st.key!==laneKey) laneMark=-1;
-  laneKey=st.key; laneRows=st.rows; laneFrom=st.nowCard ? String(st.nowCard.id) : null;
+  if(html!==laneKey) laneMark=-1;
+  laneKey=html; laneRows=st.rows; laneFrom=st.nowCard ? String(st.nowCard.id) : null;
   const opening=laneFresh;
-  el.innerHTML='<div class="ln-wrap'+(laneFresh?" ln-open":"")+(arrived===true&&!was?" ln-step":"")+'">'+lanesHtml(st)+'</div>';
+  el.innerHTML='<div class="ln-wrap'+(laneFresh?" ln-open":"")+(arrived===true&&!was?" ln-step":"")+'">'+html+'</div>';
   laneFresh=false;
   el.hidden=false;
   el.setAttribute("role","region");
   el.setAttribute("aria-label", t("This conversation"));
   markCutText(el);
+  paintLaneMark();
   drawWires();
   if(arrived===true && st.nowCard){
     const say=()=>{ if(st.rows.length) sayLive(laneStepWords(st.rows.length)); };
@@ -293,12 +289,18 @@ function drawLanes(arrived){
   const nowEl=(opening || arrived===true) && el.querySelector(".ln-now");
   if(nowEl && nowEl.scrollIntoView) try{ nowEl.scrollIntoView({block:"nearest"}); }catch(_){}
 }
+// The mark is a class on the drawing and never part of it, so moving it draws nothing again.
+function paintLaneMark(){
+  const el=lanesEl(), rows=el ? [...el.querySelectorAll(".ln-row")] : [];
+  rows.forEach((r,k)=>{ r.classList.toggle("on", k===laneMark); const x=r.querySelector(".ln-txt"); if(x) x.classList.toggle("sel", k===laneMark); });
+  return rows;
+}
 // The mark walks the replies that can follow, and Enter copies the marked one.
 function laneMarkTo(i){
   const el=lanesEl(), rows=el ? [...el.querySelectorAll(".ln-row")] : [];
   if(!rows.length) return false;
   laneMark=Math.max(0, Math.min(rows.length-1, i));
-  rows.forEach((r,k)=>{ r.classList.toggle("on", k===laneMark); const x=r.querySelector(".ln-txt"); if(x) x.classList.toggle("sel", k===laneMark); });
+  paintLaneMark();
   try{ rows[laneMark].scrollIntoView({block:"nearest"}); }catch(_){}
   return true;
 }

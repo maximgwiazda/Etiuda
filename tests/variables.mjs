@@ -82,7 +82,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 99;
+const EXPECTED = 105;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -253,12 +253,12 @@ try {
   G.putHandGender(null);
 
   /* ---- 7. {NAME}, and {GENDER} in a card ----------------------------------------------------- */
-  world({ name: "anna MARIA kowalska" });
+  world({ name: "anna  maria kowalska" });
   const card = t => ({ en: t, pl: t });
   check(I.fill("Note: {NAME} wrote.", card("x"), false, "en") === "Note: Anna Maria Kowalska wrote.", "7a {NAME} writes the full name, tidied");
   world({ name: "" });
   const missMark = I.fill("Note: {NAME} wrote.", card("x"), true, "en");
-  check(I.fill("Note: {NAME} wrote.", card("x"), false, "en") === "Note:  wrote." && missMark.indexOf(I.FILL_M_A + "NAME" + I.FILL_M_B) > -1,
+  check(I.fill("Note: {NAME} wrote.", card("x"), false, "en") === "Note:  wrote." && missMark.indexOf(I.FILL_M_A + "customer's name" + I.FILL_M_B) > -1,
     "7b with no name it writes nothing to the clipboard and its marker on screen");
   world({ name: "Sasza Nowak" });
   const gt = "Czy {GENDER:otrzymał Pan|otrzymała Pani|otrzymali Państwo} wiadomość?";
@@ -576,6 +576,41 @@ try {
     "17c a Polish name typed plain carries its letters in Polish, declined and as the first name; {NAME} and English stay as typed: " + JSON.stringify([stPl, stEn, grPl]));
   const reads = ["stanislaw", "grazyna", "malgorzata", "jozef", "bozena"].map(n => { world({ name: n }); return G.custGender().v; }).join("");
   check(reads === "mffmf", "17d the gender is read from the name as recognised: " + reads);
+
+  /* ---- 18. a title says the gender, over the name's reading and under the hand's -------------------- */
+  G.putHandGender(null);
+  const readAs = names => names.map(n => { world({ name: n }); return n + "=" + G.custGender().v; }).join(", ");
+  const enTitles = readAs(["Mrs Smith", "Ms Jordan Lee", "Miss Kim", "Madam Lee", "Mr Andrea Rossi", "Sir Robin", "SMITH/ALEX MRS", "Smith, Mr Andrea", "Anna Kowalska, Pan Jan Nowak"]);
+  check(enTitles === "Mrs Smith=f, Ms Jordan Lee=f, Miss Kim=f, Madam Lee=f, Mr Andrea Rossi=m, Sir Robin=m, SMITH/ALEX MRS=f, Smith, Mr Andrea=m, Anna Kowalska, Pan Jan Nowak=f",
+    "18a an English title says the gender, leading, after a booking's given name or a listed one, and a second passenger's says nothing: " + enTitles);
+  const plTitles = readAs(["Pani Kowalska", "Panna Kim", "Panią Kim Lee", "Pan Kuba", "Pana Andrea", "Pan dr Andrea Nowak", "Dr Anna", "Prof. Anna Kowalska", "Mx Anna"]);
+  check(plTitles === "Pani Kowalska=f, Panna Kim=f, Panią Kim Lee=f, Pan Kuba=m, Pana Andrea=m, Pan dr Andrea Nowak=m, Dr Anna=f, Prof. Anna Kowalska=f, Mx Anna=f",
+    "18b a Polish title does in its cases too, and Dr, Prof. and Mx say nothing, the name read past them: " + plTitles);
+  const gendered = "{NAME_VOCATIVE}; {NAME_GENITIVE}; {GENDER:Pan|Pani|Państwo}.";
+  world({ name: "Pani Kowalska" });
+  const pani = I.fill(gendered, card("x"), false, "pl");
+  G.setHandGender("m");
+  const overruled = [G.custGender().v, G.custGender().hand, I.fill(gendered, card("x"), false, "pl")];
+  G.putHandGender(null);
+  check(pani === "Pani Kowalska; Pani Kowalska; Pani." && JSON.stringify(overruled) === JSON.stringify(["m", true, "Pani Kowalska; Pani Kowalska; Pan."]),
+    "18c Pani with a surname stays as written in both cases and reads female, and a gender set by hand stands over it: " + JSON.stringify([pani, overruled]));
+  world({ name: "Mrs Jordan Smith" }); G.syncGenderGlyph();
+  check(said()[0] === "f" && said()[2] === "Gender, read from the name. A click or the wheel changes it.",
+    "18d the glyph says female, read from the name: " + JSON.stringify(said()));
+  const coupleNames = ["Mr and Mrs Smith", "Mr & Mrs Smith", "Mr. and Mrs. Smith", "Mr/Mrs Smith", "Pan i Pani Kowalscy", "Państwo Kowalscy",
+    "MR AND MRS SMITH", "pan i pani kowalscy"];
+  const PN = await import(MOD("pax-name.js"));
+  const joined = coupleNames.map(n => { world({ name: n }); return I.fill("{NAME_VOCATIVE}", card("x"), false, "en") + "=" + G.custGender().v
+    + "/" + PN.paxSurname(PN.formatPaxName(n)); }).join(", ");
+  check(joined === "Mr and Mrs Smith=n/Smith, Mr & Mrs Smith=n/Smith, Mr. and Mrs. Smith=n/Smith, Mr/Mrs Smith=n/Smith, "
+    + "Pan i Pani Kowalscy=n/Kowalscy, Państwo Kowalscy=n/Kowalscy, Mr and Mrs Smith=n/Smith, Pan i Pani Kowalscy=n/Kowalscy",
+    "18e a title joined to another, or one for a couple, keeps the whole name, tells no gender and leaves the surname: " + joined);
+  const couples = ["Pan i Pani Kowalscy", "Państwo Kowalscy"].map(n => { world({ name: n }); return I.fill(gendered + " {NAME}.", card("x"), false, "pl"); });
+  world({ name: "Pan i Pani Kowalscy" }); G.setHandGender("f");
+  const byHand = G.custGender().v; G.putHandGender(null);
+  check(JSON.stringify(couples) === JSON.stringify(["Pan i Pani Kowalscy; Pan i Pani Kowalscy; Państwo. Pan i Pani Kowalscy.",
+    "Państwo Kowalscy; Państwo Kowalscy; Państwo. Państwo Kowalscy."]) && byHand === "f",
+    "18f a couple stays as typed in the Polish vocative and genitive, and a gender set by hand still stands: " + JSON.stringify([couples, byHand]));
   world({ name: "" });
 } catch (e) {
   failed++;
@@ -601,9 +636,17 @@ try {
        "PAX" mark is read as the same tag. */
     const NP = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:PAX|customer's name|imię klienta)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "PAX" + String.fromCharCode(4)) : s;
     /* The empty scenario's tag is SCENARIO, and the old tree's INTENT and TOPIC marks are read as it. */
-    const NS = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:INTENT|INTENCJA|TOPIC|TEMAT|SCENARIO|SYTUACJA)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "SCENARIO" + String.fromCharCode(4)) : s;
-    try { a = JSON.parse(was.stdout).map(NP).map(NS); b = JSON.parse(now.stdout).map(NP).map(NS); c = JSON.parse(team.stdout).map(NP).map(NS); } catch (e) { /* counted below */ }
-    const diff = a.findIndex((x, i) => gridOwn(a, i) !== b[i]);
+    const NS = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:INTENT|INTENCJA|TOPIC|TEMAT|SCENARIO|SYTUACJA|scenario|sytuacja)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "SCENARIO" + String.fromCharCode(4)) : s;
+    /* The empty places read in words now ("your name", "role"), and {NAME}'s as the customer's name. */
+    const NW = s => typeof s !== "string" ? s : [["your name|Twoje imię", "AGENT"], ["role|rola|ROLA", "ROLE"], ["NAME|IMIĘ I NAZWISKO", "PAX"]]
+      .reduce((t, p) => t.replace(new RegExp("\\u0003(?:" + p[0] + ")\\u0004", "g"), "\u0003" + p[1] + "\u0004"), s);
+    try { a = JSON.parse(was.stdout).map(NP).map(NS).map(NW); b = JSON.parse(now.stdout).map(NP).map(NS).map(NW); c = JSON.parse(team.stdout).map(NP).map(NS).map(NW); } catch (e) { /* counted below */ }
+    /* And a reply opening with a name nobody typed: the old tree left its comma, this one takes it and capitalises. */
+    const diff = a.findIndex((x, i) => {
+      let old = gridOwn(a, i);
+      if (old.startsWith(", ") && !b[i].startsWith(", ")) old = b[i].charAt(0) === old.charAt(2) ? old.slice(2) : old.charAt(2).toUpperCase() + old.slice(3);
+      return old !== b[i];
+    });
     check(a.length > 1000 && a.length === b.length && diff < 0,
       "9a " + a.length + " fills of " + BASE + " and " + b.length + " of this tree, every one the text " + BASE + " wrote for that card at Etiuda's own address"
       + (diff < 0 ? "" : ": the first to differ, " + JSON.stringify([gridOwn(a, diff), b[diff]])) + (was.stderr ? " " + was.stderr.slice(0, 200) : ""));

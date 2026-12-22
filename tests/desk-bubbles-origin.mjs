@@ -15,7 +15,7 @@
  *   b4  the rescue the boot guard draws at a start whose storage refuses, from Etiuda's name
  *   b5  the questions and three Undos in Polish light, English dark and Polish dark
  *   b6  the confirmations' buttons in the family's order, light and dark: the acting choice first, on the fill's dark,
- *       and the way out filled (white; the pale tint of the fill in the dark) and last: Close Etiuda Desk?, loading over one's own cards, Clear local changes?, the
+ *       and the way out filled (white; the pale tint of the fill in the dark) and last: Close Etiuda Desk?, Clear local changes?, the
  *       reset left unfinished
  *   b7  the tour's step for the Quick replies window, carried by that window's own page (the shell's pickerDoc, its
  *       host stood in for and answered by the desk page's own "open"): above the search box, the pointer on the box,
@@ -142,7 +142,7 @@ async function measure(page, act, arg) {
   }, sel);
 }
 const tidy = page => page.evaluate(() => {
-  ["eCloseAsk", "eLoose", "eClearAsk", "eResetAsk", "eProxyAsk", "eUndo"].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); });
+  ["eCloseAsk", "eClearAsk", "eResetAsk", "eProxyAsk", "eUndo"].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); });
   if (document.getElementById("signinPanel")) document.getElementById("signinBtn").click();
   if (document.getElementById("signinPanel")) document.getElementById("signinBtn").click();
   document.querySelectorAll(".bub-ask").forEach(e => { if (e.closest("body") && !e.id) e.remove(); });
@@ -156,19 +156,6 @@ const QUESTIONS = [
     document.getElementById("pax").value = "A traveller"; document.getElementById("pax").dispatchEvent(new Event("input", { bubbles: true }));
     askClose(() => {});
     return { name: "close", bub: "#eCloseAsk", ctl: "#winClose" };
-  }],
-  ["Loading a catalog over one's own cards, from the Load pressed", () => {
-    openManage();
-    const b = document.getElementById("mgImportCatalog");
-    b.focus();
-    askLoose(() => {});
-    return { name: "loose-pressed", bub: "#eLoose", ctl: "#mgImportCatalog" };
-  }],
-  ["Loading a catalog over one's own cards, from the catalog's name when nothing was pressed", () => {
-    try { closeScreenTab && closeScreenTab("library"); } catch (e) {}
-    document.activeElement && document.activeElement.blur && document.activeElement.blur();
-    askLoose(() => {});
-    return { name: "loose-drop", bub: "#eLoose", ctl: "#catNow" };
   }],
   ["Clear local changes?", () => {
     { const id = document.querySelector("#list .card[data-id]").dataset.id; if (!isFavourite(id)) toggleFavourite(id); } /* a star is a change, which is what puts Clear local changes in the Library */
@@ -513,7 +500,6 @@ async function runRescue(label) {
 const SHAPES = [
   ["Close Etiuda Desk?", () => { document.body.classList.add("e-host"); document.getElementById("pax").value = "A traveller";
     document.getElementById("pax").dispatchEvent(new Event("input", { bubbles: true })); askClose(() => {}); return { bub: "#eCloseAsk", out: "eCloseStay" }; }],
-  ["loading over one's own cards", () => { askLoose(() => {}); return { bub: "#eLoose", out: "eLooseExport" }; }],
   ["Clear local changes?", () => { { const id = document.querySelector("#list .card[data-id]").dataset.id; if (!isFavourite(id)) toggleFavourite(id); } openManage(); document.getElementById("mgWipe").click(); return { bub: "#eClearAsk", out: "eClearStay" }; }],
   ["the reset left unfinished", () => { openUnfinishedReset({ paths: ["a folder"] }); return { bub: "#eResetAsk", out: "mtResetStop" }; }],
 ];

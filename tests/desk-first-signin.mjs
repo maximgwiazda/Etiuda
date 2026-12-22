@@ -20,7 +20,7 @@ E.ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensur
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 86;
+const EXPECTED = 88;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DOOR_VIEW = extra => Object.assign({ offered: ["microsoft", "google"], signedIn: "", works: false, registered: true, online: true, reached: true }, extra || {});
 const SEATED_VIEW = extra => {
@@ -456,6 +456,78 @@ async function typedBack(url, changed, category = false) {
   }, box);
   await ctx.close();
   return Object.assign(r, { carried: /ZZZ/.test(handed) && /QQDRAFT/.test(handed), saved });
+}
+/* A CHOICE PRESSED IS TYPING: a category's icon and colour, and a reply's parent category, picked and nothing else, count
+   as unsaved, picking back counts as none, and each road away gives them back marked: Esc and the X with their Undo, the
+   arrows with theirs, and the session handed back at a load. Save writes what is marked. */
+async function picksKept(url, kind) {
+  const { ctx, page } = await workingDesk(browser, url, "");
+  const wait = ms => page.evaluate(ms => new Promise(r => setTimeout(r, ms)), ms);
+  const card = kind === "reply";
+  const helpers = () => page.evaluate(card => {
+    const sels = card ? ["#meCatPick"] : ["#ceIcons", "#ceCols"];
+    window.__marks = () => sels.map(s => [...document.querySelectorAll("#modalCard " + s + " button.on")]
+      .map(b => b.getAttribute("data-k") ?? b.getAttribute("data-ic") ?? b.getAttribute("data-col")).join()).join("|");
+    window.__press = (i, v) => document.querySelector("#modalCard " + sels[i] + " button["
+      + (card ? "data-k" : i ? "data-col" : "data-ic") + '="' + v + '"]')?.click();
+    window.__others = () => sels.map(s => { const b = [...document.querySelectorAll("#modalCard " + s + " button:not(.on):not(.ic-auto):not(.col-auto):not(.cat-chip-add)")][2];
+      return b.getAttribute("data-k") ?? b.getAttribute("data-ic") ?? b.getAttribute("data-col"); });
+  }, card);
+  await helpers();
+  const id = await page.evaluate(card => {
+    if (card) { const c = document.querySelectorAll("#list .card")[1]; c.querySelector('[data-act="edit"]').click(); return c.dataset.id; }
+    const k = catOrder.filter(k => CATS[k])[1]; openCategoryEditor(k); return k;
+  }, card);
+  await wait(300);
+  const r = await page.evaluate(() => {
+    const out = { back: [], lost: [] };
+    const was = window.__marks().split("|"), picks = window.__others();
+    picks.forEach((v, i) => {
+      window.__press(i, v); if (unsavedEditors() !== 1) out.lost.push("uncounted " + i);
+      window.__press(i, was[i]); if (unsavedEditors() !== 0) out.back.push("still counted " + i);
+    });
+    out.picks = picks; out.was = was.join("|");
+    return out;
+  });
+  const roads = [["esc", () => dismissModal()], ["x", () => document.getElementById("modalX").click()], ["next", () => document.getElementById("edNext").click()],
+    ["prev", () => document.getElementById("edPrev").click()]];
+  r.roads = {};
+  for (const [name, go] of roads) {
+    const picked = await page.evaluate(picks => { picks.forEach((v, i) => window.__press(i, v)); return window.__marks(); }, r.picks);
+    await page.evaluate(go);
+    await wait(200);
+    const offered = await page.evaluate(() => { const b = document.getElementById("eUndoBtn"); if (b) b.click(); return !!b; });
+    await wait(200);
+    r.roads[name] = offered && picked !== r.was && await page.evaluate(picked => window.__marks() === picked && unsavedEditors() === 1, picked);
+    /* The entry as it was again, whatever the road did: its editor reopened where the road lost it. */
+    await page.evaluate((card, id, was) => {
+      const x = document.getElementById("eUndoX"); if (x) x.click();
+      closeAllDialogs();
+      if (card) openCardEditor(id); else openCategoryEditor(id);
+      was.split("|").forEach((v, i) => window.__press(i, v));
+    }, card, id, r.was);
+    await wait(200);
+  }
+  const picked = await page.evaluate(picks => { picks.forEach((v, i) => window.__press(i, v)); return window.__marks(); }, r.picks);
+  await wait(600);
+  const handed = await page.evaluate(() => sessionStorage.getItem("eSessionTabs") || "");
+  await page.evaluate(() => closeAllDialogs());
+  await page.evaluateOnNewDocument(h => { if (!sessionStorage.getItem("handedOnce")) { sessionStorage.setItem("handedOnce", "1"); sessionStorage.setItem("eSessionTabs", h); } }, handed);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.querySelector("#list .card") && !document.querySelector(".e-launch-veil") && !document.body.classList.contains("e-launch-out"), { timeout: 20000 });
+  await wait(400);
+  await helpers();
+  r.loaded = await page.evaluate(picked => window.__marks() === picked && unsavedEditors() === 1, picked);
+  r.saved = await page.evaluate(async (card, id, picks) => {
+    const save = document.getElementById(card ? "meSave" : "ceSave");
+    if (!save) return false;
+    save.click();
+    await new Promise(r => setTimeout(r, 600));
+    const wrote = card ? findCard(id).c === picks[0] : (pack.catIcons || {})[id] === picks[0] && String((pack.catColors || {})[id]) === picks[1];
+    return wrote && unsavedEditors() === 0;
+  }, card, id, r.picks);
+  await ctx.close();
+  return r;
 }
 /* A copy counted and not yet written when the desk stops or goes to another account. `desk` is the file's keys; each patch is kept with the
    load that sent it. Before the word of a sign-in the shell takes the last person's keys off the desk and tells the page: `gone`. */
@@ -1094,6 +1166,13 @@ try {
     const r = await typedBack(ENGINE_URL, false, true).catch(e => ({ threw: e.message }));
     check(r.carried === true && r.editor === true && r.facts === true && r.elsewhere === false,
       "fs7l a category editor's typing and a Quick facts draft, handed back at a load, both return: the editor on that category (" + JSON.stringify(r) + ")");
+  }
+
+  for (const [kind, label] of [["category", "fs7m a category's picked icon and colour are unsaved typing: counted, clean when picked back, given back marked by each Undo and at a load, and written by Save"],
+    ["reply", "fs7n a reply's picked parent category is unsaved typing in the same ways"]]) {
+    const r = await picksKept(ENGINE_URL, kind).catch(e => ({ threw: e.message }));
+    check(!!r.roads && r.lost.length === 0 && r.back.length === 0 && Object.values(r.roads).every(Boolean) && r.loaded === true && r.saved === true,
+      label + " (" + JSON.stringify(r) + ")");
   }
 
   for (const [how, label] of [

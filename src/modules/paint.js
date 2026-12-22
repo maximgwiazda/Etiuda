@@ -283,6 +283,8 @@ function wirePillDrag(){
     movePill(from,to);                       // reorders live, each swap animated
   },{passive:true});
 
+  // A drag let go outside the bar has no click to spend its flag on, so every new press starts clean, All and the edition pill included.
+  addEventListener("pointerdown",()=>setSuppressClick(false),true);
   addEventListener("pointerup",()=>{
     if(!dragState) return;
     if(dragState.moved){

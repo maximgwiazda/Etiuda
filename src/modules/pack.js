@@ -330,14 +330,26 @@ function writePack(countsOnly){
 }
 /* THE PERSONAL LAYER BEFORE AN ACT, and the way back from that act alone. packUndoFor is called
    once the act is done: each field it changed is compared key by key or item by item (an item by
-   its id where it has one), and the Undo puts back only those keys and items into the pack as it
-   stands then, so a star, an edit or a hide given in between survives it. */
+   its id where it has one), and the Undo puts back only those into the pack as it stands then. A
+   reply's or a scenario's record goes back field by field, so a star, an edit or a hide given in
+   between survives it. */
 function packSnapshot(){ return JSON.stringify(pack); }
 function packUndoFor(was){
   const a=JSON.parse(was), b=JSON.parse(JSON.stringify(pack)), steps=[];
   const same=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
   const key=v=>(v && typeof v==="object") ? (v.id!=null ? "#"+v.id : null) : JSON.stringify(v);
   const isMap=v=>!!v && typeof v==="object" && !Array.isArray(v);
+  /* What one entry becomes: in a record only a field still reading as the act left it goes back, so one written since stands;
+     anything else goes back whole. A record left holding only its date is none. */
+  const undone=(now,x,y)=>{
+    if(![now,x,y].every(v=>v===undefined || isMap(v))) return x;
+    const out=Object.assign({},now);
+    Object.keys(Object.assign({},x,y)).forEach(k=>{
+      if(same((x||{})[k],(y||{})[k]) || !same((now||{})[k],(y||{})[k])) return;
+      if(x && k in x) out[k]=x[k]; else delete out[k];
+    });
+    return Object.keys(out).some(k=>k!=="changedAt") ? out : undefined;
+  };
   Object.keys(Object.assign({},a,b)).forEach(f=>{
     const x=a[f], y=b[f];
     if(same(x,y)) return;
@@ -345,8 +357,11 @@ function packUndoFor(was){
       const inY=new Set(y.map(key)), inX=new Set(x.map(key));
       const lost=x.map((v,i)=>({v,i})).filter(o=>!inY.has(key(o.v)));
       const added=new Set(y.filter(v=>!inX.has(key(v))).map(key));
+      const before=new Map(x.map(v=>[key(v),v]));
+      const changed=new Map(y.filter(v=>before.has(key(v)) && !same(before.get(key(v)),v)).map(v=>[key(v),v]));
       steps.push(()=>{
-        const l=(Array.isArray(pack[f]) ? pack[f] : []).filter(v=>!added.has(key(v)));
+        const l=(Array.isArray(pack[f]) ? pack[f] : []).filter(v=>!added.has(key(v)))
+          .map(v=>changed.has(key(v)) ? undone(v, before.get(key(v)), changed.get(key(v))) || before.get(key(v)) : v);
         lost.forEach(o=>{ if(!l.some(w=>key(w)===key(o.v))) l.splice(Math.min(o.i,l.length),0,o.v); });
         pack[f]=l;
       });
@@ -354,7 +369,7 @@ function packUndoFor(was){
       const ks=Object.keys(Object.assign({},x,y)).filter(k=>!same(x[k],y[k]));
       steps.push(()=>{
         if(!isMap(pack[f])) pack[f]={};
-        ks.forEach(k=>{ if(k in x) pack[f][k]=x[k]; else delete pack[f][k]; });
+        ks.forEach(k=>{ const v=undone(pack[f][k], x[k], y[k]); if(v===undefined) delete pack[f][k]; else pack[f][k]=v; });
       });
     } else steps.push(()=>{ if(f in a) pack[f]=x; else delete pack[f]; });
   });

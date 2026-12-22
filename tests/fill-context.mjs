@@ -25,6 +25,11 @@
  *   fc35           a picked file's own variable under a former name refused with that reason, in English and Polish
  *   fc36           a file refused for its replies told why in the reader's words, English and Polish, its raw line kept
  *   fc37           a picked catalog file refused for its replies told why through parseCatalogFile, English and Polish
+ *   ep01 to ep06   the empty place a copy refuses: where a missing name falls out and where it is a hole, the scenario, the agent's
+ *                  name, the role, an open gender, and a team's variable
+ *   sn01           the surname a team's title goes before: several words kept, Jr, an initial and a second given name left out
+ *   mx, gv, em, tt, pt, gr, vd, tg, bl, st   names as pasted (mixed case, titles, SURNAME, FIRST, particles), a team's greeting, emoji, a
+ *                  title's full stop, and the marks kept off the clipboard
  *   fc38           a z stopping at a line or block tag, before it and after it, as zForm stops
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
  *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same
@@ -131,7 +136,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 71;
+const EXPECTED = 89;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -455,6 +460,87 @@ eq("fc24", [say(pawel, "pl", { pax: "Pawel Nowak", gender: "m", vars: cheer }, {
   ["drogi Pawle|Pawła|Paweł|Pawel Nowak|cześć Paweł", "dear Pawel|Pawel|Pawel|Pawel Nowak|hi Pawel", "Paweł"],
   "a Polish name typed plain carries its letters in Polish text, declined and as the first name, and {NAME} and English stay as typed");
 
+/* ---- the empty place a copy refuses ----------------------------------------------------------------------------------------------- */
+const copyOf = (text, L, over, m) => {
+  try { const r = I.fillForCopy(text, m || card(text), L, ctx(over)); return r.gap ? "!" + r.gap : r.text; }
+  catch (e) { return "THREW: " + String(e && e.message).split("\n")[0]; }
+};
+const nameless = { pax: "", gender: "n" };
+eq("ep01", ["{GREET} {PAX},\nYour lamp left.", "{GREET}, {NAME_VOCATIVE}. Your lamp left.", "Hello {NAME_NOMINATIVE}!", "Dear Sir. Hi, {NAME}.",
+  "Thank you, {PAX}.", "Thank you, {NAME_VOCATIVE},\nBye.", "{NAME_VOCATIVE}, thank you.", "All sent. {PAX}, thank you.",
+  "{PAX},\nyour lamp left.", "<p>{PAX}, thank you.</p>"].map(t => copyOf(t, "en", nameless)),
+  ["Good afternoon,\nYour lamp left.", "Good afternoon. Your lamp left.", "Hello!", "Dear Sir. Hi.",
+    "Thank you.", "Thank you,\nBye.", "Thank you.", "All sent. Thank you.", "Your lamp left.", "<p>Thank you.</p>"],
+  "with no name it falls out of a greeting, of a comma at a sentence's end and of a sentence's opening");
+eq("ep02", [copyOf("{GREET}, {PAX}. Dziękujemy.", "pl", nameless), copyOf("{NAME_VOCATIVE}, dziękujemy.", "pl", nameless),
+  copyOf("Dziękujemy, {NAME_VOCATIVE}.", "pl", nameless), copyOf("Cześć {NAME_VOCATIVE}!", "pl", nameless)],
+  ["Dzień dobry. Dziękujemy.", "Dziękujemy.", "Dziękujemy.", "Cześć!"], "and in Polish the same");
+eq("ep03", ["We have sent it to {PAX}.", "Dear {PAX},", "Thank you, {PAX}, for waiting.", "Is {NAME_GENITIVE} booking right?",
+  "{PAX} has been refunded.", "We spoke with {NAME}.", "The second traveller, {NAME}.", "Good morning, Mr {NAME_VOCATIVE}."]
+  .map(t => copyOf(t, "en", nameless)), new Array(8).fill("!name"), "anywhere else the missing name is a hole");
+const noneAddress = { list: [{ name: "NAME_VOCATIVE", rules: [{ when: [], write: { en: "", pl: "" } }] }] };
+eq("ep04", [copyOf("We wrote to {NAME_VOCATIVE} today.", "en", { vars: noneAddress }), copyOf("{NAME_VOCATIVE}, thank you.", "en", { vars: noneAddress })],
+  ["We wrote to today.", "Thank you."], "a team's address that writes nothing is no hole while the name is typed");
+eq("ep05", [copyOf("About {SCENARIO_INSTRUMENTAL}.", "en"), copyOf("Re: {SCENARIO_NOMINATIVE}", "en"), copyOf("Sprawa z {SCENARIO_INSTRUMENTAL}.", "pl", { intents: [englishOnly] }),
+  copyOf("I am {AGENT}.", "en", { agent: "" }), copyOf("Best /{INIT}", "en", { agent: "" }), copyOf("{ROLE} will write.", "en"),
+  copyOf("Czy {GENDER:Pan|Pani} to widzi?", "pl", { gender: "n" }), copyOf("Ask {GENDER:him|her|} now.", "en", { gender: "n" })],
+  ["!scenario", "!scenario", "!scenarioWords", "!agent", "!agent", "!role", "!gender", "Ask  now."],
+  "the scenario, the agent's name, the role and an open gender are each a hole; a third gender form left empty is the card's own choice");
+const own = (name, en) => ({ list: [{ name, rules: [{ when: [], write: { en, pl: en } }] }] });
+eq("ep06", [copyOf("{SIGN}", "en", { agent: "", vars: own("SIGN", "Regards, {@agent}") }),
+  copyOf("About {SCENARIO_INSTRUMENTAL}.", "en", { vars: own("SCENARIO_INSTRUMENTAL", "{@intent}") }),
+  copyOf("Reply due{SOON}.", "en", { vars: own("SOON", "") }),
+  copyOf("About {SCENARIO_INSTRUMENTAL}.", "en", { vars: own("SCENARIO_INSTRUMENTAL", "your request") }),
+  copyOf("{BYE}", "en", { pax: "", vars: own("BYE", "See you, {@first}") })],
+  ["!agent", "!scenario", "Reply due.", "About your request.", "!name"],
+  "a team's variable is a hole where the words it uses have nothing behind them, and not where it writes its own");
+
+/* ---- the surname a title goes before ----------------------------------------------------------------------------------------------- */
+const titled = { list: [{ name: "NAME_VOCATIVE", rules: [{ when: [], write: { en: "Mx {@surname}", pl: "Mx {@surname}" } }] }] };
+eq("sn01", ["Ludwig van der Berg", "Maria Garcia Lopez", "John Smith Jr", "Anna Maria Nowak", "John F. Kennedy", "SMITH/JOHN MR", "Anna Nowak"]
+  .map(pax => say("{NAME_VOCATIVE}", "en", { pax, vars: titled })),
+  ["Mx van der Berg", "Mx Garcia Lopez", "Mx Smith", "Mx Nowak", "Mx Kennedy", "Mx Smith", "Mx Nowak"],
+  "a surname is every word after the first name, less Jr, an initial and a second given name");
+
+/* ---- names as they are pasted, and what else ends a place ------------------------------------------------------------------------- */
+const nameIn = (pax, L, over) => copyOf(L === "pl" ? "{GREET} {NAME_VOCATIVE}," : "Hi {NAME_VOCATIVE},", L || "en", Object.assign({ pax, gender: "f" }, over || {}));
+eq("mx01", [nameIn("anna Kowalska"), nameIn("ANNA Kowalska", "pl"), nameIn("JOHN smith")], ["Hi Anna,", "Dzień dobry Anno,", "Hi John,"],
+  "a shouted or uncapitalised first name in a mixed name is set right");
+eq("mx02", ["ANNA Kowalska", "Anna KOWALSKA", "Ronald McDonald", "Sinéad O'Neil", "Ludwig van der Berg", "Maria de la Cruz", "Otto VON Braun", "J.K. Rowling", "P. J. Smith"]
+  .map(pax => copyOf("{NAME}", "en", { pax })),
+  ["Anna Kowalska", "Anna Kowalska", "Ronald McDonald", "Sinéad O'Neil", "Ludwig van der Berg", "Maria de la Cruz", "Otto Von Braun", "J.K. Rowling", "P. J. Smith"],
+  "word by word: mixed words and uncapitalised particles stay, shouted words are set right");
+const dayGreet = { list: [{ name: "GREET", rules: [{ when: [], write: { en: "Good day", pl: "Dzień doberek" } }] }] };
+eq("gv01", [copyOf("{GREET} {NAME_VOCATIVE},", "en", Object.assign({ vars: dayGreet }, nameless)),
+  copyOf("{GREET}, {NAME_VOCATIVE}.", "en", Object.assign({ vars: dayGreet }, nameless)),
+  copyOf("{GREET} {NAME_VOCATIVE},", "pl", Object.assign({ vars: dayGreet }, nameless)),
+  copyOf("{GREET} {NAME_VOCATIVE},\nbye.", "en", Object.assign({ vars: { list: [{ name: "GREET", rules: [{ when: [], write: { en: "Good day!" } }] }] } }, nameless))],
+  ["Good day,", "Good day.", "Dzień doberek,", "Good day!\nbye."], "what a team's GREET writes is a greeting");
+eq("em01", ["Hi {NAME_VOCATIVE} 👋", "Thank you, {NAME_VOCATIVE} 😊", "Thank you, {NAME_VOCATIVE} :)", "Happy to help, {NAME_VOCATIVE} ;-)", "{GREET} {NAME_VOCATIVE} 👋"]
+  .map(t => copyOf(t, "en", nameless)), ["Hi 👋", "Thank you 😊", "Thank you :)", "Happy to help ;-)", "Good afternoon 👋"],
+  "an emoji or a smiley ends the name's place");
+eq("tt01", ["Hi Mr. {NAME_VOCATIVE},", "Dear Mr. {NAME_VOCATIVE},\nthanks.", "Hi Mr. {NAME_VOCATIVE}!", "Our contact is Dr. {NAME_VOCATIVE}, ok.",
+  "p. {NAME_VOCATIVE}, witamy.", "Kontakt: dr. {NAME_VOCATIVE}, tak.", "Prof. {NAME_VOCATIVE}, hello.", "To jest inż. {NAME_VOCATIVE}, dobrze.", "mgr. {NAME_VOCATIVE}, tak."]
+  .map(t => copyOf(t, "en", nameless)), new Array(9).fill("!name"), "a title's full stop ends no sentence");
+eq("pt01", [nameIn("Mr David Smith"), nameIn("Pani Anna Kowalska", "pl"), nameIn("SMITH, JOHN"), nameIn("Smith, John"), nameIn("Prof. dr Jane Doe"),
+  nameIn("John Smith, Jr."), nameIn("Mr Smith"), nameIn("Pan Kowalski", "pl", { gender: "m" }),
+  nameIn("Anna Kowalska, Jan Kowalski"), nameIn("van der Berg, Anna"), nameIn("SMITH, JOHN PAUL MR")],
+  ["Hi David,", "Dzień dobry Anno,", "Hi John,", "Hi John,", "Hi Jane,", "Hi John,", "Hi Mr Smith,", "Dzień dobry Panie Kowalski,", "Hi Anna,", "Hi Anna,", "Hi John,"],
+  "a leading title is dropped and SURNAME, FIRST is read first name first; a title before one word stays with it");
+eq("gr01", ["Hi there {NAME_VOCATIVE},", "Hello again {NAME_VOCATIVE},", "“{NAME_VOCATIVE}, your refund is sent.”", "({NAME_VOCATIVE}, one thing.)"]
+  .map(t => copyOf(t, "en", nameless)), ["Hi there,", "Hello again,", "“Your refund is sent.”", "(One thing.)"],
+  "a longer hello is a greeting, and an opening mark before the name is read through");
+eq("vd01", [nameIn("van der Berg"), nameIn("VAN DER BERG"), nameIn("Van Morrison"), say("{NAME_VOCATIVE}", "en", { pax: "van der Berg", vars: titled })],
+  ["Hi van der Berg,", "Hi Van Der Berg,", "Hi Van,", "Mx van der Berg"], "a surname opening with a particle is not cut to the particle");
+eq("tg01", ["Hi <b>{NAME_VOCATIVE}</b>,", "<b>{NAME_VOCATIVE}</b>, thank you.", "Thank you, <b>{NAME_VOCATIVE}</b>.", "👋 Hi {NAME_VOCATIVE},"]
+  .map(t => copyOf(t, "en", nameless)), ["Hi<b></b>,", "<b></b>Thank you.", "Thank you<b></b>.", "👋 Hi,"],
+  "the comma goes with the name across inline marks, and an emoji before a hello changes nothing");
+eq("bl01", ["- {NAME_VOCATIVE}, check this.", "• {NAME_VOCATIVE}, check this.", "– {NAME_VOCATIVE}, sprawdź to.", "* {NAME_VOCATIVE}, check this.",
+  "Note:\n- {NAME_VOCATIVE}, check.", "- Hi {NAME_VOCATIVE},", "Thanks - {NAME_VOCATIVE}, check this."].map(t => copyOf(t, "en", nameless)),
+  ["- Check this.", "• Check this.", "– Sprawdź to.", "* Check this.", "Note:\n- Check.", "- Hi,", "!name"],
+  "a bullet or a dash at a line's start opens a sentence, and a dash inside a line does not");
+eq("st01", [copyOf("a\u0003b\u0004c", "en"), say("a\u0001b\u0002", "en")], ["abc", "ab"], "the clipboard takes none of the marks a card holds");
+
 /* ---- the DESK is unchanged -------------------------------------------------------------------------------------------------------------- */
 {
   const git = args => spawnSync("git", ["-C", ROOT, ...args], { maxBuffer: 1 << 28 });
@@ -472,21 +558,30 @@ eq("fc24", [say(pawel, "pl", { pax: "Pawel Nowak", gender: "m", vars: cheer }, {
        "PAX" mark is read as the same tag. */
     const NP = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:PAX|customer's name|imię klienta)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "PAX" + String.fromCharCode(4)) : s;
     /* The empty scenario's tag is SCENARIO, and the old tree's INTENT and TOPIC marks are read as it. */
-    const NS = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:INTENT|INTENCJA|TOPIC|TEMAT|SCENARIO|SYTUACJA)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "SCENARIO" + String.fromCharCode(4)) : s;
-    const norm = o => (o.out = (o.out || []).map(NP).map(NS), o.twin = (o.twin || []).map(NP).map(NS), o);
+    const NS = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:INTENT|INTENCJA|TOPIC|TEMAT|SCENARIO|SYTUACJA|scenario|sytuacja)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "SCENARIO" + String.fromCharCode(4)) : s;
+    /* The empty places read in words now ("your name", "role"), and {NAME}'s as the customer's name. */
+    const NW = s => typeof s !== "string" ? s : [["your name|Twoje imię", "AGENT"], ["role|rola|ROLA", "ROLE"], ["NAME|IMIĘ I NAZWISKO", "PAX"]]
+      .reduce((t, p) => t.replace(new RegExp("\u0003(?:" + p[0] + ")\u0004", "g"), "\u0003" + p[1] + "\u0004"), s);
+    const norm = o => (o.out = (o.out || []).map(NP).map(NS).map(NW), o.twin = (o.twin || []).map(NP).map(NS).map(NW), o);
     try { a = norm(JSON.parse(was.stdout)); b = norm(JSON.parse(now.stdout)); c = norm(JSON.parse(ctl.stdout)); } catch (e) { /* counted below */ }
     /* The one declared difference: BASE agreed a {Z} written against {INTENT} with no space ("zezmianą"),
        and this tree leaves a z written against the token as written ("zzmianą"). Counted, so the grid shows it ran. */
     const glued = (x, y) => x !== y && typeof x === "string" && x.replace(/(^|[^\p{L}])([zZ])[eE](?=\u0001?\p{L})/gu, "$1$2") === y;
-    let gluedCells = 0;
+    /* And a reply opening with a name nobody typed: BASE left its comma, this tree takes it and capitalises. */
+    let gluedCells = 0, openedCells = 0;
     const diff = (a.out || []).findIndex((x, i) => {
-      const was = gridOwn(a.out, i), now = (b.out || [])[i];
+      let was = gridOwn(a.out, i);
+      const now = (b.out || [])[i];
+      if (typeof was === "string" && was.startsWith(", ") && !now.startsWith(", ")) {
+        openedCells++;
+        was = now.charAt(0) === was.charAt(2) ? was.slice(2) : was.charAt(2).toUpperCase() + was.slice(3);
+      }
       if (glued(was, now)) { gluedCells++; return false; }
       return was !== now;
     });
     check((a.out || []).length > 3000 && (a.out || []).length === (b.out || []).length && diff < 0 && gluedCells > 0,
       "fcg1 " + (a.out || []).length + " desk fills of " + BASE + " and " + (b.out || []).length + " of this tree, every one the text " + BASE + " wrote for that card at the catalog's address"
-      + " but " + gluedCells + " where a z written against the token is left as written"
+      + " but " + gluedCells + " where a z written against the token is left as written, and " + openedCells + " opening with a missing name"
       + (diff < 0 ? "" : ": the first to differ, " + J([gridOwn(a.out, diff), b.out[diff]])) + ((was.stderr || now.stderr) ? " " + String(was.stderr || now.stderr).slice(0, 200) : ""));
     const moved = (a.out || []).filter((x, i) => x !== (c.out || [])[i]).length;
     check(moved > 0 && (c.out || []).length === (a.out || []).length,

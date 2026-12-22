@@ -945,8 +945,8 @@ try {
     // Item 7 (PL scenario label in rail step + 898 tooltip)
     const railPl = await readStep("pl", "rail");
     check(
-      railPl.bodyHtml.includes('<span class="fillmiss">SYTUACJA</span>') && !railPl.bodyHtml.includes('<span class="fillmiss">SCENARIO</span>'),
-      "6.7a (pl) rail step dashed label reads SYTUACJA",
+      railPl.bodyHtml.includes('<span class="fillmiss">sytuacja</span>') && !railPl.bodyHtml.includes('<span class="fillmiss">scenario</span>'),
+      "6.7a (pl) rail step dashed label reads sytuacja",
       railPl
     );
     const tipKey = "Hide the scenario panel; its chips then appear on the first reply that fills in the scenario";

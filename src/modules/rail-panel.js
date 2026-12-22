@@ -1,4 +1,4 @@
-import { COL_GAP, colBoxWidth, colFloor, colMode, remPx } from "./columns.js";
+import { COL_GAP, COL_FLOOR, colBoxWidth, colMode, remPx } from "./columns.js";
 import { scheduleCutScan } from "./cut-text.js";
 import { syncFactsGeometry } from "./facts.js";
 import { lsDel, lsGet, lsSet } from "./storage.js";
@@ -68,9 +68,8 @@ function railDockMin(){
   const cs=getComputedStyle(document.documentElement);
   const px=(name,fallback)=>{ const v=parseFloat(cs.getPropertyValue(name)); return v>0?v:fallback; };
   const n=(colMode()==="1") ? 1 : RAIL_DOCK_COLS;
-  const floor=colFloor();
   const rem=remPx();
-  const need=n*floor*rem + (n-1)*COL_GAP;              // the card box those columns want
+  const need=n*COL_FLOOR*rem + (n-1)*COL_GAP;              // the card box those columns want
   const cost=railMaxWidth() + px("--rail-gap",18);      // what docking takes out of it
   /* THE REST IS ASKED, NOT ADDED UP. Between the window edge and the card box sit the page
      padding and a stable scrollbar gutter, and the gutter is a number no sum can know - it is

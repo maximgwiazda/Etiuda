@@ -37,7 +37,7 @@ const CHOST = nodeRequire("./catalog-host.js");
    open now asks machine policy whether to keep the desk (section 12), and 77z drives exactly that. Before the shell loads. */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 177;
+const EXPECTED = 178;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ASIDE_D6_LOGIN = nodeRequire("./off-windows.cjs").offWindows("D6-login",
   "the shell sets no login item off Windows, so Reset's turn-off has nothing to reach");
@@ -1322,7 +1322,7 @@ try {
     + ", that file now rev " + swapNow.rev + " titled " + JSON.stringify(titleOf(swapNow, 0)) + ", folder " + (listing(newDir).join() === dirSwap ? "unchanged" : "changed") + ")");
 
   /* ---- a catalog made from nothing on a desk: no catalog loaded, an edit, and the desk's own file with no grew. The id it
-     stands in for the grown-from one is minted once and kept with the loose layer, which a load erases; the file stays. */
+     stands in for the grown-from one is minted once and kept with the loose layer, which a load leaves as it stands; the file stays. */
   ST.lsDel(CT.E_CATALOG_STORE);
   CB.applyBootCatalog(); PK.resetPack(); PK.pack.baseCards = null; RB.rebuildCards();
   const looseIds = () => ST.lsKeys().filter(k => /LooseId$/.test(k)).map(k => ST.lsGet(k));
@@ -1351,31 +1351,28 @@ try {
       && titleOf(dM2, 0) === "Made here again" && looseIds().join() === minted,
     "82c a second edit raises its rev in the same file, under the same minted id (files " + JSON.stringify(m2) + ", rev " + dM2.rev + ")");
 
-  /* Load anyway, pressed in the bubble the load raises; a document that keeps what is set on what it makes. */
+  /* A catalog loads over the empty desk, with a document that keeps what is set on what it makes. */
   const madePath = path.join(newDir, m2[0] || "none");
   const bytesMade = () => { try { return fs.readFileSync(madePath); } catch { return Buffer.alloc(0); } };
   const timeMade = () => { try { return fs.statSync(madePath).mtimeMs; } catch { return 0; } };
   const madeBytes = bytesMade(), madeTime = timeMade();
-  const docWas = globalThis.document, made82 = [];
+  const docWas = globalThis.document;
   const kept82 = () => { const st = {}; return new Proxy(function () {}, {
     get: (t, k) => (k in st ? st[k] : k === "querySelector" ? (s => st["q" + s] || (st["q" + s] = kept82()))
       : k === Symbol.toPrimitive ? () => "" : k === "length" ? 0 : (["contains", "matches", "hasAttribute"].includes(k) ? () => false : fake())),
     set: (t, k, v) => { st[k] = v; return true; }, apply: () => fake(), has: () => true }); };
-  globalThis.document = new Proxy({}, { set: () => true, get: (t, k) => (k === "createElement" ? () => { const e = kept82(); made82.push(e); return e; }
+  globalThis.document = new Proxy({}, { set: () => true, get: (t, k) => (k === "createElement" ? () => { return kept82(); }
     : k === "getElementById" ? () => null : k === "readyState" ? "complete" : k === "visibilityState" ? "visible"
     : (k === "addEventListener" || k === "removeEventListener") ? noop : fake()) });
-  let pressed82 = false;
   try {
     CF.activateCatalog(CT.parseCatalogFile(JSON.stringify(Object.assign({}, origin, { id: "lamp-anew", rev: 2 }))), { file: "anew.ec" });
-    const bubble = made82.filter(e => e.id === "eLoose")[0], loadAnyway = bubble && bubble["q#eLooseLoad"];
-    if (loadAnyway && typeof loadAnyway.onclick === "function") { loadAnyway.onclick(); pressed82 = true; }
   } finally { globalThis.document = docWas; }
   CB.applyBootCatalog(); PK.resetPack(); PK.pack.baseCards = null; RB.rebuildCards();
   await writeBranch();
-  check(pressed82 && CB.catalogLoaded() && looseIds().length === 0 && madeFiles().join() === m2.join()
+  check(CB.catalogLoaded() && looseIds().join() === minted && madeFiles().join() === m2.join()
       && madeBytes.length > 0 && Buffer.compare(bytesMade(), madeBytes) === 0 && timeMade() === madeTime,
-    "82d after Load anyway the file is still there with the same bytes and time, and the minted id went with the loose layer (pressed " + pressed82
-    + ", loaded " + CB.catalogLoaded() + ", ids " + looseIds().length + ", files " + JSON.stringify(madeFiles()) + ")");
+    "82d after a catalog loads over the empty desk the file made there is still there with the same bytes and time, and the minted id stays with the loose layer, "
+    + "which the load leaves (loaded " + CB.catalogLoaded() + ", ids " + looseIds().length + ", files " + JSON.stringify(madeFiles()) + ")");
 
   edit("Over the catalog loaded");
   await writeBranch();
@@ -1385,26 +1382,23 @@ try {
     "82e and the desk stops writing it: an edit over the catalog loaded writes that catalog's own file, and the one made from nothing keeps its bytes and its time");
 
   /* ---- The named edits for 82: the layer emptied again, a load landing while the identity is asked, and an id the
-     desk cannot keep. Each starts on the empty desk, whose minted id the load in 82d took with the layer. */
-  const toEmpty = () => { ST.lsDel(CT.E_CATALOG_STORE); CB.applyBootCatalog(); PK.resetPack(); PK.pack.baseCards = null; RB.rebuildCards(); };
+     desk cannot keep. Each starts on the empty desk with its layer's own work and minted id taken off. */
+  const toEmpty = () => { [CT.E_CATALOG_STORE, "ePack", "eLooseId"].forEach(k => ST.lsDel(k)); CB.applyBootCatalog(); PK.resetPack(); PK.pack.baseCards = null; RB.rebuildCards(); };
   const idsOnDisk = () => Object.keys(onDisk()).filter(k => /LooseId$/.test(k));
   const landed = async () => { await tick(5); await tick(5); };
-  /* A write starts, and before the identity answers, Load anyway is pressed in the bubble the load raises. */
+  /* A write starts, and before the identity answers, a catalog loads. */
   const loadDuring = async (id, fileName) => {
-    const run = writeBranch(), docWas = globalThis.document, made = [];
-    let pressed = false;
-    globalThis.document = new Proxy({}, { set: () => true, get: (t, k) => (k === "createElement" ? () => { const e = kept82(); made.push(e); return e; }
+    const run = writeBranch(), docWas = globalThis.document;
+    globalThis.document = new Proxy({}, { set: () => true, get: (t, k) => (k === "createElement" ? () => kept82()
       : k === "getElementById" ? () => null : k === "readyState" ? "complete" : k === "visibilityState" ? "visible"
       : (k === "addEventListener" || k === "removeEventListener") ? noop : fake()) });
     try {
       CF.activateCatalog(CT.parseCatalogFile(JSON.stringify(Object.assign({}, origin, { id, rev: 1 }))), { file: fileName });
-      const bubble = made.filter(e => e.id === "eLoose")[0], go = bubble && bubble["q#eLooseLoad"];
-      if (go && typeof go.onclick === "function") { go.onclick(); pressed = true; }
     } finally { globalThis.document = docWas; }
     CB.applyBootCatalog(); PK.resetPack(); PK.pack.baseCards = null; RB.rebuildCards();
     const answer = await run;
     await landed();
-    return { pressed, answer, loaded: CB.catalogLoaded(), ids: looseIds().length + idsOnDisk().length };
+    return { answer, loaded: CB.catalogLoaded(), ids: looseIds().length };
   };
 
   /* The first write: nothing minted yet when the load lands. */
@@ -1413,7 +1407,7 @@ try {
   const dirRace1 = listing(newDir).join();
   const race1 = await loadDuring("lamp-race-one", "race-one.ec");
   const folder1 = listing(newDir).join() === dirRace1 ? "unchanged" : "changed";
-  const race1Ok = race1.pressed && race1.loaded && race1.answer === false && race1.ids === 0 && folder1 === "unchanged";
+  const race1Ok = race1.loaded && race1.answer === false && race1.ids === 0 && folder1 === "unchanged";
 
   toEmpty();
   make("Made to be taken back");
@@ -1435,7 +1429,7 @@ try {
   const race2 = await loadDuring("lamp-race-two", "race-two.ec");
   const kept3 = (() => { try { return Buffer.compare(fs.readFileSync(made3), bytes3) === 0 && fs.statSync(made3).mtimeMs === time3; } catch { return false; } })();
   const folder2 = listing(newDir).join() === dirRace2 ? "unchanged" : "changed";
-  const race2Ok = race2.pressed && race2.loaded && race2.answer === false && race2.ids === 0 && bytes3.length > 0 && kept3 && folder2 === "unchanged";
+  const race2Ok = race2.loaded && race2.answer === false && race2.ids === 1 && bytes3.length > 0 && kept3 && folder2 === "unchanged";
   check(race1Ok && race2Ok,
     "82g a load landing while the identity is asked writes nothing: before the first write no id is minted and no file made, and after it the file made keeps its bytes and its time ("
     + "first " + JSON.stringify(race1) + ", folder " + folder1 + "; second " + JSON.stringify(race2) + ", folder " + folder2 + ", file kept " + kept3 + ")");
@@ -1481,6 +1475,24 @@ try {
   check(a1 === "held!" && sentA === "etiuda:ask-close" && quietA === 0 && a2 === "held!" && a3 === "1/free",
     "1012d1 a close is held and the page asked; once it has asked, nothing closes the window but the person's answer: Cancel leaves the next close held again, Close Etiuda Desk closes it, and that close is let go ("
     + [a1, sentA, quietA, a2, a3].join(" ") + ")");
+  /* X-keeps: the X of a desk set to quit seals the conversations as Quit does, before it asks; Cancel takes the seal back. */
+  {
+    const w = winFor(), sm = new Map(), tf = mainTest.tabsFile();
+    sm.set("eSessionTabs", JSON.stringify({ v: 1, tabs: [{ id: "t-x", pax: "Kept Person", intentBox: "Kept draft" }], activeTabId: "t-x" }));
+    mainTest.sessionHeld.set(w.webContents.id, sm);
+    H(w);
+    const word = String(w.sentArgs[w.sentArgs.length - 1]);
+    mainTest.closeAnswered(w, "asked");
+    mainTest.closeAnswered(w, "stay");
+    const afterStay = fs.existsSync(tf);
+    H(w);
+    mainTest.closeAnswered(w, "none");
+    const kept = mainTest.readSavedTabs();
+    mainTest.sessionHeld.delete(w.webContents.id);
+    check(word === "etiuda:ask-close:close-saved" && !afterStay && w.closes === 1 && kept.indexOf("Kept Person") >= 0,
+      "X-keeps the X of a desk set to quit seals the open conversations as Quit does, asking about editors alone; Cancel takes the seal back ("
+      + [word, afterStay, w.closes, kept.indexOf("Kept Person") >= 0].join(" ") + ")");
+  }
   /* 1012d4, before d2's quit, which leaves the shell quitting for the rest of this file: a window
      already let go is let go again with nothing asked; the hold's own wiring, driven on a window that keeps its listeners
      (hole 3); a page loaded again after it was lost holds again (note a); and createWindow wires the hold, read from its
@@ -1579,12 +1591,14 @@ try {
     const held = mainTest.closeHeld(wAlt, fakeEv);
     const sentAsk = wAlt.sent.some(s => (typeof s === "string" ? s : s.ch) === "etiuda:ask-close");
     const tf = mainTest.tabsFile();
-    const noFile = !fs.existsSync(tf);
-    altF4Asked = held && fakeEv.prevented && sentAsk && wAlt.closes === 0 && noFile;
+    const sealedFirst = fs.existsSync(tf) && !fs.readFileSync(tf).includes("Customer A");
+    altF4Asked = held && fakeEv.prevented && sentAsk && wAlt.closes === 0 && sealedFirst;
+    mainTest.closeAnswered(wAlt, "asked");
+    mainTest.closeAnswered(wAlt, "stay");
     mainTest.sessionHeld.delete(wAlt.webContents.id);
   } catch (e) { altF4Asked = false; }
   check(altF4Asked,
-    "1152f an Alt+F4-shaped close with no installer signal still asks");
+    "1152f an Alt+F4-shaped close with no installer signal still asks, the conversations sealed first");
 
   let signalSealed = false;
   try {
@@ -1965,7 +1979,7 @@ try {
       const on = await quitTrace(via, false), off = await quitTrace(via, true);
       const same = k => on[k] === off[k];
       ok = on.s1 === "quit-sealed|0|1|0|0|true" && on.s2 === "quit-sealed|1|0/true/seal gone|1|later seal" && on.s4 === "first seal stands" && on.s3 === "quit|" + (via === "tray" ? "false" : "-") + "|1|0|1"
-        && same("s1") && same("s2") && same("s3") && same("s4") && on.x === "1/0" && off.x === "0/close";
+        && same("s1") && same("s2") && same("s3") && same("s4") && on.x === "1/0" && off.x === "0/close-saved";
       if (!ok) why = JSON.stringify({ on, off });
     } catch (e) { why = String(e && e.message || e).split("\n")[0]; }
     check(ok, (via === "tray" ? "D6-quit-tabs the tray's Quit" : "D6-menu-quit the Menu's Quit") + " seals the open conversations and asks only about editors holding changes (none: ends with the window never shown; asked: shown, Cancel leaves all as it was, Confirm ends it); unsealed it shows the window and asks, naming the conversations too; the tray setting on or off changes none of it and the X is as the setting says (" + why + ")");

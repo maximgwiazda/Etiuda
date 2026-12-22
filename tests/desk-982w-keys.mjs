@@ -195,7 +195,7 @@ try {
   await page.keyboard.press("Escape");
   await sleep(200);
   k5.escape = await where(page);
-  await focusOn(page, '#sxSecs [data-sx="layout"]');
+  await focusOn(page, '#sxSecs [data-sx="general"]');
   await page.keyboard.press("Enter");
   await sleep(200);
   k5.rail = await where(page);
@@ -203,7 +203,7 @@ try {
   await page.keyboard.press("Enter");
   await sleep(200);
   k5.all = await where(page);
-  check(k5.heading.sx === "appearance" && k5.escape.open === "appearance" && k5.rail.sx === "layout" && k5.all.sx === "all",
+  check(k5.heading.sx === "appearance" && k5.escape.open === "appearance" && k5.rail.sx === "general" && k5.all.sx === "all",
     "k5 in Settings, after a section's heading (its row in the rail), Escape, a rail row and All settings, focus is on the matching control", k5);
 
   /* k6 */
