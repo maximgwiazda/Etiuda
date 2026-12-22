@@ -10643,10 +10643,10 @@ async function signoutAsk(io, deskKey, now) {
    A FURTHER FIELD, one this desk does not know, is ignored, and the signature still covers it: each is signed after the marks as its
    name, "=" and its value's canonJson, one a line in name order. The trap: a field that RESTRICTS what the holder may do must never be
    ignored by an older build, so the service names any such field in `must`, signed like any other, and a certificate whose `must`
-   names a field this desk does not understand is no seat. No `must` requires nothing. `member` and `lead` mark a Studio's
-   certificates, never a desk's, and stay refused here. */
+   names a field this desk does not understand is no seat. No `must` requires nothing. `lead` marks a Studio's
+   certificate, never a desk's, and is refused here. */
 /* deskOnly remains accepted in signed certificates from earlier services, but is no longer read for behaviour. */
-const SIGNIN_CERT_MARKS = ["pooled", "deskOnly", "member", "lead"];
+const SIGNIN_CERT_MARKS = ["pooled", "deskOnly", "lead"];
 const SIGNIN_CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig"];
 /* The person is named by `mark` (64 hex, the service's keyed hash of their code), never the code; a certificate carrying `code` is refused. */
 const SIGNIN_CERT_UNDERSTOOD = SIGNIN_CERT_FIELDS.concat(SIGNIN_CERT_MARKS, ["must"]);
@@ -10694,7 +10694,7 @@ function signinCertJudged(c, deskKey) {
       && SIGNIN_CERT_FIELDS.every(has)
       && (!has("pooled") || c.pooled === true) /* plant:cert-pooled-field */
       && (!has("deskOnly") || c.deskOnly === true) /* plant:cert-desk-only-field */
-      && !has("member") && !has("lead")
+      && !has("lead")
       && more.every(k => SIGNIN_MORE_NAME.test(k)) /* plant:cert-more-ignored */
       && Array.isArray(must) && must.length <= 16 && must.every(k => typeof k === "string") && new Set(must).size === must.length
     && c.kind === "etiuda-seat-certificate" && c.format === 1 && /^[0-9a-f]{32}$/.test(String(c.licence))

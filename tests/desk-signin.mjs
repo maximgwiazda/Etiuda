@@ -261,9 +261,9 @@ function delegation(over, signer) {
 }
 const VIA = delegation();
 /* A desk-only licence's certificate carries deskOnly: true, signed as the line "desk-only" after the key id; any other has neither.
-   Each further field, outside the ten and the four marks, is signed after them as its name, "=" and its value's JSON with keys sorted,
+   Each further field, outside the ten and the three marks, is signed after them as its name, "=" and its value's JSON with keys sorted,
    one a line in name order (Studio's src/desk-seat.mjs certBytes), written here from that interface. */
-const CERT_KNOWN = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig", "pooled", "deskOnly", "member", "lead"];
+const CERT_KNOWN = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig", "pooled", "deskOnly", "lead"];
 const certBytesOf = c => Buffer.from("etiuda-seat-certificate\n" + [c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig.keyId]
   .concat(c.pooled === true ? ["pooled"] : []).concat(c.deskOnly === true ? ["desk-only"] : [])
   .concat(Object.keys(c).filter(k => CERT_KNOWN.indexOf(k) < 0).sort().map(k => k + "=" + canonOf(c[k]))).join("\n"), "utf8");
@@ -3690,8 +3690,8 @@ CASES.certMore = s => {
   const stripped = Object.assign({}, mustOther); delete stripped.must;
   const parts = [ok(extra), ok(Object.assign({}, extra, { region: "us-east" })), ok(Object.assign(cert(), { region: "eu-west" })), ok(mustOther),
     ok(stripped), ok(cert({ must: ["deskOnly", "until"], deskOnly: true })), ok(cert({ must: "region" })), ok(cert({ must: [3] })),
-    ok(cert({ "re-gion": 1 })), ok(cert({ member: true })), ok(cert({ lead: true })), ok(cert({ pooled: true, until: NOW + 3600000, region: "eu-west" }))];
-  return JSON.stringify(parts) === JSON.stringify([true, false, false, false, false, true, false, false, false, false, false, true])
+    ok(cert({ "re-gion": 1 })), ok(cert({ lead: true })), ok(cert({ pooled: true, until: NOW + 3600000, region: "eu-west" }))];
+  return JSON.stringify(parts) === JSON.stringify([true, false, false, false, false, true, false, false, false, false, true])
     || (console.log("    certMore " + JSON.stringify(parts)), false);
 };
 /* THE SHARED VECTORS (ds22m): certificates the service's seatCertBytes signed in Studio (tools/seat-cert-vectors.mjs), under a test root
