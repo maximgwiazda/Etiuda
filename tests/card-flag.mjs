@@ -26,7 +26,7 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 95;
+const EXPECTED = 98;
 const PLANT_CHECKS = 13;
 const VECTORS = path.join(ROOT, "tests", "card-flag-vectors.json");
 
@@ -587,23 +587,32 @@ try {
 
   /* A catalog somebody else writes: the leader's answer comes in the team's file, and a change of its words is its author's. */
   const HOSTED = globalThis.window.E_HOST, BY = "by-another", nsBy = ST.layerNsOf({ id: BY }), was = ST.eLayer();
-  let teamSays = { authors: [BY], answers: [] };
+  const LEAD_KEY = "k-" + "1".repeat(16), WRITER = "k-" + "2".repeat(16), says = (o) => Object.assign({ leads: [LEAD_KEY, "k-" + "3".repeat(16)], catalogs: [BY, "another"], answers: [] }, o);
+  let teamSays = says();
   globalThis.window.E_HOST = Object.assign(Object.create(HOSTED || null), { teamSaid: () => teamSays });
   ST.setLayer(nsBy);
   F.flagCard("c-a"); F.flagCard("c-b");
   const [ba, bb] = F.flagFileList();
   check(F.settleSaid() === false && F.flagFileList().length === 2, "with no answer in the team's file, nothing ends");
-  teamSays = { authors: [BY], answers: [{ catalog: "another", f: F.flagDigest(ba.r), o: "kept" }, { catalog: BY, f: F.flagDigest(ba.r), o: "kept" }] };
+  teamSays = says({ answers: [{ catalog: BY, f: F.flagDigest(ba.r), o: "passed" }] });
+  check(F.settleSaid() === false && F.flagFileList().length === 2 && F.cardFlag("c-a").state === "sent" && F.cardFlag("c-a").passed === true && F.cardFlag("c-b").passed === false, "one passed on to the author says so, and stays in the desk's file", JSON.stringify([F.cardFlag("c-a"), F.cardFlag("c-b")]));
+  teamSays = says({ answers: [{ catalog: "another", f: F.flagDigest(ba.r), o: "kept" }, { catalog: BY, f: F.flagDigest(ba.r), o: "kept" }] });
   ST.setLayer(was);
   check(F.settleSaid() === true && F.cardFlag("c-a") === null, "the leader's answer in the team's file ends the flag it names, in its own catalog's layer and no other");
   ST.setLayer(nsBy);
   check(F.cardFlag("c-a").outcome === "kept" && !F.cardFlag("c-a").author && F.cardFlag("c-b").state === "sent", "it says the leader left it as it is, and the other flag waits on", JSON.stringify([F.cardFlag("c-a"), F.cardFlag("c-b")]));
   check(F.settleSaid() === false && F.flagFileList().length === 1, "the same answer read again ends nothing more");
-  F.settleFlags({ cards: [Object.assign({}, cardB, { en: "By its author." })] }, { id: BY }, nsBy);
-  check(F.cardFlag("c-b").outcome === "changed" && F.cardFlag("c-b").author === true, "words changed in a catalog somebody else writes are its author's change", JSON.stringify(F.cardFlag("c-b")));
-  teamSays = { authors: [], answers: [] }; F.flagSeen("c-b"); F.flagCard("c-b");
-  F.settleFlags({ cards: [Object.assign({}, cardB, { en: "By the leader." })] }, { id: BY }, nsBy);
-  check(F.cardFlag("c-b").outcome === "changed" && F.cardFlag("c-b").author === false, "and the leader's own once the author writes there no longer");
+  teamSays = says({ answers: [{ catalog: BY, f: F.flagDigest(bb.r), o: "left" }] });
+  check(F.settleSaid() === true && F.cardFlag("c-b").outcome === "kept" && F.cardFlag("c-b").author === true, "what its author left as it is says it was the author", JSON.stringify(F.cardFlag("c-b")));
+  const changedBy = (keyId) => { F.flagSeen("c-b"); F.flagCard("c-b"); F.settleFlags({ cards: [Object.assign({}, cardB, { en: "Other words." })] }, { id: BY, sig: { alg: "Ed25519", keyId } }, nsBy); return F.cardFlag("c-b"); };
+  teamSays = says();
+  const signed = { author: changedBy(WRITER), lead: changedBy(LEAD_KEY), before: changedBy("k-" + "3".repeat(16)) };
+  check(signed.author.outcome === "changed" && signed.author.author === true && [signed.lead, signed.before].every((f) => f.outcome === "changed" && f.author === false), "who changed the words is whose signature the edition carries: its author's, or the team's leader's under this key or the one before", JSON.stringify(signed));
+  teamSays = { leads: [], catalogs: null, answers: [] };
+  check(changedBy(WRITER).author === false && (F.flagSeen("c-b"), F.flagCard("c-b"), F.settleSaid() === false) && F.cardFlag("c-b").state === "sent", "with no team file read, nobody is named and nothing ends");
+  teamSays = says({ catalogs: ["another"] });
+  ST.setLayer(was); F.flagSeen("c-b");
+  check(F.settleSaid() === true && (ST.setLayer(nsBy), F.cardFlag("c-b").outcome === "unlisted") && F.flagFileList().length === 0, "a flag of a catalog the team no longer uses ends, and says so, in view or not", JSON.stringify(F.cardFlag("c-b")));
   F.flagSeen("c-a"); F.flagSeen("c-b"); globalThis.window.E_HOST = HOSTED; ST.setLayer(was);
 
   F.flagCard("c-b");

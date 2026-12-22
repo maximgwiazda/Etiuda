@@ -59,13 +59,13 @@ const WORDS = {
   en: { button: "This looks wrong", title: "Sent to the team leader", again: "Note to the team leader",
     line: "The answer is shown under the reply.", hint: "What looks wrong? (optional)", back: "Take it back", done: "Done",
     sent: "With the team leader", add: "Add a note", change: "Change the note", kept: "The team leader has looked and left it as it is.",
-    changed: "The team leader has corrected this reply.", author: "The catalog's author has changed this reply.", taken: "Taken back from the team leader",
+    changed: "The team leader has corrected this reply.", author: "The catalog's author has changed this reply.", passed: "The team leader has passed this on to the catalog's author.", authorKept: "The catalog's author has looked and left it as it is.", unlisted: "The team no longer uses this catalog, so this will not be answered.", taken: "Taken back from the team leader",
     refused: "The note was not saved: this computer refused it. The flag itself was sent.",
     full: "Not sent: 100 of your flags still wait for an answer.", unwritten: "Not sent: the flag could not be saved on this computer." },
   pl: { button: "Coś się nie zgadza", title: "Przekazano liderowi zespołu", again: "Notatka do lidera zespołu",
     line: "Wynik zgłoszenia pojawi się pod tą odpowiedzią.", hint: "Co się nie zgadza? (nieobowiązkowo)", back: "Wycofaj", done: "Gotowe",
     sent: "U lidera zespołu", add: "Dodaj notatkę", change: "Zmień notatkę", kept: "Lider zespołu sprawdził i zostawił bez zmian.",
-    changed: "Lider zespołu poprawił tę odpowiedź.", author: "Autor katalogu zmienił tę odpowiedź.", taken: "Wycofano od lidera zespołu",
+    changed: "Lider zespołu poprawił tę odpowiedź.", author: "Autor katalogu zmienił tę odpowiedź.", passed: "Lider zespołu przekazał to autorowi katalogu.", authorKept: "Autor katalogu sprawdził i zostawił bez zmian.", unlisted: "Zespół nie korzysta już z tego katalogu, więc nie będzie odpowiedzi.", taken: "Wycofano od lidera zespołu",
     refused: "Nie zapisano notatki na tym komputerze. Samo zgłoszenie zostało wysłane.",
     full: "Nie wysłano: 100 zgłoszeń czeka jeszcze na odpowiedź.", unwritten: "Nie wysłano: nie udało się zapisać zgłoszenia na tym komputerze." },
 };
@@ -423,15 +423,27 @@ async function runOffered(pageUrl, lang, theme) {
     check(!k2.line && !k2.lit && (await flagOf(p, CARD)) === null, tag + "f5 kept: once closed, the line and the lit button are gone", k2);
 
     /* f5 where somebody else writes the catalog: the answer comes in the team's file with no edition, and a change of the words is its author's. */
-    await p.evaluate((id, cat) => { flagCard(id); const f = flagFileList().find((x) => x.card === id); window.__teamSaid = { authors: [cat], answers: [{ catalog: cat, f: flagDigest(f.r), o: "kept" }] }; window.__teamMoved(); }, CARD, SAMPLE.id);
+    await p.evaluate((id, cat) => { flagCard(id); const f = flagFileList().find((x) => x.card === id); const said = (o) => { window.__teamSaid = { leads: ["k-lead"], catalogs: [cat], answers: o ? [{ catalog: cat, f: flagDigest(f.r), o }] : [] }; window.__teamMoved(); }; window.__said = said; said("passed"); }, CARD, SAMPLE.id);
+    await sleep(300);
+    const with5 = await lineNow(p, CARD);
+    check(!!with5 && with5.say === W.passed && with5.acts.join() === "unflag", tag + "f5 passed on to the author: the line says so, and it can still be taken back", with5);
+    await p.evaluate(() => window.__said("kept"));
     await sleep(300);
     const said5 = await lineNow(p, CARD);
     check(!!said5 && said5.say === W.kept && said5.acts.join() === "seen", tag + "f5 the leader's answer arriving in the team's file alone turns the line into the outcome", said5);
-    await p.evaluate((id) => { flagSeen(id); flagCard(id); }, CARD);
-    await takeEdition(p, CATALOG, EDIT_CHANGED);
+    const ends5 = {};
+    for (const [o, want] of [["left", W.authorKept], ["", W.unlisted]]) {
+      await p.evaluate((id, cat, how) => { flagSeen(id); flagCard(id); const f = flagFileList().find((x) => x.card === id); window.__teamSaid = { leads: ["k-lead"], catalogs: how ? [cat] : [], answers: how ? [{ catalog: cat, f: flagDigest(f.r), o: how }] : [] }; window.__teamMoved(); }, CARD, SAMPLE.id, o);
+      await sleep(300);
+      const l = await lineNow(p, CARD);
+      if (!l || l.say !== want || l.acts.join() !== "seen") ends5[o || "unlisted"] = l;
+    }
+    await p.evaluate((id, cat) => { flagSeen(id); window.__teamSaid = { leads: ["k-lead"], catalogs: [cat], answers: [] }; flagCard(id); }, CARD, SAMPLE.id);
+    await takeEdition(p, CATALOG, EDIT_CHANGED + 'doc.sig={alg:"Ed25519",keyId:"k-writer",value:"0"};');
     await sleep(300);
     const by5 = await lineNow(p, CARD);
-    check(!!by5 && by5.say === W.author, tag + "f5 changed by the catalog's author: the line says who", by5);
+    check(!!by5 && by5.say === W.author, tag + "f5 changed by an edition its author signed: the line says who", by5);
+    check(!Object.keys(ends5).length, tag + "f5 left as it is by the author, and a catalog the team no longer uses: each line says which", ends5);
     await p.evaluate((id) => { flagSeen(id); window.__teamSaid = null; }, CARD);
     await takeEdition(p, CATALOG, "");
     await sleep(300);

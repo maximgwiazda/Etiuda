@@ -3,7 +3,7 @@
    and it carries no moment and no order but card id then r. An outcome stays beside the layer,
    with the moment it was learned, and never enters the file. Where the file would not reach a
    lead, no flag is made. */
-import { eLayer, layerNsOf, lsGet, lsSet, lsDel } from "./storage.js";
+import { eLayer, eLayers, layerNsOf, lsGet, lsSet, lsDel } from "./storage.js";
 import { cardLang, findCard } from "./card-model.js";
 import { cardFieldKey } from "./card-fields.js";
 import { v2Canonical, v2Mark } from "./catalog-v2.js";
@@ -177,12 +177,18 @@ function unflagCard(cardId){
   tell();
   return true;
 }
+/* The flags the team's leader passed on to the catalog's author, by digest, as the team's file last said. */
+let authorHas=null;
+function withAuthor(){
+  if(!authorHas) authorHas=new Set(eTeamSaid().answers.filter(a=>a.o==="passed").map(a=>String(a.f)));
+  return authorHas;
+}
 function cardFlag(cardId){
   const id=String(cardId==null?"":cardId);
   const rec=readFlags().filter(f=>f.card===id)[0];
-  if(rec) return {state:"sent", note:typeof rec.note==="string"?rec.note:""};
+  if(rec) return {state:"sent", note:typeof rec.note==="string"?rec.note:"", passed:withAuthor().has(flagDigest(rec.r))};
   const end=readEnds()[id];
-  if(end&&(end.outcome==="changed"||end.outcome==="gone"||end.outcome==="kept"))
+  if(end&&(end.outcome==="changed"||end.outcome==="gone"||end.outcome==="kept"||end.outcome==="unlisted"))
     return {state:"answered", outcome:end.outcome, at:end.at, author:end.by==="author"};
   return null;
 }
@@ -222,14 +228,15 @@ function answeredMap(list){
 /* An edition has landed. A flag ends when that edition's words in its language no longer hash to
    seen, when the card is gone, or when answered names its f. The moment is kept only the first
    time, and a later edition of the same words does not move it. `ns` is the layer of the catalog that landed: flags made on another
-   catalog are that one's, and wait for it. Where somebody else writes the catalog, who changed the words is kept with the outcome. */
+   catalog are that one's, and wait for it. An edition signed by none of the team's own leaders is its author's, and that is kept with the outcome. */
 function settleFlags(catalog,doc,ns){
   const list=readFlags(ns);
   if(!list.length) return false;
   const cards=(catalog&&Array.isArray(catalog.cards))?catalog.cards:[];
   const byId={};
   cards.forEach(m=>{ if(m&&m.id!=null) byId[String(m.id)]=m; });
-  const answered=answeredMap(doc&&doc.answered), byAuthor=!!doc&&eTeamSaid().authors.indexOf(String((catalog&&catalog.id)||doc.id||""))>=0;
+  const answered=answeredMap(doc&&doc.answered), leads=eTeamSaid().leads, signer=String((doc&&doc.sig&&doc.sig.keyId)||"");
+  const byAuthor=!!signer&&leads.length>0&&leads.indexOf(signer)<0; /* plant:flag-by-signer */
   const ends=readEnds(ns);
   let moved=false;
   const keep=[];
@@ -252,21 +259,30 @@ function landEnds(ends,keep,ns){
   writeFlags(keep,ns);
   return true;
 }
-/* THE LEADER'S ANSWER ABOUT A CATALOG SOMEBODY ELSE WRITES comes in the team's file and with no edition, so it ends a flag by its digest alone,
-   in the layer of the catalog it was made on, in view or not. */
+/* THE ANSWER ABOUT A CATALOG SOMEBODY ELSE WRITES comes in the team's file and with no edition, so it ends a flag by its digest alone, in the
+   layer of the catalog it was made on, in view or not. One passed on to the author waits on, and says so. A flag of a catalog the team no longer
+   uses is answered by nobody, and ends saying that. */
 function settleSaid(){
-  const by={};
-  eTeamSaid().answers.forEach(a=>{ (by[a.catalog]=by[a.catalog]||[]).push({f:a.f,o:a.o}); });
+  const said=eTeamSaid(), was=[...withAuthor()].sort().join(), by={};
+  authorHas=null;
+  said.answers.forEach(a=>{ if(a.o==="kept"||a.o==="left") (by[a.catalog]=by[a.catalog]||{})[String(a.f)]=a.o; });
   let any=false;
-  Object.keys(by).forEach(id=>{
-    const ns=layerNsOf({id:id}), list=readFlags(ns), answered=list.length?answeredMap(by[id]):null; /* plant:flag-said-layer */
-    if(!answered) return;
-    const ends=readEnds(ns), of=rec=>answered[flagDigest(rec.r)], keep=list.filter(rec=>!of(rec));
+  const end=(ns,of)=>{
+    const list=readFlags(ns), keep=list.filter(rec=>!of(rec)), ends=readEnds(ns);
     if(keep.length===list.length) return;
-    list.forEach(rec=>{ if(of(rec)&&!ends[rec.card]) ends[rec.card]={outcome:of(rec), at:Date.now()}; });
+    list.forEach(rec=>{ const o=of(rec); if(o&&!ends[rec.card]) ends[rec.card]=Object.assign({at:Date.now()},o); });
     if(landEnds(ends,keep,ns)) any=true;
-  });
+  };
+  Object.keys(by).forEach(id=>end(layerNsOf({id:id}),rec=>{ /* plant:flag-said-layer */
+    const o=by[id][flagDigest(rec.r)];
+    return o==="kept" ? {outcome:"kept"} : o==="left" ? {outcome:"kept",by:"author"} : null;
+  }));
+  if(said.catalogs){
+    const used=new Set(said.catalogs.map(id=>layerNsOf({id:id})));
+    new Set(eLayers().concat([eLayer()])).forEach(ns=>{ if(!used.has(ns)) end(ns,()=>({outcome:"unlisted"})); }); /* plant:flag-unlisted */
+  }
   if(any) tell();
+  else if([...withAuthor()].sort().join()!==was) try{ hooks.rebuildCards(); }catch(e){} /* plant:flag-passed-drawn */
   return any;
 }
 

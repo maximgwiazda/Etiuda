@@ -2067,14 +2067,14 @@ try {
         const d = await arm(name), F = H("flag");
         put(d.share, "etiuda-team.json", textOf(sign({ format: 1, kind: "etiuda-team", id: d.team, channel: relayChannelOf(d.team), catalogs: ["harbour-board"],
           lead: Object.assign({}, who, { box: BOX }), sealed: true, exportsSealed: false, epoch: 1, roster: [entry(d.D, d.me, d.key, d.team, 1)],
-          answers: [{ catalog: "harbour-board", f: F, o: "kept" }, { catalog: "harbour-board", n: "a".repeat(32) }, { catalog: "harbour-board", f: F, o: "other" }, { catalog: "harbour-board", f: "short", o: "kept" }, null] },
+          handover: [{ from: { keyId: "k-before" } }], answers: [{ catalog: "harbour-board", f: F, o: "kept" }, { catalog: "harbour-board", f: H("on"), o: "passed", p: "b".repeat(32) }, { catalog: "harbour-board", f: H("left"), o: "left" }, { catalog: "harbour-board", n: "a".repeat(32) }, { catalog: "harbour-board", f: F, o: "other" }, { catalog: "harbour-board", f: "short", o: "kept" }, null] },
         who === OTHER ? other.privateKey : lead.privateKey, who)));
         syncMirror({ D: d.D, team: d.team, share: d.share, key: d.key });
         await d.D.ask("etiuda:team-join", "content-said", d.team, "");
         return { got: d.D.sync("etiuda:team-said"), F };
       };
       const by1 = await said("team-said", LEAD), by2 = await said("team-said-stranger", OTHER);
-      check(JSON.stringify(by1.got) === JSON.stringify({ authors: [], answers: [{ catalog: "harbour-board", f: by1.F, o: "kept" }] }) && JSON.stringify(by2.got) === JSON.stringify({ authors: [], answers: [] }),
+      check(JSON.stringify(by1.got) === JSON.stringify({ leads: [LEAD.keyId, "k-before"], catalogs: ["harbour-board"], answers: [["flag", "kept"], ["on", "passed"], ["left", "left"]].map(([h, o]) => ({ catalog: "harbour-board", f: H(h), o })) }) && JSON.stringify(by2.got) === JSON.stringify({ leads: [], catalogs: null, answers: [] }),
         "the leader's answers in the team file reach the page, a change put aside never does, and none come from a lead this desk has not pinned (" + JSON.stringify([by1.got, by2.got]) + ")");
       if (PLANTS_OFF) { skip("1015b lifting plant:adopted-desk turns 1015a red"); skip("1015c lifting plant:adopted-pin turns 1015a red"); }
       else {

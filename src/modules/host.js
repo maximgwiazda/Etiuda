@@ -426,13 +426,13 @@ function eBranchReach(){
   if(!h || typeof h.branchReach!=="function") return false;
   try{ return h.branchReach()===true; }catch(e){ return false; }
 }
-/* What the team's signed file says of catalogs somebody else writes: {authors:[id], answers:[{catalog,f,o}]}. Nothing in a browser. */
+/* What the team's signed file says of the flags made here: {leads:[key id], catalogs:[id] or null where no file says, answers:[{catalog,f,o}]}. */
 function eTeamSaid(){
   const h=eHost();
   let v=null;
   if(h && typeof h.teamSaid==="function") try{ v=h.teamSaid(); }catch(e){ v=null; }
   const list=x=>Array.isArray(x)?x:[];
-  return {authors:list(v&&v.authors).map(String), answers:list(v&&v.answers).filter(a=>a&&typeof a==="object").map(a=>({catalog:String(a.catalog||""), f:a.f, o:a.o}))};
+  return {leads:list(v&&v.leads).map(String), catalogs:v&&Array.isArray(v.catalogs)?v.catalogs.map(String):null, answers:list(v&&v.answers).filter(a=>a&&typeof a==="object").map(a=>({catalog:String(a.catalog||""), f:a.f, o:a.o}))};
 }
 function eOnTeamSaid(fn){
   const h=eHost();

@@ -10478,6 +10478,9 @@ What is typed here stays in this browser.`;
     "The team leader has corrected this reply.": "Lider zespołu poprawił tę odpowiedź.",
     "The catalog's author has changed this reply.": "Autor katalogu zmienił tę odpowiedź.",
     "The team leader has looked and left it as it is.": "Lider zespołu sprawdził i zostawił bez zmian.",
+    "The catalog's author has looked and left it as it is.": "Autor katalogu sprawdził i zostawił bez zmian.",
+    "The team leader has passed this on to the catalog's author.": "Lider zespołu przekazał to autorowi katalogu.",
+    "The team no longer uses this catalog, so this will not be answered.": "Zespół nie korzysta już z tego katalogu, więc nie będzie odpowiedzi.",
     "The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it.": "Nie udało się zapisać zmiany na tym komputerze, więc zgłoszenia nie wycofano. Jeśli zostało już wysłane, lider zespołu nadal je widzi.",
     "Save": "Zapisz",
     "Cancel": "Anuluj",
@@ -19575,7 +19578,7 @@ What is typed here stays in this browser.`;
       v = null;
     }
     const list2 = (x) => Array.isArray(x) ? x : [];
-    return { authors: list2(v && v.authors).map(String), answers: list2(v && v.answers).filter((a) => a && typeof a === "object").map((a) => ({ catalog: String(a.catalog || ""), f: a.f, o: a.o })) };
+    return { leads: list2(v && v.leads).map(String), catalogs: v && Array.isArray(v.catalogs) ? v.catalogs.map(String) : null, answers: list2(v && v.answers).filter((a) => a && typeof a === "object").map((a) => ({ catalog: String(a.catalog || ""), f: a.f, o: a.o })) };
   }
   function eOnTeamSaid(fn) {
     const h = eHost();
@@ -20155,12 +20158,17 @@ What is typed here stays in this browser.`;
     tell();
     return true;
   }
+  var authorHas = null;
+  function withAuthor() {
+    if (!authorHas) authorHas = new Set(eTeamSaid().answers.filter((a) => a.o === "passed").map((a) => String(a.f)));
+    return authorHas;
+  }
   function cardFlag(cardId) {
     const id = String(cardId == null ? "" : cardId);
     const rec = readFlags().filter((f) => f.card === id)[0];
-    if (rec) return { state: "sent", note: typeof rec.note === "string" ? rec.note : "" };
+    if (rec) return { state: "sent", note: typeof rec.note === "string" ? rec.note : "", passed: withAuthor().has(flagDigest(rec.r)) };
     const end = readEnds()[id];
-    if (end && (end.outcome === "changed" || end.outcome === "gone" || end.outcome === "kept"))
+    if (end && (end.outcome === "changed" || end.outcome === "gone" || end.outcome === "kept" || end.outcome === "unlisted"))
       return { state: "answered", outcome: end.outcome, at: end.at, author: end.by === "author" };
     return null;
   }
@@ -20204,7 +20212,8 @@ What is typed here stays in this browser.`;
     cards2.forEach((m) => {
       if (m && m.id != null) byId[String(m.id)] = m;
     });
-    const answered2 = answeredMap(doc && doc.answered), byAuthor = !!doc && eTeamSaid().authors.indexOf(String(catalog && catalog.id || doc.id || "")) >= 0;
+    const answered2 = answeredMap(doc && doc.answered), leads = eTeamSaid().leads, signer = String(doc && doc.sig && doc.sig.keyId || "");
+    const byAuthor = !!signer && leads.length > 0 && leads.indexOf(signer) < 0;
     const ends = readEnds(ns);
     let moved = false;
     const keep = [];
@@ -20229,22 +20238,36 @@ What is typed here stays in this browser.`;
     return true;
   }
   function settleSaid() {
-    const by = {};
-    eTeamSaid().answers.forEach((a) => {
-      (by[a.catalog] = by[a.catalog] || []).push({ f: a.f, o: a.o });
+    const said2 = eTeamSaid(), was = [...withAuthor()].sort().join(), by = {};
+    authorHas = null;
+    said2.answers.forEach((a) => {
+      if (a.o === "kept" || a.o === "left") (by[a.catalog] = by[a.catalog] || {})[String(a.f)] = a.o;
     });
     let any = false;
-    Object.keys(by).forEach((id) => {
-      const ns = layerNsOf({ id }), list2 = readFlags(ns), answered2 = list2.length ? answeredMap(by[id]) : null;
-      if (!answered2) return;
-      const ends = readEnds(ns), of = (rec) => answered2[flagDigest(rec.r)], keep = list2.filter((rec) => !of(rec));
+    const end = (ns, of) => {
+      const list2 = readFlags(ns), keep = list2.filter((rec) => !of(rec)), ends = readEnds(ns);
       if (keep.length === list2.length) return;
       list2.forEach((rec) => {
-        if (of(rec) && !ends[rec.card]) ends[rec.card] = { outcome: of(rec), at: Date.now() };
+        const o = of(rec);
+        if (o && !ends[rec.card]) ends[rec.card] = Object.assign({ at: Date.now() }, o);
       });
       if (landEnds(ends, keep, ns)) any = true;
-    });
+    };
+    Object.keys(by).forEach((id) => end(layerNsOf({ id }), (rec) => {
+      const o = by[id][flagDigest(rec.r)];
+      return o === "kept" ? { outcome: "kept" } : o === "left" ? { outcome: "kept", by: "author" } : null;
+    }));
+    if (said2.catalogs) {
+      const used = new Set(said2.catalogs.map((id) => layerNsOf({ id })));
+      new Set(eLayers().concat([eLayer()])).forEach((ns) => {
+        if (!used.has(ns)) end(ns, () => ({ outcome: "unlisted" }));
+      });
+    }
     if (any) tell();
+    else if ([...withAuthor()].sort().join() !== was) try {
+      hooks.rebuildCards();
+    } catch (e) {
+    }
     return any;
   }
 
@@ -20314,7 +20337,7 @@ What is typed here stays in this browser.`;
   }
   function flagSig(id) {
     const f = flagState(id);
-    return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.author ? "a" : "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
+    return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.author ? "a" : "") + (f.passed ? "p" : "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
   }
   function flagButtonHtml(id) {
     if (!flagOfferedNow()) return "";
@@ -20325,12 +20348,13 @@ What is typed here stays in this browser.`;
   function flagLineHtml(id) {
     const f = flagState(id);
     if (!f) return "";
+    if (f.passed) return replyLine("e-line-flag", ICON_FLAG + esc(t("The team leader has passed this on to the catalog's author.")) + (f.note ? " <q>" + esc(f.note) + "</q>" : ""), lineAct("unflag", t("Take it back")));
     if (f.state === "sent") return replyLine(
       "e-line-flag",
       ICON_FLAG + esc(t("With the team leader")) + (f.note ? ": <q>" + esc(f.note) + "</q>" : ""),
       lineAct("note", f.note ? t("Change the note") : t("Add a note")) + lineAct("unflag", t("Take it back"))
     );
-    return replyLine("e-line-ans", ICON_FLAG + esc(f.outcome === "changed" ? f.author ? t("The catalog's author has changed this reply.") : t("The team leader has corrected this reply.") : t("The team leader has looked and left it as it is.")), lineShut("seen"));
+    return replyLine("e-line-ans", ICON_FLAG + esc(f.outcome === "changed" ? f.author ? t("The catalog's author has changed this reply.") : t("The team leader has corrected this reply.") : f.outcome === "unlisted" ? t("The team no longer uses this catalog, so this will not be answered.") : f.author ? t("The catalog's author has looked and left it as it is.") : t("The team leader has looked and left it as it is.")), lineShut("seen"));
   }
   function flagLineAct(id, act) {
     if (act === "note") {

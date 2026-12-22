@@ -9385,15 +9385,17 @@ ipcMain.handle("etiuda:catalog-adopted", (e) => {
   heedTeam();
   return adoptedForPage();
 });
-/* WHAT THE TEAM'S SIGNED FILE SAYS OF CATALOGS SOMEBODY ELSE WRITES THERE: `authors` the ids of those whose author the leader lets write now, and
-   `answers` how the leader answered a flag of one, [{catalog, f, o}], since no edition of the leader's carries it out. Nothing from a file whose
-   lead this desk has not pinned for that team, and never which change was put aside: that is for the leader's own other computer. */
+/* WHAT THE TEAM'S SIGNED FILE SAYS OF THE FLAGS MADE HERE: `answers` how a flag of a catalog somebody else writes stands, [{catalog, f, o}], since no
+   edition of the leader's carries it out: "kept" by the leader, "passed" on to the author, "left" as it is by the author. `leads` the ids of the keys the
+   team is and was led by, so an edition signed by none of them is its author's; `catalogs` what the team uses. Nothing from a file whose lead this
+   desk has not pinned for that team, and never which change was put aside: that is for the leader's own other computer. */
 const ANSWER_F_RE = /^[0-9a-f]{64}$/;
 function teamSaidForPage() {
-  const doc = folderTeamDoc(), pin = doc ? pinTrusted(doc.id) : null, none = { authors: [], answers: [] };
+  const doc = folderTeamDoc(), pin = doc ? pinTrusted(doc.id) : null, none = { leads: [], catalogs: null, answers: [] };
   if (!doc || !pin || !doc.lead || pin.keyId !== doc.lead.keyId || pin.public !== doc.lead.public) return none; /* plant:team-said-pin */
-  return { authors: teamAuthors(doc).map(a => String(a.catalog)),
-    answers: (Array.isArray(doc.answers) ? doc.answers : []).filter(a => a && typeof a === "object" && typeof a.catalog === "string" && a.o === "kept" && ANSWER_F_RE.test(String(a.f || "")))
+  return { leads: [doc.lead.keyId].concat((Array.isArray(doc.handover) ? doc.handover : []).map(s => s && s.from && s.from.keyId)).filter(k => typeof k === "string" && k),
+    catalogs: Array.isArray(doc.catalogs) ? doc.catalogs.map(String) : null,
+    answers: (Array.isArray(doc.answers) ? doc.answers : []).filter(a => a && typeof a === "object" && typeof a.catalog === "string" && ["kept", "passed", "left"].indexOf(a.o) >= 0 && ANSWER_F_RE.test(String(a.f || "")))
       .map(a => ({ catalog: a.catalog, f: a.f, o: a.o })) };
 }
 ipcMain.on("etiuda:team-said", (e) => { e.returnValue = fromEngine(e) ? teamSaidForPage() : null; });
