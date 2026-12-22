@@ -3043,8 +3043,6 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .modal.ed-cornered .modal-card{max-height:calc(100vh - var(--ed-corner) - 16px)}
 .modal .modal-card.ed-back{transform-origin:50% 0}
 .modal .modal-card.ed-back > :not(h2){visibility:hidden}
-/* UNSAVED WORK in an editor's head: the flag's amber, the colour the action button wears for it. */
-.modal-card.ed-unsaved > h2::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--flag)}
 /* THE SHOWCASE (dialog.js, edShowOpen): the minimised editors side by side, scaled from their top left corner over the dim,
    the last used ringed and every one a press away, the ones showing hidden meanwhile. */
 .modal.ed-show{z-index:200;pointer-events:auto}
@@ -3094,6 +3092,7 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp-page{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable;overscroll-behavior:contain}
 .edp-in{padding:14px 12px 20px 22px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-content:start}
 .edp-in .mf{margin:0;gap:5px}
+.edp-in > .modal-note{padding:0}
 .edp-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
 .edp .edp-head h3{font:350 23px/1.25 var(--sans-display)}
 .edp .edp-head p{color:var(--edp-di);margin-top:2px;font-size:13.5px;text-wrap:pretty}

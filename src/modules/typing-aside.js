@@ -11,7 +11,7 @@ function heldTyping(){ return {editors:edTypingNow(), facts:factsTypingNow(), fl
 /* Every kind of editor, so that kept typing can open one before any is open. */
 const editorKinds=()=>[CARD_KIND, SCENARIO_KIND, CATEGORY_KIND];
 function typingBack(t){
-  /* An entry no longer here is not opened: each kind asks by its own key. */
+  /* Each kind asks by its own key whether the entry is still here. */
   edTypingBack(t.editors, Object.fromEntries(editorKinds().map(k=>[k.place, k.back])));
   factsTypingBack(t.facts);
   flagTypingBack(t.flag);

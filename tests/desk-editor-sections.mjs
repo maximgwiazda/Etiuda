@@ -5,7 +5,7 @@
  * Headless Chrome on the built engine page and the shipped sample catalog. What the eye and the hand find:
  *   es1 a Save refused for something in another section opens that section, says what is missing under the field and on the
  *       section's row, and writes nothing
- *   es2 unsaved work marks the sections that hold it and no other, the foot says so, and typing taken back clears both
+ *   es2 unsaved work marks the sections that hold it and no other, the foot says so and the head has no dot; taken back, both clear
  *   es3 the open section, the language in hand and the caret are where they were after minimising and after the showcase
  *   es4 typing carried over a page loaded again opens each editor in its own section and language, the caret in its place
  *   es5 the editor is one size in every section, and nothing pressable of it lies under the round buttons
@@ -15,6 +15,7 @@
  *   es9 an alternative named and left empty counts as unsaved and is refused at Save; a blank line shows as saved
  *   es10 a reply pinned to one language keeps its pin when no choice of language is drawn
  *   es11 the Undo of a removed alternative puts back that one alone, keeping what was typed since
+ *   es12 typing for an entry gone from the catalog opens as a new entry, with the line at the top of its first section
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -28,7 +29,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 11;
+const EXPECTED = 12;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -78,7 +79,7 @@ const rows = page => page.evaluate(() => {
   const card = document.getElementById("modalCard");
   return { dots: [...card.querySelectorAll(".edp-s")].filter(b => { const d = b.querySelector(".edp-dot"); return d && !d.hidden; })
     .map(b => b.getAttribute("data-sec")), status: (card.querySelector(".edp-status") || {}).textContent || "",
-    head: card.classList.contains("ed-unsaved") };
+    head: getComputedStyle(card.querySelector("h2"), "::before").content !== "none" };
 });
 const caretAt = (page, sel, n) => page.evaluate((sel, n) => { const el = document.querySelector("#modalCard " + sel);
   el.focus(); el.setSelectionRange(n, n); el.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowLeft", bubbles: true })); }, sel, n);
@@ -111,9 +112,9 @@ try {
   const typed = await rows(p);
   await p.$eval("#me_k", (el, v) => { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); }, before); await sleep(200);
   const back = await rows(p);
-  check(!clean.dots.length && !clean.head && !clean.status && typed.dots.join() === "keys" && typed.head && typed.status === "Not saved yet"
+  check(!clean.dots.length && !clean.head && !clean.status && typed.dots.join() === "keys" && !typed.head && typed.status === "Not saved yet"
     && !back.dots.length && !back.head && !back.status,
-    "es2 typing in Keywords marks that section alone, the head and the foot with it; taken back, all three clear", { clean, typed, back });
+    "es2 typing in Keywords marks that section alone and the foot with it, no dot in the head; taken back, both clear", { clean, typed, back });
   await p.evaluate(() => closeAllDialogs()); await sleep(250);
 
   await p.evaluate(id => openCardEditor(id), ids[0]); await sleep(250);
@@ -327,6 +328,45 @@ try {
     && two.join("|") === [words("en", [1, 2], { 1: " and more", 2: " typed since" }), words("pl", [1, 2], {})].join("|"),
     "es11 the Undo of a removal puts back that block alone, at its place in each language, and keeps what was typed since, also where one text was left", { three, two });
   await u.close();
+
+  /* Each editor of a window: its button, the line leading its first section and everything its boxes hold. */
+  const windows = page => page.evaluate(() => [...document.querySelectorAll("#modal .modal-card")].map(c => {
+    const first = c.querySelector(".edp-in > :first-child");
+    return { press: (c.querySelector(".modal-actions .btn.primary") || {}).textContent || "",
+      line: first && first.classList.contains("modal-note") ? first.textContent : "",
+      held: [...c.querySelectorAll("input, textarea")].map(e => e.value).join("|") };
+  }).sort((x, y) => x.line < y.line ? -1 : 1));
+  const lines = ["category", "reply", "scenario"].map(w => "This " + w + " is no longer in the catalog. Create adds it as your own.");
+  const g = await boot({ width: 1600, height: 1000 }, true);
+  await g.evaluate(() => openCategoryEditor(null, true)); await sleep(300);
+  await g.type("#modalCard #ce_name_en", "Harbour"); await g.click("#modalCard #ceSave"); await sleep(400);
+  await g.click("#modalX"); await sleep(400);
+  const own = await g.evaluate(() => Object.keys(pack.customCats)[0]);
+  await g.evaluate(k => openCategoryEditor(k), own); await sleep(300);
+  await g.type("#modalCard #ce_name_en", " quay"); await g.click("#modalMin"); await sleep(300);
+  await g.evaluate(() => openIntentEditor(0)); await sleep(300);
+  await g.type("#modalCard #ie_topic_en", " beacon"); await g.click("#modalMin"); await sleep(300);
+  await g.evaluate(id => openCardEditor(id), ids[1]); await sleep(300);
+  await go(g, "keys"); await g.type("#modalCard #me_k", " lantern"); await sleep(700);
+  await g.evaluate((id, k) => { pack.removed.push(id); pack.intentRemoved = (pack.intentRemoved || []).concat(intentIdAt(0));
+    delete pack.customCats[k]; savePack(); }, ids[1], own); await sleep(300);
+  await g.reload({ waitUntil: "load" });
+  await g.waitForFunction(() => !!document.querySelector("#modalCard .edp"), { timeout: 30000 }); await sleep(900);
+  const after = await windows(g);
+  await g.close();
+  const h = await boot({ width: 1600, height: 1000 }, true);
+  await h.evaluate(id => openCardEditor(id), ids[1]); await sleep(300);
+  await go(h, "keys"); await h.type("#modalCard #me_k", " lantern");
+  await h.evaluate(id => { pack.removed.push(id); edCatalogTaken(true); render(); }, ids[1]); await sleep(900);
+  const open = await windows(h);
+  const count = await h.evaluate(() => cards.length);
+  await h.click("#modalCard #meSave"); await sleep(600);
+  const made = await h.evaluate(n => ({ more: cards.length - n, keys: cards.filter(c => /lantern/.test(c.k || "")).length }), count);
+  await h.close();
+  check(after.length === 3 && after.every((w, i) => w.press === "Create" && w.line === lines[i]
+      && [/quay/, /lantern/, /beacon/][i].test(w.held))
+    && open.length === 1 && open[0].press === "Create" && open[0].line === lines[1] && /lantern/.test(open[0].held) && made.keys === 1,
+    "es12 typing for an entry gone from the catalog opens as a new one that says so, after a load and in an open editor", { after: after.map(w => [w.press, w.line, w.held.slice(0, 90)]), open: open.map(w => [w.press, w.line]), made });
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}

@@ -338,6 +338,7 @@ function openCardEditor(id, presetCat, fromManage){
     lead: '<i class="edp-kind">'+edpIcon("reply")+'</i>',
     place: CARD_KIND.place,
     lines: CARD_KIND.lines,
+    restore: CARD_KIND.back,
     entry: savedId,
     /* What another editor saved shows here: the category chips and the linked scenarios, the picks kept. */
     refresh: root=>cardEditorRefresh(nx, root),
@@ -678,8 +679,13 @@ function hideCard(id){
 const CARD_KIND={place:"card",
   lines:{edition:"A newer revision changed this reply while it was open. Save keeps what is written here, and Reset takes the new revision's.",
     gone:"This reply is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
-    elsewhere:"This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."},
-  back:id=>{ if(id==null || findCard(id)) openCardEditor(id); }};
+    elsewhere:"This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.",
+    asNew:"This reply is no longer in the catalog. Create adds it as your own."},
+  back:id=>{
+    if(id==null || (findCard(id) && (pack.removed||[]).indexOf(id)<0)){ openCardEditor(id); return ""; }
+    openCardEditor(null);
+    return CARD_KIND.lines.asNew;
+  }};
 
 export {
   CARD_KIND,
