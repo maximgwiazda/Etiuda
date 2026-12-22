@@ -338,7 +338,8 @@ async function tookSent(name) {
     await page.evaluate(() => { window.__desk.hold = false; window.__desk.tooks = []; document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("pagehide")); });
     await sleep(60);
     const second = await page.evaluate(() => window.__desk.tooks.slice());
-    const named = l => l.length > 0 && l.every(t => { try { return JSON.parse(t).eNoteHover === 5; } catch (e) { return false; } });
+    /* Sends that carry this key: the page's own late writes of other keys may fall in the same window. */
+    const named = l => { const mine = l.map(t => JSON.parse(t)).filter(t => "eNoteHover" in t); return mine.length > 0 && mine.every(t => t.eNoteHover === 5); };
     if (!named(first) || kept !== "0" || !named(second)) return JSON.stringify({ first, kept, second });
     return "";
   } finally { await page.close(); }
