@@ -11881,6 +11881,7 @@ What is typed here stays in this browser.`;
   var status_text_exports = {};
   __export(status_text_exports, {
     statusEvent: () => statusEvent,
+    statusPlace: () => place,
     statusProblem: () => statusProblem,
     statusSignature: () => statusSignature
   });
@@ -26749,6 +26750,7 @@ What is typed here stays in this browser.`;
     if (document.body) document.body.classList.toggle("ed-up", showing);
     syncCornerClass();
   }
+  var cornerN = -1;
   function syncCornerClass() {
     const body = typeof document !== "undefined" ? document.body : null;
     if (!body || !body.classList) return;
@@ -26758,6 +26760,10 @@ What is typed here stays in this browser.`;
     }).length;
     body.classList.toggle("corner-1", n === 1);
     body.classList.toggle("corner-2", n === 2);
+    if (cornerN !== n) {
+      cornerN = n;
+      place();
+    }
   }
   function edShowOpen() {
     const list2 = edMinList();

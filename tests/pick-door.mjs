@@ -66,7 +66,7 @@ function runDoor(text, warm, argv) {
   const seen = { picks: 0, shows: 0, sent: [] };
   const win = { isDestroyed: () => false, webContents: { send: (...a) => seen.sent.push(a) } };
   const f = new Function("handleUpdateClose", "pickToggle", "ecFromArgv", "offerFile", "theWindow", "deskWindow", "PLACED_ASIDE", "showDesk", "process",
-    text + "\nreturn { onSecondInstance, dispatchColdStartArgs };");
+    "let startWaiting = false;\n" + text + "\nreturn { onSecondInstance, dispatchColdStartArgs };");
   const fns = f(() => { seen.update = true; }, () => { seen.picks++; }, () => "", () => {}, win, () => win, false, () => { seen.shows++; }, { argv: [] });
   if (warm) fns.onSecondInstance(argv); else fns.dispatchColdStartArgs(win, argv);
   return seen;
