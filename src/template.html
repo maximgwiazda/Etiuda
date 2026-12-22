@@ -3058,6 +3058,56 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .modal.ed-show .modal-card>.ed-show-x:hover,.modal.ed-show .modal-card>.ed-show-x:focus-visible{color:var(--accent);
   border-color:var(--accent);background:var(--accent-soft)}
 :root:not([data-theme=light]) .modal.ed-multi:not(.ed-rest) #modalCard::after{display:none}
+/*@EDPANEL-BEGIN*/
+/* THE EDITOR WITH A SECTION PANEL (ed-panel.js): the panel, the sections and the controls inside them, the designer's values.
+   One size in every section. The host gives the colours in --edp-* and writes nothing else into these rules. */
+.edp-card{max-width:760px;height:620px}
+.edp{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:206px minmax(0,1fr);color:var(--edp-in);font:14px/1.5 var(--sans)}
+.edp *{box-sizing:border-box}
+.edp [hidden],.edp-card [hidden]{display:none!important}
+.edp h3,.edp h4,.edp p,.edp ol{margin:0;padding:0}
+.edp-ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.edp-nav{background:var(--edp-rail);border-right:1px solid var(--edp-ln);padding:10px 8px;display:flex;flex-direction:column;gap:2px;overflow:auto;min-height:0;scrollbar-width:thin}
+.edp-s{display:flex;align-items:center;gap:10px;width:100%;flex:none;border:0;background:transparent;border-radius:9px;padding:7px 10px;text-align:left;color:inherit;font:inherit;cursor:default}
+.edp-s>.edp-ic{width:18px;height:18px;color:var(--edp-di)}
+.edp-t{flex:1;min-width:0}
+.edp-lab{display:block;font-weight:500;font-size:14px;line-height:1.3}
+.edp-says{display:block;min-height:1.3em;font-size:12.5px;line-height:1.3;color:var(--edp-di);white-space:nowrap;overflow:hidden}
+.edp-says.edp-warn{color:var(--edp-am)}
+.edp-s:hover{background:color-mix(in srgb,var(--edp-in) 5%,transparent)}
+.edp-s.edp-on{background:var(--edp-on);box-shadow:0 1px 2px rgba(15,23,42,.14)}
+.edp-s.edp-on .edp-lab{font-weight:650}
+.edp-s.edp-on>.edp-ic{color:var(--edp-act)}
+.edp-s.edp-miss>.edp-ic,.edp-s.edp-miss .edp-says{color:var(--edp-rd)}
+.edp-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--edp-dot)}
+.edp-pages{min-width:0;min-height:0;display:flex;flex-direction:column}
+.edp-page{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable;overscroll-behavior:contain}
+.edp-in{padding:14px 12px 20px 22px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-content:start}
+.edp-in .mf{margin:0;gap:5px}
+.edp-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.edp .edp-head h3{font:350 23px/1.25 var(--sans-display)}
+.edp .edp-head p{color:var(--edp-di);margin-top:2px;font-size:13.5px;text-wrap:pretty}
+.edp-head .btn{margin-top:3px;flex:none}
+.edp-sub{font-size:13px;font-weight:600}
+.edp-i{width:26px;height:26px;flex:none;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--edp-di);padding:0;cursor:default}
+.edp-i:hover:not(:disabled){background:color-mix(in srgb,var(--edp-in) 7%,transparent);color:var(--edp-in)}
+.edp-i:disabled{opacity:.3}
+.edp .btn{display:inline-flex;align-items:center;gap:6px}
+.edp .btn.edp-small,.edp .btn.me-small{padding:3px 10px;font-size:13px}
+.edp .btn .edp-ic{width:15px;height:15px}
+.edp-missing{color:var(--edp-rd);background:color-mix(in srgb,var(--edp-rd) 10%,var(--edp-card));border-radius:8px;padding:6px 11px;font-size:13.5px;justify-self:start;align-self:flex-start}
+.edp [aria-invalid=true]{border-color:var(--edp-rd)!important}
+/* A list of rows: ticks, linked entries, candidates. */
+.edp-rows{display:grid;gap:1px;list-style:none}
+.edp-row{display:flex;align-items:center;gap:10px;min-height:38px;padding:2px 4px 2px 8px;border:0;border-bottom:1px solid var(--edp-ln);background:transparent;text-align:left;width:100%;color:inherit;font:inherit}
+.edp-rows>:last-child{border-bottom-color:transparent}
+.edp-none{color:var(--edp-di)}
+/* The foot: the same buttons in the same places whatever the section. */
+.edp-card .modal-body{padding:0;overflow:hidden;display:flex;flex-direction:column;scrollbar-gutter:auto}
+.edp-card .modal-actions{padding:9px 14px;align-items:center;min-height:52px}
+.edp-status{color:var(--edp-di);font-size:13px;margin-right:6px}
+@media (max-width:960px){.edp{grid-template-columns:200px minmax(0,1fr)}}
+/*@EDPANEL-END*/
 body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-warm),.facts-panel:not([hidden])){z-index:57}
 /* The intent panel, the dialogs, the menus, Quick facts and the opened pill bar wear the rim over their
    border without touching overflow or resize; their bevel gives way to it. The first four paint their
