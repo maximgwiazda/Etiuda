@@ -10603,9 +10603,9 @@ function signinDeskBody(provider, idToken, desk, seed, t, sign, accessToken, poo
 /* The store's routes at the licence service, beside signin/desk wherever the service is, the sign-in lab's included. */
 function storeServiceAt(route) { return SIGNIN_SERVICE.replace(/signin\/desk$/, route); }
 async function signinServiceAsk(fetchFn, url, body, ms) {
-  if ([SIGNIN_SERVICE, SIGNOUT_SERVICE, storeServiceAt("store/grant"), storeServiceAt("store/end"), storeServiceAt("store/keys"), storeServiceAt("ask")].indexOf(String(url)) < 0) throw new Error("the licence service's door takes signin/desk, signout/desk, store/grant, store/end, store/keys and ask only"); /* plant:service-host */
+  if ([SIGNIN_SERVICE, SIGNOUT_SERVICE, storeServiceAt("store/grant"), storeServiceAt("store/end"), storeServiceAt("store/keys"), storeServiceAt("person/picture"), storeServiceAt("ask")].indexOf(String(url)) < 0) throw new Error("the licence service's door takes signin/desk, signout/desk, store/grant, store/end, store/keys, ask and person/picture only"); /* plant:service-host */
   const bytes = Buffer.from(JSON.stringify(body), "utf8");
-  if (bytes.length > SIGNIN_BODY_MAX) throw new Error("the body is longer than it may be");
+  if (bytes.length > (String(url) === storeServiceAt("person/picture") ? PICTURE_BODY_MAX : SIGNIN_BODY_MAX)) throw new Error("the body is longer than it may be");
   return signinPost(fetchFn, String(url), bytes, "application/json", SIGNIN_SERVICE_MAX, ms);
 }
 /* THE DESK'S SIGN OUT at the service, through the same door: one POST to signout/desk, {desk, t, sig} and no other names, `sig` the
@@ -11491,6 +11491,8 @@ function signinFileRead(text, packed) {
   if (d.licenceManaged === true) out.licenceManaged = true;
   /* When Microsoft last refused this desk's sign-in for the picture's scope: asked without it until PICTURE_OFF_MS has passed. */
   if (Number.isSafeInteger(d.pictureOff) && d.pictureOff > 0) out.pictureOff = d.pictureOff; /* plant:picture-off-file */
+  if (/^(?:none|[0-9a-f]{64})$/.test(String(d.pictureSent))) out.pictureSent = String(d.pictureSent); /* plant:picture-sent-file */
+  if (d.pictureGone === true) out.pictureGone = true;
   return out;
 }
 /* THE FILE'S MARK: as signin.json is written this desk's key signs the certificate's signature, the code and the revocation list the
@@ -11529,7 +11531,8 @@ function signinFileHeld(store, text, deskKey) {
 function signinFileText(s) {
   const revoked = signinRevokedNext(s.revoked || null, s.held ? s.held.revoked : null);
   return JSON.stringify(Object.assign({ format: 2, held: s.held ? Object.assign({}, s.held, { revoked: undefined }) : null }, s.out ? { out: s.out } : {},
-    revoked ? { revoked } : {}, s.licenceManaged ? { licenceManaged: true } : {}, s.pictureOff > 0 ? { pictureOff: s.pictureOff } : {}), null, 1) + "\n";
+    revoked ? { revoked } : {}, s.licenceManaged ? { licenceManaged: true } : {}, s.pictureOff > 0 ? { pictureOff: s.pictureOff } : {},
+    s.pictureSent ? { pictureSent: s.pictureSent } : {}, s.pictureGone ? { pictureGone: true } : {}), null, 1) + "\n";
 }
 
 /* The sign-in's wiring: the person's click, the browser, the service, seat.json, the quiet renewal and what the page is told.
@@ -12881,7 +12884,8 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       if (got.pictureDropped) { signinState().pictureOff = Date.now(); signinSave(); } /* plant:picture-off-keep */
       signinFlush();
       if ((ans.ok || ans.reason === "full") && typeof signinNameTake === "function") signinNameTake(got.idToken);
-      if ((ans.ok || ans.reason === "full") && typeof signinPictureTake === "function") signinPictureTake(p.id, got).catch(() => false); /* plant:picture-signin */
+      if (ans.ok || ans.reason === "full") delete signinState().pictureSent; /* plant:picture-resend */
+      if ((ans.ok || ans.reason === "full") && typeof signinPictureTake === "function") signinPictureTake(p.id, got).then(() => signinPictureShare()).catch(() => false); /* plant:picture-signin */
       if (ans.ok && ans.cert) {
         storeEndAgain().catch(() => false); storeLeaveNow(null);
         await storeStartSeated(); /* plant:start-before-told */
@@ -12955,6 +12959,7 @@ function signinLeave(s, me, sent) {
   if (typeof storeTabsTurn === "function") storeTabsTurn(); /* before another account's sign-in goes on */
   if (typeof signinNameForget === "function") signinNameForget(); /* plant:name-forget-leave */
   if (typeof signinPictureKeep === "function") signinPictureKeep(null); /* plant:picture-forget-leave */
+  delete s.pictureSent; delete s.pictureGone;
   if (typeof signinRelaySeatClear === "function") signinRelaySeatClear("out"); /* plant:relay-seat-leave */
   storeForget();
   /* Signed out, the account's organisation no longer stands in for this desk: Buy, which needs no sign-in, is offered again. */
@@ -13125,7 +13130,7 @@ async function signinRenewNow(o) {
   signinSave();
   signinFlush();
   if (r.idToken && typeof signinNameTake === "function") signinNameTake(r.idToken);
-  if (r.idToken && s.held && typeof signinPictureTake === "function") signinPictureTake(s.held.provider, { idToken: r.idToken }).catch(() => false); /* plant:picture-renew */
+  if (r.idToken && s.held && typeof signinPictureTake === "function") signinPictureTake(s.held.provider, { idToken: r.idToken }).then(() => signinPictureShare()).catch(() => false); /* plant:picture-renew */
   if (typeof signinMoveNow === "function") signinMoveNow(); /* plant:move-renew */
   if (typeof signinJoinKnockNow === "function") signinJoinKnockNow(); /* plant:knock-renew */
   if (typeof signinOrderNow === "function") signinOrderNow();
@@ -13243,6 +13248,47 @@ function signinPictureType(b) {
   if (b.length > 12 && b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP") return "webp";
   return "";
 }
+/* THE ACCOUNT'S PICTURE AT THE LICENCE SERVICE (person/picture), shown beside the person's name in their leaders' lists: cut square from
+   its middle at PICTURE_SIDE, a JPEG within PICTURE_SEND_MAX, signed by the desk's key over the service's bytes (requests.mjs
+   personPictureBytes), and sent only when the picture kept differs from the one sent, so a desk and a Studio of one person never send back and
+   forth; each sign-in sends it again. */
+const PICTURE_SIDE = 96, PICTURE_SEND_MAX = 8192, PICTURE_BODY_MAX = 12 * 1024;
+const PICTURE_SEND_LINE = "etiuda-licence-person-picture";
+function personPictureBytes(o) {
+  return Buffer.from(PICTURE_SEND_LINE + "\n" + [o.from, o.hash, o.key, o.t].map(String).join("\n"), "utf8");
+}
+/* Null where there is none to be had: a GIF or a WebP is read by no nativeImage, and the service is then told there is none. */
+function signinPictureSmall(url) {
+  const img = nativeImage.createFromBuffer(Buffer.from(url.slice(url.indexOf(",") + 1), "base64"));
+  if (img.isEmpty()) return null;
+  const { width, height } = img.getSize(), side = Math.min(width, height);
+  const square = img.crop({ x: Math.floor((width - side) / 2), y: Math.floor((height - side) / 2), width: side, height: side })
+    .resize({ width: PICTURE_SIDE, height: PICTURE_SIDE, quality: "best" });
+  for (const q of [85, 70, 55, 40, 25]) { const jpeg = square.toJPEG(q); if (jpeg.length <= PICTURE_SEND_MAX) return jpeg; }
+  return null;
+}
+let signinPictureSharing = null;
+/* Never rejects; true where the service kept what was sent. */
+function signinPictureShare() {
+  if (!signinPictureSharing) signinPictureSharing = signinPictureSend().catch(() => false).finally(() => { signinPictureSharing = null; });
+  return signinPictureSharing;
+}
+async function signinPictureSend() {
+  const s = signinState(), held = s.held, me = held ? signinIdentity(false) : null;
+  if (!me) return false;
+  const who = storeWho(held), url = signinPictureNow(held), source = url ? crypto.createHash("sha256").update(url).digest("hex") : s.pictureGone === true ? "none" : "";
+  if (!source || s.pictureSent === source) return false; /* plant:picture-send-once */
+  const small = url ? signinPictureSmall(url) : null, t = Date.now();
+  const hash = small ? crypto.createHash("sha256").update(small).digest("hex") : "-";
+  const sig = String(signinSign(personPictureBytes({ from: "desk", hash, key: me.key, t })) || ""); /* plant:picture-signed */
+  const res = await signinServiceAsk((u, init) => deskFetch(u, init), storeServiceAt("person/picture"), { from: "desk", key: me.key, picture: small ? small.toString("base64") : "", t, sig });
+  let j = null;
+  try { j = JSON.parse(Buffer.from(res && res.bytes || []).toString("utf8")); } catch { j = null; }
+  if (!res || res.status !== 200 || !j || j.ok !== true || j.kept !== true || storeWho(signinState().held) !== who) return false; /* plant:picture-kept */
+  signinState().pictureSent = source;
+  signinSave();
+  return true;
+}
 /* The picture of `provider`'s account just seated or renewed, `got` the sign-in's {idToken, pictureToken}: asked only where there is one to
    ask (Google's only where its address is new); true where what is kept changed. Never rejects. */
 async function signinPictureTake(provider, got) {
@@ -13269,10 +13315,11 @@ async function signinPictureTake(provider, got) {
     if (provider === "microsoft" && res.status !== 200 && res.status !== 429 && (res.status < 500 || res.status === 501)) res = await ask(PICTURE_GRAPH_PLAIN); /* plant:picture-fallback */
     const bytes = res.status === 200 ? await signinPictureBytes(res) : null;
     if (storeWho(signinState().held) !== who) return false;
-    if (res.status === 404 && provider === "microsoft") { const had = !!signinPictureNow(held); signinPictureKeep(null); if (had) tellSignin(); return had; } /* plant:picture-none */
+    if (res.status === 404 && provider === "microsoft") { const had = !!signinPictureNow(held); signinPictureKeep(null); signinState().pictureGone = true; signinSave(); if (had) tellSignin(); return had; } /* plant:picture-none */
     const type = bytes ? signinPictureType(bytes) : ""; /* plant:picture-type */
     if (!type) return false;
     signinPictureKeep({ who: who, provider: provider, source: provider === "google" ? url : "graph", url: "data:image/" + type + ";base64," + bytes.toString("base64") });
+    if (signinState().pictureGone) { delete signinState().pictureGone; signinSave(); }
     tellSignin();
     return true;
   } catch { return false; }

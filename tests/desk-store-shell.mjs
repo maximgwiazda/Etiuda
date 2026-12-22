@@ -94,7 +94,7 @@ function worldOf(o) {
   const opt = o || {};
   const R = S.relayEnv({ roots: K.ROOTS, limits: opt.limits });
   R.clock.now = Date.now();
-  const w = { R, grantDown: !!opt.grantDown, forms: [], keys: [], keyBodies: [], rev: 1, service: [], relay: [], pictures: [], other: [], relayAt: [], file: null, codes: {} };
+  const w = { R, grantDown: !!opt.grantDown, forms: [], keys: [], keyBodies: [], rev: 1, service: [], relay: [], pictures: [], sent: [], other: [], relayAt: [], file: null, codes: {} };
   const json = (status, o) => new Response(Buffer.from(JSON.stringify(o)), { status, headers: { "content-type": "application/json" } });
   w.fetch = async (url, init) => {
     const u = String(url), method = String(init && init.method || "GET"), headers = (init && init.headers) || {};
@@ -134,6 +134,7 @@ function worldOf(o) {
       return json(200, Object.assign({ token_type: "Bearer", id_token: jwt(Object.assign({ iss: "https://accounts.google.com", aud: G_CLIENT, sub: c.sub || SUB, email: G_EMAIL, nonce: c.nonce, exp: Math.floor(now / 1000) + 3600 }, w.googlePicture ? { picture: w.googlePicture } : {})),
         scope: "openid", access_token: "stand-in-google-token", expires_in: 3600 }, { refresh_token: "rt-google" }));
     }
+    if (u === STAGING + "person/picture") { w.sent.push(JSON.parse(body)); return json(200, w.pictureAnswer || { ok: true, kept: true }); }
     if (u === STAGING + "signin/desk") {
       w.seatTries = (w.seatTries || 0) + 1;
       if (w.serviceDown) throw new TypeError("fetch failed");
@@ -257,10 +258,16 @@ function worldOf(o) {
   return w;
 }
 
+/* Electron's nativeImage as the picture's send reads it: PNG and JPEG alone, and a "JPEG" made that differs with the picture. */
+const pictureMade = buf => {
+  const reads = buf[0] === 0x89 || (buf[0] === 0xff && buf[1] === 0xd8);
+  const img = size => ({ isEmpty: () => !reads, getSize: () => size, crop: r => img(r), resize: r => img(r), toJPEG: () => Buffer.concat([Buffer.from([0xff, 0xd8]), buf.subarray(-4), Buffer.from([0xff, 0xd9])]) });
+  return img({ width: 1, height: 1 });
+};
 /* ---- the shell, evaluated whole: `src` is shell/main.js's text or a planted copy of it ---- */
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
 const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
-  "signinOutNow", "tellSignin", "closeAnswered", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs", "closeHeld",
+  "signinOutNow", "tellSignin", "closeAnswered", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinPictureShare", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs", "closeHeld",
   "deskSetSettle", "deskApart", "relayHere", "joinView", "sealCatalog", "signedBytesOf", "relayMirrorOf", "readCatalog", "teamReadsOn", "deskRoster", "rawCatalogFolder"];
 const TAIL_STATE = ["relayChannel", "storeNow", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter", "recentCatalogs", "teamKeys", "teamJoin", "teamLeft", "answerKept", "branchRevs"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
@@ -292,7 +299,7 @@ function boot(src, o) {
     Menu: { setApplicationMenu: noop, buildFromTemplate: t => ({ items: t, popup() {} }) }, dialog: inert, protocol: inert, session: inert, screen: inert,
     shell: new Proxy({}, { get: (t, k) => (k === "openExternal" ? (u => { opened.push(String(u)); return Promise.resolve(opt.browser ? opt.browser(String(u)) : undefined).then(() => undefined); }) : k === "openPath" ? (p => { openedPaths.push(String(p)); return Promise.resolve(opt.openPath ? String(opt.openPath(String(p)) || "") : ""); }) : inert) }),
     systemPreferences: inert, nativeTheme: { themeSource: "system" }, Notification: Object.assign(function () { return inert; }, { isSupported: () => false }),
-    Tray: function () { return inert; }, nativeImage: { createFromPath: p => ({ path: p, isEmpty: () => false }) }, safeStorage,
+    Tray: function () { return inert; }, nativeImage: { createFromPath: p => ({ path: p, isEmpty: () => false }), createFromBuffer: pictureMade }, safeStorage,
     net: { fetch: (u, init) => (opt.world ? opt.world.fetch(u, init) : Promise.reject(new TypeError("fetch failed"))) },
   };
   if (opt.store) fs.writeFileSync(path.join(UD, "store.json"), JSON.stringify(Object.assign({ format: 1, keys: "", said: "" }, opt.store)));
@@ -1966,6 +1973,41 @@ async function pictureScene(src) {
   return { ok, detail: brief(out) };
 }
 
+/* (pics) THE ACCOUNT'S PICTURE AT THE LICENCE SERVICE: once kept it is sent cut small, signed by the desk's key, once; a renewal sends
+   nothing; taken off the account it is taken off the service, once; what the service did not keep is sent again; a sign out forgets what was
+   sent. */
+async function pictureSendScene(src) {
+  const waitFor = async fn => { for (let i = 0; i < 100 && !fn(); i++) await new Promise(a => setTimeout(a, 20)); return fn(); };
+  const m = await signinFlow(src, { provider: "microsoft", quiet: true, world: { msPhoto: JPEG_1 } });
+  const T = m.shell.T, w = m.world, sent = () => w.sent;
+  await waitFor(() => sent().length > 0);
+  await T.signinPictureShare();
+  const url = "data:image/jpeg;base64," + JPEG_1.toString("base64"), sha = v => crypto.createHash("sha256").update(v).digest("hex");
+  const first = sent()[0] || {}, small = Buffer.from(String(first.picture), "base64");
+  const signed = b => verifyWith(b.key, Buffer.from(["etiuda-licence-person-picture", b.from, b.picture ? sha(Buffer.from(b.picture, "base64")) : "-", b.key, b.t].join("\n"), "utf8"), b.sig);
+  const stateOf = () => { try { return JSON.parse(fs.readFileSync(path.join(m.shell.UD, "signin.json"), "utf8")); } catch { return {}; } };
+  const out = { count: sent().length, keys: Object.keys(first).sort().join(), from: first.from, desk: first.key === m.shell.T.branchIdentity(false).key, small: small.equals(Buffer.concat([Buffer.from([0xff, 0xd8]), JPEG_1.subarray(-4), Buffer.from([0xff, 0xd9])])), signed: signed(first), noted: stateOf().pictureSent === sha(url) };
+  await T.signinRenewNow();
+  await new Promise(a => setTimeout(a, 120));
+  await T.signinPictureShare();
+  out.once = sent().length;
+  w.msPhoto = null;
+  await T.signinPictureTake("microsoft", { pictureToken: PICTURE_TOKEN });
+  w.pictureAnswer = { ok: true, kept: false };
+  await T.signinPictureShare();
+  out.unkept = { count: sent().length, noted: stateOf().pictureSent === sha(url) };
+  w.pictureAnswer = undefined;
+  await T.signinPictureShare();
+  await T.signinPictureShare();
+  const last = sent()[sent().length - 1] || {};
+  out.gone = { count: sent().length, empty: last.picture === "", signed: signed(last), noted: stateOf().pictureSent };
+  T.signinOutNow();
+  out.after = { sent: stateOf().pictureSent === undefined, gone: stateOf().pictureGone === undefined };
+  const ok = out.count === 1 && out.keys === "from,key,picture,sig,t" && out.from === "desk" && out.desk && out.small && out.signed && out.noted && out.once === 1
+    && out.unkept.count === 2 && out.unkept.noted && out.gone.count === 3 && out.gone.empty && out.gone.signed && out.gone.noted === "none" && out.after.sent && out.after.gone;
+  return { ok, detail: brief(out) };
+}
+
 /* (picf) THE SIZED ADDRESS NOT ANSWERING FOR A PERSONAL ACCOUNT: a 404 or a refusal (400, 403, 501) from /me/photos/96x96 asks /me/photo
    once, with the same token and the same cap; only a 404 from that one is "no photo" (a held picture goes); a sized 200 asks nothing more,
    and a 429 or a 5xx, from either, is transient, so it falls back to nothing and keeps what is held. Never a third request. */
@@ -2168,7 +2210,7 @@ async function noOfferAsideScene(src) {
    (closedCapture; the command is in the fixture's "how"). Every authorize query, token form and licence-service body is compared field
    for field; only CLOSED_NORMAL's random or timed fields are put to their names first; any request to a host or route the fixture lacks
    is a difference. */
-const CLOSED_NORMAL = ["state", "nonce", "code_challenge", "code_verifier", "code", "refresh_token", "idToken", "desk", "seed", "t", "sig", "redirect_uri:port"];
+const CLOSED_NORMAL = ["state", "nonce", "code_challenge", "code_verifier", "code", "refresh_token", "idToken", "desk", "seed", "t", "sig", "redirect_uri:port", "key"];
 const CLOSED_FIXTURE = path.join(ROOT, "tests", "fixtures", "closed-desk-requests.json");
 function closedNormal(req, browser) {
   const u = new URL(req.url), out = { method: req.method, at: u.origin + u.pathname, from: browser ? "browser" : "shell", fields: {} };
@@ -4765,6 +4807,7 @@ const LEGS = [
   ["z14", rowToldScene, "a merge keeping a version tells the page; a renewal that lost its refresh token reads as a refused sign-in; the first of two overlapping looks ending leaves the row saying a look runs"],
   ["n0b", closedScene, "with no store offered, each provider's first sign-in and renewal send what abc58e9f sent, request for request and field for field (tests/fixtures/closed-desk-requests.json), only the random and timed fields normalised, nothing sent anywhere else"],
   ["pic", pictureScene, "the account's picture: Microsoft's first request asks User.Read and the seat fetches Graph's /me/photos/96x96 with that token alone, shown as data and kept; no photo leaves the initial; Google's fetched from its token's lh3.googleusercontent.com address, again only for a new one, never another host, never bytes that are no image; a sign out forgets it"],
+  ["pics", pictureSendScene, "the account's picture is sent to the licence service cut small and signed by the desk's key, once; taken off the account, taken off there; what was not kept is sent again; a sign out forgets what was sent"],
   ["picf", pictureFallbackScene, "the sized photo address not answering for a personal account: a 404 or a refusal (400, 403, 501) from /me/photos/96x96 asks /me/photo once with the same token and cap, a 200 from either is kept; a sized 200 asks nothing more; a 429 or a 5xx makes no fallback and keeps what is held; only a 404 from the unsized address is no photo, and never a third request; the cap holds on the second request"],
   /* picr, before the thirty days: "Microsoft refusing the picture's scope for its consent: asked once more without User.Read in the same window, seated with the initial, no Graph call, remembered in signin.json signed out and after a restart so the next sign-in asks none; every request refused gives two requests and the refusal, never a third; the person's own decline is not asked again" */
   ["picg", pictureRefusedKindsScene, "any refusal of a request that asked User.Read, the organisation's, an administrator's pending approval (AADSTS90094, 90095), the person's own Cancel (AADSTS65004), the scope itself, interaction required and an unnamed code, is asked once more without it and seats the person with the initial, remembered; the person's own cancel (access_denied with no consent code) shows no second prompt and is remembered nowhere; a second request refused too ends the sign-in with its own reason, never a third"],
@@ -4973,7 +5016,7 @@ const PLANTS = [
   ["pic", swap("    if (res.status === 404 && provider === \"microsoft\") {", "    if (false) {"), "a photo removed at Microsoft kept on the desk"],
   ["pic", swap("redirect: \"error\", cache: \"no-store\", credentials: \"omit\" }; /* plant:picture-redirect */", "redirect: \"follow\", cache: \"no-store\", credentials: \"omit\" }; /* plant:picture-redirect */"), "a redirect from the picture's address followed elsewhere"],
   ["pic", swap("    if (n > PICTURE_MAX) {", "    if (false) {"), "an answer over the cap read whole and kept"],
-  ["pic", swap("  if (r.idToken && s.held && typeof signinPictureTake === \"function\") signinPictureTake(s.held.provider, { idToken: r.idToken }).catch(() => false); /* plant:picture-renew */\n", ""), "an account signed in before its picture never fetched at a later start"],
+  ["pic", swap("  if (r.idToken && s.held && typeof signinPictureTake === \"function\") signinPictureTake(s.held.provider, { idToken: r.idToken }).then(() => signinPictureShare()).catch(() => false); /* plant:picture-renew */\n", ""), "an account signed in before its picture never fetched at a later start"],
   ["picg", swap("  return !!q.get(\"error\") && signinOurs(query, pending) && !(q.get(\"error\") === \"access_denied\" && !/\\bAADSTS(65001|65004|90094|90095)\\b/.test(said)); /* plant:picture-retry-any */", "  return q.get(\"error\") === \"consent_required\" || (q.get(\"error\") === \"invalid_scope\" && /User\\.Read/.test(said)) || /\\bAADSTS(65001|90094|90095)\\b/.test(said); /* plant:picture-retry-any */"), "only the named consent codes asked again, as before: a 65004, interaction required and an unnamed code cost the sign-in"],
   ["picg", swap("  return !!q.get(\"error\") && signinOurs(query, pending) && !(q.get(\"error\") === \"access_denied\" && !/\\bAADSTS(65001|65004|90094|90095)\\b/.test(said)); /* plant:picture-retry-any */", "  return !!q.get(\"error\") && signinOurs(query, pending); /* plant:picture-retry-any */"), "the person's own plain cancel asked again, so the browser opens at them a second time"],
   ["picg", swap("  return !!q.get(\"error\") && signinOurs(query, pending) && !(q.get(\"error\") === \"access_denied\" && !/\\bAADSTS(65001|65004|90094|90095)\\b/.test(said)); /* plant:picture-retry-any */", "  return !!q.get(\"error\") && signinOurs(query, pending) && !/\\bAADSTS65004\\b/.test(said); /* plant:picture-retry-any */"), "the consent page declined not asked again, so a tenant that approved only the base scopes cannot sign in"],
