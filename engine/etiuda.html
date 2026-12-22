@@ -9505,7 +9505,7 @@ What is typed here stays in this browser.`;
     "many␟{N} withdrawn": "wycofane: {N}",
     "Your own wording of it is now a reply of your own.": "Własna treść jest teraz własną odpowiedzią.",
     "Changed in rev {R}. Your own wording is in use.": "Zmiana w wersji {R}. W użyciu jest własna treść.",
-    "Changed in revision {E}. Your own wording is in use.": "Zmiana w wydaniu {E}. W użyciu jest własna treść.",
+    "Changed by the team. Your own wording is in use.": "Zmienione przez zespół. W użyciu jest własna treść.",
     "The team's text is in use: {TITLE}": "W użyciu jest treść zespołu: {TITLE}",
     "Your own wording stays in use: {TITLE}": "W użyciu zostaje własna treść: {TITLE}",
     "Revision {E} is waiting to be loaded. The offer is under the catalog's name.": "Wydanie {E} czeka na wczytanie. Propozycja jest pod nazwą katalogu.",
@@ -20726,7 +20726,7 @@ What is typed here stays in this browser.`;
     if (!key || !rec || !rec.was || !(key in rec.was) || !o || o[key] == null) return null;
     const base = baseCard(m.id);
     if (!base || String(base[key] == null ? "" : base[key]) === String(o[key])) return null;
-    return { key, was: String(rec.was[key]), now: String(base[key] == null ? "" : base[key]), base, r: rec.r, e: rec.e };
+    return { key, was: String(rec.was[key]), now: String(base[key] == null ? "" : base[key]), base, r: rec.r };
   }
   function hasChoice(id) {
     const m = findCard(id);
@@ -20740,7 +20740,7 @@ What is typed here stays in this browser.`;
     const marks = [[FILL_A, '<span class="fillx">'], [FILL_B, "</span>"], [FILL_M_A, '<span class="fillmiss">'], [FILL_M_B, "</span>"]];
     const was = fill(readable(c.was, c.base.alt), b, true), now = fill(readable(c.now, c.base.alt), b, true);
     const html = editionDiffHtml(was, now, marks, { del: t("before:") + " ", ins: t("now:") + " " }) || escFilled(now);
-    const head = c.r != null ? t("Changed in rev {R}. Your own wording is in use.").split("{R}").join(String(c.r)) : t("Changed in revision {E}. Your own wording is in use.").split("{E}").join(editionDay(c.e || ""));
+    const head = c.r != null ? t("Changed in rev {R}. Your own wording is in use.").split("{R}").join(String(c.r)) : t("Changed by the team. Your own wording is in use.");
     return '<div class="e-own" data-id="' + esc(m.id) + '"><div class="e-own-h">' + esc(head) + '</div><div class="e-own-t" data-i18n-skip>' + html + '</div><div class="rw-ans"><button type="button" class="btn" data-choice="keep">' + esc(t("Keep mine")) + '</button><button type="button" class="btn" data-choice="take">' + esc(t("Take the new text")) + "</button></div></div>";
   }
   function takeWords(id, rec) {

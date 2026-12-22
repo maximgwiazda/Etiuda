@@ -766,7 +766,7 @@ UI_STRINGS.pl={
   "many␟{N} withdrawn":"wycofane: {N}",
   "Your own wording of it is now a reply of your own.":"Własna treść jest teraz własną odpowiedzią.",
   "Changed in rev {R}. Your own wording is in use.":"Zmiana w wersji {R}. W użyciu jest własna treść.",
-  "Changed in revision {E}. Your own wording is in use.":"Zmiana w wydaniu {E}. W użyciu jest własna treść.",
+  "Changed by the team. Your own wording is in use.":"Zmienione przez zespół. W użyciu jest własna treść.",
   "The team's text is in use: {TITLE}":"W użyciu jest treść zespołu: {TITLE}",
   "Your own wording stays in use: {TITLE}":"W użyciu zostaje własna treść: {TITLE}",
   "Revision {E} is waiting to be loaded. The offer is under the catalog's name.":"Wydanie {E} czeka na wczytanie. Propozycja jest pod nazwą katalogu.",
