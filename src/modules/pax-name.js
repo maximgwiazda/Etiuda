@@ -4,7 +4,10 @@
    the tab names the person, so it carries the name as the chat gave it, written once, in capitals as a name is.) */
 
 /* Held once, for the two functions below. "p." counts in lower case alone, a capital P. being an initial. */
-const PAX_TITLE=/^(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pani|mgr|inż)\.?$/i;
+const PAX_TITLE=/^(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna|panny|pannie|pannę|panną|panno|mgr|inż)\.?$/i;
+/* The titles that say a gender, Polish ones in their cases; the rest of PAX_TITLE says none. */
+const PAX_FEMALE=/^(?:mrs|ms|miss|madam|pani|panią|panna|panny|pannie|pannę|panną|panno)\.?$/i;
+const PAX_MALE=/^(?:mr|mstr|sir|pan|pana|panu|panem|panie)\.?$/i;
 const PAX_PARTICLE=/^(?:de|del|della|da|di|du|van|von|der|den|ten|ter|la|le)$/i;
 /* A name typed in one case is set right whole; in a mixed one only its shouted or uncapitalised words are, so McDonald
    and van der Berg stay as typed. SURNAME/FIRST TITLE and SURNAME, FIRST read first name first, unless both sides of
@@ -57,4 +60,20 @@ function paxFirstName(raw){
   const titled=words.length===2 && (words[0]==="p." || PAX_TITLE.test(words[0]));
   return surnameAlone || titled ? words.join(" ") : (words[0]||"").replace(/[,;]+$/,"");
 }
-export { formatPaxName, paxFirstName, paxSurname };
+/* The gender a title says, "" where none does: a leading title, or the one after a booking's or a listed given name.
+   After a comma that may part two people, the second is not read. */
+function paxTitleGender(raw){
+  const parts=String(raw||"").trim().split(/[\/,]/).map(p=>p.trim().split(/\s+/));
+  const one=parts.length===2 && (String(raw).includes("/") || parts[0].length===1 || parts[1].length===1 || PAX_PARTICLE.test(parts[0][0]));
+  const read=one ? parts : parts.slice(0,1), titles=[];
+  for(const words of read) for(const w of words){ if(!PAX_TITLE.test(w)) break; titles.push(w); }
+  if(one) titles.push(parts[1][parts[1].length-1]);
+  const said=titles.find(w=>PAX_FEMALE.test(w) || PAX_MALE.test(w));
+  return said ? (PAX_FEMALE.test(said) ? "f" : "m") : "";
+}
+/* A name as paxFirstName gives it, past a title kept in it, for reading a gender from. */
+function paxUntitled(name){
+  const words=String(name||"").split(" ");
+  return words.length>1 && PAX_TITLE.test(words[0]) ? words.slice(1).join(" ") : String(name||"");
+}
+export { formatPaxName, paxFirstName, paxSurname, paxTitleGender, paxUntitled };

@@ -1,6 +1,6 @@
 import { nameGender, VAR_GENDERS } from "./variables.js";
 import { plFirstName } from "./polish.js";
-import { paxFirstName } from "./pax-name.js";
+import { paxFirstName, paxTitleGender, paxUntitled } from "./pax-name.js";
 import { t } from "./ui-lang.js";
 import { pax, $ } from "./dom.js";
 import { lang } from "./app-state.js";
@@ -8,15 +8,15 @@ import { lang } from "./app-state.js";
 /* CONTRACT: nothing here imports a module inside the load cycle, as role-drum.js; the gestures that
    render and save live in gender-turn.js. */
 
-/* The customer's gender as {GENDER} and the team's address read it: from the first name, unless the
-   agent turned the glyph, which holds for the tab until another first name is typed. */
+/* The customer's gender as {GENDER} and the team's address read it: from a title that says it, else from the first
+   name, unless the agent turned the glyph, which holds for the tab until another first name is typed. */
 let handGender=null;
 function firstKeyOf(raw){ return paxFirstName(raw).toLowerCase(); }
 function custGender(lg){
   const first=firstKeyOf(pax?pax.value:"");
   if(handGender && handGender.first!==first) handGender=null;
   if(handGender) return {v:handGender.v, hand:true, empty:!first};
-  return {v:nameGender(plFirstName(first), lg||lang), hand:false, empty:!first};
+  return {v:paxTitleGender(pax?pax.value:"") || nameGender(plFirstName(paxUntitled(first)), lg||lang), hand:false, empty:!first};
 }
 function setHandGender(v){
   if(VAR_GENDERS.indexOf(v)<0) return;
@@ -44,7 +44,7 @@ function genderSaid(s){
     tip:t("Gender, nonbinary while the name leaves it open. A click or the wheel changes it.")};
   return {
     text:s.v==="m" ? t("male, read from the name") : t("female, read from the name"),
-    tip:t("Gender, read from the first name. A click or the wheel changes it.")};
+    tip:t("Gender, read from the name. A click or the wheel changes it.")};
 }
 function syncGenderGlyph(){
   const d=$("#genderDrum"); if(!d) return;

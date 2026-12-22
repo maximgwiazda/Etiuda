@@ -82,7 +82,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 99;
+const EXPECTED = 103;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -576,6 +576,27 @@ try {
     "17c a Polish name typed plain carries its letters in Polish, declined and as the first name; {NAME} and English stay as typed: " + JSON.stringify([stPl, stEn, grPl]));
   const reads = ["stanislaw", "grazyna", "malgorzata", "jozef", "bozena"].map(n => { world({ name: n }); return G.custGender().v; }).join("");
   check(reads === "mffmf", "17d the gender is read from the name as recognised: " + reads);
+
+  /* ---- 18. a title says the gender, over the name's reading and under the hand's -------------------- */
+  G.putHandGender(null);
+  const readAs = names => names.map(n => { world({ name: n }); return n + "=" + G.custGender().v; }).join(", ");
+  const enTitles = readAs(["Mrs Smith", "Ms Jordan Lee", "Miss Kim", "Madam Lee", "Mr Andrea Rossi", "Sir Robin", "SMITH/ALEX MRS", "Smith, Mr Andrea", "Anna Kowalska, Pan Jan Nowak"]);
+  check(enTitles === "Mrs Smith=f, Ms Jordan Lee=f, Miss Kim=f, Madam Lee=f, Mr Andrea Rossi=m, Sir Robin=m, SMITH/ALEX MRS=f, Smith, Mr Andrea=m, Anna Kowalska, Pan Jan Nowak=f",
+    "18a an English title says the gender, leading, after a booking's given name or a listed one, and a second passenger's says nothing: " + enTitles);
+  const plTitles = readAs(["Pani Kowalska", "Panna Kim", "Panią Kim Lee", "Pan Kuba", "Pana Andrea", "Pan dr Andrea Nowak", "Dr Anna", "Prof. Anna Kowalska", "Mx Anna"]);
+  check(plTitles === "Pani Kowalska=f, Panna Kim=f, Panią Kim Lee=f, Pan Kuba=m, Pana Andrea=m, Pan dr Andrea Nowak=m, Dr Anna=f, Prof. Anna Kowalska=f, Mx Anna=f",
+    "18b a Polish title does in its cases too, and Dr, Prof. and Mx say nothing, the name read past them: " + plTitles);
+  const gendered = "{NAME_VOCATIVE}; {NAME_GENITIVE}; {GENDER:Pan|Pani|Państwo}.";
+  world({ name: "Pani Kowalska" });
+  const pani = I.fill(gendered, card("x"), false, "pl");
+  G.setHandGender("m");
+  const overruled = [G.custGender().v, G.custGender().hand, I.fill(gendered, card("x"), false, "pl")];
+  G.putHandGender(null);
+  check(pani === "Pani Kowalska; Pani Kowalska; Pani." && JSON.stringify(overruled) === JSON.stringify(["m", true, "Pani Kowalska; Pani Kowalska; Pan."]),
+    "18c Pani with a surname stays as written in both cases and reads female, and a gender set by hand stands over it: " + JSON.stringify([pani, overruled]));
+  world({ name: "Mrs Jordan Smith" }); G.syncGenderGlyph();
+  check(said()[0] === "f" && said()[2] === "Gender, read from the name. A click or the wheel changes it.",
+    "18d the glyph says female, read from the name: " + JSON.stringify(said()));
   world({ name: "" });
 } catch (e) {
   failed++;

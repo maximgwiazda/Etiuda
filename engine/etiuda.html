@@ -9272,7 +9272,8 @@ What is typed here stays in this browser.`;
     "male, set by hand": "męska, ustawiona ręcznie",
     "female, set by hand": "żeńska, ustawiona ręcznie",
     "nonbinary, set by hand": "niebinarna, ustawiona ręcznie",
-    "Gender, read from the first name. A click or the wheel changes it.": "Płeć odczytana z imienia. Kliknięcie lub kółko myszy ją zmienia.",
+    // placeholder: the English of the line below
+    "Gender, read from the name. A click or the wheel changes it.": "Płeć odczytana z imienia. Kliknięcie lub kółko myszy ją zmienia.",
     "Gender, nonbinary while the name leaves it open. A click or the wheel changes it.": "Płeć niebinarna, dopóki imię tego nie rozstrzyga. Kliknięcie lub kółko myszy ją zmienia.",
     "Gender, set by hand. A new name is read afresh.": "Płeć ustawiona ręcznie. Nowe imię zostanie odczytane od nowa.",
     "GENDER": "PŁEĆ",
@@ -13812,7 +13813,9 @@ What is typed here stays in this browser.`;
   });
 
   // src/modules/pax-name.js
-  var PAX_TITLE = /^(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pani|mgr|inż)\.?$/i;
+  var PAX_TITLE = /^(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna|panny|pannie|pannę|panną|panno|mgr|inż)\.?$/i;
+  var PAX_FEMALE = /^(?:mrs|ms|miss|madam|pani|panią|panna|panny|pannie|pannę|panną|panno)\.?$/i;
+  var PAX_MALE = /^(?:mr|mstr|sir|pan|pana|panu|panem|panie)\.?$/i;
   var PAX_PARTICLE = /^(?:de|del|della|da|di|du|van|von|der|den|ten|ter|la|le)$/i;
   function formatPaxName(raw) {
     let s = String(raw || "").trim().replace(/\s+/g, " ").replace(/ ?,$/, "");
@@ -13855,6 +13858,22 @@ What is typed here stays in this browser.`;
     const surnameAlone = words.length > 1 && PAX_PARTICLE.test(words[0]) && (words[0] === words[0].toLowerCase() || PAX_PARTICLE.test(words[1]));
     const titled = words.length === 2 && (words[0] === "p." || PAX_TITLE.test(words[0]));
     return surnameAlone || titled ? words.join(" ") : (words[0] || "").replace(/[,;]+$/, "");
+  }
+  function paxTitleGender(raw) {
+    const parts2 = String(raw || "").trim().split(/[\/,]/).map((p) => p.trim().split(/\s+/));
+    const one = parts2.length === 2 && (String(raw).includes("/") || parts2[0].length === 1 || parts2[1].length === 1 || PAX_PARTICLE.test(parts2[0][0]));
+    const read = one ? parts2 : parts2.slice(0, 1), titles = [];
+    for (const words of read) for (const w of words) {
+      if (!PAX_TITLE.test(w)) break;
+      titles.push(w);
+    }
+    if (one) titles.push(parts2[1][parts2[1].length - 1]);
+    const said2 = titles.find((w) => PAX_FEMALE.test(w) || PAX_MALE.test(w));
+    return said2 ? PAX_FEMALE.test(said2) ? "f" : "m" : "";
+  }
+  function paxUntitled(name) {
+    const words = String(name || "").split(" ");
+    return words.length > 1 && PAX_TITLE.test(words[0]) ? words.slice(1).join(" ") : String(name || "");
   }
 
   // src/modules/card-intent.js
@@ -14109,7 +14128,7 @@ What is typed here stays in this browser.`;
     const first = firstKeyOf(pax ? pax.value : "");
     if (handGender && handGender.first !== first) handGender = null;
     if (handGender) return { v: handGender.v, hand: true, empty: !first };
-    return { v: nameGender(plFirstName(first), lg || lang), hand: false, empty: !first };
+    return { v: paxTitleGender(pax ? pax.value : "") || nameGender(plFirstName(paxUntitled(first)), lg || lang), hand: false, empty: !first };
   }
   function setHandGender(v) {
     if (VAR_GENDERS.indexOf(v) < 0) return;
@@ -14140,7 +14159,7 @@ What is typed here stays in this browser.`;
     };
     return {
       text: s.v === "m" ? t("male, read from the name") : t("female, read from the name"),
-      tip: t("Gender, read from the first name. A click or the wheel changes it.")
+      tip: t("Gender, read from the name. A click or the wheel changes it.")
     };
   }
   function syncGenderGlyph() {

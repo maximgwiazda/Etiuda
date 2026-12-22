@@ -570,7 +570,8 @@ UI_STRINGS.pl={
   "male, set by hand":"męska, ustawiona ręcznie",
   "female, set by hand":"żeńska, ustawiona ręcznie",
   "nonbinary, set by hand":"niebinarna, ustawiona ręcznie",
-  "Gender, read from the first name. A click or the wheel changes it.":"Płeć odczytana z imienia. Kliknięcie lub kółko myszy ją zmienia.",
+  // placeholder: the English of the line below
+  "Gender, read from the name. A click or the wheel changes it.":"Płeć odczytana z imienia. Kliknięcie lub kółko myszy ją zmienia.",
   "Gender, nonbinary while the name leaves it open. A click or the wheel changes it.":"Płeć niebinarna, dopóki imię tego nie rozstrzyga. Kliknięcie lub kółko myszy ją zmienia.",
   "Gender, set by hand. A new name is read afresh.":"Płeć ustawiona ręcznie. Nowe imię zostanie odczytane od nowa.",
   "GENDER":"PŁEĆ",
