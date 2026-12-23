@@ -9573,10 +9573,24 @@ ipcMain.handle("etiuda:team-join", (e, op, file, name, note) => (!fromEngine(e) 
   : op === "lapse-seen" ? lapseSeen(file, name) : op === "fork-seen" ? forkDismissed(file) : op === "stranded-seen" ? strandedDismissed(file)
   : op === "leave" ? leaveTeam(file) : joinView()));
 
+/* THE FOLDERS AN UNINSTALL TAKES, which no catalog folder may stand in: the program's own, which every uninstall deletes, and the
+   data folders Remove my data deletes. "program", "data" or "". Judged as named and as the disk resolves it, so a link hides neither. */
+function takenByUninstall(dir) {
+  const forms = p => {
+    let real = path.resolve(p);
+    try { real = fs.realpathSync.native(p); } catch { /* not there, or not readable: judged by its name alone */ }
+    return [path.resolve(p), real].map(x => (process.platform === "win32" ? x.toLowerCase() : x));
+  };
+  const within = root => forms(root).some(r => forms(dir).some(d => d === r || d.startsWith(r.endsWith(path.sep) ? r : r + path.sep)));
+  if (within(path.dirname(process.execPath))) return "program"; /* plant:taken-program */
+  const named = path.join(app.getPath("appData"), path.basename(process.execPath, path.extname(process.execPath)));
+  return [app.getPath("userData"), named].some(within) ? "data" : ""; /* plant:taken-data */
+}
+
 /* The engine calls no OS API, so the folder picker is the shell's. The CAPTION comes from the
    page: the shell has no t(), and a dialog captioned in two languages at once is captioned in
-   neither. Answers the chosen folder, or "" where the person closed the dialog; writing the
-   setting is the engine's, through the ordinary desk key the search order above reads. */
+   neither. Answers the chosen folder, "" where the person closed the dialog, or {refused} for a folder an uninstall takes; writing
+   the setting is the engine's, through the ordinary desk key the search order above reads. */
 ipcMain.handle("etiuda:pick-catalog-folder", async (e, title) => {
   if (!fromEngine(e)) return "";
   const win = BrowserWindow.fromWebContents(e.sender);
@@ -9587,6 +9601,9 @@ ipcMain.handle("etiuda:pick-catalog-folder", async (e, title) => {
   };
   const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
   const chosen = (!r.canceled && r.filePaths && r.filePaths[0]) ? r.filePaths[0] : "";
+  /* The folder in use chosen again changes nothing, so it is never refused: the desk's own stands in its data. */
+  const taken = chosen && chosen !== catalogFolder() ? takenByUninstall(chosen) : "";
+  if (taken) return { refused: taken };
   if (chosen) rememberFolder(e.sender.id, chosen);
   return chosen;
 });

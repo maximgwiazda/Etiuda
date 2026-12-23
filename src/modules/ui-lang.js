@@ -275,6 +275,8 @@ UI_STRINGS.pl={
   "Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.":"Usuwa ten katalog z listy na tym stanowisku. Plik, z którego pochodzi, zostaje na swoim miejscu, a zmiany wprowadzone tutaj są zachowane.",
   "Choose the folder Etiuda Desk reads catalog files from":"Wybierz folder, z którego Etiuda Desk czyta pliki katalogów",
   "That setting could not be saved.":"Nie udało się zapisać tego ustawienia.",
+  "That folder is inside Etiuda Desk's program folder, which an uninstall deletes, so nothing was changed.":"Ten folder leży w folderze programu Etiuda Desk, który znika przy odinstalowaniu, więc niczego nie zmieniono.",
+  "That folder is inside Etiuda Desk's data folder, which an uninstall can delete, so nothing was changed.":"Ten folder leży w folderze danych programu Etiuda Desk, który może zniknąć przy odinstalowaniu, więc niczego nie zmieniono.",
   "Not saved. The disk is full.":"Nie zapisano. Dysk jest pełny.",
   "Not saved. There is no permission to write the settings file.":"Nie zapisano. Brak uprawnień do zapisu pliku ustawień.",
   "Not saved. The settings file is in use by another program.":"Nie zapisano. Plik ustawień jest używany przez inny program.",

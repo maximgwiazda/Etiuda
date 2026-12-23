@@ -272,6 +272,12 @@ function eLoadedCatalogFile(){
 function eChooseCatalogFolder(title){
   if(eCatalogFolderPinned()) return Promise.resolve("");
   return ePickCatalogFolder(title).then(dir=>{
+    if(dir && dir.refused){
+      toastRefusal(dir.refused==="program"
+        ? t("That folder is inside Etiuda Desk's program folder, which an uninstall deletes, so nothing was changed.")
+        : t("That folder is inside Etiuda Desk's data folder, which an uninstall can delete, so nothing was changed."));
+      return "";
+    }
     if(!dir || dir===eCatalogFolder()) return "";
     if(lsSet(E_CATALOG_FOLDER_KEY,dir,true)===false){ toastRefusal(t("That setting could not be saved.")); return ""; }
     return dir;
@@ -323,12 +329,12 @@ function eOnCatalogCopy(fn){
   if(!h || typeof h.onCatalogCopy!=="function" || typeof fn!=="function") return;
   try{ h.onCatalogCopy((m)=>{ try{ fn(m); }catch(e){} }); }catch(e){}
 }
-/* Resolves to the chosen folder, or "" for a dialog the person closed. The caption is passed in
-   already translated: the shell has no t(). */
+/* Resolves to the chosen folder, "" for a dialog the person closed, or {refused:"program"|"data"} for a folder an uninstall
+   takes. The caption is passed in already translated: the shell has no t(). */
 function ePickCatalogFolder(title){
   const h=eHost();
   if(!h || typeof h.pickCatalogFolder!=="function") return Promise.resolve("");
-  try{ return Promise.resolve(h.pickCatalogFolder(String(title||""))).then(v=>String(v||"")); }
+  try{ return Promise.resolve(h.pickCatalogFolder(String(title||""))).then(v=>v&&v.refused ? {refused:String(v.refused)} : String(v||"")); }
   catch(e){ return Promise.resolve(""); }
 }
 /* The host's own Import dialog, and the test every caller makes before offering it: a browser
