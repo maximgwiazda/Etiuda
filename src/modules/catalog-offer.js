@@ -10,7 +10,8 @@ import { catalogStoreRefusal, E_CATALOG_VERSION, E_CATALOG_REV, catalogStamp, ed
   eUnreadableLine, fileReadCode, fileReadLine } from "./catalog.js";
 import { eCatalogFile, eCatalogFiles, eCatalogFolder, eCatalogFolderShort,
   eCatalogIn, eCatalogBuiltIn, eCatalogMtime, eCatalogRing, eHost, eLoadedCatalogFile, wireFolderLink, eOpenedWith,
-  eOpenedRefused, eReadCatalogFile, eOnCatalogListing, eBranchIdentity, eNotify, noteCatalogFolderHold, eCatalogAdopted, eOpenCatalogFolder, eDeleteCatalogFile, eCatalogFileAct } from "./host.js";
+  eOpenedRefused, eReadCatalogFile, eOnCatalogListing, eOnTeamSaid, eBranchIdentity, eNotify, noteCatalogFolderHold, eCatalogAdopted, eOpenCatalogFolder, eDeleteCatalogFile, eCatalogFileAct } from "./host.js";
+import { settleSaid } from "./card-flag.js";
 import { ejectCatalog, putCatalogDown } from "./local-memory.js";
 import { lsGet, nsGet, nsSet, eDeskFileShown } from "./storage.js";
 import { tourDueAtBoot, afterTour } from "./tour.js";
@@ -1673,6 +1674,7 @@ function wireHostCatalogWatch(){
   wireCatalogRevision();
   // The notes nobody closed before this start, once the desk stands.
   setTimeout(paintCatWaiting,0);
+  eOnTeamSaid(settleSaid); /* plant:team-said-heard */
   const h=(typeof window!=="undefined" && window.E_HOST)||null;
   if(!h || typeof h.onCatalogFile!=="function") return;
   /* A FILE THE HOST HANDED AND THIS ENGINE REFUSED is said as a double-clicked one is, found or

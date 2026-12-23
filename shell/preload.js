@@ -239,6 +239,9 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   writeBranch: (stem, text) => ipcRenderer.invoke("etiuda:branch-write", String(stem || ""), String(text || "")),
   /* Whether a flag made now would reach a lead. No argument: the shell holds the catalog in use. */
   branchReach: () => ipcRenderer.sendSync("etiuda:branch-reach"),
+  /* What the team's leader answered about catalogs somebody else writes, and which those are; onTeamSaid when that has changed. */
+  teamSaid: () => ipcRenderer.sendSync("etiuda:team-said"),
+  onTeamSaid: (fn) => ipcRenderer.on("etiuda:team-said", () => { try { fn(); } catch { /* the page has gone */ } }),
   /* The desk's earlier versions of its catalogs: the list, {name, text} for one, and putting one back in the catalog
      folder, answered {ok, replaced}. A version is its hash and the file it was kept for. */
   historyList: () => ipcRenderer.invoke("etiuda:history-list"),

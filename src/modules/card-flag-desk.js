@@ -43,7 +43,7 @@ function flagState(id){
 /* What the card's markup depends on, for the render's signature. */
 function flagSig(id){
   const f=flagState(id);
-  return (flagOfferedNow()?"o":"")+(f?f.state+(f.outcome||"")+(f.note||""):"")+(sentOpen===id?"+":"");
+  return (flagOfferedNow()?"o":"")+(f?f.state+(f.outcome||"")+(f.author?"a":"")+(f.passed?"p":"")+(f.note||""):"")+(sentOpen===id?"+":"");
 }
 function flagButtonHtml(id){
   if(!flagOfferedNow()) return "";
@@ -56,10 +56,12 @@ function flagButtonHtml(id){
 function flagLineHtml(id){
   const f=flagState(id);
   if(!f) return "";
+  if(f.passed) return replyLine("e-line-flag", ICON_FLAG+esc(t("The team leader has passed this on to the catalog's author."))+(f.note ? " <q>"+esc(f.note)+"</q>" : ""), lineAct("unflag", t("Take it back")));
   if(f.state==="sent") return replyLine("e-line-flag", ICON_FLAG+esc(t("With the team leader"))+(f.note ? ": <q>"+esc(f.note)+"</q>" : ""),
     lineAct("note", f.note ? t("Change the note") : t("Add a note"))+lineAct("unflag", t("Take it back")));
-  return replyLine("e-line-ans", ICON_FLAG+esc(f.outcome==="changed" ? t("The team leader has corrected this reply.")
-    : t("The team leader has looked and left it as it is.")), lineShut("seen"));
+  return replyLine("e-line-ans", ICON_FLAG+esc(f.outcome==="changed" ? f.author ? t("The catalog's author has changed this reply.") : t("The team leader has corrected this reply.")
+    : f.outcome==="unlisted" ? t("The team no longer uses this catalog, so this will not be answered.")
+    : f.author ? t("The catalog's author has looked and left it as it is.") : t("The team leader has looked and left it as it is.")), lineShut("seen"));
 }
 /* The line's acts (list-pointer.js): true where `act` was one of them. */
 function flagLineAct(id, act){
@@ -168,7 +170,7 @@ function showFlagNote(id, again){
   let back=false, note=null;
   const b=flagBubble(id,
     '<h3 id="eFlagT">'+esc(again ? t("Note to the team leader") : t("Sent to the team leader"))+'</h3>'
-    +'<p>'+esc(t("The answer comes with the team's next revision."))+'</p>'
+    +'<p>'+esc(t("The answer is shown under the reply."))+'</p>'
     +'<input type="text" class="e-flag-note" maxlength="500" value="'+esc(f.note||"")+'" placeholder="'+esc(hint)+'" aria-label="'+esc(hint)+'" spellcheck="false" autocomplete="off">'
     +'<div class="tour-actions"><button type="button" class="btn" data-flag="back">'+esc(t("Take it back"))+'</button>'
     +'<button type="button" class="btn primary" data-flag="done">'+esc(t("Done"))+'</button></div>',
