@@ -16433,7 +16433,8 @@ ipcMain.handle("etiuda:pick-copy", (e, what) => {
   if (!pickStands(press) || pickCopyOut === press) return false;
   pickCopyOut = press;
   if (pick.other) arg.other = 1;
-  return askDesk("copy", arg).then(v => (v && typeof v.text === "string" ? pickPasted.then(() => v) : v)).then(v => {
+  /* The last paste is waited for before the desk is asked, since the desk counts a copy as it makes it: one given up meanwhile was never made. */
+  return pickPasted.then(() => (pickStands(press) ? askDesk("copy", arg) : null)).then(v => {
     if (!pickStands(press)) return false;
     if (v && typeof v.text === "string") {
       clipboard.writeText(pickClipText(v.text, process.platform));

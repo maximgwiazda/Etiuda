@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 224 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 227 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1229,6 +1229,21 @@ try {
         + J({ before, up, after }));
     } else { check(true, "cr12 not Windows: no helper, so no paste to wait for"); check(true, "cr24 not Windows: no paste to wait for"); }
 
+    /* cr31: a copy given up while it waits for the last paste was never asked of the desk, so it is neither counted nor the last. */
+    if (WIN) {
+      await shut(); await over("4242");
+      await copyOf("c-lamp");
+      await over("5252");
+      s0 = since();
+      const n31 = uses("c-shade"), given = copyOf("c-shade");
+      await tick(60);
+      await shut();
+      const got31 = await given, last31 = (pickAnswer("open").last || {}).id;
+      check(got31 === false && did(s0).written === 0 && uses("c-shade") === n31 && last31 === "c-lamp",
+        "cr31 a copy given up while it waits for the last paste is not written, not counted and not the reply copied last: "
+        + J({ got: got31, did: did(s0), counted: uses("c-shade") - n31, last: last31 }));
+    } else check(true, "cr31 not Windows: no paste to wait for");
+
     /* cr25, cr26: ONE DESTINATION. The person goes from one window to another while the picker opens: the words shown and the paste are
        the same window's; and a selection too slow to be waited for does not lose the window it was asked of. */
     if (WIN) {
@@ -1981,7 +1996,7 @@ try {
         click: i => L["rows:click"]({ target: { closest: () => ({ dataset: { i: String(i) } }) } }),
         lang: () => L["lang:click"](),
         type: (el, text) => { E[el].value = text; if (L[el + ":input"]) L[el + ":input"](); },
-        answer: async (line, o) => { const i = out.findIndex(a => a.line === line); if (i < 0) return false; out.splice(i, 1)[0].done(J5(o)); await tick(2); return true; },
+        answer: async (line, o) => { const i = out.findIndex(a => a.line === line); if (i < 0) return false; out.splice(i, 1)[0].done(line.indexOf("copy ") === 0 ? o : J5(o)); await tick(2); return true; },
         fail: async line => { const i = out.findIndex(a => a.line === line); if (i < 0) return false; out.splice(i, 1)[0].fail(new Error("refused")); await tick(2); return true; } };
     };
     const CTRL = { ctrlKey: true };
@@ -2124,6 +2139,49 @@ try {
     c20.E.who.value = "Marek"; c20.key("who", "Enter"); const c20name = busy(c20); c20.key("q", "Enter");
     check(c20shut === true && c20free === false && c20name === false && J5(c20.calls.slice(1)) === J5(["who Marek", 'copy {"id":"new-1","vi":0}']),
       "cr20 the name field takes no typing while the conversation changes and is free at its answer; a name, Enter and Enter still copy at once: " + J5({ shut: c20shut, free: c20free, calls: c20.calls }));
+  }
+
+  /* cr29: AFTER A REFUSAL THE LIST IS THE ONE THAT STOOD, DRAWN AGAIN: at rest, a search, the resting list behind selected words, or a suggestion's
+     replies; the mark stays on the reply it was on wherever that now stands, and on none where it has gone, so Enter pressed again takes no neighbour. */
+  {
+    const J9 = JSON.stringify, SELW = "where is my lamp";
+    const b9 = id => ({ band: 1, ord: 0, lift: 0, aff: 0, favMul: 1, hay: "oil " + id, fields: { title: "oil " + id, keys: "", meta: "", body: "" },
+      words: { title: ["oil", id], keys: [], meta: [], body: [] }, uniq: ["oil", id], rows: [R(id)] });
+    const desk9 = (list, over) => Object.assign({ who: "Anna", name: "Anna", lang: "en", langs: 2, rows: list.map(R), count: "n", cap: 50, bank: list.map(b9), vocab: [["oil", 3]],
+      tally: { all: "Texts: {N}", shown: "Texts: {SHOWN} of {N}" } }, over || {});
+    const seen9 = c => (c.E.rows.innerHTML.match(/T [\w:-]+/g) || []).map(x => x.slice(2)).join("");
+    const NO = { say: "changed", changed: true }, ofS = c => c.calls.filter(x => x.indexOf("copy ") === 0).map(x => JSON.parse(x.slice(5)).id).join("");
+    const run9 = async (o, box, now, sugg) => {
+      const c = seenRun();
+      c.open(Object.assign(desk9(["a", "b", "c"]), o));
+      if (sugg) await c.answer("rows t:s", { rows: ["d", "e", "f"].map(R), count: "s" });
+      if (box) c.type("q", box);
+      c.key("q", "ArrowDown"); c.key("q", "Enter");
+      const line = c.calls[c.calls.length - 1];
+      await c.answer(line, NO);
+      await c.answer("who Anna", now);
+      if (sugg) await c.answer("rows t:s", { rows: sugg.map(R), count: "s" });
+      const shown = seen9(c), before = ofS(c);
+      c.key("q", "Enter");
+      const again = ofS(c).slice(before.length);
+      if (!again) { c.key("q", "ArrowUp"); c.key("q", "Enter"); }
+      return [shown, before, again || "none, then " + ofS(c).slice(before.length)].join(" ");
+    };
+    const NEW = desk9(["n", "a", "b", "c"]), GONE = desk9(["a", "c"]), SG9 = [{ id: "t:s", name: "S" }];
+    const got9 = { rest: await run9({}, "", NEW), gone: await run9({}, "", GONE), search: await run9({}, "oil", NEW), searchGone: await run9({}, "oil", GONE),
+      selected: await run9({ selected: SELW }, "", Object.assign({}, NEW, { rows: [R("z")], rest: NEW.rows, restCount: "n" })),
+      suggested: await run9({ selected: SELW, suggest: SG9 }, "", Object.assign({}, NEW, { rows: [R("z")], rest: NEW.rows, restCount: "n" }), ["n", "d", "e"]) };
+    check(J9(got9) === J9({ rest: "nabc b b", gone: "ac b none, then c", search: "nabc b b", searchGone: "ac b none, then c", selected: "nabc b b", suggested: "nde e e" }),
+      "cr29 after a refusal the list that stood is drawn again, at rest, searched, behind selected words or under a suggestion, and the mark stays with its reply, or on none where it has gone: " + J9(got9));
+    /* cr30: while a copy is out nothing in the window changes the conversation, the language or the name it is made for. */
+    const c30 = seenRun();
+    c30.open(); c30.key("q", "Enter"); const shut30 = c30.E.who.readOnly;
+    c30.key("q", "Tab", { ctrlKey: true }); c30.lang();
+    const held30 = c30.calls.slice();
+    await c30.answer('copy {"id":"a","vi":0}', false);
+    c30.key("q", "Tab", { ctrlKey: true });
+    check(J9(held30) === J9(['copy {"id":"a","vi":0}']) && shut30 === true && c30.E.who.readOnly === true && c30.calls[1] === "tab tabNext",
+      "cr30 a change of conversation or language pressed while a copy is out is not sent, nor is the name typed over; after its answer it is: " + J9({ held: held30, shut: shut30, then: c30.calls.slice(1) }));
   }
 
   /* 4w1 to 4w3: THE WINDOW'S TWO FIELDS SAY WHAT THEY ARE FOR (the product owner's testing note 12). The words are the
