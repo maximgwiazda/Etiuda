@@ -26,7 +26,7 @@ const nodeRequire = createRequire(import.meta.url);
 const TIMED = process.env.ETIUDA_PROFILE === "release";
 const under50 = (ms) => !TIMED || ms < 50;
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 149; /* 19d to 19g, the folders an uninstall takes; 139 and 14i, 14j and 14K, the tray host's question; 149 less 17d, retired with the folder invitation (P2), and less 20a to 20c, retired with the move to a folder (P1), and less 17a to 17c and 18a to 18c, retired with the invitation link; and 15f to 15h */
+const EXPECTED = 151; /* 7h and 7i, what a stranger's refusal could hide; 19d to 19g, the folders an uninstall takes; 139 and 14i, 14j and 14K, the tray host's question; 149 less 17d, retired with the folder invitation (P2), and less 20a to 20c, retired with the move to a folder (P1), and less 17a to 17c and 18a to 18c, retired with the invitation link; and 15f to 15h */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -1303,15 +1303,24 @@ try {
     || (!!NEUTRAL[ch] && NEUTRAL[ch](v));
   const FOREIGN = { parent: null, url: "https://example.com/etiuda.html" };
   const STRANGER = frame => ({ sender: { id: 9, once: () => {} }, senderFrame: frame || FOREIGN, returnValue: undefined });
+  /* What the desk's own page sends (shell/preload.js), so a channel that refuses a misshapen argument is not taken for one that refuses a stranger. */
+  const SAYS = {
+    "etiuda:catalog-declined": ["0123456789abcdef"], "etiuda:catalog-delete": ["cat.ec", true], "etiuda:catalog-file-act": ["cat.ec", "use"],
+    "etiuda:catalog-read": ["cat.ec", "", "", ""], "etiuda:catalog-refused": ["cat.ec"], "etiuda:catalog-taken": ["0123456789abcdef", "{}"], "etiuda:close-answer": ["quit"],
+    "etiuda:desk-reset": [true], "etiuda:history-put": ["0123456789abcdef0123456789abcdef01234567", "cat.ec"], "etiuda:history-read": ["0123456789abcdef0123456789abcdef01234567", "cat.ec"],
+    "etiuda:hotkey-hold": [true], "etiuda:hotkey-set": ["Control+Shift+Space"], "etiuda:link-click": ["https://example.com/"], "etiuda:pick-bubble": [{ op: "open", rowTop: 1, rowBottom: 20 }],
+    "etiuda:pick-ready": [120], "etiuda:pick-reword": [{ text: "Hello", how: "shorter" }], "etiuda:proxy-answer": [1, "user", "word"], "etiuda:search-rank": ["lamp"],
+    "etiuda:signin": ["google"], "etiuda:signin-click": ["google"], "etiuda:signin-door": [0], "etiuda:signin-join": [0], "etiuda:signin-left-seen": [[1700000000000]], "etiuda:signin-own": [0], "etiuda:signin-rejoin": [0],
+    "etiuda:size-set": [100], "etiuda:window": ["quit"], "etiuda:write-own-save": ["replies.json", "{}"], "etiuda:write-catalog-save": ["{}", ""] };
   const audit = async (src, frame) => {
     const S = loadShell({ src: marked(src) });
     const channels = [...Object.keys(S.on).map(c => ["on", c]), ...Object.keys(S.invoke).map(c => ["handle", c])];
     const rows = [];
     for (const [how, ch] of channels) {
-      const e = STRANGER(frame);
+      const e = STRANGER(frame), says = SAYS[ch] || ["{}", "{}", "{}"];
       let files = 0, out, threw = null;
       S.ctl.any = () => { files++; };
-      try { out = how === "on" ? (S.on[ch](e, "{}", "{}", "{}"), e.returnValue) : await S.invoke[ch](e, "{}", "{}", "{}"); }
+      try { out = how === "on" ? (S.on[ch](e, ...says), e.returnValue) : await S.invoke[ch](e, ...says); }
       catch (x) { threw = x; }
       S.ctl.any = null;
       rows.push({ ch, how, asked: e.__asked || [], out, threw, files });
@@ -1336,6 +1345,30 @@ try {
       + JSON.stringify(notEngine) + ", asking the picker " + JSON.stringify(viaPicker));
     check(unrefused(A).length === 0,
       "7d and the answer to a stranger is a refusal that has touched no file: " + JSON.stringify(unrefused(A)));
+
+    /* Half the channels answer a page they obeyed with the same words as a refusal in this unopened shell (nothing, null, false), so 7d
+       alone cannot tell the two apart. The source can: the first thing each channel does is ask, and the answer decides what follows. */
+    const ASK = "from(?:Engine|Picker)\\(e\\)";
+    const OBEYS = [new RegExp("^if \\(!" + ASK + "(?: \\|\\| [^\\n]*?)?\\) (?:return\\b|\\{(?:[^{}]|\\{[^{}]*\\})*?\\breturn\\b)"),
+      new RegExp("^if \\(" + ASK + "(?: && [^\\n]*?)?\\) "), new RegExp("^!?" + ASK + " (?:&&|\\?) ")];
+    const heeds = src => {
+      const heads = [...src.matchAll(/^[^\n]*?\bipcMain\.(?:on|once|handle|handleOnce)\("([^"]+)",\s*/gm)].filter(m => !/^\s*(\/\/|\/?\*)/.test(m[0]));
+      const not = heads.filter((m, i) => {
+        const body = src.slice(m.index + m[0].length, heads[i + 1] ? heads[i + 1].index : src.length);
+        const at = body.search(new RegExp("(?:if \\(!?|!)?" + ASK));
+        const first = body.slice(0, at).replace(/^(?:async )?\([^)]*\) => /, "").replace(/\/\*[^]*?\*\//g, "");
+        return at < 0 || /[\w$]\(/.test(first) || !OBEYS.some(r => r.test(body.slice(at)));
+      }).map(m => m[1]);
+      return { read: heads.length, not };
+    };
+    const H = heeds(SRC);
+    check(H.read === A.registered && H.not.length === 0,
+      "7h and each of them asks before it calls anything, and does nothing for a page the answer turns away: " + H.read + " channel(s) read, not so " + JSON.stringify(H.not));
+    /* A channel that asks, ignores the answer, and then turns the call away for a reason of its own: what 7d cannot see. */
+    const hid = SRC.replace(/(ipcMain\.handle\("etiuda:signin-again", \(e\) => \{\s*)if \(!fromEngine\(e\)\) return [^;]+;/, "$1fromEngine(e);");
+    const hidA = hid !== SRC ? unrefused(await audit(hid)) : ["<the plant did not apply>"];
+    check(JSON.stringify(heeds(hid).not) === JSON.stringify(["etiuda:signin-again"]) && hidA.length === 0,
+      "7i THE CONTROL: with etiuda:signin-again asking and ignoring the answer 7h names it alone, where 7d still reads a refusal: " + JSON.stringify(heeds(hid).not) + ", " + JSON.stringify(hidA));
 
     const live = loadShell({ desk: { eSenderProbe: "1" } }).ipc("etiuda:desk");
     check(typeof live === "string" && live.indexOf("eSenderProbe") > -1 && !refusal(live, "etiuda:desk"),
