@@ -1271,7 +1271,7 @@ function quickFactsDefaultTests() {
     "Szybkie fakty można uzupełnić samodzielnie.",
     "",
     "Ołówek powyżej otwiera je do edycji:",
-    "opłaty, terminy, odnośniki, wszystko, czego często się używa.",
+    "opłaty, terminy, linki, wszystko, czego często się używa.",
     "",
     "Katalog może zawierać własne,",
     "a jego wczytanie zastępuje to, co jest tutaj.",

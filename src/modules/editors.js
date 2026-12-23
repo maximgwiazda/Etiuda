@@ -320,9 +320,9 @@ function iePane(l,i,v,showComments){
      dialog's own heading - so it is what you came to write. The clause is the sentence a card
      substitutes, which is a second thing about an intent rather than the first. */
   return langPane(l,i,
-    field("topic","Nominative","Names the scenario in the list. It fills {SCENARIO_NOMINATIVE}.")
-    +field("clause","Instrumental","Reads after \"help with\". It fills {SCENARIO_INSTRUMENTAL}.")
-    +(showComments ? field("cmt","Comment action","What was done, for an internal comment. It fills {ACTION}.") : ""));
+    field("topic","Name","Names the scenario in the list. It fills {SCENARIO_NOMINATIVE}.")
+    +field("clause","In a sentence","Reads after \"help with\". It fills {SCENARIO_INSTRUMENTAL}.")
+    +(showComments ? field("cmt","In the internal comment","What was done, for an internal comment. It fills {ACTION}.") : ""));
 }
 /* The replies linked to a scenario, each opening its editor. A reply is linked in its own editor, so this list only reads. */
 function ieLinked(id){
@@ -471,7 +471,7 @@ function openIntentEditor(idx, fromManage, onMade){
       const land=()=>{ edLangTab(modalCard,primary); const el=$("#"+topic); if(el) el.focus(); };
       edPanelMiss(modalCard, ["topic","clause"].map((f,k)=>{
         const el=$("#"+langFieldId("ie",f,primary));
-        return {sec:"names", field:el, after:el && el.closest && el.closest(".field-wrap"), message:k ? "" : t("Fill in the nominative or the instrumental."), land:land};
+        return {sec:"names", field:el, after:el && el.closest && el.closest(".field-wrap"), message:k ? "" : t("Fill in the name or the wording for a sentence."), land:land};
       }));
       return;
     }

@@ -566,8 +566,8 @@ try {
       if (bad.length) s11bad.push({ w, sec: sec || "all", bad: bad.slice(0, 3) });
     }
   }
-  /* her instance of it: on the one page at 1280 Theme and Animations stand under their words, and the
-     interface language, short words beside a short list, stays beside them */
+  /* her instance of it: on the one page at 1280 Theme stands under its words; Animations, now two short options,
+     and the interface language, short words beside a short list, stay beside theirs */
   await pl.setViewport({ width: 1280, height: 1000, deviceScaleFactor: 1 });
   await pl.evaluate(() => openSettings("all"));
   await sleep(60);
@@ -577,7 +577,7 @@ try {
     const l = row.querySelector(".set-label").getBoundingClientRect(), c = row.querySelector(".set-ctl").getBoundingClientRect();
     return [k, c.top >= l.bottom - 1 ? "under" : "beside"];
   })));
-  if (!(at1280.theme === "under" && at1280.motion === "under" && at1280.uilang === "beside")) s11bad.push({ w: 1280, sec: "all", rows: at1280 });
+  if (!(at1280.theme === "under" && at1280.motion === "beside" && at1280.uilang === "beside")) s11bad.push({ w: 1280, sec: "all", rows: at1280 });
   await pl.close();
   check(!s11bad.length, "s11 in Polish, 546 to 2560 px, every row's words keep 260 px beside their control or stand over it at the row's width, options one line in equal shares, no sideways scroll", s11bad.slice(0, 5));
 

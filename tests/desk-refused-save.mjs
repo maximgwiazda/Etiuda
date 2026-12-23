@@ -39,9 +39,9 @@ async function leg(line, fn) {
   catch (e) { check(false, line, String(e && e.message || e)); }
 }
 
-const SAYS = { full: "Not saved. The disk is full.", denied: "Not saved. There is no permission to write the file.",
-  held: "Not saved. Another program is holding the file.", other: "That setting could not be saved." };
-const AGAIN = "It will be on again after a restart.";
+const SAYS = { full: "Not saved. The disk is full.", denied: "Not saved. There is no permission to write the settings file.",
+  held: "Not saved. The settings file is in use by another program.", other: "That setting could not be saved." };
+const AGAIN = "It will be on again when Etiuda Desk next starts.";
 
 const browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: "new",
   args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"] });
@@ -256,7 +256,7 @@ await leg("rs13 a shortcut taken from another command says so, naming it, and it
   const now = (p, ids) => p.evaluate(ids => ({ keys: ids.map(i => document.querySelector('.sc-bind[data-bind="' + i + '"]').textContent),
     said: (document.querySelector("#eUndo p") || {}).textContent || "", toast: document.getElementById("toast").classList.contains("show") ? document.getElementById("toast").textContent : "" }), ids);
   const undo = async p => { await p.evaluate(() => document.getElementById("eUndoBtn").click()); await sleep(200); };
-  for (const [lang, none, has] of [["en", "Saved Alt+P. Go to the customer's name has no shortcut now.", "Saved Alt+J. Focus ROLE is back to Alt+R."],
+  for (const [lang, none, has] of [["en", "Saved Alt+P. Go to the customer's name has no shortcut now.", "Saved Alt+J. Role is back to Alt+R."],
     ["pl", "Zapisano Alt+P. Polecenie \"Przejdź do imienia klienta\" nie ma teraz skrótu.", null]]) {
     const own = await launch(lang);
     const p = own.page;

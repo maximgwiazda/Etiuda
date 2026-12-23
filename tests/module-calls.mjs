@@ -1644,7 +1644,6 @@ const CARD_B = {
     if (TPL_AT[k]) return tplSvg(TPL_AT[k]);
     if (k === "inline:settings-lock") return lit("modules/settings.js", "const ICON_LOCK='");
     if (k === "inline:door-computers") return lit("modules/signin.js", "const DOOR_COMPUTERS_GLYPH='");
-    if (k === "inline:door-off") return lit("modules/signin.js", "const DOOR_OFF_GLYPH='");
     if (name.startsWith("gender-")) return lit("modules/gender-drum.js", "  " + name.slice(7) + ":'");
     return null;
   };
@@ -4524,7 +4523,7 @@ const CARD_B = {
       try { pl2 = [MG.marginHeading(f), MG.marginHeading(g)].join(" | "); }
       finally { if (had == null) UILANG_STORE.lsDel("eUiLang"); else UILANG_STORE.lsSet("eUiLang", had); }
       return eq(en + " || " + pl2, '"Polski" still has the earlier text | Perhaps {NAME_VOCATIVE}, the customer\'s name?'
-        + ' || W zakładce "Polski" jest jeszcze dawny tekst | Może chodzi o {NAME_VOCATIVE}, czyli imię klienta?');
+        + ' || W karcie "Polski" jest jeszcze dawny tekst | Może chodzi o {NAME_VOCATIVE}, czyli imię klienta?');
     });
   check("card-margin.js", "1007mg11 a catalog's variable named like a place in the sentence is shown as typed: the heading and the bubble fill each place once, in both languages",
     () => {
@@ -8697,7 +8696,7 @@ const CARD_B = {
     if (IDS.join() !== QUIET.join()) return "the strip draws " + IDS.join(",");
     if (IDS.some(id => html.indexOf('data-mt-h="' + id + '"') < 0)) return "tiles missing";
     if (["team", "start", "crash"].some(id => html.indexOf('data-mt-h="' + id + '"') >= 0)) return "a tile with nothing to report is drawn";
-    if (html.indexOf("What this computer reports, and ways to set things right.") < 0) return "subtitle";
+    if (html.indexOf("Computer details and recovery tools.") < 0) return "subtitle";
     if (html.indexOf("Readings") < 0) return "readings heading";
     if (html.indexOf("Open the log folder") >= 0) return "log folder was built";
     if (typeof MN.openMaintenanceModal === "function") return "rescue window is still there";
@@ -8706,7 +8705,7 @@ const CARD_B = {
       const plHost = { innerHTML: "", querySelector() { return null; } };
       def.render(plHost, () => {});
       const pl = plHost.innerHTML;
-      const want = ["Odczyty", "Zapisywanie", "Katalog", "Co raportuje ten komputer i jak przywrócić porządek."];
+      const want = ["Odczyty", "Zapisywanie", "Katalog", "Dane komputera i narzędzia naprawcze."];
       const full = MN.mtHealthHtml(FULL);
       const miss = want.filter(w => pl.indexOf(w) < 0).concat(["Ostatnie uruchomienie", "Ostatnia awaria", "Zespół"].filter(w => full.indexOf(w) < 0));
       if (pl.indexOf("Obserwacja pliku") >= 0) return "the file watch tile is still drawn";

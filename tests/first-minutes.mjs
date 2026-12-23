@@ -908,8 +908,8 @@ try {
       { paxNoWheelPl, paxWheelPl }
     );
     check(
-      paxWheelEn.bodyHtml.includes("The wheel beside it chooses who in the team this reply names.") &&
-      paxWheelPl.bodyHtml.includes("K\u00f3\u0142ko obok wybiera osob\u0119 z zespo\u0142u, kt\u00f3r\u0105 wymienia ta odpowied\u017a."),
+      paxWheelEn.bodyHtml.includes("The wheel beside it sets the role of the person on the chat, for internal comments.") &&
+      paxWheelPl.bodyHtml.includes("Pokr\u0119t\u0142o obok ustawia rol\u0119 osoby na czacie, do komentarzy wewn\u0119trznych."),
       "6.4 (en/pl) pax step with wheel uses exact team-member wheel wording",
       { paxWheelEn, paxWheelPl }
     );
@@ -919,7 +919,7 @@ try {
     const namePl = await readStep("pl", "name");
     check(
       norm(nameEn.bodyHtml) === "First, the name customers see. Replies that introduce you use it. It can be changed at any time in Settings, under Account." &&
-      norm(namePl.bodyHtml) === "Na pocz\u0105tek imi\u0119, kt\u00f3re widz\u0105 klienci. U\u017cywaj\u0105 go odpowiedzi, w kt\u00f3rych si\u0119 przedstawiasz. Mo\u017cna je zmieni\u0107 w ka\u017cdej chwili w Ustawieniach, w cz\u0119\u015bci Konto.",
+      norm(namePl.bodyHtml) === "Na początek imię, które widzą klienci. Wstawia je każda odpowiedź, w której konsultant się przedstawia. Można je zmienić w każdej chwili w Ustawieniach, w części Konto.",
       "6.6a (en/pl) name step points to Settings, under Account",
       { nameEn, namePl }
     );
@@ -927,8 +927,8 @@ try {
     const libEn = await readStep("en", "libraryRail");
     const libPl = await readStep("pl", "libraryRail");
     check(
-      norm(libEn.bodyHtml) === "Its parts are on the left: <b>Categories &amp; replies</b>, <b>Scenarios</b>, <b>ROLE suggestions</b> and <b>Catalog &amp; data</b>, where a catalog is loaded and your own improvements go out as a file for whoever keeps the wording." &&
-      norm(libPl.bodyHtml) === "Jej cz\u0119\u015bci s\u0105 po lewej: <b>Kategorie i odpowiedzi</b>, <b>Sytuacje</b>, <b>Podpowiedzi ROLE</b> oraz <b>Katalog i dane</b>, gdzie wczytuje si\u0119 katalog i sk\u0105d wysy\u0142a si\u0119 w\u0142asne poprawki, jako plik dla osoby, kt\u00f3ra dba o tre\u015b\u0107.",
+      norm(libEn.bodyHtml) === "Its parts are on the left: <b>Categories &amp; replies</b>, <b>Scenarios</b>, <b>Roles</b> and <b>Catalog &amp; data</b>, where a catalog is loaded and your own improvements go out as a file for whoever keeps the wording." &&
+      norm(libPl.bodyHtml) === "Jej części są po lewej: <b>Kategorie i odpowiedzi</b>, <b>Sytuacje</b>, <b>Role</b> oraz <b>Katalog i dane</b>, gdzie wczytuje się katalog i skąd wysyła się własne poprawki, jako plik dla osoby, która dba o treść.",
       "6.6b (en/pl) libraryRail names exact four parts in bold",
       { libEn, libPl }
     );
@@ -970,12 +970,12 @@ try {
     const edEn = await readStep("en", "editor");
     const edPl = await readStep("pl", "editor");
     check(
-      norm(edEn.bodyHtml).startsWith('<span class="t-sec">Content</span> holds the text in both languages and the internal note; the folds below hold the keywords, the category, the linked scenarios, the next replies and the advanced settings. <b>Cancel</b> leaves everything as it was.'),
+      norm(edEn.bodyHtml).startsWith('<span class="t-sec">Content</span> holds the text in every language and the internal note; the folds below hold the keywords, the category, the linked scenarios, the next replies and the advanced settings. <b>Cancel</b> leaves everything as it was.'),
       "6.10a (en) editor step names exact folds including the next replies and the advanced settings",
       edEn
     );
     check(
-      norm(edPl.bodyHtml).startsWith('<span class="t-sec">Zawarto\u015b\u0107</span> to tre\u015b\u0107 w obu j\u0119zykach i notatka wewn\u0119trzna; w zwini\u0119tych sekcjach poni\u017cej s\u0105 s\u0142owa kluczowe, kategoria, powi\u0105zane sytuacje, kolejne odpowiedzi i ustawienia zaawansowane. <b>Anuluj</b> zostawia wszystko bez zmian.'),
+      norm(edPl.bodyHtml).startsWith('<span class="t-sec">Zawarto\u015b\u0107</span> to tre\u015b\u0107 w ka\u017cdym j\u0119zyku i notatka wewn\u0119trzna; w zwini\u0119tych sekcjach poni\u017cej s\u0105 s\u0142owa kluczowe, kategoria, powi\u0105zane sytuacje, kolejne odpowiedzi i ustawienia zaawansowane. <b>Anuluj</b> zostawia wszystko bez zmian.'),
       "6.10b (pl) editor step names exact folds including kolejne odpowiedzi",
       edPl
     );

@@ -13,14 +13,13 @@
  *   dc2 the way on is filled accent with white words at rest and under the pointer on the full-screen door, and in state 4's
  *       panel, now the account bubble, the bubble's own white button with its blue words (was: filled accent with white words in the panel too)
  *   dc3 the way on, focused from the keyboard, is still filled, and the page's own 2px outline is drawn round it
- *   dc4 the way out stands 22px under the quiet presses, over a 1px rule with 18px of padding
- *   dc5 the offline box is a row: an 18px crossed-signal glyph at 70% opacity beside its words
+ *   dc4 the way out stands 18px under the row of presses, over a 1px rule with 18px of padding
  *   dc8 the account bubble opened by the account button, its one act Account settings is the bubble's primary: white, its words the
  *       bubble's own fill (was: nothing read it; it drew as the darker secondary)
  *   dc6 state 4's panel is two rows: Check now and Buy side by side 8px apart, inside the panel, Account settings
  *       under them; in English and in Polish
  *
- * EVERY CHECK IS SHOWN RED (dcp1 to dcp7): the rule it holds is put in another form in a scratch copy of the built page, the
+ * EVERY CHECK IS SHOWN RED (dcp1 to dcp10): the rule it holds is put in another form in a scratch copy of the built page, the
  * check is read again there, and nothing on disk is touched. Skipped under ETIUDA_PLANTS=off.
  */
 import fs from "node:fs";
@@ -40,7 +39,7 @@ const puppeteer = require("puppeteer-core");
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD_DIR = pathToFileURL(path.join(ROOT, "src", "modules")).href + "/";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const CHECKS = 9, PLANTS = 10;
+const CHECKS = 8, PLANTS = 8;
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 const PRIO = E.belowNormal();
@@ -208,7 +207,7 @@ async function measure(page) {
   await putDoor(FIX.trialOver);
   out.doors = [await way("#firstSignin .door-acts .btn.primary", "state 3 Buy")];
   out.out = await page.evaluate(() => {
-    const o = document.querySelector("#firstSignin .door-out"), q = document.querySelector("#firstSignin .door-quiet");
+    const o = document.querySelector("#firstSignin .door-out"), q = o && o.previousElementSibling;
     if (!o || !q) return null;
     const c = getComputedStyle(o);
     return { marginTop: c.marginTop, paddingTop: c.paddingTop, borderTop: c.borderTopWidth + " " + c.borderTopStyle,
@@ -217,14 +216,6 @@ async function measure(page) {
   await putDoor(FIX.waiting);
   out.doors.push(await way("#firstSignin .door-acts .btn.primary", "state 2 Check now"));
 
-  await putDoor(FIX.offline);
-  out.off = await page.evaluate(() => {
-    const box = document.querySelector("#firstSignin .door-off"), g = box && box.querySelector(".door-off-glyph"), s = box && box.querySelector("span");
-    if (!g || !s) return null;
-    const gr = g.getBoundingClientRect(), sr = s.getBoundingClientRect();
-    return { display: getComputedStyle(box).display, w: gr.width, h: gr.height, opacity: getComputedStyle(g).opacity,
-      before: gr.right <= sr.left + 0.5, sameRow: gr.top < sr.bottom && gr.bottom > sr.top };
-  });
   await page.evaluate(() => { const f = document.getElementById("firstSignin"); f.innerHTML = ""; f.hidden = true; document.body.classList.remove("e-first-signin"); });
 
   /* The account bubble as the account button opens it: its one act, Account settings. */
@@ -281,9 +272,7 @@ function readChecks(m) {
     dc2: doors.length === 2 && panels.length === 2 && doors.every(d => filled(d.rest, m.accent) && filled(d.hover, m.accent))
       && panels.every(p => onBubble(p.w.rest, m.bub) && onBubble(p.w.hover, m.bub)),
     dc3: doors.every(d => d.focus.bg === m.accent && ringed(d.focus)) && panels.every(p => p.w.focus.bg === "rgb(255, 255, 255)" && ringed(p.w.focus)),
-    dc4: !!m.out && m.out.marginTop === "22px" && m.out.paddingTop === "18px" && m.out.borderTop === "1px solid" && near(m.out.gap, 22, 0.5),
-    dc5: !!m.off && m.off.display === "flex" && near(m.off.w, 18, 0.5) && near(m.off.h, 18, 0.5) && near(parseFloat(m.off.opacity), 0.7, 0.01)
-      && m.off.before && m.off.sameRow,
+    dc4: !!m.out && m.out.marginTop === "18px" && m.out.paddingTop === "18px" && m.out.borderTop === "1px solid" && near(m.out.gap, 18, 0.5),
     dc6: panels.length === 2 && panels.every(p => p.rows && p.rows.n === 2 && p.rows.sameTop && near(p.rows.gap, 8, 0.5) && p.rows.inside
       && p.rows.below && p.rows.restN === 1),
     dc9: !!m.clear && m.clear.length === 3 && m.clear.every(c => c.foot > 0 && c.docked >= c.foot && c.undocked >= c.foot) && m.clear,
@@ -295,13 +284,12 @@ const DESCR = {
   dc1: "the band is 30px high, in English and Polish, its words on one line",
   dc2: "the way on is filled accent with white words at rest and under the pointer on the door, and the bubble's white button with the bubble's words in state 4's panel",
   dc3: "the way on, focused from the keyboard, is still filled and wears the page's own 2px outline",
-  dc4: "the way out stands 22px under the quiet presses, over a 1px rule with 18px of padding",
-  dc5: "the offline box is a flex row: an 18px glyph at 70% opacity beside its words",
+  dc4: "the way out stands 18px under the row of presses, over a 1px rule with 18px of padding",
   dc8: "the account bubble's one act, Account settings, is the bubble's white primary with the bubble's words",
   dc6: "state 4's panel is two rows: Check now and Buy 8px apart inside the panel, Account settings under them, in both languages",
   dc9: "the scenario panel begins below the band, docked and not, at every width",
 };
-const ORDER = ["dc1", "dc2", "dc3", "dc4", "dc5", "dc6", "dc8", "dc9"];
+const ORDER = ["dc1", "dc2", "dc3", "dc4", "dc6", "dc8", "dc9"];
 
 const scratch = [];
 try {
@@ -312,17 +300,15 @@ try {
   await page.close();
   for (const id of ORDER) check(!!real[id], id + " " + DESCR[id], real[id]);
   check(typeof FIX.band.en === "string" && FIX.band.en.indexOf("17 Nov") >= 0 && FIX.panel.en.moment === "ended" && FIX.panel.pl.moment === "ended"
-    && FIX.offline.indexOf("door-off-glyph") >= 0 && FIX.trialOver.indexOf("door-out") >= 0 && FIX.waiting.indexOf("door-acts") >= 0,
-    "dc7 what is drawn is the door's own markup from signin.js: the band's short month, state 4 in both languages, the glyph, the way out and the acts");
+    && FIX.offline.indexOf('class="door-off"') >= 0 && FIX.trialOver.indexOf("door-out") >= 0 && FIX.waiting.indexOf("door-acts") >= 0,
+    "dc7 what is drawn is the door's own markup from signin.js: the band's short month, state 4 in both languages, the offline sentence, the way out and the acts");
 
   if (!PLANTS_OFF) {
     const ANCH = [
       ["dcp1", "dc1", "flex:0 0 30px;min-height:30px;height:30px;", "height:30px;"],
       ["dcp2", "dc2", "{background:var(--accent);color:#fff;border-color:var(--accent)} /* plant:door-on-fill */", "{background:var(--btn-rest)} /* plant:door-on-fill */"],
       ["dcp3", "dc3", "{background:var(--accent);color:#fff;border-color:var(--accent)} /* plant:door-on-fill */", "{background:var(--accent);color:#fff;border-color:var(--accent);outline:0} /* plant:door-on-fill */"],
-      ["dcp4", "dc4", ".door-out{margin-top:22px;", ".door-out{margin-top:18px;"],
-      ["dcp5", "dc5", ".door-off-glyph{flex:none;margin-top:1px;opacity:.7}", ".door-off-glyph{flex:none;margin-top:1px}"],
-      ["dcp6", "dc5", ".door-off{display:flex;gap:10px;", ".door-off{display:block;gap:10px;"],
+      ["dcp4", "dc4", ".door-out{margin-top:18px;", ".door-out{margin-top:22px;"],
       ["dcp7", "dc6", ".door-on-row{display:flex;gap:8px;flex-wrap:nowrap;margin-top:14px}", ".door-on-row{display:block;margin-top:14px}"],
       ["dcp10", "dc9", "if(band && !band.hidden) bottom=Math.max(bottom, band.getBoundingClientRect().bottom);", ""],
       ["dcp9", "dc8", "const lone = d.acts && d.acts.length === 1", "const lone = false && d.acts.length === 1"],

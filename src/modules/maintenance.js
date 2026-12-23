@@ -427,7 +427,7 @@ function mtHealthHtml(plant){
   ).join("")+'</div>';
 }
 function mtMaintBody(){
-  return '<p class="mt-sub">'+esc(t("What this computer reports, and ways to set things right."))+'</p>'
+  return '<p class="mt-sub">'+esc(t("Computer details and recovery tools."))+'</p>'
     +mtHealthHtml()
     +'<h3 class="mt-readings">'+esc(t("Readings"))+'</h3>'
     +mtGridHtml();

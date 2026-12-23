@@ -1042,7 +1042,7 @@ const libSections=()=>{
   {key:"data", icon:"cards", name:t("Catalog & data"), lede:t("The catalog in use on this desk, and loading another catalog file.")},
   {key:"catmac", icon:"categories", name:t("Categories & replies"), lede:t("Each category with its replies, its place in the order, and whether it supports every scenario."), off:noCat},
   {key:"intents", icon:"intents", name:t("Scenarios"), lede:t("Favourites first, hidden scenarios at the foot.")+" "+t("Beside each, the replies linked to it."), off:noCat},
-  {key:"who", icon:"user", name:t("ROLE suggestions"), lede:t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it."), off:noCat}
+  {key:"who", icon:"user", name:t("Roles"), lede:t("The roles the wheel offers, in this order. Dragging a role moves it."), off:noCat}
   ];
 };
 function libFold(s){
@@ -1372,8 +1372,8 @@ function mgWhoSideHtml(names, markedName){
   const uses = roleUsesCards();
   const wheel = roleWheelHtml(names, markedName);
   const countStr = uses.length > 0
-    ? t("Replies that say the ROLE: {N}").replace("{N}", uses.length)
-    : t("No reply says the ROLE yet.");
+    ? t("Replies that use the role: {N}").replace("{N}", uses.length)
+    : t("No reply uses the role yet.");
 
   const reads = '<div class="lw-reads">'+
     uses.map(m => {
@@ -1599,13 +1599,13 @@ function openManage(justHtml){
       mgSec("intents","Scenarios",
         '<div class="mg-intents">'+headingRow+intentListRows+'</div>'+
         '<div class="cat-new" style="margin-top:8px">'+
-          '<button type="button" class="btn" id="mgAddIntent" title="'+esc(t("Write a new scenario, in the nominative and the instrumental"))+'">New scenario…</button>'+
+          '<button type="button" class="btn" id="mgAddIntent" title="'+esc(t("Write a new scenario"))+'">New scenario…</button>'+
           mgShowHiddenBtn("intents",hiddenIntentCount)+'</div>',
         mgIntentIdxs.length)+
       /* Its own section, between the two lists it belongs with and the library-wide operations
          below. It is content in exactly the way categories, cards and intents are - the words a
          desk uses for who it is talking to - not a setting about the catalog file. */
-      mgSec("who","ROLE suggestions",
+      mgSec("who","Roles",
         mgWhoSectionHtml(),
         whoOptions().length)
     : "";

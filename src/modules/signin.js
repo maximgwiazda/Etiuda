@@ -170,15 +170,15 @@ function signinStrandedWords(v){
   const offered=!!(v && (v.offered.length || v.signedIn)); /* plant:stranded-offered */
   return [t("This computer's profile did not keep this desk's key."),
     (c ? named(t("To ask for access: {CONTACT}."),"{CONTACT}",c) : t("The organisation's IT department can have the profile keep it."))
-      + " " + (offered ? t("Everything else on this desk works as before; only signing in waits.")
-        : t("Everything else on this desk works as before."))];
+      + " " + (offered ? t("Only signing in waits.")
+        : t("The rest of Etiuda Desk is available."))];
 }
 /* MACHINE POLICY HAS NOT ANSWERED (the shell's policyWaits): signing in waits for it, said in its own words and never as a managed
    computer. */
 function signinWaiting(v){ return !!(v && v.managed && v.managed.waiting); } /* plant:waiting-page */
 function signinWaitingWords(){ /* plant:waiting-words */
   return [t("Waiting for the organisation's settings"),
-    t("Etiuda Desk could not yet read what the organisation's IT set for this computer, so signing in waits. It tries again by itself, every few seconds at first and then once a minute, and everything already on this computer works as before.")];
+    t("Etiuda Desk could not yet read what the organisation's IT set for this computer, so signing in waits. It keeps trying automatically.")];
 }
 /* The reasons that sentence answers: a sign-in outside the pinned tenant always, and the organisation's refusals on a managed computer. */
 function signinRefusedHere(reason, v){
@@ -429,7 +429,7 @@ function signinSay(reason, v, p){
     case "stale": /* plant:stale-say */
       return [t("This computer's clock is more than five minutes out, so the sign-in service did not take the request."), t("Nothing changed. Once the clock is right, try again.")];
     case "unreached": case "signin-unreached": case "signin-timeout": case "signin-browser":
-      return [t("The sign-in service could not be reached."), t("Nothing changed: this computer is not signed in, and Etiuda Desk works as before.")];
+      return [t("The sign-in service could not be reached."), t("Nothing changed: this computer is not signed in.")];
     /* Where Managed is not set, decision 20 (b)'s words serve an account not assigned as they serve the organisation's refusal. */
     case "signin-notassigned":
     case "signin-notallowed": /* plant:unmanaged-contact */
@@ -466,7 +466,7 @@ function signinSay(reason, v, p){
     case "offline":
       return [t("The sign-in service cannot be reached just now."), named(t("Etiuda Desk keeps working with the catalog it has. Last checked {WHEN}."),"{WHEN}",signinWhen(v.at))];
     case "lapsed":
-      return [t("This desk's seat is due for renewal."), t("It renews by itself the next time the sign-in service answers. Everything on this desk works as before.")];
+      return [t("This desk's seat is due for renewal."), t("It renews automatically when the sign-in service next answers.")];
     case "ask":
       return [t("This computer could not renew its sign-in by itself."), t("Signing in again renews it.")];
     case "signin-preview":
@@ -609,10 +609,10 @@ function deskDoorLines(ds){
         : t("Catalogs open once the team leader accepts the request: {LEAD}."), {"{LEAD}":lead, "{DESK_END}":trial})
       : fill(trial ? t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request.")
         : t("Catalogs open once the team leader accepts the request."), {"{DESK_END}":trial})];
-  if(ds.state==="trial-over-org") return [t("This account's trial has ended."),
+  if(ds.state==="trial-over-org") return ["",
     fill(t("The trial ended on {DESK_END}. This account's organisation has an Etiuda licence, so a team leader can add this account. Buying a licence also opens the catalogs."), {"{DESK_END}":trial})];
-  if(ds.state==="trial-over") return [t("This account's trial has ended."),
-    fill(t("It ended on {DESK_END}. Buying a licence opens the catalogs again."), {"{DESK_END}":trial})];
+  if(ds.state==="trial-over") return ["", /* the line says it, once */
+    fill(t("The trial ended on {DESK_END}. Buying a licence opens the catalogs again."), {"{DESK_END}":trial})];
   if(ds.state==="ended") return [fill(t("This account's seat ended on {ENDED}."), {"{ENDED}":ended}),
     fill(t("Etiuda Desk works on this computer until {DATE}, then stops. A purchase, or a team leader adding this account, restores the seat."), {"{DATE}":until})];
   /* Signed out everywhere: the designer's line, in place of the lead's. */
@@ -682,13 +682,18 @@ function signinCheckPress(){
     }, Math.max(0, SIGNIN_CHECK_SHOWN_MS-(Date.now()-began)));
   });
 }
-function doorPress(label, solid, act){
+/* `glyph` is drawn before the words; `quiet` draws the press with no edge and no fill. */
+function doorPress(label, solid, act, glyph, quiet){
   const buy=act==="buy"?' data-e-open="buy"':'';
-  return '<button type="button" class="btn'+(solid?" primary":"")+'" data-signin-act="'+esc(act)+'"'+buy+'>'+esc(signinCheckWords(act, label))+'</button>';
+  return '<button type="button" class="btn'+(solid?" primary":"")+(quiet?" door-q":"")+'" data-signin-act="'+esc(act)+'"'+buy+'>'+(glyph||"")+esc(signinCheckWords(act, label))+'</button>';
 }
-function doorTextPress(label, act){
-  return '<button type="button" class="door-text" data-signin-act="'+esc(act)+'">'+esc(signinCheckWords(act, label))+'</button>';
+/* The account's lesser acts, in the same row as the rest. */
+function doorTextPress(label, act, quiet){
+  return '<button type="button" class="btn door-text'+(quiet?" door-q":"")+'" data-signin-act="'+esc(act)+'">'+esc(signinCheckWords(act, label))+'</button>';
 }
+const DOOR_GLYPH='<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
+const DOOR_AGAIN_GLYPH=DOOR_GLYPH+'<path d="M10.5 6.5h-4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/><path class="tt-a" stroke-width="2.1" d="M14.5 4.5h6v6M20.5 4.5l-8 8"/></svg>';
+const DOOR_COPY_GLYPH=DOOR_GLYPH+'<path class="tt-a" stroke-width="2.1" d="M8.5 8.15v-1.65a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-1.65"/><rect x="4.5" y="8.5" width="12" height="12" rx="2"/></svg>';
 function doorScreen(leftBody, rightInner, foot){
   return '<div class="fs-grid"><div class="fs-left"><div class="fs-left-in"><div class="fs-body">'
     +firstSigninMarkHtml()+leftBody+'</div>'+(foot||"")+'</div></div>'
@@ -721,7 +726,7 @@ function doorPoints(v){
 function doorMoreLabel(open){ return esc(open ? t("Show less") : t("What signing in does"))+(open ? DOOR_LESS_GLYPH : DOOR_MORE_GLYPH); }
 function doorLeftFirst(v){
   const managed=signinManaged(v), open=doorMoreOpen;
-  return '<h1 id="fsHeading">'+esc(t("Sign in to Etiuda"))+'</h1>'
+  return '<h1 id="fsHeading">'+esc(t("Sign in to Etiuda Desk"))+'</h1>'
     +'<p class="fs-lede">'+esc(managed ? t("Sign in with a work Microsoft account. The organisation's IT department decides who uses Etiuda.")
       : t("Sign in with a work or personal account to use its licence or start a 14-day trial."))+'</p>' /* plant:door-line-managed */
     +'<p class="dz-rule">'+DOOR_COMPUTERS_GLYPH+'<span>'+esc(managed ? t("One person, up to three computers. Shared computers count as one.")
@@ -730,7 +735,7 @@ function doorLeftFirst(v){
     +'<ul class="dz-full" id="fsMore"'+(open?'':' hidden')+'>'+doorPoints(v).map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>';
 }
 function doorLeftLater(line){
-  return '<h1 id="fsHeading">'+esc(t("Sign in to Etiuda"))+'</h1>'+(line ? '<p class="fs-lede">'+esc(line)+'</p>' : "");
+  return '<h1 id="fsHeading">'+esc(t("Sign in to Etiuda Desk"))+'</h1>'+(line ? '<p class="fs-lede">'+esc(line)+'</p>' : "");
 }
 /* The press opens and closes the list where it stands, so nothing else on the screen moves or repaints. */
 function doorMoreToggle(btn){
@@ -748,9 +753,9 @@ function doorProvidersHtml(v){
     +(signinCapHolds(v) ? '<p class="sgn-cap">'+esc(t("A work, school or personal account."))+'</p>' : "")
     +(v.keeps===false ? '<p class="sgn-cap" data-door-keeps>'+esc(t("This computer cannot keep a sign-in, so Etiuda Desk asks for one again when the seat renews, at most every thirty days."))+'</p>' : ""); /* plant:door-keeps-line */
 }
-const DOOR_OFF_GLYPH='<svg class="door-off-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="M9.42 5.2A15 15 0 0 1 22 8.8M14.07 9.86A10 10 0 0 1 19 12.5M8.5 16.1A5 5 0 0 1 10.64 14.86"/><circle cx="12" cy="19.5" r="1" fill="currentColor" stroke="none"/><path class="tt-a" stroke-width="2.16" d="M3 3l18 18"/></svg>';
-function doorNoteHtml(text, glyph){
-  return '<div class="door-off">'+(glyph||"")+'<span>'+esc(text)+'</span></div>';
+/* The one sentence over the providers' buttons, or in their place. */
+function doorNoteHtml(text){
+  return '<p class="door-off">'+esc(text)+'</p>';
 }
 /* The provider whose sign-in the person last pressed in this run, for the refusal that names it. */
 let signinTried="";
@@ -780,19 +785,19 @@ function doorFirstHtml(v, ds){
   let right="";
   if(v.busy){
     right='<h2 class="fs-rh">'+esc(t("Finish signing in in the browser"))+'</h2>'
-      +'<p class="sgn-cap">'+esc(t("Etiuda Desk completes the sign-in once the account is chosen."))+'</p>'+signinPreviewHtml(v)
+      +'<p class="fs-rline">'+esc(t("Etiuda Desk completes the sign-in once the account is chosen."))+'</p>'+signinPreviewHtml(v)
       +'<ol class="fs-steps">'+[t("The browser opens the sign-in page."), t("The account is chosen there."), t("Etiuda Desk completes the sign-in.")]
         .map((s,i)=>'<li><span class="fs-step-n" aria-hidden="true">'+(i+1)+'</span><span>'+esc(s)+'</span></li>').join("")+'</ol>'
-      +'<div class="sgn-acts door-acts">'+(v.link ? doorPress(t("Open the browser again"), false, "again") : "")+doorPress(t("Cancel"), false, "stop")+'</div>'
-      +(v.link ? '<div class="fs-skip">'+signinLinkHtml(v.link)+'</div>' : "");
+      +'<div class="sgn-acts door-acts">'+(v.link ? doorPress(t("Open the browser again"), false, "again", DOOR_AGAIN_GLYPH) : "")+doorPress(t("Cancel"), false, "stop", "", true)+'</div>'
+      +(v.link ? signinLinkHtml(v.link, DOOR_COPY_GLYPH) : "");
   }else if(FAIL_FIRST.indexOf(v.said)>=0){
     right=doorNoteHtml(doorRefusedLine(v))+signinPreviewHtml(v)+doorProvidersHtml(v); /* plant:door-refused-providers */
   }else if(offline){
-    right=doorNoteHtml(t("Signing in needs an internet connection. The buttons appear here by themselves once this computer is online."), DOOR_OFF_GLYPH); /* plant:door-off-glyph */
+    right=doorNoteHtml(t("Signing in needs an internet connection. The buttons appear here by themselves once this computer is online."));
   }else{
     right=signinPreviewHtml(v)+doorProvidersHtml(v);
   }
-  if(v.choosing) right+='<div class="door-quiet">'+doorTextPress(t("Cancel"), "keep")+'</div>';
+  if(v.choosing) right+='<div class="sgn-acts door-acts">'+doorTextPress(t("Cancel"), "keep", true)+'</div>';
   return doorScreen(doorLeftFirst(v), right, "");
 }
 /* Whether the shell names an order page (shell/main.js buyAddress); none is set in a build without one, and then Buy is drawn nowhere. */
@@ -837,7 +842,7 @@ function doorLaterHtml(v, ds){
   /* Where no order page is set the person with no seat is told what brings one. */
   const note=buyOffered() || managedFull || freed || replaced || unchecked ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
   /* A computer that keeps its account refuses a Sign out, so none is offered. */
-  const leave=signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out")];
+  const leave=signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out", true)];
   const quiet=managedFull ? [] : replaced || unchecked ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave); /* plant:door-freed-again */
   const out=ds.state!=="waiting" && !managedFull;
   const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save>'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
@@ -845,7 +850,7 @@ function doorLaterHtml(v, ds){
   /* Who is signed in: the name, and under it the address where the sign-in brought one. */
   const right=signinIdentHtml({initial:p.initial, picture:p.picture, name:p.name, sub:address||p.sub, off:p.off})
     +(v.invited && v.invited.length ? signinInvitedHtml(v.invited, signinJoinRefused) : signinJoinRefused ? signinJoinRefusedHtml() : "")
-    +'<div class="sgn-acts door-acts">'+acts+'</div>'+note+(quiet.length ? '<div class="door-quiet">'+quiet.join("")+'</div>' : "")+wayOut;
+    +'<div class="sgn-acts door-acts">'+acts+quiet.join("")+'</div>'+note+wayOut;
   return doorScreen(doorLeftLater(doorLaterLine(v, ds)), right, "");
 }
 /* The full screen for the state `v` is told, or for sentences (b) and (c) when opts.doorKind says so. "" when nothing stands. A signed-in
@@ -924,7 +929,7 @@ function signinDoorOf(v){
         acts:[ANOTHER_FOR.indexOf(v.said)>=0 ? {act:"choose", label:t("Use another account"), solid:true}
           : v.said==="signin-preview" ? {act:"choose", label:t("Back")} : {act:"choose", label:t("Try again"), solid:true}]};
     }
-    return {moment:"before", heading:t("Sign in to Etiuda"),
+    return {moment:"before", heading:t("Sign in to Etiuda Desk"),
       line:t("Sign in to use your licence on this computer."),
       providers:v.offered, cap:signinCapHolds(v) ? t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.") : "", privacy:t("This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name, address and picture. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see all three. Other team leaders and people on the same team see the name only."),
       foot:""};
@@ -1008,8 +1013,8 @@ function signinIdentHtml(ident){
 }
 /* The sign-in's Copy, the code's and the link's alike: both labels stacked in one cell, so the button keeps the wider of the two
    and nothing moves when "Copied" stands in for SIGNIN_COPIED_MS after a copy (signinCopied). */
-function signinCopyHtml(act){
-  return '<button type="button" class="btn sgn-copy" data-signin-act="'+esc(act)+'"><span>'+esc(t("Copy"))+'</span><span>'+esc(t("Copied"))+'</span></button>';
+function signinCopyHtml(act, glyph){
+  return '<button type="button" class="btn sgn-copy" data-signin-act="'+esc(act)+'">'+(glyph||"")+'<span>'+esc(t("Copy"))+'</span><span>'+esc(t("Copied"))+'</span></button>';
 }
 /* THE JOIN ROWS (board 1017): each waiting invitation, who invites and to which team, with one Join naming its place; under them the
    refusal's one line where the last Join was refused. In the row's own form, as the doors are drawn. */
@@ -1056,7 +1061,7 @@ function signinInvitedTeam(x){
 function signinOfferedLine(x){
   const day=x.until ? doorDay(x.until, Date.now()) : "", team=signinInvitedTeam(x);
   if(x.ended) return named(team ? named(t("The time to join {TEAM} ended on {DATE}."),"{TEAM}",team) : t("The time to join ended on {DATE}."),"{DATE}",day); /* plant:offered-ended-line */
-  if(x.passed) return x.lead ? named(t("The request to join now goes to the licence owner: {OWNER}. Select Join to send it."),"{OWNER}",x.lead) : t("The request to join now goes to the licence owner. Select Join to send it."); /* plant:offered-passed-line */
+  if(x.passed) return x.lead ? named(t("This request needs the licence owner's approval: {OWNER}. Select Join to send it."),"{OWNER}",x.lead) : t("This request needs the licence owner's approval. Select Join to send it."); /* plant:offered-passed-line */
   const line=team ? named(x.lead ? named(t("{LEAD} has accepted the request to join {TEAM}."),"{LEAD}",x.lead) : t("The team leader has accepted the request to join {TEAM}."),"{TEAM}",team)
     : x.lead ? named(t("{LEAD} has accepted this account's request."),"{LEAD}",x.lead) : t("The team leader has accepted this account's request."); /* plant:offered-teamless */
   return day ? line+" "+named(t("Join by {DATE}."),"{DATE}",day) : line;
@@ -1133,12 +1138,12 @@ function signinPreviewHtml(v){
 }
 /* The sign-in link while the browser is awaited, last in the waiting state wherever it is drawn: the line in the preview line's
    form, then the link in a read-only field that never wraps, a click selecting all of it, and the code's own Copy; "" with no link. */
-function signinLinkHtml(link){
+function signinLinkHtml(link, glyph){
   if(!link) return "";
   return '<div class="sgn-link" data-signin-link><p class="sgn-cap"><b>'+esc(t("Browser did not open?"))+'</b> <span>'
     +esc(t("Paste this link into a browser on this computer."))+'</span></p><div class="sgn-link-row"><input type="text" class="sgn-link-f" readonly'
     +' spellcheck="false" autocomplete="off" aria-label="'+esc(t("Paste this link into a browser on this computer."))+'" value="'+esc(link)+'">'
-    +signinCopyHtml("copylink")+'</div></div>';
+    +signinCopyHtml("copylink", glyph)+'</div></div>';
 }
 /* Form B's panel: the door's content in the panel's own type, the cannot-be-done moments as its heading and line, no box. The
    preview's line follows the heading and line, just before what they are about. */
@@ -1455,8 +1460,8 @@ function syncWantsSignin(s){ return !!s && ((s.line==="refused" || s.line==="mar
 /* The row's line, beside the feature's name; "alone", the bubble's, which names it. */
 function syncUnavailable(why, alone){
   if(why==="keyring") return t("Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer.")+" "+t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Desk, makes it available."); /* plant:sync-keyring */
-  return named(alone ? t("Sync across computers is not available on this account: {REASON}. Everything works on this computer as before.")
-    : t("Not available on this account: {REASON}. Everything works on this computer as before."),"{REASON}",t("this computer cannot keep it locked for this Windows account"));
+  return named(alone ? t("Sync across computers is not available on this account: {REASON}.")
+    : t("Not available on this account: {REASON}."),"{REASON}",t("this computer cannot keep it locked for this Windows account"));
 }
 /* Taken off the account's list by the relay: "cap" (64 at most, this one longest without use) or "other" (another computer of the account). */
 function syncRemovedWords(why){
