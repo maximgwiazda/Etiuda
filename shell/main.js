@@ -6748,7 +6748,7 @@ function forgetLead(team) {
   relayCatalogNamed.delete(team);
   if (relayCatalogOwed === team) relayCatalogOwed = "";
   teamBarred.add(team);
-  teamLeft[team] = new Date().toISOString(); /* plant:leave-remembers */
+  teamLeft[team] = new Date((typeof serviceHeardNow === "function" && serviceHeardNow()) || Date.now()).toISOString(); /* plant:leave-remembers */
   answerKeepDrop("team-" + team); /* plant:answer-left */
   // A request already withdrawn waits nowhere, so it goes with the keys; a waiting relay request is withdrawn.
   if (teamJoin && teamJoin.team === team) {
@@ -10802,14 +10802,16 @@ async function signoutAsk(io, deskKey, now) {
     return !!res && res.status === 200;
   } catch { return false; }
 }
-/* A TEAM LEFT ON THIS COMPUTER, told to the service: {team, desk, left, t, sig} and no other names, `left` when Leave was pressed, `sig` the desk key's
-   signature over the service's own bytes (requests.mjs teamLeaveBytes). True where the service took it; never rejects. */
+/* A TEAM LEFT ON THIS COMPUTER, told to the service: {team, desk, left, t, sig} and no other names, `left` when Leave was pressed by the service's time
+   (serviceHeardNow), `sig` the desk key's signature over the service's own bytes (requests.mjs teamLeaveBytes). True where the service took it, a final answer,
+   "signin" where it knows nobody by the key until the account signs in here; never rejects. */
 const TEAM_LEAVE_LINE = "etiuda-licence-team-leave";
 async function teamLeaveAsk(io, deskKey, team, left, now) {
   try {
     const t = now(), sig = String(io.sign(Buffer.from([TEAM_LEAVE_LINE, team, deskKey, left, t].join("\n"), "utf8")) || "");
     if (!/^[0-9a-f]{128}$/.test(sig)) return false;
     const res = await io.serviceAsk(storeServiceAt("team/leave"), { team: team, desk: deskKey, left: left, t: t, sig: sig });
+    if (!!res && res.status === 403) { let j = null; try { j = JSON.parse(Buffer.from(res.bytes || []).toString("utf8")); } catch { j = null; } if (j && j.reason === "signin") return "signin"; } /* plant:leave-nobody */
     return !!res && res.status === 200;
   } catch { return false; }
 }
@@ -11064,6 +11066,14 @@ function signinOwnOf(v) {
   }
   return out;
 }
+/* THE TEAMS THIS PERSON LEFT and may ask to join again (`again`, the licence service's againTold), each held to an invitation's rules: {licence, lead, team, label,
+   asked?}, `asked` while the request waits for the team's leader. Read again from signin.json the same way. */
+function signinAgainOf(v) {
+  return (Array.isArray(v) ? v.slice(0, SIGNIN_INVITED_MAX) : []).map(e => {
+    const x = e && typeof e === "object" ? signinInvitedOf([{ licence: e.licence, lead: e.lead, team: e.team, label: e.label, until: 1 }])[0] : null;
+    return x && x.team ? Object.assign({ licence: x.licence, lead: { person: x.lead.person, name: x.lead.name }, team: x.team, label: x.label }, e.asked === true ? { asked: true } : {}) : null;
+  }).filter(Boolean);
+}
 const signinInvitedWords = list => Array.isArray(list) && list.length ? { invited: list } : {};
 /* A LEAD'S ACCEPT THAT WAITS FOR THIS PERSON'S PRESS (the service's `offered`), in the page's view by place: marked offered, and ended once
    the desk's clock `now` reaches its end, so the page draws no Join on one the service would no longer take; `passed` where the service
@@ -11266,7 +11276,7 @@ function signinLeftSeen(held, ats) {
 }
 /* WHAT AN ADMINISTRATOR ORDERED OF THIS PERSON'S TEAMS: "orders" beside a certificate, `joining` the team to join or null and `off` the teams
    they were taken off, newest first, at most SIGNIN_OFF_MAX. Read field by field, a name the service did not keep as "", and written back
-   the same; null where it says nothing. It never names who ordered it; `invited` where the person's own Join of an invitation did. */
+   the same; null where it says nothing. It never names who ordered it; `invited` where the person's own Join of an invitation did, `left` where they left that team themselves. */
 const SIGNIN_OFF_MAX = 16;
 function signinOrdersOf(v) {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
@@ -11275,7 +11285,7 @@ function signinOrdersOf(v) {
   const j = team(v.joining) && when(v.joining) ? v.joining : null;
   const joining = j ? Object.assign({ team: j.team, name: plain(j.name), leader: plain(j.leader), at: j.at }, team(j.from) ? { from: { team: j.from.team, name: plain(j.from.name) } } : {}, j.invited === true ? { invited: true } : {}) : null;
   const off = (Array.isArray(v.off) ? v.off : []).filter(e => team(e) && when(e)).slice(0, SIGNIN_OFF_MAX)
-    .map(e => Object.assign({ team: e.team, name: plain(e.name), at: e.at }, e.moved === true ? { moved: true } : {}));
+    .map(e => Object.assign({ team: e.team, name: plain(e.name), at: e.at }, e.moved === true ? { moved: true } : {}, e.left === true ? { left: true } : {}));
   return joining || off.length ? { joining: joining, off: off } : null;
 }
 /* THE TEAM'S KEY HANDED beside its door, only with a sign-in in the browser: `teamKey` {team, epoch, key}, the key as 64 hex. At the answer's top
@@ -11317,8 +11327,8 @@ function signinAnswerBody(res, deskKey, packed) {
       const left = signinLeftOf(j.left); /* plant:left-read */
       const orders = signinOrdersOf(j.orders);
       const teamKey = signinTeamKeyOf(j.teamKey, signed ? doors : []);
-      const own = signinOwnOf(j.own);
-      return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : "", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}, move, left ? { left } : {}, orders ? { orders } : {}, teamKey ? { teamKey } : {}, own.length ? { own } : {}); /* plant:door-read */
+      const own = signinOwnOf(j.own), again = signinAgainOf(j.again);
+      return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : "", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}, move, left ? { left } : {}, orders ? { orders } : {}, teamKey ? { teamKey } : {}, again.length ? { again } : {}, own.length ? { own } : {}); /* plant:door-read */
     }
     return { ok: false, reason: "unreached" };
   }
@@ -11552,6 +11562,8 @@ function signinSettleSeat(held, ans, now, deskNow, clockIssued) {
     /* The teams they lead go with the doors they are joined at. */
     delete out.own;
     if (ans.cert && ans.own) out.own = ans.own;
+    delete out.again;
+    if (ans.cert && ans.again) out.again = ans.again;
     if (out.joinConfirm && !(now - out.joinConfirm.at <= SIGNIN_CONFIRM_MS)) delete out.joinConfirm; /* plant:confirm-ends */
     if (ans.cert) signinConfirmKnock(out, ans.confirmed); /* plant:confirm-settle */
     return Object.assign(out, ended ? { ended: ended } : {}, signinWordsOf(ans.cert ? ans.holding : keep ? held.holding : null, ans.trials || (held && held.trials)), signinAskedWords(signinAskedOf((ans.asked || []).map(n => ({ lead: { name: n } })))), /* plant:words-settle */
@@ -11664,6 +11676,9 @@ function signinFileRead(text, packed) {
   const own = out.held && out.held.cert ? signinOwnOf(h.own) : [];
   if (own.length) out.held.own = own;
   if (out.held && Number.isSafeInteger(h.orderSeen) && h.orderSeen > 0) out.held.orderSeen = h.orderSeen;
+  if (orders && h.offDone && typeof h.offDone === "object") out.held.offDone = Object.fromEntries(orders.off.filter(x => Number.isSafeInteger(h.offDone[x.team])).map(x => [x.team, h.offDone[x.team]]));
+  const again = out.held && out.held.cert ? signinAgainOf(h.again) : [];
+  if (again.length) out.held.again = again;
   if (out.held) Object.assign(out.held, signinAskedWords(signinAskedOf(Array.isArray(h.asked) ? h.asked.map(n => ({ lead: { name: n } })) : null))); /* plant:asked-file */
   if (out.held) Object.assign(out.held, signinInvitedWords(signinInvitedOf(h.invited)), signinJoinWaitKept(h, out.held) ? { joinWait: h.joinWait } : {});
   if (out.held && h.joinConfirm && /^[0-9a-f]{32}$/.test(String(h.joinConfirm.licence)) && Number.isSafeInteger(h.joinConfirm.at) && h.joinConfirm.at > 0) out.held.joinConfirm = { licence: String(h.joinConfirm.licence), at: h.joinConfirm.at }; /* plant:confirm-file */
@@ -12220,12 +12235,19 @@ ipcMain.handle("etiuda:signin-door", (e, n) => {
 });
 /* JOIN, the person's one press on a lead's invitation to their address (board 1017): the service's ask for it, and where the seat is
    taken at once, the renewal that brings it and the knock at that team's door the renewal handed. {joined} or {refused: "join"}. `own`: the
-   Join of the team at place `n` among those this account leads, the person their own inviting lead. */
+   Join of the team at place `n` among those this account leads, the person their own inviting lead; "again" the request to join one they left, which waits
+   for its leader. A leaving whose word is still owed goes first, or nothing is asked: coming after, it would undo the Join. */
 async function signinJoinNow(n, own) {
   /* A team key could not be kept, so no join is asked of the service. */
   if (typeof keyringAbsent === "function" && keyringAbsent(safeStorage, process.platform)) return { refused: "keyring" }; /* plant:join-keyring */
-  const st = signinState(), held = st.held, mine = own === true && held && Array.isArray(held.own) ? held.own[n] : null;
-  const inv = mine ? { licence: mine.licence, lead: { person: mine.person, key: mine.key }, team: mine.team } : own !== true && held && Array.isArray(held.invited) && Number.isInteger(n) ? held.invited[n] : null;
+  const st = signinState(), of = h => (h && (own === "again" ? h.again : own === true ? h.own : h.invited)) || [], pressed = JSON.stringify(of(st.held)[n]);
+  if (typeof leavesFirst === "function" && !(await leavesFirst())) return { refused: "unreached" }; /* plant:join-leaves-first */
+  const held = st.held, now = of(held).findIndex(x => JSON.stringify(x) === pressed);
+  if (now < 0) return { refused: "join" };
+  n = now;
+  const mine = own === true ? held.own[n] : null, again = own === "again" ? held.again[n] : null;
+  if (again && again.asked) return { refused: "join" };
+  const inv = again ? again : mine ? { licence: mine.licence, lead: { person: mine.person, key: mine.key }, team: mine.team } : own !== true && Array.isArray(held.invited) ? held.invited[n] : null;
   const me = inv ? branchIdentity(false) : null;
   if (!inv || !me || signinBusy || (harnessLaunch() && !signinLabHeld()) || !net || typeof net.fetch !== "function") return { refused: "join" };
   if (inv.offered && Date.now() >= inv.until) return { refused: "offer-ended" }; /* plant:offer-ended-press */
@@ -12235,6 +12257,7 @@ async function signinJoinNow(n, own) {
   const said = signinJoinOf(res);
   if (signinState().held !== held) return { refused: "join" };
   if (mine) st.held = said === "accepted" ? Object.assign({}, held, { joinKnock: signinKnockOwed(held, mine.team, mine.key) }) : held;
+  else if (again) st.held = said === "waiting" ? Object.assign({}, held, { again: held.again.map((x, i) => (i === n ? Object.assign({}, x, { asked: true }) : x)) }) : held;
   else st.held = signinOfferSettle(held, n, said);
   signinSave();
   if (said === "accepted") {
@@ -12244,6 +12267,12 @@ async function signinJoinNow(n, own) {
   }
   tellSignin();
   return signinOfferSaid(inv, said) || (said === "accepted" || said === "waiting" ? { joined: said } : { refused: said === "stale" || said === "unreached" || said === "full" || said === "signin" || said === "removed" || said === "cannot-join" ? said : "join" }); /* plant:join-removed-told */
+}
+/* The teams they left that this account may ask to join again, by place, for the page; none this desk is on or asks at, nor one an invitation or a team of their own names. */
+function signinAgainShown(held) {
+  const named = [].concat(held.invited || [], held.own || []).map(x => x.team), asks = teamJoin ? teamJoin.team : "";
+  return (held.again || []).map((x, n) => (named.includes(x.team) || asks === x.team || teamPinStands(x.team) ? null
+    : Object.assign({ n: n, team: x.label || "", lead: x.lead.name }, x.asked ? { asked: true } : {}))).filter(Boolean);
 }
 /* After a renewal: the knock a waiting Join owes, at the door of its team the renewal handed, as an accepted Join knocks; the debt is
    written gone with the knock, taken or refused, so no later renewal knocks again. True where it knocked. */
@@ -12540,6 +12569,7 @@ function signinOrderNow() {
   const held = signinState().held, me = branchIdentity(false);
   if (!held || !me || held.ended > 0 || !signinCertOk(held.cert, me.key)) return false;
   const want = (held.orders && held.orders.joining) || null, team = want ? want.team : "";
+  if (typeof leftElsewhere === "function") leftElsewhere(); /* plant:left-elsewhere */
   orderEnds(team);
   const due = !!want && !(Date.parse(teamLeft[team] || "") >= want.at);
   let joined = false;
@@ -12630,10 +12660,34 @@ function orderSeen(at) {
   if (s.held && Number.isSafeInteger(n) && n > 0) { s.held = Object.assign({}, s.held, { orderSeen: n }); signinSave(); }
   return joinView();
 }
+/* Whether this computer has let go already of a team the person left, as `off` says it: whatever joined it since was their own later act. */
+function offDone(held, off) { return off.left === true && !!held.offDone && held.offDone[off.team] >= off.at; } /* plant:left-since */
+/* THE TEAMS THE PERSON LEFT ON ANOTHER OF THEIR COMPUTERS are let go here too, as their own press here lets one go: its catalogs kept first, and not before they
+   are; each once. A team an administrator or its leader took them off waits for the leader's Studio, as before. */
+function leftElsewhere() {
+  const s = signinState(), held = s.held, done = {};
+  let changed = false;
+  for (const o of (held.orders && held.orders.off) || []) {
+    if (o.left !== true) continue;
+    if (offDone(held, o)) { done[o.team] = held.offDone[o.team]; continue; }
+    if (teamMove && [teamMove.move.team, teamMove.from, teamMove.shows].concat(teamMove.also || []).includes(o.team)) continue;
+    if (!leaveSaid.has(o.team)) {
+      if (teamJoin && teamJoin.team === o.team) cancelJoin();
+      if (teamPins[o.team]) {
+        if (policyWaits() || policyHoldsTeam(o.team, readJoinPolicy("en")) || !keepTeamCatalogs(o.team, o.name)) continue; /* plant:left-kept */
+        forgetLead(o.team);
+        teamLeft[o.team] = new Date(o.at).toISOString();
+        persistDeskEnvelope();
+      }
+    }
+    done[o.team] = o.at; changed = true;
+  }
+  if (changed) { s.held = Object.assign({}, held, { offDone: done }); signinSave(); }
+}
 /* Whether an administrator took this person off `team`, and none has put them back since. */
 function orderOff(team) {
   const o = signinState().held, orders = o && o.orders;
-  return (!!orders && !(orders.joining && orders.joining.team === team) && orders.off.find(x => x.team === team && !x.moved)) || null;
+  return (!!orders && !(orders.joining && orders.joining.team === team) && orders.off.find(x => x.team === team && !x.moved && !offDone(o, x))) || null;
 }
 /* Whether the bubble saying this desk was taken off `team` was closed for this taking off: the same one, ordered and then done by the leader's Studio or
    the other way about, is said once. On the team's roster again with nothing against it, what was closed is forgotten, so a later one is said. */
@@ -12808,6 +12862,10 @@ ipcMain.handle("etiuda:signin-join", (e, n) => {
   if (!fromEngine(e)) return null;
   return signinJoinNow(Number(n));
 });
+ipcMain.handle("etiuda:signin-rejoin", (e, n) => {
+  if (!fromEngine(e)) return null;
+  return signinJoinNow(Number(n), "again");
+});
 ipcMain.handle("etiuda:signin-own", (e, n) => {
   if (!fromEngine(e)) return null;
   return signinOwnNow(Number(n));
@@ -12831,6 +12889,7 @@ function signinView() {
     /* Who the account is as the shell tells people apart (storeWho), so the page compares the same thing; never its sub. */
     signed && typeof storeWho === "function" && storeWho(held) ? { who: storeWho(held) } : {},
     own.length ? { own: own.map(x => Object.assign({ n: x.n, team: x.team }, x.leaves ? { leaves: x.leaves } : {}, x.noteam ? { noteam: true } : {})) } : {},
+    signed && typeof signinAgainShown === "function" && signinAgainShown(held).length ? { again: signinAgainShown(held) } : {},
     typeof teamMove !== "undefined" && teamMove && teamMove.held === "policy" ? { moveHeld: "policy" } : {}, /* plant:move-held-view */
     typeof keyringAbsent === "function" && keyringAbsent(safeStorage, process.platform) ? { noKeyring: true } : {}, /* plant:view-no-keyring */
     typeof moveTurned === "function" && moveTurned() ? { moveHeld: "turned" } : {}); /* plant:move-turned-view */
@@ -12870,8 +12929,18 @@ function signinClockNow() {
   if (wasClock && wasKey !== key && key && held && held.cert) tellSignin(); /* plant:clock-key-told */
   return { key: key, desk: signinClock.desk, last: signinClock.last, issued: signinClock.issued, online: signinOnline };
 }
+/* THE SERVICE'S TIME as this desk last heard it, the issue of its newest certificate, carried on by this run's own clock alone, which nobody sets: never later
+   than the service's own, so what is dated by it counts before whatever the service did since. 0 where none was ever heard. */
+let serviceHeard = null;
+function serviceHeardNow() {
+  const c = signinClockNow(), mono = signinMono(), issued = Number.isSafeInteger(c.issued) && c.issued > 0 ? c.issued : 0;
+  if (!issued) return 0;
+  if (!serviceHeard || serviceHeard.issued !== issued) serviceHeard = { issued: issued, mono: mono };
+  return issued + (mono === null || serviceHeard.mono === null ? 0 : Math.max(0, Math.floor(mono - serviceHeard.mono)));
+}
 function signinTick() {
   const c = signinClockNow();
+  if (typeof serviceHeardNow === "function") serviceHeardNow();
   if (c.desk > 0 && (!signinClockKept || c.desk - signinClockKept >= SIGNIN_CLOCK_KEEP_MS)) signinSave(); /* plant:clock-keep */
   const online = signinOnlineNow();
   /* The network back after the system reported none: a quiet renewal then (its five-minute gap and the wake's skip hold), so a desk with
@@ -12983,6 +13052,7 @@ function signinTake(provider, got, ans, now, access) {
   /* What the same account dismissed of the teams it left stays dismissed; signinSettle keeps those still said. */
   if (was && Array.isArray(was.leftSeen) && sameAccount()) base.leftSeen = was.leftSeen.slice(); /* plant:take-left-seen */
   if (was && was.orderSeen > 0 && sameAccount()) base.orderSeen = was.orderSeen;
+  if (was && was.offDone && sameAccount()) base.offDone = was.offDone;
   /* The same account signed in again keeps the certificate it holds, its words and its `ended`, as a renewal does (signinSettle). */
   if (was && (was.cert || was.trials) && sameAccount()) {
     if (was.cert) Object.assign(base, { code: was.code, cert: was.cert }, was.ended > 0 ? { ended: was.ended } : {}, was.holding ? { holding: was.holding } : {}, was.computers ? { computers: was.computers } : {}); /* plant:take-keeps-cert */
@@ -13104,6 +13174,8 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       if (ans.ok && ans.cert) {
         storeEndAgain().catch(() => false); storeLeaveNow(null);
         await storeStartSeated(); /* plant:start-before-told */
+        /* A leaving kept for this account's sign-in here is told now. */
+        if (typeof leaveSends === "function" && resetLeaveRead().some(x => x.desk === me.key && x.teams.length)) leaveSends();
         /* Before the key: a join the key begins by itself is no order's. */
         if (typeof signinOrderNow === "function") signinOrderNow();
         teamKeyTake(ans.teamKey); /* plant:team-key-signin */
@@ -13227,7 +13299,7 @@ function signinOutAgain() {
 /* The teams left whose word the service is owed (leaveTeam) are kept in the same file under the same key, so nothing that ends or changes the key loses it. */
 const RESET_LEAVE_KIND = "etiuda-reset-leave", RESET_LEAVE_WAIT_MS = 15 * 1000, RESET_LEAVE_MAX = 8, LEAVE_TEAMS_MAX = 32;
 function resetLeaveFile() { return path.join(app.getPath("userData"), RESET_LEAVE_NAME); }
-/* The keys owed for, {desk, priv, out, store, teams: [{team, at}]} each, a later reset's beside an earlier's still owed. */
+/* The keys owed for, {desk, priv, out, store, teams: [{team, at, waits?}]} each, a later reset's beside an earlier's still owed. */
 let resetLeaveText;
 function resetLeaveRead() {
   /* This program alone writes the file: held by another, the text last read or written stands, and with none known it throws. */
@@ -13238,7 +13310,7 @@ function resetLeaveRead() {
     if (!j || j.kind !== RESET_LEAVE_KIND || j.format !== 1 || !Array.isArray(j.owed)) return [];
     return j.owed.filter(x => x && /^[0-9a-f]{64}$/.test(String(x.desk)) && typeof x.priv === "string").slice(-RESET_LEAVE_MAX)
       .map(x => ({ desk: x.desk, priv: x.priv, out: x.out === true, store: typeof x.store === "string" ? x.store : "",
-        teams: (Array.isArray(x.teams) ? x.teams : []).filter(w => w && /^t-[0-9a-f]{16}$/.test(String(w.team)) && Number.isSafeInteger(w.at) && w.at > 0).slice(-LEAVE_TEAMS_MAX).map(w => ({ team: w.team, at: w.at })) }));
+        teams: (Array.isArray(x.teams) ? x.teams : []).filter(w => w && /^t-[0-9a-f]{16}$/.test(String(w.team)) && Number.isSafeInteger(w.at) && w.at >= 0).slice(-LEAVE_TEAMS_MAX).map(w => Object.assign({ team: w.team, at: w.at }, w.waits === true ? { waits: true } : {})) }));
   } catch { return []; }
 }
 function resetLeaveWrite(list) {
@@ -13285,34 +13357,42 @@ async function resetLeaveClaim(key) {
   if (mine) resetLeaveWrite(list.map(x => (x === mine ? Object.assign({}, x, { out: false }) : x))); /* plant:owed-out-claimed */
   return mine;
 }
-/* Whether leaving `team` is told to the licence service, which takes the account off it on every computer: where an account is or was signed in under
-   this desk's key, but not of a team the account leads, which it goes on leading. */
+/* Whether leaving `team` is told to the licence service, which takes the account off it on every computer: where an account is signed in here at the
+   press, but not of a team it leads, which it goes on leading. Signed out, this computer alone leaves. */
 function leaveTells(team) {
-  return !!deskBranch && !!deskBranch.sign && typeof deskBranch.sign.priv === "string" && (!!signinState().held || !!deskOwner)
+  return !!deskBranch && !!deskBranch.sign && typeof deskBranch.sign.priv === "string" && !!signinState().held /* plant:leave-signed-in */
     && !signinLeads(signinState().held, team); /* plant:leave-leader */
 }
-/* The word of `team` left now, kept until it is taken; throws where it cannot be kept. Whether there is one. */
+/* The word of `team` left now, kept until it is taken; throws where it cannot be kept. Whether there is one. Where no service time was ever heard here its
+   `at` is 0, and the time gone since the press says it while this run lasts (leavePressed); after a restart nothing does, so the word goes unsaid. */
+const leavePressed = new Map();
 function leaveOwes(team) {
   if (!leaveTells(team)) return false;
-  resetLeaveAdd({ desk: deskBranch.sign.pub, priv: deskBranch.sign.priv, out: false, store: "", teams: [{ team: team, at: Date.now() }] });
+  const at = serviceHeardNow();
+  resetLeaveAdd({ desk: deskBranch.sign.pub, priv: deskBranch.sign.priv, out: false, store: "", teams: [{ team: team, at: at }] });
+  if (!at) leavePressed.set(team, signinMono());
   return true;
 }
 /* That word sent at once, nobody waiting for it. The newest answer still names the team's door, so the service is then asked again. */
 function leaveSends() {
   resetLeaveAgain().then(done => { if (done && signinState().held) return signinRenewNow({ look: false }); }).catch(() => {});
 }
-/* Whether the door of `team` in the seat's answer is from before this computer's leaving of it: the service has not been told yet, or not answered since. */
+/* Whether the door of `team` in the seat's answer is from before this computer's leaving of it: the service has not been told yet, or not answered since
+   (leaveSaid, the certificate held when it took the word). */
+const leaveSaid = new Map();
 function teamLeftWaits(team, held) {
-  const at = Date.parse(teamLeft[team] || "");
-  if (!(at <= Date.now()) || !deskBranch) return false;
-  if (!(held.at > at)) return true;
+  if (!teamLeft[team] || !deskBranch) return false;
+  if (leaveSaid.has(team) && held.cert && held.cert.issued <= leaveSaid.get(team)) return true;
   try { return resetLeaveRead().some(x => x.desk === deskBranch.sign.pub && x.teams.some(w => w.team === team)); } catch { return true; }
 }
-/* A team left whose word is still owed is told before the service is asked for its doors, which then leave that team out; a moment at most. */
+/* A team left whose word is still owed is told before the service is asked for its doors, which then leave that team out; a moment at most. Whether no word
+   of this desk's key is owed any more. */
 async function leavesFirst() {
-  let owes = false;
-  try { owes = resetLeaveRead().some(x => x.teams.length); } catch { owes = false; }
-  if (owes) await Promise.race([resetLeaveAgain(), new Promise(r => { const tm = setTimeout(r, RESET_LEAVE_WAIT_MS); if (tm.unref) tm.unref(); })]);
+  const owes = () => { try { return resetLeaveRead().some(x => x.teams.some(w => !w.waits) && !!deskBranch && x.desk === deskBranch.sign.pub); } catch { return true; } };
+  let any = false;
+  try { any = resetLeaveRead().some(x => x.teams.length); } catch { any = false; }
+  if (any) await Promise.race([resetLeaveAgain(), new Promise(r => { const tm = setTimeout(r, RESET_LEAVE_WAIT_MS); if (tm.unref) tm.unref(); })]);
+  return !owes();
 }
 /* What a reset owes, sent under the key it was owed for, each part taken off once it is taken. Resolves whether nothing is owed now. */
 let resetLeaveFlight = null;
@@ -13332,11 +13412,16 @@ async function resetLeaveSend() {
     /* Sealed where this profile cannot open it: nothing can ever sign for that key. */
     if (!key) { done[x.desk] = { out: true, store: true, teams: x.teams }; continue; }
     const sign = bytes => crypto.sign(null, bytes, key).toString("hex"), told = [];
-    const d = done[x.desk] = { out: !x.out, store: !x.store, teams: told };
+    const waits = [], here = () => !!deskBranch && x.desk === deskBranch.sign.pub && !!signinState().held, d = done[x.desk] = { out: !x.out, store: !x.store, teams: told, waits: waits };
     /* The teams left before the key's sign out, while the service still has its account there. */
     for (const w of x.teams) {
       if (teamPins[w.team] && deskBranch && x.desk === deskBranch.sign.pub) { told.push(w); continue; } /* plant:leave-rejoined */
-      if (await teamLeaveAsk({ sign: sign, serviceAsk: signinIo({ loop: null }).serviceAsk }, x.desk, w.team, w.at, Date.now)) told.push(w);
+      if (w.waits && !here()) continue; /* nobody is known by the key until its account signs in here */
+      const mono = signinMono(), since = leavePressed.get(w.team), at = w.at || (since === undefined || mono === null ? 0 : Date.now() - Math.round(mono - since));
+      if (!(at > 0)) { told.push(w); console.error("etiuda: when team " + w.team + " was left is not known any more, so the service is not told"); continue; } /* plant:leave-unheard */
+      const said = await teamLeaveAsk({ sign: sign, serviceAsk: signinIo({ loop: null }).serviceAsk }, x.desk, w.team, at, Date.now), cert = (signinState().held || {}).cert;
+      if (said === true) { told.push(w); if (cert) leaveSaid.set(w.team, cert.issued); }
+      else if (said === "signin") waits.push(w);
       else break;
     }
     if (x.out) d.out = (await signoutAsk({ sign: sign, serviceAsk: signinIo({ loop: null }).serviceAsk }, x.desk, Date.now)) === true;
@@ -13348,9 +13433,9 @@ async function resetLeaveSend() {
   }
   /* Read again before writing: a reset may have added its own meanwhile. */
   const now = resetLeaveRead().map(x => (done[x.desk] ? Object.assign({}, x, { out: x.out && !done[x.desk].out, store: done[x.desk].store ? "" : x.store,
-    teams: x.teams.filter(w => !done[x.desk].teams.some(v => v.team === w.team && v.at === w.at)) }) : x));
+    teams: x.teams.filter(w => !done[x.desk].teams.some(v => v.team === w.team && v.at === w.at)).map(w => ((done[x.desk].waits || []).some(v => v.team === w.team && v.at === w.at) ? Object.assign({}, w, { waits: true }) : w)) }) : x));
   resetLeaveWrite(now);
-  return !now.some(x => x.out || x.store || x.teams.length);
+  return !now.some(x => x.out || x.store || x.teams.some(w => !w.waits));
 }
 ipcMain.handle("etiuda:signin-out", (e) => {
   if (!fromEngine(e)) return null;

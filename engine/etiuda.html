@@ -11111,11 +11111,14 @@ What is typed here stays in this browser.`;
     "Signing in again renews it.": "Ponowne zalogowanie je odnowi.",
     "The sign-in did not finish.": "Logowanie nie zostało dokończone.",
     "Nothing changed, and signing in can be tried again.": "Nic się nie zmieniło, a logowanie można ponowić.",
-    "This account will leave the team on every computer it uses. The team's catalogs stay here, with no new revisions.": "To konto opuści zespół na wszystkich swoich komputerach. Katalogi zespołu zostaną tutaj, bez nowych wersji.",
-    "After leaving a team, this account can return once the team leader adds it again.": "Po opuszczeniu zespołu to konto może do niego wrócić, gdy ponownie doda je lider zespołu.",
+    "This account will leave the team on all its computers. The team's catalogs stay on them, with no new revisions.": "To konto opuści zespół na wszystkich swoich komputerach. Katalogi zespołu pozostaną na nich, ale bez nowych wersji.",
+    "This account left {TEAM}.": "To konto opuściło zespół {TEAM}.",
+    "This account left a team led by {LEAD}.": "To konto opuściło zespół, który prowadzi {LEAD}.",
+    "This account left a team.": "To konto opuściło zespół.",
+    "The team leader decides on a request to join it again.": "O ponownym dołączeniu decyduje lider zespołu.",
+    "The request to join it again is waiting for the team leader.": "Prośba o ponowne dołączenie czeka na lidera zespołu.",
     "This desk will leave the team. Its catalogs stay here, with no new revisions.": "To stanowisko opuści zespół. Katalogi zespołu zostaną tutaj, bez nowych wersji.",
     "This desk has not left the team.": "To stanowisko nie opuściło zespołu.",
-    "After leaving a team, this desk can ask to join it again in Settings, under Account.": "Po opuszczeniu zespołu to stanowisko może ponownie poprosić o dołączenie w Ustawieniach, w części Konto.",
     "This desk left this team on {DATE}. Join it again?": "To stanowisko opuściło ten zespół {DATE}. Dołączyć do niego ponownie?",
     "This team no longer includes this desk.": "To stanowisko nie należy już do tego zespołu.",
     "The organisation's IT sets this desk's team.": "Zespół tego stanowiska ustawia dział IT organizacji.",
@@ -36160,6 +36163,8 @@ What is typed here stays in this browser.`;
       /* plant:read-invited */
       /* The teams this account leads that this desk may join, by place; `leaves` where that takes it off another. */
       own: signedIn ? signinOwnRead(o.own) : [],
+      /* The teams this account left and may ask to join again, by place; `asked` while a request waits for the team's leader. */
+      again: signedIn ? signinInvitedRead(o.again).map((x) => ({ n: x.n, team: x.team, lead: x.lead, asked: o.again.some((a) => a && a.n === x.n && a.asked === true) })) : [],
       joinWait: signedIn && typeof o.joinWait === "string" && o.joinWait.length <= 120 ? o.joinWait : "",
       /* The service said this account's organisation holds its licence (a managed tenant), and why where it also owns one. */
       licenceManaged: o.licenceManaged === true,
@@ -37286,6 +37291,13 @@ What is typed here stays in this browser.`;
   function signinOwnHtml(own) {
     return own.map((x) => '<div class="sgn-code sgn-invite" data-signin-own-row><span>' + esc(signinOwnLine(x)) + "</span>" + signinOwnJoinHtml(x) + "</div>").join("");
   }
+  function signinAgainLine(x) {
+    const left = x.team ? named(t("This account left {TEAM}."), "{TEAM}", x.team) : x.lead ? named(t("This account left a team led by {LEAD}."), "{LEAD}", x.lead) : t("This account left a team.");
+    return left + " " + (x.asked ? t("The request to join it again is waiting for the team leader.") : t("The team leader decides on a request to join it again."));
+  }
+  function signinAgainHtml(x) {
+    return x.asked ? "" : '<button type="button" class="btn primary" data-signin-act="rejoin" data-signin-again="' + esc(String(x.n)) + '">' + esc(t("Ask to join")) + "</button>";
+  }
   function signinLeavesSaid(x) {
     return x.ended ? "" : leavesSaid(x.leaves, x.team, x.lead);
   }
@@ -37640,6 +37652,15 @@ What is typed here stays in this browser.`;
         signinOwnRefused(no);
         signinChanged(signinNow(), false);
         if (no && inBub) openSigninPanel();
+        return r;
+      });
+    }
+    if (act === "rejoin") {
+      const n = Number(btn && btn.getAttribute ? btn.getAttribute("data-signin-again") : NaN);
+      if (!signinV.again.some((x) => x.n === n && !x.asked)) return Promise.resolve(null);
+      return signinCall("signinRejoin", n).then((r) => {
+        signinOwnRefused(r && r.refused ? String(r.refused) : "");
+        signinChanged(signinNow(), false);
         return r;
       });
     }
@@ -48708,10 +48729,10 @@ What is typed here stays in this browser.`;
     const v = signinNow(), c = v && v.managed ? v.managed.contact : "";
     return c ? t("Your organisation has assigned this computer to a different team leader. Contact: {CONTACT}.").split("{CONTACT}").join(c) : t("Your organisation has assigned this computer to a different team leader. Contact your IT department.");
   }
-  function teamRowHtml(l, status, bar) {
+  function teamRowHtml(l, status) {
     const notes = [
       l.removed ? heldOffTeam() === l.team ? "" : t("This team no longer includes this desk.") : status,
-      l.otherLead ? teamOtherLeadNote() : l.policy ? t("The organisation's IT sets this desk's team.") : bar ? t(l.leavesAll ? "After leaving a team, this account can return once the team leader adds it again." : "After leaving a team, this desk can ask to join it again in Settings, under Account.") : ""
+      l.otherLead ? teamOtherLeadNote() : l.policy ? t("The organisation's IT sets this desk's team.") : ""
     ];
     if (l.head) notes.push(teamHeadNote(l.head));
     if (l.awaitsEdition) notes.push(t("No revision is published for this team yet. The first opens here automatically."));
@@ -48739,7 +48760,7 @@ What is typed here stays in this browser.`;
       if (document.getElementById("setBody")) paintSettings();
     };
     const l = teamLeads().find((x) => x.team === team);
-    offerUndo(l && l.leavesAll ? "This account will leave the team on every computer it uses. The team's catalogs stay here, with no new revisions." : "This desk will leave the team. Its catalogs stay here, with no new revisions.", () => {
+    offerUndo(l && l.leavesAll ? "This account will leave the team on all its computers. The team's catalogs stay on them, with no new revisions." : "This desk will leave the team. Its catalogs stay here, with no new revisions.", () => {
       drop();
       repaint();
     }, () => {
@@ -48942,7 +48963,8 @@ What is typed here stays in this browser.`;
     if (!stranded && v.signedIn && !signinChoosingNow()) {
       const p = signinParts(v), val = (x) => '<span class="sgn-val">' + esc(x) + "</span>";
       const ds = deskDoorState(v);
-      status.push(accountGivesTile(v, ds), accountComputersTile(v), accountTeamTile(v, p));
+      const again = p.team ? [] : v.again.map((x) => row("team", "people", t("Team"), signinAgainLine(x), signinAgainHtml(x)));
+      status.push(accountGivesTile(v, ds), accountComputersTile(v), ...again.length && !v.doors.length && !v.joinWait && !signinDoorRefusedNow() ? [] : [accountTeamTile(v, p)], ...again);
       if (v.managed && v.managed.provider) status.push(row("signin", "user", t("Sign-in"), "", lockedHtml(signinHeldTo(v.managed))));
       v.invited.forEach((x) => status.push(row("invited", "people", signinInviteHeading([x]), [signinInvitedLine(x), signinLeavesSaid(x)].filter(Boolean).join(" "), signinInviteJoinHtml(x))));
       if (v.own.length === 1) status.push(row("own", "people", signinOwnHeading(v.own), signinOwnLine(v.own[0]), signinOwnJoinHtml(v.own[0])));
@@ -49227,7 +49249,7 @@ What is typed here stays in this browser.`;
     return ' title="' + esc(t("Needs a team")) + '"';
   }
   function teamsGroups() {
-    const rows = teamLeads().map((l, i, all) => ({ key: "team", html: teamRowHtml(l, "", i === all.findIndex((x) => !x.policy)) }));
+    const rows = teamLeads().map((l) => ({ key: "team", html: teamRowHtml(l, "") }));
     const policySaid = teamPolicySaid();
     if (policySaid.length) rows.unshift({ key: "teampolicy", html: '<div class="set-row" data-row="teampolicy">' + sxIcon("desks") + '<div class="set-label">' + esc(t("Team")) + policySaid.map((l) => "<small>" + esc(l) + "</small>").join("") + "</div></div>" });
     return rows.length ? [{ rows }] : [];

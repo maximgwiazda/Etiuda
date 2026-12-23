@@ -30,7 +30,7 @@ import { sxIcon } from "./sx-icons.js";
 import { flowColumns, focusKey, focusSame, originOf } from "./dom.js";
 import { orgModel, orgRanks, orgWhy, syncOrgMark } from "./org-model.js";
 import { rewordState, rewordSwitchSet } from "./card-reword.js";
-import { SIGNIN_NAMES, signinCheckWords, signinNow, signinShown, signinParts, signinSay, signinNoSeat, signinTold, signinActsHtml, signinWhen, signinProvidersHtml, signinIdentHtml, signinInvitedLine, signinLeavesSaid, signinInviteJoinHtml, signinOwnHeading, signinOwnLine, signinOwnJoinHtml, signinOwnHtml, signinInviteHeading, signinJoinRefusedNow, signinJoinRefusedHtml, signinJoinWaitWords, signinChoosingNow, signinDoorsHtml, signinDoorRefusedNow,
+import { SIGNIN_NAMES, signinCheckWords, signinNow, signinShown, signinParts, signinSay, signinNoSeat, signinTold, signinActsHtml, signinWhen, signinProvidersHtml, signinIdentHtml, signinInvitedLine, signinLeavesSaid, signinInviteJoinHtml, signinOwnHeading, signinOwnLine, signinOwnJoinHtml, signinAgainLine, signinAgainHtml, signinOwnHtml, signinInviteHeading, signinJoinRefusedNow, signinJoinRefusedHtml, signinJoinWaitWords, signinChoosingNow, signinDoorsHtml, signinDoorRefusedNow,
   signinAct, signinStart, signinOnChange, signinPreviewHtml, signinLinkHtml, signinLinkSelect, signinManaged, signinKeepsAccount, signoutTabsWords,
   signinCapHolds, signinStranded, signinStrandedWords, signinWaiting, signinWaitingWords, syncNow, syncLine, syncState, syncStateWords, syncSet, syncOnChange, syncOpened, syncWantsSignin,
   firstSigninOpenNow, deskDoorState, deskDoorLines, deskSeatShort, buyOffered, doorDay, signinCopy, signinCopied } from "./signin.js";
@@ -173,8 +173,7 @@ function teamHeadNote(h){
   return said+" "+(others.length===1?t("Another catalog of the team has a newer revision."):t("Other catalogs of the team with a newer revision: {N}.").split("{N}").join(String(others.length)));
 }
 /* A team as Settings shows it: the lead's name and Leave this team.
-   Machine policy would undo a leave, so the button is not offered where it names the lead. `bar` says the way
-   back, before the press. The button wears danger, the same class as Delete: the leave destroys the pin, the
+   Machine policy would undo a leave, so the button is not offered where it names the lead. The button wears danger, the same class as Delete: the leave destroys the pin, the
    sealed keys and bars the team once its Undo has lapsed. The head, where the shell has one, is a note under the
    name: the newest edition, when it was published, how old the news is, and how many of the team's other catalogs
    have an edition newer than this desk has loaded. It never disables a control. A listed catalog with no edition yet says that this desk waits for the lead's first edition. */
@@ -183,10 +182,10 @@ function teamOtherLeadNote(){
   return c ? t("Your organisation has assigned this computer to a different team leader. Contact: {CONTACT}.").split("{CONTACT}").join(c)
     : t("Your organisation has assigned this computer to a different team leader. Contact your IT department.");
 }
-function teamRowHtml(l,status,bar){
+function teamRowHtml(l,status){
   const notes=[l.removed?(heldOffTeam()===l.team?"":t("This team no longer includes this desk.")):status,
     l.otherLead?teamOtherLeadNote() /* plant:other-lead-words */
-    :l.policy?t("The organisation's IT sets this desk's team."):bar?t(l.leavesAll?"After leaving a team, this account can return once the team leader adds it again.":"After leaving a team, this desk can ask to join it again in Settings, under Account."):""];
+    :l.policy?t("The organisation's IT sets this desk's team."):""];
   if(l.head) notes.push(teamHeadNote(l.head)); /* plant:head-show */
   if(l.awaitsEdition) notes.push(t("No revision is published for this team yet. The first opens here automatically."));
   if(l.lapse) notes.push(lapseNote(l.lapse)); /* plant:lapse-row */
@@ -217,7 +216,7 @@ function leaveThisTeam(team, from){
   const drop=()=>{ if(leaveHold===team) leaveHold=""; };
   const repaint=()=>{ if(document.getElementById("setBody")) paintSettings(); };
   const l=teamLeads().find(x=>x.team===team);
-  offerUndo(l && l.leavesAll ? "This account will leave the team on every computer it uses. The team's catalogs stay here, with no new revisions."
+  offerUndo(l && l.leavesAll ? "This account will leave the team on all its computers. The team's catalogs stay on them, with no new revisions."
     : "This desk will leave the team. Its catalogs stay here, with no new revisions.", ()=>{ drop(); repaint(); }, ()=>{
     if(leaveHold!==team) return;
     leaveHold="";
@@ -442,7 +441,9 @@ function accountGroups(){
   if(!stranded && v.signedIn && !signinChoosingNow()){ /* plant:account-stranded-rows */
     const p=signinParts(v), val=x=>'<span class="sgn-val">'+esc(x)+'</span>';
     const ds=deskDoorState(v);
-    status.push(accountGivesTile(v, ds), accountComputersTile(v), accountTeamTile(v, p));
+    /* A team this account left takes the place of the line that it has none. */
+    const again=p.team ? [] : v.again.map(x=>row("team","people",t("Team"),signinAgainLine(x),signinAgainHtml(x)));
+    status.push(accountGivesTile(v, ds), accountComputersTile(v), ...(again.length && !v.doors.length && !v.joinWait && !signinDoorRefusedNow() ? [] : [accountTeamTile(v, p)]), ...again);
     /* A managed computer shows the provider it is held to. */
     if(v.managed && v.managed.provider) status.push(row("signin","user",t("Sign-in"),"",lockedHtml(signinHeldTo(v.managed))));
     /* The invitations waiting, each with its Join (board 1017). */
@@ -645,7 +646,7 @@ function deskInTeam(){ return teamLeads().some(l=>l && !l.removed); }
 function teamOffTitle(){ return ' title="'+esc(t("Needs a team"))+'"'; }
 function teamsGroups(){
   /* One row per team this desk trusts a lead for; the way back after leaving once, on the first row that offers Leave. */
-  const rows=teamLeads().map((l,i,all)=>({key:"team", html:teamRowHtml(l, "", i===all.findIndex(x=>!x.policy))}));
+  const rows=teamLeads().map(l=>({key:"team", html:teamRowHtml(l, "")}));
   /* What machine policy set and this desk cannot use, in the shell's own words, first in the section. */
   const policySaid=teamPolicySaid();
   if(policySaid.length) rows.unshift({key:"teampolicy", html:'<div class="set-row" data-row="teampolicy">'+sxIcon("desks")+'<div class="set-label">'+esc(t("Team"))

@@ -62,7 +62,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 21, PLANTS = 26;
+const LEGS = 22, PLANTS = 30;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -494,7 +494,7 @@ function memberRun(src) {
 /* ---- an administrator's orders ------------------------------------------------------------------------------------------------ */
 /* The held seat an answer with `orders` leaves: a certificate, the doors signed beside it and, for a move, its door. */
 function orderedSeat(D, o) {
-  const cert = K.certFor(D.me.key, hex(16), NOW - 60000, DAY);
+  const cert = K.certFor(D.me.key, hex(16), o.issued || NOW - 60000, DAY);
   const doors = (o.doors || []).map(t => ({ team: t.id, rt: t.rt, url: URL_RELAY, keyId: t.keyId, lead: t.lead.pub, box: t.box || (t.box = hex(32)) }));
   const lines = ["etiuda-seat-doors", cert.sig.value, doors.length].concat(...doors.map(d => [d.team, d.rt, d.url, d.keyId, d.lead, d.box]));
   const doorsSig = doors.length ? crypto.sign(null, Buffer.from(lines.join("\n"), "utf8"), K.DELEGATE.privateKey).toString("hex") : "";
@@ -833,24 +833,29 @@ function ownLeaveRun(src) {
 async function leaveToldRun(src) {
   REG.policy = null;
   const rows = {}, wire = D => D.peek("harnessLaunch = () => false; signinOffered = () => [{ id: 'google' }]; signinSave = () => {}; globalThis.__posts = []; globalThis.__online = true; globalThis.__renews = 0; signinRenewNow = () => { globalThis.__renews++; return Promise.resolve(''); };"
-    + " net.fetch = () => Promise.reject(new Error('no network in this leg')); signinIo = () => ({ serviceAsk: async (url, body) => { if (!globalThis.__online) throw new Error('offline'); globalThis.__posts.push({ url, body }); return { status: 200, bytes: Buffer.from('{\"ok\":true}') }; } }); 0");
+    + " net.fetch = () => Promise.reject(new Error('no network in this leg')); signinIo = () => ({ serviceAsk: async (url, body) => { if (!globalThis.__online) throw new Error('offline'); globalThis.__posts.push({ url, body }); const nobody = globalThis.__nobody === true && /leave$/.test(url); return { status: nobody ? 403 : 200, bytes: Buffer.from(nobody ? '{\"ok\":false,\"reason\":\"signin\"}' : '{\"ok\":true}') }; } }); 0");
   const seat = (D, over) => { orderedSeat(D, over); D.peek("globalThis.__st = { held: Object.assign({ provider: 'google', reached: true }, globalThis.__held, " + JSON.stringify(over.own ? { own: over.own } : {}) + ", { at: Date.now() - 60000 }) }; signinState = () => globalThis.__st; 0"); };
   const desk = (name, over) => { const D = loadDesk(name, src), T = memberOf(D, teamOn(D)), B = over && over.lead ? { own: [{ licence: hex(16), person: hex(32), team: T.id, key: T.lead.pub, label: "Lodz" }] } : {}; if (!over || !over.bare) seat(D, Object.assign({ doors: [T] }, B)); wire(D); return { D, T, name }; };
   const again = x => { const D = loadDesk(x.name, src, true); seat(D, { doors: [x.T] }); wire(D); return D; };
   const posts = D => D.peek("JSON.parse(JSON.stringify(globalThis.__posts))").filter(p => /\/team\/leave$/.test(p.url)), owed = D => { try { return JSON.parse(D.peek("fs.readFileSync(resetLeaveFile(), 'utf8')")).owed.flatMap(x => x.teams || []); } catch { return []; } };
   const leave = x => x.D.ask("etiuda:team-join", "leave", x.T.id), idle = () => new Promise(r => setTimeout(r, 30)), doors = D => D.peek("signinDoorsShown(globalThis.__st.held, Date.now()).length");
+  /* The service's time as this desk last heard it, by its certificate; `later` a certificate issued since, as an answer brings one. */
+  const issued = D => D.peek("globalThis.__st.held.cert.issued"), later = (D, T) => seat(D, { doors: [T], issued: Date.now() - 1000 });
   const row = D => (D.peek("leadsView()")[0] || {}).leavesAll === true, send = async D => { D.peek("resetLeaveAgain()"); await idle(); };
   {
-    const x = desk("mr21a-" + hex(3)), said = row(x.D), from = Date.now(), shown = doors(x.D);
+    const x = desk("mr21a-" + hex(3)), said = row(x.D), from = issued(x.D), shown = doors(x.D);
+    /* This computer's clock says next year: what is told is the service's own time all the same. */
+    x.D.peek("globalThis.__now = Date.now; Date.now = () => globalThis.__now() + 400 * 86400000; 0");
     leave(x);
     const gone = !pinned(x.D, x.T);
+    x.D.peek("Date.now = globalThis.__now; 0");
     await idle();
     const p = posts(x.D), b = (p[0] || {}).body || {}, key = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(x.D.me.key, "hex")]), format: "der", type: "spki" });
-    rows.online = { said, gone, one: p.length === 1, body: Object.keys(b).join() === "team,desk,left,t,sig" && b.team === x.T.id && b.desk === x.D.me.key && b.left >= from && b.left <= b.t,
-      signed: !!b.sig && crypto.verify(null, Buffer.from(["etiuda-licence-team-leave", b.team, b.desk, b.left, b.t].join("\n")), key, Buffer.from(b.sig, "hex")), kept: owed(x.D).length === 0, renews: x.D.peek("globalThis.__renews") === 1,
+    rows.online = { said, gone, one: p.length === 1, body: Object.keys(b).join() === "team,desk,left,t,sig" && b.team === x.T.id && b.desk === x.D.me.key && b.left >= from && b.left < from + 30000,
+      signed: !!b.sig && crypto.verify(null, Buffer.from(["etiuda-licence-team-leave", b.team, b.desk, b.left, b.t].join("\n")), key, Buffer.from(b.sig, "hex")), kept: owed(x.D).length === 0, renews: x.D.peek("globalThis.__renews") >= 1,
       door: shown === 0 && doors(x.D) === 0 };
     /* An answer asked for since still hands the door: added back, so it is offered again. */
-    x.D.peek("globalThis.__st.held = Object.assign({}, globalThis.__st.held, { at: Date.now() + 5 }); 0"); await idle();
+    later(x.D, x.T); await idle();
     rows.online.back = doors(x.D) === 1;
   }
   {
@@ -861,7 +866,7 @@ async function leaveToldRun(src) {
     await idle();
     const left = (owed(x.D)[0] || {}).at, E = again(x), hid = doors(E) === 0;
     /* A newer answer of the service, asked before it had the word, still names the door. */
-    E.peek("globalThis.__st.held = Object.assign({}, globalThis.__st.held, { at: Date.now() + 5 }); 0"); await idle();
+    later(E, x.T); await idle();
     const hides = doors(E) === 0;
     /* What a Reset or a sign out owes for the same key stands beside it. */
     E.peek("resetLeaveAdd({ desk: deskBranch.sign.pub, priv: deskBranch.sign.priv, out: true, store: '' }); 0");
@@ -881,17 +886,106 @@ async function leaveToldRun(src) {
   {
     const x = desk("mr21d-" + hex(3), { lead: true }), said = row(x.D);
     leave(x); await idle();
+    /* Signed out, whoever this computer was last of: it leaves here alone, and the offer says this desk. */
     const y = desk("mr21e-" + hex(3), { bare: true });
-    y.D.peek("globalThis.__st = { held: null }; signinState = () => globalThis.__st; deskOwner = ''; 0");
+    y.D.peek("globalThis.__st = { held: null }; signinState = () => globalThis.__st; deskOwner = '" + hex(16) + "'; 0");
     const bare = row(y.D);
     leave(y); await idle();
-    rows.untold = { leader: !said && !pinned(x.D, x.T) && posts(x.D).length === 0 && owed(x.D).length === 0, never: !bare && !pinned(y.D, y.T) && posts(y.D).length === 0 && owed(y.D).length === 0 };
+    const after = !pinned(y.D, y.T);
+    /* Signed in later, it is offered that team at its door, so it can ask for it from Settings. */
+    seat(y.D, { doors: [y.T] });
+    const asks = doors(y.D) === 1;
+    y.D.peek("globalThis.__st.held = null; 0");
+    rows.untold = { leader: !said && !pinned(x.D, x.T) && posts(x.D).length === 0 && owed(x.D).length === 0, asks, never: !bare && after && posts(y.D).length === 0 && owed(y.D).length === 0 };
+  }
+  {
+    /* Nobody is known by the key: kept, not sent again and again, and sent once this account signs in here; a final answer ends it. */
+    const x = desk("mr21g-" + hex(3));
+    x.D.peek("globalThis.__nobody = true; 0");
+    leave(x); await idle();
+    x.D.peek("globalThis.__was = globalThis.__st.held; globalThis.__st.held = null; 0");
+    await send(x.D); await send(x.D);
+    const kept = owed(x.D).length === 1, once = posts(x.D).length === 1;
+    x.D.peek("globalThis.__st.held = globalThis.__was; globalThis.__nobody = false; 0");
+    await send(x.D);
+    rows.nobody = { kept, once, sent: posts(x.D).length === 2 && posts(x.D)[1].body.left === posts(x.D)[0].body.left, over: owed(x.D).length === 0 };
+  }
+  {
+    /* No service time ever heard here: told by the time gone since the press while this run lasts, and never after it, which could take off somebody added since. */
+    const x = desk("mr21h-" + hex(3)), y = desk("mr21i-" + hex(3)), dumb = D => D.peek("globalThis.__online = false; signinClockNow = () => ({ key: '', desk: 0, last: 0, issued: 0 }); 0");
+    for (const e of [x, y]) { dumb(e.D); leave(e); await idle(); }
+    x.D.peek("globalThis.__online = true; 0"); await send(x.D);
+    const b = (posts(x.D)[0] || {}).body || {}, E = again(y); await send(E);
+    rows.unheard = { run: b.t - b.left >= 25 && b.t - b.left < 20000, restart: posts(E).length === 0 && owed(E).length === 0 };
+  }
+  {
+    /* A Join asks nothing of the service before the word of a leaving is taken. */
+    const x = desk("mr21j-" + hex(3)), inv = { licence: hex(16), lead: { person: hex(32), name: "Marta Lis", key: x.T.lead.pub }, team: x.T.id, label: "Lodz", until: Date.now() + 86400000 };
+    const join = D => D.peek("signinJoinNow(0)");
+    x.D.peek("globalThis.__online = false; globalThis.__st.held = Object.assign({}, globalThis.__st.held, { invited: [" + JSON.stringify(inv) + "] }); signinBusy = null; 0");
+    leave(x); await idle();
+    const no = await join(x.D), quiet = x.D.peek("globalThis.__posts.length") === 0;
+    x.D.peek("globalThis.__online = true; 0");
+    await join(x.D);
+    rows.join = { no: !!no && no.refused === "unreached", quiet, order: x.D.peek("globalThis.__posts.map(p => p.url.replace(/^.*\\/v1\\//, '')).join()") === "team/leave,ask" };
   }
   {
     const x = desk("mr21f-" + hex(3));
     x.D.peek("globalThis.__write = writeReplacing; writeReplacing = (f, t) => { if (f === resetLeaveFile()) throw new Error('held'); return globalThis.__write(f, t); }; 0");
     const said = leave(x);
     rows.unwritten = { stays: pinned(x.D, x.T) && !!said && said.refused === "unkept" };
+  }
+  const ok = Object.values(rows).every(r => Object.values(r).every(v => v === true));
+  return { ok, detail: brief(rows) };
+}
+
+/* mr22: a team the person left on another of their computers is let go here too, its catalogs kept first, and never one joined since; and the team
+   offered to be asked for again. */
+async function leftElsewhereRun(src) {
+  REG.policy = null;
+  const rows = {}, idle = () => new Promise(r => setTimeout(r, 30));
+  const wire = D => D.peek("harnessLaunch = () => false; signinOffered = () => [{ id: 'google' }]; signinSave = () => {}; signinBusy = null; globalThis.__posts = []; globalThis.__says = { ok: true, state: 'waiting', until: Date.now() + 86400000 }; globalThis.__renews = 0; signinRenewNow = () => { globalThis.__renews++; return Promise.resolve(''); };"
+    + " net.fetch = () => Promise.reject(new Error('no network in this leg')); signinIo = () => ({ serviceAsk: async (url, body) => { globalThis.__posts.push({ url, body }); return { status: 200, bytes: Buffer.from(JSON.stringify(globalThis.__says)) }; } }); 0");
+  const hold = (D, more) => { orderedSeat(D, {}); D.peek("globalThis.__st = { held: Object.assign({ provider: 'google', reached: true }, globalThis.__held, " + JSON.stringify(more) + ", (globalThis.__st || {}).held && globalThis.__st.held.offDone ? { offDone: globalThis.__st.held.offDone } : {}) }; signinState = () => globalThis.__st; signinOrderNow(); 0"); };
+  const off = (T, at, left) => ({ orders: { joining: null, off: [Object.assign({ team: T.id, name: "Lodz", at: at || NOW - 5000 }, left === false ? {} : { left: true })] } });
+  const desk = name => { const D = loadDesk(name, src), T = memberOf(D, teamOn(D)); wire(D); return { D, T, name }; };
+  {
+    const x = desk("mr22a-" + hex(3)), read = x.D.peek("JSON.stringify(signinOrdersOf({ off: [{ team: '" + x.T.id + "', name: 'Lodz', at: 5, left: true }] }))");
+    x.D.peek("globalThis.__save = saveDeskFile; saveDeskFile = () => { throw new Error('no room'); }; 0");
+    hold(x.D, off(x.T));
+    const stays = pinned(x.D, x.T);
+    x.D.peek("saveDeskFile = globalThis.__save; 0");
+    hold(x.D, off(x.T)); await idle();
+    const rec = (keptOn(x.D) || {})[x.T.cat.id];
+    rows.gone = { read: /"left":true/.test(read), stays, gone: !pinned(x.D, x.T), kept: !!rec && rec.left.team === x.T.id && !!rec.text, untold: x.D.peek("globalThis.__posts.length") === 0, left: Date.parse(x.D.peek("teamLeft['" + x.T.id + "']")) === NOW - 5000 };
+  }
+  {
+    /* An administrator's own taking off goes on as it does: the leader's Studio ends it. */
+    const x = desk("mr22b-" + hex(3));
+    hold(x.D, off(x.T, 0, false));
+    rows.ordered = { stays: pinned(x.D, x.T) };
+  }
+  {
+    /* Said of a team this computer joined again since it heard of the leaving, at whatever answer still says it. */
+    const x = desk("mr22c-" + hex(3)), pin = x.D.peek("JSON.stringify(teamPins[" + JSON.stringify(x.T.id) + "])");
+    hold(x.D, off(x.T));
+    const gone = !pinned(x.D, x.T);
+    x.D.peek("teamPins[" + JSON.stringify(x.T.id) + "] = " + pin + "; delete teamLeft[" + JSON.stringify(x.T.id) + "]; 0");
+    hold(x.D, off(x.T));
+    const joined = pinned(x.D, x.T), off1 = x.D.peek("!!orderOff(" + JSON.stringify(x.T.id) + ")");
+    hold(x.D, off(x.T, NOW - 1000));
+    rows.since = { gone, joined, on: off1 === false, later: !pinned(x.D, x.T) };
+  }
+  {
+    /* Asked for again: one press, the service's ask with the team and its leader, and it waits; nothing here changes. */
+    const x = desk("mr22d-" + hex(3)), word = { licence: hex(16), lead: { person: hex(32), name: "Marta Lis" }, team: "t-" + hex(8), label: "Claims Porto" };
+    const parsed = x.D.peek("JSON.stringify(signinAgainOf(" + JSON.stringify([word, Object.assign({}, word, { team: "x" }), Object.assign({}, word, { asked: true })]) + "))");
+    hold(x.D, { again: [word] });
+    const v = x.D.peek("JSON.stringify(signinView().again)"), pins = x.D.peek("JSON.stringify([teamPins, teamJoin])");
+    const r = await x.D.ask("etiuda:signin-rejoin", 0), b = x.D.peek("JSON.parse(JSON.stringify(globalThis.__posts))"), v2 = x.D.peek("JSON.stringify(signinView().again)");
+    const r2 = await x.D.ask("etiuda:signin-rejoin", 0);
+    rows.again = { parsed: parsed === JSON.stringify([word, Object.assign({}, word, { asked: true })]), view: v === JSON.stringify([{ n: 0, team: "Claims Porto", lead: "Marta Lis" }]), said: !!r && r.joined === "waiting", body: b.length === 1 && /\/ask$/.test(b[0].url) && Object.keys(b[0].body).join() === "kind,key,licence,lead,team,t,sig" && b[0].body.team === word.team && b[0].body.lead === word.lead.person,
+      waits: v2 === JSON.stringify([{ n: 0, team: "Claims Porto", lead: "Marta Lis", asked: true }]), once: !!r2 && r2.refused === "join" && x.D.peek("globalThis.__posts.length") === 1, still: pins === x.D.peek("JSON.stringify([teamPins, teamJoin])") && x.D.peek("!globalThis.__st.held.joinWait") };
   }
   const ok = Object.values(rows).every(r => Object.values(r).every(v => v === true));
   return { ok, detail: brief(rows) };
@@ -1092,6 +1186,7 @@ const CASES = {
   mr16: [doorLeaveRun, "a team left at the door the person asked at is kept on the list first, and not left where it cannot be"],
   mr18: [ownLeaveRun, "a team left by hand keeps its catalog on the desk's own list before its keys go, readable after a restart, and is not left where the catalog cannot be kept"],
   mr21: [leaveToldRun, "a team left by hand is told to the licence service once, by the computer's own key with the team and the time alone, at once or when it can be reached, a restart, a sign out or a Reset between; its door is not offered meanwhile; a team joined again first, one this account leads, and a desk nobody signed in on tell nothing; and it is not left where the word cannot be kept"],
+  mr22: [leftElsewhereRun, "a team the person left on another of their computers is let go here at the next answer, its catalogs kept first and not before they are, never one joined since nor one an administrator took them off; and a team they left is asked for again by one press, which waits for its leader and changes nothing"],
   mr20: [inUseLeaveRun, "a team left by hand keeps the catalog in use its leader signed, though its folder no longer gives it, and none another leader signed"],
   mr19: [doorNamedRun, "a team this desk left is named again at its door, by its own name and its lead's, and for that lead's key alone"],
   mr17: [ownRun, "someone who leads a team is offered it by place on a desk of theirs on no team, joined at its door, and on one on another team, moved by one ask with that team's catalog in use until theirs is here; under a key its leader made since this desk was taken off, its door is taken there and at the person's accepted Join, and nowhere else; on no team while the account is on another's, it says so and the press is that one move; taken off it, or on a next computer, no renewal joins it without a press, while a computer on the team left still moves; the service not reached is said as that; offered on no other desk, a refusal changing nothing"],
@@ -1133,6 +1228,10 @@ const PLANTED = [
   ["mr4", "    if (r && r.held) { heldBranch.delete(o.stem); left.push(o); } /* plant:move-owed-held */", "", "a write the folder holds back is no longer owed"],
   ["mr2", "  const shown = t && (t.shows || t.from); /* plant:move-shows */", "  const shown = t && t.from;", "a chained order shows the empty mirror of the team it leaves"],
   ["mr21", "    if (teamPins[w.team] && deskBranch && x.desk === deskBranch.sign.pub) { told.push(w); continue; } /* plant:leave-rejoined */", "", "a team joined again before the word went is left again by it"],
+  ["mr21", " && !!signinState().held /* plant:leave-signed-in */", "", "a computer nobody is signed in on takes its last account off the team everywhere"],
+  ["mr21", "return { refused: \"unreached\" }; /* plant:join-leaves-first */", "{ } /* plant:join-leaves-first */", "a Join is asked while the word of an earlier leaving is still owed"],
+  ["mr22", "  if (typeof leftElsewhere === \"function\") leftElsewhere(); /* plant:left-elsewhere */", "", "a team left on another computer goes on here"],
+  ["mr22", " && held.offDone[off.team] >= off.at; } /* plant:left-since */", " && false; } /* plant:left-since */", "a team joined since is let go again"],
   ["mr21", " && !signinLeads(signinState().held, team); /* plant:leave-leader */", ";", "a leader's own computer tells the service that they left their team"],
   ["mr21", "    if (typeof teamLeftWaits === \"function\" && teamLeftWaits(d.team, held)) return null; /* plant:leave-door */", "", "the door of a team just left is offered at once"],
   ["mr17", "    else if (d && !signinLeads(held, team)) signinDoorJoin(d.n); /* plant:order-own-press */", "    else if (d) signinDoorJoin(d.n);", "a leader's computer they took off their own team joins it again at the next renewal"],
