@@ -24,7 +24,7 @@ const REG = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), REG);
 import { relayMirrorOf, relayMirrorProgram, writeRelayDesk, relayChannelOf } from "./relay-mirror-desk.mjs";
 import { shellText, shellMain, shellRequire, shellWrite } from "./shell-code.cjs";
-const EXPECTED = 41;
+const EXPECTED = 49;
 const WORK = path.join(ROOT, "shell", "main.js");
 const GOOD = shellText(WORK);
 const GOOD_HASH = crypto.createHash("sha256").update(GOOD).digest("hex");
@@ -92,7 +92,7 @@ function newDesk(folder, pins, more) {
   fs.mkdirSync(ud, { recursive: true });
   const team = pins ? Object.keys(pins)[0] : "";
   if (team) writeRelayDesk(ud, { team: team, lead: pins[team], own: path.join(ud, "own"), keys: Object.assign({ eAgent: "North desk" }, (more || {}).keys),
-    more: more && "since" in more ? (more.since ? { teamSince: { [team]: more.since } } : {}) : { teamSince: { [team]: "2025-01-01" } } });
+    more: Object.assign(more && more.since === "" ? {} : { teamSince: { [team]: { from: (more || {}).since || "2025-01-01", not: [] } } }, more && more.kept ? more.kept(team) : {}) });
   else fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1,
     keys: { eCatalogFolder: folder, eUiLang: "en", eAgent: "North desk" } }), "utf8");
   const D = loadDesk(ud);
@@ -552,8 +552,8 @@ try {
         box.D.api.setStatsClock(CLOCK + 120000);
         const landed = await again(5);
         const inner = openStats(box);
-        return !!(paced && paced.paced && !paced.syncMs) && still && inside
-          && !!(landed && landed.ok && landed.syncMs) && !!inner && inner.catalogs[0].cards[0].n === 5;
+        return !!(paced && paced.paced && !paced.syncMs && paced.wait === 120000) && still && inside
+          && !!(landed && landed.ok && landed.syncMs && landed.wait === 120000) && !!inner && inner.catalogs[0].cards[0].n === 5;
       });
     check(g.ok, "891c a burst of counts is sealed once per two-minute window, and the clock is driven rather than waited out"
       + (g.why ? ": " + g.why.split("\n")[0] : ""));
@@ -562,8 +562,8 @@ try {
   /* ---- 891d: nothing changed ------------------------------------------------------------------------------------ */
   {
     const g = await prove("891d",
-      "if (key === statsWroteKey) { statsHeld = null; return { ok: true, unchanged: true }; }",
-      "if (false && key === statsWroteKey) { statsHeld = null; return { ok: true, unchanged: true }; }",
+      "if (key === statsWroteKey) { statsHeld = null; return { ok: true, unchanged: true, wait: statsPaceLeft(now) }; }",
+      "if (false && key === statsWroteKey) { statsHeld = null; return { ok: true, unchanged: true, wait: statsPaceLeft(now) }; }",
       async () => {
         const box = await joined(false);
         adopt(box, "rolling-30", lead.privateKey, LEAD, 2);
@@ -1086,6 +1086,19 @@ try {
     const told = (name, says, g) => check(g.ok, name + " " + says + (g.why ? ": " + g.why.split("\n")[0] : ""));
     const lastAsk = box => (box.D.sent.filter(a => a[0] === "etiuda:stats-ask").pop() || [])[1];
     const since = box => (JSON.parse(fs.readFileSync(path.join(box.D.ud, "desk.json"), "utf8")).teamSince || {})[box.team];
+    /* A catalog under `id` signed by `who`, or by nobody, put where this desk holds its catalogs. */
+    const held = (box, name, id, who) => {
+      const doc = { format: 2, kind: "etiuda-catalog", id: id, rev: 1, date: "2026-04-02", name: "Held", langs: [{ code: "en", label: "EN" }],
+        tags: [{ id: "t-op", kind: "shelf", label: { en: "Openers" } }], cards: [{ id: "c-own", shelf: "t-op", bodyShape: "plain", title: { en: "Own" }, body: { en: "Own words." } }] };
+      if (who) {
+        doc.sig = { alg: "Ed25519", keyId: who.keyId };
+        doc.sig.value = crypto.sign(null, Buffer.from(V2.v2SignedBytes(doc)), who === LEAD ? lead.privateKey : other.privateKey).toString("hex");
+      }
+      const at = path.join(relayMirrorOf(box.D.ud, box.team), name);
+      fs.writeFileSync(at, JSON.stringify(doc));
+      return { at: at, pin: box.D.api.signedSha(doc) };
+    };
+    const ownPins = async box => (await box.D.ask("etiuda:team-join", "content")).ownPins;
     /* The same desk started again, its page answering nothing until a leg says so. */
     const again = box => { box.D = Object.assign(loadDesk(box.D.ud), { share: box.share }); box.D.win.webContents.send = (ch, p) => { box.D.sent.push([ch, p]); }; return box; };
 
@@ -1096,6 +1109,14 @@ try {
         const d = openStats(box), ask = lastAsk(box);
         return !!d && JSON.stringify(d.catalogs.map(c => [c.id, c.rev, c.cards[0].n])) === JSON.stringify([["north-lamps", 3, 2], ["quay-board", 0, 5]])
           && d.use.id === "north-lamps" && !("cards" in d) && !("catalog" in d) && ask.catalogs.join() === TWO.join();
+      }));
+
+    told("sp1b", "suggestions taken are not in the answer, and make no entry by themselves",
+      await prove("sp1b", "  if (pairs.length) out.pairs = pairs;\n", "  if (pairs.length) out.pairs = pairs;\n  if (c.suggestTaken) out.suggestTaken = c.suggestTaken;\n", async () => {
+        const box = await joined(false, { catalogs: TWO });
+        spanOn(box, page([part("north-lamps", 2, { suggestTaken: 3, suggestOpen: 4 }), { id: "quay-board", since: "2026-01-01", cards: [], intents: [], misses: 0, langs: {}, suggestTaken: 3, suggestOpen: 4 }]));
+        const d = openStats(box);
+        return !!d && d.catalogs.length === 1 && d.catalogs[0].cards[0].n === 2 && JSON.stringify(d).indexOf("suggest") < 0;
       }));
 
     told("sp2", "a catalog the team never offered, and one marked Private under a listed id, are nowhere in the answer, in use or not",
@@ -1113,20 +1134,22 @@ try {
       }));
 
     const dayRun = async () => {
-      const today = ymd(new Date(CLOCK)), next = shift(today, 1), counted = d => ({ "eabc~Stats": JSON.stringify({ days: { [d]: { c: {}, m: 1 } } }) });
+      const today = ymd(new Date(CLOCK)), next = shift(today, 1), counted = (...ds) => ({ "eabc~Stats": JSON.stringify({ days: Object.fromEntries(ds.map(d => [d, { c: {}, m: 1 }])) }) }), ahead = shift(today, 3);
       const out = {};
-      for (const [name, more, want] of [["quiet", { since: "", keys: counted(shift(today, -1)) }, today], ["counted today", { since: "", keys: counted(today) }, next],
-        ["the clock back", { since: "", keys: counted(shift(today, 3)) }, shift(today, 4)], ["unread", { since: "yesterday" }, today], ["counts unread", { since: "", keys: { eDays: "{" } }, next]]) {
+      for (const [name, more, want, not] of [["quiet", { since: "", keys: counted(shift(today, -1)) }, today, []], ["counted today", { since: "", keys: counted(today) }, next, []],
+        ["days ahead", { since: "", keys: counted(ahead) }, today, [ahead]], ["today and days ahead", { since: "", keys: counted(ahead, next, today) }, next, [next, ahead]],
+        ["set under a fast clock", { since: ahead, keys: counted(next, shift(ahead, 1)) }, today, [next]],
+        ["unread", { since: "yesterday" }, today, []], ["counts unread", { since: "", keys: { eDays: "{" } }, next, []]]) {
         const box = await joined(false, more);
         spanOn(box, pageBody(2));
         const old = openStats(box);
-        box.D.setPage(() => { const p = JSON.parse(pageBody(2)); p.period.from = lastAsk(box).from; return JSON.stringify(p); });
+        box.D.setPage(() => { const p = JSON.parse(pageBody(2)); Object.assign(p.period, { from: lastAsk(box).from, not: lastAsk(box).not }); return JSON.stringify(p); });
         box.D.api.setStatsClock(CLOCK + 120000);
         const early = await box.D.ask("etiuda:stats-write", page([part("north-lamps", 9)], undefined, shift(want, -1)));
         box.D.api.catalogChanged(box.D.win);
         const d = openStats(box), ask = lastAsk(box);
-        out[name] = since(box) === want && ask.from === want && !(early && early.ok) && !!d && d.catalogs[0].since === want && d.period.from === shift(today, -29)
-          && (want === today || old === null);
+        out[name] = JSON.stringify(since(box)) === JSON.stringify({ from: want, not: not }) && ask.from === want && JSON.stringify(ask.not) === JSON.stringify(not) && !(early && early.ok) && !!d && d.catalogs[0].since === want && d.period.from === shift(today, -29)
+          && ((want === today && !not.length) || old === null);
       }
       console.log("  --- sp3 " + JSON.stringify(out));
       return Object.values(out).every(Boolean);
@@ -1135,6 +1158,10 @@ try {
       await prove("sp3", "    since: ymdReal(c.since) && c.since > first ? c.since : first, /* plant:stats-since */", "    since: c.since, /* plant:stats-since */", dayRun));
     told("sp3b", "and counts the page summed from before it are refused",
       await prove("sp3b", "  if (first && !(data.period", "  if (false && !(data.period", dayRun));
+    told("sp3c", "and the days already counted from it on, made while the clock stood ahead, are named to the page and never counted, and hold nothing else back",
+      await prove("sp3c", "Array.from(held).filter(d => d >= from &&", "Array.from(held).filter(d => false &&", dayRun));
+    told("sp3d", "and a first day set while the clock stood ahead is set again once it lies later than tomorrow",
+      await prove("sp3d", "  if (was && was.from <= statsShiftYmd(channelYmd(statsNow()), 1)) return;", "  if (was) return;", dayRun));
 
     told("sp4", "a desk taken off the roster and let in again sends nothing of the days between, and one that leaves keeps no first day",
       await prove("sp4", "    if (teamSince[team]) { delete teamSince[team]; persistDeskEnvelope(); }\n", "", async () => {
@@ -1149,7 +1176,76 @@ try {
         box.D.api.catalogChanged(box.D.win);
         const back = since(box);
         box.D.api.forgetLead(box.team);
-        return was === "2025-01-01" && off === undefined && back === shift(ymd(new Date(CLOCK)), 9) && since(box) === undefined;
+        return was.from === "2025-01-01" && off === undefined && back.from === shift(ymd(new Date(CLOCK)), 9) && since(box) === undefined;
+      }));
+
+    told("sp9", "a personal catalog under an id the team lists is named to the page as not the team's, and so is a copy grown from it",
+      await prove("sp9", "h.row.own = own(pin, 8);", "h.row.own = false;", async () => {
+        const box = await joined(false), mine = held(box, "mine.ec", "north-lamps"), at = path.join(relayMirrorOf(box.D.ud, box.team), "copy.ec");
+        const copy = Object.assign(JSON.parse(fs.readFileSync(mine.at, "utf8")), { id: "k-0123456789abcdef-1a2b3c4d", grew: { id: "north-lamps", rev: 1, sha: mine.pin } });
+        fs.writeFileSync(at, JSON.stringify(copy));
+        held(box, "north.ec", "north-lamps", LEAD);
+        return (await ownPins(box)).join() === [mine.pin, box.D.api.signedSha(copy)].sort().join();
+      }));
+
+    told("sp10", "while the team file is ahead of the key, or its folder away, no catalog is said not to be the team's",
+      await prove("sp10", "ownPins: use && !use.stale ?", "ownPins: use ?", async () => {
+        const box = await joined(false), mine = held(box, "mine.ec", "north-lamps"), here = relayMirrorOf(box.D.ud, box.team);
+        const known = await ownPins(box);
+        put(box.share, "etiuda-team.json", teamText(box.team, 2, [entry(box.D, box.me, crypto.randomBytes(32), box.team, 2, "k-" + "ab".repeat(8))]));
+        box.D.api.catalogChanged(box.D.win);
+        const ahead = await ownPins(box);
+        fs.renameSync(here, here + "-off");
+        const away = await ownPins(box);
+        again(box);
+        const start = await ownPins(box);
+        return known.join() === mine.pin && [ahead, away, start].every(v => Array.isArray(v) && !v.length);
+      }));
+
+    told("sp11", "an edition the lead before a handover signed, and one by an author since taken off the team, are not said to be a person's own",
+      await prove("sp11", "const signed = team || former || Object.keys", "const signed = team || false && Object.keys", async () => {
+        const out = [];
+        for (const kept of [t => ({ teamWas: { [t]: [OTHER] } }), () => ({ catalogRevs: { "north-lamps": { [OTHER.public]: 1 } } }), () => ({})]) {
+          const box = await joined(false, { kept: kept });
+          held(box, "theirs.ec", "north-lamps", OTHER);
+          out.push((await ownPins(box)).length);
+        }
+        return out.join() === "0,0,1";
+      }));
+
+    told("sp12", "a count that lands while the team file is ahead of the key is asked for again once the key is here",
+      await prove("sp12", "if (!may.on) statsAsked = \"\";", "", async () => {
+        const box = await joined(false);
+        spanOn(box, pageBody(2));
+        const next = crypto.randomBytes(32);
+        put(box.share, "etiuda-team.json", teamText(box.team, 2, [entry(box.D, box.me, next, box.team, 2, "k-" + "ab".repeat(8))]));
+        box.D.api.catalogChanged(box.D.win);
+        box.D.api.setStatsClock(CLOCK + 120000);
+        box.D.setPage(() => pageBody(5));
+        const lost = await box.D.ask("etiuda:stats-write", pageBody(5)), before = openStats(box).catalogs[0].cards[0].n;
+        put(box.share, "etiuda-team.json", teamText(box.team, 2, [entry(box.D, box.me, next, box.team, 2)]));
+        box.D.api.catalogChanged(box.D.win);
+        return !!lost && lost.ok === false && before === 2 && openStats(box).catalogs[0].cards[0].n === 5;
+      }));
+
+    told("sp13", "a catalog whose held file cannot be read stays out until it can, and where its id was never read every catalog but the one in use does",
+      await prove("sp13", "if (unread && heldFileIds.get(file) !== \"\")", "if (false)", async () => {
+        const box = await joined(false, { catalogs: TWO }), mine = held(box, "mine.ec", "quay-board"), ids = () => (openStats(box) || { catalogs: [] }).catalogs.map(c => c.id).join();
+        const shut = () => { fs.unlinkSync(mine.at); fs.mkdirSync(mine.at); }, open = () => fs.rmdirSync(mine.at); /* a folder of that name: there, and no read of it answers */
+        const pass = () => box.D.api.catalogChanged(box.D.win), text = page([part("north-lamps", 2), part("quay-board", 5)]);
+        spanOn(box, text);
+        const held1 = ids();
+        shut(); pass();
+        await box.D.ask("etiuda:stats-write", text);
+        const known = ids() + "|" + lastAsk(box).catalogs.join();
+        open(); pass();
+        const back = ids();
+        fs.mkdirSync(mine.at);
+        held(box, "north.ec", "north-lamps", LEAD); /* the one in use once the desk has started again */
+        again(box); pass(); pass();
+        await box.D.ask("etiuda:stats-write", text, lastAsk(box).id);
+        const never = lastAsk(box).catalogs.join() + "|" + ids();
+        return held1 === "north-lamps" && known === "north-lamps|north-lamps" && back === TWO.join() && never === "north-lamps|north-lamps";
       }));
 
     told("sp5", "a catalog that may no longer be named leaves the answer on the share at the first pass after a restart, before the page has said anything",

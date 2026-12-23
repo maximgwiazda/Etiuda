@@ -11,7 +11,7 @@
  *                            comment reach the screen with the saved clause kept
  *   delete-restores          no Delete control says Reset brings the entry back: nothing on the desk un-removes it but its Undo
  *   private-layer-not-sent   copies made while the catalog in use is private are in no answer for a span, though they sit in the
- *                            layer a team edition of the same id reads (dem4a); the page's own view of the mark decides (dem4b)
+ *                            layer a team edition of the same id reads (dem4a); the page's own view of the mark decides (dem4b), and what it says of a personal catalog (dem4c)
  *   deleted-scenario         a supplied scenario deleted here leaves every conversation that held it, fills nothing and is offered to
  *                            no reply, and its Undo gives it back to each; links a save draws no box for are kept; a deleted reply
  *                            is not copied again
@@ -50,7 +50,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 39;
+const EXPECTED = 40;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -223,12 +223,14 @@ const privateHeld = r => r.wired && r.card === 1 && r.intents === 0 && r.misses 
 /* private-layer-not-sent, the page: the shell's content view marks the catalog in use private, and an intent picked then counts
    into a day an answer leaves out; the same pick with no mark does not. */
 const statsLab = labWith("stats", SAMPLE);
-async function pickedDay(file, marked) {
+async function pickedDay(file, how) {
   return scene(statsLab, file, async page => {
-    await page.evaluate(marked => {
-      const id = String((storedCatalog() || {}).id || "");
-      window.E_HOST.teamJoin = op => op === "content" ? { team: "", told: false, private: marked ? [id] : [], listed: [], teamCatalogPins: [] } : null;
-    }, marked);
+    await page.evaluate(how => {
+      const cur = storedCatalog() || {}, id = String(cur.id || ""), pin = String(cur.pin || "");
+      const view = { team: how === "private" || how === "plain" ? "" : "t-quay", told: false, private: how === "private" ? [id] : [], listed: how === "plain" ? [] : [id],
+        teamCatalogPins: [], ownPins: how === "own" ? [pin] : [] };
+      window.E_HOST.teamJoin = op => op === "content" && how !== "unread" ? view : null;
+    }, how);
     await page.evaluate(() => teamContent());
     await page.evaluate(() => pickIntent(0));
     await sleep(100);
@@ -478,10 +480,13 @@ async function main() {
     }
   }
   {
-    const on = await pickedDay("etiuda.html", true), off = await pickedDay("etiuda.html", false);
+    const on = await pickedDay("etiuda.html", "private"), off = await pickedDay("etiuda.html", "plain");
     check(on.day && on.withheld && off.day && !off.withheld, "private-layer-not-sent dem4b an intent picked while the shell's view marks the catalog in use private counts into a withheld day, and not without the mark", { on, off });
-    await pagePlant(statsLab, "setStatsWithheld(inUsePrivateNow);", "void inUsePrivateNow;", file => pickedDay(file, true), r => !r.withheld,
+    await pagePlant(statsLab, "setStatsWithheld(inUseWithheld);", "void inUseWithheld;", file => pickedDay(file, "private"), r => !r.withheld,
       "p dem4b the page's view of the mark not handed to the counts (team-join.js) turns it red");
+    const own = await pickedDay("etiuda.html", "own"), unsaid = await pickedDay("etiuda.html", "unsaid"), unread = await pickedDay("etiuda.html", "unread");
+    check(own.day && own.withheld && unsaid.day && !unsaid.withheld && unread.day && !unread.withheld,
+      "private-layer-not-sent dem4c a day counted in a personal catalog under an id the team lists is withheld, and one counted while the shell does not say whose the catalog is, or has not answered, is not", { own, unsaid, unread });
   }
 }
 

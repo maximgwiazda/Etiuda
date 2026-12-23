@@ -265,43 +265,41 @@ function statsLearntAfter(pack, from, today){
     .sort((x,y)=>y.n-x.n || (x.last<y.last ? 1 : x.last>y.last ? -1 : 0) || (x.id<y.id ? -1 : x.id>y.id ? 1 : 0))
     .map(o=>({id:o.id,n:o.n}));
 }
-/* THE ANSWER TO THE SHELL: one entry for the catalog in use and for each of `ids` with a count in the span, by id. `packOf(id)` gives a
-   catalog's counts as they stand, read and never loaded. The shell judges every entry again. */
-function statsAnswer(info, packOf){
+/* THE ANSWER TO THE SHELL: one entry for the catalog in use and for each of `ids` with a count in the span, by id. `countsOf(id)` gives
+   what statsDoc says of a catalog over the same span. `period.not` goes back as it came, so the shell sees it was heeded. */
+function statsAnswer(info, countsOf){
   const use=info.use&&info.use.id ? {id:String(info.use.id),rev:+info.use.rev||0} : null;
   const catalogs=[];
   [...new Set((use ? [use.id] : []).concat(info.ids||[]).map(String))].sort().forEach(id=>{
-    const e=statsDoc(packOf(id), {period:info.period});
-    if((use && use.id===id) || e.cards.length || e.intents.length || e.misses || e.pairs || e.suggestTaken || e.suggestOpen || Object.keys(e.langs).length)
+    const e=countsOf(id);
+    if((use && use.id===id) || e.cards.length || e.intents.length || e.misses || e.pairs || Object.keys(e.langs).length)
       catalogs.push(Object.assign({id:id},e));
   });
-  return Object.assign({format:1,kind:"etiuda-statistics",engine:String(info.engine||""),period:{from:info.period.from,to:info.period.to}},
+  return Object.assign({format:1,kind:"etiuda-statistics",engine:String(info.engine||""),period:Object.assign({},info.period)},
     use ? {use:use} : {}, {catalogs:catalogs});
 }
 /* ONE CATALOG'S COUNTS. A REQUEST NAMES A SPAN AND THE ANSWER IS THAT SPAN, from and to inclusive, summed over the
    day buckets, with `since` beside it; a card's `at` is its last use inside the span. Without
    a whole span the answer is the lifetime counters, as every answer was before. A span's answer
    also carries `pairs` [{from, to, n}] summed from the same days, and omits the key when none.
-   A card carries `langs` only for a span whose days counted that card by language. */
+   A card carries `langs` only for a span whose days counted that card by language. The days in `period.not` are left out. */
 function statsDoc(pack, info){
   const from=String(info&&info.period&&info.period.from||"");
   const to=String(info&&info.period&&info.period.to||"");
   const spanned=STATS_YMD.test(from)&&STATS_YMD.test(to);
+  const not=info&&info.period&&Array.isArray(info.period.not) ? info.period.not : [];
   let uc=(pack&&pack.useCounts)||{}, at=(pack&&pack.useAt)||{}, ic=(pack&&pack.intentCounts)||{};
   let misses=(pack&&pack.searchMisses)|0;
   let lc=(pack&&pack.langs&&typeof pack.langs==="object"&&!Array.isArray(pack.langs))?pack.langs:{};
-  let suggestTaken=(pack&&pack.suggestTaken)|0, suggestOpen=(pack&&pack.suggestOpen)|0;
   let since="";
   const pr=new Map();
   const cl={};
   if(spanned){
     const days=(pack&&pack.days&&typeof pack.days==="object"&&!Array.isArray(pack.days))?pack.days:{};
     const ids=(pack&&Array.isArray(pack.dayIds))?pack.dayIds:[];
-    uc={}; at={}; ic={}; lc={}; misses=0; suggestTaken=0; suggestOpen=0;
-    Object.keys(days).filter(d=>STATS_YMD.test(d)&&d>=from&&d<=to&&!(days[d]&&days[d].x)).sort().forEach(d=>{ /* plant:stats-doc-private */
+    uc={}; at={}; ic={}; lc={}; misses=0;
+    Object.keys(days).filter(d=>STATS_YMD.test(d)&&d>=from&&d<=to&&not.indexOf(d)<0&&!(days[d]&&days[d].x)).sort().forEach(d=>{ /* plant:stats-doc-private */
       const b=days[d]||{};
-      suggestTaken+=b.g|0;
-      suggestOpen+=b.o|0;
       Object.keys(b.c||{}).forEach(k=>{
         const id=ids[k], n=b.c[k]|0;
         if(id!=null&&n){ uc[id]=(uc[id]|0)+n; at[id]=d; }
@@ -361,8 +359,6 @@ function statsDoc(pack, info){
   if(spanned) doc.since=since;
   Object.assign(doc,{cards,intents,misses,langs});
   if(pr.size) doc.pairs=[...pr.values()].sort((x,y)=>y.n-x.n || (x.from<y.from ? -1 : x.from>y.from ? 1 : 0) || (x.to<y.to ? -1 : x.to>y.to ? 1 : 0));
-  if(suggestTaken>0) doc.suggestTaken=suggestTaken;
-  if(suggestOpen>0) doc.suggestOpen=suggestOpen;
   return doc;
 }
 

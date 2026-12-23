@@ -2906,11 +2906,11 @@ function deskStatsFns() {
                  "function statsCompact(", "function statsIdAt(", "const STATS_FORGOT=",
                  "function bumpUse(", "function bumpIntent(", "function bumpMiss(",
                  "function bumpLang(", "function bumpSuggest(", "function bumpSuggestOpen(",
-                 "function statsForgetCards(", "function statsDoc("]
+                 "function statsForgetCards(", "function statsDoc(", "function statsAnswer("]
     .map(m => extractDecl(src, m)).join("\n");
   return new Function(decls
     + "\nreturn {STATS_DAYS_KEPT,statsYmd,bumpUse,bumpIntent,bumpMiss,bumpLang,bumpSuggest,bumpSuggestOpen,statsForgetCards,"
-    + "statsDoc};")();
+    + "statsDoc,statsAnswer};")();
 }
 function deskStatsTests() {
   const S = deskStatsFns();
@@ -2984,21 +2984,20 @@ function deskStatsTests() {
   const kept = S.statsDoc(old, { engine: "x", period: { from: "2020-01-01", to: "2026-12-31" } });
   eq("a day older than the kept window is dropped and the first day moves to the window's start",
      [kept.cards.map(c => c.id), kept.since, S.STATS_DAYS_KEPT], [["c-new"], "2025-08-18", 400]);
-  const bare = { useCounts: {}, useAt: {} };
-  const bareDoc = S.statsDoc(bare, { engine: "x" });
-  eq("a desk that has taken no suggestion omits both counts",
-     ["suggestTaken" in bareDoc, "suggestOpen" in bareDoc], [false, false]);
+  const sp = {};
+  S.bumpUse(sp, "c-tide", "2026-12-05"); S.bumpUse(sp, "c-tide", "2026-12-09"); S.bumpUse(sp, "c-tide", "2026-12-09");
   const sg = { useCounts: {}, useAt: {} };
   S.bumpSuggest(sg, "2026-09-22");
   S.bumpSuggest(sg, "2026-08-01");
   S.bumpSuggestOpen(sg, "2026-09-22");
   const sgLife = S.statsDoc(sg, { engine: "x" });
   const sgSep = S.statsDoc(sg, { engine: "x", period: { from: "2026-09-01", to: "2026-09-30" } });
-  const sgOld = S.statsDoc(sg, { engine: "x", period: { from: "2020-01-01", to: "2020-01-31" } });
-  eq("suggestions taken and openings with them are counts: the lifetime, September's days, and a quiet span that omits both",
-     [sgLife.suggestTaken, sgLife.suggestOpen, sgSep.suggestTaken, sgSep.suggestOpen,
-      "suggestTaken" in sgOld, "suggestOpen" in sgOld],
-     [2, 1, 1, 1, false, false]);
+  eq("suggestions taken and openings with them are counted at this desk and named in no answer",
+     [sg.suggestTaken, sg.suggestOpen, [sgLife, sgSep].some(d => "suggestTaken" in d || "suggestOpen" in d),
+      S.statsAnswer({ engine: "x", period: { from: "2026-09-01", to: "2026-09-30" }, ids: ["quay-lamps"] }, () => sgSep).catalogs.length],
+     [2, 1, false, 0]);
+  eq("a day the shell names as held before the desk joined is in no span, also once its date has come",
+     S.statsDoc(sp, { period: { from: "2026-12-01", to: "2026-12-31", not: ["2026-12-09"] } }).cards, [{ id: "c-tide", n: 1, at: "2026-12-05" }]);
 }
 
 function catalogIdentityTests() {

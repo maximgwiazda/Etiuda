@@ -97,7 +97,7 @@ function newDesk(name, folder, src, team) {
   fs.mkdirSync(ud, { recursive: true });
   fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify(Object.assign({ kind: "etiuda-desk", schema: 1,
     keys: { eCatalogFolder: folder, eUiLang: "en", eAgent: "North desk" } },
-    team ? { teamPins: { [team]: { keyId: LEAD_PIN.keyId, public: LEAD_PIN.public } }, teamSince: { [team]: "2026-01-01" } } : {})), "utf8");
+    team ? { teamPins: { [team]: { keyId: LEAD_PIN.keyId, public: LEAD_PIN.public } }, teamSince: { [team]: { from: "2026-01-01", not: [] } } } : {})), "utf8");
   return loadDesk(ud, src);
 }
 const folder = name => { const f = path.join(LAB, name); fs.mkdirSync(f, { recursive: true }); return f; };

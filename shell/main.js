@@ -2095,13 +2095,21 @@ function reasonForAsk(askId, forced) {
   statsAsks.delete(id);
   return why || "counts";
 }
-/* What the page is asked for: the span's days from the first this desk may send, and the catalogs it may send counts of. */
+/* No event says that a held file may be read again. */
+let statsLookTimer = null;
+function statsLookAgain() {
+  if (statsLookTimer) return;
+  statsLookTimer = setTimeout(() => { statsLookTimer = null; if (!quitting) tryLiveStats(statsWin); }, STATS_PACE_MS);
+  if (statsLookTimer.unref) statsLookTimer.unref();
+}
+/* What the page is asked for: the span's days from the first this desk may send, those among them it may not, and the catalogs it may
+   send counts of. */
 function statsAskOf(may) {
   const ids = new Set(may.catalogs);
   may.held.forEach(h => ids.add(h.id));
   deskLibrary.forEach(r => { if (r.id) ids.add(String(r.id)); });
   Object.keys(catalogLineage).forEach(id => ids.add(id)); /* a copy grown from a team catalog counts under an id of its own */
-  return { from: statsFrom(may), to: statsPeriod.to, catalogs: Array.from(ids).filter(may.may).sort() };
+  return { from: statsFrom(may), to: statsPeriod.to, not: statsFirstDay(may.team).not, catalogs: Array.from(ids).filter(may.may).sort() };
 }
 function askStats(win, why, judge) {
   if (!statsPeriod) return;
@@ -2178,35 +2186,40 @@ function statsJudge() {
   const use = teamUse();
   if (use.away) return { on: false, away: true, may: () => true };
   if (!use.member || use.stale || !use.seal) return { on: false, may: id => !statsCatalogPrivate(id) };
-  const held = heldJudged(use);
-  return { on: true, team: use.seal.team, catalogs: use.catalogs, held: held, may: id => {
-    if (typeof id !== "string" || !id || !idListedIn(id, use.catalogs)) return false; /* plant:stats-offered */
+  const unread = [], held = heldJudged(use, unread), inUse = inUseCatalogId();
+  /* A catalog whose file cannot be read stays out until it can; where the id was never known, every one but the catalog in use. */
+  const shut = id => unread.some(u => (u ? u === id : id !== inUse)); /* plant:stats-unread-out */
+  if (unread.length) statsLookAgain();
+  return { on: true, team: use.seal.team, catalogs: use.catalogs, held: held, shut: unread.length > 0, may: id => {
+    if (typeof id !== "string" || !id || !idListedIn(id, use.catalogs) || shut(id)) return false; /* plant:stats-offered */
     const here = held.filter(h => h.id === id);
     return here.length ? here.every(h => h.team || (h.former && !statsCatalogPrivate(id))) : !statsCatalogPrivate(id);
   } };
 }
-/* THE FIRST DAY THIS DESK SENDS TO `team`, kept with the membership (teamSince): the day it was admitted, or the next one where
-   something had been counted that day already. Where none is kept and none can be set yet, nothing up to today is sent. */
+/* THE FIRST DAY THIS DESK SENDS TO `team`, kept with the membership (teamSince) as {from, not}: the day it was admitted, or the next one
+   where something had been counted that day already. Where none is kept and none can be set yet, nothing up to today is sent. */
 function statsFirstDay(team) {
   teamSinceSettle(team);
-  return teamSince[team] || statsShiftYmd(channelYmd(statsNow()), 1);
+  return teamSince[team] || { from: statsShiftYmd(channelYmd(statsNow()), 1), not: [] };
 }
 function statsFrom(may) {
-  const first = statsFirstDay(may.team);
+  const first = statsFirstDay(may.team).from;
   return statsPeriod.from > first ? statsPeriod.from : first;
 }
-/* The day after the newest this desk has counted, or today where that is later: a clock standing back at the admission would
-   otherwise let in days counted before it. Counts that do not read may be today's. */
-function statsFirstFree() {
-  const today = channelYmd(statsNow());
-  let newest = "";
+/* Today, or tomorrow where something is counted today or the counts do not read. `not` are the days from then on that hold counts already,
+   made while the clock stood ahead: they never count for this membership, also once their date comes. `was` is a first day now later
+   than tomorrow, since the clock stood ahead when it was set; the days counted from it on came after the joining. */
+function statsFirstFree(was) {
+  const today = channelYmd(statsNow()), held = new Set();
+  let counted = false;
   Object.keys(deskKeys || {}).filter(k => STORE_COUNT_RE.test(k)).forEach(k => {
     try {
       const v = JSON.parse(deskKeys[k]), days = /Stats$/.test(k) ? v && v.days : v;
-      Object.keys(days || {}).forEach(d => { if (ymdReal(d) && d > newest) newest = d; });
-    } catch { if (today > newest) newest = today; }
+      Object.keys(days || {}).forEach(d => { if (ymdReal(d)) held.add(d); });
+    } catch { counted = true; }
   });
-  return newest >= today ? statsShiftYmd(newest, 1) : today;
+  const from = counted || held.has(today) ? statsShiftYmd(today, 1) : today; /* plant:stats-first-free */
+  return { from: from, not: Array.from(held).filter(d => d >= from && (!was || d < was.from)).concat(was ? was.not : []).sort() }; /* plant:stats-ahead-days */
 }
 /* Sets the first day once this desk is on the team, and lets it go once the roster no longer names it, so a return sets it anew. */
 function teamSinceSettle(team) {
@@ -2216,8 +2229,10 @@ function teamSinceSettle(team) {
     if (teamSince[team]) { delete teamSince[team]; persistDeskEnvelope(); }
     return;
   }
-  if (teamSince[team] || !teamPinStands(team) || !newestEpoch(team) || (teamJoin && teamJoin.team === team)) return;
-  teamSince[team] = statsFirstFree();
+  const was = teamSince[team];
+  if (was && was.from <= statsShiftYmd(channelYmd(statsNow()), 1)) return; /* plant:stats-first-late */
+  if (!teamPinStands(team) || !newestEpoch(team) || (teamJoin && teamJoin.team === team)) return;
+  teamSince[team] = statsFirstFree(was);
   persistDeskEnvelope();
 }
 /* One catalog's counts, rebuilt field by field, the rows in one order so the same counts are the same text. */
@@ -2243,8 +2258,6 @@ function statsEntry(c, rev, first) {
     pairs.push({ from: p.from, to: p.to, n: p.n | 0 });
   });
   if (pairs.length) out.pairs = pairs;
-  if ((c.suggestTaken | 0) > 0) out.suggestTaken = c.suggestTaken | 0;
-  if ((c.suggestOpen | 0) > 0) out.suggestOpen = c.suggestOpen | 0;
   return out;
 }
 const statsRev = n => (Number.isSafeInteger(n) && n > 0 ? n : 0);
@@ -2256,7 +2269,7 @@ function statsEntries(data, may, first, use) {
     if (!c || typeof c !== "object" || typeof c.id !== "string" || out.has(c.id) || !may.may(c.id)) return; /* plant:pcm-stats-whole */
     const inUse = !!use && use.id === c.id;
     const e = statsEntry(c, inUse ? use.rev : statsRev(Object.values(catalogRevs[c.id] || {}).reduce((hi, n) => Math.max(hi, n), 0)), first);
-    if (inUse || e.cards.length || e.intents.length || e.misses || e.pairs || e.suggestTaken || e.suggestOpen || Object.keys(e.langs).length) out.set(c.id, e);
+    if (inUse || e.cards.length || e.intents.length || e.misses || e.pairs || Object.keys(e.langs).length) out.set(c.id, e);
   });
   return Array.from(out.values()).sort((a, b) => (a.id < b.id ? -1 : 1));
 }
@@ -2278,6 +2291,11 @@ function statsCut(out) {
     out.cut = true;
   }
 }
+/* How long the pace still holds, in milliseconds: the page is told, and sums nothing until then. */
+function statsPaceLeft(now) {
+  const left = statsLastWrite ? statsLastWrite + STATS_PACE_MS - now.getTime() : 0;
+  return Math.min(Math.max(left, 0), STATS_PACE_MS);
+}
 function writeStatsAnswer(text, askId, forced) {
   const why = reasonForAsk(askId, forced);
   if (!statsSpan || !statsPeriod) return { ok: false };
@@ -2291,11 +2309,12 @@ function writeStatsAnswer(text, askId, forced) {
   const bypass = why === "span" || why === "midnight" || why === "close";
   if (!bypass && statsLastWrite && (now.getTime() - statsLastWrite) < STATS_PACE_MS) {
     statsHeld = String(text || "");
-    return { ok: true, paced: true, why: why };
+    return { ok: true, paced: true, why: why, wait: statsPaceLeft(now) };
   }
-  const may = statsJudge(), first = may.on ? statsFirstDay(may.team) : "";
-  /* Counts summed from an earlier day than this desk may send, asked for before that day was set: never written, and asked for again. */
-  if (first && !(data.period && ymdReal(data.period.from) && data.period.from >= statsFrom(may))) { statsHeld = null; statsAsked = ""; return { ok: false }; } /* plant:stats-first-day */
+  const may = statsJudge(), day = may.on ? statsFirstDay(may.team) : null, first = day ? day.from : "";
+  /* Counts summed over a day this desk may not send, asked for before its first day was set: never written, and asked for again. */
+  const not = data.period && Array.isArray(data.period.not) ? data.period.not : [];
+  if (first && !(data.period && ymdReal(data.period.from) && data.period.from >= statsFrom(may) && day.not.every(d => not.indexOf(d) >= 0))) { statsHeld = null; statsAsked = ""; return { ok: false }; } /* plant:stats-first-day */
   const out = {
     format: 1,
     kind: "etiuda-statistics",
@@ -2310,8 +2329,9 @@ function writeStatsAnswer(text, askId, forced) {
   /* The box is part of what was written, so the same figures under a new box are sealed again. */
   let got = statsSeal();
   const key = statsContentKey(out) + (got && got.seal ? "\n" + statsSealKey(got.seal) : ""); /* plant:stats-seal-key */
-  if (key === statsWroteKey) { statsHeld = null; return { ok: true, unchanged: true }; }
+  if (key === statsWroteKey) { statsHeld = null; return { ok: true, unchanged: true, wait: statsPaceLeft(now) }; }
   if (got && got.away) { statsHeld = String(text || ""); return { ok: false }; }
+  if (!may.on) statsAsked = ""; /* asked again once the team's key is here */ /* plant:stats-key-later */
   if (!got || !got.seal) return { ok: false };
   if (statsBoxKept(got.seal)) return { ok: false };
   const at = statsFile();
@@ -2335,12 +2355,13 @@ function writeStatsAnswer(text, askId, forced) {
     return { ok: false };
   }
   statsHeld = null;
+  if (may.shut) statsAsked = JSON.stringify(statsAskOf(may)); /* what was left out is asked for once its file reads */
   statsWroteKey = key;
   statsWroteText = String(text || "");
   try { statsNamedNote(names); } catch { /* the longer list stays */ }
   statsLastWrite = now.getTime();
   statsSealNote(got.seal);
-  return { ok: true, sync: out.sync, syncMs: now.getTime(), why: why };
+  return { ok: true, sync: out.sync, syncMs: now.getTime(), why: why, wait: statsPaceLeft(now) };
 }
 /* The span file, if it verifies. Anything else is left unadopted: a bad replacement does not write and does not
    delete the answer already sealed. A missing file is not a new span either. A span once adopted that is gone or no
@@ -2388,7 +2409,7 @@ function withdrawPrivateStats(judge) {
   const may = judge ? judge() : statsJudge();
   if (named.every(may.may)) return; /* plant:pcm-withdraw-named */
   if (statsSpan && statsPeriod && may.on) {
-    const held = statsWroteText, r = writeStatsAnswer(held || JSON.stringify({ period: { from: statsFrom(may) }, catalogs: [] }), "", "close");
+    const held = statsWroteText, r = writeStatsAnswer(held || JSON.stringify({ period: { from: statsFrom(may), not: statsFirstDay(may.team).not }, catalogs: [] }), "", "close");
     if (r && r.ok) { if (!held) askStats(statsWin, "span", may); return; }
   }
   const at = statsFile();
@@ -4205,16 +4226,33 @@ function idTeamHere(id, judged) {
   if (!held) { const use = teamUse(); if (!(use.member && use.seal)) return true; held = heldJudged(use); }
   return held.filter(h => h.id === id).every(h => h.team);
 }
+const heldFileIds = new Map();                 // catalog file -> the id it held when last read, "" where it was none this desk opens
+const heldUnread = new Set();                  // the files another program held at the last look
 /* The catalogs this desk holds, the catalog in use and every file in the catalog folder it can open, each {id, pin, team}, `team`
    being the shell's own teamListedDoc answer for the team `use` names: what the page is told a row is (contentView's teamPins), so
    it never derives the rule itself. A file's grew chain is judged, never learned (lineageAsked), since a teammate can write the
-   folder. */
-function heldJudged(use) {
-  const out = [], seen = new Set();
+   folder. `own` is a catalog known not to be the team's: nobody the team has trusted signed it. `unread`, where given, takes the id of
+   each file that cannot be read now, "" where that was never known. */
+function heldJudged(use, unread) {
+  const out = [], seen = new Map();
   if (!(use && use.member && use.seal)) return out;
   const texts = [loadedText];
   for (const file of ecFilesIn(catalogFolder())) {
-    try { if (fs.statSync(file).size <= BRANCH_TEXT_MAX) texts.push(catalogRead(fs.readFileSync(file, "utf8")).json); } catch { /* not one this desk opens */ }
+    let text = "";
+    try {
+      if (fs.statSync(file).size > BRANCH_TEXT_MAX) continue;
+      text = heldUnread.has(file) ? fs.readFileSync(file, "utf8") : readOwn(file, "utf8"); /* one already found held is not waited for again */
+      heldUnread.delete(file);
+    } catch (e) {
+      if (e.code === "ENOENT") continue;
+      heldUnread.add(file);
+      if (unread && heldFileIds.get(file) !== "") unread.push(heldFileIds.get(file) || ""); /* plant:held-unread */
+      continue;
+    }
+    try { text = catalogRead(text).json; } catch { text = ""; /* not one this desk opens */ }
+    const d = text ? catalogDocIn(text) : null;
+    heldFileIds.set(file, d && typeof d.id === "string" ? d.id : "");
+    texts.push(text);
   }
   const was = lineageAsked;
   lineageAsked = was || {};
@@ -4225,13 +4263,19 @@ function heldJudged(use) {
       let pin = "";
       try { pin = signedSha(doc); } catch { pin = ""; }
       if (!PIN_RE.test(pin) || seen.has(pin)) continue;
-      seen.add(pin);
       let team = false;
       team = teamListedDoc(doc, use); /* plant:pcm-team-pins */
       /* `former`: a listed catalog a lead before this one signed, which a handover leaves in use until the next edition. */
       const former = !team && use.catalogs.indexOf(doc.id) >= 0 && forkChain(use.seal.team, null).some(k => catalogSigValid(doc, k.public, k.keyId) === true);
-      out.push({ id: doc.id, pin: pin, team: team, former: former });
+      /* A key this desk once took an edition of this catalog under is the team's too, an author since taken off it among them. */
+      const signed = team || former || Object.keys(catalogRevs[doc.id] || {}).some(pub => catalogSigValid(doc, pub) === true); /* plant:held-signed-once */
+      const row = { id: doc.id, pin: pin, team: team, former: former, own: false };
+      seen.set(pin, { row: row, signed: signed, from: use.catalogs.indexOf(doc.id) < 0 && doc.grew && doc.grew.id ? String(doc.grew.sha || "") : null });
+      out.push(row);
     }
+    /* A copy is as its source is, and says nothing where that is not held here. */
+    const own = (pin, left) => { const h = seen.get(pin); return !!h && left > 0 && !h.row.team && (h.from === null ? !h.signed : own(h.from, left - 1)); };
+    seen.forEach((h, pin) => { h.row.own = own(pin, 8); });
   } finally { lineageAsked = was; }
   return out;
 }
@@ -4538,7 +4582,7 @@ function tryHeldUse() {
    epoch's key is kept, so an edition sealed before a new epoch still opens. */
 const TEAM_MAX = 1024 * 1024;
 let teamPins = {};                             // team id -> {keyId, public}: the lead's key, once trusted
-let teamSince = {};                            // team id -> the first day whose counts this desk sends it, while it is on the team (statsFirstDay)
+let teamSince = {};                            // team id -> {from, not:[days]}: the first day whose counts this desk sends it, and the later ones it never does (statsFirstDay)
 let teamKeys = {};                             // team id -> {epoch: the team key sealed by safeStorage, base64}
 let teamEpochSeen = {};                        // team id -> the highest epoch heeded, kept when teamKeys is empty
 let teamRoster = {};                           // team id -> {epoch, desks, entries}: the desk ids, and each desk whole {id, name, box, key}, of the file heeded at that epoch
@@ -6639,12 +6683,14 @@ function contentView(read) {
   /* `listed`: the team's catalogs, by id. `teamCatalogPins`: the signed pins of the catalogs this desk holds that are the team's, by the
      shell's own teamListedDoc (heldJudged), which is all the page reads to say a row is the team's. `private`: the marks that hold,
      so the page is never told Private for a catalog this desk sends as the team's (idTeamHere); a mark it leaves out stays kept.
-     `away`: the catalog folder cannot be reached, so its files and its team file are not being read. */
+     `away`: the catalog folder cannot be reached, so its files and its team file are not being read. `ownPins`: the held catalogs known
+     not to be the team's, whose days of use are kept off its statistics for good; none while the team file is away or ahead of the key. */
   const use = team ? teamUse() : null;
   const judged = use && use.member && use.seal && use.seal.team === team ? heldJudged(use) : [];
   return { team: team, away: !branchRootReady(catalogFolder()),
     private: Array.from(catalogPrivate).filter(id => !team || !idTeamHere(id, judged)).sort(), listed: team && Array.isArray(doc.catalogs) ? doc.catalogs.map(String) : [], /* plant:pcm-view-sent */
-    teamCatalogPins: judged.filter(h => h.team).map(h => h.pin).sort() };
+    teamCatalogPins: judged.filter(h => h.team).map(h => h.pin).sort(),
+    ownPins: use && !use.stale ? judged.filter(h => h.own).map(h => h.pin).sort() : [] }; /* plant:own-pins-known */
 }
 /* The agent marks a catalog private by its id, or takes the mark off. */
 function markPrivate(id, on) {
@@ -7826,7 +7872,8 @@ function deskFilesRead(written) {
         teamPins[t] = { keyId: p.keyId, public: p.public };
     });
     if (doc && table(doc.teamSince)) Object.keys(doc.teamSince).forEach(t => {
-      if (SEALED_TEAM_RE.test(t) && ymdReal(doc.teamSince[t])) teamSince[t] = doc.teamSince[t];
+      const s = doc.teamSince[t];
+      if (SEALED_TEAM_RE.test(t) && table(s) && ymdReal(s.from) && Array.isArray(s.not) && s.not.every(ymdReal)) teamSince[t] = { from: s.from, not: s.not };
     });
     if (doc && table(doc.teamKeys)) Object.keys(doc.teamKeys).forEach(t => {
       const k = doc.teamKeys[t];
