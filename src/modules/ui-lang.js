@@ -303,7 +303,7 @@ UI_STRINGS.pl={
   "Settings names a file where the catalog folder should be, so nothing was opened. The folder can be chosen again from the Library.":"W Ustawieniach wskazano plik tam, gdzie powinien być folder z plikami katalogów, więc niczego nie otwarto. Folder można wybrać ponownie w Bibliotece.",
   "This computer did not open the catalog folder just now. Clicking the link again tries again.":"Ten komputer nie otworzył teraz folderu z plikami katalogów. Można spróbować ponownie, klikając ten sam link.",
   "{FILE} could not be saved.":"Nie udało się zapisać pliku {FILE}.",
-  "Nothing was saved.":"Niczego nie zapisano.",
+  "Nothing was saved: the work on this computer belongs to another account.":"Niczego nie zapisano: praca na tym komputerze należy do innego konta.",
   "In the reply \"{TITLE}\", the line {LINE} is in square brackets but does not mark a step or an alternative, so it will be shown as text.":"W odpowiedzi \"{TITLE}\" wiersz {LINE} jest w nawiasach kwadratowych, ale nie oznacza kroku ani wariantu, więc będzie widoczny jako tekst.",
   "The line {LINE} marks a step or an alternative, and this reply is a single text. Change or remove that line.":"Wiersz {LINE} oznacza krok albo wariant, a ta odpowiedź to jeden tekst. Należy zmienić albo usunąć ten wiersz.",
   "Other such lines: {N}.":"Inne takie wiersze: {N}.",
