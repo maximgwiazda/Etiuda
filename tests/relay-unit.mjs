@@ -6720,8 +6720,10 @@ async function main() {
        What waits for a team's authors bounded apart from the answers kept added one refusal, passed-full (403): its reason word and its STATUS row.
        With it, and outside what is digested, the author's list names each text's hash, and an answer stays when its permission ends or the leader takes the item back.
        The "member" mark's row gone from CERT_MARKS moved it: no Studio joins another leader's team, so no certificate carries it.
-       A reason of the reader's own, newer-form, moved it: a program says it of a file it cannot read yet, and no relay ever answers it. */
-    const WIRE_SHA = "d9453877f05785b474455dbb2e26f7c7d2995fd47d33ba92fc200bd0fc2ad036";
+       A reason of the reader's own, newer-form, moved it: a program says it of a file it cannot read yet, and no relay ever answers it.
+       A freed notice's entry saying its person was removed moved it: `removed`, which a relay before it refuses with the whole notice, and `back`, its
+       role given back, alike. */
+    const WIRE_SHA = "b028d884117d6a7fbdb71ee4c79b260731727c67e6df1556d40f9f9a46ca4ff0";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));
