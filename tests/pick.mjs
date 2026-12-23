@@ -1399,10 +1399,10 @@ try {
       const runToggle = async src => {
         const calls = [];
         new Function("pickWin", "pickOpening", "theWindow", "hidePickNote", "pickPress", "pickTarget", "caretSelection",
-          "pickWithClip", "hidePicker", "pickTrace", "signinWorksNow", "focusDesk", src + "\npickToggle();")(
+          "pickWithClip", "hidePicker", "pickTrace", "signinWorksNow", "signinApart", "focusDesk", src + "\npickToggle();")(
           null, false, { isDestroyed: () => false }, () => {}, 0, null,
           () => Promise.resolve({ words: "the words", editable: true, fact: "editable", reason: "" }),
-          (p, w, text, sel, editable) => calls.push([text, sel, editable]), () => {}, () => {}, () => true, () => {});
+          (p, w, text, sel, editable) => calls.push([text, sel, editable]), () => {}, () => {}, () => true, () => false, () => {});
         await tick(20);
         return calls;
       };
