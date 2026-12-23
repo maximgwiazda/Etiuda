@@ -109,7 +109,8 @@ function signinRead(v){
     computers: signedIn && o.computers && Number.isSafeInteger(o.computers.held) && Number.isSafeInteger(o.computers.of) && o.computers.of>=1 && o.computers.of<=16
       && o.computers.held>=0 && o.computers.held<=o.computers.of ? {held:o.computers.held, of:o.computers.of} : null, /* plant:read-computers */
     trials: signedIn ? signinTrialsRead(o.trials) : null,
-    registered: o.registered===true /* plant:read-registered */
+    registered: o.registered===true, /* plant:read-registered */
+    others: o.others===true
   };
 }
 function signinInvitedRead(v){
@@ -848,8 +849,9 @@ function doorLaterHtml(v, ds){
   /* A computer that keeps its account refuses a Sign out, so none is offered. */
   const leave=signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out", true)];
   const quiet=managedFull ? [] : replaced || unchecked ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave); /* plant:door-freed-again */
-  const out=ds.state!=="waiting" && !managedFull;
-  const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save>'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
+  /* Where another account's work is still in place (the shell's resetOthersHere), nothing on the desk is this one's to save. */
+  const out=ds.state!=="waiting" && !managedFull && !v.others;
+  const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save data-signin-act="save-own">'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
   const p=signinParts(v), address=accountAddress();
   /* Who is signed in: the name, and under it the address where the sign-in brought one. */
   const right=signinIdentHtml({initial:p.initial, picture:p.picture, name:p.name, sub:address||p.sub, off:p.off})

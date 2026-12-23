@@ -1134,14 +1134,24 @@ for (const [id, name, desc] of RUN_LIST) {
 /* Five additional cross-checks to confirm no state leaks wrong controls or words. */
 check((() => { try { return doorHtml(P, VIEWS.trialOver, "en").includes("data-door-save") && doorHtml(P, VIEWS.first, "en").includes("sgn-provs") && !doorHtml(P, VIEWS.waiting, "en").includes("data-door-save") && !doorHtml(P, VIEWS.first, "en").includes("data-door-save"); } catch { return false; } })(),
   "dd22 way-out button appears only on states 3, 3b and 5");
-check((() => { try { return doorHtml(P, VIEWS.trialOver, "en").includes('data-door-save'); } catch { return false; } })(),
-  "dd23 way-out Save button carries data-door-save with no click handler in signin.js");
+check((() => { try { return doorHtml(P, VIEWS.trialOver, "en").includes('data-door-save') && !doorHtml(P, Object.assign({}, VIEWS.trialOver, { others: true }), "en").includes("data-door-save"); } catch { return false; } })(),
+  "dd23 way-out Save button stands on an ended trial's door, and not where another account's work is still in place");
 check((() => { try { return !fs.readFileSync(SIGNIN_PATH, "utf8").includes("The team's lead sees no name or address") && !fs.readFileSync(SETTINGS_PATH, "utf8").includes("Held by this account"); } catch { return false; } })(),
   "dd24 retired untrue privacy sentence and Held by this account absent from signin.js and settings.js");
 check((() => { try { const s = fs.readFileSync(SIGNIN_PATH, "utf8"); return (s.match(/B-3a feeds this/g) || []).length >= 2; } catch { return false; } })(),
   "dd25 deskDoorState marks closest-field fallbacks with B-3a feeds this");
-check((() => { try { const s = fs.readFileSync(SIGNIN_PATH, "utf8"); return s.includes("data-door-save") && !/data-door-save[^>]*onclick|dataset\.doorSave|getAttribute\(["']data-door-save/.test(s); } catch { return false; } })(),
-  "dd26 Save your own work as files button has no handler in B-3b");
+check((() => {
+  const was = hooks.saveOwnWork;
+  try {
+    const act = (/data-door-save data-signin-act="([^"]*)"/.exec(doorHtml(P, VIEWS.trialOver, "en")) || [])[1];
+    let saved = 0, click = null;
+    hooks.saveOwnWork = () => { saved++; };
+    P.signinClicks({ addEventListener: (k, fn) => { click = fn; } });
+    const b = { dataset: { signinAct: act }, hasAttribute: () => false };
+    click({ target: { closest: q => (q === "button" ? b : null) } });
+    return act === "save-own" && saved === 1;
+  } catch { return false; } finally { hooks.saveOwnWork = was; }
+})(), "dd26 a press on Save your own work as files saves the person's own work");
 
 /* ---- Plants: swapping each tagged line in memory turns its check red. ---- */
 async function plantedMod(filePath, swap) {
@@ -1210,7 +1220,7 @@ if (!PLANTS_OFF) {
     ["+(v.keeps===false ? '<p class=\"sgn-cap\" data-door-keeps>'", "+(true ? '<p class=\"sgn-cap\" data-door-keeps>'"],
     "state1_en");
   await plant("ddp6", SIGNIN_PATH,
-    ["const wayOut=out ? '<div class=\"door-out\"><button type=\"button\" class=\"btn\" data-door-save>'", "const wayOut=false ? '<div class=\"door-out\"><button type=\"button\" class=\"btn\" data-door-save>'"],
+    ["const wayOut=out ? '<div class=\"door-out\">", "const wayOut=false ? '<div class=\"door-out\">"],
     "state3_en");
   await plant("ddp7", SIGNIN_PATH,
     ["if(ds.state!==\"ended\") return {shown:false, dot:false, text:\"\", tip:\"\"}; /* plant:door-band-ended */", "return {shown:false, dot:false, text:\"\", tip:\"\"};"],

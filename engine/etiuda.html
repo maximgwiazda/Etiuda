@@ -19629,6 +19629,7 @@ What is typed here stays in this browser.`;
     const h = eHost();
     if (!h || typeof h.chooseOwnSave !== "function" || typeof h.writeOwnSave !== "function") return null;
     const chosen = await Promise.resolve(h.chooseOwnSave(String(title || "")));
+    if (chosen && chosen.refused) return { canceled: false, ok: false, name: String(files && files[0] && files[0].name || ""), saved: [] };
     if (!chosen || !chosen.dir) return { canceled: true };
     const saved = [];
     try {
@@ -36507,8 +36508,9 @@ What is typed here stays in this browser.`;
       computers: signedIn && o.computers && Number.isSafeInteger(o.computers.held) && Number.isSafeInteger(o.computers.of) && o.computers.of >= 1 && o.computers.of <= 16 && o.computers.held >= 0 && o.computers.held <= o.computers.of ? { held: o.computers.held, of: o.computers.of } : null,
       /* plant:read-computers */
       trials: signedIn ? signinTrialsRead(o.trials) : null,
-      registered: o.registered === true
+      registered: o.registered === true,
       /* plant:read-registered */
+      others: o.others === true
     };
   }
   function signinInvitedRead(v) {
@@ -37337,8 +37339,8 @@ What is typed here stays in this browser.`;
     const note = buyOffered() || managedFull || freed || replaced || unchecked ? "" : '<p class="sgn-cap door-nobuy">' + esc(t("A team leader's invitation gives a seat and appears here.")) + "</p>";
     const leave = signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out", true)];
     const quiet = managedFull ? [] : replaced || unchecked ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave);
-    const out = ds.state !== "waiting" && !managedFull;
-    const wayOut = out ? '<div class="door-out"><button type="button" class="btn" data-door-save>' + esc(t("Save your own work as files…")) + '</button><p class="sgn-cap">' + esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved.")) + "</p></div>" : "";
+    const out = ds.state !== "waiting" && !managedFull && !v.others;
+    const wayOut = out ? '<div class="door-out"><button type="button" class="btn" data-door-save data-signin-act="save-own">' + esc(t("Save your own work as files…")) + '</button><p class="sgn-cap">' + esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved.")) + "</p></div>" : "";
     const p = signinParts(v), address = accountAddress();
     const right = signinIdentHtml({ initial: p.initial, picture: p.picture, name: p.name, sub: address || p.sub, off: p.off }) + (v.invited && v.invited.length ? signinInvitedHtml(v.invited, signinJoinRefused) : signinJoinRefused ? signinJoinRefusedHtml() : "") + '<div class="sgn-acts door-acts">' + acts + quiet.join("") + "</div>" + note + wayOut;
     return doorScreen(doorLeftLater(doorLaterLine(v, ds)), right, "");
