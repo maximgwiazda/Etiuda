@@ -10109,7 +10109,7 @@ function signinTraceSaid(res, hide) {
   return { status: res ? res.status : undefined, error: o.error, error_description: o.error_description, error_codes: o.error_codes, reason: o.reason,
     detail: j ? "" : "the answer is not JSON" };
 }
-/* The ID token's claims in a provider's answer `res`, as the trace names them when the desk refuses it: issuer, audience, tenant,
+/* The ID token's claims in a provider's answer `res`, as the trace names them when the desk refuses it: issuer (its host), audience, tenant,
    expiry against `now`, and whether its nonce is absent, this sign-in's (`nonce`), or another. */
 function signinTraceClaims(res, nonce, now) {
   let j = null;
@@ -10117,7 +10117,7 @@ function signinTraceClaims(res, nonce, now) {
   const c = j && typeof j.id_token === "string" ? signinClaims(j.id_token) : null;
   if (!c) return "no ID token that reads";
   const n = c.nonce === undefined ? "none" : nonce && signinSame(c.nonce, nonce) ? "this sign-in's" : "another";
-  return "iss " + String(c.iss) + ", aud " + [].concat(c.aud).join(" ") + ", tid " + String(c.tid === undefined ? "none" : c.tid)
+  return "iss " + String(c.iss).replace(/^https?:\/\//, "").split("/")[0] + ", aud " + [].concat(c.aud).join(" ") + ", tid " + String(c.tid === undefined ? "none" : c.tid)
     + ", expires in " + Math.round(Number(c.exp) - now / 1000) + " s, nonce " + n;
 }
 function signinTrace(io, provider, step, shown, said, hide) {

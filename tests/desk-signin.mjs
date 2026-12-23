@@ -7113,7 +7113,7 @@ CASES.traceAuthorize = async s => {
     && stray.got.reason === "signin-state" && /authorize: signin-state$/.test(l3);
 };
 /* The token door's refusal: error, error_description and error_codes, with the code, the verifier, the secret, every token in the
-   answer and any JWT read [hidden], even where the description repeats them; a refused ID token names its claims; a success says
+   answer and any JWT read [hidden], even where the description repeats them; a refused ID token names its claims, the issuer by its host; a success says
    whether a refresh token came, and nothing of it. */
 CASES.traceToken = async s => {
   const loose = jwt({ planted: "a JWT standing alone" });
@@ -7123,14 +7123,15 @@ CASES.traceToken = async s => {
   const bad = await traceFlow(s, okLoop, refuse, true);
   const good = await traceFlow(s, okLoop, seen => answer({ id_token: jwt(gClaims(seen.nonce)), refresh_token: T_RT, access_token: T_AT }), true);
   const none = await traceFlow(s, okLoop, seen => answer({ id_token: jwt(gClaims(seen.nonce)) }), true);
-  const aud = await traceFlow(s, okLoop, seen => answer({ id_token: jwt(Object.assign(gClaims(seen.nonce), { aud: "someone-else-0000" })), refresh_token: T_RT }), true);
+  const aud = await traceFlow(s, okLoop, seen => answer({ id_token: jwt(Object.assign(gClaims(seen.nonce), { aud: "someone-else-0000",
+    iss: "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0" })), refresh_token: T_RT }), true);
   const lb = bad.lines[0] || "", lg = good.lines[0] || "", ln = none.lines[0] || "", la = aud.lines[0] || "";
   return bad.got.reason === "signin-refused" && bad.lines.length === 1 && lb.indexOf("token: signin-refused") > 0 && lb.indexOf("status=401") > 0
     && lb.indexOf("error=invalid_client") > 0 && lb.indexOf("AADSTS7000218: The request body") > 0 && lb.indexOf("error_codes=7000218") > 0
     && hidesAll(lb, bad.seen, [loose]) && (lb.match(/\[hidden\]/g) || []).length >= 6
     && good.got.ok === true && /token: ok \| status=200 \| detail=refresh token given$/.test(lg) && hidesAll(lg, good.seen)
     && none.got.ok === true && /detail=refresh token none$/.test(ln)
-    && aud.got.reason === "signin-token" && la.indexOf("aud someone-else-0000") > 0 && la.indexOf("nonce this sign-in's") > 0 && hidesAll(la, aud.seen);
+    && aud.got.reason === "signin-token" && la.indexOf("detail=iss login.microsoftonline.com, aud someone-else-0000") > 0 && la.indexOf("nonce this sign-in's") > 0 && hidesAll(la, aud.seen);
 };
 /* The quiet refresh: the provider's refusal with the refresh token and the secret hidden; a success says whether the new ID token
    carries a nonce and whether the refresh token was replaced. */
@@ -7207,7 +7208,7 @@ const TRACE_LEGS = [
   ["dt7", "traceNothing", "the line can print no token, code or address, whoever wrote what it repeats: opaque tokens and codes, e-mail addresses and web addresses read [hidden] though the hide list never had them, a provider's own code and ids and a net error stay; the licence service's and store/end's echoes of what they were sent are hidden"],
   ["dt1", "traceDefault", "the trace is off unless ETIUDA_SIGNIN_TRACE is \"1\": otherwise signinIo carries none and a refused sign-in writes nothing to the console or either stream; on, one line through console.error"],
   ["dt2", "traceAuthorize", "a refusal at the loopback traces its error and error_description with the reason shown; a stray state traces nothing of the reply"],
-  ["dt3", "traceToken", "the token door's refusal traces status, error, error_description and error_codes, never the code, verifier, secret, a token or a JWT, even echoed; a refused ID token names its claims; a success says whether a refresh token came"],
+  ["dt3", "traceToken", "the token door's refusal traces status, error, error_description and error_codes, never the code, verifier, secret, a token or a JWT, even echoed; a refused ID token names its claims, the issuer by its host; a success says whether a refresh token came"],
   ["dt4", "traceRenew", "the quiet refresh traces the provider's refusal with its token and the secret hidden, whether the new ID token carries a nonce, and a failed connection's message"],
   ["dt5", "traceService", "the licence service's refusal traces its status and its own reason, the ID token hidden; a failed connection and a success are named"],
   ["dt6", "declined", "AADSTS65004 at the loopback is signin-cancelled, whatever the error beside it, the person's own Cancel; AADSTS65001, 90094 and consent_required stay signin-notallowed"],
