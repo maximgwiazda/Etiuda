@@ -188,7 +188,7 @@ function replay(nsh, entry, fsys, vars, args, more) {
       else if (l === "${EndIf}") { /* the block above */ }
       else if (op === "StrCmp") go(val(t[1]).toLowerCase() === val(t[2]).toLowerCase() ? t[3] : t[4]);
       else if (op === "IntCmp") { const a = parseInt(val(t[1]), 0) || 0, b = parseInt(val(t[2]), 0) || 0; go(a === b ? t[3] : a < b ? t[4] : t[5]); }
-      else if (op === "IntOp") { const a = parseInt(val(t[2]), 0) || 0, b = parseInt(val(t[4]), 0) || 0; V[t[1]] = String(t[3] === "&" ? a & b : t[3] === "+" ? a + b : NaN); }
+      else if (op === "IntOp") { const a = parseInt(val(t[2]), 0) || 0, b = parseInt(val(t[4]), 0) || 0; V[t[1]] = String(t[3] === "&" ? a & b : t[3] === "+" ? a + b : t[3] === "-" ? a - b : NaN); }
       else if (op === "FindFirst") {
         const p = val(t[3]), cut = p.lastIndexOf("\\"), d = fullOf(p.slice(0, cut)), mask = p.slice(cut + 1);
         const re = new RegExp("^" + mask.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$", "i");
@@ -893,8 +893,8 @@ const failLog = nsh => {
   const quiet = !!tryOr(() => runFailLog(nsh, ["24", "x", "none"], held, "T"), null) && held.map.size === 0;
   const m = macro(nsh, "etiudaFailLog") + macro(nsh, "etiudaProbeMake") + macro(nsh, "etiudaProbeOpen");
   const place = !/\$EXEDIR|\$EXEPATH|\$INSTDIR|\$CMDLINE|\$PLUGINSDIR/.test(m) && /FileOpen \$R0 "\$TEMP\\\$\{ETIUDA_FAIL_LOG\}" a\b/.test(m);
-  /* Remove my data's own block (un.etiudaLeftLog, im15c) is the one other writer of the file. */
-  const noOther = (nsh.replace(fnIn(nsh, "un.etiudaLeftLog"), "").match(/FileOpen \$\w+ [^\n]* [wa]\n/g) || []).length === 1;
+  /* Remove my data's own block (un.etiudaLeftLog, im15c) is the one other writer of the file; the stage's mark (im19a) is no log. */
+  const noOther = (nsh.replace(fnIn(nsh, "un.etiudaLeftLog"), "").replace(macro(nsh, "etiudaStageMark"), "").match(/FileOpen \$\w+ [^\n]* [wa]\n/g) || []).length === 1;
   const probes = /CreateDirectoryW\(w "\$\{PATH\}"/.test(m) && /CreateFileW\(w "\$\{PATH\}", i 0x80000000, i 1,/.test(m)
     && code(macro(nsh, "etiudaStageEnd")).join("\n").includes("${If} $etiudaWholeCode == \"24\"\n!insertmacro etiudaProbeOpen")
     && code(macro(nsh, "etiudaStageBegin")).join("\n").includes("!insertmacro etiudaProbeMake \"$etiudaStage\"");
@@ -2163,6 +2163,61 @@ check(!clearsBeside(NSH.replace("        StrCmp $R9 \"\" 0 unBesideOwn\n", "    
   "im16 control: a list without its count taken at its word, the stage left whole, reads red");
 check(!clearsBeside(NSH.replace("      IntCmp $R5 0 0 unAsideSkip unAsideSkip\n", "")).ok,
   "im16 control: the link test taken out, the walk entering a link inside resources and deleting in its target, reads red");
+
+/* ---- im19: A FOLDER OF A PERSON'S BY THE STAGE'S NAME is neither taken nor emptied, by an install or an uninstall. Every stage holds
+   the list from its making, so one without it is a person's: the naming's own lines are run over folders in memory, and the uninstall's
+   walk replayed; where the mark is written is read as text. ---- */
+const stageNamed = (nsh, stands) => {
+  const b = code(macro(nsh, "etiudaStageBegin")), from = b.indexOf("StrCpy $0 \"$etiudaBase${ETIUDA_STAGE_SUFFIX}\""), to = b.indexOf("StrCpy $etiudaStage $0");
+  if (from < 0 || to < from) return "not named so";
+  const V = { $etiudaBase: "I", $etiudaStage: "", $etiudaMakeTries: "", $0: "" }, set = new Set(stands);
+  const val = s => s.replace(/^"(.*)"$/, "$1").replace("${ETIUDA_STAGE_SUFFIX}", ".setup-staging").replace("${ETIUDA_FILES}", "etiuda-files.ini").replace(/\$(etiuda\w+|0)/g, m => V[m]);
+  let n = 0;
+  const js = b.slice(from, to + 1).map(l => {
+    let m;
+    if ((m = /^StrCpy (\$\w+) (.+)$/.exec(l))) return "V[" + JSON.stringify(m[1]) + "]=val(" + JSON.stringify(m[2]) + ");";
+    if ((m = /^IntOp (\$\w+) \1 \+ 1$/.exec(l))) return "V[" + JSON.stringify(m[1]) + "]=String(+V[" + JSON.stringify(m[1]) + "]+1);";
+    if ((m = /^\$\{(DoWhile|If)\} \$\{FileExists\} (".+")$/.exec(l))) return (m[1] === "If" ? "if" : "while") + "(there(" + JSON.stringify(m[2]) + ")){";
+    if (l === "${ExitDo}") return "break;";
+    if (l === "${EndIf}" || l === "${Loop}") return "}";
+    throw new Error("the reader does not know " + l);
+  }).join("\n");
+  new Function("V", "val", "there", js)(V, val, s => { if (++n > 200) throw new Error("runaway"); return set.has(val(s)); });
+  return V.$etiudaStage;
+};
+const ST1 = "I.setup-staging", LISTED = p => [p, p + "\\etiuda-files.ini"];
+const keepsPersonsStage = nsh => {
+  const named = l => tryOr(() => stageNamed(nsh, l), "threw");
+  const names = [named([]), named(LISTED(ST1)), named([ST1]), named([ST1].concat(LISTED(ST1 + ".1"))), named([ST1, ST1 + ".1"])];
+  const right = names.join() === [ST1, ST1, ST1 + ".1", ST1 + ".1", ST1 + ".2"].join();
+  /* Named before anything beside the folder is touched, since a run cut short there removes what $etiudaStage names. */
+  const b = code(macro(nsh, "etiudaStageBegin")), named1 = b.indexOf("StrCpy $etiudaStage $0"), first = b.findIndex(l => /etiudaRenameRetry|etiudaRemoveTree|^RMDir|^CreateDirectory/.test(l));
+  const early = named1 > -1 && named1 < first && b.filter(l => /^StrCpy \$etiudaStage /.test(l)).join() === "StrCpy $etiudaStage \"\",StrCpy $etiudaStage $0";
+  const loops = b.indexOf("${Loop}", b.indexOf("CreateDirectory \"$etiudaStage\"")), marked = loops > -1 && b[loops + 1] === "!insertmacro etiudaStageMark";
+  const mark = code(macro(nsh, "etiudaStageMark")).includes("FileOpen $0 \"$etiudaStage\\${ETIUDA_FILES}\" w") && code(macro(nsh, "etiudaStageLeft")).includes("!insertmacro etiudaStageMark");
+  const again = ["etiudaStageAbort", "etiudaSwap"].every(n => { const m = code(macro(nsh, n)), at = m.indexOf("!insertmacro etiudaRemoveTree \"$etiudaStage\""); return at > -1 && m[at + 1] === "!insertmacro etiudaStageLeft"; });
+  return { ok: right && early && marked && mark && again, names, early, marked, mark, again };
+};
+const ps1 = keepsPersonsStage(NSH);
+check(ps1.ok, "im19a a folder by the stage's name that no run made is left and the stage takes the next name that is free or a run's own; the name is"
+  + " settled before anything is removed, and a stage holds its list from its making and again after a removal a held file cut short", JSON.stringify(ps1));
+check(!keepsPersonsStage(NSH.replace("    ${If} ${FileExists} \"$0\\${ETIUDA_FILES}\"\n      ${ExitDo}\n    ${EndIf}\n    IntOp $etiudaMakeTries", "    ${ExitDo}\n    IntOp $etiudaMakeTries")).ok,
+  "im19a control: the first name taken whatever stands there reads red");
+check(!keepsPersonsStage(NSH.replace("  ${Loop}\n  !insertmacro etiudaStageMark\n", "  ${Loop}\n")).ok, "im19a control: a stage made without its mark reads red");
+const uninstallKeepsPersons = nsh => {
+  const names = ["", ".1", ".2"].map(n => ST1 + n), t = { dirs: new Set(["I"]), files: new Map([["I\\Etiuda.exe", F(10)], ["I\\etiuda-files.ini", F(1, NEW_LIST)]]), links: new Map() };
+  for (const p of names) { [p, p + "\\resources"].forEach(d => t.dirs.add(d)); t.files.set(p + "\\Etiuda.exe", F(1)); t.files.set(p + "\\tool.exe", F(1)); t.files.set(p + "\\resources\\mine.txt", F(1)); }
+  /* The second is a run's, stopped as its files were copied: the mark alone, with no count. */
+  t.files.set(names[1] + "\\etiuda-files.ini", F(1, "[files]\r\n"));
+  const r = tryOr(() => replay(nsh, "un.etiudaBesideClear", t, { $R7: "r7", $R8: "r8", $R9: "r9" }, ["I"], { fns: ["un.etiudaBesideClear", "un.etiudaAsideClear"] }), null);
+  const whole = p => !!r && ["\\Etiuda.exe", "\\tool.exe", "\\resources\\mine.txt"].every(f => has(r, p + f));
+  return { ok: whole(names[0]) && whole(names[2]) && !has(r, names[1]) && r.stack.length === 0, first: whole(names[0]), third: whole(names[2]), runs: !!r && !has(r, names[1]) };
+};
+const up1 = uninstallKeepsPersons(NSH);
+check(up1.ok, "im19b the uninstall leaves a person's folder by a stage's name whole, a program and a resources folder in it among them, and takes a stopped"
+  + " run's stage under a number", JSON.stringify(up1));
+check(!uninstallKeepsPersons(NSH.replace("        IfFileExists \"$R7\\${ETIUDA_FILES}\" unBesideOne unBesideOn\n", "        Goto unBesideOne\n")).ok,
+  "im19b control: a folder with no list read by the install's list, the person's program and resources gone, reads red");
 
 /* ---- im18: the catch-all for a run NSIS ends itself, read from the script ---- */
 const CATCH = { failed: { fn: ".onInstFailed", code: "28" }, cancel: { fn: "etiudaUserAbort", code: "29" } };
