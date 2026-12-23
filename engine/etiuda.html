@@ -11111,6 +11111,8 @@ What is typed here stays in this browser.`;
     "Signing in again renews it.": "Ponowne zalogowanie je odnowi.",
     "The sign-in did not finish.": "Logowanie nie zostało dokończone.",
     "Nothing changed, and signing in can be tried again.": "Nic się nie zmieniło, a logowanie można ponowić.",
+    "This account will leave the team on every computer it uses. The team's catalogs stay here, with no new revisions.": "To konto opuści zespół na wszystkich swoich komputerach. Katalogi zespołu zostaną tutaj, bez nowych wersji.",
+    "After leaving a team, this account can return once the team leader adds it again.": "Po opuszczeniu zespołu to konto może do niego wrócić, gdy ponownie doda je lider zespołu.",
     "This desk will leave the team. Its catalogs stay here, with no new revisions.": "To stanowisko opuści zespół. Katalogi zespołu zostaną tutaj, bez nowych wersji.",
     "This desk has not left the team.": "To stanowisko nie opuściło zespołu.",
     "After leaving a team, this desk can ask to join it again in Settings, under Account.": "Po opuszczeniu zespołu to stanowisko może ponownie poprosić o dołączenie w Ustawieniach, w części Konto.",
@@ -22741,6 +22743,7 @@ What is typed here stays in this browser.`;
         if (l.awaitsEdition === true) row2.awaitsEdition = true;
         if (l.off === true) row2.off = true;
         if (l.goneSeen === true) row2.goneSeen = true;
+        if (l.leavesAll === true) row2.leavesAll = true;
         return row2;
       }) : []
     };
@@ -48708,7 +48711,7 @@ What is typed here stays in this browser.`;
   function teamRowHtml(l, status, bar) {
     const notes = [
       l.removed ? heldOffTeam() === l.team ? "" : t("This team no longer includes this desk.") : status,
-      l.otherLead ? teamOtherLeadNote() : l.policy ? t("The organisation's IT sets this desk's team.") : bar ? t("After leaving a team, this desk can ask to join it again in Settings, under Account.") : ""
+      l.otherLead ? teamOtherLeadNote() : l.policy ? t("The organisation's IT sets this desk's team.") : bar ? t(l.leavesAll ? "After leaving a team, this account can return once the team leader adds it again." : "After leaving a team, this desk can ask to join it again in Settings, under Account.") : ""
     ];
     if (l.head) notes.push(teamHeadNote(l.head));
     if (l.awaitsEdition) notes.push(t("No revision is published for this team yet. The first opens here automatically."));
@@ -48735,7 +48738,8 @@ What is typed here stays in this browser.`;
     const repaint = () => {
       if (document.getElementById("setBody")) paintSettings();
     };
-    offerUndo("This desk will leave the team. Its catalogs stay here, with no new revisions.", () => {
+    const l = teamLeads().find((x) => x.team === team);
+    offerUndo(l && l.leavesAll ? "This account will leave the team on every computer it uses. The team's catalogs stay here, with no new revisions." : "This desk will leave the team. Its catalogs stay here, with no new revisions.", () => {
       drop();
       repaint();
     }, () => {

@@ -529,6 +529,7 @@ function joinTook(v,changed){
              if(l.awaitsEdition===true) row.awaitsEdition=true;
              if(l.off===true) row.off=true;
              if(l.goneSeen===true) row.goneSeen=true;
+             if(l.leavesAll===true) row.leavesAll=true;
              return row;
            }):[]};
   const order=orderTook(s.order), arrived=arrivedTook(s.arrived);

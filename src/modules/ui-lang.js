@@ -1991,6 +1991,8 @@ UI_STRINGS.pl={
   "Signing in again renews it.":"Ponowne zalogowanie je odnowi.",
   "The sign-in did not finish.":"Logowanie nie zostało dokończone.",
   "Nothing changed, and signing in can be tried again.":"Nic się nie zmieniło, a logowanie można ponowić.",
+  "This account will leave the team on every computer it uses. The team's catalogs stay here, with no new revisions.":"To konto opuści zespół na wszystkich swoich komputerach. Katalogi zespołu zostaną tutaj, bez nowych wersji.",
+  "After leaving a team, this account can return once the team leader adds it again.":"Po opuszczeniu zespołu to konto może do niego wrócić, gdy ponownie doda je lider zespołu.",
   "This desk will leave the team. Its catalogs stay here, with no new revisions.":"To stanowisko opuści zespół. Katalogi zespołu zostaną tutaj, bez nowych wersji.",
   "This desk has not left the team.":"To stanowisko nie opuściło zespołu.",
   "After leaving a team, this desk can ask to join it again in Settings, under Account.":"Po opuszczeniu zespołu to stanowisko może ponownie poprosić o dołączenie w Ustawieniach, w części Konto.",

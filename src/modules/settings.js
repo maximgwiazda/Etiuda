@@ -186,7 +186,7 @@ function teamOtherLeadNote(){
 function teamRowHtml(l,status,bar){
   const notes=[l.removed?(heldOffTeam()===l.team?"":t("This team no longer includes this desk.")):status,
     l.otherLead?teamOtherLeadNote() /* plant:other-lead-words */
-    :l.policy?t("The organisation's IT sets this desk's team."):bar?t("After leaving a team, this desk can ask to join it again in Settings, under Account."):""];
+    :l.policy?t("The organisation's IT sets this desk's team."):bar?t(l.leavesAll?"After leaving a team, this account can return once the team leader adds it again.":"After leaving a team, this desk can ask to join it again in Settings, under Account."):""];
   if(l.head) notes.push(teamHeadNote(l.head)); /* plant:head-show */
   if(l.awaitsEdition) notes.push(t("No revision is published for this team yet. The first opens here automatically."));
   if(l.lapse) notes.push(lapseNote(l.lapse)); /* plant:lapse-row */
@@ -206,7 +206,8 @@ function teamRowHtml(l,status,bar){
 }
 /* Leave this team is one click, the person's own. The pin, the sealed keys and the bar stay until the
    offer lapses; Undo leaves the desk as it still is. The shell's leave, the one it is today, runs when
-   the offer ends without Undo, and the screen is drawn again where it is open. A second click while the
+   the offer ends without Undo, and the screen is drawn again where it is open. Where the shell tells the service of it
+   (`leavesAll`), the account leaves on all its computers, and the offer says so. A second click while the
    offer stands does not start another: the offer already on screen is the way back. */
 let leaveHold="";
 function leaveThisTeam(team, from){
@@ -215,7 +216,9 @@ function leaveThisTeam(team, from){
   leaveHold=team;
   const drop=()=>{ if(leaveHold===team) leaveHold=""; };
   const repaint=()=>{ if(document.getElementById("setBody")) paintSettings(); };
-  offerUndo("This desk will leave the team. Its catalogs stay here, with no new revisions.", ()=>{ drop(); repaint(); }, ()=>{
+  const l=teamLeads().find(x=>x.team===team);
+  offerUndo(l && l.leavesAll ? "This account will leave the team on every computer it uses. The team's catalogs stay here, with no new revisions."
+    : "This desk will leave the team. Its catalogs stay here, with no new revisions.", ()=>{ drop(); repaint(); }, ()=>{
     if(leaveHold!==team) return;
     leaveHold="";
     /* The shell leaves no team whose catalog it could not keep, and a leave it never answered is not done either. */

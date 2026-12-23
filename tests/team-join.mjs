@@ -2891,16 +2891,35 @@ try {
     window.E_HOST = { onTeamJoin: noop, teamJoin: () => Promise.resolve({ sealed: null, join: null, leads: two }) };
     TJ.wireTeamJoin();
     await new Promise(r => setTimeout(r, 30));
-    const twoRows = (await import(MOD("settings.js"))).settingsBodyHtml();
+    const SETW = await import(MOD("settings.js")), twoRows = SETW.settingsBodyHtml();
+    /* Where an account is signed in the service is told, so it is the account that leaves, on all its computers, and its leader who adds it back. */
+    const all = {};
+    two[0].leavesAll = true; two.length = 1;
+    for (const [l, back, says] of [["en", "After leaving a team, this account can return once the team leader adds it again.", "This account will leave the team on every computer it uses. The team's catalogs stay here, with no new revisions."],
+      ["pl", "Po opuszczeniu zespołu to konto może do niego wrócić, gdy ponownie doda je lider zespołu.", "To konto opuści zespół na wszystkich swoich komputerach. Katalogi zespołu zostaną tutaj, bez nowych wersji."]]) {
+      ST.lsSet("eUiLang", l);
+      TJ.wireTeamJoin();
+      await new Promise(r => setTimeout(r, 30));
+      const html = SETW.settingsBodyHtml(), doc = installUndoDoc(), clock = armUndoClock();
+      try {
+        pressLeave(SETW, /data-leave-team="([^"]+)"/.exec(html)).onclick();
+        const bub = document.querySelector("#eUndo");
+        all[l] = html.indexOf(back) >= 0 && html.indexOf(l === "en" ? BACK_EN : BACK_PL) < 0 && !!bub && bub.innerHTML.split("&#39;").join("'").indexOf(says) >= 0;
+        if (!all[l]) all[l] = [html.indexOf(back) >= 0, bub && bub.innerHTML.slice(0, 200)];
+        if (bub) bub.querySelector("#eUndoBtn").onclick();
+      } catch (e) { all[l] = String(e && e.message); } finally { clock.restore(); doc.restore(); }
+    }
+    ST.lsSet("eUiLang", "en");
     window.E_HOST = hostWas;
     const times = (s, w) => s.split(w).length - 1;
     const f = { before: barBefore.en.indexOf(BACK_EN) >= 0 && barBefore.en.indexOf(BACK_EN) < barBefore.en.indexOf("data-leave-team"),
       polish: barBefore.pl.indexOf(BACK_PL) >= 0,
+      account: all.en === true && all.pl === true,
       once: times(twoRows, "data-leave-team=") === 2 && times(twoRows, BACK_EN) === 1,
       noBar: barBefore.en.indexOf("takes no invitation") < 0 && barBefore.en.indexOf("sealed catalog") < 0 };
     check(Object.keys(f).every(k => f[k]),
       "15bw before the press Settings says, once and of any team, that a desk which leaves a team joins it again with a new"
-      + " invitation from its lead, in English and in Polish, and promises no bar: " + JSON.stringify(f));
+      + " invitation from its lead, in English and in Polish, and promises no bar; where an account leaves with it, that the account leaves on every computer and its leader adds it back: " + JSON.stringify(Object.assign({ all }, f)));
   });
 
   /* An invitation to a team this desk left asks, and joins on yes; on no, nothing changes. A lead forgotten as not matching
