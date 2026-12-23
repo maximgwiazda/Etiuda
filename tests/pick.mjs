@@ -2212,7 +2212,7 @@ try {
     check(en.q.placeholder === "Type a word to find a reply" && en.who.placeholder === "customer's name"
       && en.q.value === "" && en.who.value === "" && en.note === true,
       "4w1 in English, with both fields empty, the search box says what it is for and so does the name field, and neither is filled or selected: " + J4(en));
-    check(pl.q.placeholder === "Wpisz s\u0142owo, by znale\u017a\u0107 odpowied\u017a" && pl.who.placeholder === "imi\u0119 klienta"
+    check(pl.q.placeholder === "Tu mo\u017cna wpisa\u0107 s\u0142owo z szukanej odpowiedzi" && pl.who.placeholder === "imi\u0119 klienta"
       && pl.q.value === "" && pl.who.value === "" && pl.note === true,
       "4w2 in Polish, the same two, the copywriter's words exactly: " + J4(pl));
     check(typed.q.value === "a word of mine" && typed.q.placeholder === en.q.placeholder && typed.note === false,

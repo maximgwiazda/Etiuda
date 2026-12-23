@@ -212,11 +212,18 @@ function syncPillsCollapse(){
      flowed three. A bar that is not on screen clips nothing; say so, and the peek needs
      no overrides at all. */
   slot.classList.remove("pills-overflow","pills-expand");
+  /* With nothing cut the strip carries no style of its own, as a fresh one does. */
+  const noEnd=()=>{
+    if(!el.style||!el.style.removeProperty) return;
+    el.style.removeProperty("--pills-end");
+    if(el.getAttribute&&!el.getAttribute("style")) el.removeAttribute("style");
+  };
   // The lanes take the bar off screen as a hidden bar is, without touching the preference.
   if(!pillsWanted()||document.body.classList.contains("pills-off")||document.body.classList.contains("e-lanes")
-    ||!el.querySelector(".pill")){
+    ||!el.querySelector(".pill")||!(el.children&&el.children.length)){
     slot.style.removeProperty("--pills-2line");
     slot.style.removeProperty("--pills-vw");
+    noEnd();
     return;
   }
   /* The slot's cap reads both variables: see .pills-slot in the sheet. --pills-2line is inherited by
@@ -247,8 +254,8 @@ function syncPillsCollapse(){
     void el.offsetHeight;                    // land back on the closed height before animating
     slot.classList.remove("pills-measuring");
     slot.style.setProperty("--pills-full",openH+"px");
-    if(el.style){ if(end) el.style.setProperty("--pills-end",end+"px"); else el.style.removeProperty("--pills-end"); }
-  }
+    if(!end) noEnd(); else if(el.style) el.style.setProperty("--pills-end",end+"px");
+  } else noEnd();
   if(keepExpand) slot.classList.add("pills-expand");
 }
 let ePillsSettled=false;

@@ -29446,9 +29446,15 @@ What is typed here stays in this browser.`;
     document.documentElement.style.removeProperty("--e-pills-h");
     const keepExpand = slot.classList.contains("pills-expand") || document.body.classList.contains("pills-lines-expand");
     slot.classList.remove("pills-overflow", "pills-expand");
-    if (!pillsWanted() || document.body.classList.contains("pills-off") || document.body.classList.contains("e-lanes") || !el.querySelector(".pill")) {
+    const noEnd = () => {
+      if (!el.style || !el.style.removeProperty) return;
+      el.style.removeProperty("--pills-end");
+      if (el.getAttribute && !el.getAttribute("style")) el.removeAttribute("style");
+    };
+    if (!pillsWanted() || document.body.classList.contains("pills-off") || document.body.classList.contains("e-lanes") || !el.querySelector(".pill") || !(el.children && el.children.length)) {
       slot.style.removeProperty("--pills-2line");
       slot.style.removeProperty("--pills-vw");
+      noEnd();
       return;
     }
     slot.style.setProperty("--pills-vw", getComputedStyle(slot).getPropertyValue("--pills-vw-now"));
@@ -29468,11 +29474,9 @@ What is typed here stays in this browser.`;
       void el.offsetHeight;
       slot.classList.remove("pills-measuring");
       slot.style.setProperty("--pills-full", openH + "px");
-      if (el.style) {
-        if (end) el.style.setProperty("--pills-end", end + "px");
-        else el.style.removeProperty("--pills-end");
-      }
-    }
+      if (!end) noEnd();
+      else if (el.style) el.style.setProperty("--pills-end", end + "px");
+    } else noEnd();
     if (keepExpand) slot.classList.add("pills-expand");
   }
   var ePillsSettled = false;
