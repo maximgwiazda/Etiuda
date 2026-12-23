@@ -750,7 +750,7 @@ function createProgram(opts) {
 
   /* LEFT BEHIND: one key this desk does not follow has written the lead's team file at an epoch this desk holds no key for, with
      lines in it none of which opens here. From then it sends nothing under the old epoch, keeps what it has and says
-     so once, until it lands a team file at that epoch or later, follows a handover, or is pinned to another lead. */
+     so once, until the lead it follows signs a team file at a later epoch than it held, it follows a handover, or is pinned to another lead. */
   function rosterNames(keyId) {
     return Object.keys(st.trust).some(e => (st.trust[e].desks || []).concat(st.trust[e].prior || []).some(d => d.keyId === keyId));
   }
@@ -769,9 +769,9 @@ function createProgram(opts) {
     }
   }
   /* Judged once a catch-up has read the whole list, so a team file on a later page is found before this desk is said to be left.
-     A known limit: the desk cannot verify the handover itself, so "left behind" rests on writes only the relay's current lead
-     can make at those places; closing it would take a handover step readable under the old key, a protocol addition not
-     built. A desk taken off the roster at that key change is told the same, which is true for it too. */
+     A known limit: the desk can verify neither the handover nor that writer, so the relay alone can bring this about with a file it
+     made up; the next team file of the lead the desk follows ends it. Closing it would take a handover step readable under the old
+     key, a protocol addition not built. A desk taken off the roster at that key change is told the same, which is true for it too. */
   function judgeBehind() {
     if (!pin || st.stranded) return false;
     const top = teamEpoch();
@@ -1357,7 +1357,7 @@ function createProgram(opts) {
     if (!landed.ok || landed.stale) return landed;
     st.revs = lr.revs;
     keepTrust(t);
-    if (st.stranded && t.epoch >= st.stranded.above) { st.stranded = null; st.behind = {}; } /* plant:stranded-out-recopy */
+    if (st.stranded && t.epoch > st.stranded.epoch) { st.stranded = null; st.behind = {}; } /* plant:stranded-out-recopy */
     persist();
     headAgain(); /* plant:head-again-team */
     if (ctx && typeof ctx.onTeam === "function") {
