@@ -1044,7 +1044,7 @@ function signinOwnHtml(own){
 /* A TEAM THIS ACCOUNT LEFT, in Account: asked for again by one press, or that the request waits; declined, the press stands. */
 function signinAgainLine(x){
   const left=x.team ? named(t("This account left {TEAM}."),"{TEAM}",x.team) : x.lead ? named(t("This account left a team led by {LEAD}."),"{LEAD}",x.lead) : t("This account left a team.");
-  return left+" "+(x.asked ? t("The request to join again is waiting for the team leader.") : x.declined ? t("The team leader declined the request to join again.") : t("The team leader decides on a request to join again."));
+  return left+" "+(x.asked ? t("The request to join again is waiting for the team leader.") : x.declined ? t("The request to join again was declined.") : t("The team leader decides on a request to join again."));
 }
 function signinAgainHtml(x){
   return x.asked ? "" : '<button type="button" class="btn primary" data-signin-act="rejoin" data-signin-again="'+esc(String(x.n))+'">'+esc(t("Ask to join"))+'</button>';

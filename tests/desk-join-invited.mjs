@@ -1012,8 +1012,8 @@ CASES.ownPress = async () => {
 CASES.again = async () => {
   const asked = [], off = [], view = again => Object.assign({}, VIEWS.noteam, { again });
   const want = (name, html, says, not) => { const w = words(html); if (!says.every(x => w.split(x).length === 2) || not.some(x => has(html, x))) off.push(name + ": " + w); };
-  for (const [lang, left, led, none, asks, waits, press, no] of [["en", "This account left Claims Porto.", "This account left a team led by Marta Lis.", "This account left a team.", "The team leader decides on a request to join again.", "The request to join again is waiting for the team leader.", "Ask to join", "The team leader declined the request to join again."],
-    ["pl", "To konto opuściło zespół: Claims Porto.", "To konto opuściło zespół, który prowadzi Marta Lis.", "To konto opuściło zespół.", "O ponownym dołączeniu decyduje lider zespołu.", "Prośba o ponowne dołączenie czeka na decyzję lidera zespołu.", "Poproś o dołączenie", "Lider zespołu odrzucił prośbę o ponowne dołączenie."]]) {
+  for (const [lang, left, led, none, asks, waits, press, no] of [["en", "This account left Claims Porto.", "This account left a team led by Marta Lis.", "This account left a team.", "The team leader decides on a request to join again.", "The request to join again is waiting for the team leader.", "Ask to join", "The request to join again was declined."],
+    ["pl", "To konto opuściło zespół: Claims Porto.", "To konto opuściło zespół, który prowadzi Marta Lis.", "To konto opuściło zespół.", "O ponownym dołączeniu decyduje lider zespołu.", "Prośba o ponowne dołączenie czeka na decyzję lidera zespołu.", "Poproś o dołączenie", "Prośba o ponowne dołączenie została odrzucona."]]) {
     want(lang + " offered", drawn(view([{ n: 0, team: "Claims Porto", lead: "Marta Lis" }]), lang).acct, [left + " " + asks, press], [waits, "works with its own catalog", "własnym katalogiem"]);
     want(lang + " led", drawn(view([{ n: 0, team: "", lead: "Marta Lis" }]), lang).acct, [led + " " + asks], []);
     want(lang + " nameless", drawn(view([{ n: 0, team: "", lead: "" }]), lang).acct, [none + " " + asks], []);

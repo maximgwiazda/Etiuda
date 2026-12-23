@@ -11122,7 +11122,7 @@ What is typed here stays in this browser.`;
     "This account left a team led by {LEAD}.": "To konto opuściło zespół, który prowadzi {LEAD}.",
     "This account left a team.": "To konto opuściło zespół.",
     "The team leader decides on a request to join again.": "O ponownym dołączeniu decyduje lider zespołu.",
-    "The team leader declined the request to join again.": "Lider zespołu odrzucił prośbę o ponowne dołączenie.",
+    "The request to join again was declined.": "Prośba o ponowne dołączenie została odrzucona.",
     "The request to join again is waiting for the team leader.": "Prośba o ponowne dołączenie czeka na decyzję lidera zespołu.",
     "This desk will leave the team. Its catalogs stay here, with no new revisions.": "To stanowisko opuści zespół. Katalogi zespołu zostaną tutaj, bez nowych wersji.",
     "This desk has not left the team.": "To stanowisko nie opuściło zespołu.",
@@ -37379,7 +37379,7 @@ What is typed here stays in this browser.`;
   }
   function signinAgainLine(x) {
     const left = x.team ? named(t("This account left {TEAM}."), "{TEAM}", x.team) : x.lead ? named(t("This account left a team led by {LEAD}."), "{LEAD}", x.lead) : t("This account left a team.");
-    return left + " " + (x.asked ? t("The request to join again is waiting for the team leader.") : x.declined ? t("The team leader declined the request to join again.") : t("The team leader decides on a request to join again."));
+    return left + " " + (x.asked ? t("The request to join again is waiting for the team leader.") : x.declined ? t("The request to join again was declined.") : t("The team leader decides on a request to join again."));
   }
   function signinAgainHtml(x) {
     return x.asked ? "" : '<button type="button" class="btn primary" data-signin-act="rejoin" data-signin-again="' + esc(String(x.n)) + '">' + esc(t("Ask to join")) + "</button>";

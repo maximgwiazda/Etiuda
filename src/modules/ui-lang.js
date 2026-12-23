@@ -2001,7 +2001,7 @@ UI_STRINGS.pl={
   "This account left a team led by {LEAD}.":"To konto opuściło zespół, który prowadzi {LEAD}.",
   "This account left a team.":"To konto opuściło zespół.",
   "The team leader decides on a request to join again.":"O ponownym dołączeniu decyduje lider zespołu.",
-  "The team leader declined the request to join again.":"Lider zespołu odrzucił prośbę o ponowne dołączenie.",
+  "The request to join again was declined.":"Prośba o ponowne dołączenie została odrzucona.",
   "The request to join again is waiting for the team leader.":"Prośba o ponowne dołączenie czeka na decyzję lidera zespołu.",
   "This desk will leave the team. Its catalogs stay here, with no new revisions.":"To stanowisko opuści zespół. Katalogi zespołu zostaną tutaj, bez nowych wersji.",
   "This desk has not left the team.":"To stanowisko nie opuściło zespołu.",
