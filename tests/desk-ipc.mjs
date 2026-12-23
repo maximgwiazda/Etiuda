@@ -37,7 +37,7 @@ const CHOST = nodeRequire("./catalog-host.js");
    open now asks machine policy whether to keep the desk (section 12), and 77z drives exactly that. Before the shell loads. */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 178;
+const EXPECTED = 179;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ASIDE_D6_LOGIN = nodeRequire("./off-windows.cjs").offWindows("D6-login",
   "the shell sets no login item off Windows, so Reset's turn-off has nothing to reach");
@@ -2969,6 +2969,36 @@ try {
     check(Array.isArray(files83a) && files83a.length === 0 && dialogs83a === 0 && !!res83a && res83a.count === 0,
       "83a THE CONTROL: empty or meta-only desk produces 0 files without opening folder dialog (files "
       + JSON.stringify(files83a && files83a.length) + ", dialogs " + dialogs83a + ")");
+
+    // 83j: work no file can carry is never called nothing
+    const said83j = [], docWas83j = globalThis.document;
+    const toast83j = new Proxy({}, { get: (t, k) => (k === "classList" ? { contains: () => false, add: noop, remove: noop, toggle: noop } : fake()),
+      set: (t, k, v) => { if (k === "textContent") said83j.push(String(v)); return true; } });
+    globalThis.document = new Proxy({}, { set: () => true, get: (t, k) => (k === "querySelector"
+      ? (sel => (sel === "#toast" ? toast83j : fake())) : docWas83j[k]) });
+    const out83j = path.join(out83Root, "pick-stays");
+    fs.mkdirSync(out83j, { recursive: true });
+    dialogOpen = async () => ({ canceled: false, filePaths: [out83j] });
+    const layer83j = ST.E_NS + "Pack";
+    const meta83j = ST.lsGet(layer83j);
+    const lang83j = ST.lsGet("eUiLang");
+    ST.lsSet("eUiLang", "en");
+    ST.lsSet(layer83j, JSON.stringify({ v: 1, custom: [], intentCustom: [{ id: "ci-9", en: "Ask about delivery" }], cardOrder: ["c-1"] }));
+    const resOnly83j = saveFn ? await saveFn() : null;
+    const saidOnly83j = said83j[said83j.length - 1] || "";
+    ST.lsSet(layer83j, JSON.stringify({ v: 1, custom: [{ id: "u:j-1", c: "gen", t: "Mine", en: "My own body." }] }));
+    ST.lsSet("e2aa~Pack", JSON.stringify({ v: 1, intentCustom: [{ id: "ci-8", en: "Ask about a refund" }], facts: "Refunds take five days." }));
+    ST.lsSet("eLayers", JSON.stringify(["e2aa~"]));
+    const resMixed83j = saveFn ? await saveFn() : null;
+    const saidMixed83j = said83j[said83j.length - 1] || "";
+    ST.lsDel("e2aa~Pack"); ST.lsDel("eLayers"); ST.lsSet(layer83j, meta83j);
+    globalThis.document = docWas83j;
+    if (lang83j == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", lang83j);
+    const stays83j = " They stay on this computer and are there again when this account signs in here.";
+    check(!!resOnly83j && resOnly83j.count === 0 && saidOnly83j === "Not saved as files: scenarios." + stays83j
+        && !!resMixed83j && resMixed83j.count === 1 && /^Files saved in .+: 1\. Not saved as files: /.test(saidMixed83j)
+        && saidMixed83j.endsWith("Not saved as files: scenarios, Quick facts." + stays83j),
+      "83j scenarios and Quick facts no file can carry are named as staying, never called nothing (" + JSON.stringify([saidOnly83j, saidMixed83j]) + ")");
 
     // Build all three layers:
     // (1) Inactive empty layer (meta-only) + inactive catalog layer with editBases, override, custom card & flag

@@ -1090,6 +1090,21 @@ function buildLayerOwnDoc(ns, p, isLoose, activeCat, baseById, ownId){
   }
   return JSON.stringify(outDoc, null, 2)+"\n";
 }
+const ownLayers=()=>[E_NS].concat(eLayers().filter(ns=>ns!==E_NS));
+/* What no file of one's own carries, by kind; it stays in the layers on this computer. A loose layer with replies of its own is filed whole. */
+const bagHolds=v=>!!v && typeof v==="object" && Object.keys(v).length>0;
+const OWN_STAYS=[
+  ["scenarios", p=>[p.intentCustom,p.intentOverrides,p.intentRemoved].some(bagHolds)],
+  ["categories", p=>[p.customCats,p.catLabels,p.catLabelsPl,p.catIcons,p.catColors,p.catRoles,p.removedCats].some(bagHolds)],
+  ["Quick facts", p=>typeof p.facts==="string"],
+  ["roles", p=>Array.isArray(p.who)],
+  ["deletions", p=>bagHolds(p.removed)]
+];
+function ownWorkStays(){
+  const stored=ownLayers().map(ns=>({ ns, p:readLayerJson(ns, "Pack") }))
+    .filter(x=>x.p && !(x.ns===E_NS && collectLayerCards(x.p, true, new Map()).length));
+  return OWN_STAYS.filter(([,has])=>stored.some(x=>has(x.p))).map(([kind])=>kind);
+}
 function ownWorkFiles(){
   const active=storedCatalog();
   const activeNs=active && active.id ? layerNsOf(active) : "";
@@ -1101,8 +1116,7 @@ function ownWorkFiles(){
     return candidate;
   };
   const files=[];
-  const layers=[E_NS].concat(eLayers().filter(ns=>ns!==E_NS));
-  layers.forEach(ns=>{
+  ownLayers().forEach(ns=>{
     const isLoose=ns===E_NS;
     const isActive=!isLoose && !!activeNs && ns===activeNs;
     const p=readLayerJson(ns, "Pack");
@@ -1132,9 +1146,11 @@ function ownWorkFiles(){
   return files;
 }
 async function saveOwnWork(){
-  const files=ownWorkFiles();
+  const files=ownWorkFiles(), stays=ownWorkStays();
+  const left=stays.length ? t("Not saved as files: {LIST}. They stay on this computer and are there again when this account signs in here.")
+    .split("{LIST}").join(stays.map(k=>t(k)).join(", ")) : "";
   if(!files.length){
-    toast(t("There is nothing of yours here to save: no replies of your own, no edits and no flags."));
+    toast(left || t("There is nothing of yours here to save: no replies of your own, no edits and no flags."));
     return { ok:true, count:0, files:[] };
   }
   if(!eHasOwnSaver()){
@@ -1149,7 +1165,7 @@ async function saveOwnWork(){
   }
   const count=(res.saved||[]).length;
   const folderShown=eHomeless(res.dir, eDeskHome()) || res.dir || "";
-  toast(t("Files saved in {FOLDER}: {N}.").split("{FOLDER}").join(folderShown).split("{N}").join(String(count)));
+  toast(t("Files saved in {FOLDER}: {N}.").split("{FOLDER}").join(folderShown).split("{N}").join(String(count))+(left ? " "+left : ""));
   return { ok:true, count, files:res.saved||[], dir:res.dir||"" };
 }
 
