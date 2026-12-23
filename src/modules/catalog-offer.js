@@ -838,7 +838,8 @@ function eOfferCatalogDialog(c,src){
   if(src.direct && !active){
     // A file somebody chose takes the place of one found and left standing, as below.
     if(src.asked && offerStanding) offerStanding(); /* plant:direct-takes-place */
-    whenTrusted(c).then(()=>src.accept(sig));
+    // Through the one accept, which also brings an older revision's later notes back.
+    whenTrusted(c).then(()=>acceptOffer(c,sig,src,null));
     return true;
   }
   /* NOT OVER THE LIBRARY, and only a file somebody pointed at gets past this. That screen lists

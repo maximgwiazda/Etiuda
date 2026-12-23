@@ -45361,7 +45361,7 @@ What is typed here stays in this browser.`;
     catalogTrust(c);
     if (src.direct && !active) {
       if (src.asked && offerStanding) offerStanding();
-      whenTrusted(c).then(() => src.accept(sig2));
+      whenTrusted(c).then(() => acceptOffer(c, sig2, src, null));
       return true;
     }
     if (!src.asked && document.getElementById("mgCatList")) {

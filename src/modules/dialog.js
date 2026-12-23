@@ -330,7 +330,7 @@ function edKept(){
   const again=edAgain || (()=>ret.go(ret.cur));
   const subject=edSubject, restore=edActiveWin && edActiveWin.restore, entry=edEntry;
   return ()=>edNavTo(()=>{
-    if(subject && restore && subject()===null){ edAsNew(typed, restore(entry)); return; } /* plant:ed-undo-gone */
+    if(subject && restore && subject()===null){ edAsNew(typed, restore(entry)); return; }
     again(); edPutBack(typed, base); edViewBack(view);
   });
 }
