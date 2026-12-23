@@ -8527,6 +8527,7 @@ What is typed here stays in this browser.`;
     translateTree: () => translateTree,
     uiLang: () => uiLang,
     uiLangKnown: () => uiLangKnown,
+    undoRelang: () => undoRelang,
     unsavedWords: () => unsavedWords
   });
 
@@ -11895,8 +11896,10 @@ What is typed here stays in this browser.`;
       const el = document.querySelector(sel);
       if (el) translateTree(el);
     });
-    const offer = document.getElementById("eUndo");
-    if (offer && offer.eSay) offer.eSay();
+  }
+  function undoRelang() {
+    const el = document.getElementById("eUndo");
+    if (el && el.eSay) el.eSay();
   }
 
   // src/modules/pack.js
@@ -38795,6 +38798,10 @@ What is typed here stays in this browser.`;
     translateChrome();
     try {
       edRelang();
+    } catch (e) {
+    }
+    try {
+      undoRelang();
     } catch (e) {
     }
     try {

@@ -2773,8 +2773,11 @@ function translateChrome(){
     const el=document.querySelector(sel);
     if(el) translateTree(el);
   });
-  const offer=document.getElementById("eUndo");
-  if(offer && offer.eSay) offer.eSay();
+}
+/* The standing offer, said in the language now in use. The sweep above leaves bubbles alone. */
+function undoRelang(){
+  const el=document.getElementById("eUndo");
+  if(el && el.eSay) el.eSay();
 }
 
 export {
@@ -2796,6 +2799,7 @@ export {
   editionDay,
   translateTree,
   translateChrome,
+  undoRelang,
   hugDottedGround,
   setGroundText,
   toast,

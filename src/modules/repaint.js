@@ -1,4 +1,4 @@
-import { uiLang, translateChrome, uiLangKnown } from "./ui-lang.js";
+import { uiLang, translateChrome, undoRelang, uiLangKnown } from "./ui-lang.js";
 import { lsSet, lsDel } from "./storage.js";
 import { syncShortcutTitles } from "./shortcuts.js";
 import { applyCatsToGlobal } from "./cat-set.js";
@@ -37,6 +37,7 @@ function applyUiLang(){
   });
   translateChrome();
   try{ edRelang(); }catch(e){}
+  try{ undoRelang(); }catch(e){}
   /* The name beside a dialog's title is CONTENT, so the sweep above rightly leaves it alone -
      and nothing else re-derived it, so an open editor kept naming its card in the language
      you had just left while the title itself changed. Re-read, not translated. */
