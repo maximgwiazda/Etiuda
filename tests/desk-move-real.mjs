@@ -212,7 +212,7 @@ function leaveRun(src) {
     const took = D.peek("signinMoveNow()");
     D.peek("teamJoin = null; 0");
     leadCatalog(D, B);
-    D.peek("joinPolicyRead = null; joinPolicyGood = null; policyTake('', true); 0");
+    D.peek("joinPolicyRead = null; joinPolicyGood = null; policyTake({ how: 'late' }); 0");
     const settled = D.peek("moveSettle(" + JSON.stringify(B.id) + ")"), mv = moveNow(D);
     rows.unread = { took, settled, tPinned: pinned(D, T), bPinned: pinned(D, B), standing: !!mv && !mv.held };
     rows.unread.ok = took === true && settled === false && rows.unread.tPinned && rows.unread.bPinned && rows.unread.standing;

@@ -241,7 +241,7 @@ function wiringHolds(src) {
   return at("  const managed = managedPolicy(), stamp = JSON.stringify(managed);\n")
     && at("  const pinned = signinPinTable(signinTableBase, managed);\n")
     && at("  SIGNIN_PROVIDERS = pinned; /* plant:pin-taken */\n  signinPinStamp = stamp;\n  signinStore.managed = managed;\n")
-    && at("if (m && m.any) view.managed = {")
+    && at("if (m && (m.any || o.stranded === true)) view.managed = {")
     && at("  if (signinAccountKept(s)) return signinView(); /* plant:out-managed */")
     && at("  if (view.managed) view.managed.keeps = o.accountKept; /* plant:view-keeps */")
     && at("accountKept: m && m.any ? signinAccountKept(st) : false,")

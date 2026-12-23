@@ -34,7 +34,7 @@ import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
-const EXPECTED = 45; /* 41, 19x with its plants (one team at a time), and 19y with its plant */
+const EXPECTED = 49; /* 41, 19x with its plants (one team at a time), 19y with its plant, and 19zd to 19zf with a plant */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -83,14 +83,14 @@ function load(src, markers, names, params, args) {
   const body = markers.map(m => sliceDecl(src, m)).join("\n");
   const given = params.map((p, i) => args[i]);
   params.forEach((p, i) => { if (p === "execFileSync" || p === "execFile") nodeRequire("./reg-stand.cjs").markStand(given[i]); });
-  return new Function(...params, "regOpts", body + "\nreturn { " + names.join(", ") + " };")(...given, REG_OPTS);
+  return new Function(...params, "regOpts", "policyRead", body + "\nreturn { " + names.join(", ") + " };")(...given, REG_OPTS, nodeRequire("../shell/policy-read.cjs"));
 }
 
 const POLICY_DECLS = ["const REG_TOOL =", "const POLICY_KEY =", "const POLICY_REREAD_MS =", "const POLICY_LOOK_MS =", "const POLICY_LOOK_GRACE_MS =", "const POLICY_LEAD_RE =", "const POLICY_WORDS =",
   "const POLICY_HEAD =", "const POLICY_EXPORT_LINE =", "function policyValues(",
   "function policyRegSz(", "function policyLeadOk(", "function policyNoUpdate(", "function joinPolicyFacts(",
   "function policyWords(", "function joinPolicyFrom(", "const POLICY_AGAIN_FIRST_MS =",
-  "let joinPolicyRead =", "function policyScratch(", "function policyScratchGone(", "function policyExported(", "function policyTake(",
+  "let joinPolicyRead =", "function policyScratch(", "function policyScratchGone(", "function policyExported(", "function policyTake(", "const { POWERSHELL } =", "const POLICY_LATE_MAX =", "function policySecondOpts(", "function policyStepNow(", "function policyStepLater(", "function policyMissed(",
   "function policyStamp(", "function policyAgainArm(", "function policyLookLater(", "function readJoinPolicy(", "function policyWaits(",
   /* The kept copy's reader, gone since review 09's finding 4, named so this leg also runs on a tree from before; each load drops a name it lacks. */
   "const POLICY_GOOD_FILE =", "function policyGoodLoad(", "function policyGoodSave("];
@@ -114,10 +114,12 @@ const policyLead = () => { const s = shellText(ROOT), at = s.indexOf("const POLI
 const EN = {
   lead: policyLead()[0],
   unread: "The organisation's settings could not be read just now. Etiuda Desk will try again.",
+  missed: "The organisation's settings could not be read on this computer.",
 };
 const PL = {
   lead: policyLead()[1],
   unread: "Nie udało się teraz odczytać ustawień organizacji. Etiuda Desk spróbuje ponownie.",
+  missed: "Na tym komputerze nie udało się odczytać ustawień organizacji.",
 };
 const FILE = "quay/etiuda-team.json";
 const LONG = "D:\\" + "a".repeat(1021);
@@ -482,12 +484,14 @@ function shape(r) {
       keyLine = sliceDecl(SRC, "const POLICY_KEY =");
     } catch (e) { problems.push(e.message); }
     if (reader) {
-      if (reader.split("execFileSync(").length !== 2) problems.push("exec count " + reader.split("execFileSync(").length);
-      if (!reader.includes('execFileSync(REG_TOOL, ["export", POLICY_KEY, at.file, "/y"]')) problems.push("not REG_TOOL exporting the key");
-      /* The minute's look, which does not wait, runs the same one program on the same one key. */
-      if (look.split("execFile(").length !== 2 || !look.includes('execFile(REG_TOOL, ["export", POLICY_KEY, at.file, "/y"]')) problems.push("the look is not REG_TOOL exporting the key once");
-      if (/execFileSync|powershell|cmd\.exe|spawn\s*\(|\bfork\s*\(|child_process|console\.|teamSay/i.test(look)) problems.push("the look runs or says something else");
-      if (/execFileSync\(\s*["'`]/.test(reader)) problems.push("a program named in place of REG_TOOL");
+      /* Three programs' calls, waited for and not: reg exporting the key, reg listing the key above, and PowerShell with its one constant text. */
+      const steps = { execFileSync: sliceDecl(SRC, "function policyStepNow("), execFile: sliceDecl(SRC, "function policyStepLater(") };
+      for (const [run, text] of Object.entries(steps)) {
+        const want = ['(REG_TOOL, ["export", POLICY_KEY, at.file, "/y"], ', '(REG_TOOL, ["query", policyRead.ABOVE], ', "(POWERSHELL, policyRead.ARGS, "].map(x => run + x + "regOpts(" + run + ", ");
+        if (text.split(new RegExp("\\b" + run + "\\(")).length !== 4 || !want.every(w => text.split(w).length === 2)) problems.push(run + " is not the three calls");
+        if (/cmd\.exe|spawn\s*\(|\bfork\s*\(|child_process|console\.|teamSay/i.test(text)) problems.push(run + "'s step runs or says something else");
+      }
+      if (/execFile|console\.|teamSay/.test(look) || /execFile/.test(reader)) problems.push("a program run outside the steps");
       if (/powershell|cmd\.exe|spawn\s*\(|\bfork\s*\(|child_process|dbus-send/i.test(reader + facts + values)) problems.push("another program");
       if (/console\.|teamSay|\.said\b/.test(reader + facts + values)) problems.push("the reader says something itself");
       if (/TeamAboveFolder|LeadKeyAbove|EtiudaStudio/.test(reader + facts + keyLine)) problems.push("studio value");
@@ -496,7 +500,10 @@ function shape(r) {
     const quiet = s => s === "ignore" || (Array.isArray(s) && s.length === 3 && s.every(x => x === "ignore"));
     const tmp = path.resolve(os.tmpdir());
     const reader2 = (answer, platform, fsUsed) =>
-      load(SRC, POLICY_DECLS.filter(m => SRC.indexOf(m) >= 0), ["readJoinPolicy", "REG_TOOL", "POLICY_KEY"], POLICY_NAMES, [answer, { platform: platform || "win32" }, fsUsed || fs, os, path]);
+      load(SRC, POLICY_DECLS.filter(m => SRC.indexOf(m) >= 0), ["readJoinPolicy", "REG_TOOL", "POLICY_KEY"], POLICY_NAMES, [(file, args, opt) => {
+        if (args[0] !== "export") throw new Error("blocked");
+        return answer(file, args, opt);
+      }, { platform: platform || "win32" }, fsUsed || fs, os, path]);
     /* A stand-in that writes the export where it is asked, a different folder at every call. */
     const calls = [];
     const win = reader2((file, args, opt) => {
@@ -528,7 +535,7 @@ function shape(r) {
     const broken = reader2((file, args) => { threw++; thrownAt = String(args[2]); throw new Error("missing"); });
     const none = broken.readJoinPolicy("en");
     broken.readJoinPolicy("pl");
-    if (threw !== 1 || !!none.folder || none.lead !== "" || saidOf(none) !== EN.unread || !thrownAt || fs.existsSync(path.dirname(thrownAt)))
+    if (threw !== 1 || !!none.folder || none.lead !== "" || saidOf(none) !== EN.missed || !thrownAt || fs.existsSync(path.dirname(thrownAt)))
       problems.push("throw " + threw + " " + JSON.stringify(none));
     const unmarked = reader2((file, args) => {
       fs.writeFileSync(args[2], exportText([["TeamFolder", "REG_SZ", "D:\\Quay\\team"], ["LeadKey", "REG_SZ", HEX]]), "utf8");
@@ -546,7 +553,7 @@ function shape(r) {
   }
   check(problems.length === 0,
     "19e the reader starts reg.exe at its fixed path, exporting this one key to a scratch file in a folder of the temp folder"
-    + " made afresh at each read and gone after, once whatever the language, and no other program; another key's print is"
+    + " made afresh at each read and gone after, once whatever the language, and beside it only the list of the key above and PowerShell's constant text; another key's print is"
     + " no policy: " + (problems.join("; ") || "one call"));
 }
 
@@ -820,6 +827,20 @@ function consoleBytes(text, page) {
   if (!PAGES[page]) return Buffer.from(text, "utf8");
   return Buffer.from(Array.from(text).flatMap(ch => (ch.charCodeAt(0) < 128 ? [ch.charCodeAt(0)] : PAGES[page][ch] || [0x3f])));
 }
+/* What PowerShell's constant text prints for `rows` (shell/policy-read.cjs): each string as its UTF-16 numbers. */
+const units = s => Array.from({ length: s.length }, (_, i) => s.charCodeAt(i)).join(",");
+const secondText = rows => ["etiuda begin"].concat(rows.map(([n, t, v]) => (t === "REG_DWORD" ? "d " + units(n) + " " + (v | 0)
+  : "s " + units(n) + " " + units(v))), ["etiuda end", ""]).join("\r\n");
+const NOT_RUN = () => Object.assign(new Error("spawn UNKNOWN"), { code: "UNKNOWN" });
+/* The list of the key above and the second way, for the key as `registry` says it: {err} or {out}. A `how` beside the rows says which way
+   fails: "off" reg answers 1 to everything (registry tools switched off), "blocked" reg cannot be started, "deaf" neither can be,
+   "refused" the key is listed and neither may read it. */
+function besideExport(file, args, key) {
+  const how = key && key.how, status = n => Object.assign(new Error("exited " + n), { status: n, code: n });
+  if (key === "late") return { err: Object.assign(new Error("ETIMEDOUT"), { code: "ETIMEDOUT", killed: true }) };
+  if (file === REG_EXE) return how === "off" ? { err: status(1) } : how === "blocked" || how === "deaf" ? { err: NOT_RUN() } : { out: nodeRequire("./reg-stand.cjs").aboveList(!!key) };
+  return how === "deaf" ? { err: NOT_RUN() } : { out: how === "refused" ? "etiuda PermissionDenied\r\n" : key ? secondText(key.rows) : "etiuda ObjectNotFound\r\n" };
+}
 /* reg.exe as a shell meets it. `registry` is the key as {rows, subkeys}, null where there is none, or a function of
    how many times the key has been asked for. Any other key is not there. With `later`, the look without waiting (execFile)
    is held until flush() answers it, as reg would: "late" its timeout, no key its exit 1, a key its export. */
@@ -831,6 +852,12 @@ function standInReg(registry, page, later) {
     calls.push({ file: String(file), args: args, opt: opt });
     const key = file === REG_EXE && args[1] === ASKED ? (typeof registry === "function" ? registry(asked().length) : registry) : null;
     const fail = () => { const e = new Error("reg.exe exited 1"); e.status = 1; throw e; };
+    if (nodeRequire("./reg-stand.cjs").isSecond(file, args) || (file === REG_EXE && args[1] === "HKLM\\SOFTWARE\\Policies")) {
+      const b = besideExport(file, args, typeof registry === "function" ? registry(asked().length) : registry);
+      if (b.err) throw b.err;
+      return b.out;
+    }
+    if (key && key.how) { if (key.how === "off" || key.how === "refused") fail(); throw NOT_RUN(); }
     /* "late" is reg stopped at the reader's timeout, as execFileSync reports one: no exit status, a signal. */
     if (key === "late") { const e = new Error("spawnSync reg.exe ETIMEDOUT"); e.code = "ETIMEDOUT"; e.status = null; e.signal = "SIGTERM"; throw e; }
     if (!key) fail();
@@ -850,9 +877,15 @@ function standInReg(registry, page, later) {
     calls.push({ file: String(file), args: args, opt: opt, later: true });
     const n = asked().length;
     pending.push(() => {
+      if (nodeRequire("./reg-stand.cjs").isSecond(file, args) || (file === REG_EXE && args[1] === "HKLM\\SOFTWARE\\Policies")) {
+        const b = besideExport(file, args, typeof registry === "function" ? registry(n) : registry);
+        cb(b.err || null, b.out || "");
+        return;
+      }
       const key = file === REG_EXE && args[1] === ASKED ? (typeof registry === "function" ? registry(n) : registry) : null;
       if (key === "late") { const e = new Error("reg.exe ETIMEDOUT"); e.killed = true; e.code = null; e.signal = "SIGTERM"; cb(e); return; }
-      if (!key) { const e = new Error("Command failed: reg.exe"); e.code = 1; cb(e); return; }
+      if (!key || (key.how && key.how !== "blocked" && key.how !== "deaf")) { const e = new Error("Command failed: reg.exe"); e.code = 1; cb(e); return; }
+      if (key.how) { cb(NOT_RUN()); return; }
       fs.writeFileSync(args[2], exportBytes(key.rows, key.subkeys));
       cb(null);
     });
@@ -1324,7 +1357,7 @@ function policyToPage(shell) {
     + " reg did not finish is said once as unread where a key that is not there is not: " + (problems.join("; ") || "one sentence in Polish, one unread line"));
   if (PLANTS_OFF) skip("19m lifting plant:policy-said-view and plant:policy-unread each turns 19m red (ETIUDA_PLANTS=off)");
   else {
-    const lifts = [["policy-said-view", "  /* plant lifted */"], ["policy-unread", "      } catch { text = \"\"; }"]].map(([name, line]) => {
+    const lifts = [["policy-said-view", "  /* plant lifted */"], ["policy-unread", "      got = s.value.how === \"text\" ? s.value : { how: \"none\" };"]].map(([name, line]) => {
       const src = liftPlant(SHELL, name, line);
       if (!src) return name + " not on exactly one line";
       let p = [];
@@ -1420,7 +1453,7 @@ function holdsRunGood(src, dir) {
     shift = 61 * 1000;
     R.readJoinPolicy("en");
     if (queue.length !== 1) problems.push(queue.length + " look(s) asked a minute on, not 1");
-    else answer(queue.shift(), "late");
+    else while (queue.length) answer(queue.shift(), "late");
     const held = R.readJoinPolicy("pl"), lookOff = R.updateLookOff();
     if (held.lead !== HEX || held.noUpdate !== true || held.unread !== true || held.held !== true
         || held.said.indexOf(PL.unread) < 0 || lookOff !== true)
@@ -2113,6 +2146,97 @@ async function staysOnPolicyTeam(shell) {
     try { p = src ? await staysOnPolicyTeam(src) : ["the plant is not on exactly one line"]; } catch (e) { p = ["harness: " + e.message]; }
     check(!!src && p.length > 0, "19x lifting plant:one-team-policy turns 19x red: " + (p.join("; ") || "still green"));
   }
+}
+
+/* 19zd: WHERE REG CANNOT READ THE KEY IT IS READ A SECOND WAY, and where neither can a person still signs in, what policy could forbid beside
+   the sign-in stays held, and Settings says so. A key that is there and refused is never taken for one not there while a good read
+   stands. Each row a whole shell beside its stand-ins; nothing here starts reg.exe or PowerShell. */
+async function secondWay(shell) {
+  const problems = [];
+  const LETTERS = "Dział IT, \u0142\u0119 \u4e2d \ud83d\ude00 \"a\\b\"";
+  const ROWS = IT_ROWS.concat([["SupportContact", "REG_SZ", LETTERS]]);
+  const state = { key: null };
+  const seen = D => asWindows(() => ({ m: D.peek("managedPolicy()"), table: D.peek("Object.keys((signinState(), SIGNIN_PROVIDERS)).join()"),
+    lead: D.peek("leadPolicyNow().waits"), door: D.peek("inviteDoor(null)"), store: D.peek("storePolicyNow().on"), look: D.peek("updateLookOff()"),
+    said: D.joinView().policySaid || [] }));
+  const desk = key => { state.key = key; const reg = standInReg(() => state.key, 65001, true); return { reg, D: waitDesk(reg, shell) }; };
+  const look = (d, key) => { state.key = key; asWindows(() => { d.D.peek("policyLookLater()"); d.reg.flush(); }); };
+  const want = (what, got, ok) => { if (!ok) problems.push(what + ": " + JSON.stringify(got)); };
+  const stop = d => d.D.peek("joinPolicyAgain && clearTimeout(joinPolicyAgain)");
+  for (const how of ["off", "blocked"]) {
+    const d = desk({ how, rows: ROWS }), s = seen(d.D);
+    want("reg " + how + ", read by the second way", s, s.m.managed === true && s.m.contact === LETTERS && s.table === "microsoft" && s.said.length === 0);
+    look(d, { how, rows: [] });
+    want("reg " + how + ", an empty key at a look", seen(d.D), seen(d.D).m.any === false);
+    stop(d);
+  }
+  const deaf = desk({ how: "deaf" }), open = seen(deaf.D);
+  want("neither way runs", open, open.m.waiting !== true && open.m.any === false && open.m.nonPersistent === true && open.table === "microsoft,google"
+    && open.lead === false && open.door === "" && open.store === false && open.look === true && JSON.stringify(open.said) === JSON.stringify([EN.missed]));
+  look(deaf, { rows: ROWS });
+  const shut = seen(deaf.D);
+  want("an answer after neither way ran", shut, shut.m.managed === true && shut.table === "microsoft" && shut.said.length === 0);
+  look(deaf, { how: "refused" });
+  const kept = seen(deaf.D);
+  want("refused after a good read", kept, kept.m.managed === true && kept.table === "microsoft" && JSON.stringify(kept.said) === JSON.stringify([EN.missed]));
+  stop(deaf);
+  const no = desk({ how: "refused" });
+  want("refused at the first read is said", seen(no.D), JSON.stringify(seen(no.D).said) === JSON.stringify([EN.missed]));
+  const before = JSON.stringify(seen(no.D).m);
+  look(no, "late");
+  want("a slow look after it changes nothing", seen(no.D).m, JSON.stringify(seen(no.D).m) === before);
+  stop(no);
+  const slow = desk("late"), waits = [seen(slow.D).m.waiting === true];
+  for (let i = 0; i < 2; i++) { look(slow, "late"); waits.push(seen(slow.D).m.waiting === true); }
+  want("a computer too slow to answer", waits, waits.join() === "true,true,false");
+  stop(slow);
+  return problems;
+}
+/* The rule itself, and PowerShell's answer turned to reg's form: what is not whole is a failure, never a key with less in it. */
+function secondRule() {
+  const problems = [], R = nodeRequire("../shell/policy-read.cjs");
+  const end = (runs, waits) => { const s = R.readSteps(() => runs.text || null, waits === true), asked = []; let n = s.next(); while (!n.done) { asked.push(n.value); n = s.next(runs[n.value] || { err: NOT_RUN() }); } return n.value.how + (n.value.there ? "+there" : "") + " " + asked.join(); };
+  const one = { err: { status: 1 } }, late = { err: { code: "ETIMEDOUT", status: null } }, list = t => ({ out: nodeRequire("./reg-stand.cjs").aboveList(t) }), denied = { out: "etiuda PermissionDenied" };
+  const rows = [["not there", { export: one, list: list(false) }, "none export,list"], ["there and refused", { export: one, list: list(true), second: denied }, "refused export,list,second"],
+    ["there, PowerShell blocked", { export: one, list: list(true) }, "refused export,list,second"], ["there, PowerShell slow", { export: one, list: list(true), second: late }, "late+there export,list,second"],
+    ["exit 1 alone is no answer", { export: one, list: one }, "failed export,list,second"], ["a list that names nothing", { export: one, list: { out: "" } }, "failed export,list,second"],
+    ["blocked", {}, "failed export,second"], ["slow, waited for", { export: late }, "late export", true], ["slow, then not there", { export: late, second: { out: "etiuda ObjectNotFound" } }, "none export,second"]];
+  for (const [what, runs, wanted, waits] of rows) { const got = end(runs, waits); if (got !== wanted) problems.push(what + ": " + got); }
+  const V = load(SRC, ["const POLICY_KEY =", "const POLICY_HEAD =", "const POLICY_EXPORT_LINE =", "function policyValues("], ["policyValues"], ["Buffer"], [Buffer]).policyValues;
+  const odd = "a\"b\\c\r\nd\u0142\ud83d\ude00", back = R.secondAnswer(["etiuda begin", "s 65 " + units(odd), "d 66 -1", "m 67 97,0,98", "x 68 ", "s 69 ", "s " + units("(default)") + " 49", "etiuda end"].join("\r\n"));
+  const got = V(back.text || "");
+  if (!got || got.a.value !== odd || got.b.value !== "4294967295" || got.c.type !== "REG_MULTI_SZ" || got.c.value !== "a\u0000b" || got.d.value !== "" || got.d.type === "REG_SZ" || got.e.value !== "" || Object.keys(got).length !== 5)
+    problems.push("the values came back as " + JSON.stringify(got));
+  for (const bad of ["", "etiuda begin", "etiuda begin\r\ns 65 66", "etiuda begin\r\nwhat\r\netiuda end", "etiuda OpenError"]) if (R.secondAnswer(bad).how !== "failed") problems.push("taken whole: " + JSON.stringify(bad));
+  const env = R.secondEnv("C:\\T"), rel = R.secondEnv("ab".repeat(32));
+  if (env.USERNAME !== "%USERNAME%" || env.PATH !== "%PATH%" || env.TEMP !== "C:\\T" || rel.TEMP !== "%TEMP%" || Object.keys(env).some(k => /^PSModulePath$/i.test(k))) problems.push("a name a person sets reaches the reading");
+  return problems;
+}
+{
+  let problems = [];
+  try { problems = await secondWay(null); } catch (e) { problems.push("harness: " + ((e && e.stack) || e)); }
+  check(problems.length === 0, "19zd where reg is blocked or switched off the key is read by the second way, every letter whole; where neither can run a person signs in,"
+    + " what else policy could forbid stays held and Settings says so; a later answer governs, and a refusal after it holds it: " + (problems.join("; ") || "all"));
+  if (PLANTS_OFF) skip("19zd lifting plant:policy-missed turns 19zd red (ETIUDA_PLANTS=off)");
+  else {
+    const src = liftPlant(SHELL, "policy-missed", "");
+    let p = [];
+    try { p = src ? await secondWay(src) : ["the plant is not on exactly one line"]; } catch (e) { p = ["harness: " + e.message]; }
+    check(!!src && p.length > 0, "19zd lifting plant:policy-missed turns 19zd red: " + p.length + " problem(s)");
+  }
+  let rule = [];
+  try { rule = secondRule(); } catch (e) { rule.push("harness: " + ((e && e.stack) || e)); }
+  check(rule.length === 0, "19ze a key is not there only by a list without it or PowerShell's word, reg's exit 1 alone never saying so, and an answer not whole is a failure: " + (rule.join("; ") || "each"));
+}
+/* 19zf: THE ONE MEASURED PROBE, Windows alone: PowerShell itself on the shell's own text, in the mode a restricted computer runs it in,
+   its key swapped for one that cannot exist, so nothing of this computer's policy is read. */
+if (process.platform !== "win32") skip("19zf PowerShell runs on Windows alone");
+else {
+  const R = nodeRequire("../shell/policy-read.cjs"), args = R.ARGS.slice(), none = R.HEAD + "-no-such-key-7f3a";
+  args[3] = "$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'; " + args[3].split(R.HEAD).join(none);
+  let out = "";
+  try { out = nodeRequire("node:child_process").execFileSync(R.POWERSHELL, args, { encoding: "latin1", windowsHide: true, timeout: 30000, stdio: ["ignore", "pipe", "ignore"], env: R.secondEnv(os.tmpdir()), cwd: "C:\\Windows\\System32" }); } catch (e) { out = String(e.message); }
+  check(args[3].includes(none) && !args[3].includes(R.HEAD + "'") && R.secondAnswer(out).how === "none", "19zf PowerShell, in its constrained language, answers a key that cannot exist as not there: " + JSON.stringify(out.slice(0, 120)));
 }
 
 try { fs.rmSync(LAB, { recursive: true, force: true }); } catch { /* the temp folder's own to clear */ }

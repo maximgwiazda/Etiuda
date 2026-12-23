@@ -111,6 +111,7 @@ function RelayChannel() { return relayLayer || (relayLayer = require(path.join(_
    then per-machine under ProxySettingsPerUser 0). Where none is named and the Connections flags say
    direct only, no proxy is passed; automatic detection or a failed read leaves Chromium's resolver. */
 const { windowsProxySwitches, windowsProxyChange, regOpts } = require(path.join(__dirname, "win-proxy.cjs"));
+const policyRead = require(path.join(__dirname, "policy-read.cjs"));
 for (const s of windowsProxySwitches()) app.commandLine.appendSwitch(...s);
 /* Those switches hold for the run, so Windows' setting is read again where it may have changed: after sleep, and when a
    call fails other than for being offline, at most once a minute. A change goes to the session, which resolves by it. */
@@ -4641,15 +4642,18 @@ function memberHeed(doc, state, seen) {
    it was. */
 const REG_TOOL = "C:\\Windows\\System32\\reg.exe";
 const POLICY_KEY = "HKLM\\SOFTWARE\\Policies\\Etiuda";
+const { POWERSHELL } = policyRead;
 const POLICY_LEAD_RE = /^[0-9a-f]{64}$/;
 const POLICY_WORDS = {
   en: {
     lead: "The team leader's key in Group Policy is not 64 lowercase hexadecimal characters. This desk does not use it.",
     unread: "The organisation's settings could not be read just now. Etiuda Desk will try again.",
+    missed: "The organisation's settings could not be read on this computer.",
   },
   pl: {
     lead: "Klucz lidera zespołu w zasadach grupy nie składa się z 64 małych znaków szesnastkowych. Stanowisko go nie używa.",
     unread: "Nie udało się teraz odczytać ustawień organizacji. Etiuda Desk spróbuje ponownie.",
+    missed: "Na tym komputerze nie udało się odczytać ustawień organizacji.",
   },
 };
 /* The key as reg export heads its section, the hive written out and the rest as asked. */
@@ -4728,12 +4732,13 @@ function joinPolicyFacts(text, unread) {
   }
   return { lead: leadValue, bad: bad, noUpdate: noUpdate, values: values, unread: doubt };
 }
-/* The facts with their sentences in `lang`, "pl" or anything else for English: {lead, said, noUpdate, unread, held},
-   held true where an unread key's last good read stands in for it. */
+/* The facts with their sentences in `lang`, "pl" or anything else for English: {lead, said, noUpdate, unread, held, missed},
+   held true where an unread key's last good read stands in for it, missed where neither way of reading can be run (policyTake). */
 function policyWords(facts, lang) {
   const words = POLICY_WORDS[lang === "pl" ? "pl" : "en"];
-  return { lead: facts.lead, said: facts.bad.map(k => words[k]).concat(facts.unread === true ? [words.unread] : []),
-    noUpdate: facts.noUpdate === true, unread: facts.unread === true, held: facts.held === true };
+  const why = facts.missed === true || facts.refused === true ? [words.missed] : facts.unread === true ? [words.unread] : [];
+  return { lead: facts.lead, said: facts.bad.map(k => words[k]).concat(why),
+    noUpdate: facts.noUpdate === true, unread: facts.unread === true, held: facts.held === true, missed: facts.missed === true };
 }
 function joinPolicyFrom(text, lang) { return policyWords(joinPolicyFacts(text), lang); }
 /* NO COPY OF A READ IS KEPT ON DISK: the person can write userData, and nothing a user can write is ever read as IT's word. A
@@ -4746,11 +4751,13 @@ const POLICY_REREAD_MS = 60 * 60 * 1000;
 const POLICY_LOOK_MS = 60 * 1000;
 const POLICY_LOOK_GRACE_MS = 15 * 1000;
 /* While no read in this run has answered, the key is looked at again unasked: after this, then twice as long each time up to
-   POLICY_LOOK_MS, one look at a time, each under reg's own five-second timeout (policyAgainArm). */
+   POLICY_LOOK_MS, one look at a time, each program under its own timeout (policyAgainArm). */
 const POLICY_AGAIN_FIRST_MS = 5 * 1000;
+/* A computer too slow to answer this many times in a row is taken as one that cannot. */
+const POLICY_LATE_MAX = 3;
 /* joinPolicyGood is this run's last good read, in memory alone; joinPolicyHeard, where set, is told when the facts in force change. */
 let joinPolicyRead = null, joinPolicyReadAt = 0, joinPolicyGood = null, joinPolicyAskedAt = 0, joinPolicyAsking = false,
-  joinPolicyAgain = null, joinPolicyAgainMs = 0, joinPolicyHeard = null;
+  joinPolicyAgain = null, joinPolicyAgainMs = 0, joinPolicyLate = 0, joinPolicyHeard = null;
 /* The scratch file reg exports the key into, and its folder; both go whatever happens, and nothing of them is logged. */
 function policyScratch() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-policy-"));
@@ -4761,21 +4768,28 @@ function policyScratchGone(at) {
   if (at.file) { try { fs.unlinkSync(at.file); } catch { /* never written */ } }
   if (at.dir) { try { fs.rmdirSync(at.dir); } catch { /* never made */ } }
 }
-/* What reg's export left: the text of the registry's own UTF-16, or unread where the file is not that. */
+/* What reg's export left: the text of the registry's own UTF-16, or null where the file is not reg's export of the key. */
 function policyExported(at) {
-  const bytes = fs.readFileSync(at.file);
-  return bytes.length % 2 === 0 && bytes[0] === 0xff && bytes[1] === 0xfe ? { text: bytes.subarray(2).toString("utf16le"), unread: false }
-    : { text: "", unread: true };
+  try {
+    const bytes = fs.readFileSync(at.file);
+    if (bytes.length % 2 || bytes[0] !== 0xff || bytes[1] !== 0xfe) return null;
+    const text = bytes.subarray(2).toString("utf16le");
+    return policyValues(text) ? text : null;
+  } catch { return null; }
 }
-/* A read's facts made the ones in force: a good read is kept as this run's last good read, and a read that failed holds it. */
-function policyTake(text, unread) {
-  const read = joinPolicyFacts(text, unread);
+/* A reading's end (readSteps, shell/policy-read.cjs) made the facts in force: a good read is kept as this run's last good read, and one
+   that failed holds it. With none, policy waits, but where neither way can be run: then `missed`, and a person signs in while every
+   other thing policy could forbid stays held. */
+function policyTake(got) {
+  const good = joinPolicyGood;
+  joinPolicyLate = got.how === "late" ? joinPolicyLate + 1 : 0;
+  /* A key that is there and refused, with reg's exit 1 and no good read, goes on as no policy, and is said. */
+  const open = got.how === "refused" && got.exit1 === true && !good; /* plant:policy-refused */
+  const read = joinPolicyFacts(got.how === "text" ? got.text : "", got.how !== "text" && got.how !== "none" && !open);
+  read.refused = got.how === "refused";
   if (!read.unread) joinPolicyGood = read;
-  else {
-    /* A read that failed holds this run's last good read, every pin and switch it set, said as unread; with none, policy waits. */
-    const good = joinPolicyGood;
-    if (good) { read.lead = good.lead; read.bad = good.bad; read.noUpdate = good.noUpdate; read.values = good.values; read.held = true; } /* plant:policy-hold-good */
-  }
+  if (read.unread && good) { read.lead = good.lead; read.bad = good.bad; read.noUpdate = good.noUpdate; read.values = good.values; read.held = true; } /* plant:policy-hold-good */
+  if (read.unread && read.held !== true) read.missed = got.how === "failed" || (got.how === "late" && got.there !== true && joinPolicyLate >= POLICY_LATE_MAX); /* plant:policy-missed */
   const was = joinPolicyRead;
   joinPolicyRead = read;
   joinPolicyReadAt = Date.now();
@@ -4783,9 +4797,9 @@ function policyTake(text, unread) {
   policyAgainArm();
   if (was && policyStamp(was) !== policyStamp(read) && typeof joinPolicyHeard === "function") joinPolicyHeard();
 }
-/* What of a read the running desk acts on, as one string: whether it waits, and its pins, switches and values. */
+/* What of a read the running desk acts on, as one string: whether it waits or was missed, and its pins, switches and values. */
 function policyStamp(r) {
-  return JSON.stringify([r.unread === true && r.held !== true, r.lead, r.noUpdate === true, r.values || null]);
+  return JSON.stringify([r.unread === true && r.held !== true, r.missed === true, r.lead, r.noUpdate === true, r.values || null]);
 }
 /* The unasked look while no read in this run has answered, and none once one has. */
 function policyAgainArm() {
@@ -4801,22 +4815,42 @@ function policyAgainArm() {
   joinPolicyAgain = setTimeout(() => { joinPolicyAgain = null; policyLookLater(); }, joinPolicyAgainMs);
   if (joinPolicyAgain.unref) joinPolicyAgain.unref();
 }
-/* The minute's look, without waiting: one at a time, its facts taken when reg answers, judged as the first read judges them.
-   A scratch folder that cannot be made, or a look that cannot start, is a read that failed. */
+/* One step of a reading run (readSteps), waited for or not, answered {err, out}. A program refused, blocked or not there is an err. */
+function policyStepNow(step, at) {
+  const opts = { encoding: "latin1", windowsHide: true, timeout: 5000, stdio: ["ignore", "pipe", "ignore"] };
+  try {
+    if (step === "export") { execFileSync(REG_TOOL, ["export", POLICY_KEY, at.file, "/y"], regOpts(execFileSync, { windowsHide: true, timeout: 5000, stdio: "ignore" })); return {}; }
+    if (step === "list") return { out: execFileSync(REG_TOOL, ["query", policyRead.ABOVE], regOpts(execFileSync, opts)) };
+    return { out: execFileSync(POWERSHELL, policyRead.ARGS, regOpts(execFileSync, Object.assign(opts, policySecondOpts()))) };
+  } catch (err) { return { err: err || new Error("not run") }; }
+}
+function policyStepLater(step, at, done) {
+  const opts = { encoding: "latin1", windowsHide: true, timeout: 5000 };
+  const ran = (err, out) => done({ err, out });
+  try {
+    if (step === "export") execFile(REG_TOOL, ["export", POLICY_KEY, at.file, "/y"], regOpts(execFile, { windowsHide: true, timeout: 5000 }), ran);
+    else if (step === "list") execFile(REG_TOOL, ["query", policyRead.ABOVE], regOpts(execFile, opts), ran);
+    else execFile(POWERSHELL, policyRead.ARGS, regOpts(execFile, Object.assign(opts, policySecondOpts())), ran);
+  } catch (err) { done({ err: err || new Error("not run") }); }
+}
+/* The second way starts slowly, and runs where no name of the person's is a path to look in. */
+function policySecondOpts() { return { timeout: 15000, maxBuffer: 4 * 1024 * 1024, cwd: "C:\\Windows\\System32", env: policyRead.secondEnv(os.tmpdir()) }; }
+/* The minute's look, without waiting: one at a time, its facts taken when the reading ends, judged as the first read's. */
 function policyLookLater() {
   if (joinPolicyAsking || process.platform !== "win32") return;
   joinPolicyAsking = true;
   joinPolicyAskedAt = Date.now();
   let at = null;
-  try { at = policyScratch(); } catch { joinPolicyAsking = false; try { policyTake("", true); } catch { /* the facts in force stand */ } return; }
-  try {
-    execFile(REG_TOOL, ["export", POLICY_KEY, at.file, "/y"], regOpts(execFile, { windowsHide: true, timeout: 5000 }), err => {
-      let got = { text: "", unread: !(err && (err.code === 1 || err.status === 1)) };
-      try { if (!err) got = policyExported(at); } catch { got = { text: "", unread: true }; }
-      finally { policyScratchGone(at); joinPolicyAsking = false; }
-      try { policyTake(got.text, got.unread); } catch { /* the facts in force stand */ }
-    });
-  } catch { policyScratchGone(at); joinPolicyAsking = false; try { policyTake("", true); } catch { /* the facts in force stand */ } }
+  try { at = policyScratch(); } catch { /* reg has nowhere to write, which its step says */ }
+  const steps = policyRead.readSteps(() => policyExported(at), false);
+  const on = ran => {
+    const s = steps.next(ran);
+    if (!s.done) { policyStepLater(s.value, at, on); return; }
+    policyScratchGone(at);
+    joinPolicyAsking = false;
+    try { policyTake(s.value); } catch { /* the facts in force stand */ }
+  };
+  on();
 }
 /* Whether the facts in force are recent enough for a send: read within the look and its grace, or no policy to look at. */
 function policyFresh() {
@@ -4824,23 +4858,22 @@ function policyFresh() {
 }
 /* Read at the first ask, whatever the language, and again at the first ask an hour after a read that failed
    (POLICY_REREAD_MS), both waiting, since that ask needs the answer; between them, looked at again a minute after the last
-   read, without waiting (POLICY_LOOK_MS). The one program started is reg.exe at its fixed path, exporting
-   this one key to a scratch file, which holds the registry's own UTF-16 where reg's printing would be in the
-   console's code page. Any system but Windows is no policy; reg's own exit 1 is a key that is not there, and any other
-   failure is a read that failed, kept as unread, never as no policy (policyWaits). */
+   read, without waiting (POLICY_LOOK_MS). reg.exe at its fixed path exports this one key to a scratch file, which holds the
+   registry's own UTF-16 where reg's printing would be in the console's code page; where it cannot, PowerShell reads the key
+   (shell/policy-read.cjs). Any system but Windows is no policy. */
 function readJoinPolicy(lang) {
   if (joinPolicyRead === null || (joinPolicyRead.unread && Date.now() - joinPolicyReadAt >= POLICY_REREAD_MS)) { /* plant:policy-reread */
-    let text = "", unread = false;
+    let got = { how: "none" };
     if (process.platform === "win32") {
       let at = null;
-      try {
-        at = policyScratch();
-        execFileSync(REG_TOOL, ["export", POLICY_KEY, at.file, "/y"], regOpts(execFileSync, { windowsHide: true, timeout: 5000, stdio: "ignore" }));
-        ({ text, unread } = policyExported(at));
-      } catch (e) { text = ""; unread = !(e && e.status === 1); } /* plant:policy-unread */
-      finally { policyScratchGone(at); }
+      try { at = policyScratch(); } catch { /* reg has nowhere to write, which its step says */ }
+      const steps = policyRead.readSteps(() => policyExported(at), true);
+      let s = steps.next();
+      while (!s.done) s = steps.next(policyStepNow(s.value, at));
+      policyScratchGone(at);
+      got = s.value; /* plant:policy-unread */
     }
-    policyTake(text, unread);
+    policyTake(got);
   }
   if (Date.now() - joinPolicyAskedAt >= POLICY_LOOK_MS) policyLookLater(); /* plant:policy-look-later */
   return policyWords(joinPolicyRead, lang);
@@ -4854,13 +4887,17 @@ function updateLookUnsure() {
   try { const p = readJoinPolicy("en"); return p.unread === true && p.held !== true; } catch { return true; }
 }
 /* WHETHER MACHINE POLICY HAS NOT ANSWERED: on Windows, a read that failed with no good read before it in this run. Whatever
-   policy could forbid waits while this holds, and nothing else does; a computer whose key is not there has its answer. */
+   policy could forbid waits while this holds, and nothing else does; a computer whose key is not there has its answer, and one
+   where neither way of reading can be run is not waited for (policyMissed). */
 function policyWaits() {
   if (process.platform !== "win32") return false;
   let p = null;
   try { p = readJoinPolicy("en"); } catch { return true; }
-  return p.unread === true && p.held !== true; /* plant:policy-waits */
+  return p.unread === true && p.held !== true && p.missed !== true; /* plant:policy-waits */
 }
+/* Whether the settings cannot be read here at all: signing in and the team go on, and sync, the version look, the organisation's AI
+   service and a new key for a desk whose own will not open stay held, since policy could forbid them. */
+function policyMissed() { return !!joinPolicyRead && joinPolicyRead.missed === true; }
 /* A MANAGED INSTALLATION (decision 49): Managed, SharedComputer, AllowPersonalAccounts, SigninProvider, SigninTenant and
    SupportContact, from policyValues' reading, machine policy alone. A pin that cannot be read closes the sign-in rather than
    widening it; nothing set (`any` false) leaves every surface and request as it was. Studio reads the same six alike. */
@@ -4925,7 +4962,8 @@ const MANAGED_WAITING = Object.freeze({ any: true, managed: true, shared: false,
 function managedPolicy() {
   try { readJoinPolicy("en"); } catch { /* policyWaits says what a read that throws is */ }
   if (policyWaits()) return Object.assign({}, MANAGED_WAITING); /* plant:mp-waits */
-  return managedPolicyFrom(joinPolicyRead && joinPolicyRead.values);
+  const pol = managedPolicyFrom(joinPolicyRead && joinPolicyRead.values);
+  return policyMissed() ? Object.assign(pol, { nonPersistent: true }) : pol; /* plant:missed-strands */
 }
 /* THE DESK'S OPTIONAL CUSTOMER MODEL. Off by default; machine policy alone turns it on and gives the service, its address,
    the model and the key, and deskAiConfig is the one place they are handed on. Nothing of it is kept on this computer.
@@ -6674,7 +6712,7 @@ function leadsView() {
       policy: policyHoldsTeam(t, named) };
     if (shown.name) row.name = shown.name; /* plant:team-name-row */
     /* No Leave is offered while machine policy has not answered, since it could hold this team. */
-    if (named && named.unread === true && named.held !== true) row.waiting = true;
+    if (named && named.unread === true && named.held !== true && named.missed !== true) row.waiting = true;
     /* Machine policy names another lead: nothing this team's lead signed is used here, and the row says so. */
     else if (named && named.lead && named.lead !== pin.public) row.otherLead = true;
     if (relayHost) row.relay = relayHost; /* plant:settings-relay-row */
@@ -11556,7 +11594,7 @@ function signinViewOf(kept, o) {
   if (!signedIn && o.outOwed === true && o.outStale === true) view.outStale = true;
   /* Only where machine policy sets any of its six values, so an unmanaged desk's view is the same object as before. */
   const m = o.managed;
-  if (m && m.any) view.managed = { on: m.managed, shared: m.shared, personal: m.personal, provider: m.provider, tenant: !!m.tenant, closed: m.closed, contact: m.contact, /* plant:view-managed */
+  if (m && (m.any || o.stranded === true)) view.managed = { on: m.managed, shared: m.shared, personal: m.personal, provider: m.provider, tenant: !!m.tenant, closed: m.closed, contact: m.contact, /* plant:view-managed */
     stranded: o.stranded };
   if (view.managed) view.managed.keeps = o.accountKept; /* plant:view-keeps */
   /* Policy has not answered: the page says the desk waits for it, and never that the computer is managed. */
@@ -12930,7 +12968,7 @@ function signinView() {
     busy: signinBusy, said: apart ? "signin-state" : signinSaid, doors: signed ? signinDoorsShown(held, now).filter(d => !own.some(x => x.door === d.n)) : [], relaySeat: signed ? signinRelaySeat(held) : "",
     outOwed: !!st.out && !signinOutFlight, outStale: !!st.out && st.outWhy === "stale",
     licenceManaged: st.licenceManaged === true, keeps: sealsForReal(safeStorage, process.platform), managed: m,
-    stranded: m && m.any ? deskKeyStranded(m) : false, accountKept: m && m.any ? signinAccountKept(st) : false,
+    stranded: m && (m.any || m.nonPersistent) ? deskKeyStranded(m) : false, accountKept: m && m.any ? signinAccountKept(st) : false,
     deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true }), picture ? { picture: picture } : {}, /* plant:view-clock */ /* plant:view-picture */
     /* Who the account is as the shell tells people apart (storeWho), so the page compares the same thing; never its sub. */
     signed && typeof storeWho === "function" && storeWho(held) ? { who: storeWho(held) } : {},
@@ -13964,7 +14002,7 @@ function storeOnFor(values, personOff) {
 function storePolicyNow() {
   try { readJoinPolicy("en"); } catch { /* policyWaits says what a read that throws is */ }
   /* While policy has not answered, sync is held off as Managed holds it, since policy could. */
-  if (policyWaits()) return StoreLib().storePolicy(true, undefined, storeState().off); /* plant:store-waits */
+  if (policyWaits() || policyMissed()) return StoreLib().storePolicy(true, undefined, storeState().off); /* plant:store-waits */
   return storeOnFor(joinPolicyRead && joinPolicyRead.values, storeState().off);
 }
 function storeOn() { return storePolicyNow().on === true; }

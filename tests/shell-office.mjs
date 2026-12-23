@@ -202,9 +202,12 @@ function loadShell(opts) {
   const cp = { execFileSync: (file, args, opt) => {
     /* The session bus as opts.bus answers it (a function of dbus-send's arguments); none, as on Windows, throws. */
     if (path.posix.basename(String(file)) === "dbus-send") { busFiles.push(file); busCalls.push(args); busOpts.push(opt); if (!o.bus) throw new Error("no session bus"); return o.bus(args); }
+    /* The policy key's second way answers a key not there (tests/reg-stand.cjs); no PowerShell starts. */
+    if (/powershell\.exe$/i.test(String(file))) return "etiuda ObjectNotFound";
     if (file !== REG_TOOL) return nodeRequire("node:child_process").execFileSync(file, args, opt);
-    regCalls.push([file, args, opt]);
     const key = String(args && args[1] || "");
+    if (key === "HKLM\\SOFTWARE\\Policies" && !(o.reg instanceof Error)) return nodeRequire("./reg-stand.cjs").aboveList(false);
+    regCalls.push([file, args, opt]);
     const planted = typeof o.reg === "function" ? o.reg(args) : o.reg;
     if (planted instanceof Error) throw planted;
     /* Machine policy's key, unplanted, is not there, as reg's exit 1 says: a read that failed would make the desk wait for it. */
@@ -1120,7 +1123,7 @@ try {
       const builder = nodeRequire(path.join(ROOT, "electron-builder.js"));
       const beside = [...SRC.matchAll(/require\(path\.join\(__dirname, "([^"]+)"\)\)/g)].map(m => "shell/" + m[1]);
       const notPacked = beside.filter(f => (builder.files || []).indexOf(f) < 0);
-      check(beside.length === 8 && notPacked.length === 0,
+      check(beside.length === 9 && notPacked.length === 0,
         "6n every file the shell requires from beside itself is in electron-builder.js's files, or the installed desk would not"
         + " start: " + JSON.stringify(beside) + (notPacked.length ? ", NOT PACKED " + JSON.stringify(notPacked) : ""));
       /* Windows proxy keys in real shape, planted per query. A key absent from the map fails as reg.exe does for a missing key. */
