@@ -1,9 +1,10 @@
 /* THE EMBEDDED MODEL AS THE PICKER ASKS FOR IT, and as the main search asks for a ranking. Settings' two switches,
  * whether the desk carries the model, and one worker (shell/embed/worker.cjs). The picker warms the catalog's
  * intent passages. The search embeds its own passages in the background, one at a time so a picker's rank is not
- * held for the whole catalog, and keeps the vectors. rank() answers the model's five, or null, and null always
- * means the word-based suggestions stand. searchRank() answers the meaning order, or null, and null always means
- * the word search stands: off, not installed, still preparing, under three letters, or no answer. */
+ * held for the whole catalog, and keeps the vectors: a changed catalog embeds only the passages it has not. rank()
+ * answers the model's five, or null, and null always means the word-based suggestions stand. searchRank() answers the
+ * meaning order over the passages in hand, or null, and null always means the word search stands: off, not installed,
+ * none made yet, under three letters, or no answer. */
 "use strict";
 
 const fs = require("node:fs");
@@ -13,6 +14,8 @@ const core = require("./core.cjs");
 const WORKER = path.join(__dirname, "worker.cjs");
 /* A worker that fails or dies is started again at the next warm, this many times in a desk's life; then the words stand. */
 const EMBED_RESTARTS = 3;
+/* Passages made between one write of the store and the next, so a desk closed partway keeps them. */
+const CHECKPOINT = 50;
 
 function searchRowsOf(rows) {
   const out = [];
@@ -27,16 +30,17 @@ function searchRowsOf(rows) {
 }
 
 /* o.fork(file) starts the worker and returns {post(m), onMessage(fn), onExit(fn), kill()}; o.dir holds the model
-   files, o.runtime the folder whose node_modules hold the runtime and the tokenizer. o.cacheRead, o.cacheWrite and
-   o.cachePrune are the shell's, so this file never writes. */
+   files, o.runtime the folder whose node_modules hold the runtime and the tokenizer. o.cacheRead, o.cacheWrite,
+   o.cachePrune and o.cacheKeys (the stores standing, newest first) are the shell's, so this file never writes. */
 function createEmbedSuggest(o) {
   const pin = o.pin || core.MODEL_PIN;
   const later = o.setTimeout || setTimeout;
   const cacheRead = typeof o.cacheRead === "function" ? o.cacheRead : (() => null);
   const cacheWrite = typeof o.cacheWrite === "function" ? o.cacheWrite : (() => {});
   const cachePrune = typeof o.cachePrune === "function" ? o.cachePrune : (() => {});
+  const cacheKeys = typeof o.cacheKeys === "function" ? o.cacheKeys : (() => []);
   let on = false, searchOn = false, child = null, status = "idle", warmEpoch = null, asked = null, n = 0, crashes = 0;
-  let searchReady = false, searchKey = null, searchCards = null, searchIntents = null, prepKey = null, prepGen = 0;
+  let searchReady = false, searchKey = null, searchCards = null, searchIntents = null, prepGen = 0;
   const waiting = new Map();
   const searchWaiting = new Map();
 
@@ -80,7 +84,6 @@ function createEmbedSuggest(o) {
     searchKey = null;
     searchCards = null;
     searchIntents = null;
-    prepKey = null;
     prepGen++;
     for (const id of [...searchWaiting.keys()]) settleSearch(id, null);
   }
@@ -130,24 +133,56 @@ function createEmbedSuggest(o) {
     searchCards = unpacked.cards;
     searchIntents = unpacked.intents;
   }
-  async function runPrep(list, key, gen) {
-    if (!ensureChild()) return;
+  function readStore(key) {
+    try { return core.unpackSearchCache(cacheRead(key)); } catch (e) { return null; }
+  }
+  /* Every vector there is, in the standing stores and in memory, by its passage's key. */
+  function inHand() {
+    const have = new Map();
+    let keys = [];
+    try { keys = cacheKeys(); } catch (e) { keys = []; }
+    for (const t of keys.map(readStore).concat({ cards: searchCards, intents: searchIntents })) {
+      for (const side of t ? [t.cards, t.intents] : []) for (const [, vec, k] of side || []) if (core.searchVectorFits(vec)) have.set(k, vec);
+    }
+    return have;
+  }
+  /* The rows in hand, in the list's order, which is what a whole store is checked by. */
+  function tablesOf(list, marks, have) {
     const cards = [], intents = [];
     for (let i = 0; i < list.length; i++) {
-      if (gen !== prepGen || !searchOn) return;
-      const vec = await embedOne("search-doc", list[i].text);
-      if (gen !== prepGen || !searchOn || !vec) {
-        if (prepKey === key) prepKey = null;
-        return;
-      }
-      (list[i].surface === "card" ? cards : intents).push([list[i].id, vec]);
+      const vec = have.get(marks[i]);
+      if (vec) (list[i].surface === "card" ? cards : intents).push([list[i].id, vec, marks[i]]);
     }
-    if (gen !== prepGen || !searchOn) return;
-    searchCards = cards;
-    searchIntents = intents;
-    searchKey = key;
+    return { cards, intents };
+  }
+  function keepStore(list, marks, have, key) {
+    try { cacheWrite(key, core.packSearchCache(tablesOf(list, marks, have))); }
+    catch (e) { /* the words stand, and the next launch embeds again */ }
+  }
+  /* Only the passages with no vector in hand are embedded; each is searched as soon as it is made. */
+  async function runPrep(list, marks, have, key, gen) {
+    if (!ensureChild()) return;
+    const todo = [];
+    for (let i = 0; i < list.length; i++) if (!have.has(marks[i])) todo.push(i);
+    let made = 0;
+    for (const i of todo) {
+      let vec = have.get(marks[i]);
+      if (!vec) {
+        vec = await embedOne("search-doc", list[i].text);
+        if (gen !== prepGen || !searchOn) return;
+        if (!vec) {
+          searchKey = null;
+          keepStore(list, marks, have, key);
+          return;
+        }
+        have.set(marks[i], vec);
+        if (++made % CHECKPOINT === 0) keepStore(list, marks, have, key);
+      }
+      (list[i].surface === "card" ? searchCards : searchIntents).push([list[i].id, vec, marks[i]]);
+      searchReady = true;
+    }
     searchReady = true;
-    try { cacheWrite(key, core.packSearchCache({ cards, intents })); } catch (e) { /* the words stand, and the next launch embeds again */ }
+    keepStore(list, marks, have, key);
     try { cachePrune(core.SEARCH_CACHE_KEEP); } catch (e) { /* an old file left in place is only disk */ }
   }
   return {
@@ -194,16 +229,16 @@ function createEmbedSuggest(o) {
         try { child.post({ kind: "rank", n: id, text: String(text || "") }); } catch (e) { settle(id, null); }
       });
     },
-    /* Starts the passages if they are not cached. Returns at once: ready when the vectors are in hand, otherwise
-       the embedding carries on and a later query is the first to use it. */
+    /* Starts the passages that are not in hand. Returns at once: ready when most are, otherwise the embedding carries on
+       and searchRank answers over what there is. */
     prepareSearch(rows) {
       if (!searchOn || !installed()) return { ready: false, skipped: true };
       const list = searchRowsOf(rows);
       const hash = core.catalogHashOf(list);
       const key = core.searchCacheKey(hash, pin, core.SEARCH_STYLE);
-      if (searchReady && searchKey === key && searchCards && searchIntents) return { ready: true };
-      let unpacked = null;
-      try { unpacked = core.unpackSearchCache(cacheRead(key)); } catch (e) { unpacked = null; }
+      if (searchKey === key) return { ready: searchReady };
+      const gen = ++prepGen;
+      const unpacked = readStore(key);
       if (unpacked && core.searchCacheFits(unpacked, list)) {
         storeTables(unpacked);
         searchKey = key;
@@ -211,16 +246,15 @@ function createEmbedSuggest(o) {
         ensureChild();
         return { ready: true };
       }
-      if (prepKey !== key) {
-        prepKey = key;
-        const gen = ++prepGen;
-        searchReady = false;
-        searchCards = null;
-        searchIntents = null;
-        searchKey = null;
-        runPrep(list, key, gen);
-      }
-      return { ready: false };
+      const marks = list.map(r => core.searchCacheKey(r.text, pin, core.SEARCH_STYLE));
+      const have = inHand();
+      const tables = tablesOf(list, marks, have);
+      const held = tables.cards.length + tables.intents.length;
+      storeTables(tables);
+      searchKey = key;
+      searchReady = held > 0;
+      runPrep(list, marks, have, key, gen);
+      return { ready: held > 0 && held * 2 >= list.length };
     },
     /* The meaning order, or null. Null posts nothing: off, not ready, or under three letters or digits. */
     searchRank(text) {

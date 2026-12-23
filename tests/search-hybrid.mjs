@@ -387,6 +387,80 @@ try {
       && noTail === "" && called,
     "h14 a search with no word hit keeps the no-match line and a labelled separator before the meaning cards"
       + (boundary ? "" : " (meaningBoundaryHtml is missing)"));
+
+  /* ---- a changed catalog costs what changed -------------------------------------------------------------------- */
+  const store = () => {
+    const files = new Map();
+    let at = 0;
+    return { files,
+      cacheRead: key => (files.get(key) || {}).buf || null,
+      cacheWrite: (key, buf) => { files.set(key, { buf, at: ++at }); },
+      cacheKeys: () => [...files].sort((a, b) => b[1].at - a[1].at).map(f => f[0]),
+      cachePrune: () => {} };
+  };
+  /* Answers each passage as its own axis, until `hold` says the next one waits for `release`. */
+  const stepFork = () => {
+    const s = { docs: [], waiting: [], hold: () => false };
+    s.fork = fakeFork((m, kid) => {
+      if (m.kind === "boot") return { kind: "booted" };
+      if (m.kind === "search-query") return { kind: "search-vector", n: m.n, vec: Array.from(ONE(0)) };
+      if (m.kind !== "search-doc") return null;
+      s.docs.push(m.text);
+      const a = { kind: "search-vector", n: m.n, vec: Array.from(ONE(s.docs.length % core.SEARCH_DIM)) };
+      if (!s.hold()) return a;
+      s.waiting.push(() => kid.msg(a));
+      return null;
+    });
+    s.release = () => { s.hold = () => false; s.waiting.splice(0).forEach(f => f()); };
+    return s;
+  };
+  const until = async cond => { const end = Date.now() + 8000; while (!cond() && Date.now() < end) await sleep(5); return cond(); };
+  const open = (kept, step, rows) => {
+    const m = suggest(step.fork, kept);
+    m.setSearchOn(true);
+    return { m, said: m.prepareSearch(rows) };
+  };
+  const stored = (kept, rows) => {
+    const got = [...kept.files.values()].sort((a, b) => b.at - a.at)[0];
+    const u = got && core.unpackSearchCache(got.buf);
+    return !!u && core.searchCacheFits(u, rows);
+  };
+
+  const kept = store();
+  const first = stepFork();
+  open(kept, first, ROWS);
+  await until(() => kept.files.size === 1);
+  const changed = ROWS.map(r => r.id === "kettle" ? { surface: "card", id: "kettle", text: "title: kettle | text: descale it" } : r)
+    .filter(r => r.id !== "t:tea");
+  const next = stepFork();
+  next.hold = () => true;
+  const again = open(kept, next, changed);
+  await until(() => next.waiting.length === 1);
+  const meanwhile = await again.m.searchRank("mend the light");
+  next.release();
+  await until(() => kept.files.size === 2);
+  const after = await again.m.searchRank("mend the light");
+  check(next.docs.join() === changed[1].text && again.said.ready === true
+      && !!meanwhile && meanwhile.cards.join() === "lamp" && meanwhile.intents.join() === "t:lamp"
+      && !!after && after.cards.slice().sort().join() === "kettle,lamp" && after.intents.join() === "t:lamp"
+      && stored(kept, changed),
+    "h15 one changed passage is the only one embedded, the search goes on with the rest meanwhile, and the store holds this catalog's alone: "
+      + next.docs.length + " embedded, meanwhile " + (meanwhile && meanwhile.cards.join()));
+
+  const many = Array.from({ length: 120 }, (_, i) => ({ surface: "card", id: "c" + i, text: "title: " + i + " | text: line " + i }));
+  const cut = store();
+  const closed = stepFork();
+  closed.hold = () => closed.docs.length > 55;
+  const half = open(cut, closed, many);
+  await until(() => closed.waiting.length === 1);
+  const sofar = await half.m.searchRank("mend the light");
+  const resumed = stepFork();
+  const reopened = open(cut, resumed, many);
+  await until(() => stored(cut, many));
+  check(half.said.ready === false && !!sofar && sofar.cards.length === 55 && resumed.docs.length === 70 && reopened.said.ready === false
+      && stored(cut, many),
+    "h16 a first open answers by what is made, and one closed partway keeps it: " + (sofar && sofar.cards.length) + " answering, "
+      + resumed.docs.length + " of 120 embedded on the next start");
 } catch (e) {
   check(false, "the leg threw: " + (e && e.stack || e));
 }

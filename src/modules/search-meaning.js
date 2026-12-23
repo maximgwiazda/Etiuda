@@ -344,10 +344,10 @@ async function ask(q) {
   if (!acceptSearchAnswer(ticket, { gen: searchGen, query: currentQuery() })) return;
   if (!eAiOn()) return;
   if (!ans || !Array.isArray(ans.cards) || !Array.isArray(ans.intents)) {
-    /* No answer yet (the catalog is still being prepared): forget the ask, so the same query is asked again,
+    /* No answer yet (nothing of the catalog is prepared): forget the ask, so the same query is asked again,
        on the next keystroke or after SEARCH_RETRY_MS, rather than keeping word order until the query is edited. */
-    /* Capped per query, so a worker that broke, or a catalog that never finishes, is not asked every five seconds for
-       as long as the query sits in the box; the catalog's preparation (about two minutes here) fits well inside. */
+    /* Capped per query, so a worker that broke is not asked every five seconds for as long as the query sits in the
+       box; an answer comes once the first passage is made, well inside. */
     if (retryQuery !== q) { retryQuery = q; retryCount = 0; }
     if (++retryCount > SEARCH_RETRY_MAX) return; /* plant:search-retry-cap */
     if (askedQuery === q) askedQuery = null;

@@ -190,17 +190,18 @@ function orderSurfaces(vec, table) {
 
 const SEARCH_CACHE_MAGIC = Buffer.from("ETSC");
 
-/* One buffer the shell can store. Passages stay separate, because which passage wins depends on the query. */
+/* One buffer the shell can store. Passages stay separate, because which passage wins depends on the query, and each row
+   carries its passage's key (searchCacheKey of its text), by which a changed catalog takes the vector over. */
 function packSearchCache(tables) {
   const cards = tables && Array.isArray(tables.cards) ? tables.cards : [];
   const intents = tables && Array.isArray(tables.intents) ? tables.intents : [];
   const rows = [];
-  for (const [id, v] of cards) rows.push([1, id, v]);
-  for (const [id, v] of intents) rows.push([2, id, v]);
+  for (const [id, v, key] of cards) rows.push([1, id, v, key]);
+  for (const [id, v, key] of intents) rows.push([2, id, v, key]);
   const parts = [SEARCH_CACHE_MAGIC, Buffer.alloc(8)];
-  parts[1].writeUInt32LE(1, 0);
+  parts[1].writeUInt32LE(2, 0);
   parts[1].writeUInt32LE(rows.length, 4);
-  for (const [surface, id, v] of rows) {
+  for (const [surface, id, v, key] of rows) {
     const name = Buffer.from(String(id), "utf8");
     const dim = v.length;
     const head = Buffer.alloc(1 + 2 + name.length + 2);
@@ -210,7 +211,9 @@ function packSearchCache(tables) {
     head.writeUInt16LE(dim, 3 + name.length);
     const body = Buffer.alloc(dim * 4);
     for (let i = 0; i < dim; i++) body.writeFloatLE(v[i], i * 4);
-    parts.push(head, body);
+    const held = Buffer.alloc(32);
+    held.write(String(key || ""), "hex");
+    parts.push(head, held, body);
   }
   return Buffer.concat(parts);
 }
@@ -220,6 +223,11 @@ function packSearchCache(tables) {
    file of the right shape (a disk fault, a half-written older format), which would otherwise mis-order the search or
    feed NaN to the sort. On a miss the caller re-embeds. */
 const SEARCH_DIM = 768;
+function searchVectorFits(v) {
+  if (!v || v.length !== SEARCH_DIM) return false;
+  for (let j = 0; j < v.length; j++) if (!Number.isFinite(v[j])) return false;
+  return true;
+}
 function searchCacheFits(unpacked, list) {
   if (!unpacked || !Array.isArray(unpacked.cards) || !Array.isArray(unpacked.intents) || !Array.isArray(list)) return false;
   const want = { card: [], intent: [] };
@@ -230,8 +238,7 @@ function searchCacheFits(unpacked, list) {
     for (let i = 0; i < rows.length; i++) {
       const [id, v] = rows[i];
       if (id !== want[surface][i]) return false;
-      if (!v || v.length !== SEARCH_DIM) return false;
-      for (let j = 0; j < v.length; j++) if (!Number.isFinite(v[j])) return false;
+      if (!searchVectorFits(v)) return false;
     }
   }
   return true;
@@ -240,7 +247,7 @@ function unpackSearchCache(buf) {
   try {
     if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
     if (!buf.subarray(0, 4).equals(SEARCH_CACHE_MAGIC)) return null;
-    if (buf.readUInt32LE(4) !== 1) return null;
+    if (buf.readUInt32LE(4) !== 2) return null;
     const count = buf.readUInt32LE(8);
     const cards = [], intents = [];
     let at = 12;
@@ -254,11 +261,13 @@ function unpackSearchCache(buf) {
       at += idLen;
       const dim = buf.readUInt16LE(at);
       at += 2;
-      if (dim < 1 || dim > 8192 || at + dim * 4 > buf.length) return null;
+      if (dim < 1 || dim > 8192 || at + 32 + dim * 4 > buf.length) return null;
+      const key = buf.toString("hex", at, at + 32);
+      at += 32;
       const v = new Float32Array(dim);
       for (let i = 0; i < dim; i++) v[i] = buf.readFloatLE(at + i * 4);
       at += dim * 4;
-      const row = [id, v];
+      const row = [id, v, key];
       if (surface === 1) cards.push(row);
       else if (surface === 2) intents.push(row);
       else return null;
@@ -281,5 +290,5 @@ function cacheKeep(entries, keep) {
 module.exports = {
   EMBED_PROMPT, EMBED_MAX_TOKENS, EMBED_LIMIT, MODEL_PIN, MODEL_FACTS, pinRead, pinProblem, pinPresent, passageRows, passagesKey, unit, nearest,
   SEARCH_QUERY_PROMPT, SEARCH_STYLE, SEARCH_MIN_ALNUM, SEARCH_CACHE_KEEP, searchAlnumLen, catalogHashOf, searchCacheKey,
-  orderSurfaces, packSearchCache, unpackSearchCache, searchCacheFits, SEARCH_DIM, cacheKeep
+  orderSurfaces, packSearchCache, unpackSearchCache, searchCacheFits, searchVectorFits, SEARCH_DIM, cacheKeep
 };
