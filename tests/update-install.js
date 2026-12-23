@@ -220,7 +220,9 @@ async function launch(exeDir) {
   port++;
   const child = E.shellLaunch(WHO, path.join(exeDir, PRODUCT + ".exe"),
     ["--remote-debugging-port=" + port, "--user-data-dir=" + UD],
-    { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv(Object.assign({}, H.env, { ETIUDA_TEST_DOCUMENTS: H.documents })) });
+    /* The older setup (ETIUDA_OLD_SETUP_EXE) may predate the door's mark and open its door on this variable; a build from this
+       tree reads it nowhere. */
+    { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv(Object.assign({}, H.env, { ETIUDA_TEST_DOCUMENTS: H.documents, ETIUDA_TEST_DEVTOOLS: "1" })) });
   live.add(child.pid);
   const said = [];
   child.stdout.on("data", d => said.push(String(d).trim()));

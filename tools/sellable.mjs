@@ -96,6 +96,21 @@ export function testServiceProblems({ env, resources } = {}) {
   return out;
 }
 
+/* A BUILD THE HARNESS PACKED (tools/test-door.cjs, tools/test-identity.cjs) opens the test door or takes the test identity, so it is
+   never released; a package.json that cannot be read in the asar is refused too, since nothing then says it carries neither mark. */
+export const TEST_MARKS = ['etiudaTestDoor', 'etiudaTestBuild'];
+export function testBuildProblems({ resources } = {}) {
+  const out = [];
+  for (const dir of [].concat(resources || [])) {
+    const asar = join(dir, 'app.asar');
+    const pkg = createRequire(import.meta.url)('./test-service.cjs').asarPackage(asar);
+    if (!pkg) out.push(asar + ' gives no package.json to read, so nothing says it is not a test build'); /* plant:sell-mark-unread */
+    else for (const key of TEST_MARKS)
+      if (pkg[key] !== undefined) out.push(asar + ' carries ' + key + ', so it is a test build, which is never released'); /* plant:sell-mark */
+  }
+  return out;
+}
+
 /* THE VARIABLES THAT DECIDE WHETHER A BUILD SIGNS, listed here and nowhere else: the ten that pick a
    route (electron-builder's own certificate links included) and the two passwords a key is opened with. */
 export const SIGNING_VARS = ['ETIUDA_CERT', 'ETIUDA_CERT_SHA1', 'ETIUDA_CERT_SUBJECT', 'ETIUDA_SIGNING_ENDPOINT',

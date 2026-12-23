@@ -5,6 +5,7 @@
  * (tools/dictionaries.mjs); this is the one step that reaches the network, and it fails closed.
  *
  *   node tools/package-linux.mjs
+ *   node tools/package-linux.mjs --test-door   packages tests/linux-desk.js and tests/linux-keyring.js can drive
  *   ETIUDA_DIST=<folder>  where the packages go; dist/ when unset
  *
  * The Windows installer is tools/package.mjs and is untouched by this file. tests/linux-package.mjs
@@ -99,7 +100,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   catch (e) { console.error('npm run package:linux: the dictionaries: ' + ((e && e.message) || e)); process.exit(1); }
   try { await prepareEmbed({ dest: join(DIST, '.embed'), platform: 'linux', installer: true }); } /* plant:model-guard-linux */
   catch (e) { console.error('npm run package:linux: the built-in model: ' + ((e && e.message) || e)); process.exit(1); }
-  step('electron-builder', [join(ROOT, 'node_modules', 'electron-builder', 'cli.js'), '--linux']);
+  /* --test-door: a package the Linux legs can drive (tools/test-door.cjs); the release never asks for it and refuses one. */
+  step('electron-builder', [join(ROOT, 'node_modules', 'electron-builder', 'cli.js'), '--linux']
+    .concat(process.argv.includes('--test-door') ? ['--config', join('tools', 'electron-builder-door.cjs')] : []));
   const fresh = packages(DIST).filter(row => !before.has(row)).map(row => row.split('\t')[0]);
   const bad = [];
   for (const ext of ['deb', 'AppImage'])

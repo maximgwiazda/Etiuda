@@ -36,12 +36,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { shellParts } from './shell-code.cjs';
 import { customerVersion, versionProblems, placeholders, licencePages, licenceProblems,
          signingConfigured, signatureProblems, readAuthenticode, signatureVerdict, beforeBuild, SIGNING_VARS,
-         customerReleaseProfileVerdict, readReleaseSummaries, testServiceProblems, TEST_SERVICE_VAR } from '../tools/sellable.mjs';
+         customerReleaseProfileVerdict, readReleaseSummaries, testServiceProblems, testBuildProblems, TEST_MARKS, TEST_SERVICE_VAR } from '../tools/sellable.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 60;
+const EXPECTED = 63;
 
 let asserted = 0, failed = 0;
 const notRun = [];
@@ -648,6 +648,33 @@ try {
     const ownSaid = testServiceProblems({ resources: own });
     check(ownSaid.length === 0, '9f the release profile finds no test service package in ' + own + (ownSaid.length ? ': ' + ownSaid.join('; ') : ''));
   } else check(true, '9f outside the release profile, this tree\'s own package is not read (ETIUDA_PROFILE is not release or nightly)');
+  /* 9i to 9k, A BUILD THE HARNESS PACKED IS NEVER RELEASED: it opens the test door or takes the test identity. */
+  const doorAsar = await asar9('mark-door', { name: 'etiuda', etiudaTestDoor: true });
+  const idAsar = await asar9('mark-identity', { name: 'etiuda-qa', etiudaTestBuild: 'app.etiuda.desktop.qa' });
+  const oddAsar = await asar9('mark-odd', { name: 'etiuda', etiudaTestDoor: false });
+  const bare9 = path.join(TMP, 'mark-none');
+  fs.mkdirSync(bare9, { recursive: true });
+  const marked9 = [doorAsar, idAsar, oddAsar].map(r => testBuildProblems({ resources: r }));
+  const unread9 = testBuildProblems({ resources: bare9 });
+  check(marked9.every(p => p.length === 1 && /is a test build|it is a test build/.test(p[0])) && unread9.length === 1 && /no package.json to read/.test(unread9[0])
+    && testBuildProblems({ resources: plainAsar9 }).length === 0,
+    '9i a package whose asar carries either test mark, at any value, is refused, one whose package.json cannot be read is refused, and a plain one is not: '
+    + JSON.stringify(marked9.concat([unread9]).map(p => p.length)));
+  const asks = (body, dir, tag) => new RegExp("testBuildProblems\\(\\{ resources: join\\(DIST, '" + dir + "', 'resources'\\) \\}\\); \\/\\* " + tag
+    + " \\*\\/\\r?\\n\\s+if \\(testBuild\\.length\\) return").test(body);
+  check(asks(relReal.slice(gateAt, gateEnd), 'win-unpacked', 'plant:release-mark') && asks(linBody, 'linux-unpacked', 'plant:release-mark-linux'),
+    '9j the installer\'s gate and the Linux packages\' gate each refuse a built package that is a test build (read in their bodies)');
+  const packed9 = async (name, cfg) => testBuildProblems({ resources: await asar9(name, Object.assign({ name: 'etiuda' }, cfg.extraMetadata)) });
+  const made = [];
+  for (const [name, file] of [['cfg-release', 'electron-builder.js'], ['cfg-door', 'tools/electron-builder-door.cjs'], ['cfg-identity', 'tools/electron-builder-test.cjs']]) {
+    const cfg = require(path.join(ROOT, file));
+    made.push({ door: (cfg.extraMetadata || {}).etiudaTestDoor === true, refused: (await packed9(name, cfg)).length });
+  }
+  const shellKey = fs.readFileSync(path.join(ROOT, 'shell', 'main.js'), 'utf8').indexOf('.etiudaTestDoor === true') > -1;
+  check(shellKey && TEST_MARKS.includes(require(path.join(ROOT, 'tools', 'test-door.cjs')).TEST_DOOR_KEY)
+    && !made[0].door && made[0].refused === 0 && made[1].door && made[1].refused === 1 && made[2].door && made[2].refused === 2,
+    '9k the release config carries no mark, and the two packings the harness makes carry the door\'s, which the shell reads and the release refuses: '
+    + JSON.stringify(made));
   /* ---- 10. the eSigner route (tools/esigner.cjs) ---------------------------------------------------------------------- */
   /* Its effects are replaced for every leg here (ES.io), so nothing is started, read from the keyring or reached. */
   const ES = require(path.join(ROOT, 'tools', 'esigner.cjs'));

@@ -785,19 +785,20 @@ window on screen (red on the shell before the change; lifting `plant:shown-told`
 
 The fuses do not reach Chromium's `--remote-debugging-port` or `--remote-debugging-pipe`, and
 either one drives the window. So `shell/main.js`, run from inside `app.asar`, removes both before
-ready unless `ETIUDA_TEST_DEVTOOLS=1` is set, and `E.shellLaunch` sets it whenever a launch
-carries one; a launcher that drives an installed desk some other way must set it itself.
-`ETIUDA_TEST_DOCUMENTS` and `ETIUDA_TEST_SAVE_AS`, which move the catalog folder and answer the
-export dialog, stand behind the same variable, and `E.shellLaunch` sets it for a launch carrying
-either. `tests/shell-office.mjs` leg 8 loads the shell from a checkout (keeps them, the control), from a
-folder named `app.asar` (removes them) and from there with the variable (keeps them), for the
-switches in 8a to 8c and for the two variables in 8d to 8f, and
-`tests/engine-selftest.js` 21h proves the launcher sets the variable with the switch and not
-without, and keeps the caller's environment, and 21i does the same for either test variable. What Chromium then does was measured once, outside the harness, on a windowless Electron
-44.3.0 and 44.4.5: removed before ready, neither switch opens an endpoint. `tests/shell-smoke.js` 6d to 6f hold that on the real packaged exe: it is launched with
-`--remote-debugging-port=0` and no door (`noDoor`, which 21j holds) and leaves no `DevToolsActivePort` in its own user-data
-folder, with the door the port opens (6e), and with the shell's door test edited out of a copy of the asar it opens with no
-door (6f).
+ready and takes no `ETIUDA_TEST_*` variable, unless the `package.json` inside that asar says
+`etiudaTestDoor` (`testDoorBuild`). No variable of the environment opens it. Only the harness's
+packing writes the mark (`tools/test-door.cjs`): `electron-builder --config
+tools/electron-builder-door.cjs` (`shell-smoke.js`, and `tools/package-linux.mjs --test-door` for the
+Linux legs), the installer legs' `tools/electron-builder-test.cjs`, and `markedCopy`, a copy of a
+build already made (`packaged-start.js`, whose subject is the release's own files).
+`tools/sellable.mjs testBuildProblems` refuses a package carrying it. A run from a checkout keeps the
+door. `E.shellLaunch` refuses a launch that relies on `ETIUDA_TEST_DOCUMENTS` against a package with
+no mark, which would read the real Documents. `tests/shell-office.mjs` leg 8 loads the shell from a
+checkout, from a release's `app.asar` and from a marked one. `tests/engine-selftest.js` 21h and 21i
+hold the launcher, and `tests/sellable.mjs` 9i to 9k the refusal. What Chromium then does was measured once, outside the harness, on a windowless Electron
+44.3.0 and 44.4.5: removed before ready, neither switch opens an endpoint. `tests/shell-smoke.js` 6d to 6f hold that on the real packaged exe: the lab's build with the mark taken out
+leaves no `DevToolsActivePort` in its own user-data folder, with the mark the port opens (6e), and with
+the shell's door test edited out of a copy of the asar it opens without the mark (6f).
 
 ## The software bill of materials, per release
 
@@ -838,7 +839,7 @@ wrong on the four fuses it ships the other way; its wire lifted into a small fil
 electron-builder flips it, with each fuse turned back alone; a program holding two fuse blocks,
 which is refused rather than read at the first; the packaging step's question of planted dist
 folders; and, on Windows, `tools/package.mjs` itself in a lab whose `electron-builder` plants the
-program. Since the model guard the lab also holds that an installer pack with no model and no `ETIUDA_PACK_WITHOUT_MODEL=1` is refused before electron-builder runs (5e), says it ships without the model with the variable (5f), and `plant:model-guard-pack` lifted turns 5e red (5g). 19 checks, about 10 s; off Windows the lab checks say NOT RUN.
+program. Since the model guard the lab also holds that an installer pack with no model and no `ETIUDA_PACK_WITHOUT_MODEL=1` is refused before electron-builder runs (5e), says it ships without the model with the variable (5f), and `plant:model-guard-pack` lifted turns 5e red (5g). 19 checks, about 10 s; off Windows the lab checks say NOT RUN. 7a and 7b hold the marked copy of a build (`tools/test-door.cjs markedCopy`), 22 checks in all.
 
 ## The Ubuntu desk: a .deb and an AppImage
 
@@ -857,7 +858,8 @@ runs in `npm test` on both platforms. Since the model guard it is 31 checks: the
 `resources/embed`, the same place the Windows block copies and the place the shell reads once installed.
 
 `linux-desk.js` is a window gate and runs by hand on a Linux machine, never as root: `<program>` is
-`/opt/Etiuda Desk/etiuda` after `apt install ./etiuda-desk_<version>_amd64.deb`, or the AppImage. It launches
+`/opt/Etiuda Desk/etiuda` after `apt install ./etiuda-desk_<version>_amd64.deb`, or the AppImage, either built with
+`node tools/package-linux.mjs --test-door` (the same holds for `linux-keyring.js`). It launches
 through `E.shellLaunch`, so the window wall and the lab rules hold, with Documents moved into the lab,
 and reads the result off the display and `/proc`: the window paints (distinct colours over every
 pixel of an `xwd` capture), the first run puts the shipped sample in Documents/Etiuda, no process

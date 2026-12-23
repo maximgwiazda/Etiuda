@@ -347,7 +347,8 @@ async function main() {
     "const asar = createRequire(import.meta.url)(process.env.ETIUDA_TEST_ASAR);",
     "const dist = process.env.ETIUDA_DIST; const src = path.join(dist, '..', 'stage');",
     "for (const f of " + JSON.stringify(RELEASE_ASAR) + ") {",
-    "  fs.mkdirSync(path.dirname(path.join(src, f)), { recursive: true }); fs.writeFileSync(path.join(src, f), 'x\\n'); }",
+    /* The release reads the packed package.json for a test mark, so this one is JSON. */
+    "  fs.mkdirSync(path.dirname(path.join(src, f)), { recursive: true }); fs.writeFileSync(path.join(src, f), f === 'package.json' ? '{}\\n' : 'x\\n'); }",
     "fs.mkdirSync(path.join(dist, 'win-unpacked', 'resources'), { recursive: true });",
     "await asar.createPackage(src, path.join(dist, 'win-unpacked', 'resources', 'app.asar'));",
     "fs.writeFileSync(path.join(dist, 'win-unpacked', 'Etiuda Desk.exe'), 'stub-program');",

@@ -18,6 +18,8 @@
  *      missing one, one with no wire, and an empty ask are each refused
  *   5  tools/package.mjs itself, with electron-builder stubbed to plant a program, exits 0 on a
  *      good one and 1 on a flipped or a missing one (Windows: the step runs through cmd.exe)
+ *   7  the harness's marked copy of a build (tools/test-door.cjs): the copy carries the mark and no longer checks the asar,
+ *      the build it was made from is left byte for byte
  *
  * The expected values below were written from the rule in tools/fuses.mjs before any run. */
 import fs from 'node:fs';
@@ -32,7 +34,7 @@ import { SIGNING_VARS } from '../tools/sellable.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 20;
+const EXPECTED = 22;
 
 let asserted = 0, failed = 0;
 const notRun = [];
@@ -238,6 +240,28 @@ try {
       check(lifted !== stepText && !refused(g), '5g with plant:model-guard-pack lifted the step no longer refuses a pack with no model, so 5e turns red, exit ' + g.status);
     }
   }
+
+  /* ---- 7. a marked copy of a build, which is what the packaged start drives, leaves the build as it was ------------ */
+  const TD = require(path.join(ROOT, 'tools', 'test-door.cjs'));
+  const asarLib = require('@electron/asar');
+  const builtDir = path.join(TMP, 'built'), srcDir = path.join(TMP, 'built-src'), copyDir = path.join(TMP, 'built-copy');
+  fs.mkdirSync(path.join(builtDir, 'resources', 'embed'), { recursive: true });
+  fs.mkdirSync(srcDir, { recursive: true });
+  fs.writeFileSync(path.join(srcDir, 'package.json'), JSON.stringify({ name: 'etiuda', version: '1.0.0' }));
+  await asarLib.createPackage(srcDir, path.join(builtDir, 'resources', 'app.asar'));
+  fs.writeFileSync(path.join(builtDir, 'resources', 'embed', 'model'), 'weights');
+  fs.copyFileSync(good, path.join(builtDir, 'Etiuda Desk.exe'));
+  const before = [fs.readFileSync(path.join(builtDir, 'resources', 'app.asar')), fs.readFileSync(path.join(builtDir, 'Etiuda Desk.exe'))];
+  const copyExe = await TD.markedCopy(builtDir, copyDir, 'Etiuda Desk.exe');
+  const onCopy = await fuseProblems(copyExe, want);
+  check(TD.doorIn(copyDir) === true && TD.doorIn(builtDir) === false && TD.doorIn(TMP) === null
+    && fs.readFileSync(path.join(copyDir, 'resources', 'embed', 'model'), 'utf8') === 'weights'
+    && onCopy.length === 1 && /^enableEmbeddedAsarIntegrityValidation is off /.test(onCopy[0]),
+    '7a the copy carries the test door\'s mark, holds the model, and its program no longer holds the asar to a hash, every other fuse as asked: '
+    + JSON.stringify(onCopy));
+  check(before[0].equals(fs.readFileSync(path.join(builtDir, 'resources', 'app.asar')))
+    && before[1].equals(fs.readFileSync(path.join(builtDir, 'Etiuda Desk.exe'))) && (await fuseProblems(path.join(builtDir, 'Etiuda Desk.exe'), want)).length === 0,
+    '7b the build it was copied from is byte for byte as it was');
 } catch (e) {
   failed++;
   console.log('  FAIL ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' | '));

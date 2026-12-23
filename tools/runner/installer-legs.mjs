@@ -922,8 +922,8 @@ async function tsCycle(rec) {
   if (!process.env.APPDATA || !PLACES.desktop || !PLACES.programs) throw new NoVerdict("this account's AppData, Desktop or Programs folder cannot be named");
   const ts = tsSetup(rec);
   const ud = path.join(process.env.APPDATA, T.packageName);
-  /* Documents confined to the lab, as the launch door wants: an installed copy honours ETIUDA_TEST_DOCUMENTS only beside
-     ETIUDA_TEST_DEVTOOLS=1 (shell/main.js TEST_DOOR), so every start carries both. */
+  /* Documents confined to the lab, as the launch door wants: these builds carry the test door's mark, so an installed copy
+     honours ETIUDA_TEST_DOCUMENTS (shell/main.js TEST_DOOR). */
   const docsRoot = path.join(LAB, "documents");
   const docs = path.join(docsRoot, "Etiuda"), sample = path.join(docs, path.basename(SAMPLE));
   const desk = path.join(ud, "desk.json"), marker = path.join(ud, "ts-cycle-marker.bin");
@@ -958,7 +958,7 @@ async function tsCycle(rec) {
      named, as the one Electron picks for this package by its own rule (%APPDATA%\<package name>), because the launch door refuses
      a start that leaves it to the machine (first ts-cycle run with the config in place, 2026-11-13). */
   const start = async (prog, tag, done) => {
-    const opts = { stdio: "ignore", windowsHide: true, env: E.offscreenEnv({ ETIUDA_TEST_DOCUMENTS: docsRoot, ETIUDA_TEST_DEVTOOLS: "1" }) };
+    const opts = { stdio: "ignore", windowsHide: true, env: E.offscreenEnv({ ETIUDA_TEST_DOCUMENTS: docsRoot }) };
     const args = ["--user-data-dir=" + ud];
     const no = E.shellLaunchRefusal(WHO, args, opts);
     if (no) throw new NoVerdict("the start is refused: " + no[0]);
@@ -1215,7 +1215,7 @@ async function nonPersistent(rec) {
   /* One session: the installed program, its user-data folder the one Electron's own rule picks, stopped by pid once `done` holds
      and the copy has stayed up a further 10 s, or 90 s pass. */
   const session = async (tag, done) => {
-    const opts = { stdio: "ignore", windowsHide: true, env: E.offscreenEnv({ ETIUDA_TEST_DOCUMENTS: docsRoot, ETIUDA_TEST_DEVTOOLS: "1" }) };
+    const opts = { stdio: "ignore", windowsHide: true, env: E.offscreenEnv({ ETIUDA_TEST_DOCUMENTS: docsRoot }) };
     const args = ["--user-data-dir=" + ud];
     const no = E.shellLaunchRefusal(WHO, args, opts);
     if (no) throw new NoVerdict("the start is refused: " + no[0]);
@@ -1292,10 +1292,10 @@ async function netHosts(rec) {
   await sleep(IDLE + TYPED);
   const quiet = names(ps("dnsread"));
   if (!quiet) throw new NoVerdict("the DNS cache could not be read");
-  /* The debugging port is the test door's (ETIUDA_TEST_DEVTOOLS=1, shell/main.js TEST_DOOR): the leg closes the window by
+  /* The debugging port is the test door's, which these builds carry (shell/main.js TEST_DOOR): the leg closes the window by
      Browser.close, because Chromium writes the net-log out only at a clean exit and a killed window leaves its list empty
      (tests/desk.js readNetLog), and it types through the same port. */
-  const opts = { stdio: "ignore", windowsHide: true, env: E.offscreenEnv({ ETIUDA_TEST_DOCUMENTS: docsRoot, ETIUDA_TEST_DEVTOOLS: "1" }) };
+  const opts = { stdio: "ignore", windowsHide: true, env: E.offscreenEnv({ ETIUDA_TEST_DOCUMENTS: docsRoot }) };
   const args = ["--user-data-dir=" + ud, "--log-net-log=" + netFile, "--remote-debugging-port=" + PORT];
   const no = E.shellLaunchRefusal(WHO, args, opts);
   if (no) throw new NoVerdict("the start is refused: " + no[0]);
@@ -1475,7 +1475,7 @@ async function installUser(rec, exe, tag) {
 async function startDesk(rec, prog, tag, seconds, done) {
   const ud = path.join(process.env.APPDATA, T.packageName), docsRoot = path.join(LAB, tag + "-documents");
   fs.mkdirSync(docsRoot, { recursive: true });
-  const opts = { stdio: "ignore", windowsHide: true, env: E.offscreenEnv({ ETIUDA_TEST_DOCUMENTS: docsRoot, ETIUDA_TEST_DEVTOOLS: "1" }) };
+  const opts = { stdio: "ignore", windowsHide: true, env: E.offscreenEnv({ ETIUDA_TEST_DOCUMENTS: docsRoot }) };
   const args = ["--user-data-dir=" + ud];
   const no = E.shellLaunchRefusal(WHO, args, opts);
   if (no) throw new NoVerdict("the desk's start is refused: " + no[0]);
