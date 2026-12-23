@@ -29,7 +29,7 @@ function loadPlantedBlob(code) {
   return require(copyFile);
 }
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 63;
+const EXPECTED = 67;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -574,6 +574,37 @@ function main() {
   const signedPlant = liftBlob("plant:signed-prefix", mod => mod.verifySigned(signer.public, oddPrefix, payload, sigOdd) === true);
   check(signedPlant.turned && signedPlant.back, "11b lifting plant:signed-prefix verifies a prefix outside the list, and the file is put back: "
     + signedPlant.detail + ", sha " + (signedPlant.back ? "restored" : "differs"));
+  /* ---- 12: the lines after a team file's sealed bytes (KEY LINES), one computer's key each. ---- */
+  {
+    const rowOf = () => ({ tag: crypto.randomBytes(16), key: crypto.randomBytes(32) });
+    const mine = rowOf(), rows = [mine].concat(Array.from({ length: 999 }, rowOf)), many = [1, 54, 1000, 1023];
+    const has = typeof B.sealLines === "function" && typeof B.linesOf === "function" && typeof B.openLine === "function";
+    const withLines = (writer, p, list, extra) => sealAs(writer, p, 1, Object.assign({ lines: has ? B.sealLines(list, KEY1) : null }, extra || {}));
+    const plain = sealAs(lead, "etiuda-team.json", 1), lined = withLines(lead, "etiuda-team.json", rows);
+    const got = has ? B.linesOf(lined.ciphertext) : null, opened = take(lined);
+    const sizes = has ? many.filter(n => { const b = withLines(lead, "etiuda-team.json", Array.from({ length: n }, rowOf)), x = B.linesOf(b.ciphertext);
+      return b.ciphertext.length === 4112 + 76 * n + 5 && x && x.count === n && x.sealed.length === 4112 && take(b).ok; }) : [];
+    check(has && !!got && got.count === 1000 && opened.ok === true && opened.body === "body 1" && sizes.length === many.length
+      && B.openLine(got, mine).equals(KEY1) && B.linesOf(plain.ciphertext).count === 0,
+      "12a a team file carries a line for each computer after its sealed bytes, 76 bytes a line and five at the end, and opens as it did; the line one computer can name gives"
+      + " the key the file is sealed under, and a file with none reads as none: " + sizes.length + " of " + many.length + " sizes");
+    const again = has ? B.linesOf(B.sealLines([mine], KEY1) && withLines(lead, "etiuda-team.json", [mine]).ciphertext) : null;
+    const nonces = got ? new Set(Array.from({ length: got.count }, (_, i) => got.lines.subarray(76 * i + 16, 76 * i + 28).toString("hex"))) : new Set();
+    const nonceOf = x => x.lines.subarray(76 * x.at(mine.tag) + 16, 76 * x.at(mine.tag) + 28).toString("hex");
+    const tags = got ? Array.from({ length: got.count }, (_, i) => got.lines.subarray(76 * i, 76 * i + 16).toString("hex")) : [];
+    check(nonces.size === 1000 && !!again && nonceOf(again) !== nonceOf(got) && tags.join() === tags.slice().sort().join(),
+      "12b every line has a nonce of its own, a fresh one each time the same computer's line is made, and the lines stand in the order of their tags, not the roster's: " + nonces.size + " nonces");
+    const wrong = has ? [B.openLine(got, rowOf()), B.openLine(got, { tag: mine.tag, key: crypto.randomBytes(32) }), B.openLine(got, null)] : [];
+    const bent = Buffer.from(lined.ciphertext); if (has) bent[4112 + 76 * got.at(mine.tag) + 40] ^= 1;
+    const cut = lined.ciphertext.subarray(0, 4112), swap = has ? Buffer.concat([cut, B.sealLines([mine], KEY2)]) : cut;
+    const moved = [bent, cut, swap].filter(ciphertext => refused(take(Object.assign({}, lined, { ciphertext })), "bad-signature")).length;
+    check(has && wrong.every(x => x === null) && moved === 3,
+      "12c a line opens to nobody but the computer it names, and the writer's signature covers the lines: one byte changed in them, all of them cut off, or others in their place, each refused: "
+      + moved + " of 3");
+    const byDesk = take(withLines(desk, own("in-use.ec"), [mine])), short = has ? B.linesOf(lined.ciphertext.subarray(0, lined.ciphertext.length - 1)) : 0;
+    check(has && refused(byDesk, "bad-signature") && short === null,
+      "12d only the leader's file carries lines: one of a desk's with a line is refused, and bytes that measure as neither read as nothing");
+  }
 }
 
 try { main(); }
