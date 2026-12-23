@@ -113,7 +113,7 @@ const SC_DEFS=[
     def:{code:"ArrowRight",key:"ArrowRight",ctrl:0,alt:0,shift:1,meta:0},inField:0,fixed:1},
   {id:"copy",label:"Copy focused reply",hint:"Copy the focused text in the active language",
     def:{code:"Enter",key:"Enter",ctrl:0,alt:0,shift:0,meta:0},inField:0,fixed:1},
-  {id:"copyOther",label:"Copy other language",hint:"Copy the focused text in the other language",
+  {id:"copyOther",label:"Copy next language",hint:"Copy the focused text in the next language",
     def:{code:"Enter",key:"Enter",ctrl:0,alt:0,shift:1,meta:0},inField:0,fixed:1},
   /* The platform's own undo, so fixed: the Undo bubble's while one stands (keydown.js), a field's own otherwise.
      The bubble's button names it as ui-lang.js UNDO_KEY. */
