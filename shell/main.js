@@ -12082,7 +12082,7 @@ function signinDoorsShown(held, now) {
   return (held.doors || []).map((d, n) => {
     if (!signinDoorAddressOk(d, SIGNIN_DESK_PACKED)) return null; /* plant:door-address-offer */
     /* Machine policy binds a door as it binds an invitation (inviteDoor); a team pinned under another lead is no door, as it is no
-       invitation (inviteSettled), but where an administrator's order names it (orderUnpins). */
+       invitation (inviteSettled), but where an order, the person's accepted Join or the teams they lead name it (orderUnpins). */
     if (inviteDoor({ lead: { public: d.lead } })) return null; /* plant:door-policy */
     const pin = typeof orderUnpins === "function" && orderUnpins(held, d) ? null : teamPins[d.team];
     if (pin && (pin.keyId !== d.keyId || pin.public !== d.lead)) return null; /* plant:door-pinned */
@@ -12139,10 +12139,10 @@ function signinDoorJoin(n, chose) {
   /* The teams this desk was taken off are left once the request is written (signinDoorLeaves), so Cancel before then puts every pin
      back; where machine policy holds one, the press changes nothing. */
   if (inviteStays(d.team)) return Object.assign({}, joinView(), { refused: "door" });
+  const pins = !teamPins[d.team] || (typeof orderUnpins === "function" && orderUnpins(held, d)); /* the key it is pinned under is this door's; read before the knock owed, which may say so, goes */
   if (typeof signinKnockGone === "function") signinKnockGone(); /* plant:knock-gone-join */
   const nonce = crypto.randomBytes(32).toString("hex");
   const before = inviteBeforeFor(d.team, teamJoin);
-  const pins = !teamPins[d.team] || (typeof orderUnpins === "function" && orderUnpins(held, d)); /* the key it is pinned under is this door's */
   teamJoin = { team: d.team, file: "", nonce: nonce, commit: joinCommit(d.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(d.team),
     handed: teamHanded.has(d.team) || newestEpoch(d.team) > (teamEpochSeen[d.team] || 0),
     name: chose === true ? deskTitle() : "", invite: { lead: { keyId: d.keyId, public: d.lead, name: "" }, pinned: pins, before: before,
@@ -12227,13 +12227,13 @@ async function signinJoinNow(n, own) {
   return signinOfferSaid(inv, said) || (said === "accepted" || said === "waiting" ? { joined: said } : { refused: said === "stale" || said === "unreached" || said === "full" || said === "signin" || said === "removed" || said === "cannot-join" ? said : "join" }); /* plant:join-removed-told */
 }
 /* After a renewal: the knock a waiting Join owes, at the door of its team the renewal handed, as an accepted Join knocks; the debt is
-   written gone before the knock, so no later renewal knocks again. True where it knocked. */
+   written gone with the knock, taken or refused, so no later renewal knocks again. True where it knocked. */
 function signinJoinKnockNow() {
   const s = signinState(), owed = s.held && s.held.joinKnock ? s.held.joinKnock.team : "";
   const k = signinJoinKnockOf(s.held, signinDoorsShown(s.held, Date.now()), !!owed && (teamPinStands(owed) || (!!teamJoin && teamJoin.team === owed)));
+  if (k.n >= 0) signinDoorJoin(k.n, true); /* before the debt goes: it may be what lets the door's key take the pin's place (orderUnpins) */
   if (k.held !== s.held) { s.held = k.held; signinSave(); }
   if (k.n < 0) return false;
-  signinDoorJoin(k.n, true);
   sendJoin(theWindow);
   return true;
 }
@@ -12473,12 +12473,15 @@ function orderMove(held, want) {
 }
 /* The entry of the orders that took this desk off team `t`, or undefined. */
 function orderTook(held, want, t) { return ((held.orders && held.orders.off) || []).concat(want.from || []).find(x => x.team === t); }
-/* Whether the door `d` ({team, keyId, lead}) of the team an administrator's order names stands under another key than the one this desk pinned for
-   that team before it was taken off. The service signed the door, so its key takes the pin's place, and Cancel puts the pin back. A pin that
-   stands, and that of a team no order names, is never moved so. */
+/* Whether the door `d` ({team, keyId, lead}) stands under another key than the one this desk pinned for that team before it was taken off, where
+   an administrator's order names the team, or the person's own accepted Join, or the list of the teams this account leads, names it and that key.
+   The service signed the door, so its key takes the pin's place, and Cancel puts the pin back. A pin that stands, and that of a team none of them
+   names, is never moved so. */
 function orderUnpins(held, d) {
-  const want = held && held.orders && held.orders.joining, pin = teamPins[d.team];
-  return !!want && want.team === d.team && !!pin && !teamPinStands(d.team) && (pin.keyId !== d.keyId || pin.public !== d.lead);
+  const want = held && held.orders && held.orders.joining, owed = held && held.joinKnock, pin = teamPins[d.team];
+  const named = (!!want && want.team === d.team) || (!!owed && owed.team === d.team && owed.lead === d.lead) /* plant:join-unpins */
+    || (Array.isArray(held && held.own) && held.own.some(x => x.team === d.team && x.key === d.lead)); /* plant:own-unpins */
+  return named && !!pin && !teamPinStands(d.team) && (pin.keyId !== d.keyId || pin.public !== d.lead);
 }
 /* Whether the door `d` the seat was handed may be taken by a desk on a team already: the rules every door is offered on (signinDoorsShown). */
 function doorHolds(held, d, now) {

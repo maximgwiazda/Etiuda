@@ -975,6 +975,22 @@ async function ownRun(src) {
     const r = await press(W);
     rows.off = Object.assign(off, { no: same(r, { refused: "join" }) && W.peek("globalThis.__renews") === 0 && joinNow(W) === "" && !moveNow(W) && W.peek("!globalThis.__st.held.joinKnock") && view(W).own.length === 1, place: same(await press(W, 3), { refused: "door" }) });
   }
+  /* Taken off a team whose leader has another key since: its door is taken where the account leads the team or the person's accepted Join names that
+     key, and the pin is then the door's; never while the pin stands, nor where neither names it. */
+  {
+    const key = {}, at = (how, gone) => { const D = desk("mr17e-" + hex(3)), T = memberOf(D, teamOn(D)), B = Object.assign(teamAhead(), { id: T.id, rt: T.rt }); if (gone !== false) D.peek("teamRelayGone[" + JSON.stringify(T.id) + "] = true; 0");
+      D.seat(Object.assign({ doors: [B] }, how(B))); return { D, T, B, pin: () => D.peek("teamPins[" + JSON.stringify(T.id) + "].public") }; };
+    const owes = (x, lead) => { x.D.peek("globalThis.__st.held = globalThis.__held = Object.assign({}, globalThis.__held, { joinKnock: { team: " + JSON.stringify(x.T.id) + ", lead: " + JSON.stringify(lead) + " } }); 0"); return x.D.peek("signinJoinKnockNow()"); };
+    const lead = at(B => ({ own: [ownOf(B)] })), before = view(lead.D), r = await press(lead.D);
+    key.own = same(before.own, [{ n: 0, team: "Claims Porto" }]) && same(r, { joined: "accepted" }) && joinNow(lead.D) === lead.T.id && lead.pin() === lead.B.lead.pub;
+    const inv = at(() => ({})), hidden = view(inv.D).doors === 0, knocked = owes(inv, inv.B.lead.pub);
+    key.join = hidden && knocked === true && joinNow(inv.D) === inv.T.id && inv.pin() === inv.B.lead.pub && inv.D.peek("!globalThis.__st.held.joinKnock");
+    const other = at(() => ({}));
+    key.other = owes(other, hex(32)) === false && joinNow(other.D) === "" && other.pin() === other.T.lead.pub;
+    const on = at(B => ({ own: [ownOf(B)] }), false);
+    key.stands = view(on.D).own === undefined && owes(on, on.B.lead.pub) === false && joinNow(on.D) === "" && on.pin() === on.T.lead.pub;
+    rows.key = key;
+  }
   /* The answer read field by field, kept with the seat and its file, and gone with an answer that names none. */
   {
     const D = loadDesk("mr17d-" + hex(3), src), B = teamAhead(), T = teamAhead(), cert = K.certFor(D.me.key, hex(16), NOW - 60000, DAY), body = { ok: true, code: "ABCDEFGH01234567", certificate: cert };
@@ -1008,7 +1024,7 @@ const CASES = {
   mr18: [ownLeaveRun, "a team left by hand keeps its catalog on the desk's own list before its keys go, readable after a restart, and is not left where the catalog cannot be kept"],
   mr20: [inUseLeaveRun, "a team left by hand keeps the catalog in use its leader signed, though its folder no longer gives it, and none another leader signed"],
   mr19: [doorNamedRun, "a team this desk left is named again at its door, by its own name and its lead's, and for that lead's key alone"],
-  mr17: [ownRun, "someone who leads a team is offered it by place on a desk of theirs on no team, joined at its door, and on one on another team, moved by one ask with that team's catalog in use until theirs is here; on no team while the account is on another's, it says so and the press is that one move; taken off it, or on a next computer, no renewal joins it without a press, while a computer on the team left still moves; the service not reached is said as that; offered on no other desk, a refusal changing nothing"],
+  mr17: [ownRun, "someone who leads a team is offered it by place on a desk of theirs on no team, joined at its door, and on one on another team, moved by one ask with that team's catalog in use until theirs is here; under a key its leader made since this desk was taken off, its door is taken there and at the person's accepted Join, and nowhere else; on no team while the account is on another's, it says so and the press is that one move; taken off it, or on a next computer, no renewal joins it without a press, while a computer on the team left still moves; the service not reached is said as that; offered on no other desk, a refusal changing nothing"],
 };
 const results = {};
 for (const [id, [fn, line]] of Object.entries(CASES)) {
