@@ -11141,11 +11141,12 @@ function signinJoinBody(inv, desk, t, sign) {
   if (!/^[0-9a-f]{128}$/.test(sig)) return null;
   return Object.assign({ kind: "desk", key: String(desk), licence: inv.licence, lead: inv.lead.person }, inv.team ? { team: inv.team } : {}, { t: t, sig: sig }); /* plant:join-body */
 }
-/* The answer read: "accepted" (the seat taken), "waiting" (a request the lead confirms), "full" (no free desk seat), "signin" (the desk's seat was freed: it signs in again first), "stale" (clock out), "unreached" where nothing came back, else "refused". */
+/* The answer read: "accepted" (the seat taken), "waiting" (a request the lead confirms), "full" (no free desk seat), "signin" (the desk's seat was freed: it signs in again first), "stale" (clock out), "unreached" where nothing came back, the service is busy or failing, or its answer cannot be read, else "refused". */
 function signinJoinOf(res) {
-  if (!res) return "unreached";
+  if (!res || res.status === 429 || res.status >= 500) return "unreached";
   let j = null;
   try { j = JSON.parse(Buffer.from(res.bytes || []).toString("utf8")); } catch { j = null; }
+  if (!j || typeof j !== "object") return "unreached";
   if (res.status === 200 && j && j.ok === true && (j.state === "accepted" || j.state === "waiting")) return j.state; /* plant:join-answer */
   if (res.status === 403 && j && j.reason === "stale") return "stale"; /* plant:join-stale */
   if (res.status === 403 && j && j.reason === "signin") return "signin"; /* plant:join-signin */
