@@ -51,6 +51,8 @@ try {
     protocolTimeout: 120000
   });
   const page = await browser.newPage();
+  /* the icon turns here whatever the machine's own animation setting is; a hosted runner's is off */
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
   await page.setViewport({ width: 1600, height: 1000, deviceScaleFactor: 1 });
   await page.evaluateOnNewDocument(() => {
     try {

@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 219 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 227 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -274,8 +274,8 @@ try {
   AS.setCards(CARDS.map(c => Object.assign({}, c)));
   check(oathRow.commits === 1 && oathRows.words.stamp === "Commits the firm",
     "1r a reply that commits the firm is offered marked, and the page is given the desk's words for the mark: " + JSON.stringify([oathRow.commits, oathRows.words.stamp]));
-  check(Object.keys(lampRow).join(",") === "id,vi,t,x,tag",
-    "1s control: the row of a reply that does not commit carries no mark and no key it did not: " + Object.keys(lampRow).join(","));
+  check(Object.keys(lampRow).join(",") === "id,vi,t,x,tag,mark",
+    "1s control: the row of a reply that does not commit carries no stamp and no key of its own: " + Object.keys(lampRow).join(","));
   const whoRes = pickAnswer("who", { name: "Jan Kowalski" });
   const lampAfterWho = pickAnswer("copy", { id: "c-lamp", vi: 0 });
   const deskPax = document.getElementById("pax");
@@ -339,30 +339,32 @@ try {
       : k === "getAllWindows" ? () => wins.filter(x => !x.destroyed).map(x => x.self) : undefined });
   const held = new Map(), taken = new Set(["Control+Shift+F9"]), clip = [];
   /* THE CARET HELPER is never run here: its calls are recorded, with how many calls the picker had seen
-     at the time, and answered as the helper would. Only Windows has one; elsewhere none is asked. */
-  const caret = { there: true, front: "4242 1", runs: [], pickerCalls: () => -1, fail: false, sel: null };
+     at the time, and answered as the helper would. Only Windows has one; elsewhere none is asked. Each look at the window in front
+     finds the one there by then: `moves` lists the windows the person goes through, one for each run, and `front` stands after them. */
+  const caret = { there: true, front: "4242 1", runs: [], pickerCalls: () => -1, fail: false, sel: null, moves: [] };
   const cpReal = nodeRequire("node:child_process");
   const cpStub = Object.assign({}, cpReal, { execFile: (file, args, opts, done) => {
     caret.runs.push({ file: String(file), args: (args || []).map(String), at: caret.pickerCalls() });
-    /* The selection. A string is editable words. An object is {fact, text} or {code}. "hang" never answers.
-       A number, or nothing, is that exit (1 when nothing is selected). The fact is the helper's first line. */
+    /* The selection. A string is editable words. An object is {fact, text} or {code}. "hang" never answers past its first line.
+       A number, or nothing, is that exit (1 when nothing is selected). The first line is the window in front, the next the fact. */
     if (args && args[0] === "selection") {
-      const sel = caret.sel;
-      if (sel === "hang") return;
+      const sel = caret.sel, front = (caret.moves.shift() || caret.front) + "\n";
+      const heard = [];
       setImmediate(() => {
+        heard.forEach(fn => fn(front));
+        if (sel === "hang") return;
         if (sel && typeof sel === "object") {
-          if ("code" in sel) done(Object.assign(new Error("exit"), { code: sel.code }), "", "");
-          else done(null, String(sel.fact == null ? "" : sel.fact) + "\n" + String(sel.text == null ? "" : sel.text), "");
+          if ("code" in sel) done(Object.assign(new Error("exit"), { code: sel.code }), front, "");
+          else done(null, front + String(sel.fact == null ? "" : sel.fact) + "\n" + String(sel.text == null ? "" : sel.text), "");
           return;
         }
-        if (typeof sel === "string") { done(null, "ed\n" + sel, ""); return; }
-        done(Object.assign(new Error("exit"), { code: sel == null ? 1 : sel }), "", "");
+        if (typeof sel === "string") { done(null, front + "ed\n" + sel, ""); return; }
+        done(Object.assign(new Error("exit"), { code: sel == null ? 1 : sel }), front, "");
       });
-      return;
+      return { stdout: { on: (ev, fn) => { if (ev === "data") heard.push(fn); } } };
     }
     if (caret.hold && args && args[0] === "paste") { caret.hold.push(() => done(null, "", "")); return; }
-    setImmediate(() => done(caret.fail && args && args[0] === "paste" ? Object.assign(new Error("refused"), { code: 3 }) : null,
-      args && args[0] === "which" ? caret.front : "", ""));
+    setImmediate(() => done(caret.fail && args && args[0] === "paste" ? Object.assign(new Error("refused"), { code: 3 }) : null, "", ""));
   } });
   let suspended = null, clipReads = 0;
   const onH = {}, invH = {};
@@ -1117,7 +1119,7 @@ try {
   held.get("Control+Shift+Space")();
   await until(() => !pw.visible);
 
-  /* THE CARET. On Windows the press asks the helper which window is in front before the picker shows, and a pick
+  /* THE CARET. On Windows the press asks the helper once which window is in front and what is selected there, before the picker shows, and a pick
      has it press Ctrl+V there, started before the picker gives the front up; the reply is on the clipboard either way.
      Elsewhere nothing is run and the agent pastes. */
   const WIN = process.platform === "win32";
@@ -1129,15 +1131,15 @@ try {
   let from = caret.runs.length;
   await pressHotkey();
   const showAt = pw.calls.lastIndexOf("show");
-  const whichRuns = runsOf(from, "which");
+  const looks = runsOf(from, "selection");
   const clipsCaret = clip.length;
   const put = await pickerPage.E_PICK.copy(JSON.stringify({ id: "c-lamp", vi: 0 }));
   const pastes = runsOf(from, "paste"), blurAt2 = pw.calls.lastIndexOf("blur");
   check(put === true && clip.length === clipsCaret + 1 && !pw.visible && (WIN
-      ? whichRuns.length === 1 && whichRuns[0].at <= showAt && pastes.length === 1 && J(pastes[0].args) === J(["paste", "4242"])
-        && pastes[0].at <= blurAt2 && /caret\.exe$/i.test(pastes[0].file) && whichRuns[0].file === pastes[0].file
+      ? looks.length === 1 && caret.runs.length - from === 2 && looks[0].at <= showAt && pastes.length === 1 && J(pastes[0].args) === J(["paste", "4242"])
+        && pastes[0].at <= blurAt2 && /caret\.exe$/i.test(pastes[0].file) && looks[0].file === pastes[0].file
       : caret.runs.length - from === 0),
-    "2w " + (WIN ? "the press asks the caret helper which window is in front before the picker shows, and the pick puts the reply"
+    "2w " + (WIN ? "the press asks the caret helper once, for the window in front and what is selected in it, before the picker shows, and the pick puts the reply"
       + " on the clipboard and has the helper press Ctrl+V in that window before the picker gives the front up: " + J(caret.runs.slice(from).map(r => r.args))
       : "not Windows: no helper is asked, and the pick puts the reply on the clipboard for the agent to paste"));
 
@@ -1145,7 +1147,7 @@ try {
   from = caret.runs.length;
   await pressHotkey();
   await pickerPage.E_PICK.copy(JSON.stringify({ id: "c-lamp", vi: 0 }));
-  check(runsOf(from, "paste").length === 0 && (!WIN || runsOf(from, "which").length === 1),
+  check(runsOf(from, "paste").length === 0 && (!WIN || runsOf(from, "selection").length === 1),
     "2x a window of this program's own in front at the press is no target, so nothing is pressed: " + J(caret.runs.slice(from).map(r => r.args)));
 
   caret.front = "4242 " + (process.pid + 1);
@@ -1216,12 +1218,56 @@ try {
       const release = caret.hold.splice(0);
       caret.hold = null;
       release.forEach(fn => fn());
+      await tick(60);
+      const pressedJustNow = did(s0).written;
       const secondGot = await second, after = did(s0);
+      check(pressedJustNow === 1 && after.written === 2, "cr24 Ctrl+V pressed is not Ctrl+V read: the next copy leaves the clipboard alone for a time after the helper has answered, then is made: "
+        + J({ justAfter: pressedJustNow, then: after.written }));
       check(firstGot === true && before.written === 1 && J(before.pasted) === J(["4242"]) && up && secondGot === true && after.written === 2
         && J(after.pasted) === J(["4242", "5252"]) && /^The shade/.test(clip[clip.length - 1]),
         "cr12 a copy from a second opening leaves the clipboard alone until the first paste has answered, then writes its own and pastes it there: "
         + J({ before, up, after }));
-    } else check(true, "cr12 not Windows: no helper, so no paste to wait for");
+    } else { check(true, "cr12 not Windows: no helper, so no paste to wait for"); check(true, "cr24 not Windows: no paste to wait for"); }
+
+    /* cr31: a copy given up while it waits for the last paste was never asked of the desk, so it is neither counted nor the last. */
+    if (WIN) {
+      await shut(); await over("4242");
+      await copyOf("c-lamp");
+      await over("5252");
+      s0 = since();
+      const n31 = uses("c-shade"), given = copyOf("c-shade");
+      await tick(60);
+      await shut();
+      const got31 = await given, last31 = (pickAnswer("open").last || {}).id;
+      check(got31 === false && did(s0).written === 0 && uses("c-shade") === n31 && last31 === "c-lamp",
+        "cr31 a copy given up while it waits for the last paste is not written, not counted and not the reply copied last: "
+        + J({ got: got31, did: did(s0), counted: uses("c-shade") - n31, last: last31 }));
+    } else check(true, "cr31 not Windows: no paste to wait for");
+
+    /* cr25, cr26: ONE DESTINATION. The person goes from one window to another while the picker opens: the words shown and the paste are
+       the same window's; and a selection too slow to be waited for does not lose the window it was asked of. */
+    if (WIN) {
+      const other = process.pid + 1;
+      await shut();
+      caret.moves = ["4242 " + other, "5252 " + other];
+      caret.sel = "words of the first window";
+      s0 = since();
+      await pressHotkey();
+      const words22 = (opened[opened.length - 1] || {}).selected || "";
+      await copyOf("c-lamp");
+      const did22 = did(s0), looks22 = runsOf(s0.r, "selection").length;
+      check(looks22 === 1 && caret.moves.length === 1 && words22 === "words of the first window" && J(did22.pasted) === J(["4242"]),
+        "cr25 a window changed while the picker opens: the selection and the destination are read once, together, so the reply goes where the words were: "
+        + J({ looks: looks22, left: caret.moves, words: words22, pasted: did22.pasted }));
+      caret.moves = [];
+      await shut();
+      caret.sel = "hang";
+      s0 = since();
+      await over("6262");
+      await copyOf("c-lamp");
+      caret.sel = null;
+      check(J(did(s0).pasted) === J(["6262"]), "cr26 a selection that never comes leaves the window named, and the reply goes there: " + J(did(s0)));
+    } else { check(true, "cr25 not Windows: no helper, so no destination"); check(true, "cr26 not Windows: no helper, so no destination"); }
 
     /* cr14, cr15: A REWORDED TEXT PUT BY ENTER KEEPS THE SAME RULES. Its one timer, the wait before the selection is read again, is
        held here by its length, so a second opening and its copy come inside it on any machine. */
@@ -1253,7 +1299,7 @@ try {
       const timerWas = globalThis.setTimeout, timers = [];
       globalThis.setTimeout = (fn, ms, ...a) => (ms === 150 ? (timers.push(fn), 0) : timerWas(fn, ms, ...a));
       const putOut = pickerPage.E_PICK.put();
-      await tick(5);
+      await until(() => timers.length > 0, 3000);
       globalThis.setTimeout = timerWas;
       const waits = timers.length;
       await over("5252");
@@ -1270,6 +1316,21 @@ try {
         + J({ waits, before: before15, put: got15, copy: next15, after: after15 }));
       caret.sel = null;
     } else { check(true, "cr14 not Windows: no helper, so no paste to wait for"); check(true, "cr15 not Windows: a put there has no wait of its own"); }
+
+    /* cr28: the shell hands on what the row pressed was, and its refusal comes back to the page with nothing written and the picker standing. */
+    {
+      const cardsWas = AS.cards.slice();
+      await shut(); await over("4242");
+      const seen = (opened[opened.length - 1].rows || []).find(r => r.id === "c-lamp") || {};
+      AS.setCards(cardsWas.map(c => c.id === "c-lamp" ? Object.assign({}, c, { en: "Another text altogether." }) : c));
+      s0 = since();
+      const no28 = await pickerPage.E_PICK.copy(J({ id: "c-lamp", vi: 0, mark: seen.mark })), did28 = did(s0), up28 = pw.visible;
+      AS.setCards(cardsWas);
+      const yes28 = await pickerPage.E_PICK.copy(J({ id: "c-lamp", vi: 0, mark: seen.mark }));
+      check(!!seen.mark && no28 && no28.changed === true && typeof no28.say === "string" && did28.written === 0 && did28.pasted.length === 0 && up28 && yes28 === true,
+        "cr28 a copy of a row whose reply has changed since writes and pastes nothing and leaves the picker standing with the reason; unchanged, it is copied: "
+        + J({ mark: !!seen.mark, no: no28, did: did28, up: up28, yes: yes28 }));
+    }
 
     const PASTE_SRC = fileOf(SRC, "function caretPaste("), pAt = PASTE_SRC.search(/function (holdPasted|caretPaste)\(/), pEnd = PASTE_SRC.indexOf("\n}\n", PASTE_SRC.indexOf("function caretPaste("));
     const freed = await new Function("caretTool", "execFile", "CARET_PASTE_MS", "CARET_FREE_MS", "let pickPasted = null;\n" + PASTE_SRC.slice(pAt, pEnd + 2)
@@ -1336,10 +1397,10 @@ try {
       const rewritten = TOGGLE.split("\n").map(l => l.indexOf("plant:selection-first") >= 0 ? l.replace("if (words)", "if (false)") : l).join("\n");
       const runToggle = async src => {
         const calls = [];
-        new Function("pickWin", "pickOpening", "theWindow", "hidePickNote", "pickPress", "pickTarget", "caretWhich", "caretSelection",
+        new Function("pickWin", "pickOpening", "theWindow", "hidePickNote", "pickPress", "pickTarget", "caretSelection",
           "pickWithClip", "hidePicker", "pickTrace", "signinWorksNow", "focusDesk", src + "\npickToggle();")(
           null, false, { isDestroyed: () => false }, () => {}, 0, null,
-          () => Promise.resolve(null), () => Promise.resolve({ words: "the words", editable: true, fact: "editable", reason: "" }),
+          () => Promise.resolve({ words: "the words", editable: true, fact: "editable", reason: "" }),
           (p, w, text, sel, editable) => calls.push([text, sel, editable]), () => {}, () => {}, () => true, () => {});
         await tick(20);
         return calls;
@@ -1609,7 +1670,7 @@ try {
     check(fromNone.got === false && fromNone.runs.filter(r => r === "selection" || r.indexOf("paste") === 0).length === 0
       && fromNone.runs.indexOf("paste 4242") < 0 && JSON.stringify(fromNone.clip) === JSON.stringify([wantClip]) && fromNone.note === words.copied,
       "7rw3 an opening with nothing selected reads no selection at Enter and presses nothing: the result waits on the clipboard: " + JSON.stringify(fromNone));
-    check(empty.got === false && empty.clip.length === 0 && empty.runs.filter(r => r !== "which" && r !== "selection").length === 0
+    check(empty.got === false && empty.clip.length === 0 && empty.runs.filter(r => r !== "selection").length === 0
       && off.offered === null && off.got === false && off.clip.length === 0,
       "7rw4 with no result kept nothing is written or pressed, and without a configuration the foot is not offered: " + JSON.stringify({ empty, off: off.offered }));
     if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  7rw5 plant:reword-put-same (ETIUDA_PLANTS=off)");
@@ -1935,7 +1996,7 @@ try {
         click: i => L["rows:click"]({ target: { closest: () => ({ dataset: { i: String(i) } }) } }),
         lang: () => L["lang:click"](),
         type: (el, text) => { E[el].value = text; if (L[el + ":input"]) L[el + ":input"](); },
-        answer: async (line, o) => { const i = out.findIndex(a => a.line === line); if (i < 0) return false; out.splice(i, 1)[0].done(J5(o)); await tick(2); return true; },
+        answer: async (line, o) => { const i = out.findIndex(a => a.line === line); if (i < 0) return false; out.splice(i, 1)[0].done(line.indexOf("copy ") === 0 ? o : J5(o)); await tick(2); return true; },
         fail: async line => { const i = out.findIndex(a => a.line === line); if (i < 0) return false; out.splice(i, 1)[0].fail(new Error("refused")); await tick(2); return true; } };
     };
     const CTRL = { ctrlKey: true };
@@ -2078,6 +2139,49 @@ try {
     c20.E.who.value = "Marek"; c20.key("who", "Enter"); const c20name = busy(c20); c20.key("q", "Enter");
     check(c20shut === true && c20free === false && c20name === false && J5(c20.calls.slice(1)) === J5(["who Marek", 'copy {"id":"new-1","vi":0}']),
       "cr20 the name field takes no typing while the conversation changes and is free at its answer; a name, Enter and Enter still copy at once: " + J5({ shut: c20shut, free: c20free, calls: c20.calls }));
+  }
+
+  /* cr29: AFTER A REFUSAL THE LIST IS THE ONE THAT STOOD, DRAWN AGAIN: at rest, a search, the resting list behind selected words, or a suggestion's
+     replies; the mark stays on the reply it was on wherever that now stands, and on none where it has gone, so Enter pressed again takes no neighbour. */
+  {
+    const J9 = JSON.stringify, SELW = "where is my lamp";
+    const b9 = id => ({ band: 1, ord: 0, lift: 0, aff: 0, favMul: 1, hay: "oil " + id, fields: { title: "oil " + id, keys: "", meta: "", body: "" },
+      words: { title: ["oil", id], keys: [], meta: [], body: [] }, uniq: ["oil", id], rows: [R(id)] });
+    const desk9 = (list, over) => Object.assign({ who: "Anna", name: "Anna", lang: "en", langs: 2, rows: list.map(R), count: "n", cap: 50, bank: list.map(b9), vocab: [["oil", 3]],
+      tally: { all: "Texts: {N}", shown: "Texts: {SHOWN} of {N}" } }, over || {});
+    const seen9 = c => (c.E.rows.innerHTML.match(/T [\w:-]+/g) || []).map(x => x.slice(2)).join("");
+    const NO = { say: "changed", changed: true }, ofS = c => c.calls.filter(x => x.indexOf("copy ") === 0).map(x => JSON.parse(x.slice(5)).id).join("");
+    const run9 = async (o, box, now, sugg) => {
+      const c = seenRun();
+      c.open(Object.assign(desk9(["a", "b", "c"]), o));
+      if (sugg) await c.answer("rows t:s", { rows: ["d", "e", "f"].map(R), count: "s" });
+      if (box) c.type("q", box);
+      c.key("q", "ArrowDown"); c.key("q", "Enter");
+      const line = c.calls[c.calls.length - 1];
+      await c.answer(line, NO);
+      await c.answer("who Anna", now);
+      if (sugg) await c.answer("rows t:s", { rows: sugg.map(R), count: "s" });
+      const shown = seen9(c), before = ofS(c);
+      c.key("q", "Enter");
+      const again = ofS(c).slice(before.length);
+      if (!again) { c.key("q", "ArrowUp"); c.key("q", "Enter"); }
+      return [shown, before, again || "none, then " + ofS(c).slice(before.length)].join(" ");
+    };
+    const NEW = desk9(["n", "a", "b", "c"]), GONE = desk9(["a", "c"]), SG9 = [{ id: "t:s", name: "S" }];
+    const got9 = { rest: await run9({}, "", NEW), gone: await run9({}, "", GONE), search: await run9({}, "oil", NEW), searchGone: await run9({}, "oil", GONE),
+      selected: await run9({ selected: SELW }, "", Object.assign({}, NEW, { rows: [R("z")], rest: NEW.rows, restCount: "n" })),
+      suggested: await run9({ selected: SELW, suggest: SG9 }, "", Object.assign({}, NEW, { rows: [R("z")], rest: NEW.rows, restCount: "n" }), ["n", "d", "e"]) };
+    check(J9(got9) === J9({ rest: "nabc b b", gone: "ac b none, then c", search: "nabc b b", searchGone: "ac b none, then c", selected: "nabc b b", suggested: "nde e e" }),
+      "cr29 after a refusal the list that stood is drawn again, at rest, searched, behind selected words or under a suggestion, and the mark stays with its reply, or on none where it has gone: " + J9(got9));
+    /* cr30: while a copy is out nothing in the window changes the conversation, the language or the name it is made for. */
+    const c30 = seenRun();
+    c30.open(); c30.key("q", "Enter"); const shut30 = c30.E.who.readOnly;
+    c30.key("q", "Tab", { ctrlKey: true }); c30.lang();
+    const held30 = c30.calls.slice();
+    await c30.answer('copy {"id":"a","vi":0}', false);
+    c30.key("q", "Tab", { ctrlKey: true });
+    check(J9(held30) === J9(['copy {"id":"a","vi":0}']) && shut30 === true && c30.E.who.readOnly === true && c30.calls[1] === "tab tabNext",
+      "cr30 a change of conversation or language pressed while a copy is out is not sent, nor is the name typed over; after its answer it is: " + J9({ held: held30, shut: shut30, then: c30.calls.slice(1) }));
   }
 
   /* 4w1 to 4w3: THE WINDOW'S TWO FIELDS SAY WHAT THEY ARE FOR (the product owner's testing note 12). The words are the
@@ -2553,7 +2657,8 @@ try {
     /* THE CARET HELPER'S CALLS, execFile in main.js alone: its program is `tool`, bound only to caretTool(), whose two
        places are caret.exe beside the asar and in build/, and its name is mentioned once in the require and once per call.
        WIDENED by exactly one call, the selection's (Quick replies on the
-       selection): with the two widenings above that is five asynchronous calls, three bindings of tool, caretTool named four times. */
+       selection): with the two widenings above that is five asynchronous calls. NARROWED by one:
+       the window in front is read by the selection's own call, so four calls, two bindings of tool, caretTool named three times. */
     const asyncMentions = (shellBare.match(/\bexecFile\b/g) || []).length - guardAsync, asyncCalls = (shellBare.match(/\bexecFile\s*\(/g) || []).length;
     const toolBinds = shellCode.match(/\bconst tool=caretTool\(\);/g) || [], toolNames = (shellBare.match(/\btool\b/g) || []).length;
     const caretToolNames = (shellBare.match(/\bcaretTool\b/g) || []).length;
@@ -2564,7 +2669,7 @@ try {
     const outside = shellCode.split(winSrc).join("");
     const mainRegLater = (outside.match(/\bexecFile\s*\(\s*REG_TOOL\b/g) || []).length;
     const policyPinned = mainRegLater === 1 && /\bexecFile\s*\(\s*REG_TOOL\s*,\s*\[\s*"export"\s*,\s*POLICY_KEY\s*,/.test(outside);
-    return { ok: reqs.length > 0 && strange.length === 0 && cps.length === cpRequires && cpNames.every(n => n === "execFileSync" || n === "execFile,execFileSync") && cpNames.filter(n => n !== "execFileSync").length === 2 && asyncCalls === 5 && asyncMentions === asyncCalls + 2 && toolBinds.length === 3 && caretPlaces && caretToolNames === 4 && toolNames === toolBinds.length * 3 && programs.length > 0 && programs.every(p => (p === "REG_TOOL" && regTool) || p === "tool" /* Linux alone: the four ruled questions to the session bus (BUS_ASKED), none about a window's contents, the screen, the clipboard or a key */ || (p === "BUS_TOOL" && busTool && busRuled)) && cpRequires === 2 && runMentions === runCalls + cpRequires && loaders.length === 0 && winPinned && policyPinned,
+    return { ok: reqs.length > 0 && strange.length === 0 && cps.length === cpRequires && cpNames.every(n => n === "execFileSync" || n === "execFile,execFileSync") && cpNames.filter(n => n !== "execFileSync").length === 2 && asyncCalls === 4 && asyncMentions === asyncCalls + 2 && toolBinds.length === 2 && caretPlaces && caretToolNames === 3 && toolNames === toolBinds.length * 3 && programs.length > 0 && programs.every(p => (p === "REG_TOOL" && regTool) || p === "tool" /* Linux alone: the four ruled questions to the session bus (BUS_ASKED), none about a window's contents, the screen, the clipboard or a key */ || (p === "BUS_TOOL" && busTool && busRuled)) && cpRequires === 2 && runMentions === runCalls + cpRequires && loaders.length === 0 && winPinned && policyPinned,
       say: "5c the shell loads no module and runs no program it did not have (every one is read against the must-hold before it joins): " + (strange.join(", ") || reqs.length + " requires known") + "; " + (cp ? cp[1].trim() : "no child_process") + " runs " + (programs.join(", ") || "nothing") + "; the session bus asked " + busAsked.length + " question(s)" + (busRuled ? ", the four ruled" : ", NOT the four ruled") + "; child_process required " + cpRequires + " time(s), its name mentioned " + runMentions + " time(s) for " + runCalls + " call(s)" + (loaders.length ? "; other loaders " + loaders.join(", ") : "") + "; win-proxy's execFile call(s) " + winCalls + (winPinned ? " to REG_TOOL" : " NOT PINNED to REG_TOOL")
         + "; main.js's REG_TOOL execFile call(s) " + mainRegLater + (policyPinned ? " exporting POLICY_KEY" : " NOT PINNED to exporting POLICY_KEY") };
   };
@@ -2651,8 +2756,11 @@ try {
     const holder = /static AutomationElement Holder\(AutomationElement focused, out object found\) \{\s*if \(focused\.TryGetCurrentPattern\(TextPattern\.Pattern, out found\)\) return focused;\s*AutomationElement up = new TreeWalker\(new PropertyCondition\(AutomationElement\.IsTextPatternAvailableProperty, true\)\)\.GetParent\(focused\);\s*if \(up == null \|\| AutomationElement\.RootElement\.Equals\(up\)\) \{ found = null; return null; \}\s*return up\.TryGetCurrentPattern\(TextPattern\.Pattern, out found\) \? up : null;\s*\}/.test(cs);
     /* The names are a set, so the walk is counted as well: one walker made and one step up, in the holder alone. */
     const walkers = (cs.match(/\bnew TreeWalker\(/g) || []).length, parents = (cs.match(/\.GetParent\(/g) || []).length;
+    /* The window is named before anything is read of it, and the text goes out only while it is still the one in front. */
+    const oneWindow = /IntPtr w = GetForegroundWindow\(\);[^{}]*Print\(w\.ToInt64\(\)[^{}]*return Selection\(w\);/.test(cs)
+      && /if \(GetForegroundWindow\(\) != w\) return 4;\s*Print\(fact \+ [^;]*\);\s*return 0;/.test(cs);
     return { uiaNames, uiaWrites, valueRead, passwordFirst, holder, walkers, parents,
-      ok: J(uiaNames) === J(UIA_NAMES) && uiaWrites.length === 0 && !valueRead && passwordFirst && holder && walkers === 1 && parents === 1 };
+      ok: oneWindow && J(uiaNames) === J(UIA_NAMES) && uiaWrites.length === 0 && !valueRead && passwordFirst && holder && walkers === 1 && parents === 1 };
   };
   const UIA_NAMES = [".GetAttributeValue", ".GetParent", ".GetSelection", ".GetText", ".IsPassword", ".IsReadOnly", ".TryGetCurrentPattern",
     "AutomationElement", "AutomationElement.FocusedElement", "AutomationElement.IsTextPatternAvailableProperty", "AutomationElement.NotSupported",
@@ -2765,9 +2873,9 @@ try {
   const pasteNames = (shellBare.match(/\bcaretPaste\b/g) || []).length;
   const pasteAfterWrite = /clipboard\.writeText\(pickClipText\(v\.text,process\.platform\)\);caretPaste\(pickTarget,showPickNote\);hidePicker\(true\);/.test(shellCode);
   /* And Enter after a reword, only once the selection read again is the opening's. */
-  const pasteAfterSame = /const same=!!\(got&&got\.words\)&&lf\(got\.words\)===lf\(was\);if\(same\)caretPaste\(target,pasted=>\{free\(\);showPickNote\(pasted\)\}\);else\{free\(\);showPickNote\(false\)\}/.test(shellCode);
+  const pasteAfterSame = /const same=!!\(got&&got\.words\)&&now===target&&lf\(got\.words\)===lf\(was\);if\(same\)caretPaste\(target,pasted=>\{free\(\);showPickNote\(pasted\)\}\);else\{free\(\);showPickNote\(false\)\}/.test(shellCode);
   check(pasteNames === 3 && pasteAfterWrite && pasteAfterSame,
-    "5g the caret helper's paste is started from two places: the copy, right after its clipboard write and before the picker hides, and Enter after a reword once the selection read again is the opening's: "
+    "5g the caret helper's paste is started from two places: the copy, right after its clipboard write and before the picker hides, and Enter after a reword once the selection read again is the opening's, in the opening's window: "
     + pasteNames + " mention(s) of caretPaste, " + (pasteAfterWrite ? "after the write" : "NOT after the write"));
 
   /* THE PACKAGE HOLDS EVERY FILE THE SHELL LOADS (the updates review, finding 1: a file the shell required was
@@ -3571,6 +3679,40 @@ try {
   pickAnswer("who", { name: "Anna Nowak" });
   check(JSON.stringify(again21) === JSON.stringify(["Parcel for Anna Nowak leaves today.", "Parcel for Marek Lis leaves today.", "Parcel for Ewa Lis leaves today.", "Dla Ewa Lis paczka rusza dzisiaj."]),
     "cr21 the repeat row takes a name sent, typed over since or not, and is still there in the new language after a change of language: " + JSON.stringify(again21));
+
+  /* cr27: A COPY IS OF WHAT THE ROW SHOWED. The desk changes under an open list, as another computer's changes arriving do: the press copies
+     nothing and counts nothing, the foot says why, and the list is drawn as the desk now stands, where the next press copies. A name typed in the
+     window is the person's own change and is no reason to refuse. */
+  {
+    const lamp = en => ({ id: "c-lamp27", c: "orders", t: "Lamp", en }), role = { id: "c-role27", c: "orders", t: "Role", en: "{ROLE} answers {NAME}." };
+    const got = [], copyWas = pick7.copy, STALE = "The replies have changed, so nothing was copied. The list is now up to date.";
+    pick7.copy = s => { const a = pickAnswer("copy", JSON.parse(s)); got.push(a && a.text ? a.text : a && a.changed ? "changed" : JSON.stringify(a)); return Promise.resolve(a); };
+    const showAll = () => { els7.q.value = ""; open7(JSON.stringify(pickAnswer("open"))); };
+    const press27 = async id => { const i = els7.rows.innerHTML.split("</li>").findIndex(li => li.indexOf(id) > -1);
+      pg["box:click"]({ target: { closest: () => ({ dataset: { i: String(i) } }) } }); await tick(5); return els7.count.textContent; };
+    const drawn = text => els7.rows.innerHTML.indexOf(text) > -1;
+    els["#roleSel"].value = "The night team";
+    AS.setCards([lamp("The lamp leaves on Monday."), role]);
+    showAll();
+    const n0 = uses("c-lamp27");
+    AS.setCards([lamp("The lamp leaves on Friday."), role]);
+    const said1 = await press27("Monday"), after1 = [drawn("Friday"), drawn("Monday"), uses("c-lamp27") - n0];
+    await press27("Friday");
+    els["#roleSel"].value = "The day team";
+    const said2 = await press27("night team");
+    els7.who.value = "Marek Lis";
+    await press27("day team");
+    showAll();
+    AS.setCards([lamp("The lamp leaves on Friday.")]);
+    const said3 = await press27("day team"), after3 = drawn("day team");
+    els["#roleSel"].value = "";
+    pick7.copy = copyWas;
+    pickAnswer("who", { name: "Anna Nowak" });
+    check(said1 === STALE && JSON.stringify(after1) === "[true,false,0]" && said2 === STALE && said3 === STALE && after3 === false
+      && JSON.stringify(got) === JSON.stringify(["changed", "The lamp leaves on Friday.", "changed", "The day team answers Marek Lis.", "changed"]),
+      "cr27 a row whose reply has changed, is filled from other facts or has gone since it was drawn copies nothing, says so in the foot and is drawn again as it is, and the next press copies that; a name typed since is copied at once: "
+      + JSON.stringify({ got, said1, after1, said2, said3, after3 }));
+  }
 
   /* cr22: the line of keys names the language Shift+Enter would copy in the conversation in front. */
   TB.tabs.splice(0, TB.tabs.length);

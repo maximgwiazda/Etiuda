@@ -154,13 +154,14 @@ function pickPage() {
   /* NO CHOICE IS TAKEN WHILE THE ROWS SHOWN ARE ONES THE DESK HAS LEFT: from a change of conversation or language, a suggestion
      taken or a copy until its answer, whatever it is. A press meanwhile is refused and not kept, since it would copy a row nobody
      has seen. `waiting` numbers the newest such request, so an older answer ends no newer wait; a name sent begins none. */
-  let waiting = 0, waits = 0;
+  let waiting = 0, waits = 0, copying = 0;
   const wait = (on, changing) => {
     waiting = on;
     box.setAttribute("aria-busy", on ? "true" : "false");
     if (who) who.readOnly = !!on && !!changing;
   };
   const waitFor = changing => { const mine = ++waits; wait(mine, changing); return () => { if (waiting === mine) wait(0); }; };
+  const copyOut = () => !!waiting && waiting === copying;
   const FOLD = {
     "ą": "a", "ć": "c", "ę": "e", "ł": "l", "ń": "n", "ó": "o", "ś": "s", "ź": "z", "ż": "z",
     "Ą": "a", "Ć": "c", "Ę": "e", "Ł": "l", "Ń": "n", "Ó": "o", "Ś": "s", "Ź": "z", "Ż": "z",
@@ -428,22 +429,32 @@ function pickPage() {
   let rowsOf = "", rowsAsk = 0, took = false;
   const list = () => (blank() && last && !rowsOf)
     ? [Object.assign({ again: true }, last)].concat(rows.filter(r => r.id !== last.id || r.vi !== last.vi)) : rows;
-  function lookRows() {
+  /* THE MARK STAYS ON ITS REPLY when the list is drawn again under it: `held` is the row it was on. Where that reply has gone it is on none (-1),
+     and Enter takes nothing until the person chooses. */
+  const stay = held => {
+    if (held) at = list().findIndex(r => r.id === held.id && r.vi === held.vi);
+    else if (at >= 0) at = 0;
+  };
+  /* `again`: the suggestion whose replies stand is asked once more, and they stand until its answer; with none, the resting list. */
+  function lookRows(again) {
     const first = !!chosen && q.value === chosen && suggest.length > 0 ? suggest[0].id : "";
     if (took || !first || typeof P.rowsOf !== "function") { if (!took && !first) rowsOf = ""; return; }
-    if (first === rowsOf) return;
+    if (first === rowsOf && !again) return;
     const mine = ++rowsAsk; /* plant:pick-rows-take */
     Promise.resolve(P.rowsOf(first)).then(text => {
       if (mine !== rowsAsk || !chosen || q.value !== chosen || !suggest.length || suggest[0].id !== first) return;
       let o = {};
       try { o = JSON.parse(text) || {}; } catch (e) { o = {}; }
-      if (!Array.isArray(o.rows) || !o.rows.length) return;
+      const held = list()[at];
+      if (!Array.isArray(o.rows) || !o.rows.length) {
+        if (again) { rowsOf = ""; findAgain(); stay(held); paint(false); }
+        return;
+      }
       /* Each row names the suggestion it was drawn under, so its copy is filled as it was seen. */
       rows = o.rows.map(r => Object.assign({}, r, { of: first }));
       said = o.count || "";
       rowsOf = first;
-      at = 0;
-      box.scrollTop = 0;
+      if (again) stay(held); else { at = 0; box.scrollTop = 0; }
       paint(false);
     });
   }
@@ -451,16 +462,17 @@ function pickPage() {
      rows after the reply copied last carry Ctrl and their digit, and that one Ctrl+0. */
   const same = (a, b) => !!a && !!b && !a.again && !b.again && a.id === b.id;
   /* A NAME TYPED AND NOT YET SENT reaches the desk before anything the desk fills by it: a press on a row or a suggestion
-     leaves the focus in the field, so no blur has sent it. The desk answers in the order it is asked, so nothing waits here. */
-  function sendName() {
-    if (!who || who.hidden || closing || who.value === sent || typeof P.who !== "function") return;
+     leaves the focus in the field, so no blur has sent it. The desk answers in the order it is asked, so nothing waits here.
+     `again`: sent whatever it is, for the rows its answer brings. */
+  function sendName(again) {
+    if (!who || closing || typeof P.who !== "function" || (again !== true && (who.hidden || who.value === sent))) return;
     sent = who.value;
     const name = sent, was = q.value, mine = ++asked, turn = turns;
     P.who(name, was).then(text => {
       if (turn !== turns) return;
       let o = {};
       try { o = JSON.parse(text) || {}; } catch (e) { o = {}; }
-      const found = Array.isArray(o.rows) ? o.rows : [];
+      const found = Array.isArray(o.rows) ? o.rows : [], held = list()[at];
       takeIndex(o, false);
       if (!Array.isArray(o.rest) && !String(was || "").trim()) { restRows = found.slice(); restSaid = o.count || ""; }
       if ("last" in o) last = o.last || null;
@@ -468,12 +480,16 @@ function pickPage() {
       heldName(o.name, name);
       if (mine !== asked) {
         /* With the selected words still standing, a suggestion was taken since, and its own answer brings the rows. */
-        if (!chosen) { findAgain(); paint(false); }
+        if (!chosen) { findAgain(); stay(held); paint(false); }
         return;
       }
-      rows = found;
-      said = o.count || "";
+      if (rowsOf && blank() && suggest.length && suggest[0].id === rowsOf) { lookRows(true); return; }
+      /* Selected words in the box are no search: behind them stands the resting list. */
+      const atRest = blank() && Array.isArray(o.rest);
+      rows = atRest ? restRows.slice() : found;
+      said = atRest ? restSaid : o.count || "";
       rowsOf = ""; rowsAsk++;
+      stay(held);
       paint(false);
       lookRows();
     });
@@ -821,7 +837,7 @@ function pickPage() {
     box.innerHTML = all.length ? html
       : '<li class="none" role="presentation">' + esc(q.value.trim() ? words.none : words.empty) + '</li>';
     box.scrollTop = keep;
-    q.setAttribute("aria-activedescendant", sgAt >= 0 ? "s" + sgAt : (all.length ? "r" + at : ""));
+    q.setAttribute("aria-activedescendant", sgAt >= 0 ? "s" + sgAt : (all.length && at >= 0 ? "r" + at : ""));
     paintStrip();
     cutMarks();
     /* The count gives way where the foot is short, fading at its right and gone under 40 px; the key hints always stand whole. */
@@ -846,12 +862,15 @@ function pickPage() {
     if (!r || waiting) return;
     note = "";
     const what = r.again ? { last: true } : r.of ? { id: r.id, vi: r.vi, of: r.of } : { id: r.id, vi: r.vi };
+    if (r.mark) what.mark = r.mark; /* what the row showed, for the desk to copy that or nothing */
     sendName();
-    const done = waitFor();
+    /* The shell may wait before it asks the desk for the text, so until the answer the conversation, its name and the language stay as they are. */
+    const done = waitFor(true);
+    copying = waiting;
     /* A copy the desk will not make says why in the foot's count line, which the next opening or keystroke in the box takes back. */
     Promise.resolve(P.copy(JSON.stringify(other ? Object.assign(what, { other: 1 }) : what))).then(a => {
       done();
-      if (a && typeof a.say === "string") { note = a.say; paint(); }
+      if (a && typeof a.say === "string") { note = a.say; paint(); if (a.changed) sendName(true); }
     }, done);
   };
   /* The keys as they work, under the list: each line holds {KEY} where its key is drawn. */
@@ -961,7 +980,7 @@ function pickPage() {
   };
   const onTabKey = (e, tabId) => {
     e.preventDefault();
-    if (typeof P.tab === "function") {
+    if (typeof P.tab === "function" && !copyOut()) {
       /* The name typed belongs to the conversation in front, so it goes before the switch. */
       sendName();
       turnTo(P.tab(tabId));
@@ -1085,6 +1104,7 @@ function pickPage() {
       }
       if (!all.length) return;
       /* The arrows go round; a page stops at either end. */
+      if (at < 0 && step === -1) at = 0;
       at = Math.abs(step) === 1 ? (at + step + all.length) % all.length : Math.min(Math.max(at + step, 0), all.length - 1);
       paint(true);
       return;
@@ -1104,7 +1124,7 @@ function pickPage() {
     const d = digitOf(e);
     if (d && e.ctrlKey && !e.altKey && !e.metaKey) {
       e.preventDefault();
-      if (d === "0") { take({ again: true }, e.shiftKey); return; }
+      if (d === "0") { take(Object.assign({ again: true }, last), e.shiftKey); return; }
       take(all.filter(r => !r.again)[+d - 1], e.shiftKey);
     }
   });
@@ -1124,7 +1144,7 @@ function pickPage() {
   }
   if (langBtn) {
     langBtn.addEventListener("click", () => {
-      if (typeof P.lang === "function") {
+      if (typeof P.lang === "function" && !copyOut()) {
         sendName();
         turnTo(P.lang());
       }

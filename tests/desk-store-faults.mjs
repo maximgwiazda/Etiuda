@@ -577,6 +577,18 @@ function f4scope() {
     + " their own catalog and come back there, their scenarios named by id; over its own at once: " + brief({ other, own }));
 }
 
+/* (f4 open) A CONVERSATION BEGUN SINCE THE CLEAR KEEPS ITS SCENARIO: what comes back moves the places its own scenario stands at, so each
+   open tab names its scenarios by id, read before anything moves. */
+function f4open() {
+  const { w, F } = f4world({ custom: [{ id: "u1" }] });
+  w.ss.eSessionTabs = JSON.stringify({ v: 1, tabs: [{ id: "t-a", intentIdxs: [2] }], activeTabId: "t-a", order: ["t-a"], screens: [] });
+  F.clearLocalMemory();
+  w.ss.eSessionTabs = JSON.stringify({ v: 1, tabs: [{ id: "t-b", intentIdxs: [1, 3] }, { id: "t-c", intentIdxs: [] }], activeTabId: "t-b", order: ["t-b", "t-c"], screens: [] });
+  F.bringBackCleared();
+  const got = JSON.parse(w.ss.eSessionTabs).tabs.map(x => x.id + "=" + (x.intentIds ? x.intentIds.join("+") : "by place")).join();
+  check(got === "t-b=t:s1+t:s3,t-c=,t-a=t:s2", "f4 Bring back names the scenarios of every conversation open now by id, as it does those it gives back: " + got);
+}
+
 /* (f4 facts) Quick facts set, a clear, then a save of another reply: the save writes facts:null, and Bring back puts the held text back
    while the reply made since stays. */
 function f4facts() {
@@ -682,7 +694,7 @@ function r5(how) {
     + " leaves the desk made after it in place at the next start: " + brief({ first, lockTaken: fd !== null, second, survived, left: fs.readdirSync(user).filter(n => /^reset-/.test(n)) }));
 }
 
-const legs = [["f1", f1], ["D2", d2], ["D2 hashed", d2hashed], ["D2 unread", d2unread], ["D2 order", d2order], ["R1", r1], ["R1b", r1b], ["f3 kinds", f3kinds], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f4 scope", f4scope], ["f4 facts", f4facts], ["f10 one", () => f10({ what: "the loaded catalog with one conversation working", loaded: true, working: [true, false], say: ["A conversation in progress will be lost."] })],
+const legs = [["f1", f1], ["D2", d2], ["D2 hashed", d2hashed], ["D2 unread", d2unread], ["D2 order", d2order], ["R1", r1], ["R1b", r1b], ["f3 kinds", f3kinds], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f4 scope", f4scope], ["f4 open", f4open], ["f4 facts", f4facts], ["f10 one", () => f10({ what: "the loaded catalog with one conversation working", loaded: true, working: [true, false], say: ["A conversation in progress will be lost."] })],
   ["f10 two", () => f10({ what: "the loaded catalog with two conversations working", loaded: true, working: [true, true], say: ["Conversations in progress will be lost: 2."] })],
   ["f10 none", () => f10({ what: "the loaded catalog with no conversation working", loaded: true, working: [false, false], say: [] })],
   ["f10 other", () => f10({ what: "a catalog that is not loaded", loaded: false, working: [true, true], say: [] })], ["f11", f11],

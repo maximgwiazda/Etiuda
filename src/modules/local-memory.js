@@ -135,7 +135,7 @@ function tabsInto(held,now){
   back.forEach(x=>{ if(order.indexOf(x.id)<0) order.push(x.id); });
   return JSON.stringify(Object.assign({},n,{tabs:n.tabs.concat(back), order:order}));
 }
-/* Each held tab carries its scenarios by id, which the restore reads in place of the positions (tabs.js loadTabSession). */
+/* Each tab carries its scenarios by id, which the restore reads in place of the positions (tabs.js loadTabSession). */
 function heldWithIds(held,ids){
   if(held==null || !ids) return held;
   try{
@@ -155,7 +155,9 @@ function bringBackCleared(){
   clearTimeout(tabSaveTimer);
   try{ saveTabSession(); }catch(e){}
   if(was && was.at!==here && was.tabs!=null && !tabsAside.has(was.at)) tabsAside.set(was.at,{tabs:was.tabs, intentIds:was.intentIds});
+  /* The conversations open now name their scenarios by id too: what comes back moves the places those stand at. */
   let tabs=ssGet(TAB_KEY);
+  tabs=heldWithIds(tabs,heldIntentIds(tabs));
   if(aside) tabs=tabsInto(heldWithIds(aside.tabs,aside.intentIds),tabs);
   const held=was && was.at===here ? heldWithIds(was.tabs,was.intentIds) : null;
   const into={keys:{}, tabs:tabsInto(held,tabs)}; /* plant:bring-back-tabs */

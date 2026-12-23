@@ -136,8 +136,8 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
           "shell/etiuda.ico"],
   asar: true,
   // THE FUSES, flipped in the binary before signing. Off: running the executable as plain Node, NODE_OPTIONS, and --inspect.
-  // On: app.asar is held to the hash electron-builder embeds in the exe, nothing but that asar is loaded, and cookies are
-  // encrypted under Local State's key (DPAPI on Windows); the file protocol keeps its extra privileges for file://.
+  // On: nothing but app.asar is loaded, cookies are encrypted under Local State's key (DPAPI on Windows), file:// keeps its
+  // extra privileges, and on Windows the asar is held to the hash embedded in the exe (a Linux build carries no hash).
   electronFuses: {
     runAsNode: false,
     enableCookieEncryption: true, /* plant:fuse-cookie */
