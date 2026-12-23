@@ -2320,7 +2320,7 @@ async function certified(shell) {
   };
   const seated = asWindows(() => {
     const D = start(standInReg(null, 65001), doc), me = D.peek("branchIdentity(true)");
-    D.peek("signinState(); signinStore.held = Object.assign({}, signinStore.held, { provider: 'microsoft', seed: '5'.repeat(64), refresh: 'sealed', sub: 'x', seated: true, invited: [{ licence: 'a'.repeat(32), lead: { person: 'b'.repeat(64), name: 'Quay' }, team: "
+    D.peek("signinState(); signinStore.held = Object.assign({}, signinStore.held, { provider: 'microsoft', seed: '5'.repeat(64), refresh: 'sealed', sub: signinKeep(safeStorage, 'win32', 'stand-in-person'), seated: true, invited: [{ licence: 'a'.repeat(32), lead: { person: 'b'.repeat(64), name: 'Quay' }, team: "
       + JSON.stringify(N) + ", until: Date.now() + 9e8 }], cert: " + JSON.stringify(certFor(me.key)) + " }); signinClock = null; signinSave(); 0");
     return { env: D.envelope(), file: fs.readFileSync(path.join(D.ud, "signin.json"), "utf8") };
   });
@@ -2357,14 +2357,26 @@ async function certified(shell) {
     want(how + ": the kept lead's own team file", ours, ours.pin === pin.public && ours.roster && ours.stamp);
     /* Past the certificate's end: stopped, the account still named and nothing dropped, and no way in but the settings' answer. */
     const real = Date.now;
+    /* What the open conversations and editors hold is sealed for that account as the sign-in ends, never while it works, and the renewal asked
+       at the end waits unspent for the settings. */
+    asWindows(() => D.peek("tabsWho = storeWho(signinState().held); storeKept = Object.assign({}, storeState(), { who: tabsWho, last: tabsWho, ask: false }); storeTabsOpen = () => true; globalThis.sealedHere = 0; writeSavedTabs = () => { globalThis.sealedHere++; return true; }; signinEndAsked = ''; globalThis.reachedHere = []; storeTabsTurn(); 0"));
+    const before = D.peek("globalThis.sealedHere");
     Date.now = () => real() + 31 * DAY;
     try {
+      asWindows(() => D.peek("signinStopArm(); storeTabsTurn(); 0"));
+      await new Promise(r => setImmediate(r));
+      const texts = { before, after: D.peek("globalThis.sealedHere"), whose: D.peek("storeTabsNote(app.getPath('userData')).who === storeWho(signinState().held)"), asked: D.peek("globalThis.reachedHere.join()"), spent: D.peek("signinEndAsked") !== "" };
+      want(how + ": the open texts at the end", texts, texts.before === 0 && texts.after === 1 && texts.whose === true && texts.asked === "" && texts.spent === false);
       const e = seen(D);
       want(how + ": past the certificate's end", e, e.works === false && e.v.works === false && e.v.signedIn === "microsoft" && e.v.offered.length === 0 && e.v.stoppedAt > 0 && e.cat === "" && e.follows === false && asWindows(() => !!D.peek("signinState().held.cert")));
       state.key = { rows: [["Managed", "REG_DWORD", 1], ["SigninProvider", "REG_SZ", "microsoft"]] };
       asWindows(() => { D.peek("policyLookLater()"); reg.flush(); });
       const back = seen(D);
       want(how + ": the settings read at last", back, back.m.waiting !== true && back.table === "microsoft" && back.v.offered.join() === "microsoft" && back.said.length === 0);
+      asWindows(() => D.peek("signinStopArm(); 0"));
+      await new Promise(r => setTimeout(r, 20));
+      const again = D.peek("globalThis.reachedHere.join()");
+      want(how + ": renewed once the settings are read", again, again.split(",")[0] === "renew");
     } finally { Date.now = real; }
     stop(D);
   }

@@ -13070,7 +13070,7 @@ function signinStopArm() {
   if (works) {
     signinStopTimer = setTimeout(signinStopArm, Math.max(1, Math.min(cert.until - c.desk, SIGNIN_STOP_MAX_MS))); /* plant:stop-at-end */
     if (signinStopTimer && signinStopTimer.unref) signinStopTimer.unref();
-  } else if (cert && cert.sig && c.desk >= cert.until && signinEndAsked !== String(cert.sig.value) && !signinRenewing) {
+  } else if (!(m && m.waiting === true) && cert && cert.sig && c.desk >= cert.until && signinEndAsked !== String(cert.sig.value) && !signinRenewing) {
     signinEndAsked = String(cert.sig.value); /* plant:end-asked-once */
     signinRenewNow().catch(() => {});
   }
@@ -13085,12 +13085,12 @@ function signinResumeHear() {
     return true;
   } catch { return false; }
 }
-/* Whether the desk works now, as the view says it (signinWorksOf): asked before the quick replies open. */
 /* The providers a held sign-in is judged by while machine policy has not answered and none is offered: the build's own, so a certificate
    runs to its end and the account stays named. */
 function signinOfferedWaiting() {
   return Object.keys(signinTableBase).filter(id => SIGNIN_CLIENT.test(String(signinTableBase[id].clientId))).map(id => ({ id: id })); /* plant:works-waiting */
 }
+/* Whether the desk works now, as the view says it (signinWorksOf): asked before the quick replies open. */
 function signinWorksNow() {
   const c = signinClockNow();
   const st = signinState(), m = st.managed;
