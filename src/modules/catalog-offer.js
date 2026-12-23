@@ -603,7 +603,7 @@ function paintCatalogList(){
     ecKeyBubClose();
     closeTeamBubble("ePrivateBubble");
     const rows=ecGroupedRows(tops,under,alone,sided || parts.grouped || !!(content && content.team) || away, !!(content && content.team) || away); /* the headings stand wherever the desk is on a team */
-    box.innerHTML=rows.length?ecColsHtml(!!(content && content.team) || away || tops.some(x=>x.team))+rows.join(""):ecEmptyHtml();
+    box.innerHTML=rows.length?(rows.length>1?ecColsHtml(!!(content && content.team) || away || tops.some(x=>x.team)):"")+rows.join(""):ecEmptyHtml();
     const take=box.querySelector("button[data-ec-import]"), dirBtn=box.querySelector("button[data-ec-folder]");
     if(take) take.onclick=importCatalogHere;
     if(dirBtn) dirBtn.onclick=()=>eOpenCatalogFolder();
@@ -1482,7 +1482,7 @@ function ecTeamSentence(){
   return (lead?t("{TEAM}, led by {LEAD}: everyone on the team works from the same revision."):t("{TEAM}: everyone on the team works from the same revision."))
     .replace(/\{TEAM\}|\{LEAD\}/g,m=>m==="{TEAM}"?name:lead);
 }
-/* THE TABLE'S COLUMN NAMES, once over every group; each row is a subgrid of the list's one grid, so the columns line up in any
+/* THE TABLE'S COLUMN NAMES, once over every group, and not over a single group, whose title stands for them; each row is a subgrid of the list's one grid, so the columns line up in any
    language. `share` false leaves out the Sharing heading, whose column then takes no room while its cells are empty (a desk with no team). */
 function ecColsHtml(share){
   const col=w=>'<span>'+esc(t(w))+'</span>';
