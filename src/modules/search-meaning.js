@@ -3,12 +3,13 @@
    whole answer. An answer for an older query is dropped. */
 import { cards, railOrder, shown } from "./app-state.js";
 import { BASE_CATS, ePackEpoch, pack } from "./pack.js";
-import { CAT_LABELS_PL } from "./icons.js";
+import { catPackKey, catCatalogLabel } from "./cat-set.js";
+import { cardFieldKey, cardStorageKeys, searchLangs } from "./card-fields.js";
 import { expandSearchPlaceholders, intentFieldAt } from "./intent-text.js";
 import { cardSearchIndex } from "./card-search.js";
 import { cardSearchTerms } from "./spell.js";
 import { splitWords, wordMatchesTerm } from "./words.js";
-import { intentCount } from "./content-model.js";
+import { CONTENT_LANGS, intentCount } from "./content-model.js";
 import { intentIdAt } from "./intent-id.js";
 import { intentEl } from "./dom.js";
 import { eAiModel, eHost, eAiOn, eTellAi } from "./host.js";
@@ -96,15 +97,17 @@ function builtinNone() {
   return !meaningLive() || (!meaning.cards.length && !meaning.intents.length);
 }
 
-function catEnOf(key) {
+/* The category's name as the primary language has it. */
+function catMainOf(key) {
   const over = pack.catLabels && pack.catLabels[key];
   if (over) return String(over).trim();
   return String(BASE_CATS[key] || "").trim();
 }
-function catPlOf(key) {
-  const over = pack.catLabelsPl && pack.catLabelsPl[key];
-  if (over) return String(over).trim();
-  return String(CAT_LABELS_PL[key] || "").trim();
+/* The category's name a person wrote in a language past the primary, or "". */
+function catNameOf(key, l) {
+  if (l === CONTENT_LANGS[0]) return "";
+  const own = pack[catPackKey(l, CONTENT_LANGS[0])];
+  return String((own && own[key]) || catCatalogLabel(l, key) || "").trim();
 }
 function joinParts(parts) {
   const out = [];
@@ -115,26 +118,29 @@ function joinParts(parts) {
   return out.join("\n");
 }
 
-/* One row per passage the measurement embedded: a card in each language, then an intent in each language.
-   English category names stay the canonical ones. The Polish name is added only where it differs. */
+/* One row per passage embedded: a card in each declared language, then an intent in each. The primary's category name
+   stands in every card passage; a language's own is added where it differs, in a pair to the second alone. */
 function searchPassages() {
   const out = [];
   const list = cards || [];
+  const langs = searchLangs(), many = langs.length > 2;
   for (let i = 0; i < list.length; i++) {
     const m = list[i];
     if (!m || m.id == null) continue;
-    for (let pass = 0; pass < 2; pass++) {
-      const pl = pass === 1;
-      const title = String(pl ? (m.tPl || "") : (m.t || "")).trim();
-      const body = expandSearchPlaceholders(pl ? m.pl : m.en);
-      const note = String(pl ? (m.notePl || "") : (m.note || "")).trim();
-      const keys = String(m.k || "").trim();
-      const catEn = catEnOf(m.c);
-      const catPl = catPlOf(m.c);
-      const catOwn = pl && catPl && catPl !== catEn ? catPl : "";
-      const classText = joinParts([title, keys, catEn, catOwn, body, note]);
+    const keys = String(m.k || "").trim();
+    const catMain = catMainOf(m.c);
+    for (let j = 0; j < langs.length; j++) {
+      const l = langs[j];
+      const title = String(m[cardFieldKey("t", l)] || "").trim();
+      const body = expandSearchPlaceholders(m[cardFieldKey("body", l)]);
+      const note = String(m[cardFieldKey("note", l)] || "").trim();
+      /* Of three or more, a language the card has no words in would add its keywords and category again, and nothing else. */
+      if (many && j && !title && !body.trim() && !note) continue;
+      const own = many || j ? catNameOf(m.c, l) : "";
+      const catOwn = own && own !== catMain ? own : "";
+      const classText = joinParts([title, keys, catMain, catOwn, body, note]);
       if (!classText) continue;
-      const searchBody = joinParts([keys, catEn, catOwn, body, note]);
+      const searchBody = joinParts([keys, catMain, catOwn, body, note]);
       out.push({
         surface: "card",
         id: String(m.id),
@@ -145,8 +151,7 @@ function searchPassages() {
   const n = intentCount();
   for (let i = 0; i < n; i++) {
     const id = String(intentIdAt(i));
-    for (let pass = 0; pass < 2; pass++) {
-      const lang = pass === 0 ? "en" : "pl";
+    for (const lang of langs) {
       const topic = String(intentFieldAt(i, "topic", lang) || "").trim();
       const clause = String(intentFieldAt(i, "clause", lang) || "").trim();
       if (!topic && !clause) continue;
@@ -168,13 +173,12 @@ function mixHash(s, h) {
 function cheapStamp() {
   let n = 0, chars = 0, labels = 5381;
   const list = cards || [];
+  const fields = cardStorageKeys();
   for (let i = 0; i < list.length; i++) {
     const m = list[i];
     if (!m) continue;
     n++;
-    chars += String(m.t || "").length + String(m.tPl || "").length + String(m.en || "").length
-      + String(m.pl || "").length + String(m.k || "").length + String(m.note || "").length
-      + String(m.notePl || "").length;
+    for (let f = 0; f < fields.length; f++) chars += String(m[fields[f]] || "").length;
   }
   const keys = Object.keys(BASE_CATS);
   for (let i = 0; i < keys.length; i++) {
@@ -182,8 +186,7 @@ function cheapStamp() {
     labels = mixHash(k, labels);
     labels = mixHash(BASE_CATS[k], labels);
     labels = mixHash(pack.catLabels && pack.catLabels[k], labels);
-    labels = mixHash(pack.catLabelsPl && pack.catLabelsPl[k], labels);
-    labels = mixHash(CAT_LABELS_PL[k], labels);
+    for (let j = 1; j < CONTENT_LANGS.length; j++) labels = mixHash(catNameOf(k, CONTENT_LANGS[j]), labels);
   }
   return String(ePackEpoch) + "|" + n + "|" + chars + "|" + labels.toString(16) + "|" + intentCount();
 }
@@ -428,7 +431,7 @@ function looseCandidates(q) {
   const count = intentCount();
   for (let i = 0; i < count; i++) {
     const words = [];
-    for (const lang of ["en", "pl"]) for (const f of ["topic", "clause"]) words.push(...splitWords(intentFieldAt(i, f, lang)));
+    for (const lang of CONTENT_LANGS) for (const f of ["topic", "clause"]) words.push(...splitWords(intentFieldAt(i, f, lang)));
     const n = reach(words);
     if (n) intents.push({ id: String(intentIdAt(i)), n, i });
   }

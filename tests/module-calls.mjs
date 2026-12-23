@@ -2658,6 +2658,73 @@ const CARD_B = {
   }
 }
 
+/* ------------------------------------------------------------------ search-meaning.js: what the model is given, and what the
+   organisation's model is asked about, in every declared language. */
+{
+  const SM = await import(MOD("search-meaning.js"));
+  const CM = await import(MOD("content-model.js"));
+  const II = await import(MOD("intent-id.js"));
+  const AS = await import(MOD("app-state.js"));
+  const DM = await import(MOD("dom.js"));
+  const P = await import(MOD("pack.js"));
+  const had = { langs: CM.CONTENT_LANGS.slice(), en: CM.SW_STORE.en.slice(), pl: CM.SW_STORE.pl.slice(), ids: CM.SW_IDS.slice(),
+    order: II.intentOrder, cards: AS.cards, shown: AS.shown, doc: globalThis.document };
+  const grab = box => {
+    globalThis.document = { querySelector: s => (s === "#intent" ? box : null), createElement: () => ({ getContext: () => null }), createRange: () => null };
+    DM.grabDom();
+  };
+  const put = (key, list) => { CM.SW_STORE[key].length = 0; list.forEach(v => CM.SW_STORE[key].push(v)); };
+  const texts = surface => SM.searchPassages().filter(r => r.surface === surface).map(r => r.text);
+  try {
+    CM.setContentLangs(["en", "pl", "de"]);
+    put("en", ["your parcel"]); put("pl", ["paczka"]); put("clause:de", ["dem Verbleib"]); put("topic:de", ["Sendung"]);
+    CM.setIntentIds(["q-parcel"]); II.snapshotBaseIntents(); II.setIntentOrder([0]);
+    P.BASE_CATS["e-lamps"] = "Lamps"; P.pack["catLabels:de"] = { "e-lamps": "Lampen" };
+    const three = { id: "c-three", c: "e-lamps", t: "Delivery", tPl: "Dostawa", "t:de": "Lieferung", en: "Days.", pl: "Dni.", "body:de": "Werktage." };
+    AS.setCards([three]);
+    check("search-meaning.js", "a third language is embedded: a passage of the reply with its category's name in it, and one of the scenario",
+      () => {
+        const c = texts("card"), i = texts("intent");
+        return eq([c.length, c[2], i.length, i[2]].join("~"),
+          [3, "title: Lieferung | text: Lamps\nLampen\nWerktage.", 3, "title: Sendung | text: dem Verbleib"].join("~"));
+      });
+    check("search-meaning.js", "a third language a reply has no words in gets no passage of its category alone",
+      () => { AS.setCards([{ id: "c-two", c: "e-lamps", t: "Delivery", tPl: "Dostawa", en: "Days.", pl: "Dni." }]); return eq(texts("card").length, 2); });
+    check("search-meaning.js", "a catalog of one language has one passage a reply, in that language",
+      () => {
+        CM.setContentLangs(["de"]);
+        AS.setCards([{ id: "u:one", c: "e-none", "t:de": "Eigene", "body:de": "Ihr Paket." }]);
+        return eq(JSON.stringify(texts("card")), JSON.stringify(["title: Eigene | text: Ihr Paket."]));
+      });
+    check("search-meaning.js", "a pair's passages are one a language, each scenario and reply, the second alone naming its category",
+      () => {
+        CM.setContentLangs(["en", "pl"]);
+        P.pack.catLabelsPl["e-lamps"] = "Lampy";
+        AS.setCards([three]);
+        return eq(JSON.stringify(SM.searchPassages().map(r => r.text)), JSON.stringify([
+          "title: Delivery | text: Lamps\nDays.", "title: Dostawa | text: Lamps\nLampy\nDni.",
+          "title: your parcel | text: your parcel", "title: paczka | text: paczka"]));
+      });
+    check("search-meaning.js", "the organisation's shortlist takes a scenario by a word of a third language",
+      () => {
+        CM.setContentLangs(["en", "pl", "de"]);
+        grab({ value: "verbleib" });
+        AS.setShown([]); AS.setRailOrder([]); AS.setCards([]);
+        const list = SM.searchShortlist("verbleib");
+        return eq(JSON.stringify(list && list.intents), JSON.stringify(["t:q-parcel"]));
+      });
+  } finally {
+    grab(null);
+    if (had.doc === undefined) delete globalThis.document; else globalThis.document = had.doc;
+    delete P.BASE_CATS["e-lamps"]; delete P.pack["catLabels:de"]; delete P.pack.catLabelsPl["e-lamps"];
+    CM.setContentLangs(["en", "pl", "de"]); put("clause:de", []); put("topic:de", []);
+    CM.setContentLangs(had.langs);
+    put("en", had.en); put("pl", had.pl);
+    CM.setIntentIds(had.ids); II.snapshotBaseIntents(); II.setIntentOrder(had.order);
+    AS.setCards(had.cards); AS.setShown(had.shown);
+  }
+}
+
 /* ------------------------------------------------------------------ maintenance.js, the desk-backup reading.
    A restore's unreadable mark kept aside left the desk as it was, so the reading says no backup was needed; a desk file kept aside
    with the desk opened from a backup says restored. */
