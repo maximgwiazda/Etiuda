@@ -4112,9 +4112,9 @@ body.screen-on .pills-slot,
 body.screen-on .pills-probe,
 body.screen-on #railHit,
 body.screen-on #lanes { display: none !important; }
-/* No control under the corner: while one of its buttons stands over a screen (dialog.js syncCornerClass), the page's scrollport
-   ends above it, its clear border keeping the dotted ground, and an action bar keeps clear of it on the right, one button or two. */
-body.screen-on:is(.corner-1,.corner-2) #screenHost .sx-page{border-bottom:78px solid transparent} /* plant:corner-clear */
+/* While one of the corner's buttons stands over a screen (dialog.js syncCornerClass), the page runs to the window's foot and keeps
+   the corner's room after its last row, and an action bar keeps clear of it on the right, one button or two. */
+body.screen-on:is(.corner-1,.corner-2) #screenHost .sx-page{padding-bottom:78px;scroll-padding-bottom:78px} /* plant:corner-clear */
 body.screen-on.corner-1 #screenHost .screen-actions{padding-right:78px}
 body.screen-on.corner-2 #screenHost .screen-actions{padding-right:132px}
 /* THE WORK STAYS LAID OUT UNDER A SCREEN, skipped rather than undisplayed: display:none drops every card's style,

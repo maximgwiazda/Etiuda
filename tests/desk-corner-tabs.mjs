@@ -11,8 +11,8 @@
  *   ct3  Clear scenarios and Next replies stay the conversation's: no box on any screen
  *   ct4  New reply shows in the Library and not in Settings or Maintenance; with no category open it opens the editor with none chosen,
  *        with one open it files into it, with two open none is chosen; the lanes left open in the conversation do not hide it
- *   ct5  on each screen tab with the corner's buttons up, at the top and at the foot of every scroller, the corner's box covers no
- *        button, input or link of the page, at three window sizes down to the desk's narrowest
+ *   ct5  on each screen tab with the corner's buttons up, the page runs to the window's foot, and at the foot of every scroller the
+ *        corner's box covers no button, input or link of the page, at three window sizes down to the desk's narrowest
  *   ct6  the tour takes a corner button standing over a screen as a target, and still refuses what a screen covers
  * No content: the sample catalog only.
  */
@@ -295,7 +295,7 @@ try {
   domPlants.push(["ct4g the lanes hiding New reply on screens too turns ct4d red",
     () => planted("src/template.html", "body.e-lanes:not(.screen-on) #addCardFab", "body.e-lanes #addCardFab", ct4run, ct4lanes)]);
 
-  /* ct5: nothing the page offers lies under the corner, at the top and at the foot of every scroller. */
+  /* ct5: the page runs to the window's foot, and nothing it offers lies under the corner once scrolled to its foot. */
   const ct5run = async (url, width, height) => {
     const { ctx, page } = await sampleDeskPage(browser, { url, width, height });
     await minimisedEditor(page);
@@ -334,13 +334,14 @@ try {
     }, end);
     await tabWalk(page, async label => {
       if (label === "conversation") return;
-      for (const end of [false, true]) {
-        await scrollAll(end);
-        await sleep(120);
-        const s = await scan();
-        if (!s.fabs) covered.push(label + ": no corner");
-        else if (s.hits.length) covered.push(label + (end ? " at the foot" : " at the top") + ": " + s.hits.join(", "));
-      }
+      const short = await page.evaluate(() => [...document.querySelectorAll("#screenHost .sx-page")].filter(p => p.getClientRects().length)
+        .map(p => Math.round(innerHeight - p.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(p).borderBottomWidth) || 0))).filter(gap => gap > 1));
+      if (short.length) covered.push(label + ": the page ends " + short.join(", ") + " px above the window's foot");
+      /* Rows are laid out as they come into view, so the foot moves until a scroll to it finds it where it was. */
+      for (let k = 0; k < 4; k++) { await scrollAll(true); await sleep(120); }
+      const s = await scan();
+      if (!s.fabs) covered.push(label + ": no corner");
+      else if (s.hits.length) covered.push(label + " at the foot: " + s.hits.join(", "));
     });
     await ctx.close();
     return covered;
@@ -348,11 +349,11 @@ try {
   const ct5ok = r => r.length === 0;
   {
     const r = await ct5run(undefined, 1280, 860);
-    check(ct5ok(r), "ct5a at 1280 by 860 the corner's buttons cover no button, input or link of any screen tab, at the top or the foot", r);
+    check(ct5ok(r), "ct5a at 1280 by 860 each screen tab's page runs to the window's foot, and at its foot the corner's buttons cover no button, input or link", r);
     const q = await ct5run(undefined, 1024, 700);
-    check(ct5ok(q), "ct5b at 1024 by 700 the corner's buttons cover no button, input or link of any screen tab, at the top or the foot", q);
+    check(ct5ok(q), "ct5b at 1024 by 700 each screen tab's page runs to the window's foot, and at its foot the corner's buttons cover no button, input or link", q);
     const n = await ct5run(undefined, 546, 860);
-    check(ct5ok(n), "ct5d at 546 by 860 the corner's buttons cover no button, input or link of any screen tab, at the top or the foot", n);
+    check(ct5ok(n), "ct5d at 546 by 860 each screen tab's page runs to the window's foot, and at its foot the corner's buttons cover no button, input or link", n);
   }
   domPlants.push(["ct5c lifting plant:corner-clear turns ct5a red",
     () => planted("src/template.html", "corner-clear", null, (url) => ct5run(url, 1280, 860), ct5ok)]);
