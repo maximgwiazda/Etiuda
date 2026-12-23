@@ -14563,6 +14563,13 @@ const CATALOG_USE_KEYS = ["eCatalogOk", "eCatalogNo", "eCatalogFile", "eCatalogF
 /* The page's flags to the lead and their answers, over each catalog and loose: the person's own words, sent in a file that names who is
    seated, so they are whoever wrote them's and follow no sync. So is which of the lead's notes a person has closed: another is still shown them. */
 function storeFlagKeys(keys) { return Object.keys(keys || {}).filter(k => /^e(?:[0-9a-z]+~)?(?:Flags|FlagEnds|LeadNotes)$/.test(k)); }
+/* The counts of use, over each catalog and loose, follow no sync and are still a person's: a lead's statistics are built from them. */
+const STORE_COUNT_RE = /^e(?:[0-9a-z]+~)?(?:Stats|Days)$/;
+/* Whether counts hold any: the page writes empty ones as it loads, which a return takes the place of. */
+function storeCounted(text) {
+  const any = v => (typeof v === "number" ? v > 0 : !!v && typeof v === "object" && Object.values(v).some(any));
+  try { return any(JSON.parse(text)); } catch { return true; }
+}
 /* desk.json's copy without the owner's set; one that does not parse is copied as it is. */
 function storeAsideWork(from, to) {
   const text = fs.readFileSync(from, "utf8");
@@ -14620,6 +14627,7 @@ function storeSetAside(begun, owner) {
     if (hasKey("eKeptCatalogs")) clear.eKeptCatalogs = null; /* plant:aside-kept-catalogs */
     for (const k of CATALOG_USE_KEYS) if (hasKey(k)) clear[k] = null; /* plant:aside-catalog-taken */
     for (const k of storeFlagKeys(deskKeys)) clear[k] = null; /* plant:aside-flags */
+    for (const k of Object.keys(deskKeys || {})) if (STORE_COUNT_RE.test(k)) clear[k] = null;
     /* Marked before the keys go, so a stop between the two leaves a copy that brings back nothing the desk does not already hold. */
     storeOwnerKeep(aside, { who: owner, at: at, keys: true }); /* plant:aside-keys-mark */
     if (Object.keys(clear).length && !patchDesk(JSON.stringify(clear))) throw new Error("desk.json could not be updated"); /* plant:answer-aside-clear */
@@ -14634,7 +14642,7 @@ function storeSetAside(begun, owner) {
       if (!Object.keys(catalogRevs[id] || {}).length) delete catalogRevs[id];
     }
     if (floors) { persistDeskEnvelope(); syncJumpList(); }
-    deskSyncedTell(clear, null, k => L.follows("k:" + k));
+    deskSyncedTell(clear, null, k => L.follows("k:" + k) || STORE_COUNT_RE.test(k));
     storeTabsTaken(aside);
     return { folder: aside, kept: false };
   } catch (e) {
@@ -14748,6 +14756,10 @@ function storeBackKeys(desk, gone, legacy, at) {
   for (const key of big.map(keyOf).concat(["eCatalog", "eKeptCatalogs"], storeFlagKeys(keys))) {
     if (typeof keys[key] !== "string") continue;
     if (!has(deskKeys, key)) patch[key] = keys[key]; /* plant:back-catalog */
+    else if (deskKeys[key] !== keys[key]) whole = false;
+  }
+  for (const key of Object.keys(keys).filter(k => STORE_COUNT_RE.test(k) && typeof keys[k] === "string")) {
+    if (!has(deskKeys, key) || !storeCounted(deskKeys[key])) patch[key] = keys[key];
     else if (deskKeys[key] !== keys[key]) whole = false;
   }
   if (has(patch, "eCatalog")) for (const key of CATALOG_USE_KEYS) if (typeof keys[key] === "string" && !has(deskKeys, key)) patch[key] = keys[key];

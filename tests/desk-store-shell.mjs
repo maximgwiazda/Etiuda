@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 350;
+const EXPECTED = 351;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -1395,6 +1395,32 @@ async function backScene(src) {
   const own = x => x.bStarted && x.backStarted && x.aside;
   const ok = own(off) && off.off && off.line === "off" && !off.look && !off.syncing && own(on) && !on.off && on.line === "on" && on.look === "on" && on.rt === "A's" && on.syncing;
   return { ok, detail: brief({ off, on }) };
+}
+
+/* (x3c) COUNTS OF USE ARE THE PERSON'S, though they follow no sync: the statistics a lead is sent are built from them. A has counted, B
+   takes the desk and counts, A comes back to A's own, B's in the folder set aside as B left. */
+async function countsScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
+  const sync = T.get().storeSyncing, ch = sync && sync.channel();
+  if (ch) await ch.idle();
+  const KEYS = ["eStats", "eDays", "eab12~Stats", "eab12~Days"];
+  const counts = n => Object.fromEntries(KEYS.map(k => [k, JSON.stringify(/Days$/.test(k) ? { ["2026-01-0" + n]: { c: { 0: n } } } : { useCounts: { one: n }, searchMisses: n })]));
+  const read = text => { const keys = JSON.parse(text || "{}").keys || {}; return KEYS.map(k => keys[k] || "").join("|"); };
+  const mine = n => KEYS.map(k => counts(n)[k]).join("|"), none = KEYS.map(() => "").join("|");
+  const aFile = w.file, heldA = T.signinState().held;
+  T.patchDesk(JSON.stringify(counts(1)));
+  T.signinOutNow();
+  seatAnother(T, w, heldA);
+  const b = await startOf(T, UD);
+  const atB = read(deskText(UD));
+  T.patchDesk(JSON.stringify(counts(2)));
+  T.signinOutNow();
+  T.signinState().held = heldA;
+  w.file = aFile;
+  const back = await startOf(T, UD);
+  const atA = read(deskText(UD)), f = back.folder, bAside = f && fs.existsSync(path.join(f, "desk.json")) ? read(fs.readFileSync(path.join(f, "desk.json"), "utf8")) : "";
+  const got = { bStarted: b.ok, backStarted: back.ok, bSaw: atB === none ? "none" : atB === mine(1) ? "A's" : "other", aSees: atA === mine(1) ? "own" : atA === mine(2) ? "B's" : "other", bKept: bAside === mine(2) };
+  return { ok: b.ok && back.ok && got.bSaw === "none" && got.aSees === "own" && got.bKept, detail: brief(got) };
 }
 
 /* (x6j) The earlier account's ledger and kept list never reach the new account's store: A synced on this desk, then removed a catalog B's
@@ -4839,6 +4865,7 @@ const LEGS = [
   ["x5", returnScene, "A synced; B seated edits the desk and signs out; A back is not the account last seated, so it starts from its own account as B did: B's edit is set aside with the rest, A's store is looked at and merged as A's own"],
   ["x2", sameBackScene, "the ordinary case: the same account signed out and back finds its store on, the same store, its sync running, nothing asked"],
   ["x3", backScene, "A turned sync off here, signed out; B came and went; A back finds its switch off as it left it, nothing looked at; left on, A's own store is on and syncing; B's content set aside both times"],
+  ["x3c", countsScene, "A's counts of use go aside with A, over each catalog and loose: B sees none of them, A back finds A's own and no mixture, and B's are in the folder set aside as B left"],
   ["x6j", answerMineJoinsScene, "the earlier account's ledger and kept list never reach the new account's store: a catalog A removed that B's other computer holds stays there through every merge, reaches this desk, and no kept version of A's is here"],
   ["x6b", answerMineOwnScene, "the account whose state it is keeps its own switch and owed store/end when another account's set-aside did not finish: A's return finds its content where it was and sets none of it aside, its switch stays off, the row says ending, nothing is looked at, and the next renewal posts the store/end"],
   ["x6s", answerStartScene, "a second account's first look sets aside desk.json, store.json, userData/store and own .ec files byte for byte (team folders untouched), clears synced desk keys, uploads none of it, loads this account's own store, and A's return sets B's content aside in its turn and brings A's back, its folder gone (before what was set aside came back, the second lay beside the first)"],
