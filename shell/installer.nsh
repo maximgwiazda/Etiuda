@@ -1053,9 +1053,14 @@
     Pop $R2
     Pop $R1
     Pop $R0
-    StrCmp $installMode "all" unOwnAsked
+    StrCmp $installMode "all" unOwnSession
     Push $RemoveMyData
     Call un.etiudaOwnInstall
+    Pop $RemoveMyData
+    Goto unOwnAsked
+    unOwnSession:
+    Push $RemoveMyData
+    Call un.etiudaOwnSession
     Pop $RemoveMyData
     unOwnAsked:
 
@@ -2882,6 +2887,51 @@ Var UninstallerFrom
     Push "the data of the Windows account this copy was installed for"
     Call un.etiudaLeftLog
     unOwnDone:
+    Pop $R2
+    Pop $R1
+    Exch $R0
+  FunctionEnd
+  # AN ALL-USERS UNINSTALL STARTED ALREADY ELEVATED has no instance of the person's and may run as another account than theirs (a password
+  # typed for "Run as administrator", a deployment tool). The step's "1" or "0" pushed; "0", named, unless this process's account is the one
+  # its Windows session is logged on as. No answer reads as another. An instance the person's own started hands the step to theirs.
+  # Both names are DOMAIN\user: GetUserNameExW's format 2, and the session's info classes 7 and 5.
+  Function un.etiudaOwnSession
+    Exch $R0
+    Push $R1
+    Push $R2
+    Push $R3
+    Push $R4
+    Push $R5
+    Push $R6
+    StrCmp $R0 "1" 0 unSessionDone
+    ${If} ${UAC_IsInnerInstance}
+      Goto unSessionDone
+    ${EndIf}
+    StrCpy $R1 ""
+    System::Call 'secur32::GetUserNameExW(i 2, w .R1, *i ${NSIS_MAX_STRLEN})'
+    StrCpy $R2 ""
+    System::Call 'wtsapi32::WTSQuerySessionInformationW(p 0, i -1, i 7, *p .R4, *i .R5) i .R6'
+    IntCmp $R6 0 unSessionUser
+    System::Call 'kernel32::lstrcpynW(w .R2, p R4, i ${NSIS_MAX_STRLEN}) p'
+    System::Call 'wtsapi32::WTSFreeMemory(p R4)'
+  unSessionUser:
+    StrCpy $R3 ""
+    System::Call 'wtsapi32::WTSQuerySessionInformationW(p 0, i -1, i 5, *p .R4, *i .R5) i .R6'
+    IntCmp $R6 0 unSessionAsked
+    System::Call 'kernel32::lstrcpynW(w .R3, p R4, i ${NSIS_MAX_STRLEN}) p'
+    System::Call 'wtsapi32::WTSFreeMemory(p R4)'
+  unSessionAsked:
+    StrCmp $R3 "" unSessionNot
+    StrCmp $R1 "$R2\$R3" unSessionDone
+  unSessionNot:
+    StrCpy $R0 "0"
+    Push "the data of the account running this uninstall, which may not be the one signed in here"
+    Call un.etiudaLeftLog
+  unSessionDone:
+    Pop $R6
+    Pop $R5
+    Pop $R4
+    Pop $R3
     Pop $R2
     Pop $R1
     Exch $R0

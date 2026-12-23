@@ -182,6 +182,10 @@ function replay(nsh, entry, fsys, vars, args, more) {
         if (t.length === 3) V[t[1]] = s;
         else { const len = val(t[3]), off = t[4] === undefined ? 0 : Number(val(t[4])); const from = s.slice(off < 0 ? s.length + off : off); V[t[1]] = len === "" ? from : Number(len) < 0 ? from.slice(0, Number(len)) : from.slice(0, Number(len)); }
       }
+      /* more.sys answers a System::Call of the function's own; more.inner is whether an instance of the person's started this one. */
+      else if (op === "System::Call" && more && more.sys) more.sys(l, V);
+      else if (l === "${If} ${UAC_IsInnerInstance}") { if (!(more && more.inner)) { while (lines[pc] !== "${EndIf}") pc++; } }
+      else if (l === "${EndIf}") { /* the block above */ }
       else if (op === "StrCmp") go(val(t[1]).toLowerCase() === val(t[2]).toLowerCase() ? t[3] : t[4]);
       else if (op === "IntCmp") { const a = parseInt(val(t[1]), 0) || 0, b = parseInt(val(t[2]), 0) || 0; go(a === b ? t[3] : a < b ? t[4] : t[5]); }
       else if (op === "IntOp") { const a = parseInt(val(t[2]), 0) || 0, b = parseInt(val(t[4]), 0) || 0; V[t[1]] = String(t[3] === "&" ? a & b : t[3] === "+" ? a + b : NaN); }
@@ -1947,10 +1951,12 @@ const pairHolds = nsh => {
     .replace(/\$INSTDIR/g, "$etiudaInst").replace(/\$PROFILE/g, "$etiudaProfile").replace(/\$UninstallerFrom/g, "$etiudaFrom");
   const body = named(un.slice(from - 3, to).join("\n")), own = named(fnIn(nsh, "un.etiudaOwnInstall") || "");
   const text = "Function un.Scan\n" + body + "\nFunctionEnd\n" + (own ? "Function un.etiudaOwnInstall\n" + own + "\nFunctionEnd\n" : "");
+  /* un.etiudaOwnSession has its own check (im15i): here it answers what `where.session` says, or keeps what it was given. */
   const after = (cmd, was, where) => { const fsys = { dirs: new Set(), files: new Map(), links: new Map() };
     const w = where || { mode: "all", inst: "C:\\Program Files\\Etiuda", profile: "C:\\Users\\admin" };
     const r = tryOr(() => replay(text, "un.Scan", fsys, { $R0: "r0", $R1: "r1", $R2: "r2", $etiudaCmd: cmd, $etiudaRemove: was,
-      $etiudaMode: w.mode, $etiudaInst: w.inst, $etiudaProfile: w.profile, $etiudaFrom: w.from || "" }, [], { reg: w.reg, fns: ["un.Scan", "un.etiudaOwnInstall"], stubs: { "un.etiudaLeftLog": leftStub } }), null);
+      $etiudaMode: w.mode, $etiudaInst: w.inst, $etiudaProfile: w.profile, $etiudaFrom: w.from || "" }, [], { reg: w.reg, fns: ["un.Scan", "un.etiudaOwnInstall"], stubs: { "un.etiudaLeftLog": leftStub,
+        "un.etiudaOwnSession": st => { if (w.session !== undefined) st[st.length - 1] = w.session; } } }), null);
     return r && r.stack.length === 0 && r.V.$R0 === "r0" && r.V.$R1 === "r1" && r.V.$R2 === "r2" ? r.V.$etiudaRemove + "|" + (r.fsys.left || []).join(";") : null; };
   /* A per-user run started from `from`, the running account's registration naming `reg`: the template has put reg in $INSTDIR, or its
      default folder where there is none, which lies under the running account's own profile. */
@@ -1966,12 +1972,13 @@ const pairHolds = nsh => {
     otherCopy: after(U + " --delete-app-data", "1", user(THEIRS, OWN)) === "0|" + LOG, otherNone: after(U, "1", user(THEIRS, "")) === "0|" + LOG,
     unregistered: after(U, "1", user(OWN, "")) === "0|" + LOG, unknownFrom: after(U, "1", user("", "")) === "0|" + LOG && after(U, "1", user("", OWN)) === "0|" + LOG,
     prefix: after(U, "1", user(FAR + " old", FAR)) === "0|" + LOG && after(U, "1", user("D:\\Apps", FAR)) === "0|" + LOG,
-    notAsked: after(U, "0", user(THEIRS, "")) === "0|", allUsers: after(U, "1") === "1|", keptBeforeReplaced: fromKept(nsh) };
+    notAsked: after(U, "0", user(THEIRS, "")) === "0|", allUsers: after(U, "1") === "1|", keptBeforeReplaced: fromKept(nsh),
+    allUsersOtherAccount: after(U, "1", { mode: "all", inst: "C:\\Program Files\\Etiuda", profile: "C:\\Users\\admin", session: "0" }) === "0|" };
   return { ok: Object.values(out).every(Boolean), out, perUser: Object.values(per).every(Boolean), per };
 };
 check(pairHolds(NSH).perUser, "im15h a per-user uninstall clears only where the folder it was started from, kept before the template replaces $INSTDIR, is the one"
   + " the running account's own registration names, on any drive; another account's copy, no registration or a folder that only begins alike"
-  + " clears nothing and is named in the failure log; an all-users uninstall is not asked", JSON.stringify(pairHolds(NSH).per));
+  + " clears nothing and is named in the failure log; an all-users uninstall is not asked for a registration", JSON.stringify(pairHolds(NSH).per));
 check(!pairHolds(NSH.replace("    Call un.etiudaOwnInstall\n", "")).perUser, "im15h control: a per-user uninstall clearing whichever account runs it reads red");
 check(!pairHolds(NSH.replace("    StrCpy $R2 $UninstallerFrom\n", "    StrCpy $R2 $INSTDIR\n")).perUser,
   "im15h control: the template's $INSTDIR compared, another account's copy read as one's own, reads red");
@@ -1980,6 +1987,45 @@ check(!pairHolds(NSH.replace("  StrCpy $UninstallerFrom $OUTDIR\n", "  StrCpy $U
   "im15h control: the folder kept after the template replaced it reads red");
 check(pairHolds(NSH).ok, "im15e a reinstall's uninstall, /KEEP_APP_DATA with --delete-app-data beside it, keeps everything: the $CMDLINE scan runs after"
   + " customUnInit's flag and before the step; --delete-app-data alone still clears", JSON.stringify(pairHolds(NSH)));
+
+/* im15i: un.etiudaOwnSession replayed: an all-users uninstall with no instance of the person's (started already elevated) clears only
+   where the account it runs as is the one its session is logged on as; another account, no answer or nobody logged on keeps and names it. */
+const sessionRun = (nsh, c) => {
+  let asked = 0, freed = 0;
+  const sys = (l, V) => {
+    let m;
+    if (/^System::Call 'secur32::GetUserNameExW\(i 2, w \.R1, \*i \$\{NSIS_MAX_STRLEN\}\)'$/.test(l)) V.$R1 = c.own;
+    else if ((m = /^System::Call 'wtsapi32::WTSQuerySessionInformationW\(p 0, i -1, i (5|7), \*p \.R4, \*i \.R5\) i \.R6'$/.exec(l))) { asked++; V.$R6 = c.fails ? "0" : "1"; V.$R4 = m[1]; }
+    else if ((m = /^System::Call 'kernel32::lstrcpynW\(w \.(R\d), p R4, i \$\{NSIS_MAX_STRLEN\}\) p'$/.exec(l))) V["$" + m[1]] = V.$R4 === "7" ? c.domain : c.user;
+    else if (l === "System::Call 'wtsapi32::WTSFreeMemory(p R4)'") freed++;
+    else throw new Error("the replay does not know " + l);
+  };
+  const regs = { $R0: "r0", $R1: "r1", $R2: "r2", $R3: "r3", $R4: "r4", $R5: "r5", $R6: "r6" };
+  const r = tryOr(() => replay(nsh, "un.etiudaOwnSession", { dirs: new Set(), files: new Map(), links: new Map() }, Object.assign({}, regs),
+    [c.ticked === undefined ? "1" : c.ticked], { fns: ["un.etiudaOwnSession"], sys, inner: c.inner, stubs: { "un.etiudaLeftLog": leftStub } }), null);
+  if (!r || r.stack.length !== 1 || !Object.keys(regs).every(k => r.V[k] === regs[k]) || freed !== (c.fails ? 0 : asked)) return "no run";
+  return r.stack[0] + "|" + (r.fsys.left || []).join(";");
+};
+const sessionHolds = nsh => {
+  const LOG = "0|the data of the account running this uninstall, which may not be the one signed in here";
+  const pat = { own: "PC\\pat", domain: "PC", user: "pat" };
+  const out = { same: sessionRun(nsh, pat) === "1|", otherCase: sessionRun(nsh, Object.assign({}, pat, { own: "pc\\PAT" })) === "1|",
+    otherAccount: sessionRun(nsh, Object.assign({}, pat, { own: "PC\\admin" })) === LOG,
+    otherDomain: sessionRun(nsh, Object.assign({}, pat, { own: "CORP\\pat" })) === LOG,
+    nobody: sessionRun(nsh, { own: "NT AUTHORITY\\SYSTEM", domain: "", user: "" }) === LOG,
+    noAnswer: sessionRun(nsh, Object.assign({ fails: true }, pat)) === LOG,
+    noName: sessionRun(nsh, { own: "", domain: "", user: "" }) === LOG,
+    notTicked: sessionRun(nsh, Object.assign({}, pat, { own: "PC\\admin", ticked: "0" })) === "0|",
+    inner: sessionRun(nsh, Object.assign({}, pat, { own: "PC\\admin", inner: true })) === "1|" };
+  return { ok: Object.values(out).every(Boolean), out };
+};
+check(sessionHolds(NSH).ok, "im15i an all-users uninstall started already elevated clears an account's data only where that account is the one logged on"
+  + " in its session; another account, nobody logged on or no answer clears nothing and names it; an instance the person's own started"
+  + " is not asked", JSON.stringify(sessionHolds(NSH)));
+check(!sessionHolds(NSH.replace("    StrCmp $R1 \"$R2\\$R3\" unSessionDone\n", "    Goto unSessionDone\n")).ok,
+  "im15i control: any account taken as the one logged on reads red");
+check(!sessionHolds(NSH.replace("    ${If} ${UAC_IsInnerInstance}\n      Goto unSessionDone\n    ${EndIf}\n", "")).ok,
+  "im15i control: an instance the person's own started, asked about its own account, reads red");
 
 /* ---- im16: the uninstall takes what a run left beside the folder, the program's files only ---- */
 const besideTree = () => {
