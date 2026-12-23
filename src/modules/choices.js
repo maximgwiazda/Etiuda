@@ -62,7 +62,7 @@ function answerChoice(id,key,take){
   // Keeping theirs reads the new words and declines them; taking them leaves them marked until the reply is copied.
   if(!take && !left) useEditionMark(id);
   hooks.rebuildCards();
-  offerUndo((take ? t("The team's text is in use: {TITLE}") : t("Your own wording stays in use: {TITLE}")).split("{TITLE}").join(title), ()=>{
+  offerUndo(()=>(take ? t("The team's text is in use: {TITLE}") : t("Your own wording stays in use: {TITLE}")).split("{TITLE}").join(title), ()=>{
     back();
     savePack([id]);
     keepMarksHere(held);

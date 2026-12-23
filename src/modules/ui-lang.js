@@ -180,7 +180,7 @@ UI_STRINGS.pl={
   "Unlock - let the panel appear again when you hover the left edge":"Odblokuj: panel znów pokaże się po najechaniu na lewą krawędź",
   "Unlock - allow auto-hide on narrow windows, and allow the width to be dragged":"Odblokuj: w wąskich oknach panel będzie się chował, a jego szerokość da się zmieniać przeciąganiem",
   "Lock - stop the panel appearing on hover (Ctrl still shows it)":"Zablokuj: panel pokaże się tylko po przytrzymaniu Ctrl, nie po najechaniu",
-  "Hide the category bar, which {KEY} shows while it is hidden":"Ukryj pasek kategorii, który skrót {KEY} pokazuje, gdy jest ukryty",
+  "Hide the category bar ({KEY} to show it)":"Ukryj pasek kategorii ({KEY} pokazuje go, gdy jest ukryty)",
   "Show the category bar under the header.":"Pokaż pasek kategorii pod nagłówkiem.",
   "customer's name":"imię klienta",
   "Role":"Rola",
@@ -224,7 +224,7 @@ UI_STRINGS.pl={
   "One of this reply's alternatives came back with no words, so the result is not shown. The reply is as it was; another try may do better.":"Jeden z wariantów odpowiedzi wrócił bez treści, więc wynik nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może się udać.",
   "Paraphrasing and translation":"Parafrazowanie i tłumaczenie",
   "Paraphrase on a reply and Your own words? in Quick replies send the text and the instruction to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.":"Przycisk Sparafrazuj przy odpowiedzi i Własne słowa? w Szybkich odpowiedziach wysyłają tekst i polecenie do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu są ukryte i nic nie jest wysyłane.",
-  "Press":"Naciśnij",
+  "Press":"Skrót",
   "{KEY} clears the search.":"{KEY} czyści wyszukiwanie.",
   "No reply for {WHAT}":"Brak odpowiedzi: {WHAT}",
   "{COUNT} for {WHAT}":"{COUNT}: {WHAT}",
@@ -313,8 +313,8 @@ UI_STRINGS.pl={
   "also mentions your search":"zawierają też szukane słowa",
   "Close in meaning":"Bliskie znaczeniem",
   "A search ranks the replies by relevance; clear it to order them yourself":"Wyszukiwanie porządkuje odpowiedzi według trafności; po jego wyczyszczeniu kolejność można ustawić ręcznie",
-  "Drag header to reorder within the same highlight group":"Przeciągnij nagłówek, aby zmienić kolejność wśród odpowiedzi o tym samym wyróżnieniu",
-  "Drag header to reorder within the same highlight group; same category only":"Przeciągnij nagłówek, aby zmienić kolejność wśród odpowiedzi o tym samym wyróżnieniu i w tej samej kategorii",
+  "Drag header to reorder within the same highlight group":"Przeciąganie nagłówka zmienia kolejność wśród odpowiedzi o tym samym wyróżnieniu",
+  "Drag header to reorder within the same highlight group; same category only":"Przeciąganie nagłówka zmienia kolejność wśród odpowiedzi o tym samym wyróżnieniu i w tej samej kategorii",
   "{N} hidden":"ukrytych: {N}",
   "none":"brak",
   "steps":"kroki",
@@ -429,7 +429,8 @@ UI_STRINGS.pl={
   "Lock - keep the panel docked on narrow windows, and fix its width":"Zablokuj: panel zostanie zadokowany także w wąskich oknach, ze stałą szerokością",
   "Unlock the scenario panel":"Odblokuj panel sytuacji",
   "Lock the scenario panel open and fix its width":"Zablokuj panel sytuacji w pozycji otwartej, ze stałą szerokością",
-  "Hold Ctrl to show scenarios":"Przytrzymaj Ctrl, aby pokazać sytuacje",
+  "Hold Ctrl":"Przytrzymany Ctrl",
+  "Hold Ctrl to show scenarios":"Przytrzymany Ctrl pokazuje sytuacje",
   "English":"English",
   "Polski":"Polski",
   "Etiuda Source-Available Licence 1.0":"Etiuda Source-Available Licence 1.0",
@@ -549,7 +550,7 @@ UI_STRINGS.pl={
   "Clear the scenario":"Wyczyść sytuację",
   "Internal note":"Notatka wewnętrzna",
   "This category is empty.":"Ta kategoria jest pusta.",
-  "to create a reply here.":"aby utworzyć tu odpowiedź.",
+  "to create a reply here.":"tworzy tu odpowiedź.",
   "New reply":"Nowa odpowiedź",
   "Open the editor for a new reply, in the chosen category":"Otwiera edytor nowej odpowiedzi w wybranej kategorii",
   "Clear the chosen scenarios ({N})":"Wyczyść wybrane sytuacje ({N})",
@@ -571,8 +572,8 @@ UI_STRINGS.pl={
   "Gender, nonbinary while the name leaves it open. A click or the wheel changes it.":"Płeć niebinarna, dopóki imię tego nie rozstrzyga. Kliknięcie lub kółko myszy ją zmienia.",
   "Gender, set by hand. A new name is read afresh.":"Płeć ustawiona ręcznie. Nowe imię zostanie odczytane od nowa.",
   "gender":"płeć",
-  "Previous reply":"Poprzednia odpowiedź",
-  "Next reply":"Kolejna odpowiedź",
+  "Reply above":"Odpowiedź wyżej",
+  "Reply below":"Odpowiedź niżej",
   "Previous category":"Poprzednia kategoria",
   "Next category":"Następna kategoria",
   "Top of the list":"Początek listy",
@@ -611,11 +612,11 @@ UI_STRINGS.pl={
   "Closes or clears one thing per press: panels, then search, then scenarios, then all tabs":"Każde naciśnięcie zamyka lub czyści jedną rzecz: panele, wyszukiwanie, sytuacje, a na końcu wszystkie rozmowy",
   "Panel is locked open (always docked). Hide turns it off entirely.":"Panel jest zablokowany w pozycji otwartej, zawsze zadokowany. Przycisk Ukryj wyłącza go całkowicie.",
   "Show the scenario panel on wide windows. On narrow windows it stays hidden until the pointer reaches the left edge or Ctrl is held. The lock at the top of the panel keeps it open.":"Pokazuj panel sytuacji w szerokich oknach. W wąskich oknach panel pozostaje ukryty, dopóki wskaźnik nie dotknie lewej krawędzi albo nie zostanie przytrzymany Ctrl. Blokada na górze panelu utrzymuje go otwartym.",
-  "Scenario panel off. Hold Ctrl to show the scenario list as an overlay.":"Panel sytuacji wyłączony. Przytrzymaj Ctrl, aby zobaczyć listę sytuacji nad odpowiedziami.",
+  "Scenario panel off. Hold Ctrl to show the scenario list as an overlay.":"Panel sytuacji wyłączony. Przytrzymany Ctrl pokazuje listę sytuacji nad odpowiedziami.",
   "Polish replies - switch to English":"Odpowiedzi po polsku (przełącz na angielski)",
   "{LANG} replies - switch to {NEXT}":"Odpowiedzi: {LANG} (przełącz na {NEXT})",
   "English replies - switch to Polish":"Odpowiedzi po angielsku (przełącz na polski)",
-  "Click to filter · Ctrl+click to add/remove · drag to reorder":"Kliknij, aby filtrować · Ctrl+kliknij, aby dodać lub usunąć · przeciągnij, aby zmienić kolejność",
+  "Click to filter · Ctrl+click to add/remove · drag to reorder":"Kliknięcie filtruje · Ctrl+kliknięcie dodaje lub usuwa · przeciąganie zmienia kolejność",
   "Green ring: holds a reply linked to the chosen scenario":"Zielona obwódka: zawiera odpowiedź powiązaną z wybraną sytuacją",
   "Blue ring: a supporting category":"Niebieska obwódka: kategoria wspierająca",
   "Older catalog file found":"Znaleziono starszy plik katalogu",
@@ -836,8 +837,8 @@ UI_STRINGS.pl={
   "Every change appears at once, without animation":"Każda zmiana pojawia się od razu, bez animacji",
   "The panel is docked at any window width":"Panel jest zadokowany przy każdej szerokości okna",
   "The panel hides itself when the window gets narrow":"Panel chowa się, gdy okno staje się wąskie",
-  "Click, then press the new combination":"Kliknij, a następnie naciśnij nową kombinację klawiszy",
-  "Press keys…":"Naciśnij klawisze…",
+  "Click, then press the new combination":"Po kliknięciu należy nacisnąć nową kombinację klawiszy",
+  "Press keys…":"Czeka na klawisze…",
   "Fixed keys":"Klawisze stałe",
   "From any program":"Z dowolnego programu", /* words: placeholder */
   "Every day":"Na co dzień", /* words: placeholder */
@@ -912,6 +913,7 @@ UI_STRINGS.pl={
   "Clear local changes?":"Wyczyścić zmiany lokalne?",
   "Eject catalog":"Odłącz katalog",
   "Catalog ejected":"Odłączono katalog",
+  "Catalog ejected. Conversations closed: {N}.":"Odłączono katalog. Zamknięte rozmowy: {N}.",
   "Show in folder":"Pokaż w folderze",
   "Copy the path":"Kopiuj ścieżkę",
   "Delete {FILE}?":"Usunąć {FILE}?",
@@ -975,7 +977,7 @@ UI_STRINGS.pl={
   "Stop the reset":"Przerwij reset",
   "Edit reply":"Edytuj odpowiedź",
   "Edit this scenario":"Edytuj tę sytuację",
-  "hold Ctrl to edit, Shift to hide":"przytrzymaj Ctrl, aby edytować, Shift, aby ukryć",
+  "hold Ctrl to edit, Shift to hide":"przytrzymany Ctrl edytuje, Shift ukrywa",
   "Edit scenario":"Edytuj sytuację",
   "Edit this category":"Edytuj tę kategorię",
   "Edit this category's names, icon and colour":"Edytuj nazwy, ikonę i kolor tej kategorii",
@@ -1084,7 +1086,7 @@ UI_STRINGS.pl={
   "not named yet":"jeszcze bez nazwy",
   "own icon":"własna ikona",
   "automatic":"automatyczny",
-  "A category needs a name.":"Kategoria musi mieć nazwę.",
+  "Required":"Wymagane",
   "Not deleted: it holds {N}. Move or delete them first.":"Nie usunięto: zawiera {N}. Najpierw należy je przenieść lub usunąć.",
   "Delete this category":"Usuń tę kategorię",
   "Names":"Nazwy",
@@ -1093,16 +1095,12 @@ UI_STRINGS.pl={
   "What was done, for an internal comment. It fills {ACTION}.":"Co zrobiono, do komentarza wewnętrznego. Wypełnia {ACTION}.",
   "Offered when this scenario is chosen. A press opens the reply's editor.":"Podpowiadane po wybraniu tej sytuacji. Naciśnięcie otwiera edytor odpowiedzi.",
   "No reply is linked yet. A reply is linked in its own editor, under Scenarios.":"Brak powiązanych odpowiedzi. Odpowiedź łączy się z sytuacją w edytorze odpowiedzi, w części Sytuacje.",
-  "Fill in the name or the wording for a sentence.":"Należy wpisać nazwę albo formę używaną w zdaniu.",
+  "Required here or in the next field":"Wymagane tu lub w następnym polu",
   "Search scenarios":"Szukaj sytuacji",
   "No scenario has that name.":"Żadna sytuacja nie ma takiej nazwy.",
   "Add a reply: search by its title":"Dodaj odpowiedź: szukaj po tytule",
   "No reply has that title.":"Żadna odpowiedź nie ma takiego tytułu.",
   "Something is missing":"Czegoś brakuje",
-  "A reply needs a title.":"Odpowiedź musi mieć tytuł.",
-  "A reply needs a text.":"Odpowiedź musi mieć tekst.",
-  "Choose a category.":"Należy wybrać kategorię.",
-  "A named alternative needs a text.":"Nazwany wariant musi mieć tekst.",
   "Alternative removed":"Usunięto wariant",
   "Step removed":"Usunięto krok",
   "A category with this name already exists.":"Kategoria o tej nazwie już istnieje.",
@@ -1195,7 +1193,7 @@ UI_STRINGS.pl={
   "Ends Etiuda Desk completely, not to the tray":"Kończy działanie Etiudy Desk całkowicie, bez chowania do zasobnika",
   "Copy the report: counts and environment only, never your content":"Skopiuj raport: tylko liczby i dane o środowisku, nigdy treść odpowiedzi",
   "All tabs closed":"Zamknięto wszystkie rozmowy",
-  "Press Esc again to close all tabs":"Naciśnij Esc ponownie, aby zamknąć wszystkie rozmowy",
+  "Press Esc again to close all tabs":"Ponowne naciśnięcie Esc zamknie wszystkie rozmowy",
   "No scenario chosen":"Nie wybrano sytuacji",
   "Press the new shortcut (Esc to cancel, Ctrl+Backspace for the default)":"Oczekiwanie na nowy skrót (Esc anuluje, Ctrl+Backspace przywraca domyślny)",
   "Built-in quick facts restored":"Przywrócono wbudowane szybkie fakty",
@@ -1260,43 +1258,43 @@ UI_STRINGS.pl={
   "English replies":"Odpowiedzi po angielsku",
   "Polish replies":"Odpowiedzi po polsku",
   "{LANG} replies":"Odpowiedzi: {LANG}",
-  "Showing {LANG} replies; click or press {KEY} for {NEXT}":"Widoczne odpowiedzi: {LANG}; kliknij albo naciśnij {KEY}, aby przejść na {NEXT}",
-  "Showing English replies; click or press {KEY} for Polish":"Widoczne odpowiedzi po angielsku; kliknij albo naciśnij {KEY}, aby przejść na polski",
-  "Showing Polish replies; click or press {KEY} for English":"Widoczne odpowiedzi po polsku; kliknij albo naciśnij {KEY}, aby przejść na angielski",
+  "Showing {LANG} replies; click or press {KEY} for {NEXT}":"Widoczne odpowiedzi: {LANG}; kliknięcie albo {KEY} przełącza na {NEXT}",
+  "Showing English replies; click or press {KEY} for Polish":"Widoczne odpowiedzi po angielsku; kliknięcie albo {KEY} przełącza na polski",
+  "Showing Polish replies; click or press {KEY} for English":"Widoczne odpowiedzi po polsku; kliknięcie albo {KEY} przełącza na angielski",
   "Scroll tabs left":"Przewiń rozmowy w lewo",
   "Scroll tabs right":"Przewiń rozmowy w prawo",
   "Open tabs":"Otwarte karty",
   "All open tabs":"Wszystkie otwarte karty",
   "One tab for each customer, each with its own name, scenario, role and categories":"Osobna rozmowa dla każdego klienta, z własnym imieniem, sytuacją, rolą i kategoriami",
-  "Click to switch, or drag to reorder":"Kliknij, aby przełączyć, lub przeciągnij, aby zmienić kolejność",
+  "Click to switch, or drag to reorder":"Kliknięcie przełącza, przeciąganie zmienia kolejność",
   "The name customers see, and the language Etiuda Desk's own buttons and menus are written in":"Nazwa, którą widzą klienci, i język przycisków oraz menu samej Etiudy Desk",
   "The customer's name as the chat gives it. Replies use the first name.":"Imię i nazwisko klienta w postaci z czatu. W odpowiedziach używane jest samo imię.",
   "role":"rola",
   "The role of the person on the chat, for internal comments":"Rola osoby na czacie, do komentarzy wewnętrznych",
   "Scenario list":"Lista sytuacji",
-  "Click to pick, again to clear, and hold Ctrl for several":"Kliknij, aby wybrać, i ponownie, aby odznaczyć; z Ctrl można wybrać kilka",
+  "Click to pick, again to clear, and hold Ctrl for several":"Kliknięcie wybiera, ponowne odznacza; z Ctrl można wybrać kilka",
   "Scenario:":"Sytuacja:",
   "Clear":"Wyczyść",
   "Clear customer's name":"Wyczyść imię klienta",
   "Clear scenarios":"Wyczyść sytuacje",
   "Clear all selected scenarios":"Wyczyść wszystkie wybrane sytuacje",
   "All categories":"Wszystkie kategorie",
-  "Show all categories; double-click to reset their order":"Pokaż wszystkie kategorie; kliknij dwukrotnie, aby przywrócić ich kolejność",
+  "Show all categories; double-click to reset their order":"Pokazuje wszystkie kategorie; dwukrotne kliknięcie przywraca ich kolejność",
   "Filter by category; a green ring marks one that relates to the chosen scenario":"Filtruj według kategorii; zielona obwódka oznacza kategorię powiązaną z wybraną sytuacją",
   "Filter by category; a green ring marks one that relates to the chosen scenario, and {KEY} shows every row":"Filtruj według kategorii; zielona obwódka oznacza kategorię powiązaną z wybraną sytuacją, a {KEY} pokazuje wszystkie rzędy",
   "Supporting category":"Kategoria wspierająca",
   "Linked to the selected scenario":"Powiązana z wybraną sytuacją",
-  "Hover here or hold Ctrl to show the scenario panel":"Najedź tutaj lub przytrzymaj Ctrl, aby pokazać panel sytuacji",
+  "Hover here or hold Ctrl to show the scenario panel":"Najechanie tutaj lub przytrzymany Ctrl pokazuje panel sytuacji",
   "Keep the panel docked even on a narrow window":"Utrzymuje panel zadokowany nawet przy wąskim oknie",
   "Lock the scenario panel open":"Zablokuj panel sytuacji",
-  "Double-click to reset the scenario order":"Kliknij dwukrotnie, aby przywrócić kolejność sytuacji",
+  "Double-click to reset the scenario order":"Dwukrotne kliknięcie przywraca kolejność sytuacji",
   "Drag to reorder":"Przeciągnij, aby zmienić kolejność",
   "Drag to reorder, or onto a category to move it there":"Przeciągnięcie zmienia kolejność, a upuszczenie na kategorii przenosi tam odpowiedź.",
   "Dragging waits for the catalog's order: a third click on the sorted heading brings it back.":"Przeciąganie wraca razem z kolejnością z katalogu, którą przywraca trzecie kliknięcie posortowanego nagłówka.",
-  "Click to copy":"Kliknij, aby skopiować",
-  "Click to copy full URL":"Kliknij, aby skopiować pełny adres",
+  "Click to copy":"Kliknięcie kopiuje",
+  "Click to copy full URL":"Kliknięcie kopiuje pełny adres",
   "Click to copy the address":"Kliknięcie kopiuje adres",
-  "Click to copy, or drag to reorder these":"Kliknij, aby skopiować, lub przeciągnij, aby zmienić kolejność",
+  "Click to copy, or drag to reorder these":"Kliknięcie kopiuje, przeciąganie zmienia kolejność",
 
   "Show this reply again":"Pokaż tę odpowiedź ponownie",
   "Hide this scenario":"Ukryj tę sytuację",
@@ -1505,7 +1503,7 @@ UI_STRINGS.pl={
   "Transitions, slides, and the replies re-sorting themselves. Switches itself off when your system asks for reduced motion.":"Przejścia, przesunięcia i przestawianie się odpowiedzi. Ustawienie wyłącza się samo, gdy system prosi o ograniczenie ruchu.",
   "Keyboard shortcuts":"Skróty klawiszowe",
   "Back to the default":"Przywrócono domyślny skrót",
-  "Type a word to find a reply":"Wpisz słowo, by znaleźć odpowiedź",
+  "Type a word to find a reply":"Tu można wpisać słowo z szukanej odpowiedzi",
   "Replies":"Odpowiedzi",
   "Texts":"Teksty",
   "The reply copied last":"Ostatnio skopiowana odpowiedź",
@@ -1541,7 +1539,7 @@ UI_STRINGS.pl={
   "{KEYS} alone is needed for typing. Add Ctrl or Alt.":"Samo {KEYS} służy do pisania. Należy dodać Ctrl lub Alt.",
   "Windows reserves {KEYS}. Ctrl+Shift with Space or a function key is free.":"Windows rezerwuje {KEYS} dla siebie. Ctrl+Shift ze spacją lub klawiszem funkcyjnym jest wolne.",
   "Etiuda Desk takes a letter, a digit, Space or a function key, with Ctrl, Alt or Shift.":"Etiuda Desk przyjmuje literę, cyfrę, spację lub klawisz funkcyjny, z Ctrl, Alt lub Shift.",
-  "Press the new combination (Esc to cancel, Backspace for the default, Delete for none)":"Naciśnij nową kombinację (Esc anuluje, Backspace przywraca domyślną, Delete wyłącza)",
+  "Press the new combination (Esc to cancel, Backspace for the default, Delete for none)":"Czeka na nową kombinację (Esc anuluje, Backspace przywraca domyślną, Delete wyłącza)",
   "The hotkey is off":"Skrót jest wyłączony",
   "Reset defaults":"Przywróć domyślne",
   "Layout":"Układ",
@@ -2111,7 +2109,7 @@ UI_STRINGS.pl={
   "Now in your edits":"Już we własnych zmianach",
   "Now in {CAT}":"Już w kategorii {CAT}",
   "Give it back":"Oddaj odpowiedź",
-  "Drag it onto one of your categories, or press Enter to choose one":"Przeciągnij odpowiedź na jedną ze swoich kategorii albo naciśnij Enter i wybierz kategorię z listy",
+  "Drag it onto one of your categories, or press Enter to choose one":"Odpowiedź można przeciągnąć na jedną ze swoich kategorii albo wybrać kategorię z listy po naciśnięciu Enter",
   "Find a category":"Znajdź kategorię",
   "a category's name":"nazwa kategorii",
   "Add {CAT} as a category of this desk":"Dodaj {CAT} jako kategorię tego stanowiska",
@@ -2254,7 +2252,8 @@ function langName(code, ui){
 /* AN ACT THAT CAN BE UNDONE HAPPENS AT ONCE, and this toast offers the way back: the toast's green pill at the foot of
    the window, over any dialog, until another act replaces it or UNDO_MS passes. A caller that has not done the act yet
    passes `lapse`. It runs when this offer ends without Undo: the wait, Escape, or a later act taking the toast. `undo`
-   is the way back, and it does not run `lapse`. `from` is accepted from callers and no longer places anything. */
+   is the way back, and it does not run `lapse`. `from` is accepted from callers and no longer places anything.
+   `said` is a key, or a function where the sentence is composed, so a change of language can say it again. */
 const UNDO_MS=10000;
 /* The key the button names, the fixed "undo" row of SC_DEFS as formatActionChord spells it. */
 const UNDO_KEY="Ctrl+Z";
@@ -2271,7 +2270,8 @@ function offerUndo(said, undo, lapse, from){
   el.className="e-undo e-undo-toast";
   el.id="eUndo";
   el.setAttribute("role","status");
-  el.innerHTML='<p>'+esc(t(said))+'</p>'
+  const words=()=>typeof said==="function" ? said() : t(said);
+  el.innerHTML='<p>'+esc(words())+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn primary" id="eUndoBtn" aria-label="'+esc(t("Undo"))
     +'" aria-keyshortcuts="Control+Z">'+esc(t("Undo"))+'<kbd>'+esc(UNDO_KEY)+'</kbd></button>'
     +'<button type="button" class="e-undo-x" id="eUndoX" aria-label="'+esc(t("Close"))+'" title="'+esc(t("Close"))+'">'+ICON_X+'</button></div>';
@@ -2280,6 +2280,16 @@ function offerUndo(said, undo, lapse, from){
   placeToast(el);
   const tEl=$("#toast");
   if(tEl && tEl.classList.contains("show")) placeToast(tEl);
+  /* Words alone are replaced: the two buttons stay the same elements, with what they do. */
+  el.eSay=()=>{
+    el.querySelector("p").textContent=words();
+    const go=el.querySelector("#eUndoBtn"), x=el.querySelector("#eUndoX");
+    go.firstChild.textContent=t("Undo");
+    go.setAttribute("aria-label",t("Undo"));
+    x.setAttribute("aria-label",t("Close"));
+    x.setAttribute("title",t("Close"));
+    placeToast(el);
+  };
   const onLapse=typeof lapse==="function"?lapse:null;
   const close=kept=>{
     clearTimeout(undoTimer);
@@ -2770,6 +2780,11 @@ function translateChrome(){
     if(el) translateTree(el);
   });
 }
+/* The standing offer, said in the language now in use. The sweep above leaves bubbles alone. */
+function undoRelang(){
+  const el=document.getElementById("eUndo");
+  if(el && el.eSay) el.eSay();
+}
 
 export {
   UI_LANGS,
@@ -2790,6 +2805,7 @@ export {
   editionDay,
   translateTree,
   translateChrome,
+  undoRelang,
   hugDottedGround,
   setGroundText,
   toast,

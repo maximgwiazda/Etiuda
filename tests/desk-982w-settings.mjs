@@ -519,12 +519,10 @@ try {
     && s8res.chosen.length === 1 && s8res.chosen[0] === "All settings";
   check(s8ok, "s8 openSettings(\"general\") opens General alone, the agent's name is in Account and not General, and openSettings(\"all\") opens the one page", s8res);
 
-  /* s11 (the designer, dark Polish): "where a row's words would get under 200 px beside its control, the
-     control goes under the words at the row's full width, its options equal shares on one line", at 260 px (the designer:
-     "move the threshold from 200 px to 260 px"). In Polish, on the one
-     page and every section alone, from 546 to 2560 px: every row's words have 260 px beside their control or stand over
-     it; a control under its words spans the row, a choice's options sit on one line in equal shares with their words
-     whole; nothing scrolls sideways. */
+  /* s11: in Polish, on the one page and every section alone, from 546 to 2560 px (the designer). A choice of two or three, Size
+     apart, is the small control at the row's right at its own width, its words 160 px or more beside it or over it. Any other
+     control leaves its words 260 px beside it or stands under them spanning the row. Options sit on one line in equal shares
+     with their words whole; nothing scrolls sideways. */
   const pl = await boot({ width: 1280, height: 1000 }, [["eUiLang", "pl"], ["eTheme", "dark"]]);
   const s11bad = [];
   for (const w of [546, 900, 1100, 1280, 1440, 2000, 2560]) {
@@ -544,8 +542,19 @@ try {
           const id = row.getAttribute("data-row") || (lab.textContent || "").trim().slice(0, 20);
           const l = lab.getBoundingClientRect(), c = ctl.getBoundingClientRect(), r = row.getBoundingClientRect(), cs = getComputedStyle(row);
           const under = c.top >= l.bottom - 1;
-          if (!under && l.width < 259.5) { out.push(id + ": words " + Math.round(l.width) + " px beside the control"); continue; }
-          const field = ctl.querySelector(":scope>.set-seg,:scope>select,:scope>input[type=text]");
+          /* A choice of two or three, Size apart, is the small control at the row's right, and its words give way first. */
+          const small = id !== "size" && ctl.querySelector(':scope>.set-seg:is([data-n="2"],[data-n="3"])');
+          if (!under && l.width < (small ? 159.5 : 259.5)) { out.push(id + ": words " + Math.round(l.width) + " px beside the control"); continue; }
+          if (small) {
+            const f = small.getBoundingClientRect(), copy = small.cloneNode(true);
+            const inR = r.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
+            copy.style.cssText = "position:fixed;visibility:hidden;width:max-content;flex:none";
+            row.appendChild(copy);
+            const own = copy.getBoundingClientRect().width;
+            copy.remove();
+            if (Math.abs(f.right - inR) > 2 || f.width > own + 1) out.push(id + ": " + Math.round(f.width) + " px of its own " + Math.round(own) + ", " + Math.round(inR - f.right) + " px short of the right");
+          }
+          const field = small ? null : ctl.querySelector(":scope>.set-seg,:scope>select,:scope>input[type=text]");
           if (under && field) {
             const f = field.getBoundingClientRect();
             const inL = r.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), inR = r.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
@@ -579,7 +588,7 @@ try {
   })));
   if (!(at1280.theme === "under" && at1280.motion === "beside" && at1280.uilang === "beside")) s11bad.push({ w: 1280, sec: "all", rows: at1280 });
   await pl.close();
-  check(!s11bad.length, "s11 in Polish, 546 to 2560 px, every row's words keep 260 px beside their control or stand over it at the row's width, options one line in equal shares, no sideways scroll", s11bad.slice(0, 5));
+  check(!s11bad.length, "s11 in Polish, 546 to 2560 px: a choice of two or three keeps its own size at the row's right, another control leaves its words 260 px or stands under them at the row's width, options one line in equal shares, no sideways scroll", s11bad.slice(0, 5));
 
   /* s12 (the designer, of the sweep at 560 px in Polish): "the block never wider than the card (min-width 0,
      max-width 100%); each provider button the card's full width when the two do not fit side by side, its label wrapping to a
@@ -625,8 +634,8 @@ try {
 
   /* s13: at 1440 px in English, in Appearance and Notifications, each choice whose row is wide enough stands at its row's
      right, its middle and the row's icon's middle within 1.5 px of the middle of the row's words' first line (the designer:
-     centred on that line, not top to top), and its right edge at the row's right padding; at 546 px in Polish
-     those same choices stand under their words. */
+     centred on that line, not top to top), and its right edge at the row's right padding; at 546 px in Polish those same
+     choices keep their own size and the right edge. */
   async function readChoicesAt1440(p) {
     const bad = [], wide = [];
     for (const sec of ["appearance", "notifications"]) {
@@ -691,8 +700,13 @@ try {
         const r = row.getBoundingClientRect(), cs = getComputedStyle(row);
         const inL = r.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth);
         const inR = r.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
-        if (c.top < l.bottom - 1 || Math.abs(s.left - inL) > 2 || Math.abs(s.right - inR) > 2)
-          out.push({ sec, id, cTop: Math.round(c.top), lBot: Math.round(l.bottom), sW: Math.round(s.width), inW: Math.round(inR - inL) });
+        const copy = seg.cloneNode(true);
+        copy.style.cssText = "position:fixed;visibility:hidden;width:max-content;flex:none";
+        row.appendChild(copy);
+        const own = copy.getBoundingClientRect().width;
+        copy.remove();
+        if (s.left < inL - 2 || Math.abs(s.right - inR) > 2 || s.width > own + 1 || (c.top < l.bottom - 1 && l.width < 159.5))
+          out.push({ sec, id, lW: Math.round(l.width), sW: Math.round(s.width), own: Math.round(own), short: Math.round(inR - s.right) });
       }
       return { out, seen };
     }, sec);
@@ -701,7 +715,7 @@ try {
   await s13pl.close();
   /* MOVED: at least five wide choices, which counted the edition's switch; the three that remain are the motion choice and the two notification switches. */
   check(s13wide.wide.length >= 3 && !s13wide.bad.length && !s13narrow.length,
-    "s13 at 1440 px in English each wide-enough choice in Appearance and Notifications stands at the row's right aligned with the words' first line, and at 546 px in Polish stands under them",
+    "s13 at 1440 px in English each wide-enough choice in Appearance and Notifications stands at the row's right aligned with the words' first line, and at 546 px in Polish keeps its own size at the right",
     { wide: s13wide.wide, wideBad: s13wide.bad, narrowBad: s13narrow });
 
   if (PLANTS_OFF) {

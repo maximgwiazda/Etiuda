@@ -1503,7 +1503,7 @@ function wireRolePage(page){
         const rows = page.querySelectorAll(".lw-name[data-wrow]");
         const to = rows[Math.min(at, rows.length - 1)] || page.querySelector("#mgAddWho");
         if(to) try{ to.focus({preventScroll:true}); }catch(_){}
-        const undoMsg = t("Taken off the wheel: {NAME}.").replace("{NAME}", name);
+        const undoMsg = () => t("Taken off the wheel: {NAME}.").replace("{NAME}", name);
         offerUndo(undoMsg, () => {
           pack.who = was;
           savePack();

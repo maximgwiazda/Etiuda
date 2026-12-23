@@ -152,7 +152,9 @@ function flowColumns(grid){
   else {
     const shown=kids.filter(k=>!k.hidden && k.getClientRects().length), hs=shown.map(k=>k.offsetHeight);
     const gap=parseFloat(cs.rowGap)||0, tops=new Array(n).fill(0);
-    shown.forEach((k,i)=>{
+    // A Library page or search showing one section gives it the whole width.
+    if(shown.length===1 && grid.closest && grid.closest(".lm-lib")) put(shown[0],"1","1 / -1","");
+    else shown.forEach((k,i)=>{
       let c=0;
       for(let j=1;j<n;j++) if(tops[j]<tops[c]) c=j;
       put(k,"1",String(c+1),tops[c]?tops[c]+"px":"");

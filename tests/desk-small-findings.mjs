@@ -869,7 +869,8 @@ try {
     r => fhOpenOk(r), url => fhEjected(url));
 
   /* fh23h: the Library's All sections is All settings' layout: as many columns at the same width, the first sections across
-     the top left to right, each later one in the column standing shortest (any within 2 px), one gap under the one above. */
+     the top left to right, each later one in the column standing shortest (any within 2 px), one gap under the one above.
+     A section that stands alone takes the whole width. */
   {
     const edges = bs => [...new Set(bs.map(b => Math.round(b.left / 4) * 4))].sort((a, b) => a - b);
     const faults = (bs, gap) => {
@@ -886,7 +887,7 @@ try {
     };
     const read = (page, sel, gridSel) => page.evaluate((sel, gridSel) => {
       const g = document.querySelector(gridSel);
-      return { gap: g ? parseFloat(getComputedStyle(g).rowGap) : -1,
+      return { gap: g ? parseFloat(getComputedStyle(g).rowGap) : -1, across: g ? Math.round(g.getBoundingClientRect().width) : -1,
         blocks: [...document.querySelectorAll(sel)].filter(b => !b.hidden && b.getClientRects().length).map(b => {
           const r = b.getBoundingClientRect(); return { name: b.getAttribute("data-mg") || b.getAttribute("data-sec"), left: r.left, top: r.top, bottom: r.bottom, width: Math.round(r.width) };
         }) };
@@ -903,11 +904,11 @@ try {
       await ctx.close();
       seen.push({ desk, w, libCols: edges(lib.blocks).length, setCols: edges(set.blocks).length, gap: lib.gap, first: (lib.blocks[0] || {}).name,
         faults: faults(lib.blocks, lib.gap).slice(0, 3), n: lib.blocks.length,
-        wide: (lib.blocks[0] || {}).width, setWide: (set.blocks[0] || {}).width });
+        wide: (lib.blocks[0] || {}).width, setWide: (set.blocks[0] || {}).width, across: lib.across });
     }
     check(seen.every(r => r.first === "data" && r.gap === 26 && !r.faults.length
-      && (r.desk === "sample" ? r.n === 4 && r.libCols >= 2 && r.libCols === r.setCols : r.n === 1 && Math.abs(r.wide - r.setWide) <= 2)),
-      "fh23h the Library's All sections lays its sections out as All settings does, at 1600 and 2400 px with the sample catalog: as many columns, read left to right, each in the column standing shortest right under the one above; with none its one section is a column wide", seen);
+      && (r.desk === "sample" ? r.n === 4 && r.libCols >= 2 && r.libCols === r.setCols : r.n === 1 && r.setCols > 1 && Math.abs(r.wide - r.across) <= 2)),
+      "fh23h the Library's All sections lays its sections out as All settings does, at 1600 and 2400 px with the sample catalog: as many columns, read left to right, each in the column standing shortest right under the one above; with none its one section takes the whole width", seen);
   }
   /* fh23i: words typed in the bar over the Library after All sections was drawn: the found block's heading is painted, its
      words standing out from the ground behind them, the panel's or, where the found page has none, the page's, read off the

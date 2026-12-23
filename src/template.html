@@ -1609,6 +1609,7 @@ body.role-waits #roleDrum{display:none}
 @property --pills-vw{syntax:"*";inherits:false}
 @property --pills-vw-now{syntax:"<length>";inherits:false;initial-value:0px}
 @property --pills-show{syntax:"<length>";inherits:false;initial-value:0px}
+@property --pills-end{syntax:"*";inherits:false}
 .pills-slot{--pills-vw-now:100vw}
 html.e-pills-off .pills-slot{display:none}
 /* The slot's width in a box no clip resizes, for wirePillsWidthWatch: the slot's own width rule. */
@@ -1633,8 +1634,12 @@ html.e-pills-off .pills-slot{display:none}
      grade into an assumed colour, and there is no colour to assume over a gradient; masking fades
      the pills themselves and lets whatever is behind show through untouched. Anchored on the
      clip: the box is already the open height, so 100% would fade the wrong edge. */
-  -webkit-mask-image:linear-gradient(to bottom,#000 calc(var(--pills-show) - 14px),transparent var(--pills-show));
-  mask-image:linear-gradient(to bottom,#000 calc(var(--pills-show) - 14px),transparent var(--pills-show));
+  /* And the second line's end fades, at --pills-end (syncPillsCollapse): more categories follow it. The first layer keeps
+     the first line out of that fade. */
+  mask-image:linear-gradient(#000,#000),
+    linear-gradient(to right,#000 calc(var(--pills-end,100%) - 64px),rgb(0 0 0 / .15) var(--pills-end,100%)),
+    linear-gradient(to bottom,#000 calc(var(--pills-show) - 14px),transparent var(--pills-show));
+  mask-size:100% calc(var(--pills-2line, 4.2em) / 2),auto,auto;mask-repeat:no-repeat;mask-composite:add,intersect,add;
   /* All four sides at a constant 1px (transparent while closed), so becoming a popover never
      insets the pills mid-animation; the radius is constant too, and invisible while closed. */
   border:1px solid transparent;border-radius:12px;
@@ -1649,10 +1654,12 @@ html.e-pills-off .pills-slot{display:none}
              border-color var(--m-reveal) var(--m-ease),
              background-color var(--m-reveal) var(--m-ease),
              box-shadow var(--m-reveal) var(--m-ease)}
+/* The strip also stays open while the new category's field stands, wherever the pointer goes. */
 body.pills-lines-expand .pills-slot.pills-overflow .pills,
 body.e-take-drag .pills-slot.pills-overflow .pills,
 .pills-slot.pills-overflow:hover .pills,
 .pills-slot.pills-overflow.pills-navpeek .pills,
+.pills-slot.pills-overflow:has(.pill-new) .pills,
 .pills-slot.pills-overflow.pills-expand .pills{
   /* none only while --pills-full is unset, the moment the open height is measured. Once
      set, the used length matches the closed rule, and max-height is not transitioned. */
@@ -1691,6 +1698,7 @@ body.pills-lines-expand .pills-slot.pills-overflow::before,
 body.e-take-drag .pills-slot.pills-overflow::before,
 .pills-slot.pills-overflow:hover::before,
 .pills-slot.pills-overflow.pills-navpeek::before,
+.pills-slot.pills-overflow:has(.pill-new)::before,
 .pills-slot.pills-overflow.pills-expand::before{
   --pills-show:var(--pills-full, var(--pills-2line, 4.2em));
   box-shadow:var(--shadow-pop)}
@@ -3107,7 +3115,9 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp .btn{display:inline-flex;align-items:center;gap:6px}
 .edp .btn.edp-small,.edp .btn.me-small{padding:3px 10px;font-size:13px}
 .edp .btn .edp-ic{width:15px;height:15px}
-.edp-missing{color:var(--edp-rd);background:color-mix(in srgb,var(--edp-rd) 10%,var(--edp-card));border-radius:8px;padding:6px 11px;font-size:13.5px;justify-self:start;align-self:flex-start}
+/* A refused field's words: line height 1 and padding inside it, so the line they join keeps its height. */
+.edp-missing{display:inline;margin-left:9px;padding:1px 7px;border-radius:6px;font:500 12.5px/1 var(--sans);letter-spacing:0;text-transform:none;vertical-align:baseline;color:var(--edp-rd);background:color-mix(in srgb,var(--edp-rd) 10%,var(--edp-card));justify-self:start;align-self:center}
+@media (max-width:600px){.edp-missing{margin-left:6px;padding:1px 4px;font-size:12px}} /* the longest words stay on the line */
 .edp [aria-invalid=true]{border-color:var(--edp-rd)!important}
 /* A list of rows: ticks, linked entries, candidates. */
 .edp-rows{display:grid;gap:1px;list-style:none}
@@ -3233,6 +3243,7 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
   :root:not([data-theme=light]) body.pills-lines-expand .pills-slot.pills-overflow::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow:hover::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow.pills-navpeek::after,
+  :root:not([data-theme=light]) .pills-slot.pills-overflow:has(.pill-new)::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow.pills-expand::after{
     --pills-show:var(--pills-full,var(--pills-2line,4.2em));opacity:1}
   :root:not([data-theme=light]) .pills-slot.pills-measuring::after{transition:none!important}
@@ -3259,6 +3270,7 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
   :root:not([data-theme=light]) body.pills-lines-expand .pills-slot.pills-overflow::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow:hover::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow.pills-navpeek::after,
+  :root:not([data-theme=light]) .pills-slot.pills-overflow:has(.pill-new)::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow.pills-expand::after{
     --pills-show:var(--pills-full,var(--pills-2line,4.2em));opacity:1}
   :root:not([data-theme=light]) .pills-slot.pills-measuring::after{transition:none!important}
@@ -3493,6 +3505,8 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
    text in the app. 350 + tracking gives the presence the bold was for. 350 needs Segoe UI
    Variable (Win11); older systems snap to 400 - degrades to plainer, never to broken. */
 .about-in{padding:6px 4px}
+/* In a card the mark and the words keep the rows' inner space. */
+.sx:not(.lm) .sx-block .about-in{padding:12px 16px}
 .about-in .acc-note{font:12.5px var(--sans);letter-spacing:0;text-transform:none;opacity:1}
 /* In a narrow window the licence fold's title and its line wrap, the line below the title; at full width both stay on one. */
 .about-in details.acc>summary{flex-wrap:wrap}
@@ -4112,9 +4126,9 @@ body.screen-on .pills-slot,
 body.screen-on .pills-probe,
 body.screen-on #railHit,
 body.screen-on #lanes { display: none !important; }
-/* No control under the corner: while one of its buttons stands over a screen (dialog.js syncCornerClass), the page's scrollport
-   ends above it, its clear border keeping the dotted ground, and an action bar keeps clear of it on the right, one button or two. */
-body.screen-on:is(.corner-1,.corner-2) #screenHost .sx-page{border-bottom:78px solid transparent} /* plant:corner-clear */
+/* While one of the corner's buttons stands over a screen (dialog.js syncCornerClass), the page runs to the window's foot and keeps
+   the corner's room after its last row, and an action bar keeps clear of it on the right, one button or two. */
+body.screen-on:is(.corner-1,.corner-2) #screenHost .sx-page{padding-bottom:78px;scroll-padding-bottom:78px} /* plant:corner-clear */
 body.screen-on.corner-1 #screenHost .screen-actions{padding-right:78px}
 body.screen-on.corner-2 #screenHost .screen-actions{padding-right:132px}
 /* THE WORK STAYS LAID OUT UNDER A SCREEN, skipped rather than undisplayed: display:none drops every card's style,
@@ -4480,6 +4494,11 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx:not(.lm) .set-ctl{flex:1 1 auto;min-width:0;justify-content:flex-start}
 .sx:not(.lm) .set-ctl>.set-seg,.sx:not(.lm) .set-ctl>select,.sx:not(.lm) .set-ctl>input[type=text]{flex:1 1 auto;min-width:0}
 .sx:not(.lm) .set-seg{grid-auto-columns:minmax(0,1fr)}
+/* A choice of two or three is the small control at the row's right, its words giving way first; where it cannot stand beside
+   them it keeps its size and the right edge. Size, a longer scale, keeps the row. */
+.sx:not(.lm) .set-row:not([data-row=size]):has(>.set-ctl>.set-seg:is([data-n="2"],[data-n="3"]))>.set-label{flex-basis:min(160px,calc(100% - 42px))}
+.sx:not(.lm) .set-row:not([data-row=size])>.set-ctl:has(>.set-seg:is([data-n="2"],[data-n="3"])){flex:0 1 auto;margin-left:auto}
+.sx:not(.lm) .set-row:not([data-row=size])>.set-ctl>.set-seg:is([data-n="2"],[data-n="3"]){flex:0 1 auto}
 /* At the wide margins a 546px window's row cannot hold Light, Dark and System in Polish on one line. */
 @media (max-width:720px){
   .sx:not(.lm) .sx-page{padding-left:20px;padding-right:20px}
