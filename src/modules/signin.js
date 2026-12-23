@@ -835,8 +835,11 @@ function doorLaterHtml(v, ds){
   const freed=ds.state==="freed";
   const replaced=ds.state==="replaced";
   const unchecked=ds.state==="unchecked";
+  /* Where this computer's own sign-in is wanted again (`ask`) no check renews it: only a sign-in, said as the panel says it. */
+  const asks=!!v.ask && !freed && !replaced;
   let acts="";
-  if(managedFull) acts=doorPress(t("Check now"), true, "check");
+  if(asks) acts=doorPress(t("Sign in again"), true, "another")+(!managedFull && buyOffered() ? doorPress(t("Buy a licence"), false, "buy") : "");
+  else if(managedFull) acts=doorPress(t("Check now"), true, "check");
   else if(replaced) acts=doorPress(t("Sign in again"), true, "another"); /* plant:door-replaced-again */
   else if(unchecked) acts=doorPress(t("Sign in again"), true, "another")+doorPress(t("Check now"), false, "check");
   else{
@@ -845,10 +848,10 @@ function doorLaterHtml(v, ds){
     if(!checkFilled && !freed) acts+=doorPress(t("Check now"), !buyOffered(), "check"); /* plant:door-freed-nocheck */
   }
   /* Where no order page is set the person with no seat is told what brings one. */
-  const note=buyOffered() || managedFull || freed || replaced || unchecked ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
+  const note=asks || buyOffered() || managedFull || freed || replaced || unchecked ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
   /* A computer that keeps its account refuses a Sign out, so none is offered. */
   const leave=signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out", true)];
-  const quiet=managedFull ? [] : replaced || unchecked ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave); /* plant:door-freed-again */
+  const quiet=managedFull ? [] : replaced || unchecked || asks ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave); /* plant:door-freed-again */
   /* Where another account's work is still in place (the shell's resetOthersHere), nothing on the desk is this one's to save. */
   const out=ds.state!=="waiting" && !managedFull && !v.others;
   const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save data-signin-act="save-own">'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
@@ -857,7 +860,7 @@ function doorLaterHtml(v, ds){
   const right=signinIdentHtml({initial:p.initial, picture:p.picture, name:p.name, sub:address||p.sub, off:p.off})
     +(v.invited && v.invited.length ? signinInvitedHtml(v.invited, signinJoinRefused) : signinJoinRefused ? signinJoinRefusedHtml() : "")
     +'<div class="sgn-acts door-acts">'+acts+quiet.join("")+'</div>'+note+wayOut;
-  return doorScreen(doorLeftLater(doorLaterLine(v, ds)), right, "");
+  return doorScreen(doorLeftLater(asks ? signinSay("ask", v).join(" ") : doorLaterLine(v, ds)), right, "");
 }
 /* The full screen for the state `v` is told, or for sentences (b) and (c) when opts.doorKind says so. "" when nothing stands. A signed-in
    moment the door's own states do not draw (a renewal's refusal, an ask, a seat taken back) is the panel's content, its sentence the line. */
