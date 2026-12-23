@@ -241,7 +241,7 @@ function varMark(name){
 /* THE EMPTY PLACE A COPY REFUSES, one rule for every route: a fact the reply asks for and the desk does not hold.
    Words a team leaves blank on purpose are none. GAPS collects them while fillForCopy() runs, inner fills included. */
 let GAPS=null;
-const GAP_ORDER=["role","scenario","scenarioWords","name","gender","agent","greeting","action","empty"];
+const GAP_ORDER=["role","scenario","scenarioWords","name","gender","agent","greeting","action","actionNone","empty"];
 function gap(kind){ if(GAPS) GAPS.add(kind); }
 function scenarioChosen(X){ return X.intents.length>0 || !!String(X.intentText||"").trim(); }
 /* A token wrote nothing: which fact was missing, if one was. `ruled`: a team's own rules wrote the blank. */
@@ -293,16 +293,17 @@ const INTRODUCED=/:[ \t]*\n\s*$/;
 const LEAVES_AFTER=/^[ \t]*(?![:;=]-?[()DPp]|<3)(?:[,!.:;…]+[ \t]*(?=$|["'„“«(\[]*[\p{L}\p{N}\u0001\u0003\u0005\u0006]|\p{Extended_Pictographic})|(?=$|[\p{Lu}\u0001\u0003]|\p{Extended_Pictographic}))/u;
 /* A line holding nothing else goes whole. */
 const REMAINS=/^(?:[\s\u0001\u0002\-*\u2013\u2014\u2022\u00B7\u25AA\u25E6\u2023.,!?:;…()\[\]"'„“”«»\uFE0F]|\d{1,3}[.)]|\p{Extended_Pictographic})*$/u;
-function dropUnsaid(s,mark){
+function dropUnsaid(s,mark,X){
   s=s.split(FILL_A+NO_GREET+FILL_B).join(NO_GREET);
   let at;
   while((at=/[\u0005\u0006]/.exec(s))){
     let head=s.slice(0,at.index), tail=s.slice(at.index+1);
     const after=LEAVES_AFTER.exec(tail.split("\n")[0]);
     if(!after || !LEAVES_BEFORE.test(head) || INTRODUCED.test(head)){
-      const kind=at[0]===NO_GREET ? "greeting" : "action";
-      gap(kind);
-      s=head+(mark ? FILL_M_A+t(kind)+FILL_M_B : "")+tail;
+      const word=at[0]===NO_GREET ? "greeting" : "action";
+      /* The refusal says which lacks the action: the chosen scenario, or the catalog with none chosen. */
+      gap(word==="action" && !X.intents.length ? "actionNone" : word);
+      s=head+(mark ? FILL_M_A+t(word)+FILL_M_B : "")+tail;
       continue;
     }
     tail=tail.slice(after[0].length);
@@ -547,7 +548,7 @@ function fill(s,m,mark,inL,X){
     if(it && L==="pl") s=s.replace(SCENARIO_PREPOSITION, (_,prep,sp)=>scenarioPreposition(prep,it)+sp); /* plant:fc-z */
     s=s.replace(/\{SCENARIO_INSTRUMENTAL\}/g, ()=>M(it,varMark("SCENARIO_INSTRUMENTAL")));
   }
-  return VAR_DEPTH ? s : dropUnsaid(s,mark); /* a variable's words are cleared in the text that holds them */
+  return VAR_DEPTH ? s : dropUnsaid(s,mark,X); /* a variable's words are cleared in the text that holds them */
 }
 /* WHAT A COPY WRITES, and the first empty place in it, "" where there is none. */
 function fillForCopy(s,m,inL,X){
