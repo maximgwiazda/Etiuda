@@ -1088,7 +1088,7 @@ function inviteRefusedGenuine(doc, lead) {
 }
 
 module.exports = {
-  BLOB_MAX, TEAM_MAX, RATE_MAX, RATE_WINDOW_MS, PAD_FLOOR, NONCE_BYTES, TAG_BYTES, KEY_BYTES, AAD_LABEL, UPLOAD_PREFIX,
+  BLOB_MAX, TEAM_MAX, RATE_MAX, RATE_WINDOW_MS, PAD_FLOOR, NONCE_BYTES, TAG_BYTES, KEY_BYTES, LINE_TAG_BYTES, AAD_LABEL, UPLOAD_PREFIX,
   TO_PLACE_RE, toPlace, addressedTo,
   REASONS, refusal, isId, isDeskId, aadOf, padStep, frame, unframe, sealLines, linesOf, openLine, uploadBytes, signUpload, verifyUpload, verifySigned, seal, openBlob,
   REFUSED_PREFIX, REFUSED_KIND,

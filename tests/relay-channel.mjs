@@ -7,7 +7,7 @@
  * (a request and a team file sealed under the invitation's own key, in a place of its own) serves the invited desk and
  * nobody else; a relay address is followed only where an invitation pinned the lead (board 907), a relay file's own
  * ring pinning nobody (900i inverted); and an epoch move (F1): every remaining desk, live or offline, reaches the new epoch
- * by its own copy of the team file, and the desk taken off opens nothing of it. Once that move is loaded, a new file the
+ * by its own line in the team file, and the desk taken off opens nothing of it. Once that move is loaded, a new file the
  * dropped desk seals at the old epoch under the old team file is refused removed, through acceptBlob and through the
  * catch-up, and the kept desk's file at the new epoch is taken (944q, 944r); lifting that check accepts the old-epoch
  * file again (944s). A desk file is counted under the roster row for the key that signed it (944t); lifting that
@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 534; /* 529 and a4bk and its four plants; 528 and a4rx; 526 and 939s and its plant; 519 and a4r, a4rn, a4rm and the four plants of the waiting desk's reading; 511 and gap4b and het2b, the plants of the switch take-back and the seat file deletion; 509 and gap4 and het2, a switch inside the admit gap and the seat file after a sign out; 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
+const EXPECTED = 550; /* 534 and kl1 to kl9 with eight plants and old1 to old3, less rmo1d, rmo2d, rmo4b and rmo4c; 529 and a4bk and its four plants; 528 and a4rx; 526 and 939s and its plant; 519 and a4r, a4rn, a4rm and the four plants of the waiting desk's reading; 511 and gap4b and het2b, the plants of the switch take-back and the seat file deletion; 509 and gap4 and het2, a switch inside the admit gap and the seat file after a sign out; 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -764,10 +764,11 @@ if (partOn("p944")) {
       nonce: it.meta.nonce, signature: it.meta.sig, ciphertext: it.ct });
     const opensUnder = (tm, it, key) => B.openBlob({ blob: envOf(it), relayTeamId: tm.rt, epoch: it.meta.epoch, teamKey: key,
       trust: { lead: { keyId: LEAD.keyId, public: LEAD.pub }, desks: [] }, counters: {} }).ok;
-    /* A desk's copy as the lead makes it; null on a tree without copies, so each leg there says red for itself. */
-    const deskCopyOf = typeof C.deskCopyOf === "function" ? C.deskCopyOf : () => null;
-    const copyOf = (tm, d) => deskCopyOf(agreeWith(LB)(d.box.pub), { rt: tm.rt, teamId: tm.id, leadKeyId: LEAD.keyId, leadBox: LB.pub,
-      deskId: d.k.keyId, deskBox: d.box.pub });
+    /* A desk's own line as `box` and its peer make it, and whether the lead's newest team file at the relay has it. */
+    const lineBy = (dh, tm, d, epoch) => C.deskLineOf(dh, { rt: tm.rt, teamId: tm.id, leadKeyId: LEAD.keyId, leadBox: LB.pub, deskId: d.k.keyId, deskBox: d.box.pub, epoch });
+    const newestTeam = rt => R.stores.get(rt).dump().map(([k, v]) => [k, JSON.parse(v)]).filter(([k, v]) => k.startsWith("blob:") && v.writer === LEAD.keyId && !v.del && !v.place)
+      .map(([, v]) => ({ v, parts: B.linesOf(R.bucket.objects.get(v.obj)) })).filter(x => x.parts && x.parts.count).sort((a, b) => b.v.seq - a.v.seq)[0] || null;
+    const hasLine = (tm, d) => { const n = newestTeam(tm.rt); return !!n && n.parts.at(lineBy(agreeWith(LB)(d.box.pub), tm, d, n.v.epoch).tag) >= 0; };
     const wrapOf = (doc, d) => { const e = (doc && Array.isArray(doc.roster) ? doc.roster : []).find(r => r && r.desk && r.desk.id === d.k.keyId); return e ? e.wrap : null; };
 
     const KM1 = crypto.randomBytes(32), KM2 = crypto.randomBytes(32), KM3 = crypto.randomBytes(32);
@@ -801,7 +802,7 @@ if (partOn("p944")) {
     const d1Wrap = wrapOf(d1Doc, D1);
     check(allOne && epochIn(d1.mirror) === 2 && !!d1Wrap && d1Wrap.epoch === 2 && d1.held.get(2) && d1.held.get(2).equals(KM2)
       && read(d1.mirror, "lane.ec") === "{\"note\":\"Lane Board edition two\"}\n" && read(d1.mirror, "after.ec") !== null && d1.prog.state().pending.length === 0,
-      "944a f1: a live desk holding only the epoch-1 key opens the epoch-2 team file the lead sealed under the epoch-2 key, by its own copy, takes"
+      "944a f1: a live desk holding only the epoch-1 key opens the epoch-2 team file the lead sealed under the epoch-2 key, by its own line, takes"
       + " the new key from its own wrap and loads what waited for it: mirror epoch " + epochIn(d1.mirror) + ", its wrap " + (d1Wrap ? "of epoch " + d1Wrap.epoch : "absent")
       + ", key " + (d1.held.get(2) ? "held" : "absent")
       + ", the new edition " + (read(d1.mirror, "lane.ec") === "{\"note\":\"Lane Board edition two\"}\n" ? "loaded" : "missing") + ", pending "
@@ -850,31 +851,30 @@ if (partOn("p944")) {
       + ", pending " + d3b.prog.state().pending.length);
 
     /* D2, taken off: its own catch-up is refused, and everything the lead sent after the move, served to it by a relay that
-       kept it all, opens nothing: not under the old key, not under its own copy's key. */
+       kept it all, opens nothing: not under the old key, not under any line's key it can make. */
     const d2Said = d2.said.length;
     await settle(d2);
     const feed = feedOf(lead.sent, atMove);
-    const own2 = deskCopyOf(agreeWith(D2.box)(LB.pub), { rt: tm.rt, teamId: tm.id, leadKeyId: LEAD.keyId, leadBox: LB.pub, deskId: D2.k.keyId, deskBox: D2.box.pub });
-    /* Every key it can make: the old team key, and a copy key for each desk of the old roster it held, by its own agreement. */
+    /* Every key it can make: the old team key, and by its own agreement a line's key for each desk of the old roster it held, itself among them. */
     let old2 = null;
     try { old2 = JSON.parse(read(d2.mirror, C.TEAM_NAME)); } catch { old2 = null; }
-    const tries2 = [KM1].concat((old2 && Array.isArray(old2.roster) ? old2.roster : []).map(e => deskCopyOf(agreeWith(D2.box)(LB.pub),
-      { rt: tm.rt, teamId: tm.id, leadKeyId: LEAD.keyId, leadBox: LB.pub, deskId: e.desk.id, deskBox: e.desk.box })).filter(Boolean).map(c => c.key));
+    const rows2 = (old2 && Array.isArray(old2.roster) ? old2.roster : []).map(e => ({ k: { keyId: e.desk.id }, box: { pub: e.desk.box } }));
+    const tries2 = [KM1];
+    let tried2 = 0;
+    for (const it of feed) { const parts = B.linesOf(it.ct); for (const d of rows2) if (parts && parts.count) { tried2++; const k = B.openLine(parts, lineBy(agreeWith(D2.box)(LB.pub), tm, d, it.meta.epoch)); if (k) tries2.push(k); } }
     const opened = feed.filter(it => tries2.some(k => opensUnder(tm, it, k))).length;
     const before2 = d2.written.length;
     d2.prog.applyBatch(feed, { keyFor: e => d2.held.get(e) || null, agree: agreeWith(D2.box), self: { place: "desk:" + D2.k.keyId, box: D2.box.pub },
       onTeam: () => heed(d2.mirror, D2, d2.held, tm) });
-    check(feed.length >= 3 && tries2.length === 4 && opened === 0 && epochIn(d2.mirror) === 1 && !d2.held.get(2) && d2.written.length === before2 && read(d2.mirror, "after.ec") === null
+    check(feed.length >= 3 && tries2.length === 1 && tried2 === 6 && opened === 0 && epochIn(d2.mirror) === 1 && !d2.held.get(2) && d2.written.length === before2 && read(d2.mirror, "after.ec") === null
       && read(d2.mirror, "lane.ec") === "{\"note\":\"Lane Board edition one\"}\n" && d2.said.slice(d2Said).some(l => l.indexOf(B.REASONS.removed) >= 0),
       "944c the desk taken off opens nothing of the new epoch: its catch-up refused as removed, and of the lead's " + feed.length + " uploads after the move,"
-      + " served to it whole, " + opened + " open under any of the " + tries2.length + " keys it can make (the old team key, a copy key for each desk"
-      + " of the old roster by its own agreement); mirror epoch " + epochIn(d2.mirror) + ", the new key "
+      + " served to it whole, " + opened + " open under the old team key, and the " + tried2 + " lines it can name by its own agreement, one for each desk"
+      + " of the old roster, open nothing; mirror epoch " + epochIn(d2.mirror) + ", the new key "
       + (d2.held.get(2) ? "TAKEN" : "never held") + ", files written " + (d2.written.length - before2));
-    const copy2 = copyOf(tm, D2);
-    const live2 = copy2 ? R.stores.get(tm.rt).dump().map(([k, v]) => [k, JSON.parse(v)]).filter(([k, v]) => k.startsWith("blob:") && v.place === "invite:" + copy2.id) : [];
-    check(!!copy2 && !!own2 && copy2.id === own2.id && live2.length === 1 && live2[0][1].del === true,
-      "944h the copy the desk taken off had of the old file is superseded by the lead's signed deletion, the relay serving nothing else in its place: records "
-      + live2.length + (live2.length ? ", deletion " + live2[0][1].del : ""));
+    const at2 = newestTeam(tm.rt);
+    check(!!at2 && at2.parts.count === 3 && !hasLine(tm, D2) && hasLine(tm, D1) && hasLine(tm, D3),
+      "944h the file after the removal has a line for each desk kept and one for the lead, and none for the desk taken off: lines " + (at2 ? at2.parts.count : 0));
 
     /* A second move, the lead writing the new team file before it holds the new key: nothing of it goes out under the old
        one, so the desk taken off at it, holding that old key, opens nothing; once the lead holds the key, the kept desk follows. */
@@ -901,10 +901,9 @@ if (partOn("p944")) {
       + " off at it, served all the lead sent, stays at epoch " + epochIn(d3b.mirror) + " without the new key; the kept desk reaches epoch " + epochIn(d1.mirror)
       + " and loads the new file " + (read(d1.mirror, "third.ec") !== null ? "whole" : "NOT"));
 
-    /* The checks that make a blob open only under its own team, epoch and id hold for a copy too: D1's own copy served again
-       under a new id, or under another epoch, is dropped and said; a copy not signed by the pinned lead is refused. */
-    const copy1 = copyOf(tm, D1);
-    const mine = copy1 ? lead.sent.slice(atSecond).filter(u => u.meta.place === "invite:" + copy1.id && !u.meta.del).pop() : null;
+    /* The checks that make a blob open only under its own team, epoch and id hold for the lines' file too: the lead's own upload served
+       again under a new id, or under another epoch, is dropped and said; one whose lines are good and whose file is not the lead's is refused. */
+    const mine = lead.sent.slice(atSecond).filter(u => !u.meta.del && u.meta.epoch === 3 && B.linesOf(u.ct).count > 0).pop() || null;
     const d1Said = d1.said.length, d1Team = read(d1.mirror, C.TEAM_NAME);
     const inj = (meta, ct) => {
       const s = R.stores.get(tm.rt), seq = (s.get("seq") || 0) + 1, obj = tm.rt + "/" + meta.id + "/" + hex(8);
@@ -914,31 +913,32 @@ if (partOn("p944")) {
       s.put("seq", seq);
     };
     if (mine) {
-      const base = { epoch: mine.meta.epoch, writer: LEAD.keyId, counter: mine.meta.counter, sig: mine.meta.sig, nonce: mine.meta.nonce, place: mine.meta.place };
+      const base = { epoch: mine.meta.epoch, writer: LEAD.keyId, counter: mine.meta.counter, sig: mine.meta.sig, nonce: mine.meta.nonce };
       inj(Object.assign({}, base, { id: hex(16) }), mine.ct);
       inj(Object.assign({}, base, { id: hex(16), epoch: mine.meta.epoch + 1 }), mine.ct);
-      const forged = signDoc(JSON.parse(teamDoc(tm, 3, 9, [entry(tm, D1, KM3, 3)])), INTR);
-      const fake = B.seal({ relayTeamId: tm.rt, epoch: 3, teamKey: copy1.key, writer: { keyId: LEAD.keyId, privateKey: INTR.privateKey },
+      const forged = signDoc(JSON.parse(teamDoc(tm, 4, 9, [entry(tm, D1, KM3, 4)])), INTR), row = lineBy(agreeWith(LB)(D1.box.pub), tm, D1, 4);
+      const fake = B.seal({ relayTeamId: tm.rt, epoch: 4, teamKey: KM3, writer: { keyId: LEAD.keyId, privateKey: INTR.privateKey }, lines: B.sealLines([row], KM3),
         path: C.TEAM_NAME, body: JSON.stringify(forged), counter: Date.now() + 9e6, kind: "file" });
-      inj({ id: fake.id, epoch: 3, writer: LEAD.keyId, counter: fake.counter, sig: fake.signature, nonce: fake.nonce, place: mine.meta.place }, fake.ciphertext);
+      inj({ id: fake.id, epoch: 4, writer: LEAD.keyId, counter: fake.counter, sig: fake.signature, nonce: fake.nonce }, fake.ciphertext);
     }
     await settle(d1);
-    const copySaid = d1.said.slice(d1Said).filter(l => l.indexOf("own copy") >= 0 && l.indexOf(B.REASONS["bad-signature"]) >= 0).length;
-    check(!!mine && copySaid >= 3 && read(d1.mirror, C.TEAM_NAME) === d1Team,
-      "944e a desk's own copy served again under a new id or another epoch, and one in its place not signed by the pinned lead, are each dropped and"
-      + " said, the team file as it was: said " + copySaid);
+    const dropped = d1.said.slice(d1Said).filter(l => l.indexOf("a file from " + LEAD.keyId) >= 0 && l.indexOf(B.REASONS["bad-signature"]) >= 0).length;
+    check(!!mine && dropped >= 3 && read(d1.mirror, C.TEAM_NAME) === d1Team && !d1.held.get(4),
+      "944e the lead's team file and its lines served again under a new id or another epoch, and one whose lines are good but which the pinned lead did"
+      + " not sign, are each dropped and said, the team file as it was and no key kept: said " + dropped);
 
-    /* What the relay sees: no team id, catalog, box, wrap or team file name in the clear, and no copy's place a desk's id. */
+    /* What the relay sees: no team id, catalog, box, wrap or team file name in the clear, nothing in its files a desk's id, and no place but the root's. */
     const seen = R.stores.get(tm.rt).dump().map(([k, v]) => k + "=" + v).join("\n") + [...R.bucket.objects.values()].map(b => b.toString("latin1")).join("\n");
     let leadDoc = null;
     try { leadDoc = JSON.parse(read(lead.mirror, C.TEAM_NAME)); } catch { leadDoc = null; }
     const markers = [tm.id, "lane-board", "Lane Board", "etiuda-team", LB.pub, D1.box.pub, D2.box.pub, D3.box.pub,
       (wrapOf(leadDoc, D1) || { enc: "no wrap read" }).enc];
     const places = R.stores.get(tm.rt).dump().map(([, v]) => JSON.parse(v)).filter(v => v && typeof v.place === "string").map(v => v.place);
-    const named = places.filter(p => [D1, D2, D3].some(d => p.indexOf(d.k.keyId) >= 0 || p.indexOf(d.box.pub.slice(0, 32)) >= 0));
-    check(markers.every(w => seen.indexOf(w) < 0) && places.length >= 3 && named.length === 0,
-      "944f the relay keeps the copies and the moves in nothing it can read: none of " + markers.length + " markers in its store or bucket, "
-      + places.length + " copy places, " + named.length + " naming a desk");
+    const kept = [...R.bucket.objects.entries()].filter(([k]) => k.startsWith(tm.rt + "/")).map(([, b]) => b);
+    const named = [D1, D2, D3].filter(d => kept.some(b => b.indexOf(d.k.keyId) >= 0 || b.indexOf(Buffer.from(d.k.keyId.slice(2), "hex")) >= 0 || b.indexOf(Buffer.from(d.box.pub, "hex")) >= 0));
+    check(markers.every(w => seen.indexOf(w) < 0) && places.filter(p => p.startsWith("invite:")).length === 0 && kept.length >= 3 && named.length === 0,
+      "944f the relay keeps the lines and the moves in nothing it can read: none of " + markers.length + " markers in its store or bucket, no copy of the team file beside it, and of "
+      + kept.length + " files " + named.length + " desks named");
     await lead.ch.stop(); await d1.ch.stop(); await d2.ch.stop();
 
     /* RETIRED 945b ("a desk that read the invitation's copy before going offline joins the same way with an invitation naming no box,
@@ -947,14 +947,13 @@ if (partOn("p944")) {
 
     /* ---- the scenarios on F1, each a team of its own: a desk added after a move,
        a desk whose box changed, a desk taken off and put back inside the relay's 30-day keep and past it, each reaching the
-       next epoch by its own copy with no step by anyone; a file deleted and written again past that keep (N3 of the outside
-       review of 2026-10-18); and the binding of a copy's key and place to every field it names. ---- */
+       next epoch by its own line with no step by anyone; a file deleted and written again past that keep (N3 of the outside
+       review); and the binding of a line's key and tag to every field it names. ---- */
     const DAY = 24 * 60 * 60 * 1000;
     const reached = (d, epoch, key, file, text) => epochIn(d.mirror) === epoch && !!d.held.get(epoch) && d.held.get(epoch).equals(key)
       && read(d.mirror, file) === text && d.prog.state().pending.length === 0;
     const where = (d, epoch, file, text) => "mirror epoch " + epochIn(d.mirror) + ", key " + (d.held.get(epoch) ? "held" : "absent")
       + ", the new file " + (read(d.mirror, file) === text ? "loaded" : "missing") + ", pending " + d.prog.state().pending.length;
-    const atPlace = (rt, id) => R.stores.get(rt).dump().map(([k, v]) => [k, JSON.parse(v)]).filter(([k, v]) => k.startsWith("blob:") && v.place === "invite:" + id).map(([, v]) => v);
 
     /* S-add: a desk added at epoch 2 rev 2, its mirror and the epoch-2 key as an invitation leaves them; then a move to epoch 3. */
     {
@@ -983,12 +982,12 @@ if (partOn("p944")) {
       await settle(la);
       await settle(an);
       check(atTwo === 2 && reached(an, 3, KM3, "added.ec", ADDED),
-        "944i S-add: a desk added at epoch 2 rev 2 holding only that epoch's key reaches epoch 3 by its own copy at the next move: at the add epoch "
+        "944i S-add: a desk added at epoch 2 rev 2 holding only that epoch's key reaches epoch 3 by its own line at the next move: at the add epoch "
         + atTwo + "; after the move " + where(an, 3, "added.ec", ADDED));
       await la.ch.stop(); await an.ch.stop();
     }
 
-    /* S-box: a desk's box changes, the lead names the new box at rev 2, then a move; the copy at the old box's place is let go. */
+    /* S-box: a desk's box changes, the lead names the new box at rev 2, then a move; the file has a line for the new box and none for the old. */
     {
       const tb = await makeTeam();
       const B1 = desk(), BB = desk();
@@ -1014,12 +1013,10 @@ if (partOn("p944")) {
       put(lb.mirror, "boxed.ec", BOXED);
       await settle(lb);
       await settle(bb2);
-      const oldCopy = copyOf(tb, BB), newCopy = copyOf(tb, BB2);
-      const oldPlace = oldCopy ? atPlace(tb.rt, oldCopy.id) : [], newPlace = newCopy ? atPlace(tb.rt, newCopy.id) : [];
-      check(reached(bb2, 2, KM2, "boxed.ec", BOXED) && oldPlace.length === 1 && oldPlace[0].del === true && newPlace.length === 1 && newPlace[0].del === false,
-        "944j S-box: a desk whose box changed, the lead naming the new box at rev 2, reaches the next epoch by the copy at its new box's place: "
-        + where(bb2, 2, "boxed.ec", BOXED) + "; the old box's place " + oldPlace.map(v => (v.del ? "a deletion" : "a copy")).join(", ")
-        + ", the new box's " + newPlace.map(v => (v.del ? "a deletion" : "a copy")).join(", "));
+      const oldLine = hasLine(tb, BB), newLine = hasLine(tb, BB2);
+      check(reached(bb2, 2, KM2, "boxed.ec", BOXED) && !oldLine && newLine,
+        "944j S-box: a desk whose box changed, the lead naming the new box at rev 2, reaches the next epoch by the new box's line: "
+        + where(bb2, 2, "boxed.ec", BOXED) + "; a line for the old box " + oldLine + ", for the new " + newLine);
       await lb.ch.stop(); await bb2.ch.stop();
     }
 
@@ -1047,9 +1044,7 @@ if (partOn("p944")) {
       fs.unlinkSync(path.join(lr.mirror, "page.ec"));
       await settle(lr);
       await settle(r1);
-      const copy = copyOf(tr, RR);
-      const off = copy ? atPlace(tr.rt, copy.id) : [];
-      const letGo = off.length === 1 && off[0].del === true && read(r1.mirror, "page.ec") === null;
+      const letGo = !hasLine(tr, RR) && hasLine(tr, R1) && read(r1.mirror, "page.ec") === null;
       R.clock.now += days * DAY;
       await settle(lr, r1);
       lr.held.set(3, KM3);
@@ -1065,43 +1060,45 @@ if (partOn("p944")) {
       rb.ch.start();
       await settle(rb);
       await settle(r1);
-      const on = copy ? atPlace(tr.rt, copy.id) : [];
       const out = { one, letGo, back: reached(rb, 3, KM3, "back.ec", BACK), again: read(r1.mirror, "page.ec") === AGAIN,
-        onPlace: on.map(v => (v.del ? "a deletion" : "a copy")).join(", ") || "nothing", copyLive: on.length === 1 && on[0].del === false,
+        lineBack: hasLine(tr, RR),
         quiet: lr.sent.length === quiet, waits: lr.said.slice(saidAt).filter(l => l.indexOf(B.REASONS.superseded) >= 0).length,
         where: where(rb, 3, "back.ec", BACK), extra: lr.sent.length - quiet };
       await lr.ch.stop(); await r1.ch.stop(); await rb.ch.stop();
       return out;
     }
     const inKeep = await readd("s-readd", 0);
-    check(inKeep.one && inKeep.letGo && inKeep.back && inKeep.copyLive && inKeep.quiet,
-      "944k S-readd: a desk taken off at epoch 2 and put back at epoch 3 with the same box reaches epoch 3 by its own copy: " + inKeep.where
-      + "; its place holds " + inKeep.onPlace);
+    check(inKeep.one && inKeep.letGo && inKeep.back && inKeep.lineBack && inKeep.quiet,
+      "944k S-readd: a desk taken off at epoch 2 and put back at epoch 3 with the same box reaches epoch 3 by its own line: " + inKeep.where);
     const late = await readd("s-readd-late", 31);
-    check(late.one && late.letGo && late.back && late.copyLive && late.quiet && late.waits === 0,
-      "944m S-readd-late: the same, the relay's clock 31 days on before the re-add, its copy's deletion pruned past the keep: the desk reaches"
-      + " epoch 3 by its own copy with no step by anyone and no upload repeated: " + late.where + "; its place holds " + late.onPlace
+    check(late.one && late.letGo && late.back && late.lineBack && late.quiet && late.waits === 0,
+      "944m S-readd-late: the same, the relay's clock 31 days on before the re-add: the desk reaches"
+      + " epoch 3 by its own line with no step by anyone and no upload repeated: " + late.where
       + "; the lead said superseded " + late.waits + " time(s), uploads on a settled cycle " + late.extra);
     check(late.again && inKeep.again,
       "944o N3: a page the lead let go and wrote again 31 days on, its deletion pruned past the keep, reaches a desk that stayed, as it"
       + " does inside the keep: past the keep " + (late.again ? "arrived" : "NOT ARRIVED") + ", inside it " + (inKeep.again ? "arrived" : "NOT ARRIVED"));
 
-    /* A copy's key and place are bound to every field deskCopyOf names: change any one alone and both change; a field with a
-       newline or out of its shape, or an all-zero agreement, makes nothing; the same inputs make the same copy. */
+    /* A line's key and tag are bound to every field deskLineOf names, the lead's own line's likewise: change any one alone and both change;
+       a field with a newline or out of its shape, or an all-zero agreement, makes nothing; the same inputs make the same line. */
     {
       const dh = crypto.randomBytes(32);
-      const base = { rt: hex(16), teamId: "t-" + hex(8), leadKeyId: "lane-lead", leadBox: boxPair().pub, deskId: keyPair(true).keyId, deskBox: boxPair().pub };
-      const alt = { rt: hex(16), teamId: "t-" + hex(8), leadKeyId: "lane-lead-two", leadBox: boxPair().pub, deskId: keyPair(true).keyId, deskBox: boxPair().pub };
-      const a = deskCopyOf(dh, base), same = deskCopyOf(Buffer.from(dh), Object.assign({}, base));
-      const moved = Object.keys(alt).map(k => [k, deskCopyOf(dh, Object.assign({}, base, { [k]: alt[k] }))]).concat([["dh", deskCopyOf(crypto.randomBytes(32), base)]]);
-      const apart = moved.filter(([, c]) => !!a && !!c && c.id !== a.id && !c.key.equals(a.key)).map(([k]) => k);
-      const ids = new Set(moved.map(([, c]) => (c ? c.id : "none")));
-      const bent = Object.keys(base).filter(k => deskCopyOf(dh, Object.assign({}, base, { [k]: base[k] + "\n" })) === null);
-      check(!!a && !!same && same.id === a.id && same.key.equals(a.key) && apart.length === 7 && ids.size === 7 && bent.length === 6
-        && deskCopyOf(Buffer.alloc(32), base) === null && deskCopyOf(dh.subarray(0, 31), base) === null,
-        "944n a copy's key and place are bound to the relay team, the team, the lead's key, the lead's box, the desk and the desk's box: of 7 inputs"
-        + " each changed alone " + apart.length + " move both (" + apart.join(", ") + "); of 6 with a trailing newline " + bent.length
-        + " make nothing; the same inputs " + (same && a && same.id === a.id ? "the same copy" : "ANOTHER") + "; an all-zero or short agreement nothing");
+      const one = () => ({ rt: hex(16), teamId: "t-" + hex(8), leadBox: boxPair().pub, deskId: keyPair(true).keyId, deskBox: boxPair().pub });
+      const base = Object.assign(one(), { leadKeyId: "lane-lead", epoch: 2 }), alt = Object.assign(one(), { leadKeyId: "lane-lead-two", epoch: 3 });
+      const bound = (make, fields) => {
+        const a = make(dh, base), same = make(Buffer.from(dh), Object.assign({}, base));
+        const moved = fields.map(k => [k, make(dh, Object.assign({}, base, { [k]: alt[k] }))]).concat([["dh", make(crypto.randomBytes(32), base)]]);
+        const apart = moved.filter(([, c]) => !!a && !!c && !c.tag.equals(a.tag) && !c.key.equals(a.key)).map(([k]) => k);
+        const bent = fields.filter(k => make(dh, Object.assign({}, base, { [k]: base[k] + "\n" })) === null);
+        return { ok: !!a && !!same && a.tag.length === 16 && a.key.length === 32 && same.tag.equals(a.tag) && same.key.equals(a.key) && apart.length === fields.length + 1
+          && new Set(moved.map(([, c]) => (c ? c.tag.toString("hex") : "none"))).size === fields.length + 1 && bent.length === fields.length
+          && make(Buffer.alloc(32), base) === null && make(dh.subarray(0, 31), base) === null, apart, bent };
+      };
+      const desk = bound(C.deskLineOf, ["rt", "teamId", "leadKeyId", "leadBox", "deskId", "deskBox", "epoch"]), own = bound(C.leadLineOf, ["rt", "teamId", "leadKeyId", "leadBox", "epoch"]);
+      check(desk.ok && own.ok && !C.deskLineOf(dh, base).key.equals(C.leadLineOf(dh, base).key),
+        "944n a line's key and tag are bound to the relay team, the team, the lead's key and box, the epoch and, for a desk's, the desk and its box: each input"
+        + " changed alone moves both (" + desk.apart.join(", ") + "; the lead's own " + own.apart.join(", ") + "); each with a trailing newline makes nothing (" + desk.bent.length + " and "
+        + own.bent.length + "); the same inputs make the same line; an all-zero or short agreement nothing");
     }
   } catch (e) {
     check(false, "harness: " + (e && e.stack ? e.stack : e));
@@ -1261,7 +1258,7 @@ if (partOn("p946")) {
       : roots++ ? TAKEN : refusal("replay-counter")), { cycles: 2, who: LEAD, place: "root", files: { [C.TEAM_NAME]: fTeam },
       inviteKeys: [{ id: hex(16), key: crypto.randomBytes(32) }] });
     const rootSent = copyStop.st.sent[C.TEAM_NAME];
-    const copyWaits = copyStop.said.filter(l => l.indexOf("a copy of " + C.TEAM_NAME + " for one desk or invitation waits, and goes once this lifts: "
+    const copyWaits = copyStop.said.filter(l => l.indexOf("a copy of " + C.TEAM_NAME + " for one invitation waits, and goes once this lifts: "
       + B.REASONS["outside-place"]) === 0).length;
     check(roots === 2 && !!rootSent && rootSent.sha === sha(Buffer.from(fTeam, "utf8")) && !copyStop.st.refused[C.TEAM_NAME]
       && Object.keys(copyStop.st.sentInv).length === 0 && copyWaits === 1,
@@ -2808,7 +2805,7 @@ if (deskOn()) try {
   markPart("p944g");
 
   /* F1 through the desk's own shell: the lead's Studio lends its box's agreement, takes a desk off with a new key, and this
-     desk, holding only the first key, reaches the new epoch by itself: its own copy of the team file, its wrap opened by
+     desk, holding only the first key, reaches the new epoch by itself: its own line in the team file, its wrap opened by
      heedTeam, and the edition sealed under the new key loaded. */
   
   {
@@ -2843,7 +2840,7 @@ if (deskOn()) try {
       const chNow = D.api.relayRun();
       const pendingNow = chNow ? chNow.program.state().pending.length : -1;
       check(onRev3 && moved && seenEpoch === 2 && pendingNow === 0,
-        "944g f1 in the desk's own shell: the lead takes another desk off with a new key, and this desk, holding only the first, opens its own copy of"
+        "944g f1 in the desk's own shell: the lead takes another desk off with a new key, and this desk, holding only the first, opens by its own line"
         + " the new team file, keeps the new key from its wrap and loads the edition sealed under it: " + (moved ? "edition 3 loaded" : "edition "
         + factsOf(D.api.readCatalog() || "") + " still") + ", epoch heeded " + seenEpoch + ", pending " + pendingNow);
       await studio2.stop();
@@ -2907,7 +2904,7 @@ if (deskOn()) try {
         return factsOf(G.api.readCatalog() || "") === 1; }, 30000);
       check(!took.refused && boxKept && asked && heldNone && atLead && copyGone && joined,
         "945c f6 in the desk's own shell: a relay invitation naming the lead's box, the request sent before the lead put up any copy, the desk"
-        + " offline while it is admitted and the invitation let go; back, it finds its own copy by that box and loads the edition: box "
+        + " offline while it is admitted and the invitation let go; back, it finds its own line by that box and loads the edition: box "
         + (boxKept ? "kept" : "not kept") + ", request " + (asked ? "sent" : "not sent") + " holding " + (heldNone ? "no team file" : "a team file")
         + ", at the lead " + atLead + ", the invitation's copy " + (copyGone ? "let go" : "still served") + ", then "
         + (joined ? "edition 1 loaded" : "nothing loaded: " + G.said.filter(l => l.indexOf("relay") >= 0).slice(-2).join(" / ")));
@@ -4019,14 +4016,14 @@ if (deskOn()) try {
   }
   /* 939j, finding 2 (3) for a key that may be in other hands: the lead hands the team to a new
      key that makes a fresh box, then moves it to a new team key, while the desk is away. The desk, holding only the old box's
-     public half, does not open the new lead's copies, and stays on the old lead and the first key. And the old key's holder,
+     public half, finds no line of the new lead's for it, and stays on the old lead and the first key. And the old key's holder,
      with the old box, the first team key and the old signing key, opens nothing uploaded from the epoch move on: no blob under
-     the first key, and no copy it can agree for the desk with the old box. The same search with the box the lead used finds
-     the desk's copy and opens it, so a miss is a miss and not a search that finds nothing. `keep` (939k): the lead keeps the
-     old box, as 939d does, and the old key's holder then finds and opens the desk's copy of the new key's file. */
+     the first key, and no line it can agree for the desk with the old box. The same search with the box the lead used finds
+     the desk's line and opens it, so a miss is a miss and not a search that finds nothing. `keep` (939k): the lead keeps the
+     old box, as 939d does, and the old key's holder then finds and opens the desk's line of the new key's file. */
   function aesOpens(it, rt, key) {
     try {
-      const ct = it.ct, k = Buffer.from(key);
+      const ct = B.linesOf(it.ct).sealed, k = Buffer.from(key);
       const aad = B.aadOf({ relayTeamId: rt, epoch: it.meta.epoch, id: it.meta.id, supersedes: it.meta.supersedes, writerKeyId: it.meta.writer, counter: it.meta.counter });
       if (!aad || k.length !== B.KEY_BYTES || ct.length < B.TAG_BYTES || !/^[0-9a-f]{24}$/.test(String(it.meta.nonce))) return false;
       const d = crypto.createDecipheriv("aes-256-gcm", k, Buffer.from(it.meta.nonce, "hex"), { authTagLength: B.TAG_BYTES });
@@ -4037,7 +4034,7 @@ if (deskOn()) try {
     } catch { return false; }
   }
   async function handoverAwayFresh(tag, keep) {
-    const out = { synced: false, moved: 0, now: null, notes: [], after: 0, underOld: 0, oldCopies: 0, oldCopyOpens: 0, newCopies: 0, newCopyOpens: 0 };
+    const out = { synced: false, moved: 0, now: null, notes: [], after: 0, underOld: 0, oldLines: 0, oldLineOpens: 0, newLines: 0, newLineOpens: 0 };
     const s = await relayDeskScene(tag);
     try {
       out.synced = !!s.synced;
@@ -4066,13 +4063,13 @@ if (deskOn()) try {
       const after = s.sent.slice(atMove).filter(u => !u.meta.del);
       out.after = after.length;
       out.underOld = after.filter(u => aesOpens(u, s.rt, key1)).length;
-      const copyWith = (box, writer) => C.deskCopyOf(agreeWith(box)(s.me.box), { rt: s.rt, teamId: s.team, leadKeyId: writer.keyId, leadBox: box.pub,
-        deskId: s.me.id, deskBox: s.me.box });
-      const copies = box => [LEAD, NEXT].map(w => copyWith(box, w)).filter(Boolean);
-      out.oldCopies = copies(OLDBOX).reduce((n, c) => n + after.filter(u => u.meta.place === "invite:" + c.id).length, 0);
-      out.oldCopyOpens = copies(OLDBOX).reduce((n, c) => n + after.filter(u => u.meta.place === "invite:" + c.id && aesOpens(u, s.rt, c.key)).length, 0);
-      out.newCopies = copies(s.boxNow).reduce((n, c) => n + after.filter(u => u.meta.place === "invite:" + c.id).length, 0);
-      out.newCopyOpens = copies(s.boxNow).reduce((n, c) => n + after.filter(u => u.meta.place === "invite:" + c.id && aesOpens(u, s.rt, c.key)).length, 0);
+      const lines = box => after.flatMap(u => [LEAD, NEXT].map(w => {
+        const parts = B.linesOf(u.ct), row = C.deskLineOf(agreeWith(box)(s.me.box), { rt: s.rt, teamId: s.team, leadKeyId: w.keyId, leadBox: box.pub, deskId: s.me.id, deskBox: s.me.box, epoch: u.meta.epoch });
+        return parts && parts.count && row && parts.at(row.tag) >= 0 ? { key: B.openLine(parts, row), u } : null;
+      })).filter(Boolean);
+      const opens = list => list.filter(x => x.key && aesOpens(x.u, s.rt, x.key)).length;
+      out.oldLines = lines(OLDBOX).length; out.oldLineOpens = opens(lines(OLDBOX));
+      out.newLines = lines(s.boxNow).length; out.newLineOpens = opens(lines(s.boxNow));
       deskTransport.down = false;
       const settled = n => keep ? n.pin === "the new lead" && n.epoch === 2 : false;
       await until(async () => { await s.pump(); return settled(deskNow(s, NEXT, span)); }, keep ? 30000 : 2500);
@@ -4152,11 +4149,11 @@ if (deskOn()) try {
     }
   }
   /* 939q and 939r, E1 on the lead box: the ways out of being left behind, each from
-     939l's scene once the desk is left. "recopy" (939r): the lead puts up one copy for the desk at the place the box the desk holds names, as
+     939l's scene once the desk is left. "reline" (939r): the lead puts the team file up again with a line for the box the desk holds, as
      a program holding that box and the new key could; the desk's two files reach the lead's mirror, opened. "key" (939s): the new key comes
      with the person's sign-in alone (teamKeyTake), the lead doing nothing. */
   async function strandedWayOut(tag, way, app, ceiling) {
-    const out = { synced: false, moved: 0, before: "", taken: "", recopy: 0, arrived: false, said: 0, epoch: null, pin: "", row: "" };
+    const out = { synced: false, moved: 0, before: "", taken: "", reline: 0, arrived: false, said: 0, epoch: null, pin: "", row: "" };
     const s = await relayDeskScene(tag, app);
     try {
       out.synced = !!s.synced;
@@ -4171,13 +4168,11 @@ if (deskOn()) try {
       const asked = deskTransport.log.length;
       if (way === "key") s.Dk.api.teamKeyTake({ team: s.team, epoch: 2, key: a.key2 });
       else {
-        const copy = C.deskCopyOf(agreeWith(a.oldBox)(s.me.box), { rt: s.rt, teamId: s.team, leadKeyId: NEXT.keyId, leadBox: a.oldBox.pub,
-          deskId: s.me.id, deskBox: s.me.box });
-        /* Sealed as the channel seals a copy (sealOut): no place in the seal, the copy's place on the blob. */
-        const b = B.seal({ relayTeamId: s.rt, epoch: 2, teamKey: copy.key, writer: { keyId: NEXT.keyId, privateKey: NEXT.privateKey },
-          path: C.TEAM_NAME, body: read(s.sMirror, C.TEAM_NAME), counter: Date.now(), place: null, kind: "file" });
-        b.place = "invite:" + copy.id;
-        out.recopy = await putRaw(s.rt, NEXT, b);
+        const row = C.deskLineOf(agreeWith(a.oldBox)(s.me.box), { rt: s.rt, teamId: s.team, leadKeyId: NEXT.keyId, leadBox: a.oldBox.pub,
+          deskId: s.me.id, deskBox: s.me.box, epoch: 2 });
+        const b = B.seal({ relayTeamId: s.rt, epoch: 2, teamKey: a.key2, writer: { keyId: NEXT.keyId, privateKey: NEXT.privateKey }, lines: B.sealLines([row], a.key2),
+          path: C.TEAM_NAME, body: read(s.sMirror, C.TEAM_NAME), counter: Date.now(), place: "root", kind: "file" });
+        out.reline = await putRaw(s.rt, NEXT, b);
       }
       const arrived = () => read(s.sMirror, a.own + "away.json") !== null && read(s.sMirror, a.own + "back.json") !== null;
       await until(async () => { await s.pump(); return arrived(); }, ceiling || 30000);
@@ -4199,10 +4194,10 @@ if (deskOn()) try {
   }
   /* 939zb and 939zc, the catch on the merge: a desk is judged left behind only after a catch-up
      that read the whole list, never one that ran out at the round cap. The scene of 939L (the old box kept, so a whole read follows
-     the new key), with one more copy by the new key at the second epoch for a desk not in this scene. The desk's list is served
-     through a stand-in (the hooks' fetch) that puts the new key's root files of the second epoch and that copy first, then a
+     the new key), with one more team file by the new key at the second epoch, its one line for a desk not in this scene. The desk's list is served
+     through a stand-in (the hooks' fetch) that puts that file first, then a
      million entries that are left out as of no size (1000 pages of 1000, the cap), then the rest in the relay's own order: the
-     handover, this desk's own copy and the files after them. Every since/ the desk asks while the stand-in is armed is counted.
+     handover, the team file with this desk's own line and the files after them. Every since/ the desk asks while the stand-in is armed is counted.
      After one cycle the desk has read exactly to the cap, has not been judged left behind and has said nothing; the cycles after
      read on, follow the new key at the second epoch, and say nothing. */
   async function strandCapped(tag, app) {
@@ -4267,13 +4262,13 @@ if (deskOn()) try {
       put(s.sMirror, C.TEAM_NAME, s.doc({ epoch: 2, rev: 1, roster: [s.entry(key2, 2)], lead: NEXT, box: s.boxNow, handover: [step], ring: [LEAD, NEXT] }));
       put(s.sMirror, "board.ec", JSON.stringify(s.Dk.api.sealCatalog(key2, s.team, 2, s.catalog(2, NEXT, "edition two"))));
       await s.studio.kick(); await s.studio.idle();
-      const extra = hex(16);
-      const b = B.seal({ relayTeamId: s.rt, epoch: 2, teamKey: crypto.randomBytes(32), writer: { keyId: NEXT.keyId, privateKey: NEXT.privateKey },
-        path: C.TEAM_NAME, body: read(s.sMirror, C.TEAM_NAME), counter: Date.now(), place: null, kind: "file" });
-      b.place = "invite:" + extra;
+      const strange = crypto.randomBytes(32);
+      const b = B.seal({ relayTeamId: s.rt, epoch: 2, teamKey: strange, writer: { keyId: NEXT.keyId, privateKey: NEXT.privateKey },
+        lines: B.sealLines([{ tag: crypto.randomBytes(16), key: crypto.randomBytes(32) }], strange),
+        path: C.TEAM_NAME, body: read(s.sMirror, C.TEAM_NAME), counter: Date.now(), place: "root", kind: "file" });
       out.extra = await putRaw(s.rt, NEXT, b);
       const said = () => s.Dk.said.filter(l => l.indexOf(C.STRANDED_SAID || "the line is not exported") >= 0).length;
-      v.first = m => !!m && m.writer === NEXT.keyId && m.epoch === 2 && (m.place === undefined || m.place === null || m.place === "root" || m.place === "invite:" + extra);
+      v.first = m => !!m && m.id === b.id;
       v.onCap = () => {
         const c = s.Dk.api.relayRun();
         return { rounds: v.rounds, reached: v.reached, said: said(), left: c && typeof c.stranded === "function" && c.stranded() ? "left behind" : "not left behind" };
@@ -4662,25 +4657,25 @@ if (deskOn()) try {
         + " and the product file is never written: " + c.detail + ", sha " + (c.back ? "restored" : "differs"));
       const d = await run(handoverAway, "939d");
       check(!!d.x && d.x.ok === true,
-        "939d a desk away across a handover and an epoch move, the lead keeping the team's box, finds its own copy under the new key, follows"
+        "939d a desk away across a handover and an epoch move, the lead keeping the team's box, finds its own line under the new key, follows"
         + " it and opens the second key's edition, head and span: " + sceneText(d.x, d.err));
-      const e = await liftApp("plant:copy-by-writer", async app => { const x = await handoverAway("939e", app, 8000); return x.synced && x.moved === 200 && x.now && x.now.pin === "the old lead" && x.now.epoch === 1; });
-      check(e.turned && e.back, "939e lifting plant:copy-by-writer leaves the desk that was away on the old lead and the first key, its copy"
+      const e = await liftApp("plant:line-by-writer", async app => { const x = await handoverAway("939e", app, 8000); return x.synced && x.moved === 200 && x.now && x.now.pin === "the old lead" && x.now.epoch === 1; });
+      check(e.turned && e.back, "939e lifting plant:line-by-writer leaves the desk that was away on the old lead and the first key, its line"
         + " unfound, and the product file is never written: " + e.detail + ", sha " + (e.back ? "restored" : "differs"));
       const j = await run(handoverAwayFresh, "939j", false);
       const jText = x => (x ? "synced " + x.synced + ", relay move " + x.moved + ", " + nowText(x.now) + ", uploads from the epoch move " + x.after
-        + ", opened under the first key " + x.underOld + ", copies found with the old box " + x.oldCopies + " (opened " + x.oldCopyOpens
-        + "), with the box the lead used " + x.newCopies + " (opened " + x.newCopyOpens + ")" : "");
+        + ", opened under the first key " + x.underOld + ", lines found with the old box " + x.oldLines + " (opened " + x.oldLineOpens
+        + "), with the box the lead used " + x.newLines + " (opened " + x.newLineOpens + ")" : "");
       check(!!j.x && j.x.synced && j.x.moved === 200 && !!j.x.now && j.x.now.pin === "the old lead" && j.x.now.epoch === 1
-        && j.x.now.head !== "Second key edition" && j.x.after > 0 && j.x.underOld === 0 && j.x.oldCopies === 0 && j.x.oldCopyOpens === 0
-        && j.x.newCopies >= 1 && j.x.newCopyOpens >= 1,
-        "939j a desk away across a handover to a key with a fresh box and an epoch move does not open the new lead's copies with the old box,"
-        + " and the old key's holder opens nothing uploaded from the epoch move on, where the box the lead used finds the desk's copy: "
+        && j.x.now.head !== "Second key edition" && j.x.after > 0 && j.x.underOld === 0 && j.x.oldLines === 0 && j.x.oldLineOpens === 0
+        && j.x.newLines >= 1 && j.x.newLineOpens >= 1,
+        "939j a desk away across a handover to a key with a fresh box and an epoch move finds no line of the new lead's with the old box,"
+        + " and the old key's holder opens nothing uploaded from the epoch move on, where the box the lead used finds the desk's line: "
         + jText(j.x) + (j.err ? ", " + j.err : ""));
       const k = await run(handoverAwayFresh, "939k", true);
-      check(!!k.x && k.x.synced && k.x.moved === 200 && k.x.underOld === 0 && k.x.oldCopies >= 1 && k.x.oldCopyOpens >= 1 && !!k.x.now
+      check(!!k.x && k.x.synced && k.x.moved === 200 && k.x.underOld === 0 && k.x.oldLines >= 1 && k.x.oldLineOpens >= 1 && !!k.x.now
         && k.x.now.pin === "the new lead" && k.x.now.epoch === 2,
-        "939k the same scene with the old box kept: the desk follows (as 939d), and the old key's holder finds and opens the desk's copy of the"
+        "939k the same scene with the old box kept: the desk follows (as 939d), and the old key's holder finds and opens the desk's line of the"
         + " new key's file with the old box, the trade the fresh box closes: " + jText(k.x) + (k.err ? ", " + k.err : ""));
       const lText = x => (x ? "synced " + x.synced + ", relay move " + x.moved + ", uploads from its return " + x.puts + ", line said " + x.said
         + ", team file epoch " + x.epoch + ", pin " + x.pin + ", row " + x.row + (x.rowAfter ? ", dismissed " + x.rowAfter : "")
@@ -4708,16 +4703,16 @@ if (deskOn()) try {
       check(p.turned && p.back, "939p lifting plant:stranded-row holds the files and says the line, but the team's row carries no notice, and the"
         + " product file is never written: " + p.detail + ", sha " + (p.back ? "restored" : "differs"));
       const wText = x => (x ? "synced " + x.synced + ", relay move " + x.moved + ", " + x.before
-        + (x.taken ? ", after leaving " + x.taken : "") + (x.recopy ? ", the re-copy put " + x.recopy : "") + ", its two files "
+        + (x.taken ? ", after leaving " + x.taken : "") + (x.reline ? ", the file put again " + x.reline : "") + ", its two files "
         + (x.arrived ? "at the lead" : "not at the lead") + ", line said " + x.said + ", team file epoch " + x.epoch + ", pin " + x.pin + ", row " + x.row
         + (x.notes ? ", " + x.notes : "") : "");
       const freed = x => left(x) && x.before === "left behind" && x.arrived && x.said === 1 && x.epoch === 2 && x.pin === "the new lead" && x.row === "none";
-      const r = await run(strandedWayOut, "939r-recopy", "recopy");
-      check(freed(r.x) && r.x.recopy === 200,
-        "939r a desk left behind whose copy the lead puts up again at the place its box names lands the new key's team file, follows it, puts"
+      const r = await run(strandedWayOut, "939r-reline", "reline");
+      check(freed(r.x) && r.x.reline === 200,
+        "939r a desk left behind for which the lead puts the team file up again with a line for the box it holds lands the new key's team file, follows it, puts"
         + " its own files up and loses the row's notice: " + wText(r.x) + (r.err ? ", " + r.err : ""));
       const sk = await run(strandedWayOut, "939s-key", "key");
-      check(freed(sk.x) && sk.x.recopy === 0 && sk.x.edition === "re-signed rev 2" && sk.x.askedLead === 0,
+      check(freed(sk.x) && sk.x.reline === 0 && sk.x.edition === "re-signed rev 2" && sk.x.askedLead === 0,
         "939s a desk off for both the handover and the key change, handed the new key with its person's sign-in, reads the list again, follows the"
         + " new lead and opens the catalog, nothing asked of the lead: " + wText(sk.x) + ", edition " + sk.x.edition + ", asked the lead " + sk.x.askedLead + (sk.err ? ", " + sk.err : ""));
       const s2 = await liftApp("plant:behind-relist", async app => {
@@ -4726,19 +4721,19 @@ if (deskOn()) try {
       });
       check(s2.turned && s2.back, "939t lifting plant:behind-relist leaves it behind with the key in hand, the lead's file never asked for again, and the product file is never written: " + s2.detail);
       const x2 = await liftApp("plant:stranded-out-recopy", async app => {
-        const x = await strandedWayOut("939x", "recopy", app, 8000);
-        return left(x) && x.before === "left behind" && x.recopy === 200 && !x.arrived && x.row === "{\"seen\":false}";
+        const x = await strandedWayOut("939x", "reline", app, 8000);
+        return left(x) && x.before === "left behind" && x.reline === 200 && !x.arrived && x.row === "{\"seen\":false}";
       });
       check(x2.turned && x2.back && x2.sites === 2, "939x lifting plant:stranded-out-recopy, both lines that end the state for 939r at once (following"
-        + " a handover, and a team file landed at the epoch above), keeps the desk left behind after the lead's re-copy, its files not at the"
+        + " a handover, and a team file landed at the epoch above), keeps the desk left behind after the lead's file came again, its files not at the"
         + " lead, and the product file is never written: " + x2.detail + ", sites " + x2.sites + ", sha " + (x2.back ? "restored" : "differs"));
-      const cText = x => (x ? "synced " + x.synced + ", relay move " + x.moved + ", the extra copy put " + x.extra + ", pages read by the capped catch-up "
+      const cText = x => (x ? "synced " + x.synced + ", relay move " + x.moved + ", the extra file put " + x.extra + ", pages read by the capped catch-up "
         + x.rounds + " to entry " + x.reached + ", the next catch-up opening on line said " + x.saidCap + " and " + x.leftCap + "; at the end line said " + x.said
         + ", pin " + x.pin + ", team file epoch " + x.epoch + ", row " + x.row : "");
       const zb = await run(strandCapped, "939zb-cap");
       check(!!zb.x && left(zb.x) && zb.x.extra === 200 && zb.x.rounds === 1000 && zb.x.reached === 1000000 && zb.x.saidCap === 0
         && zb.x.leftCap === "not left behind" && zb.x.said === 0 && zb.x.pin === "the new lead" && zb.x.epoch === 2 && zb.x.row === "not left behind",
-        "939zb a desk whose catch-up stops at the round cap, the new lead's handover and its own copy not yet read, is not judged left behind;"
+        "939zb a desk whose catch-up stops at the round cap, the new lead's handover and the file with its own line not yet read, is not judged left behind;"
         + " the next cycles read on and follow the new key: " + cText(zb.x) + (zb.err ? ", " + zb.err : ""));
       const zc = await liftApp("plant:stranded-whole", async app => { const x = await strandedScene("939zc", false, app); return left(x) && x.puts > 0 && x.said === 0 && x.row === "none"; });
       check(zc.turned && zc.back, "939zc lifting plant:stranded-whole, the judgement on the short page, never takes 939l's desk as left behind: it"
@@ -5487,8 +5482,8 @@ if (partOn("p994p")) {
   }
 }
 
-/* ---- a desk's own copy lands its team file before the lead's other blobs of the batch open (C9, board 923). A desk
-   offline across an epoch move comes back to one page holding its copy of the new team file and the lead's files sealed
+/* ---- a team file opened by a desk's own line lands before the lead's other blobs of the batch open (C9, board 923). A desk
+   offline across an epoch move comes back to one page holding the new team file and the lead's files sealed
    under the new key: the key its wrap gives opens them in the same pass, so each blob is fetched once. ---- */
 async function copyOnce(mod) {
   const LBX = boxPair(), k1 = crypto.randomBytes(32), k2 = crypto.randomBytes(32);
@@ -5544,14 +5539,14 @@ if (partOn("p923g")) {
     markPart("p923g");
     const o = await copyOnce(C);
     check(o.atOne && o.epoch === 2 && o.key && o.lane && o.after && o.pending === 0 && o.fetched > 0 && o.twice === 0,
-      "923g a desk back from an epoch move fetches its own copy of the new team file and the lead's files sealed under the new key once each, and opens them in that one pass: epoch "
+      "923g a desk back from an epoch move fetches the new team file and the lead's files sealed under the new key once each, and opens them in that one pass: epoch "
       + o.epoch + ", key " + (o.key ? "held" : "absent") + ", the new edition " + (o.lane ? "loaded" : "missing") + ", after.ec " + (o.after ? "loaded" : "missing")
       + ", " + o.fetched + " blobs fetched, " + o.twice + " of them more than once, pending " + o.pending);
-    const copyPlant = await liftChannel("plant:copy-first", async mod => {
+    const copyPlant = await liftChannel("plant:line-first", async mod => {
       const x = await copyOnce(mod);
       return x.epoch === 2 && x.lane && x.after && x.twice > 0;
     });
-    check(copyPlant.turned && copyPlant.back, "923h lifting plant:copy-first opens the lead's new-epoch files before the copy's team file lands, so each is fetched again, and the product file is never written: "
+    check(copyPlant.turned && copyPlant.back, "923h lifting plant:line-first opens the lead's new-epoch files before the team file lands, so each is fetched again, and the product file is never written: "
       + copyPlant.detail + ", sha " + (copyPlant.back ? "restored" : "differs"));
   } catch (e) {
     check(false, "harness (the leg 923g): " + (e && e.stack ? e.stack : e));
@@ -6144,9 +6139,9 @@ if (partOn("pNor")) {
 }
 
 /* ---- one lead key on two computers across an epoch move (tce). The first moves the team's epoch while offline, taking one desk
-   off; the second, meanwhile, edits the team file at the old epoch and sends it with a copy for each desk its roster names. When
-   the first reconnects, the newer by epoch then rev stands: the relay's main team file, the second computer, each remaining desk's
-   own copy and a desk restored afterwards all reach the epoch-2 file, the desk taken off is never brought back and opens none of
+   off; the second, meanwhile, edits the team file at the old epoch and sends it with a line for each desk its roster names. When
+   the first reconnects, the newer by epoch then rev stands: the relay's main team file, the second computer, each remaining
+   desk and a desk restored afterwards all reach the epoch-2 file, the desk taken off is never brought back and opens none of
    it, and the second's edit is said once on the first and kept in its clash record. Keys of both epochs are made here. ---- */
 async function crossEpoch(mod) {
   const LB = boxPair(), KM1 = crypto.randomBytes(32), KM2 = crypto.randomBytes(32);
@@ -6202,7 +6197,7 @@ async function crossEpoch(mod) {
   const MOVED = doc(2, 1, [entry(D1, KM2, 2), entry(D2, KM2, 2)]);
   put(a.mirror, C.TEAM_NAME, MOVED);
   await settle(a);
-  /* The second, at the old epoch, adds D4 and sends it, with a copy for each desk its roster names. */
+  /* The second, at the old epoch, adds D4 and sends it, with a line for each desk its roster names. */
   const EDIT = doc(1, 2, [entry(D1, KM1, 1), entry(D2, KM1, 1), entry(D3, KM1, 1), entry(D4, KM1, 1)]);
   put(b.mirror, C.TEAM_NAME, EDIT);
   await settle(b);
@@ -6238,7 +6233,7 @@ async function crossEpoch(mod) {
   out.clashRestart = typeof again.prog.rootClash === "function" ? again.prog.rootClash().map(c => c.path + ":" + c.kept) : null;
   out.droppedRestart = typeof again.prog.rootClash === "function" ? again.prog.rootClash().map(c => c.dropped) : null;
   out.ids = { d3: D3.k.keyId, d4: D4.k.keyId };
-  /* The relay's main team file, read by a fresh profile of the lead's key holding both keys, which makes no desk's copy. */
+  /* The relay's main team file, read by a fresh profile of the lead's key holding both keys, which makes no desk's line. */
   const third = Object.assign(program("tce-c-" + tag, LEAD, "root", { mod, rt, pin: pinOf, keyFor: e => (e === 1 ? KM1 : e === 2 ? KM2 : null),
     sealEpoch: () => 2 }), {});
   third.ch.start(); await settle(third);
@@ -6300,7 +6295,7 @@ async function crossEpochSent(mod) {
   return out;
 }
 /* ---- removals made on a lead's two computers (rmo). The lead's other computer opens
-   the newest team file through a remaining desk's copy, by the lead's box; a team file of its own key at an epoch it cannot open
+   the newest team file by the lead's own line; a team file of its own key at an epoch it cannot open
    there reaches it so, and its Studio then takes the key from that file's recovery copy (here, the key handed to it as that
    recovery would). A team file for an epoch this computer moved while the relay moved too is a fork: the relay's stands, the
    edit here is set aside and said, and nothing of it goes to a desk. A program says whether it holds the relay's current team
@@ -6315,11 +6310,11 @@ async function rmoTeam(mod, tag0) {
   const docAt = (epoch, rev, key, ds) => JSON.stringify(signDoc({ format: 1, kind: "etiuda-team", id: tm.id, catalogs: ["lane-board"],
     lead: { keyId: LEAD.keyId, public: LEAD.pub, box: LBX.pub }, sealed: true, exportsSealed: false, epoch, rev,
     channel: { kind: "relay", rt: tm.rt, url: URLV1 }, roster: ds.map(d => row(d, epoch, key)) }, LEAD), null, 1) + "\n";
-  const lead = (name, keys, wrap) => {
+  const lead = (name, keys, wrap, more) => {
     const p = opened(mod, name + "-" + tag, tm, LEAD, "root", { keyFor: e => keys.get(e) || null,
       sealEpoch: () => Math.max(...keys.keys()), agree: agreeWith(LBX),
       me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root", box: LBX.pub }),
-      ...(wrap ? { request: (...a) => wrap(p0.t, ...a) } : {}) });
+      ...(wrap ? { request: (...a) => wrap(p0.t, ...a) } : {}), ...more });
     const p0 = p;
     return Object.assign(p, { keys });
   };
@@ -6353,14 +6348,13 @@ async function rmoTeam(mod, tag0) {
     return r.status + " " + JSON.stringify(r.json);
   };
   const inStep = p => (typeof p.prog.teamInStep === "function" ? p.prog.teamInStep() : null);
-  /* The desks' copies the relay took from the lead after sequence number `from`. */
-  const copiesAfter = from => relayStore(tm.rt).dump().map(([k, v]) => [k, JSON.parse(v)])
-    .filter(([k, v]) => k.startsWith("blob:") && v.writer === LEAD.keyId && typeof v.place === "string" && v.place.startsWith("invite:") && v.seq > from).length;
+  /* The team files with lines the relay took from the lead after sequence number `from`. */
+  const linedAfter = from => blobsOn(tm.rt, LEAD.keyId).filter(v => v.seq > from && !v.del && B.linesOf(R.bucket.objects.get(v.obj)).count > 0).length;
   const seqNow = () => relayStore(tm.rt).get("seq") || 0;
-  return { tm, K, X, Y, k1, docAt, lead, desk, teamOf, enrolFrom, inStep, copiesAfter, seqNow, relayEpoch: () => (relayStore(tm.rt).get("team") || {}).epoch };
+  return { tm, LBX, K, X, Y, k1, docAt, lead, desk, teamOf, enrolFrom, inStep, linedAfter, seqNow, relayEpoch: () => (relayStore(tm.rt).get("team") || {}).epoch };
 }
 /* The ordinary online removal: A takes X off (epoch 2, its own new key); B, online, holding only key 1, reaches the epoch-2 file
-   through K's copy, takes the key as its recovery copy gives it, is in step, and publishes at epoch 2: K reads it, X does not. */
+   by the lead's own line, takes the key as its recovery copy gives it, is in step, and publishes at epoch 2: K reads it, X does not. */
 async function rmoOnline(mod) {
   const w = await rmoTeam(mod, "o"), { K, X, Y, k1 } = w;
   const k2 = crypto.randomBytes(32);
@@ -6397,7 +6391,7 @@ async function rmoOnline(mod) {
   return out;
 }
 /* The empty roster: A takes off the last desk, so the new team file
-   names none and no desk is sent a copy; the lead seals it to its own box as one more copy, so B, holding only key 1, still reaches it. */
+   names none and has a line for no desk; the lead's own line is in it, so B, holding only key 1, still reaches it. */
 async function rmoEmpty(mod) {
   const w = await rmoTeam(mod, "e"), { K, k1 } = w;
   const k2 = crypto.randomBytes(32);
@@ -6420,7 +6414,7 @@ async function rmoEmpty(mod) {
   return out;
 }
 /* A profile of the lead's key restored after the move (an empty mirror and record, key 1 alone from its backup, and the lead's box
-   its key file carries): it holds no team file to read a box from, so it opens the lead's own copy by the box it holds itself. */
+   its key file carries): it holds no team file to read a box from, so it opens the file by the lead's own line and the box it holds itself. */
 async function rmoFresh(mod) {
   const w = await rmoTeam(mod, "f"), { K, k1 } = w;
   const k2 = crypto.randomBytes(32);
@@ -6466,8 +6460,8 @@ async function rmoRace(mod) {
   let seqAfterA = 0;
   between = async () => { await settle(a); seqAfterA = w.seqNow(); };
   await once(b);
-  /* The copies B sent of its own refused file, in the pass its team file was refused: none may go. */
-  const out = { aFirst: w.teamOf(a.mirror), relayAfterRace: w.relayEpoch(), bCopies: w.copiesAfter(seqAfterA) };
+  /* B's own team file, its lines with it, refused in that pass: the relay holds A's alone. */
+  const out = { aFirst: w.teamOf(a.mirror), relayAfterRace: w.relayEpoch(), bLined: w.linedAfter(seqAfterA) };
   await settle(b); await settle(dK, dY);
   out.bFile = w.teamOf(b.mirror);
   /* B's Studio: the key minted here for epoch 2 set aside for A's, what went under it owed again, then its removal of Y on top. */
@@ -6490,8 +6484,8 @@ async function rmoRace(mod) {
 }
 /* A member's file met under a key later set aside: A's epoch-2 file stands, and B, on its own epoch-2 key and roster, fetches what K and Y sent
    under A's and can open none of it. K's first file, and one of the lead's, is sealed under a key nobody holds. B's Studio sets its key aside
-   for A's, twice over; the relay refuses the first fetch of A's team file after that, and Y's late file is listed meanwhile. The lead's own
-   copy is missing, as from a Studio that sends none, so A's roster comes to B with that team file alone. */
+   for A's, twice over; the relay refuses the first fetch of A's team file after that, and Y's late file is listed meanwhile. B finds
+   no line of its own, so A's roster comes to B only once that team file opens under its key. */
 async function rmoMember(mod) {
   const w = await rmoTeam(mod, "m"), { K, X, Y, k1 } = w;
   const k2a = crypto.randomBytes(32), k2b = crypto.randomBytes(32);
@@ -6500,10 +6494,9 @@ async function rmoMember(mod) {
   const a = w.lead("rmm-a", new Map([[1, k1]]));
   const b = w.lead("rmm-b", new Map([[1, k1]]), async (t, method, url, headers, body) => {
     if (refuse && method === "GET" && url.endsWith("/b/" + refuse)) { refuse = ""; refused++; return none(503, "unavailable"); }
-    if (method === "GET" && blobsOn(w.tm.rt, LEAD.keyId).some(m => m.epoch === 2 && m.place && url.endsWith("/b/" + m.id))) return none(404, "missing");
     if (between && method === "PUT") { const f = between; between = null; await f(); }
     return t.request(method, url, headers, body);
-  });
+  }, { agree: null });
   put(a.mirror, C.TEAM_NAME, w.docAt(1, 1, k1, [K, X, Y]));
   a.ch.start(); await settle(a);
   b.ch.start(); await settle(b);
@@ -6574,7 +6567,7 @@ async function rmoDouble(mod, variant) {
   const seq0 = w.seqNow(), said0 = a.said.length;
   await settle(a); await settle(b); await settle(a); await settle(dK, dX, dY);
   out.relayEpochAtReconnect = w.relayEpoch();
-  out.afterReconnect = { a: w.teamOf(a.mirror), relayEpoch: w.relayEpoch(), aStep: w.inStep(a), aPuts: w.copiesAfter(seq0),
+  out.afterReconnect = { a: w.teamOf(a.mirror), relayEpoch: w.relayEpoch(), aStep: w.inStep(a), aPuts: w.linedAfter(seq0),
     clash: typeof a.prog.rootClash === "function" ? a.prog.rootClash().map(c => ({ kept: c.kept, dropped: c.dropped })) : null,
     saidA: a.said.slice(said0).filter(l => /changed on this computer and on another/.test(l)).length };
   out.aEnrolEarly = await w.enrolFrom(a);
@@ -6614,7 +6607,7 @@ if (partOn("pRmo")) {
     markPart("pRmo");
     const o = await rmoOnline(C);
     check(!!o.bFile && o.bFile.epoch === 2 && o.bFile.names === "KY",
-      "rmo1a the lead's other computer, holding only key 1, reaches the epoch-2 team file its first computer made, through a remaining desk's copy: "
+      "rmo1a the lead's other computer, holding only key 1, reaches the epoch-2 team file its first computer made, through the lead's own line: "
       + JSON.stringify({ file: o.bFile, aEnrol: o.aEnrol }));
     check(o.stepBefore === true && o.stepNoKey === false && o.stepWithKey === true,
       "rmo1b the program says whether it holds the relay's current team file: in step before the move, not while it cannot open the relay's file, in step once it holds that file's key: "
@@ -6624,14 +6617,14 @@ if (partOn("pRmo")) {
       + JSON.stringify({ uploads: o.bPuts, k: o.k, x: o.x, relayEpoch: o.relayEpoch, said: o.bRefused }));
     const e = await rmoEmpty(C);
     check(!!e.bFile && e.bFile.epoch === 2 && e.bFile.names === "" && e.stepWithKey === true && !e.kKey2 && !!e.kFile && e.kFile.epoch === 1,
-      "rmo4a the last desk taken off: the new team file names none, and the lead's other computer, holding only key 1, reaches it through the lead's own copy and is in step once it holds its key; the desk taken off takes nothing: "
+      "rmo4a the last desk taken off: the new team file names none, and the lead's other computer, holding only key 1, reaches it through the lead's own line and is in step once it holds its key; the desk taken off takes nothing: "
       + JSON.stringify(e));
     const f = await rmoFresh(C);
     check(!!f.bFile && f.bFile.epoch === 2 && f.bFile.names === "" && f.stepNoKey === false && f.stepWithKey === true,
-      "rmo5a a profile of the lead's key restored after the move, holding no team file and key 1 alone, reaches the epoch-2 file through the lead's own copy by the box it holds, and is in step once it holds its key: "
+      "rmo5a a profile of the lead's key restored after the move, holding no team file and key 1 alone, reaches the epoch-2 file through the lead's own line by the box it holds, and is in step once it holds its key: "
       + JSON.stringify(f));
     const rr = await rmoRace(C);
-    check(rr.bCopies === 0 && !!rr.bFile && rr.bFile.names === "KY" && rr.edAtK && !!rr.final.b && rr.final.b.names === "K" && rr.final.relayEpoch === 3,
+    check(rr.bLined === 0 && !!rr.bFile && rr.bFile.names === "KY" && rr.edAtK && !!rr.final.b && rr.final.b.names === "K" && rr.final.relayEpoch === 3,
       "rmo7a the race: A's file stands; the edition B published after its own move, sealed under the key it set aside, goes again under the key that stands and the remaining desk reads it; B's removal is then applied on top as epoch 3: "
       + JSON.stringify(rr));
     for (const v of ["same", "higher"]) {
@@ -6676,21 +6669,8 @@ if (partOn("pRmo")) {
       const q5 = await liftChannel("plant:behind-hold", async mod => { const y = await rmoDouble(mod, "higher"); return y.relayEpochAtReconnect !== 2 || !y.offlineAtK; });
       check(q5.turned && q5.back, "rmo2g lifting plant:behind-hold sends the first computer's offline edition while it is behind, under its forked key, and the product file is never written: " + q5.detail + ", sha " + (q5.back ? "restored" : "differs"));
     }
-    if (PLANTS_OFF) { skip("rmo4b lifting plant:lead-own-copy sends no copy to the lead's own box"); skip("rmo4c lifting plant:lead-own-open opens no copy at the lead's own box"); }
+    if (PLANTS_OFF) { skip("rmo2e lifting plant:team-fork lets the first computer's set-aside file stand"); }
     else {
-      const q1 = await liftChannel("plant:lead-own-copy", async mod => { const y = await rmoEmpty(mod); return !!y.bFile && y.bFile.epoch === 1; });
-      check(q1.turned && q1.back, "rmo4b lifting plant:lead-own-copy sends no copy to the lead's own box, so the other computer stays at epoch 1, and the product file is never written: " + q1.detail + ", sha " + (q1.back ? "restored" : "differs"));
-      const q2 = await liftChannel("plant:lead-own-open", async mod => { const y = await rmoEmpty(mod); return !!y.bFile && y.bFile.epoch === 1; });
-      check(q2.turned && q2.back, "rmo4c lifting plant:lead-own-open opens no copy at the lead's own box, so the other computer stays at epoch 1, and the product file is never written: " + q2.detail + ", sha " + (q2.back ? "restored" : "differs"));
-    }
-    if (PLANTS_OFF) { skip("rmo1d lifting plant:lead-copies leaves the other computer at epoch 1"); skip("rmo2d lifting plant:copy-after-team sends the first computer's copies while its team file is refused"); skip("rmo2e lifting plant:team-fork lets the first computer's set-aside file stand"); }
-    else {
-      const p1 = await liftChannel("plant:lead-copies", async mod => { const y = await rmoOnline(mod); return !!y.bFile && y.bFile.epoch === 1; });
-      check(p1.turned && p1.back, "rmo1d lifting plant:lead-copies leaves the other computer at epoch 1, and the product file is never written: " + p1.detail + ", sha " + (p1.back ? "restored" : "differs"));
-      /* Moved: in the pWW orders the computer behind now sends nothing at all (plant:behind-hold); the copies' own guard is the race's,
-         where B's team file is refused in the very pass its copies would follow. */
-      const p2 = await liftChannel("plant:copy-after-team", async mod => { const y = await rmoRace(mod); return y.bCopies > 0; });
-      check(p2.turned && p2.back, "rmo2d lifting plant:copy-after-team sends the desks' copies of B's own file in the race, in the pass its team file is refused, and the product file is never written: " + p2.detail + ", sha " + (p2.back ? "restored" : "differs"));
       const p3 = await liftChannel("plant:team-fork", async mod => { const y = await rmoDouble(mod, "higher"); return !!y.afterReconnect.a && y.afterReconnect.a.names !== "KX"; });
       check(p3.turned && p3.back, "rmo2e lifting plant:team-fork lets the first computer's own file for an epoch the relay already holds stand over the relay's, and the product file is never written: " + p3.detail + ", sha " + (p3.back ? "restored" : "differs"));
     }
@@ -6717,7 +6697,7 @@ if (partOn("pTce")) {
       "tce1c the second computer's edit at the old epoch, passed over, is said once on the first and kept in its clash record, after a restart too: "
       + JSON.stringify({ clash: x.clash, said: x.said.length, restart: x.clashRestart }));
     check(x.d1Key2 && x.d2Key2 && x.deskUp && x.deskRefused === 0 && two(x.atLate),
-      "tce1d each remaining desk takes the epoch-2 key from its own copy and its upload afterwards reaches the lead, and a desk opened afterwards reads epoch 2 from the relay: "
+      "tce1d each remaining desk takes the epoch-2 key by its own line and its upload afterwards reaches the lead, and a desk opened afterwards reads epoch 2 from the relay: "
       + JSON.stringify({ d1Key: x.d1Key2, d2Key: x.d2Key2, upload: x.deskUp, said: x.deskRefused, late: x.atLate }));
     const same = await rootParallel(C, "team", 3, 3);
     check(JSON.stringify(x.clash && x.clash.map(c => c.dropped)) === JSON.stringify([[x.ids.d3, x.ids.d4].sort()])
@@ -6751,6 +6731,236 @@ if (partOn("pTce")) {
     }
   } catch (e) {
     check(false, "harness (the legs tce1a): " + (e && e.stack ? e.stack : e));
+  }
+}
+
+/* ---- the lines of a team file (KL). The lead's one upload of the team file carries a line for each computer it has let in, and each
+   desk fetches that one file and opens it by its own line. Keys of every epoch are made here (rmoTeam). ---- */
+const klTeamPuts = (rt, from) => blobsOn(rt, LEAD.keyId).filter(v => v.seq > from && v.epoch >= 1);
+const klBytes = (rt, v) => R.bucket.objects.get(v.obj);
+const klFetched = (p, at) => p.t.log.slice(at).filter(l => /^GET b\//.test(l)).length;
+function klNewest(w) {
+  const v = blobsOn(w.tm.rt, LEAD.keyId).filter(x => !x.del && !x.place).sort((a, b) => b.seq - a.seq)[0], ct = klBytes(w.tm.rt, v);
+  return { v, ct, parts: B.linesOf(ct) };
+}
+/* The line of desk `D` in a file of `epoch`, as the holder of `box` makes it with the lead's box, under lead key `leadKeyId`. */
+const klRow = (w, dh, D, epoch, leadKeyId) => C.deskLineOf(dh, { rt: w.tm.rt, teamId: w.tm.id, leadKeyId: leadKeyId || LEAD.keyId, leadBox: w.LBX.pub, deskId: D.k.keyId, deskBox: D.box.pub, epoch });
+const klHas = (w, D, epoch, parts) => { const r = klRow(w, agreeWith(w.LBX)(D.box.pub), D, epoch); return !!r && parts.at(r.tag) >= 0; };
+
+/* One change to the team: what the lead sends, what each desk fetches, and what a desk taken off, its session still open, opens. */
+async function klMove(mod) {
+  const w = await rmoTeam(mod, "km"), { K, X, Y, k1 } = w, k2 = crypto.randomBytes(32), k3 = crypto.randomBytes(32), k4 = crypto.randomBytes(32);
+  const a = w.lead("klm-a", new Map([[1, k1]])), b = w.lead("klm-b", new Map([[1, k1]]));
+  put(a.mirror, C.TEAM_NAME, w.docAt(1, 1, k1, [K, X, Y]));
+  a.ch.start(); await settle(a);
+  const dK = w.desk(K, "klm-k"), dX = w.desk(X, "klm-x"), dY = w.desk(Y, "klm-y");
+  dK.ch.start(); dX.ch.start(); dY.ch.start(); b.ch.start(); await settle(dK, dX, dY, b);
+  /* K stays; Y goes away before the first of three moves, and the lead's other computer with it. */
+  await dY.ch.stop(); await b.ch.stop();
+  const seq0 = w.seqNow(), puts0 = a.t.log.length, got0 = dK.t.log.length;
+  a.keys.set(2, k2);
+  put(a.mirror, C.TEAM_NAME, w.docAt(2, 2, k2, [K, Y]));
+  await settle(a);
+  const n = klNewest(w), out = { puts: a.t.log.slice(puts0).filter(l => /^PUT b\//.test(l)).length, places: klTeamPuts(w.tm.rt, seq0).map(v => v.place || "root"),
+    lines: n.parts ? n.parts.count : -1, xLine: n.parts ? klHas(w, X, 2, n.parts) : null, size: n.ct.length };
+  await settle(dK, dX);
+  out.kFetched = klFetched(dK, got0); out.k2 = !!dK.held.get(2) && dK.held.get(2).equals(k2);
+  const text = n.ct.toString("latin1");
+  out.named = [K, Y].filter(d => text.indexOf(d.k.keyId) >= 0 || text.indexOf(d.box.pub) >= 0 || n.ct.indexOf(Buffer.from(d.box.pub, "hex")) >= 0 || n.ct.indexOf(Buffer.from(d.k.pub, "hex")) >= 0).length;
+  const again = B.linesOf(n.ct), tagK2 = again ? klRow(w, agreeWith(w.LBX)(K.box.pub), K, 2).tag : null, was = again ? again.lines.subarray(again.at(tagK2) * 76 + 16, again.at(tagK2) * 76 + 28).toString("hex") : "";
+  put(a.mirror, C.TEAM_NAME, w.docAt(2, 3, k2, [K, Y]));
+  await settle(a);
+  const m = klNewest(w);
+  out.fresh = !!m.parts && m.v.id !== n.v.id && m.parts.lines.subarray(m.parts.at(tagK2) * 76 + 16, m.parts.at(tagK2) * 76 + 28).toString("hex") !== was;
+  for (const [e, k] of [[3, k3], [4, k4]]) { a.keys.set(e, k); put(a.mirror, C.TEAM_NAME, w.docAt(e, e + 1, k, [K, Y])); put(a.mirror, "lane.ec", "{\"note\":\"at " + e + "\"}\n"); await settle(a); }
+  /* X with its session open: everything the relay holds of the lead's, tried under every key it has or can make. */
+  const all = blobsOn(w.tm.rt, LEAD.keyId).filter(v => !v.del && v.epoch > 1), keys = [k1], dh = agreeWith(X.box)(w.LBX.pub);
+  for (const v of all) { const parts = B.linesOf(klBytes(w.tm.rt, v)); for (const D of [K, X, Y]) { const k = parts ? B.openLine(parts, klRow(w, dh, D, v.epoch)) : null; if (k) keys.push(k); } }
+  const x0 = dX.said.length;
+  dX.prog.applyBatch(all.map(v => ({ seq: v.seq, meta: { v: 1, id: v.id, supersedes: v.supersedes, epoch: v.epoch, writer: v.writer, counter: v.counter, del: v.del, sig: v.sig, nonce: v.nonce, size: v.size }, ct: klBytes(w.tm.rt, v) })),
+    { keyFor: e => dX.held.get(e) || null, agree: agreeWith(X.box), self: { place: "desk:" + X.k.keyId, box: X.box.pub } });
+  out.x = { tried: all.length, keys: keys.length, held: [...dX.held.keys()], file: w.teamOf(dX.mirror), stranded: !!dX.prog.stranded(), told: dX.said.slice(x0).filter(l => l === C.STRANDED_SAID).length };
+  const dY2 = w.desk(Y, "klm-y"), b2 = w.lead("klm-b", new Map([[1, k1]]));
+  dY2.ch.start(); await settle(dY2);
+  out.y = { file: w.teamOf(dY2.mirror), key: !!dY2.held.get(4), lane: read(dY2.mirror, "lane.ec"), fetched: klFetched(dY2, 0), pending: dY2.prog.pending().length };
+  b2.ch.start(); await settle(b2);
+  out.b = { file: w.teamOf(b2.mirror), step: w.inStep(b2), behind: b2.prog.teamBehind() };
+  b2.keys.set(4, k4); await settle(b2);
+  out.b.stepWithKey = w.inStep(b2);
+  await a.ch.stop(); await b2.ch.stop(); await dK.ch.stop(); await dX.ch.stop(); await dY2.ch.stop();
+  return out;
+}
+/* Two computers of the lead change the key at once, one desk away meanwhile: it opens the file that stands, whichever was refused. */
+async function klRace(mod) {
+  const w = await rmoTeam(mod, "kr"), { K, X, Y, k1 } = w, k2a = crypto.randomBytes(32), k2b = crypto.randomBytes(32);
+  let between = null;
+  const a = w.lead("klr-a", new Map([[1, k1]])), b = w.lead("klr-b", new Map([[1, k1]]), async (t, method, url, headers, body) => {
+    if (between && method === "PUT") { const f = between; between = null; await f(); }
+    return t.request(method, url, headers, body);
+  });
+  put(a.mirror, C.TEAM_NAME, w.docAt(1, 1, k1, [K, X, Y]));
+  a.ch.start(); await settle(a); b.ch.start(); await settle(b);
+  const dK = w.desk(K, "klr-k"), dY = w.desk(Y, "klr-y"); dK.ch.start(); dY.ch.start(); await settle(dK, dY); await dK.ch.stop(); await dY.ch.stop();
+  a.keys.set(2, k2a); put(a.mirror, C.TEAM_NAME, w.docAt(2, 2, k2a, [K, Y]));
+  b.keys.set(2, k2b); put(b.mirror, C.TEAM_NAME, w.docAt(2, 2, k2b, [K, X]));
+  between = () => settle(a);
+  await once(b); await settle(b);
+  const back = w.desk(K, "klr-k"); back.ch.start(); await settle(back);
+  /* A desk that already took the other computer's key of that number, from a file no longer served. */
+  const odd = w.desk(Y, "klr-y"); odd.held.set(2, k2b); odd.ch.start(); await settle(odd);
+  const out = { bFile: w.teamOf(b.mirror), bStep: w.inStep(b), bBehind: b.prog.teamBehind(), file: w.teamOf(back.mirror), key: !!back.held.get(2) && back.held.get(2).equals(k2a),
+    odd: w.teamOf(odd.mirror), oddKey: !!odd.held.get(2) && odd.held.get(2).equals(k2a) };
+  await a.ch.stop(); await b.ch.stop(); await back.ch.stop(); await odd.ch.stop();
+  return out;
+}
+/* Somebody just let in, who holds no team file, no key and the lead's box its invitation names; a desk the file names and has not let
+   in; and a team file sealed for a later epoch than its own. */
+async function klJoin(mod) {
+  const w = await rmoTeam(mod, "kj"), { K, X, Y, k1 } = w;
+  const a = w.lead("klj-a", new Map([[1, k1]]));
+  put(a.mirror, C.TEAM_NAME, w.docAt(1, 1, k1, [K, X]));
+  put(a.mirror, "lane.ec", "{\"note\":\"one\"}\n");
+  a.ch.start(); await settle(a);
+  const fresh = (D, name, box) => { const held = new Map(), nm = name + "-" + w.tm.rt.slice(0, 8);
+    const p = opened(mod, nm, w.tm, D.k, "desk:" + D.k.keyId, { agree: agreeWith(D.box), keyFor: e => held.get(e) || null, sealEpoch: () => (held.size ? Math.max(...held.keys()) : null),
+      me: () => ({ keyId: D.k.keyId, public: D.k.pub, privateKey: D.k.privateKey, place: "desk:" + D.k.keyId, box: D.box.pub }), invite: () => (box ? { inv: hex(16), box } : null),
+      onTeam: () => { let d = null; try { d = JSON.parse(read(path.join(LAB, nm), C.TEAM_NAME)); } catch { return; } const r = d.roster.find(q => q.desk.id === D.k.keyId), k = r ? unwrapWith(D.box, r.wrap, w.tm.id, d.epoch, D.k.keyId) : null; if (k) held.set(d.epoch, k); } });
+    return Object.assign(p, { held }); };
+  const jK = fresh(K, "klj-k", w.LBX.pub), jX = fresh(X, "klj-x", null);
+  jK.ch.start(); jX.ch.start(); await settle(jK, jX);
+  const out = { joined: { file: w.teamOf(jK.mirror), key: jK.held.has(1), lane: read(jK.mirror, "lane.ec") !== null }, noBox: { file: w.teamOf(jX.mirror), key: jX.held.has(1) } };
+  /* Y named at the next epoch, its key not given: no line for it, and it keeps what it has and says nothing of the keys. */
+  const dY = w.desk(Y, "klj-y");
+  put(a.mirror, C.TEAM_NAME, w.docAt(1, 2, k1, [K, X, Y])); await settle(a); dY.ch.start(); await settle(dY);
+  const k2 = crypto.randomBytes(32), doc = JSON.parse(w.docAt(2, 3, k2, [K, X, Y]));
+  delete doc.roster[2].wrap; delete doc.sig;
+  a.keys.set(2, k2); put(a.mirror, C.TEAM_NAME, JSON.stringify(signDoc(doc, LEAD), null, 1) + "\n"); await settle(a);
+  const n = klNewest(w), s0 = dY.said.length;
+  await settle(dY);
+  out.named = { lines: n.parts ? n.parts.count : -1, y: n.parts ? klHas(w, Y, 2, n.parts) : null, x: n.parts ? klHas(w, X, 2, n.parts) : null,
+    file: w.teamOf(dY.mirror), lane: read(dY.mirror, "lane.ec") !== null, stranded: !!dY.prog.stranded(), said: dY.said.slice(s0).length };
+  a.keys.set(3, crypto.randomBytes(32)); put(a.mirror, C.TEAM_NAME, w.docAt(2, 4, k2, [K, X])); await settle(a);
+  const later = klNewest(w);
+  out.ahead = { epoch: later.v.epoch, lines: later.parts ? later.parts.count : -1 };
+  await a.ch.stop(); await jK.ch.stop(); await jX.ch.stop(); await dY.ch.stop();
+  return out;
+}
+/* The lead's own upload, its lines good, whose file inside is not one the lead signed: the desk's line opens it, the file is refused,
+   and nothing of it is kept, the key of the line least of all. */
+async function klForged(mod) {
+  const w = await rmoTeam(mod, "kf"), { K, k1 } = w, k2 = crypto.randomBytes(32), INTRUDER = keyPair(false, LEAD.keyId);
+  const a = w.lead("klf-a", new Map([[1, k1]]));
+  put(a.mirror, C.TEAM_NAME, w.docAt(1, 1, k1, [K])); a.ch.start(); await settle(a);
+  const dK = w.desk(K, "klf-k"); dK.ch.start(); await settle(dK);
+  const before = read(dK.mirror, C.TEAM_NAME), bad = JSON.parse(w.docAt(2, 2, k2, [K])); delete bad.sig;
+  const row = klRow(w, agreeWith(w.LBX)(K.box.pub), K, 2), other = klRow(w, agreeWith(w.LBX)(K.box.pub), K, 3), out = { said: [], kept: [], keys: [] };
+  const give = (o, epoch, text) => { const s = B.seal(Object.assign({ relayTeamId: w.tm.rt, epoch, teamKey: k2, writer: { keyId: LEAD.keyId, privateKey: LEAD.privateKey }, path: C.TEAM_NAME, body: text, counter: Date.now() + 5e6 + out.said.length, kind: "file" }, o));
+    const at = dK.said.length;
+    dK.prog.applyBatch([{ seq: 1e6 + out.said.length, meta: { v: 1, id: s.id, supersedes: null, epoch, writer: LEAD.keyId, counter: s.counter, del: false, sig: s.signature, nonce: s.nonce, size: s.ciphertext.length }, ct: s.ciphertext }],
+      { keyFor: e => dK.held.get(e) || null, agree: agreeWith(K.box), self: { place: "desk:" + K.k.keyId, box: K.box.pub }, onTeam: () => out.keys.push("heeded") });
+    out.said.push(dK.said.length - at); out.kept.push(read(dK.mirror, C.TEAM_NAME) === before && !dK.held.has(epoch)); };
+  give({ lines: B.sealLines([row], k2) }, 2, JSON.stringify(signDoc(bad, INTRUDER)));
+  /* Another file of the lead's than the team file, and the line of another epoch. */
+  give({ lines: B.sealLines([row], k2), path: "lane.ec" }, 2, "{}");
+  give({ lines: B.sealLines([other], k2) }, 2, w.docAt(2, 3, k2, [K]));
+  out.lane = read(dK.mirror, "lane.ec");
+  await a.ch.stop(); await dK.ch.stop();
+  return out;
+}
+if (partOn("pLines")) {
+  try {
+    markPart("pLines");
+    const m = await klMove(C);
+    check(m.puts === 1 && JSON.stringify(m.places) === "[\"root\"]" && m.lines === 3 && m.kFetched === 1 && m.k2,
+      "kl1 a change of the team's key goes up as one file with a line for each desk let in and one for the lead, and a desk fetches that one file and takes the new key: "
+      + JSON.stringify({ uploads: m.puts, places: m.places, lines: m.lines, fetched: m.kFetched, key: m.k2 }));
+    check(m.named === 0 && m.fresh && m.xLine === false,
+      "kl2 the file names no desk's id, key or box where the relay can read it, a line made again has a new nonce, and the desk taken off has none: "
+      + JSON.stringify({ named: m.named, fresh: m.fresh, takenOff: m.xLine }));
+    check(m.x.tried >= 2 && m.x.keys === 1 && m.x.held.join() === "1" && !!m.x.file && m.x.file.epoch === 1 && !m.x.stranded && m.x.told === 0,
+      "kl3 a desk taken off, its session still open and served all the lead sent since, can make no line's key and opens nothing new: " + JSON.stringify(m.x));
+    check(!!m.y.file && m.y.file.epoch === 4 && m.y.key && m.y.lane === "{\"note\":\"at 4\"}\n" && m.y.pending === 0 && !!m.b.file && m.b.file.epoch === 4 && m.b.step === false && m.b.behind === true && m.b.stepWithKey === true,
+      "kl4 a desk back after three key changes opens the newest team file by its own line in one catch-up, and so does the lead's other computer, which sends nothing until it holds the key itself: " + JSON.stringify({ desk: m.y, lead: m.b }));
+    const r = await klRace(C);
+    check(!!r.file && r.file.names === "KY" && r.key && !!r.odd && r.odd.names === "KY" && r.oddKey && !!r.bFile && r.bFile.names === "KY" && r.bStep === false && r.bBehind === true,
+      "kl5 two computers of the lead change the key at once: a desk that was away opens the file that stands and holds its key, one holding the other key of that number too, and the second computer is behind it: " + JSON.stringify(r));
+    const j = await klJoin(C);
+    check(!!j.joined.file && j.joined.key && j.joined.lane && !j.noBox.file && !j.noBox.key,
+      "kl6 somebody just let in, holding no team file and no key, finds their line by the box their invitation names, and without it opens nothing: " + JSON.stringify({ joined: j.joined, noBox: j.noBox }));
+    check(j.named.lines === 3 && j.named.y === false && j.named.x === true && !!j.named.file && j.named.file.epoch === 1 && j.named.lane && !j.named.stranded && j.named.said === 0,
+      "kl7 a desk the file names and has not let in has no line; it keeps all it has and is told nothing: " + JSON.stringify(j.named));
+    check(j.ahead.epoch === 3 && j.ahead.lines === 0, "kl8 a team file sealed for a later epoch than its own gives nobody that epoch's key: " + JSON.stringify(j.ahead));
+    const f = await klForged(C);
+    check(f.kept.every(Boolean) && f.keys.length === 0 && f.said[0] === 1 && f.said[1] === 1 && f.lane === null,
+      "kl9 a line opens a file the lead did not sign, a file that is no team file, or is one of another key number: each time nothing is written, no key is kept and no other key is asked for: " + JSON.stringify(f));
+    const legs = [["kl1p", "plant:desk-lines", "leaves the desks at the old key", klMove, y => !y.k2], ["kl2p", "plant:line-let-in", "gives a line to a desk not let in", klJoin, y => y.named.y === true],
+      ["kl4p", "plant:lead-line", "leaves the lead's other computer behind", klMove, y => !y.b.file || y.b.file.epoch === 1], ["kl4q", "plant:lead-line-waits", "never asks for the file again under its key", klMove, y => y.b.stepWithKey === false],
+      ["kl5p", "plant:own-line", "opens no file by a line", klRace, y => !y.key], ["kl6p", "plant:invite-box", "leaves somebody just let in with no team file", klJoin, y => !y.joined.file],
+      ["kl8p", "plant:line-epoch", "hands out a key of a later epoch", klJoin, y => y.ahead.lines > 0], ["kl9p", "plant:line-team-only", "lets a line open another file", klForged, y => y.lane !== null]];
+    for (const [id, tag, what, run, red] of legs) {
+      if (PLANTS_OFF) { skip(id + " lifting " + tag + " " + what); continue; }
+      const q = await liftChannel(tag, async mod => red(await run(mod)));
+      check(q.turned && q.back, id + " lifting " + tag + " " + what + ", and the product file is never written: " + q.detail + ", sha " + (q.back ? "restored" : "differs"));
+    }
+  } catch (e) {
+    check(false, "harness (the legs kl): " + (e && e.stack ? e.stack : e));
+  }
+}
+
+/* ---- the programs released before the team file had lines (OLD), their channel and blob code kept whole as fixtures: both programs of
+   that day shared these two files. They go on working with this relay among themselves; and what an old desk meets once the lead's
+   Studio sends lines is stated, so the order of release is a matter of record. ---- */
+const OLD_FIXTURES = [["relay-channel-6cc2798c.cjs.txt", "5477064f927ecc178526e6baf9a535cff4d07ea686b4f1f3bd277292ca8f62c6"], ["relay-blob-6cc2798c.cjs.txt", "47993ac4c9037a9b2e14bcd820c572173e98f0c37f668c6a999f57abcd7f9175"]];
+function oldClient() {
+  const dir = fs.mkdtempSync(path.join(LAB, "channel-old-"));
+  for (const [name, want] of OLD_FIXTURES) {
+    const text = fs.readFileSync(path.join(ROOT, "tests", "fixtures", name), "utf8").replace(/\r\n/g, "\n");
+    if (sha(Buffer.from(text, "utf8")) !== want) return { why: name + " is not the bytes that were released" };
+    fs.writeFileSync(path.join(dir, name.replace(/^relay-|-6cc2798c|\.txt$/g, "")), text, "utf8");
+  }
+  return { mod: nodeRequire(path.join(dir, "channel.cjs")) };
+}
+if (partOn("pOld")) {
+  try {
+    markPart("pOld");
+    const old = oldClient();
+    check(!!old.mod, "old1 the released channel and blob code are held as fixtures by their sha256: " + (old.mod ? "held" : old.why));
+    const w = await rmoTeam(old.mod, "od"), { K, X, Y, k1 } = w, k2 = crypto.randomBytes(32);
+    const a = w.lead("old-a", new Map([[1, k1]])), dK = w.desk(K, "old-k"), dX = w.desk(X, "old-x");
+    put(a.mirror, C.TEAM_NAME, w.docAt(1, 1, k1, [K, X, Y])); put(a.mirror, "lane.ec", "{\"note\":\"one\"}\n");
+    a.ch.start(); await settle(a); dK.ch.start(); dX.ch.start(); await settle(dK, dX);
+    const one = [dK, dX].every(d => w.teamOf(d.mirror).epoch === 1 && read(d.mirror, "lane.ec") !== null);
+    a.keys.set(2, k2); put(a.mirror, C.TEAM_NAME, w.docAt(2, 2, k2, [K, Y])); put(a.mirror, "lane.ec", "{\"note\":\"two\"}\n");
+    await settle(a); const enrolled = await w.enrolFrom(a); await settle(dK, dX);
+    const mine = "desks/" + K.k.keyId + "/in-use.ec"; put(dK.mirror, mine, "{\"inUse\":\"lane\"}\n"); await settle(dK); await settle(a);
+    check(one && enrolled.startsWith("200") && w.teamOf(dK.mirror).epoch === 2 && read(dK.mirror, "lane.ec") === "{\"note\":\"two\"}\n" && w.teamOf(dX.mirror).epoch === 1 && read(a.mirror, mine) !== null,
+      "old2 a team of the released programs works with this relay as it did: its desks join, take a new key, publish and are taken off: "
+      + JSON.stringify({ one, enrolled: enrolled.slice(0, 3), stays: w.teamOf(dK.mirror), gone: w.teamOf(dX.mirror), up: read(a.mirror, mine) !== null }));
+    {
+      /* The lead's Studio is replaced by this tree's, the desk is not. */
+      await a.ch.stop();
+      const k3 = crypto.randomBytes(32), s0 = dK.said.length;
+      const n = opened(C, a.name, w.tm, LEAD, "root", { keyFor: e => ({ 1: k1, 2: k2, 3: k3 })[e] || null, sealEpoch: () => 3, agree: agreeWith(w.LBX), inviteKeys: () => [],
+        me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root", box: w.LBX.pub }) });
+      put(n.mirror, C.TEAM_NAME, w.docAt(3, 3, k3, [K])); put(n.mirror, "lane.ec", "{\"note\":\"three\"}\n");
+      n.ch.start(); await settle(n); await settle(dK);
+      const held = w.teamOf(dK.mirror), lane = read(dK.mirror, "lane.ec"), said = dK.said.slice(s0);
+      await dK.ch.stop();
+      const up = w.desk(K, "old-k"); up.held.set(2, k2);
+      const now = opened(C, up.name, w.tm, K.k, "desk:" + K.k.keyId, { keyFor: e => up.held.get(e) || null, sealEpoch: () => Math.max(...up.held.keys()), agree: agreeWith(K.box),
+        me: () => ({ keyId: K.k.keyId, public: K.k.pub, privateKey: K.k.privateKey, place: "desk:" + K.k.keyId, box: K.box.pub }),
+        onTeam: () => { const d = JSON.parse(read(up.mirror, C.TEAM_NAME)), r = d.roster.find(q => q.desk.id === K.k.keyId), k = r ? unwrapWith(K.box, r.wrap, w.tm.id, d.epoch, K.k.keyId) : null; if (k) up.held.set(d.epoch, k); } });
+      put(n.mirror, C.TEAM_NAME, w.docAt(3, 4, k3, [K])); await settle(n);
+      now.ch.start(); await settle(now);
+      check(held.epoch === 2 && lane === "{\"note\":\"two\"}\n" && said.length === 0
+        && w.teamOf(now.mirror).epoch === 3 && read(now.mirror, "lane.ec") === "{\"note\":\"three\"}\n",
+        "old3 a released desk cannot read a team file with lines: it keeps the team file and the catalog it had, waits and says nothing; the same desk on this tree's code, its mirror and record kept, takes the next change and all it missed: "
+        + JSON.stringify({ kept: held, lane, said: said.length, afterUpdate: w.teamOf(now.mirror), lane2: read(now.mirror, "lane.ec") }));
+      await n.ch.stop(); await now.ch.stop();
+    }
+    await dX.ch.stop();
+  } catch (e) {
+    check(false, "harness (the legs old): " + (e && e.stack ? e.stack : e));
   }
 }
 

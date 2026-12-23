@@ -7,7 +7,7 @@
 const crypto = require("node:crypto");
 const wire = require("../wire.cjs");
 
-/* M1's bytes (the contract's An epoch move): an X25519 agreement, a desk's copy, and a wrap opened. */
+/* M1's bytes (the contract's An epoch move): an X25519 agreement, a desk's line, and a wrap opened. */
 const X25519_SPKI = Buffer.from("302a300506032b656e032100", "hex");
 const TEAM_NAME = "etiuda-team.json";
 function agreement(privateHex, peerHex) {
@@ -20,11 +20,11 @@ function agreement(privateHex, peerHex) {
     return null;
   }
 }
-function deskCopy(dh, f) {
+function deskLine(dh, f) {
   if (!dh || dh.every(function (b) { return b === 0; })) return null;
-  const info = Buffer.from(["etiuda-relay-desk-copy", f.relayTeamId, f.teamId, f.leadKeyId, f.leadBox, f.deskId, f.deskBox].join("\n") + "\n", "utf8");
+  const info = Buffer.from(["etiuda-relay-desk-line", f.relayTeamId, f.teamId, f.leadKeyId, f.leadBox, f.deskId, f.deskBox, f.epoch].join("\n") + "\n", "utf8");
   const okm = Buffer.from(crypto.hkdfSync("sha256", dh, Buffer.alloc(0), info, 48));
-  return { id: okm.subarray(32).toString("hex"), key: okm.subarray(0, 32) };
+  return { tag: okm.subarray(32), key: okm.subarray(0, 32) };
 }
 function unwrapKey(privateHex, wrap, teamId, epoch, deskId) {
   try {
@@ -107,7 +107,7 @@ function createTarget(limits) {
   // Post-restart replays use their own comparison, so lifting the pre-restart plant leaves that attack green.
   let restarted = false;
   const leadCounters = new Map();
-  const copiesMade = new Map();
+  const linesMade = new Map();
 
   function enrolKey(relayTeamId, keyId) {
     return relayTeamId + ":" + keyId;
@@ -737,6 +737,7 @@ function createTarget(limits) {
     framed.writeUInt32BE(json.length, 0);
     json.copy(framed, 4);
     const sealed = wire.encrypt(opts.teamKey, aad, framed);
+    if (opts.lines) sealed.ciphertext = Buffer.concat([sealed.ciphertext, opts.lines]);
     blob.nonce = sealed.nonce;
     blob.ciphertext = sealed.ciphertext;
     blob.plainLength = json.length;
@@ -744,45 +745,45 @@ function createTarget(limits) {
     return blob;
   }
 
-  /* The lead's side of a team file: the team file and the files at the root under the team key, and a copy of the team
-     file for each desk the roster names, under that desk's copy key, in its own place. */
+  /* The lead's side of a team file: the team file, with a line for each desk the roster names after its sealed bytes, and the files
+     at the root, all under the team key. */
   function sealTeam({ relayTeamId, teamId, epoch, teamKey, writer, leadBox, teamDoc, files }) {
-    const text = JSON.stringify(teamDoc);
     let counter = leadCounters.get(epoch) || 0;
-    const next = function (key, path, body, place) {
+    const next = function (path, body, lines) {
       counter += 1;
-      return seal({ relayTeamId: relayTeamId, epoch: epoch, teamKey: key, writer: writer, path: path, body: body,
-        counter: counter, place: place, kind: "file" });
+      return seal({ relayTeamId: relayTeamId, epoch: epoch, teamKey: teamKey, writer: writer, path: path, body: body,
+        counter: counter, place: "root", kind: "file", lines: lines });
     };
-    const blobs = [next(teamKey, TEAM_NAME, text, "root")];
-    Object.keys(files || {}).forEach(function (p) { blobs.push(next(teamKey, p, files[p], "root")); });
     const roster = (Array.isArray(teamDoc.roster) ? teamDoc.roster : []).map(boxOf).filter(Boolean);
-    roster.forEach(function (d) { copiesMade.set(d.deskId, d); });
-    let desks = Array.from(copiesMade.values());
+    roster.forEach(function (d) { linesMade.set(d.deskId, d); });
+    let desks = Array.from(linesMade.values());
     desks = roster; /* plant:M1 */
-    desks.forEach(function (d) {
-      const c = deskCopy(agreement(leadBox.private, d.box), { relayTeamId: relayTeamId, teamId: teamId, leadKeyId: writer.keyId,
-        leadBox: leadBox.public, deskId: d.deskId, deskBox: d.box });
-      if (c) blobs.push(next(c.key, TEAM_NAME, text, "invite:" + c.id));
-    });
+    const rows = desks.map(function (d) {
+      return deskLine(agreement(leadBox.private, d.box), { relayTeamId: relayTeamId, teamId: teamId, leadKeyId: writer.keyId,
+        leadBox: leadBox.public, deskId: d.deskId, deskBox: d.box, epoch: epoch });
+    }).filter(Boolean);
+    const blobs = [next(TEAM_NAME, JSON.stringify(teamDoc), wire.joinLines(rows, teamKey))];
+    Object.keys(files || {}).forEach(function (p) { blobs.push(next(p, files[p])); });
     leadCounters.set(epoch, counter);
     return { ok: true, blobs: blobs };
   }
 
-  /* A desk's own copy among `blobs`: opened under the key of its own agreement with the lead's box, signed by the pinned
-     lead; its team file taken where it is newer than `teamDoc`, and the key from this desk's wrap. Null otherwise. */
-  function takeCopy({ relayTeamId, blobs, teamDoc, box, deskId }) {
+  /* The team file among `blobs` this desk's own line opens, by its agreement with the lead's box, signed by the pinned lead: taken
+     where it is newer than `teamDoc`, and the key from this desk's wrap. Null otherwise. */
+  function takeLine({ relayTeamId, blobs, teamDoc, box, deskId }) {
     if (!pinned || !teamDoc || !teamDoc.lead || !box) return null;
-    const own = deskCopy(agreement(box.private, teamDoc.lead.box), { relayTeamId: relayTeamId, teamId: pinned.teamId,
-      leadKeyId: pinned.leadKeyId, leadBox: teamDoc.lead.box, deskId: deskId, deskBox: box.public });
-    if (!own) return null;
+    const dh = agreement(box.private, teamDoc.lead.box);
     let best = null;
     (blobs || []).forEach(function (b) {
       if (!b || b.writerKeyId !== pinned.leadKeyId) return;
       const aad = aadBytes(b);
       if (!wire.verify(pinned.leadKeyId, wire.uploadMessage(aad, b.ciphertext), b.signature)) return;
+      const own = deskLine(dh, { relayTeamId: relayTeamId, teamId: pinned.teamId, leadKeyId: pinned.leadKeyId, leadBox: teamDoc.lead.box,
+        deskId: deskId, deskBox: box.public, epoch: b.epoch });
+      const key = own ? wire.lineKey(b.ciphertext, own) : null;
+      if (!key) return;
       let inner = null;
-      try { inner = wire.open(own.key, aad, b.nonce, b.ciphertext); } catch (e) { return; }
+      try { inner = wire.open(key, aad, b.nonce, b.ciphertext); } catch (e) { return; }
       if (!inner || inner.kind !== "file" || inner.path !== TEAM_NAME) return;
       let doc = null;
       try { doc = JSON.parse(inner.body); } catch (e) { return; }
@@ -1052,7 +1053,7 @@ function createTarget(limits) {
     if (!box || !done.ids) return { ok: true };
     const blobs = done.ids.map(function (id) { return fetch({ relayTeamId: relayTeamId, session: session, id: id }); })
       .filter(function (b) { return b && b.ok === true; }).map(function (b) { return Object.assign({ relayTeamId: relayTeamId }, b); });
-    const moved = takeCopy({ relayTeamId: relayTeamId, blobs: blobs, teamDoc: teamDoc, box: box, deskId: deskId });
+    const moved = takeLine({ relayTeamId: relayTeamId, blobs: blobs, teamDoc: teamDoc, box: box, deskId: deskId });
     if (moved) syncWith({ relayTeamId: relayTeamId, session: session, teamKey: moved.teamKey, teamDoc: moved.teamDoc });
     return { ok: true };
   }
@@ -1165,7 +1166,7 @@ function createTarget(limits) {
     start, pin, createTeam, addEpoch, enrol, removeDesk,
     challenge, hello, helloMessage,
     list, fetch, subscribe, upload, fetchDeletion, epochMove, inspect, seal, acceptBlob, acceptDeskFile,
-    loadTeamFile, showFreshness, syncMirror, sealTeam, takeCopy, considerOutgoing, readRing,
+    loadTeamFile, showFreshness, syncMirror, sealTeam, takeLine, considerOutgoing, readRing,
     verifyDeskSignature, verifyUploadSignature, programAllowUpload, restart,
     readMirror, advance,
   };

@@ -192,6 +192,35 @@ function frame(obj) {
   return { buf: buf, plainLength: json.length, step: step };
 }
 
+/* The key lines after a team file's sealed bytes (the contract's An epoch move): `rows` are {tag, key}, one for each computer. */
+const LINE_TAG = 16, LINE = LINE_TAG + 12 + 32 + 16;
+function joinLines(rows, teamKeyBytes) {
+  const lines = rows.map(r => {
+    const nonce = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", r.key, nonce);
+    return Buffer.concat([r.tag, nonce, c.update(teamKeyBytes), c.final(), c.getAuthTag()]);
+  }).sort(Buffer.compare);
+  const tail = Buffer.alloc(5, 1);
+  tail.writeUInt32BE(lines.length, 1);
+  return lines.length ? Buffer.concat(lines.concat([tail])) : Buffer.alloc(0);
+}
+function splitLines(bytes) {
+  const whole = n => n >= PAD_FLOOR + 16 && padStep(n - 16) === n - 16;
+  if (whole(bytes.length) || bytes.length < 5) return { sealed: bytes, lines: [] };
+  const n = bytes.readUInt32BE(bytes.length - 4), from = bytes.length - 5 - n * LINE;
+  if (bytes[bytes.length - 5] !== 1 || !whole(from)) return { sealed: bytes, lines: [] };
+  return { sealed: bytes.subarray(0, from), lines: Array.from({ length: n }, (_, k) => bytes.subarray(from + k * LINE, from + (k + 1) * LINE)) };
+}
+/* The team key the line `row` names holds, or null. */
+function lineKey(bytes, row) {
+  const line = splitLines(bytes).lines.find(l => l.subarray(0, LINE_TAG).equals(row.tag));
+  if (!line) return null;
+  try {
+    const d = crypto.createDecipheriv("aes-256-gcm", row.key, line.subarray(LINE_TAG, LINE_TAG + 12));
+    d.setAuthTag(line.subarray(LINE - 16));
+    return Buffer.concat([d.update(line.subarray(LINE_TAG + 12, LINE - 16)), d.final()]);
+  } catch (e) { return null; }
+}
+
 function encrypt(teamKeyBytes, aad, framed) {
   const nonce = crypto.randomBytes(12);
   const c = crypto.createCipheriv("aes-256-gcm", teamKeyBytes, nonce);
@@ -201,7 +230,7 @@ function encrypt(teamKeyBytes, aad, framed) {
 }
 
 function open(teamKeyBytes, aad, nonceHex, ciphertext) {
-  const ct = Buffer.isBuffer(ciphertext) ? ciphertext : Buffer.from(ciphertext);
+  const ct = splitLines(Buffer.isBuffer(ciphertext) ? ciphertext : Buffer.from(ciphertext)).sealed;
   const d = crypto.createDecipheriv("aes-256-gcm", teamKeyBytes, Buffer.from(String(nonceHex), "hex"));
   d.setAAD(aad);
   d.setAuthTag(ct.subarray(ct.length - 16));
@@ -236,5 +265,5 @@ module.exports = {
   sign, verify, canon, signedBytes,
   signTeam, teamGenuine, signHead, headGenuine,
   aadBytes, uploadMessage, deskMessage, helloMessage,
-  padStep, frame, encrypt, open, pathClass, pathInPlace,
+  padStep, frame, joinLines, splitLines, lineKey, encrypt, open, pathClass, pathInPlace,
 };

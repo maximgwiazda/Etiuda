@@ -342,7 +342,7 @@ function createTarget(limits) {
       if (!held.ok) return { ok: true };
       const keysHeld = new Map([[held.epoch, teamKey]]);
       const ctx = { keyFor: e => keysHeld.get(e) || null };
-      /* A desk with a box (M1): its own copy of the team file opened by the channel layer, and the key from its wrap. */
+      /* A desk with a box (M1): the team file opened by its own line in the channel layer, and the key from its wrap. */
       if (box && typeof deskId === "string") Object.assign(ctx, { agree: agreeWith(box.private), self: { place: "desk:" + deskId, box: box.public },
         onTeam: () => {
           let doc = null;
@@ -370,7 +370,7 @@ function createTarget(limits) {
       return { ok: true };
     },
     /* The lead's side of a team file (M1): its own channel program, the team file and files at the root under the team
-       key, and a copy of the team file for each desk its roster names, by the agreement of the lead's box with that desk's. */
+       key, the team file with a line for each desk its roster names, by the agreement of the lead's box with that desk's. */
     sealTeam({ relayTeamId, epoch, teamKey, writer, leadBox, teamDoc, files }) {
       if (!pinned || relayTeamId !== pinned.rt) return { ok: false, reason: "wrong-team", said: B.REASONS["wrong-team"], served: false };
       keys.set(writer.keyId, writer.privateKey);
@@ -382,8 +382,9 @@ function createTarget(limits) {
       for (const p of Object.keys(files || {})) leadSide.io.write(p, files[p]);
       const me = { keyId: writer.keyId, privateKey: writer.privateKey, place: "root" };
       const blobs = [];
-      for (const op of leadSide.prog.owed(me, { agree: agreeWith(leadBox.private), keyFor: e => (e === epoch ? teamKey : null) })) {
-        const blob = leadSide.prog.sealOut(op, me, { epoch, key: op.invite && op.invite.key ? op.invite.key : teamKey });
+      const ctx = { agree: agreeWith(leadBox.private), keyFor: e => (e === epoch ? teamKey : null) };
+      for (const op of leadSide.prog.owed(me, ctx)) {
+        const blob = leadSide.prog.sealOut(op, me, { epoch, key: teamKey }, ctx);
         leadSide.prog.sentOut(op, blob);
         blobs.push(Object.assign(blob, { relayTeamId }));
       }
