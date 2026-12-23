@@ -106,8 +106,8 @@ check(!!doc && !(doc.cards || []).some(c => c.id === "card-y"),
 check(!!card && !("de" in (card.langs || {})) && JSON.stringify(doc || "").indexOf("good morning") < 0
   && JSON.stringify(doc || "").indexOf("pl:note") < 0,
   "a language with no copies, and a phrase, are not in the document");
-check(!!doc && Object.keys(doc).sort().join(",") === "cards,engine,format,intents,kind,langs,misses,period,since",
-  "the document gains no new top level field: " + (doc ? Object.keys(doc).sort().join(",") : recorded));
+check(!!doc && Object.keys(doc).sort().join(",") === "cards,intents,langs,misses,since",
+  "a catalog's counts gain no field of another name: " + (doc ? Object.keys(doc).sort().join(",") : recorded));
 check(!!life && life.cards.some(c => c.id === "card-x") && !("langs" in life.cards.find(c => c.id === "card-x")),
   "a lifetime answer, which has no span, still omits per card languages");
 const keptCard = kept && (kept.cards || []).find(c => c.id === "card-x");
@@ -120,7 +120,7 @@ check(!!doc && strayText(doc).length === 0, "the document holds counts, ids and 
 
 const shell = shellText(ROOT);
 const pointer = fs.readFileSync(path.join(ROOT, "src", "modules", "list-pointer.js"), "utf8");
-check(shell.indexOf("cards: cardCounts(data.cards)") >= 0 && /bumpCardLang\(pack,\s*id,\s*lang\)/.test(pointer),
+check(shell.indexOf("cards: cardCounts(c.cards)") >= 0 && /bumpCardLang\(pack,\s*id,\s*lang\)/.test(pointer),
   "a copy records the card's language and the statistics file is written through that count");
 
 let cleaned = null, same = null, shellNote = "";

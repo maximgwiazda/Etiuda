@@ -24,7 +24,7 @@ const REG = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), REG);
 import { relayMirrorOf, relayMirrorProgram, writeRelayDesk, relayChannelOf } from "./relay-mirror-desk.mjs";
 import { shellText, shellMain, shellRequire, shellWrite } from "./shell-code.cjs";
-const EXPECTED = 32;
+const EXPECTED = 41;
 const WORK = path.join(ROOT, "shell", "main.js");
 const GOOD = shellText(WORK);
 const GOOD_HASH = crypto.createHash("sha256").update(GOOD).digest("hex");
@@ -45,7 +45,7 @@ const COPY = path.join(APP, "main.js");
 const EXPOSE = ["spanSignedBytes", "spanDocument", "spanPeriod", "setStatsClock", "statsPulse", "flushHeldStats",
   "openSealed", "sealCatalog", "openStatsSealed", "sealStatsLead", "statsAnswerSignedBytes", "statsAnswerGenuine",
   "signedBytesOf", "branchSign", "branchIdOf", "deskFileGenuine", "teamWhole", "wrapTeamKey", "signedSha",
-  "catalogChanged", "channelHash", "isCatalogName", "handoverSignedBytes", "teamUse"];
+  "catalogChanged", "channelHash", "isCatalogName", "handoverSignedBytes", "teamUse", "forgetLead", "tryLiveStats"];
 const noop = () => {};
 const inert = new Proxy(function () {}, { get: () => inert, set: () => true, apply: () => undefined });
 const ENGINE_FRAME = { parent: null, url: "file:///C:/lab/engine/etiuda.html" };
@@ -86,11 +86,13 @@ function loadDesk(ud) {
 }
 /* A desk on a relay team's mirror (tests/relay-mirror-desk.mjs): `folder` is what stands for the relay's copy of the team, and the desk's
    own catalog folder a folder beside it. */
-function newDesk(folder, pins) {
+/* `more`: what else desk.json holds. A desk is on its team since long before the clock unless a leg says otherwise. */
+function newDesk(folder, pins, more) {
   const ud = path.join(LAB, "desk-" + (++seq));
   fs.mkdirSync(ud, { recursive: true });
   const team = pins ? Object.keys(pins)[0] : "";
-  if (team) writeRelayDesk(ud, { team: team, lead: pins[team], own: path.join(ud, "own"), keys: { eAgent: "North desk" } });
+  if (team) writeRelayDesk(ud, { team: team, lead: pins[team], own: path.join(ud, "own"), keys: Object.assign({ eAgent: "North desk" }, (more || {}).keys),
+    more: more && "since" in more ? (more.since ? { teamSince: { [team]: more.since } } : {}) : { teamSince: { [team]: "2025-01-01" } } });
   else fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1,
     keys: { eCatalogFolder: folder, eUiLang: "en", eAgent: "North desk" } }), "utf8");
   const D = loadDesk(ud);
@@ -147,42 +149,48 @@ try {
     doc.sig.value = crypto.sign(null, D.api.spanSignedBytes(doc), key).toString("hex");
     return doc;
   };
+  /* `period` is the page's own word for the days it summed; the shell's span is what the answer states. */
   const pageBody = n => JSON.stringify({
     engine: "2.0.0",
-    cards: [{ id: "c-lamp", n: n, at: "2026-04-02" }],
-    intents: [{ id: "i-ask", n: 1 }],
-    misses: 1,
-    langs: { en: n },
-    since: "2026-01-01",
-    catalog: { id: "north-lamps", rev: 3, title: "smuggled" },
-    pairs: [{ from: "c-lamp", to: "c-wick", n: 4, name: "smuggled" }, { from: "c-lamp", to: "", n: 1 },
-      { from: "c-lamp", to: "c-wick", n: 0 }],
+    period: { from: "2026-04-15", to: "2026-04-15" },
+    use: { id: "north-lamps", rev: 3, title: "smuggled" },
+    catalogs: [{
+      id: "north-lamps",
+      cards: [{ id: "c-lamp", n: n, at: "2026-04-02" }],
+      intents: [{ id: "i-ask", n: 1 }],
+      misses: 1,
+      langs: { en: n },
+      since: "2026-01-01",
+      pairs: [{ from: "c-lamp", to: "c-wick", n: 4, name: "smuggled" }, { from: "c-lamp", to: "", n: 1 },
+        { from: "c-lamp", to: "c-wick", n: 0 }],
+      title: "smuggled"
+    }],
     name: "smuggled"
   });
   const entry = (D, who, key, team, epoch, deskForWrap) => ({
     desk: { id: who.id, key: who.key, box: who.box },
     wrap: D.api.wrapTeamKey(key, who.box, team, epoch, deskForWrap || who.id),
   });
-  const teamText = (id, epoch, roster, withBox) => {
+  const teamText = (id, epoch, roster, withBox, catalogs) => {
     const leadRec = { keyId: LEAD.keyId, public: LEAD.public };
     if (withBox !== false) leadRec.box = LEAD.box;
     return signTeam({
-      format: 1, kind: "etiuda-team", id: id, catalogs: ["north-lamps"], lead: leadRec,
+      format: 1, kind: "etiuda-team", id: id, catalogs: catalogs || ["north-lamps"], lead: leadRec,
       sealed: true, exportsSealed: false, epoch: epoch, roster: roster, channel: relayChannelOf(id),
     });
   };
-  async function joined(badWrap) {
+  async function joined(badWrap, more) {
     const share = folder();
     const team = "t-" + crypto.randomBytes(8).toString("hex");
     /* The lead's pin, as a member desk has it, so a desk whose wrap is not its own still knows its lead: a ring pins nothing (review 14). */
-    const D = newDesk(share, { [team]: { keyId: LEAD.keyId, public: LEAD.public } });
+    const D = newDesk(share, { [team]: { keyId: LEAD.keyId, public: LEAD.public } }, more);
     const me = await D.ask("etiuda:branch-identity", true);
     const key = crypto.randomBytes(32);
     const who = badWrap ? "k-" + "ab".repeat(8) : me.id;
     const box = { share, D, me, team, key };
     boxMap.set(share, box);
     put(share, "etiuda-ring.json", RING);
-    put(share, "etiuda-team.json", teamText(team, 1, [entry(D, me, key, team, 1, who)]));
+    put(share, "etiuda-team.json", teamText(team, 1, [entry(D, me, key, team, 1, who)], true, more && more.catalogs));
     return box;
   }
   function adopt(box, span, key, who, n) {
@@ -203,7 +211,7 @@ try {
       return text ? JSON.parse(text) : null;
     } catch { return null; }
   };
-  const ruled = "cards,catalog,desk,engine,format,hash,intents,kind,langs,misses,pairs,period,sig,since,sync";
+  const ruled = "catalogs,desk,engine,format,hash,kind,period,sig,sync,use";
 
   async function prove(name, needle, repl, run) {
     const planted = GOOD.toString("utf8").replace(needle, repl);
@@ -256,7 +264,7 @@ try {
         adopt(box, "this-month", other.privateKey, OTHER, 9);
         put(box.share, "stats-span.json", "{");
         box.D.api.catalogChanged(box.D.win);
-        return Buffer.compare(before, fs.readFileSync(statsAt(box))) === 0 && openStats(box).cards[0].n === 2
+        return Buffer.compare(before, fs.readFileSync(statsAt(box))) === 0 && openStats(box).catalogs[0].cards[0].n === 2
           && oldEstatOf(box).length === 0;
       });
     check(g.ok, "891a a span signed by another key, or unsigned, or not JSON, writes nothing and leaves a good answer where it was"
@@ -267,11 +275,11 @@ try {
   {
     const marked = "smuggled-" + crypto.randomBytes(4).toString("hex");
     const hostile = () => JSON.stringify({
-      engine: "2.0.0 " + marked + " " + "x".repeat(5000),
-      cards: [{ id: "c-lamp", n: 2, at: "2026-04-02", note: marked, langs: { en: 2 } }, { id: "c-wick", n: 1, word: marked },
+      engine: "2.0.0 " + marked + " " + "x".repeat(5000), period: { from: "2026-04-15" }, use: { id: "north-lamps", rev: 3 },
+      catalogs: [{ id: "north-lamps", name: marked, cards: [{ id: "c-lamp", n: 2, at: "2026-04-02", note: marked, langs: { en: 2 } }, { id: "c-wick", n: 1, word: marked },
         { id: "x".repeat(300), n: 1 }, { id: "c-gone", n: 0 }],
       intents: [{ id: "i-ask", n: 1, label: marked }, { id: "i-none", n: "many" }],
-      misses: 0, langs: { en: 2 }, since: "2026-01-01", catalog: { id: "north-lamps", rev: 3 }
+      misses: 0, langs: { en: 2 }, since: "2026-01-01" }]
     });
     const run = async () => {
       const box = await joined(false);
@@ -281,14 +289,14 @@ try {
       const inner = openStats(box);
       if (!inner) return false;
       const text = JSON.stringify(inner);
-      const cardsOk = JSON.stringify(inner.cards) === JSON.stringify([{ id: "c-lamp", n: 2, at: "2026-04-02", langs: { en: 2 } }, { id: "c-wick", n: 1 }]);
-      const intentsOk = JSON.stringify(inner.intents) === JSON.stringify([{ id: "i-ask", n: 1 }]);
+      const cardsOk = JSON.stringify(inner.catalogs[0].cards) === JSON.stringify([{ id: "c-lamp", n: 2, at: "2026-04-02", langs: { en: 2 } }, { id: "c-wick", n: 1 }]);
+      const intentsOk = JSON.stringify(inner.catalogs[0].intents) === JSON.stringify([{ id: "i-ask", n: 1 }]);
       return text.indexOf(marked) < 0 && cardsOk && intentsOk && inner.engine === "";
     };
     const proofs = [
       ["930a", "    const row = { id: id, n: n }; /* plant:stats-card-row */", "    const row = Object.assign({}, card, { id: id, n: n }); delete row.langs; /* plant:stats-card-row */",
         "a card the page sent keeps its id, count, day and language counts, and nothing else it carried"],
-      ["930b", "    intents: intentCounts(data.intents), /* plant:stats-intents */", "    intents: Array.isArray(data.intents) ? data.intents : [], /* plant:stats-intents */",
+      ["930b", "    intents: intentCounts(c.intents).sort(byId), /* plant:stats-intents */", "    intents: Array.isArray(c.intents) ? c.intents : [], /* plant:stats-intents */",
         "an intent keeps its id and count, and nothing else it carried"],
       ["930c", "    engine: typeof data.engine === \"string\" && /^[0-9A-Za-z.+-]{1,40}$/.test(data.engine) ? data.engine : \"\", /* plant:stats-engine */",
         "    engine: String(data.engine || \"\"), /* plant:stats-engine */", "the engine field is a version string or empty, never any text the page sent"],
@@ -309,7 +317,7 @@ try {
         for (const how of ["deleted", "unsigned", "another key"]) {
           const box = await joined(false);
           adopt(box, "rolling-30", lead.privateKey, LEAD, 2);
-          if (!openStats(box) || openStats(box).cards[0].n !== 2) return false;
+          if (!openStats(box) || openStats(box).catalogs[0].cards[0].n !== 2) return false;
           const span = path.join(box.share, "stats-span.json");
           if (how === "deleted") { fs.unlinkSync(span); syncMirror(box); }
           else if (how === "unsigned") put(box.share, "stats-span.json", "{\"format\":1,\"kind\":\"etiuda-stats-span\",\"span\":\"rolling-30\"}");
@@ -320,10 +328,10 @@ try {
           box.D.api.flushHeldStats();
           box.D.api.setStatsClock(CLOCK + 2 * 864e5);
           box.D.api.statsPulse();
-          const stopped = !(res && res.syncMs) && openStats(box).cards[0].n === 2;
+          const stopped = !(res && res.syncMs) && openStats(box).catalogs[0].cards[0].n === 2;
           adopt(box, "rolling-30", lead.privateKey, LEAD, 11);
           const back = openStats(box);
-          outcomes.push(how + ":" + (stopped ? "stopped" : "SEALED") + ":" + (back && back.cards[0].n === 11 ? "back" : "not back"));
+          outcomes.push(how + ":" + (stopped ? "stopped" : "SEALED") + ":" + (back && back.catalogs[0].cards[0].n === 11 ? "back" : "not back"));
         }
         console.log("  --- 930d " + outcomes.join(", "));
         return outcomes.every(o => /:stopped:back$/.test(o));
@@ -351,7 +359,7 @@ try {
       put(box.share, "etiuda-team.json", docOf(box, { keyId: LEAD.keyId, public: LEAD.public, box: pubHex(boxB.publicKey) }, lead.privateKey, 1, [entry(box.D, box.me, box.key, box.team, 1)]));
       box.D.api.catalogChanged(box.D.win);
       const inner = (() => { try { return JSON.parse(box.D.api.openStatsSealed(boxB.privateKey, JSON.parse(fs.readFileSync(statsAt(box), "utf8")), box.me.id)); } catch { return null; } })();
-      return !!inner && inner.cards[0].n === 2 && !opens(box, leadBox.privateKey);
+      return !!inner && inner.catalogs[0].cards[0].n === 2 && !opens(box, leadBox.privateKey);
     };
     const e = await proveOr("930e", "if (now && now.seal && last && last.team === now.seal.team && last.box && last.box !== now.seal.box) askStats(win, \"span\"); /* plant:stats-box-reseal */",
       "/* plant:stats-box-reseal */", runE);
@@ -382,14 +390,14 @@ try {
       box.D.api.catalogChanged(box.D.win);
       box.D.api.setStatsClock(CLOCK + 120000);
       const kept = await box.D.ask("etiuda:stats-write", pageBody(5));
-      const stillTwo = (() => { try { return JSON.parse(box.D.api.openStatsSealed(leadBox.privateKey, JSON.parse(fs.readFileSync(statsAt(box), "utf8")), box.me.id)).cards[0].n === 2; } catch { return false; } })();
+      const stillTwo = (() => { try { return JSON.parse(box.D.api.openStatsSealed(leadBox.privateKey, JSON.parse(fs.readFileSync(statsAt(box), "utf8")), box.me.id)).catalogs[0].cards[0].n === 2; } catch { return false; } })();
       put(box.share, "etiuda-team.json", handed(box, pubHex(boxB.publicKey)));
       box.D.api.catalogChanged(box.D.win);
       box.D.api.setStatsClock(CLOCK + 240000);
       const fresh = await box.D.ask("etiuda:stats-write", pageBody(6));
       const inner = (() => { try { return JSON.parse(box.D.api.openStatsSealed(boxB.privateKey, JSON.parse(fs.readFileSync(statsAt(box), "utf8")), box.me.id)); } catch { return null; } })();
-      console.log("  --- 930f kept-box write " + JSON.stringify(kept) + ", old box opens two " + stillTwo + ", new box " + (inner ? inner.cards[0].n : "none"));
-      return !(kept && kept.syncMs) && stillTwo && !!inner && inner.cards[0].n === 6 && !opens(box, leadBox.privateKey);
+      console.log("  --- 930f kept-box write " + JSON.stringify(kept) + ", old box opens two " + stillTwo + ", new box " + (inner ? inner.catalogs[0].cards[0].n : "none"));
+      return !(kept && kept.syncMs) && stillTwo && !!inner && inner.catalogs[0].cards[0].n === 6 && !opens(box, leadBox.privateKey);
     };
     const g = await proveOr("930f", "  kept = last.team === seal.team && last.box === seal.box && typeof last.keyId === \"string\" && last.keyId !== seal.keyId; /* plant:stats-box-kept */",
       "  /* plant:stats-box-kept */", runF);
@@ -409,7 +417,7 @@ try {
         try { box = await joined(false); adopt(box, "rolling-30", lead.privateKey, LEAD, 2); }
         finally { REG.policy = null; }
         const inner = openStats(box);
-        return process.platform !== "win32" || (!!inner && inner.cards[0].n === 2);
+        return process.platform !== "win32" || (!!inner && inner.catalogs[0].cards[0].n === 2);
       });
     check(g.ok, "930g a desk whose team the organisation's policy set seals its statistics at adoption as any team does, never held until Settings is opened"
       + (g.why ? ": " + g.why.split("\n")[0] : ""));
@@ -447,8 +455,8 @@ try {
     };
     const i = await proveOr("930i", "  if (use.seal.stats) box = use.seal.stats; /* plant:stats-box-own */", "  /* plant:stats-box-own */", async () => {
       const x = await handedOn();
-      console.log("  --- 930i before " + (x.before ? x.before.cards[0].n : "none") + ", after the handover " + (x.after ? x.after.cards[0].n : "none"));
-      return !!x.before && x.before.cards[0].n === 2 && !!x.after && x.after.cards[0].n === 7;
+      console.log("  --- 930i before " + (x.before ? x.before.catalogs[0].cards[0].n : "none") + ", after the handover " + (x.after ? x.after.catalogs[0].cards[0].n : "none"));
+      return !!x.before && x.before.catalogs[0].cards[0].n === 2 && !!x.after && x.after.catalogs[0].cards[0].n === 7;
     });
     check(i.ok, "930i a team handed on to a new key, the lead's box kept and the statistics box the new key's, keeps sending: the next answer is sealed"
       + " to the new statistics box" + (i.why ? ": " + i.why.split("\n")[0] : ""));
@@ -471,7 +479,7 @@ try {
       box.D.api.setStatsClock(CLOCK + 120000);
       await box.D.ask("etiuda:stats-write", pageBody(8));
       const after = openWith(box, S1.privateKey);
-      return { whole, member: !!use && use.member === true, none, after: after ? after.cards[0].n : null };
+      return { whole, member: !!use && use.member === true, none, after: after ? after.catalogs[0].cards[0].n : null };
     };
     const k = await proveOr("930k", "  if (use.seal.statsBad) { /* plant:stats-box-bad */", "  if (false) { /* plant:stats-box-bad */", async () => {
       const x = await notOwn("not a box");
@@ -498,7 +506,7 @@ try {
       box.D.api.setStatsClock(CLOCK + 120000);
       await box.D.ask("etiuda:stats-write", pageBody(9));
       const after = openWith(box, S1.privateKey), use = box.D.api.teamUse();
-      const x = { before: before ? before.cards[0].n : null, after: after ? after.cards[0].n : null, member: !!use && use.member === true };
+      const x = { before: before ? before.catalogs[0].cards[0].n : null, after: after ? after.catalogs[0].cards[0].n : null, member: !!use && use.member === true };
       console.log("  --- 930l " + JSON.stringify(x));
       return x.before === 2 && x.after === 2 && x.member;
     });
@@ -509,8 +517,8 @@ try {
   /* ---- 891b: one watch event ----------------------------------------------------------------------------------- */
   {
     const g = await prove("891b",
-      "askStats(win, \"span\");",
-      "/* askStats(win, \"span\"); */",
+      "askStats(win, \"span\", judge());",
+      "/* the ask */",
       async () => {
         const box = await joined(false);
         adopt(box, "rolling-30", lead.privateKey, LEAD, 2);
@@ -545,7 +553,7 @@ try {
         const landed = await again(5);
         const inner = openStats(box);
         return !!(paced && paced.paced && !paced.syncMs) && still && inside
-          && !!(landed && landed.ok && landed.syncMs) && !!inner && inner.cards[0].n === 5;
+          && !!(landed && landed.ok && landed.syncMs) && !!inner && inner.catalogs[0].cards[0].n === 5;
       });
     check(g.ok, "891c a burst of counts is sealed once per two-minute window, and the clock is driven rather than waited out"
       + (g.why ? ": " + g.why.split("\n")[0] : ""));
@@ -562,6 +570,7 @@ try {
         box.D.api.setStatsClock(CLOCK + 120000);
         const wrote = await box.D.ask("etiuda:stats-write", pageBody(4));
         const bytes = fs.readFileSync(statsAt(box));
+        box.D.api.setStatsClock(CLOCK + 240000);
         const same = await box.D.ask("etiuda:stats-write", pageBody(4));
         return !!(wrote && wrote.ok && wrote.syncMs) && !!(same && same.unchanged && !same.syncMs)
           && Buffer.compare(bytes, fs.readFileSync(statsAt(box))) === 0;
@@ -573,8 +582,8 @@ try {
   /* ---- 891e: the sealed answer opens to the ruled fields -------------------------------------------------------- */
   {
     const g = await prove("891e",
-      "misses: data.misses | 0,",
-      "misses: data.misses | 0, smuggled: \"kept\",",
+      "misses: c.misses | 0,",
+      "misses: c.misses | 0, smuggled: \"kept\",",
       async () => {
         const box = await joined(false);
         adopt(box, "rolling-30", lead.privateKey, LEAD, 2);
@@ -590,8 +599,10 @@ try {
         return raw.format === 1 && raw.kind === "etiuda-stats-sealed" && raw.team === box.team && raw.keyId === LEAD.keyId
           && raw.epoch === undefined && box.D.api.openSealed(box.key, raw) === null
           && keys === ruled && hashOk && JSON.stringify(inner).indexOf("smuggled") < 0
-          && JSON.stringify(inner.pairs) === JSON.stringify([{ from: "c-lamp", to: "c-wick", n: 4 }])
-          && inner.catalog.id === "north-lamps" && inner.catalog.rev === 3 && Object.keys(inner.catalog).length === 2
+          && JSON.stringify(inner.catalogs[0].pairs) === JSON.stringify([{ from: "c-lamp", to: "c-wick", n: 4 }])
+          && JSON.stringify(inner.use) === JSON.stringify({ id: "north-lamps", rev: 3 })
+          && Object.keys(inner.catalogs[0]).join(",") === "id,rev,since,cards,intents,misses,langs,pairs"
+          && inner.catalogs.length === 1 && inner.catalogs[0].id === "north-lamps" && inner.catalogs[0].rev === 3 && inner.catalogs[0].since === "2026-01-01"
           && /^d[0-9a-f]{32}$/.test(inner.desk) && inner.desk !== box.me.id
           && inner.period.from === shift(day, -29) && inner.period.to === day
           && inner.sync === day + " 12:00" && path.basename(path.dirname(statsAt(box))) === box.me.id;
@@ -631,7 +642,7 @@ try {
         const res = await box.D.ask("etiuda:stats-write", pageBody(7));
         const same = Buffer.compare(before, fs.readFileSync(statsAt(box))) === 0;
         const inner = openStats(box);
-        return !(res && res.syncMs) && same && !!inner && inner.cards[0].n === 2
+        return !(res && res.syncMs) && same && !!inner && inner.catalogs[0].cards[0].n === 2
           && box.D.api.openSealed(key2, JSON.parse(fs.readFileSync(statsAt(box), "utf8"))) === null;
       });
     check(g.ok, "891g a team file whose epoch the desk cannot open seals nothing, and the answer already written stays"
@@ -662,13 +673,13 @@ try {
         const box = await joined(false);
         adopt(box, "rolling-30", lead.privateKey, LEAD, 2);
         const paced = await box.D.ask("etiuda:stats-write", pageBody(6));
-        const held = openStats(box).cards[0].n === 2;
+        const held = openStats(box).catalogs[0].cards[0].n === 2;
         const closed = await box.D.ask("etiuda:stats-close", pageBody(6));
-        const flushed = !!(closed && closed.ok && closed.syncMs) && openStats(box).cards[0].n === 6;
+        const flushed = !!(closed && closed.ok && closed.syncMs) && openStats(box).catalogs[0].cards[0].n === 6;
         const pacedAgain = await box.D.ask("etiuda:stats-write", pageBody(8));
         box.D.api.flushHeldStats();
         return !!(paced && paced.paced) && held && flushed && !!(pacedAgain && pacedAgain.paced)
-          && openStats(box).cards[0].n === 8;
+          && openStats(box).catalogs[0].cards[0].n === 8;
       });
     check(g.ok, "891i closing writes the counts held inside the two-minute window, and the shell flushes the same way"
       + (g.why ? ": " + g.why.split("\n")[0] : ""));
@@ -692,7 +703,7 @@ try {
         const from0 = ymd(late), to1 = ymd(next);
         return !!first && first.period.to === from0 && first.period.from === shift(from0, -29)
           && !!moved && moved.period.to === to1 && moved.period.from === shift(to1, -29)
-          && moved.cards[0].n === 2;
+          && moved.catalogs[0].cards[0].n === 2;
       });
     check(g.ok, "891j a rolling span moves on at midnight, the clock driven, and the answer is sealed again for the new days"
       + (g.why ? ": " + g.why.split("\n")[0] : ""));
@@ -766,7 +777,7 @@ try {
         const extra = Object.assign({ note: "smuggled" }, raw);
         const keys = Object.keys(raw).join(",");
         return keys === "format,kind,team,keyId,enc,ct"
-          && !!text && JSON.parse(text).cards[0].n === 2
+          && !!text && JSON.parse(text).catalogs[0].cards[0].n === 2
           && box.D.api.openSealed(box.key, raw) === null
           && box.D.api.openStatsSealed(stranger, raw, box.me.id) === null
           && box.D.api.openStatsSealed(leadBox.privateKey, raw, "k-" + "cd".repeat(8)) === null
@@ -862,8 +873,8 @@ try {
           && preload.indexOf("typeof askId === \"string\" ? askId : \"\"") >= 0;
         return pageOk && !!(midRes && midRes.why === "midnight" && midRes.syncMs)
           && !!(spanRes && spanRes.why === "span" && spanRes.syncMs)
-          && !!afterMid && afterMid.cards[0].n === 4
-          && !!afterSpan && afterSpan.cards[0].n === 3;
+          && !!afterMid && afterMid.catalogs[0].cards[0].n === 4
+          && !!afterSpan && afterSpan.catalogs[0].cards[0].n === 3;
       });
     check(g.ok, "891o an answer is written for its own ask when delivery is late and reversed, and a flush in between takes nothing"
       + (g.why ? ": " + g.why.split("\n")[0] : ""));
@@ -919,13 +930,13 @@ try {
         if (box.D.api.statsAnswerGenuine(inner, folder, key) !== true) return false;
         if (box.D.api.deskFileGenuine(inner, folder) !== false) return false;
         const fake = JSON.parse(JSON.stringify(inner));
-        fake.cards = [{ id: "c-lamp", n: 9999 }];
+        fake.catalogs[0].cards = [{ id: "c-lamp", n: 9999 }];
         delete fake.sig;
         const env = box.D.api.sealStatsLead(LEAD.box, box.team, LEAD.keyId, folder, JSON.stringify(fake));
         const opened = box.D.api.openStatsSealed(leadBox.privateKey, env, folder);
         if (!opened) return false;
         const forged = JSON.parse(opened);
-        if (forged.cards[0].n !== 9999 || box.D.api.statsAnswerGenuine(forged, folder, key) !== false) return false;
+        if (forged.catalogs[0].cards[0].n !== 9999 || box.D.api.statsAnswerGenuine(forged, folder, key) !== false) return false;
         const other = crypto.generateKeyPairSync("ed25519");
         const otherBox = crypto.generateKeyPairSync("x25519");
         const otherPub = pubHex(other.publicKey);
@@ -958,7 +969,7 @@ try {
         if (!/^[0-9a-f]{128}$/.test(String(asDesk.sig.value))) return false;
         if (box.D.api.statsAnswerGenuine(asDesk, folder, key) !== false) return false;
         const tampered = JSON.parse(JSON.stringify(inner));
-        tampered.cards[0].n = 9999;
+        tampered.catalogs[0].cards[0].n = 9999;
         return box.D.api.statsAnswerGenuine(tampered, folder, key) === false;
       });
     check(g.ok, "891q the desk signs the answer inside the seal, a forged seal opens and fails that check, and another desk's key does not pass for this folder"
@@ -1060,6 +1071,138 @@ try {
       });
     check(g.ok, "559b a range is counted only for the days the desk still holds, and the answer says which"
       + (g.why ? ": " + g.why.split("\n")[0] : ""));
+  }
+
+  /* ---- the answer for every catalog, from the day of joining on ------------------------------------------------- */
+  {
+    const part = (id, n, more) => Object.assign({ id: id, since: "2026-01-01", cards: [{ id: "c-" + id, n: n, at: "2026-04-02" }], intents: [], misses: 0, langs: { en: n } }, more || {});
+    const page = (parts, use, from) => JSON.stringify({ engine: "2.0.0", period: { from: from || "2026-04-15", to: "2026-04-15" }, use: use === undefined ? { id: "north-lamps", rev: 3 } : use, catalogs: parts });
+    const TWO = ["north-lamps", "quay-board"];
+    const spanOn = (box, text, span) => {
+      put(box.share, "stats-span.json", spanDoc(box.D, span || "rolling-30", lead.privateKey, LEAD));
+      box.D.setPage(typeof text === "function" ? text : () => text);
+      box.D.api.catalogChanged(box.D.win);
+    };
+    const told = (name, says, g) => check(g.ok, name + " " + says + (g.why ? ": " + g.why.split("\n")[0] : ""));
+    const lastAsk = box => (box.D.sent.filter(a => a[0] === "etiuda:stats-ask").pop() || [])[1];
+    const since = box => (JSON.parse(fs.readFileSync(path.join(box.D.ud, "desk.json"), "utf8")).teamSince || {})[box.team];
+    /* The same desk started again, its page answering nothing until a leg says so. */
+    const again = box => { box.D = Object.assign(loadDesk(box.D.ud), { share: box.share }); box.D.win.webContents.send = (ch, p) => { box.D.sent.push([ch, p]); }; return box; };
+
+    told("sp1", "two catalogs are both reported, by id, each with its own counts, and the one in use is named apart",
+      await prove("sp1", "  return Array.from(out.values()).sort(", "  return Array.from(out.values()).slice(0, 1).sort(", async () => {
+        const box = await joined(false, { catalogs: TWO });
+        spanOn(box, page([part("quay-board", 5), part("north-lamps", 2)]));
+        const d = openStats(box), ask = lastAsk(box);
+        return !!d && JSON.stringify(d.catalogs.map(c => [c.id, c.rev, c.cards[0].n])) === JSON.stringify([["north-lamps", 3, 2], ["quay-board", 0, 5]])
+          && d.use.id === "north-lamps" && !("cards" in d) && !("catalog" in d) && ask.catalogs.join() === TWO.join();
+      }));
+
+    told("sp2", "a catalog the team never offered, and one marked Private under a listed id, are nowhere in the answer, in use or not",
+      await prove("sp2", "out.has(c.id) || !may.may(c.id)) return; /* plant:pcm-stats-whole */", "out.has(c.id)) return; /* plant:pcm-stats-whole */", async () => {
+        const box = await joined(false, { catalogs: TWO });
+        /* A personal catalog under the listed id, held in the folder and signed by nobody. */
+        const own = { format: 2, kind: "etiuda-catalog", id: "quay-board", rev: 1, date: "2026-04-02", name: "Mine", langs: [{ code: "en", label: "EN" }],
+          tags: [{ id: "t-op", kind: "shelf", label: { en: "Openers" } }], cards: [{ id: "c-own", shelf: "t-op", bodyShape: "plain", title: { en: "Own" }, body: { en: "Own words." } }] };
+        fs.writeFileSync(path.join(relayMirrorOf(box.D.ud, box.team), "mine.ec"), JSON.stringify(own));
+        const v = await box.D.ask("etiuda:team-join", "private", "quay-board", "on");
+        spanOn(box, page([part("north-lamps", 2), part("quay-board", 5), part("my-notes", 7)], { id: "my-notes", rev: 1 }));
+        const d = openStats(box), t = JSON.stringify(d);
+        return v.private.indexOf("quay-board") >= 0 && !!d && d.catalogs.length === 1 && !("use" in d) && ["quay-board", "my-notes"].every(x => t.indexOf(x) < 0)
+          && lastAsk(box).catalogs.join() === "north-lamps";
+      }));
+
+    const dayRun = async () => {
+      const today = ymd(new Date(CLOCK)), next = shift(today, 1), counted = d => ({ "eabc~Stats": JSON.stringify({ days: { [d]: { c: {}, m: 1 } } }) });
+      const out = {};
+      for (const [name, more, want] of [["quiet", { since: "", keys: counted(shift(today, -1)) }, today], ["counted today", { since: "", keys: counted(today) }, next],
+        ["the clock back", { since: "", keys: counted(shift(today, 3)) }, shift(today, 4)], ["unread", { since: "yesterday" }, today], ["counts unread", { since: "", keys: { eDays: "{" } }, next]]) {
+        const box = await joined(false, more);
+        spanOn(box, pageBody(2));
+        const old = openStats(box);
+        box.D.setPage(() => { const p = JSON.parse(pageBody(2)); p.period.from = lastAsk(box).from; return JSON.stringify(p); });
+        box.D.api.setStatsClock(CLOCK + 120000);
+        const early = await box.D.ask("etiuda:stats-write", page([part("north-lamps", 9)], undefined, shift(want, -1)));
+        box.D.api.catalogChanged(box.D.win);
+        const d = openStats(box), ask = lastAsk(box);
+        out[name] = since(box) === want && ask.from === want && !(early && early.ok) && !!d && d.catalogs[0].since === want && d.period.from === shift(today, -29)
+          && (want === today || old === null);
+      }
+      console.log("  --- sp3 " + JSON.stringify(out));
+      return Object.values(out).every(Boolean);
+    };
+    told("sp3", "the first day sent is the day of joining, or the next where that day had counts: the page is asked from it, since is never earlier, and counts from an earlier day are not written",
+      await prove("sp3", "    since: ymdReal(c.since) && c.since > first ? c.since : first, /* plant:stats-since */", "    since: c.since, /* plant:stats-since */", dayRun));
+    told("sp3b", "and counts the page summed from before it are refused",
+      await prove("sp3b", "  if (first && !(data.period", "  if (false && !(data.period", dayRun));
+
+    told("sp4", "a desk taken off the roster and let in again sends nothing of the days between, and one that leaves keeps no first day",
+      await prove("sp4", "    if (teamSince[team]) { delete teamSince[team]; persistDeskEnvelope(); }\n", "", async () => {
+        const box = await joined(false);
+        spanOn(box, pageBody(2));
+        const was = since(box), mate = Object.assign({}, box.me);
+        put(box.share, "etiuda-team.json", teamText(box.team, 2, []));
+        box.D.api.catalogChanged(box.D.win);
+        const off = since(box);
+        box.D.api.setStatsClock(CLOCK + 9 * 864e5);
+        put(box.share, "etiuda-team.json", teamText(box.team, 3, [entry(box.D, mate, box.key, box.team, 3)]));
+        box.D.api.catalogChanged(box.D.win);
+        const back = since(box);
+        box.D.api.forgetLead(box.team);
+        return was === "2025-01-01" && off === undefined && back === shift(ymd(new Date(CLOCK)), 9) && since(box) === undefined;
+      }));
+
+    told("sp5", "a catalog that may no longer be named leaves the answer on the share at the first pass after a restart, before the page has said anything",
+      await prove("sp5", "  withdrawPrivateStats(judge); /* plant:stats-withdraw-pass */", "  /* plant:stats-withdraw-pass */", async () => {
+        const box = await joined(false, { catalogs: TWO });
+        spanOn(box, page([part("north-lamps", 2), part("quay-board", 5)]));
+        const before = openStats(box);
+        again(box);
+        put(box.share, "etiuda-team.json", teamText(box.team, 1, [entry(box.D, box.me, box.key, box.team, 1)], true, ["north-lamps"]));
+        box.D.api.catalogChanged(box.D.win);
+        const mid = openStats(box), gone = !fs.existsSync(statsAt(box)), ask = lastAsk(box);
+        box.D.invoke["etiuda:stats-write"](eventFor(), page([part("north-lamps", 2)]), ask && ask.id);
+        const after = openStats(box);
+        return !!before && before.catalogs.length === 2 && (gone || JSON.stringify(mid).indexOf("quay-board") < 0) && !!after && after.catalogs.map(c => c.id).join() === "north-lamps";
+      }));
+
+    told("sp8", "a page that has loaded again, as at every change of catalog, is asked again, and its next counts are written",
+      await prove("sp8", "  if (loaded) statsAsked = \"\";\n", "", async () => {
+        const box = await joined(false);
+        spanOn(box, pageBody(2));
+        const asks = () => box.D.sent.filter(a => a[0] === "etiuda:stats-ask").length, was = asks();
+        box.D.api.tryLiveStats(box.D.win);
+        const still = asks() === was;
+        box.D.api.setStatsClock(CLOCK + 120000);
+        box.D.setPage(() => pageBody(6));
+        box.D.api.tryLiveStats(box.D.win, true);
+        return still && asks() === was + 1 && openStats(box).catalogs[0].cards[0].n === 6;
+      }));
+
+    told("sp6", "an answer the relay would refuse for its size loses whole entries, the least used first and the one in use last, and says so",
+      await prove("sp6", "> max) { /* plant:stats-bound */", "> max * 4) { /* plant:stats-bound */", async () => {
+        const wire = nodeRequire("../shell/relay/blob.cjs");
+        const many = (id, rows, n) => part(id, 1, { cards: Array.from({ length: rows }, (_, i) => ({ id: String(i).padStart(200, "c"), n: n })) });
+        const box = await joined(false, { catalogs: ["busy-board", "north-lamps", "quiet-board"] });
+        spanOn(box, page([many("busy-board", 30000, 2), many("north-lamps", 30000, 1), many("quiet-board", 30000, 1)]));
+        const d = openStats(box), text = fs.readFileSync(statsAt(box), "utf8");
+        let step = wire.PAD_FLOOR;
+        while (step < 4 + Buffer.byteLength(JSON.stringify({ kind: "file", path: "desks/" + box.me.id + "/stats.estat", body: text }))) step *= 2;
+        spanOn(box, page([part("north-lamps", 2)]), "this-month");
+        const small = openStats(box);
+        return !!d && d.cut === true && d.catalogs.map(c => c.id).join() === "busy-board,north-lamps" && step + wire.TAG_BYTES <= wire.BLOB_MAX && !!small && !("cut" in small);
+      }));
+
+    told("sp7", "the same counts sent with their catalogs and rows in another order are not written again",
+      await prove("sp7", "    cards: cardCounts(c.cards).sort(byId),", "    cards: cardCounts(c.cards),", async () => {
+        const box = await joined(false, { catalogs: TWO });
+        const rows = [{ id: "c-a", n: 1 }, { id: "c-b", n: 2 }], a = part("north-lamps", 1, { cards: rows }), b = part("quay-board", 5);
+        spanOn(box, page([a, b]));
+        const bytes = fs.readFileSync(statsAt(box));
+        box.D.api.setStatsClock(CLOCK + 120000);
+        const r = await box.D.ask("etiuda:stats-write", page([b, Object.assign({}, a, { cards: rows.slice().reverse() })]));
+        return !!r && r.unchanged === true && Buffer.compare(bytes, fs.readFileSync(statsAt(box))) === 0;
+      }));
   }
 
   const tree = crypto.createHash("sha256").update(shellText(WORK)).digest("hex");

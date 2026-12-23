@@ -1,6 +1,6 @@
 import { CATS } from "./content-model.js";
 import { M, WHO_BASE, normWhoList } from "./stock.js";
-import { lyGet, lySet,
+import { lsGet, lyGet, lySet,
   eSaveTrouble, eDeskNewer, eDeskRefused, eDeskRefusedSeen, eHomeless, eDeskHome, eDeskHolds } from "./storage.js";
 import { t, dateWords } from "./ui-lang.js";
 import { statusEvent, statusProblem } from "./status-text.js";
@@ -169,20 +169,22 @@ function showDeskNotices(){
 }
 const STATS_FIELDS=["useCounts","useAt","intentCounts","searchMisses","langs","dayIds","daysSince","suggestTaken","suggestOpen"];
 /* The counts from their own keys (see writePack); the pack the layer holds carries none. */
-function withCounts(p){
+function withCounts(p,get){
   const map=v=>!!v && typeof v==="object" && !Array.isArray(v);
   let st=null, closed=null;
-  try{ st=JSON.parse(lyGet("Stats")||"null"); closed=JSON.parse(lyGet("Days")||"null"); }catch(e){}
+  try{ st=JSON.parse(get("Stats")||"null"); closed=JSON.parse(get("Days")||"null"); }catch(e){}
   const out=map(p) ? p : {};
   STATS_FIELDS.forEach(k=>{ if(map(st) && k in st) out[k]=st[k]; else delete out[k]; });
   out.days=Object.assign({}, map(closed) ? closed : {}, map(st) && map(st.days) ? st.days : {});
   return out;
 }
+/** The counts of the layer under namespace `ns`, read where they lie: no layer is loaded or changed. */
+function countsAt(ns){ return withCounts({}, name=>lsGet(ns+name)); }
 function loadPack(){
   let p=null;
   try{ const raw=lyGet("Pack"); if(raw) p=JSON.parse(raw); }catch(e){}
   if(!p||typeof p!=="object"||Array.isArray(p)) p=null;
-  p=withCounts(p);
+  p=withCounts(p,lyGet);
   pack=Object.assign(emptyPack(), p||{});
   if(!Array.isArray(pack.hidden)) pack.hidden=[];
   if(!pack.overrides||typeof pack.overrides!=="object"||Array.isArray(pack.overrides)) pack.overrides={};
@@ -395,7 +397,7 @@ function packUndoFor(was){
 export {
   ePackEpoch,
   savePack,
-  keepBasesFrom, saveStats, flushStats, setStatsFlush,
+  countsAt, keepBasesFrom, saveStats, flushStats, setStatsFlush,
   packSnapshot,
   packUndoFor,
   BASE_CATS, BASE_M, catalogCardId, rebuildBaseCards, retiredCards, pack, loadPack, resetPack, takePack,

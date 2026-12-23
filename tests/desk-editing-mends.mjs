@@ -213,7 +213,7 @@ function privateDaySum(Desk) {
   Desk.bumpUse(pack, "card-1", "2026-11-21");
   Desk.bumpLang(pack, "en", "2026-11-21");
   Desk.setStatsWithheld(null);
-  const doc = Desk.statsDoc(pack, { period: { from: "2026-11-01", to: "2026-11-30" }, catalog: { id: "c-team", rev: 2 } });
+  const doc = Desk.statsDoc(pack, { period: { from: "2026-11-01", to: "2026-11-30" } });
   const card = (doc.cards || []).find(c => c.id === "card-1");
   return { wired: true, card: card ? card.n : 0, intents: (doc.intents || []).length, misses: doc.misses, en: (doc.langs || {}).en | 0,
     local: (pack.useCounts || {})["card-1"] | 0 };

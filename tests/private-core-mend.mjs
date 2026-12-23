@@ -33,7 +33,7 @@ import { relayizeDesk, relayMirrorOf, relayMirrorProgram, relayChannelOf } from 
 import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 let LEAD_PIN = null;
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 38;
+const EXPECTED = 37;
 
 const CARD = "The quay lamp is wrapped for the crossing.";
 
@@ -81,7 +81,7 @@ function loadDesk(ud, src) {
   process.env.XDG_CURRENT_DESKTOP = "GNOME";
   const api = new Function("require", "__dirname", "__filename", "module", "exports", "console",
     shellMain((src || SRC) + "\nreturn { setDown: d => { folderDown = d; }, setStats: (s, p) => { statsSpan = s; statsPeriod = p; }, "
-      + "forgetStatsNamed: () => { statsWroteNamed = null; if (typeof statsNamedKept !== 'undefined') statsNamedKept = null; }, noteSharedWrote: (file, text) => historyKeep(file, text, true), "
+      + "forgetStatsNamed: () => { statsWroteText = ''; statsWroteKey = ''; statsNamedKept = null; }, noteSharedWrote: (file, text) => historyKeep(file, text, true), "
       + EXPOSE.map(n => n + ": typeof " + n + " === 'undefined' ? undefined : " + n).join(", ") + " };"))(
     shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(APP, "shell"), (src || SRC), { console: quiet }),
     path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet);
@@ -97,7 +97,7 @@ function newDesk(name, folder, src, team) {
   fs.mkdirSync(ud, { recursive: true });
   fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify(Object.assign({ kind: "etiuda-desk", schema: 1,
     keys: { eCatalogFolder: folder, eUiLang: "en", eAgent: "North desk" } },
-    team ? { teamPins: { [team]: { keyId: LEAD_PIN.keyId, public: LEAD_PIN.public } } } : {})), "utf8");
+    team ? { teamPins: { [team]: { keyId: LEAD_PIN.keyId, public: LEAD_PIN.public } }, teamSince: { [team]: "2026-01-01" } } : {})), "utf8");
   return loadDesk(ud, src);
 }
 const folder = name => { const f = path.join(LAB, name); fs.mkdirSync(f, { recursive: true }); return f; };
@@ -413,65 +413,81 @@ try {
     "  if (inUseKept && inUseKept.sha === pin && inUseKept.epoch === use.seal.epoch && inUseKept.team === use.seal.team) return;", pcm8,
     r => r.marked.mirror || r.marked.share, "a mark set after the take leaves the name on the share");
 
-  /* pcm9 (the naming check, statistics): the counts sealed to the lead name no Private catalog. */
-  const pcm9 = async (src, priv) => {
-    const u = await setup("pcm9-" + (src ? "p" : "g") + (priv ? "x" : "o"), { private: priv ? "quay-held" : "", src });
-    u.box.D.api.setStats("lab", { from: "2026-11-01", to: "2026-11-30" });
-    const r = u.box.D.api.writeStatsAnswer(JSON.stringify({ catalog: { id: "quay-held", rev: 4 }, cards: [{ id: "c-warm", n: 2 }], intents: [], misses: 0, langs: {} }), "", "close");
+  /* A page's answer for the catalogs `ids`, the first of them in use. */
+  const statsPage = ids => JSON.stringify({ period: { from: "2026-11-01", to: "2026-11-30" }, use: { id: ids[0], rev: 4 },
+    catalogs: ids.map(id => ({ id: id, cards: [{ id: "c-" + id, n: 2, langs: { en: 2 } }], intents: [{ id: "i-" + id, n: 3 }], misses: 4, langs: { en: 5 },
+      pairs: [{ from: "c-" + id, to: "d-" + id, n: 1 }], suggestTaken: 1, suggestOpen: 2 })) });
+  const statsOf = u => {
     const file = path.join(ownDir(u.box.share, u.box.me.id), "stats.estat");
-    let doc = null;
-    try { doc = JSON.parse(u.box.D.api.openStatsSealed(leadBox.privateKey, JSON.parse(fs.readFileSync(file, "utf8")), u.box.me.id)); } catch { doc = null; }
-    return { written: !!(r && r.ok) && !!doc, catalog: doc ? doc.catalog || null : null };
+    return { file: fs.existsSync(file), text: () => { try { return u.box.D.api.openStatsSealed(leadBox.privateKey, JSON.parse(fs.readFileSync(file, "utf8")), u.box.me.id) || ""; } catch { return ""; } } };
   };
-  const r9 = await pcm9(null, true), r9o = await pcm9(null, false);
-  check(r9.written && !r9.catalog && r9o.written && !!r9o.catalog && r9o.catalog.id === "quay-held",
-    "pcm9 the statistics name the catalog in use, but never one marked Private (" + JSON.stringify({ priv: r9, open: r9o }) + ")");
-  await planted("pcm9p", "plant:pcm-stats-whole", "    /* plant lifted */", src => pcm9(src, true),
-    r => !!r.catalog, "the statistics name the Private catalog");
-  /* pcm9w: nothing of a Private catalog is reported, not its name, id or edition, not its
-     cards' ids, not per-card or intent counts, not that the desk used a private catalog for so many replies. Statistics sent while
-     one is in use carry nothing of it, whether the page names the catalog or not. */
-  const pcm9w = async src => {
-    const u = await setup("pcm9w-" + (src ? "p" : "g"), { private: "quay-held", src });
-    u.box.D.api.setStats("lab", { from: "2026-11-01", to: "2026-11-30" });
-    const file = path.join(ownDir(u.box.share, u.box.me.id), "stats.estat");
-    const read = () => { try { return u.box.D.api.openStatsSealed(leadBox.privateKey, JSON.parse(fs.readFileSync(file, "utf8")), u.box.me.id) || ""; } catch { return ""; } };
-    const page = { cards: [{ id: "c-warm", n: 2, langs: { en: 2 } }], intents: [{ id: "i-quay-ask", n: 3 }], misses: 4, langs: { en: 5 },
-      pairs: [{ from: "c-warm", to: "c-cold", n: 1 }], suggestTaken: 1, suggestOpen: 2 };
-    const out = [];
-    for (const named of [true, false]) {
-      const data = Object.assign(named ? { catalog: { id: "quay-held", rev: 4 } } : {}, page);
-      u.box.D.api.writeStatsAnswer(JSON.stringify(Object.assign({}, data, { misses: named ? 4 : 5 })), "", "close");
-      const t = read();
-      let d = null; try { d = JSON.parse(t); } catch { d = null; }
-      out.push({ named, written: !!d, carries: !d ? ["unread"] : ["quay-held", "c-warm", "c-cold", "i-quay-ask"].filter(x => t.indexOf(x) >= 0)
-        .concat(d.catalog ? ["catalog"] : [], (d.cards || []).length ? ["cards"] : [], (d.intents || []).length ? ["intents"] : [],
-          d.misses ? ["misses"] : [], Object.keys(d.langs || {}).length ? ["langs"] : [], d.pairs ? ["pairs"] : [],
-          d.suggestTaken || d.suggestOpen ? ["suggest"] : []) });
-    }
-    return out;
+  const statsNames = u => { try { const d = JSON.parse(statsOf(u).text()); return d.catalogs.map(c => c.id).concat(d.use ? ["use " + d.use.id] : []).join(); } catch { return "unread"; } };
+  const statsSet = u => u.box.D.api.setStats("lab", { from: "2026-11-01", to: "2026-11-30" });
+  /* pcm9 (the naming check, statistics): the counts sealed to the lead name a catalog the team lists, and nothing of one marked Private or of
+     one the team never offered: not its name, id, revision, cards or counts. */
+  const pcm9 = async (src, kind) => {
+    const u = await setup("pcm9-" + (src ? "p" : "g") + kind, { private: kind === "x" ? "quay-held" : "", catalogs: kind === "o" ? ["quay-held", "harbour-board"] : ["harbour-board"], src });
+    statsSet(u);
+    const r = u.box.D.api.writeStatsAnswer(statsPage(["quay-held", "harbour-board"]), "", "close");
+    return { written: !!(r && r.ok), names: statsNames(u), carries: statsOf(u).text().indexOf("quay-held") >= 0 };
   };
-  const r9w = await pcm9w();
-  check(r9w.every(x => x.written && x.carries.length === 0),
-    "pcm9w statistics sent while a Private catalog is in use carry nothing of it: no name, id, card id, count or reply total (" + JSON.stringify(r9w) + ")");
-  await planted("pcm9wp", "plant:pcm-stats-whole", "    /* plant lifted */", pcm9w,
-    r => r.some(x => x.carries.length > 0), "the statistics carry the Private catalog's cards and counts");
-  /* pcm9m: statistics written before the mark are written again at once without the catalog's name when it is marked. */
-  const pcm9m = async src => {
-    const u = await setup("pcm9m-" + (src ? "p" : "g"), { src });
-    u.box.D.api.setStats("lab", { from: "2026-11-01", to: "2026-11-30" });
-    u.box.D.api.writeStatsAnswer(JSON.stringify({ catalog: { id: "quay-held", rev: 4 }, cards: [{ id: "c-warm", n: 2 }], intents: [], misses: 0, langs: {} }), "", "close");
-    const file = path.join(ownDir(u.box.share, u.box.me.id), "stats.estat");
-    const read = () => { try { return JSON.parse(u.box.D.api.openStatsSealed(leadBox.privateKey, JSON.parse(fs.readFileSync(file, "utf8")), u.box.me.id)); } catch { return null; } };
-    const before = read();
+  const r9 = await pcm9(null, "x"), r9n0 = await pcm9(null, "n"), r9o = await pcm9(null, "o");
+  check(r9.written && r9.names === "harbour-board" && !r9.carries && r9n0.written && r9n0.names === "harbour-board" && !r9n0.carries
+    && r9o.names === "harbour-board,quay-held,use quay-held",
+    "pcm9 the statistics carry the team's catalogs, and nothing of a Private one in use or of one the team never offered (" + JSON.stringify({ priv: r9, own: r9n0, open: r9o }) + ")");
+  await planted("pcm9p", "plant:pcm-stats-whole", "    if (!c || typeof c.id !== \"string\") return;", src => pcm9(src, "x"),
+    r => r.carries, "the statistics carry the Private catalog's counts");
+  /* pcm9m: a catalog the lead has taken off the list, marked Private at once, leaves the statistics on the share at the mark, and the
+     others stay with their counts; `forgot`: in a process that did not write them, whose page is then asked. */
+  const pcm9m = async (src, forgot) => {
+    const u = await setup("pcm9m-" + (src ? "p" : "g") + (forgot ? "f" : ""), { catalogs: ["quay-held", "harbour-board"], src });
+    statsSet(u);
+    u.box.D.api.writeStatsAnswer(statsPage(["quay-held", "harbour-board"]), "", "close");
+    const before = statsNames(u);
+    if (forgot) u.box.D.api.forgetStatsNamed();
+    put(u.box.share, "etiuda-team.json", teamText(u.box, { rev: 2, catalogs: ["harbour-board"] }));
     await mark(u, "quay-held", true);
-    const after = read();
-    return { before: before ? before.catalog || null : null, after: after ? after.catalog || null : "unread", counts: !!after && Array.isArray(after.cards) && after.cards.length === 0 };
+    return { before, after: statsNames(u), counts: statsOf(u).text().indexOf("i-harbour-board") >= 0 };
   };
-  const r9m = await pcm9m();
-  check(!!r9m.before && r9m.after === null && r9m.counts,
-    "pcm9m statistics that named the catalog are written again with nothing of it, name or counts, the moment it is marked Private (" + JSON.stringify(r9m) + ")");
-  await planted("pcm9mp", "plant:pcm-stats-mark", "    /* plant lifted */", pcm9m, r => !!r.after, "the statistics on the share still name it");
+  const r9m = await pcm9m(null, false), r9f = await pcm9m(null, true);
+  check(r9m.before === "harbour-board,quay-held,use quay-held" && r9m.after === "harbour-board" && r9m.counts,
+    "pcm9m the moment a catalog is marked Private the statistics on the share are written again without it, the other catalog's counts kept (" + JSON.stringify(r9m) + ")");
+  await planted("pcm9mp", "plant:pcm-stats-mark", "    /* plant lifted */", src => pcm9m(src, false), r => r.after.indexOf("quay-held") >= 0, "the statistics on the share still name it");
+  check(r9f.before === r9m.before && r9f.after === "",
+    "pcm9s a process that has forgotten writing them, as after a restart, empties them at the mark, any of several named (" + JSON.stringify(r9f) + ")");
+  /* pcm9d: with no span held the file is taken off. */
+  const pcm9d = async src => {
+    const u = await setup("pcm9d-" + (src ? "p" : "g"), { catalogs: ["quay-held", "harbour-board"], src });
+    statsSet(u);
+    u.box.D.api.writeStatsAnswer(statsPage(["harbour-board", "quay-held"]), "", "close");
+    u.box.D.api.forgetStatsNamed();
+    u.box.D.api.setStats("", null);
+    put(u.box.share, "etiuda-team.json", teamText(u.box, { rev: 2, catalogs: ["harbour-board"] }));
+    const was = statsOf(u).file;
+    await mark(u, "quay-held", true);
+    return { was, dropped: !statsOf(u).file };
+  };
+  const r9d = await pcm9d();
+  check(r9d.was && r9d.dropped, "pcm9d and takes the file off once no span is held (" + JSON.stringify(r9d) + ")");
+  await planted("pcm9sp", "plant:pcm-stats-mark", "    /* plant lifted */", pcm9d, r => !r.dropped, "the file stays once the span is gone");
+  /* pcm9n: a mark on a catalog the statistics do not name leaves them as they are, in a process that did not write them, span held or not. */
+  const pcm9n = async src => {
+    const u = await setup("pcm9n-" + (src ? "p" : "g"), { catalogs: ["quay-held", "harbour-board"], src });
+    statsSet(u);
+    u.box.D.api.writeStatsAnswer(statsPage(["quay-held", "harbour-board"]), "", "close");
+    const was = statsOf(u).text();
+    u.box.D.api.forgetStatsNamed();
+    await mark(u, "quay-other", true);
+    const live = statsOf(u).text() === was;
+    u.box.D.api.setStats("", null);
+    await mark(u, "quay-third", true);
+    return { was: was.length > 0, live, left: statsOf(u).text() === was };
+  };
+  const r9n = await pcm9n();
+  check(r9n.was && r9n.live && r9n.left,
+    "pcm9n marking another catalog Private leaves statistics that name the team's catalogs as they are, in a process that did not write them, span held or not (" + JSON.stringify(r9n) + ")");
+  await planted("pcm9np", "plant:pcm-withdraw-named", "    /* plant lifted */", pcm9n,
+    r => !r.live || !r.left, "statistics naming the team's catalogs are emptied or taken off by a mark on another");
 
   /* pcm10 (HOLD 1): the page judges a row by the shell's own teamListedDoc answer, which contentView
      sends as teamCatalogPins, the signed pins of the catalogs this desk holds that are the team's. The lead's signed edition under a listed
@@ -499,54 +515,6 @@ try {
     "pcm10 contentView's teamCatalogPins holds the lead's signed edition under the listed id and neither a stranger-signed file under it nor an unsigned fork, and the mark is taken on that id (" + JSON.stringify(r10) + ")");
   await planted("pcm10p", "plant:pcm-team-pins", "    /* plant lifted */", pcm10,
     r => !r.lead || r.stranger || r.fork, "teamCatalogPins no longer follows teamListedDoc");
-
-  /* pcm9s: a mark after the process has forgotten the statistics, and again after the span is gone. */
-  const pcm9s = async src => {
-    const u = await setup("pcm9s-" + (src ? "p" : "g"), { src });
-    u.box.D.api.setStats("lab", { from: "2026-11-01", to: "2026-11-30" });
-    const file = path.join(ownDir(u.box.share, u.box.me.id), "stats.estat");
-    const read = () => { try { return JSON.parse(u.box.D.api.openStatsSealed(leadBox.privateKey, JSON.parse(fs.readFileSync(file, "utf8")), u.box.me.id)); } catch { return null; } };
-    u.box.D.api.writeStatsAnswer(JSON.stringify({ catalog: { id: "quay-held", rev: 4 }, cards: [{ id: "c-warm", n: 2 }], intents: [], misses: 0, langs: {} }), "", "close");
-    u.box.D.api.forgetStatsNamed();
-    await mark(u, "quay-held", true);
-    const live = read();
-    /* Taken off with no span held, the file naming the catalog again first: one already emptied names nothing, and stays. */
-    await mark(u, "quay-held", false);
-    u.box.D.api.writeStatsAnswer(JSON.stringify({ catalog: { id: "quay-held", rev: 4 }, cards: [{ id: "c-warm", n: 2 }], intents: [], misses: 0, langs: {} }), "", "close");
-    u.box.D.api.forgetStatsNamed();
-    u.box.D.api.setStats("", null);
-    await mark(u, "quay-held", true);
-    return { live: live ? (live.catalog || null) : "unread", counts: !!live && Array.isArray(live.cards) && live.cards.length === 0, dropped: fs.existsSync(file) };
-  };
-  const r9s = await pcm9s();
-  check(r9s.live === null && r9s.counts && !r9s.dropped,
-    "pcm9s marking Private empties statistics the process has forgotten, and takes the file off once no span is held (" + JSON.stringify(r9s) + ")");
-  await planted("pcm9sp", "plant:pcm-stats-mark", "    /* plant lifted */", pcm9s,
-    r => !!(r.live && r.live.id) || r.dropped, "statistics the process forgot still name the catalog, or the file stays once the span is gone");
-
-  /* pcm9n (withdraw-names-only-private, review rho's narrowing of 5cf2f1e3): a mark on another catalog, in a process that has not
-     written the statistics itself, leaves statistics that name a catalog not private, span held or not. */
-  const pcm9n = async src => {
-    const u = await setup("pcm9n-" + (src ? "p" : "g"), { src });
-    u.box.D.api.setStats("lab", { from: "2026-11-01", to: "2026-11-30" });
-    const file = path.join(ownDir(u.box.share, u.box.me.id), "stats.estat");
-    const read = () => { try { return JSON.parse(u.box.D.api.openStatsSealed(leadBox.privateKey, JSON.parse(fs.readFileSync(file, "utf8")), u.box.me.id)); } catch { return null; } };
-    u.box.D.api.writeStatsAnswer(JSON.stringify({ catalog: { id: "quay-held", rev: 4 }, cards: [{ id: "c-warm", n: 2 }], intents: [], misses: 0, langs: {} }), "", "close");
-    u.box.D.api.forgetStatsNamed();
-    await mark(u, "quay-other", true);
-    const live = read();
-    u.box.D.api.forgetStatsNamed();
-    u.box.D.api.setStats("", null);
-    await mark(u, "quay-third", true);
-    const left = read();
-    return { live: live && live.catalog ? live.catalog.id : null, counts: !!live && Array.isArray(live.cards) && live.cards.length === 1,
-      kept: fs.existsSync(file), left: left && left.catalog ? left.catalog.id : null };
-  };
-  const r9n = await pcm9n();
-  check(r9n.live === "quay-held" && r9n.counts && r9n.kept && r9n.left === "quay-held",
-    "pcm9n withdraw-names-only-private marking another catalog Private leaves statistics that name a catalog not private, with their counts, in a process that did not write them, span held or not (" + JSON.stringify(r9n) + ")");
-  await planted("pcm9np", "plant:pcm-withdraw-named", "    /* plant lifted */", pcm9n,
-    r => r.live !== "quay-held" || !r.counts || !r.kept, "statistics naming a team catalog are emptied or taken off by a mark on another");
 
   /* pcm11: on a folder team, the root file this desk wrote goes, and only that file. No shared-write: that starts a worker. */
   const pcm11 = async src => {

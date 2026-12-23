@@ -1,9 +1,9 @@
 import { $, focusRingOn } from "./dom.js";
 import { t, toastRefusal } from "./ui-lang.js";
-import { lsGet, lsSet, lsPut, nsGet, eDeskTake, eDeskShut, noteDeskLayers } from "./storage.js";
+import { lsGet, lsSet, lsPut, nsGet, eLayer, layerNsOf, eDeskTake, eDeskShut, noteDeskLayers } from "./storage.js";
 import { eCatalog, eCatalogAccepted, eCatalogHanded, storedCatalog } from "./catalog.js";
-import { pack, setStatsFlush } from "./pack.js";
-import { statsDoc } from "./desk-stats.js";
+import { pack, countsAt, setStatsFlush } from "./pack.js";
+import { statsAnswer } from "./desk-stats.js";
 import { E_VERSION } from "./env.js";
 import { addTab, askClose, dropConversations } from "./tabs.js";
 import { hooks } from "./hooks.js";
@@ -494,15 +494,21 @@ function eSetAccent(hex){
   document.body.classList.toggle("e-band-deep",ok&&!pale);
 }
 
-/* The span the shell last asked for. A flush sends the counts with no ask id, so it cannot take that ask's reason. */
+/* The days and the catalogs the shell last asked for. A flush sends the counts with no ask id, so it cannot take that ask's reason. */
 let statsAsk=null;
 function statsInfo(){
   const cat=storedCatalog();
   return {
     engine:E_VERSION,
-    period:statsAsk?{from:statsAsk.from,to:statsAsk.to}:null,
-    catalog:cat&&cat.id?{id:cat.id,rev:cat.rev}:null
+    period:{from:statsAsk.from,to:statsAsk.to},
+    use:cat&&cat.id?{id:cat.id,rev:cat.rev}:null,
+    ids:statsAsk.catalogs
   };
+}
+// The layer on screen is counted from memory, which is ahead of its keys; every other from its keys.
+function statsPackOf(id){
+  const ns=layerNsOf({id:id});
+  return ns===eLayer() ? pack : countsAt(ns);
 }
 function sendStats(close, askId){
   const h=eHost();
@@ -510,13 +516,13 @@ function sendStats(close, askId){
   const fn=close && typeof h.closeStats==="function" ? h.closeStats : h.writeStats;
   if(typeof fn!=="function") return;
   let doc;
-  try{ doc=statsDoc(pack, statsInfo()); }catch(e){ return; }
+  try{ doc=statsAnswer(statsInfo(), statsPackOf); }catch(e){ return; }
   const text=JSON.stringify(doc);
   const sent=(askId && !close) ? fn(text, String(askId)) : fn(text);
   Promise.resolve(sent).catch(()=>{});
 }
 function answerStats(req){
-  if(req && req.from && req.to) statsAsk={from:String(req.from),to:String(req.to)};
+  if(req && req.from && req.to) statsAsk={from:String(req.from),to:String(req.to),catalogs:Array.isArray(req.catalogs)?req.catalogs.map(String):[]};
   sendStats(false, req && typeof req.id==="string" ? req.id : "");
 }
 setStatsFlush(()=>sendStats(false));

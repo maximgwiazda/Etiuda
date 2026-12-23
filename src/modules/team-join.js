@@ -638,12 +638,13 @@ function clearJoinAsk(){
 /* THE CONFIRM, the copywriter's words: three lines of what the lead will see, and the whole statement one press away. */
 function joinSeeLines(){
   return [t("Every catalog this desk uses, with its content and changes, for the team leader to copy"),
-    t("This desk by name, with its counts, in the team's totals"), t("Nothing of a catalog marked Private, not even that it is used")];
+    t("This desk by name. How it uses each catalog, unless the organisation shows figures for the whole team only"), t("Nothing of a catalog marked Private, not even that it is used")];
 }
 function joinFullStatement(lead){
   const out=[t("{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.").split("{LEAD}").join(lead||t("The team leader")),
     t("The team leader's Studio can copy any of them at any time, without asking here. A team catalog's copy is encrypted for the team, a personal catalog's for the team leader alone."),
-    t("The team leader's Studio lists this desk by name with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog.")];
+    t("The team leader's Studio lists this desk by name, with its catalog, revision and reporting period, and when it was last seen. A Private catalog is not shown. The desk stays listed after it stops reporting."),
+    t("Its usage counts are encrypted for the team leader: how often each reply is used, in which languages and on which day last, which follows which, the scenarios chosen, and how many searches find nothing. The team leader sees them for any days chosen since joining, for the whole team, and for each person, all their computers together, unless the organisation shows figures for the whole team only. None come from a Private catalog.")];
   return out;
 }
 const SEALED_ID_RE=/^t-[0-9a-f]{16}$/;

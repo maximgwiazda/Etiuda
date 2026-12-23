@@ -2942,11 +2942,10 @@ function deskStatsTests() {
   const doc = S.statsDoc(
     { useCounts: { c: 1 }, useAt: { c: "2026-09-17" }, intentCounts: { "i:0": 2 },
       searchMisses: 3, langs: { en: 4, pl: 5, de: 6, it: 0 } },
-    { engine: "2.0.0-dev", catalog: { id: "lamp-shop", rev: 2 } });
+    {});
   eq("statsDoc names the nouns and not the agent",
-     [doc.cards[0], doc.intents[0], doc.misses, doc.langs, doc.catalog, doc.engine, "agent" in doc],
-     [{ id: "c", n: 1, at: "2026-09-17" }, { id: "i:0", n: 2 }, 3, { en: 4, pl: 5, de: 6 },
-      { id: "lamp-shop", rev: 2 }, "2.0.0-dev", false]);
+     [doc.cards[0], doc.intents[0], doc.misses, doc.langs, "agent" in doc],
+     [{ id: "c", n: 1, at: "2026-09-17" }, { id: "i:0", n: 2 }, 3, { en: 4, pl: 5, de: 6 }, false]);
 
   /* Board 521, 461 ruled: an answer covers the span the request names, summed from the days the
      desk counted, and says the day it began counting by day (ruled 2026-09-23). */

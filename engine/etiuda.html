@@ -10820,14 +10820,15 @@ What is typed here stays in this browser.`;
     "What {LEAD} will see": "Co zobaczy lider zespołu",
     "What the team leader will see": "Co zobaczy lider zespołu",
     "Every catalog this desk uses, with its content and changes, for the team leader to copy": "Każdy katalog używany na tym stanowisku wraz z treścią i zmianami, do skopiowania przez lidera zespołu",
-    "This desk by name, with its counts, in the team's totals": "To stanowisko z imieniem konsultanta i liczbami, w sumach zespołu",
+    "This desk by name. How it uses each catalog, unless the organisation shows figures for the whole team only": "To stanowisko z imieniem konsultanta. Sposób korzystania z każdego katalogu, chyba że organizacja pokazuje tylko wyniki całego zespołu",
     "Nothing of a catalog marked Private, not even that it is used": "Nic z katalogu oznaczonego jako Prywatny, nawet tego, że jest używany",
     "Everything the team leader can see": "Wszystko, co widzi lider zespołu",
     "Show less": "Zwiń",
     "The team leader": "Lider zespołu",
     "{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.": "Lider zespołu widzi każdy katalog używany na tym stanowisku, razem z treścią, i zmiany wprowadzone w nim tutaj: zarówno katalogi osobiste, jak i zespołowe.",
     "The team leader's Studio can copy any of them at any time, without asking here. A team catalog's copy is encrypted for the team, a personal catalog's for the team leader alone.": "Studio lidera zespołu może w każdej chwili skopiować każdy z nich bez pytania na tym stanowisku. Kopia katalogu zespołowego jest szyfrowana dla zespołu, a osobistego tylko dla lidera zespołu.",
-    "The team leader's Studio lists this desk by name with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog.": "Studio lidera zespołu pokazuje to stanowisko z imieniem konsultanta, wraz z katalogiem, wersją i okresem zliczania. Katalog Prywatny nie jest pokazywany. Stanowisko pozostaje na liście także wtedy, gdy przestaje się zgłaszać. Liczby użycia są szyfrowane i doliczane do sum zespołu, z wyjątkiem katalogu Prywatnego.",
+    "The team leader's Studio lists this desk by name, with its catalog, revision and reporting period, and when it was last seen. A Private catalog is not shown. The desk stays listed after it stops reporting.": "Studio lidera zespołu pokazuje to stanowisko z imieniem konsultanta, wraz z katalogiem, wersją i okresem zliczania, a także to, kiedy ostatnio było online. Katalog Prywatny nie jest pokazywany. Stanowisko pozostaje na liście także wtedy, gdy przestaje się zgłaszać.",
+    "Its usage counts are encrypted for the team leader: how often each reply is used, in which languages and on which day last, which follows which, the scenarios chosen, and how many searches find nothing. The team leader sees them for any days chosen since joining, for the whole team, and for each person, all their computers together, unless the organisation shows figures for the whole team only. None come from a Private catalog.": "Liczby użycia są szyfrowane dla lidera zespołu: jak często używana jest każda odpowiedź, w jakich językach i którego dnia ostatnio, która następuje po której, jakie sytuacje wybierano i ile wyszukiwań nic nie znalazło. Lider widzi je za dowolnie wybrane dni od dołączenia, dla całego zespołu, a także dla każdej osoby, łącznie ze wszystkich jej komputerów, chyba że organizacja pokazuje tylko wyniki całego zespołu. Nie obejmują katalogu Prywatnego.",
     "Private hides this catalog from the team leader.": "Oznaczenie Prywatny ukrywa ten katalog przed liderem zespołu.",
     "Otherwise the team leader sees its name and whether it is in use, and can take a copy without asking.": "Bez niego lider zespołu widzi nazwę katalogu i to, czy jest używany, a także może bez pytania pobrać jego kopię.",
     "This desk left {TEAM} on {DATE}. Join it again?": "To stanowisko opuściło zespół {TEAM} dnia {DATE}. Dołączyć ponownie?",
@@ -11948,6 +11949,7 @@ What is typed here stays in this browser.`;
     BASE_CATS: () => BASE_CATS,
     BASE_M: () => BASE_M,
     catalogCardId: () => catalogCardId,
+    countsAt: () => countsAt,
     dropNotice: () => dropNotice,
     eNotice: () => eNotice,
     ePackEpoch: () => ePackEpoch,
@@ -12441,6 +12443,20 @@ What is typed here stays in this browser.`;
     });
     return [...seen.values()].sort((x, y) => y.n - x.n || (x.last < y.last ? 1 : x.last > y.last ? -1 : 0) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)).map((o) => ({ id: o.id, n: o.n }));
   }
+  function statsAnswer(info, packOf) {
+    const use = info.use && info.use.id ? { id: String(info.use.id), rev: +info.use.rev || 0 } : null;
+    const catalogs = [];
+    [...new Set((use ? [use.id] : []).concat(info.ids || []).map(String))].sort().forEach((id) => {
+      const e = statsDoc(packOf(id), { period: info.period });
+      if (use && use.id === id || e.cards.length || e.intents.length || e.misses || e.pairs || e.suggestTaken || e.suggestOpen || Object.keys(e.langs).length)
+        catalogs.push(Object.assign({ id }, e));
+    });
+    return Object.assign(
+      { format: 1, kind: "etiuda-statistics", engine: String(info.engine || ""), period: { from: info.period.from, to: info.period.to } },
+      use ? { use } : {},
+      { catalogs }
+    );
+  }
   function statsDoc(pack2, info) {
     const from = String(info && info.period && info.period.from || "");
     const to = String(info && info.period && info.period.to || "");
@@ -12533,20 +12549,12 @@ What is typed here stays in this browser.`;
     Object.keys(lc).forEach((code) => {
       if (lc[code] | 0) langs[code] = lc[code] | 0;
     });
-    const doc = {
-      format: 1,
-      kind: "etiuda-statistics",
-      engine: String(info && info.engine || ""),
-      period: { from, to }
-    };
+    const doc = {};
     if (spanned) doc.since = since;
     Object.assign(doc, { cards: cards2, intents, misses, langs });
     if (pr.size) doc.pairs = [...pr.values()].sort((x, y) => y.n - x.n || (x.from < y.from ? -1 : x.from > y.from ? 1 : 0) || (x.to < y.to ? -1 : x.to > y.to ? 1 : 0));
     if (suggestTaken > 0) doc.suggestTaken = suggestTaken;
     if (suggestOpen > 0) doc.suggestOpen = suggestOpen;
-    if (info && info.catalog && info.catalog.id) {
-      doc.catalog = { id: String(info.catalog.id), rev: +info.catalog.rev || 0 };
-    }
     return doc;
   }
 
@@ -12736,12 +12744,12 @@ What is typed here stays in this browser.`;
     syncSaveNotice();
   }
   var STATS_FIELDS = ["useCounts", "useAt", "intentCounts", "searchMisses", "langs", "dayIds", "daysSince", "suggestTaken", "suggestOpen"];
-  function withCounts(p) {
+  function withCounts(p, get) {
     const map = (v) => !!v && typeof v === "object" && !Array.isArray(v);
     let st = null, closed = null;
     try {
-      st = JSON.parse(lyGet("Stats") || "null");
-      closed = JSON.parse(lyGet("Days") || "null");
+      st = JSON.parse(get("Stats") || "null");
+      closed = JSON.parse(get("Days") || "null");
     } catch (e) {
     }
     const out = map(p) ? p : {};
@@ -12752,6 +12760,9 @@ What is typed here stays in this browser.`;
     out.days = Object.assign({}, map(closed) ? closed : {}, map(st) && map(st.days) ? st.days : {});
     return out;
   }
+  function countsAt(ns) {
+    return withCounts({}, (name) => lsGet(ns + name));
+  }
   function loadPack() {
     let p = null;
     try {
@@ -12760,7 +12771,7 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
     if (!p || typeof p !== "object" || Array.isArray(p)) p = null;
-    p = withCounts(p);
+    p = withCounts(p, lyGet);
     pack = Object.assign(emptyPack(), p || {});
     if (!Array.isArray(pack.hidden)) pack.hidden = [];
     if (!pack.overrides || typeof pack.overrides !== "object" || Array.isArray(pack.overrides)) pack.overrides = {};
@@ -19827,9 +19838,14 @@ What is typed here stays in this browser.`;
     const cat = storedCatalog();
     return {
       engine: E_VERSION,
-      period: statsAsk ? { from: statsAsk.from, to: statsAsk.to } : null,
-      catalog: cat && cat.id ? { id: cat.id, rev: cat.rev } : null
+      period: { from: statsAsk.from, to: statsAsk.to },
+      use: cat && cat.id ? { id: cat.id, rev: cat.rev } : null,
+      ids: statsAsk.catalogs
     };
+  }
+  function statsPackOf(id) {
+    const ns = layerNsOf({ id });
+    return ns === eLayer() ? pack : countsAt(ns);
   }
   function sendStats(close, askId) {
     const h = eHost();
@@ -19838,7 +19854,7 @@ What is typed here stays in this browser.`;
     if (typeof fn !== "function") return;
     let doc;
     try {
-      doc = statsDoc(pack, statsInfo());
+      doc = statsAnswer(statsInfo(), statsPackOf);
     } catch (e) {
       return;
     }
@@ -19848,7 +19864,7 @@ What is typed here stays in this browser.`;
     });
   }
   function answerStats(req) {
-    if (req && req.from && req.to) statsAsk = { from: String(req.from), to: String(req.to) };
+    if (req && req.from && req.to) statsAsk = { from: String(req.from), to: String(req.to), catalogs: Array.isArray(req.catalogs) ? req.catalogs.map(String) : [] };
     sendStats(false, req && typeof req.id === "string" ? req.id : "");
   }
   setStatsFlush(() => sendStats(false));
@@ -23184,7 +23200,7 @@ What is typed here stays in this browser.`;
   function joinSeeLines() {
     return [
       t("Every catalog this desk uses, with its content and changes, for the team leader to copy"),
-      t("This desk by name, with its counts, in the team's totals"),
+      t("This desk by name. How it uses each catalog, unless the organisation shows figures for the whole team only"),
       t("Nothing of a catalog marked Private, not even that it is used")
     ];
   }
@@ -23192,7 +23208,8 @@ What is typed here stays in this browser.`;
     const out = [
       t("{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.").split("{LEAD}").join(lead || t("The team leader")),
       t("The team leader's Studio can copy any of them at any time, without asking here. A team catalog's copy is encrypted for the team, a personal catalog's for the team leader alone."),
-      t("The team leader's Studio lists this desk by name with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog.")
+      t("The team leader's Studio lists this desk by name, with its catalog, revision and reporting period, and when it was last seen. A Private catalog is not shown. The desk stays listed after it stops reporting."),
+      t("Its usage counts are encrypted for the team leader: how often each reply is used, in which languages and on which day last, which follows which, the scenarios chosen, and how many searches find nothing. The team leader sees them for any days chosen since joining, for the whole team, and for each person, all their computers together, unless the organisation shows figures for the whole team only. None come from a Private catalog.")
     ];
     return out;
   }
