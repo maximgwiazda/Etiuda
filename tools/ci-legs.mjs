@@ -62,6 +62,7 @@ const LEGS = [
   { id: "desk-ipc", args: ["tests/desk-ipc.mjs"], where: "linux-ok" },
   { id: "test", args: ["tests/test.js"], where: "linux-ok" },
   { id: "gate-run", args: ["tools/gate-run.mjs", "test", "split-guard"], where: "linux-ok" },
+  { id: "smoke", args: ["tests/smoke.js"], where: "windows-only" },
   { id: "shell-smoke", args: ["tests/shell-smoke.js"], where: "windows-only", window: true, fixtures: true, who: "tests/shell-smoke.js" },
   { id: "reinstall", args: ["tests/reinstall.js"], where: "windows-only", window: true, fixtures: true, who: "tests/reinstall.js" },
   /* update-install is not here: it needs an older installer, which .github/workflows/installer-runner.yml builds from old_sha
