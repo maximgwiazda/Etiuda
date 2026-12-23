@@ -422,13 +422,13 @@ async function secretsScene(src) {
   const ok = !!row.k && !!row.s && !!r.now && r.now.state === "on" && inFiles.length === 0 && inTrace === 0 && inBodies === 0 && carried >= 1 && r.world.service.length >= 2 && r.world.relay.length >= 2 && r.shell.said.length > 0;
   return { ok, detail: brief({ state: r.now && r.now.state, inFiles, inTrace, lines: r.shell.said.length, inBodies, carried }) };
 }
-/* (d) The licence service's door takes signin/desk, signout/desk, store/grant and store/end, and nothing else, of the service's own host. */
+/* (d) The licence service's door takes signin/desk, signout/desk, team/leave, store/grant and store/end, and nothing else, of the service's own host. */
 async function doorScene(src) {
   const { T } = boot(src);
   const calls = [];
   const fetchFn = async (u, init) => { calls.push(u); return new Response(Buffer.from("{}"), { status: 200 }); };
   const base = "https://etiuda.dev/licence/v1/";
-  const take = ["signin/desk", "signout/desk", "store/grant", "store/end"].map(r => base + r);
+  const take = ["signin/desk", "signout/desk", "team/leave", "store/grant", "store/end"].map(r => base + r);
   const refuse = [base + "store/other", base + "store/grant/x", base + "store/grant?x=1", base + "door/set", base + "store", "https://evil.example.test/licence/v1/store/grant",
     "http://etiuda.dev/licence/v1/store/grant", "https://etiuda.dev/licence-staging/v1/store/grant", "https://etiuda.dev/relay/v1/store/grant"];
   let refused = 0, taken = 0;

@@ -596,7 +596,7 @@ function stateOf(x, now) {
   }
   if (table(x.authors)) for (const k of Object.keys(x.authors)) {
     const a = x.authors[k];
-    if (HEX32.test(k) && table(a) && typeof a.file === "string" && B.isId(a.keyId)) s.authors[k] = Object.assign({ file: a.file, keyId: a.keyId }, isCount(a.rev) ? { rev: a.rev } : {});
+    if (HEX32.test(k) && table(a) && typeof a.file === "string" && B.isId(a.keyId)) s.authors[k] = { file: a.file, keyId: a.keyId };
   }
   const sentOf = m => {
     const o = {};
@@ -1671,7 +1671,7 @@ function createProgram(opts) {
   function noteAuthor(m, file) {
     const slot = String(m.place).slice(7), was = has(st.authors, slot) ? st.authors[slot] : null;
     if (was && was.file === file && was.keyId === m.writer) return;
-    st.authors[slot] = Object.assign({}, was, { file, keyId: m.writer });
+    st.authors[slot] = { file, keyId: m.writer };
     persist();
   }
   function noteAuthors(text) {
@@ -1709,11 +1709,11 @@ function createProgram(opts) {
     try { doc = JSON.parse(r.body.replace(/^\uFEFF/, "")); } catch { doc = null; }
     if (!table(doc) || doc.kind !== "etiuda-catalog" || doc.id !== row.catalog || !Number.isSafeInteger(doc.rev) || doc.rev < 1) return out(R("outside-place"));
     if (!table(doc.sig) || doc.sig.keyId !== row.keyId || !B.verifySigned(row.public, "", signedBytes(doc), String(doc.sig.value || ""))) return out(R("bad-signature"));
-    const last = has(st.authors, row.slot) && Number.isSafeInteger(st.authors[row.slot].rev) ? st.authors[row.slot].rev : 0;
-    if (doc.rev - last > B.AUTHOR_REV_JUMP) return out(R("outside-place")); /* plant:author-jump-read */
+    /* The relay holds the number an author declares to AUTHOR_REV_JUMP above their last, and cannot read the one sealed inside: that one leaves the
+       leader as many numbers above it. What this computer took before is no measure, since a new one took nothing. */
+    if (doc.rev > Number.MAX_SAFE_INTEGER - B.AUTHOR_REV_JUMP) return out(R("outside-place")); /* plant:author-rev-top */
     const sealed = typeof ctx.sealEdition === "function" ? ctx.sealEdition(r.body) : r.body;
     if (typeof sealed !== "string" || !sealed) { pend(it, floors0); return null; }
-    if (doc.rev > last) st.authors[row.slot] = { file: row.file, keyId: row.keyId, rev: doc.rev };
     r.body = sealed;
     r.mine = ctx.mine;
     r.size = blob.ciphertext.length;

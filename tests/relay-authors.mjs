@@ -426,8 +426,17 @@ console.log("\n10. a revision number far above the last");
   const near = await put(w, w.author, s, by, { rev: most + 1, supersedes: one.id }), next = await put(w, w.author, s, by, { rev: 2 * most + 1, supersedes: near.id });
   check(said(far) === "replay-rev" && said(top) === "replay-rev" && near.status === 200 && next.status === 200, "the server takes no revision more than 10,000 above the author's last, so the leader keeps numbers above it", [said(far), said(top), said(near), said(next)]);
   await desk.look();
-  check(JSON.parse((desk.file(FILE) || "sealed:1:{}").slice(9)).rev === 1, "nor does a desk take one that far above the last it took", desk.says);
-  desk.stop();
+  const revOn = c => JSON.parse((c.file(FILE) || "sealed:1:{}").slice(9)).rev;
+  check(revOn(desk) === 2 * most + 1, "a desk that was away takes the revision the server took, however many it missed", desk.says);
+  const late = channel(w, w.desk, "desk:" + w.desk.place, [1]);
+  await late.look();
+  check(revOn(late) === 2 * most + 1, "and so does a new desk, which took none before it", late.says);
+  const other = await put(w, w.author, s, by, { rev: 2 * most + 2, supersedes: next.id, body: JSON.stringify(signedCatalog(w.author, { rev: Number.MAX_SAFE_INTEGER - most + 1 })) });
+  await desk.look();
+  const fresh = channel(w, w.desk, "desk:" + w.desk.place, [1]);
+  await fresh.look();
+  check(other.status === 200 && revOn(desk) === 2 * most + 1 && revOn(fresh) === undefined, "no desk takes a catalog whose sealed number, which the server cannot read, leaves the leader fewer than 10,000 above it", [said(other), desk.says, fresh.says]);
+  desk.stop(); late.stop(); fresh.stop();
 }
 console.log("\n11. what the leader passes on to the author");
 {

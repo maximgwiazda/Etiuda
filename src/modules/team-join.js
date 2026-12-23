@@ -158,10 +158,14 @@ function arrivedTook(v){
   if(!o || (v.in!==true && !(typeof v.file==="string" && v.file))) return null;
   return Object.assign({team:o.team, name:o.name, leader:o.leader, at:o.at}, v.in===true ? {in:true} : {file:v.file});
 }
-let arrivedHeard=null;
+let arrivedHeard=null, joinComes=null;
 function onTeamArrived(fn){ arrivedHeard=fn; }
+/* The joined team's catalog while the one in use is of a team that took this desk off, and this desk is on the joined one still. */
+function joinComesNow(){
+  return joinComes && heldOffTeam() && teamLeads().some(l=>l.team===joinComes.team && !l.removed && !l.off) ? joinComes : null; /* plant:join-comes-off */
+}
 /* "in" once the page has taken that catalog, "seen" once its bubble is closed. */
-function teamArrivedTold(step){ return joinAsk("arrived",step); }
+function teamArrivedTold(step){ joinComes=null; return joinAsk("arrived",step); }
 /* The name an order's team has of its own, "" where none is kept: then every sentence below is a whole one that names no team. */
 function orderNamed(o){ return isDefaultName(o.name,o.leader) ? "" : o.name; }
 const orderFill=(s,vals)=>String(s).replace(/\{(TEAM|NEW|OLD|LEADER|OLDLEAD)\}/g,(m,k)=>vals[k]);
@@ -525,12 +529,16 @@ function joinTook(v,changed){
              if(l.awaitsEdition===true) row.awaitsEdition=true;
              if(l.off===true) row.off=true;
              if(l.goneSeen===true) row.goneSeen=true;
+             if(l.leavesAll===true) row.leavesAll=true;
              return row;
            }):[]};
   const order=orderTook(s.order), arrived=arrivedTook(s.arrived);
   if(order) joinNow.order=order;
   if(arrived) joinNow.arrived=arrived;
-  /* Admitted: an empty desk loads the catalog the invitation named. A desk that already has one keeps it. */
+  /* Admitted: an empty desk loads the catalog the invitation named. A desk that already has one keeps it, but where the one in use is of a team
+     that took this desk off: the joined team's then takes its place between conversations, as one an order brings does. */
+  const comes=[s.joined,s.opens].find(x=>x && typeof x.file==="string" && x.file);
+  if(comes) joinComes={team:String(comes.team), file:comes.file};
   if(s.joined && s.joined.file){
     closeJoinBubble();
     if(wholeThingEmpty() || nsGet("Sample")==="1"){
@@ -572,7 +580,7 @@ function joinTook(v,changed){
   }
   if(changed===true || JSON.stringify(joinNow)!==was) paintJoin();
   syncOrderKnown();
-  if(arrivedHeard) arrivedHeard(arrived);
+  if(arrivedHeard) arrivedHeard(arrived || joinComesNow()); /* plant:join-comes */
   if(JSON.stringify(joinNow)!==was || (s.joined && s.joined.file)) teamContent();
   return joinNow;
 }
