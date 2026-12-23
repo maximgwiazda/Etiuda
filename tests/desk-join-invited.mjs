@@ -596,7 +596,7 @@ CASES.pageWords = (pg) => {
     && has(words(full.door), "This computer takes a seat automatically when one is free.")
     /* Account's Team tile: an account waiting for a seat is told how a lead invites it; a seated person on no team is told it works without one. */
     && has(words(none.acct), "A team leader can invite this account by its email address. The invitation appears here.")
-    && has(words(team.acct), "This computer holds a seat. Etiuda Desk works with its own catalog.")
+    && has(words(team.acct), "No team yet. Etiuda Desk works with the catalogs on this computer.")
     && !has(words(team.acct), "A team leader can invite this account by its email address.")
     && has(words(team.acct), "The order page opens in the browser, and the licence bought there is this account's.")
     && has(words(out.acct), "A licence is bought for the signed-in account. Sign in first.");
@@ -1014,7 +1014,7 @@ CASES.again = async () => {
   const want = (name, html, says, not) => { const w = words(html); if (!says.every(x => w.split(x).length === 2) || not.some(x => has(html, x))) off.push(name + ": " + w); };
   for (const [lang, left, led, none, asks, waits, press, no] of [["en", "This account left Claims Porto.", "This account left a team led by Marta Lis.", "This account left a team.", "The team leader decides on a request to join again.", "The request to join again is waiting for the team leader.", "Ask to join", "The request to join again was declined."],
     ["pl", "To konto opuściło zespół: Claims Porto.", "To konto opuściło zespół, który prowadzi Marta Lis.", "To konto opuściło zespół.", "O ponownym dołączeniu decyduje lider zespołu.", "Prośba o ponowne dołączenie czeka na decyzję lidera zespołu.", "Poproś o dołączenie", "Prośba o ponowne dołączenie została odrzucona."]]) {
-    want(lang + " offered", drawn(view([{ n: 0, team: "Claims Porto", lead: "Marta Lis" }]), lang).acct, [left + " " + asks, press], [waits, "works with its own catalog", "własnym katalogiem"]);
+    want(lang + " offered", drawn(view([{ n: 0, team: "Claims Porto", lead: "Marta Lis" }]), lang).acct, [left + " " + asks, press], [waits, "works with the catalogs on this computer", "katalogów na tym komputerze"]);
     want(lang + " led", drawn(view([{ n: 0, team: "", lead: "Marta Lis" }]), lang).acct, [led + " " + asks], []);
     want(lang + " nameless", drawn(view([{ n: 0, team: "", lead: "" }]), lang).acct, [none + " " + asks], []);
     want(lang + " asked", drawn(view([{ n: 0, team: "Claims Porto", lead: "Marta Lis", asked: true }]), lang).acct, [left + " " + waits], [asks, press, no]);

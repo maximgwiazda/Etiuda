@@ -392,7 +392,8 @@ function accountGivesTile(v, ds){
     const lines=deskDoorLines(ds), asks=ds.waitingOnLead ? lines[1] : "";
     if(ds.seatOn==="trial") return row("seat","app",label,asks,val(acctFill(t("Trial, until {DATE}"),"{DATE}",day(ds.deskEnd)))); /* plant:gives-trial */
     if(ds.seatOn==="team") return row("seat","app",label,asks,val(acctFill(t("Team's licence, until {ENDS}"),"{ENDS}",day(ds.ends)))); /* plant:gives-team */
-    if(ds.seatOn==="own") return row("seat","app",label,asks,val(acctFill(t("Own licence, paid until {ENDS}"),"{ENDS}",day(ds.ends)))); /* plant:gives-own */
+    if(ds.seatOn==="own" && !ds.ends) return row("seat","app",label,asks,val(t("Licence")));
+    if(ds.seatOn==="own") return row("seat","app",label,asks,val(acctFill(t("Licence paid until {ENDS}"),"{ENDS}",day(ds.ends)))); /* plant:gives-own */
     const short=deskSeatShort(ds);
     return row("seat","app",label,short ? lines[1] : join(lines),short ? val(short) : "");
   }
@@ -417,7 +418,7 @@ function accountTeamTile(v, p){
   if(v.joinWait) return row("team","people",t("Team"),signinJoinWaitWords(v).join(" "),"");
   /* A managed computer is told how its organisation admits it, whether or not it holds a seat. */
   if(signinManaged(v)) return row("team","people",t("Team"),doorSaid||t("No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.") /* plant:no-team-managed */,"");
-  if(v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer holds a seat. Etiuda Desk works with its own catalog."),""); /* plant:account-desk-only */
+  if(v.seat==="held") return row("team","people",t("Team"),doorSaid||t("No team yet. Etiuda Desk works with the catalogs on this computer."),""); /* plant:account-desk-only */
   return row("team","people",t("Team"),doorSaid||t("A team leader can invite this account by its email address. The invitation appears here."),"");
 }
 function accountGroups(){
