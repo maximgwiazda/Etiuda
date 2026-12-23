@@ -21,7 +21,7 @@ const STARDUST_URL="https://stardustcore.com";
 const MAKER={en:"Made by {STARDUST}.", pl:"Etiuda. Tworzy ją {STARDUST}."};
 /* The licence card's line, both languages on one line so that the wording still open is a one-line swap.
    The other wording: {en:"At work, each person has a subscription of their own.", pl:"W pracy każda osoba ma własną subskrypcję."} */
-const TERMS={en:"Free for your own affairs; at work, each person has a subscription of their own.", pl:"Do własnych spraw bezpłatnie; w pracy każda osoba ma własną subskrypcję."};
+const TERMS={en:"Each person has a subscription of their own; the trial is free for fourteen days.", pl:"Każda osoba ma własną subskrypcję; okres próbny jest bezpłatny i trwa czternaście dni."};
 /* The end-user agreement, the installer's own text: tools/build.mjs writes each file over its
    placeholder. A language without a key reads English. */
 const EULA={en:"@EULA_EN@", pl:"@EULA_PL@"};
