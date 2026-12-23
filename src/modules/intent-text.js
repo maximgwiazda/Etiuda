@@ -241,7 +241,7 @@ function varMark(name){
 /* THE EMPTY PLACE A COPY REFUSES, one rule for every route: a fact the reply asks for and the desk does not hold.
    Words a team leaves blank on purpose are none. GAPS collects them while fillForCopy() runs, inner fills included. */
 let GAPS=null;
-const GAP_ORDER=["role","scenario","scenarioWords","name","gender","agent","greeting","action"];
+const GAP_ORDER=["role","scenario","scenarioWords","name","gender","agent","greeting","action","empty"];
 function gap(kind){ if(GAPS) GAPS.add(kind); }
 function scenarioChosen(X){ return X.intents.length>0 || !!String(X.intentText||"").trim(); }
 /* A token wrote nothing: which fact was missing, if one was. `ruled`: a team's own rules wrote the blank. */
@@ -554,7 +554,11 @@ function fillForCopy(s,m,inL,X){
   X=X||deskContext();
   const was=GAPS, found=new Set();
   GAPS=found;
-  try{ return {text:fill(s,m,0,inL,X), gap:GAP_ORDER.find(k=>found.has(k))||""}; }
+  try{
+    const text=fill(s,m,0,inL,X);
+    if(!text.trim() && String(s==null?"":s).trim()) found.add("empty");
+    return {text, gap:GAP_ORDER.find(k=>found.has(k))||""};
+  }
   finally{ GAPS=was; }
 }
 /* esc() first, THEN swap the fences for tags - never the other way round. split/join rather than

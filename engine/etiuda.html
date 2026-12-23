@@ -10725,6 +10725,7 @@ What is typed here stays in this browser.`;
     "Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje roli, a żadna nie jest wybrana. Należy wybrać ją obok imienia klienta i skopiować ponownie.",
     "Not ready: {TITLE} needs a greeting in {LANG}, and there is none. Edit the reply, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje powitania w wersji {LANG}, a żadnego nie ma. Należy poprawić odpowiedź i skopiować ponownie.",
     "Not ready: {TITLE} needs an action in {LANG}, and there is none. Edit the reply, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje czynności w wersji {LANG}, a żadnej nie ma. Należy poprawić odpowiedź i skopiować ponownie.",
+    "Not ready: {TITLE} has no text left in {LANG}. Edit the reply, then copy again.": "Jeszcze nie gotowe: w odpowiedzi {TITLE} nie zostaje żaden tekst w wersji {LANG}. Należy poprawić odpowiedź i skopiować ponownie.",
     "Not ready: {TITLE} needs a scenario, and none is chosen yet. Choose one, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje sytuacji, a żadna nie jest wybrana. Należy ją wybrać i skopiować ponownie.",
     "Not ready: {TITLE} needs a scenario in {LANG}, and the chosen one has no {LANG} words. Choose another, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje nazwy sytuacji w wersji {LANG}, a wybrana sytuacja jej nie ma. Należy wybrać inną i skopiować ponownie.",
     // placeholder: the three lines below, which the copywriter's words do not cover
@@ -18230,7 +18231,7 @@ What is typed here stays in this browser.`;
     return name;
   }
   var GAPS = null;
-  var GAP_ORDER = ["role", "scenario", "scenarioWords", "name", "gender", "agent", "greeting", "action"];
+  var GAP_ORDER = ["role", "scenario", "scenarioWords", "name", "gender", "agent", "greeting", "action", "empty"];
   function gap(kind2) {
     if (GAPS) GAPS.add(kind2);
   }
@@ -18485,7 +18486,9 @@ What is typed here stays in this browser.`;
     const was = GAPS, found = /* @__PURE__ */ new Set();
     GAPS = found;
     try {
-      return { text: fill(s, m, 0, inL, X), gap: GAP_ORDER.find((k) => found.has(k)) || "" };
+      const text = fill(s, m, 0, inL, X);
+      if (!text.trim() && String(s == null ? "" : s).trim()) found.add("empty");
+      return { text, gap: GAP_ORDER.find((k) => found.has(k)) || "" };
     } finally {
       GAPS = was;
     }
@@ -33990,7 +33993,7 @@ What is typed here stays in this browser.`;
     return (m && m.seq ? t("Step {N} has no {LANG} text, so nothing was copied.") : t("Alternative {N} has no {LANG} text, so nothing was copied.")).replace("{N}", String((vi | 0) + 1)).replace("{LANG}", String(lang2 || "").toUpperCase());
   }
   function notReadyMsg(m, gap2, lang2) {
-    const line = gap2 === "scenario" ? t("Not ready: {TITLE} needs a scenario, and none is chosen yet. Choose one, then copy again.") : gap2 === "scenarioWords" ? t("Not ready: {TITLE} needs a scenario in {LANG}, and the chosen one has no {LANG} words. Choose another, then copy again.") : gap2 === "name" ? t("Not ready: {TITLE} needs the customer's name, and none is typed yet. Type it, then copy again.") : gap2 === "gender" ? t("Not ready: {TITLE} needs the customer's gender, and it is still open. Choose it beside the customer's name, then copy again.") : gap2 === "agent" ? t("Not ready: {TITLE} needs your name, and none is set yet. Set it in Settings, then copy again.") : gap2 === "greeting" ? t("Not ready: {TITLE} needs a greeting in {LANG}, and there is none. Edit the reply, then copy again.") : gap2 === "action" ? t("Not ready: {TITLE} needs an action in {LANG}, and there is none. Edit the reply, then copy again.") : t("Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.");
+    const line = gap2 === "scenario" ? t("Not ready: {TITLE} needs a scenario, and none is chosen yet. Choose one, then copy again.") : gap2 === "scenarioWords" ? t("Not ready: {TITLE} needs a scenario in {LANG}, and the chosen one has no {LANG} words. Choose another, then copy again.") : gap2 === "name" ? t("Not ready: {TITLE} needs the customer's name, and none is typed yet. Type it, then copy again.") : gap2 === "gender" ? t("Not ready: {TITLE} needs the customer's gender, and it is still open. Choose it beside the customer's name, then copy again.") : gap2 === "agent" ? t("Not ready: {TITLE} needs your name, and none is set yet. Set it in Settings, then copy again.") : gap2 === "greeting" ? t("Not ready: {TITLE} needs a greeting in {LANG}, and there is none. Edit the reply, then copy again.") : gap2 === "action" ? t("Not ready: {TITLE} needs an action in {LANG}, and there is none. Edit the reply, then copy again.") : gap2 === "empty" ? t("Not ready: {TITLE} has no text left in {LANG}. Edit the reply, then copy again.") : t("Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.");
     return line.split("{LANG}").join(String(lang2 || "").toUpperCase()).split("{TITLE}").join(cardTitle(m));
   }
   function readyText(m, raw, lang2) {
