@@ -649,7 +649,9 @@ try {
     ["Anna, ok.", "{GREET} {NAME_VOCATIVE}, ok.", "de", "Anna"], ["Erledigt.", "Erledigt. {ACTION}.", "de", "Anna"]]
     .concat(["{GREET}?", "{GREET} :) alles gut.", "{GREET} \u2013 vielen Dank.", "Er sagt \u201E{GREET}\u201C.", "**{GREET}**, ihr Paket.", "Und {GREET}, liebe Leute.",
       "{GREET} und willkommen.", "({GREET}) hier.", "Wir sagen:\n{GREET}"].map(t => ["!greeting", t, "de", "Anna"]))
-    .concat(["Status ({ACTION}) notiert.", "Aktion: {ACTION}, danke.", "{ACTION} f\u00FCr {NAME}."].map(t => ["!action", t, "de", "Anna"])));
+    .concat(["Status ({ACTION}) notiert.", "Aktion: {ACTION}, danke.", "{ACTION} f\u00FCr {NAME}."].map(t => ["!actionNone", t, "de", "Anna"])));
+  const chosen = Object.create(I.deskContext(), { intents: { value: [{ id: "t:x", clause: {}, topic: {}, cmt: { en: "done" } }] } });
+  const unacted = I.fillForCopy("Status ({ACTION}).", card("x"), "de", chosen).gap;
   const capitals = rows(["iPhone ist da.", "eBay hilft.", "www.example.com zeigt es.", "https://example.com/a"].map(t => [t, "{GREET},\n" + t, "de", "Anna"]));
   const emptied = rows([["!empty", "{GREET}!", "de", "Anna"], ["!empty", "{ACTION}", "de", "Anna"], ["!empty", "{GREET}, {GREET}!", "de", "Anna"]]);
   V.setCatalogVariables(null); world({ name: "Anna" });
@@ -657,9 +659,9 @@ try {
   CM.setCommentLang("en"); CM.SW_STORE.cmt[0] = "refunded";
   const acted = ["de", "pl", "en"].map(l => I.intentFieldAt(0, "cmt", l));
   CM.SW_STORE.cmt.length = 0; CM.setCommentLang("");
-  check(!titles.length && !remains.length && !capitals.length && !emptied.length && shown.includes("\u0003greeting\u0004") && JSON.stringify(acted) === '["","refunded","refunded"]',
+  check(!titles.length && !remains.length && !capitals.length && !emptied.length && unacted === "action" && shown.includes("\u0003greeting\u0004") && JSON.stringify(acted) === '["","refunded","refunded"]',
     "19b only the rule that holds gives a title and only to an address, a surname before a comma is no title, a word that cannot leave its sentence whole is a gap, an emptied text is not copied, and no action word is borrowed into a third language: "
-    + JSON.stringify({ titles, remains, capitals, emptied, shown, acted }));
+    + JSON.stringify({ titles, remains, capitals, emptied, unacted, shown, acted }));
   GR.setCatalogGreet(null); V.setCatalogVariables(null); CM.setContentLangs(["en", "pl"]);
   world({ name: "" });
 } catch (e) {
