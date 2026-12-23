@@ -65,7 +65,7 @@ function setContentNow(v){
 }
 function teamContentNow(){ return contentNow; }
 /* A day counted now is kept off the lead's answer (desk-stats.js) where the catalog in use is marked private here, or is one the shell
-   knows is not the team's. The mark on a day is never taken off, so nothing is marked on what the shell does not say. */
+   knows is the person's own. The mark on a day is never taken off, so nothing is marked on what the shell does not say. */
 function inUseWithheld(){
   const cur=hooks.storedCatalog(), id=cur && cur.id ? String(cur.id) : "", pin=cur && cur.pin ? String(cur.pin) : "";
   if(!id || !contentNow) return false;

@@ -24,7 +24,7 @@ const REG = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), REG);
 import { relayMirrorOf, relayMirrorProgram, writeRelayDesk, relayChannelOf } from "./relay-mirror-desk.mjs";
 import { shellText, shellMain, shellRequire, shellWrite } from "./shell-code.cjs";
-const EXPECTED = 49;
+const EXPECTED = 50;
 const WORK = path.join(ROOT, "shell", "main.js");
 const GOOD = shellText(WORK);
 const GOOD_HASH = crypto.createHash("sha256").update(GOOD).digest("hex");
@@ -1202,15 +1202,21 @@ try {
         return known.join() === mine.pin && [ahead, away, start].every(v => Array.isArray(v) && !v.length);
       }));
 
-    told("sp11", "an edition the lead before a handover signed, and one by an author since taken off the team, are not said to be a person's own",
-      await prove("sp11", "const signed = team || former || Object.keys", "const signed = team || false && Object.keys", async () => {
+    told("sp11", "an edition signed by the lead before a handover, by an author since taken off the team, or by a key the team file does not name yet is not said to be a person's own, and one this desk signed is",
+      await prove("sp11", "h.row.own = own(pin, 8);", "h.row.own = !h.row.team;", async () => {
         const out = [];
         for (const kept of [t => ({ teamWas: { [t]: [OTHER] } }), () => ({ catalogRevs: { "north-lamps": { [OTHER.public]: 1 } } }), () => ({})]) {
           const box = await joined(false, { kept: kept });
           held(box, "theirs.ec", "north-lamps", OTHER);
           out.push((await ownPins(box)).length);
         }
-        return out.join() === "0,0,1";
+        const box = await joined(false), mine = held(box, "mine.ec", "north-lamps"), doc = JSON.parse(fs.readFileSync(mine.at, "utf8"));
+        doc.desk = { id: box.me.id, key: box.me.key, box: box.me.box };
+        doc.sig = { alg: "Ed25519", keyId: box.me.id };
+        doc.sig.value = box.D.api.branchSign(doc);
+        fs.writeFileSync(mine.at, JSON.stringify(doc));
+        out.push((await ownPins(box)).join() === box.D.api.signedSha(doc));
+        return out.join() === "0,0,0,true";
       }));
 
     told("sp12", "a count that lands while the team file is ahead of the key is asked for again once the key is here",
@@ -1228,25 +1234,39 @@ try {
         return !!lost && lost.ok === false && before === 2 && openStats(box).catalogs[0].cards[0].n === 5;
       }));
 
-    told("sp13", "a catalog whose held file cannot be read stays out until it can, and where its id was never read every catalog but the one in use does",
-      await prove("sp13", "if (unread && heldFileIds.get(file) !== \"\")", "if (false)", async () => {
-        const box = await joined(false, { catalogs: TWO }), mine = held(box, "mine.ec", "quay-board"), ids = () => (openStats(box) || { catalogs: [] }).catalogs.map(c => c.id).join();
-        const shut = () => { fs.unlinkSync(mine.at); fs.mkdirSync(mine.at); }, open = () => fs.rmdirSync(mine.at); /* a folder of that name: there, and no read of it answers */
-        const pass = () => box.D.api.catalogChanged(box.D.win), text = page([part("north-lamps", 2), part("quay-board", 5)]);
-        spanOn(box, text);
-        const held1 = ids();
-        shut(); pass();
-        await box.D.ask("etiuda:stats-write", text);
-        const known = ids() + "|" + lastAsk(box).catalogs.join();
-        open(); pass();
-        const back = ids();
-        fs.mkdirSync(mine.at);
-        held(box, "north.ec", "north-lamps", LEAD); /* the one in use once the desk has started again */
-        again(box); pass(); pass();
-        await box.D.ask("etiuda:stats-write", text, lastAsk(box).id);
-        const never = lastAsk(box).catalogs.join() + "|" + ids();
-        return held1 === "north-lamps" && known === "north-lamps|north-lamps" && back === TWO.join() && never === "north-lamps|north-lamps";
-      }));
+    /* `busy`: files another program holds, whose reads are refused. */
+    const busy = new Set(), cjsFs = nodeRequire("node:fs"), realRead = cjsFs.readFileSync;
+    cjsFs.readFileSync = (f, ...a) => {
+      if (typeof f === "string" && busy.has(path.resolve(f))) throw Object.assign(new Error("EBUSY"), { code: "EBUSY" });
+      return realRead(f, ...a);
+    };
+    try {
+      told("sp13", "a catalog whose held file cannot be read stays out until it can, and no other does",
+        await prove("sp13", "if (unread && ", "if (false && ", async () => {
+          busy.clear();
+          const box = await joined(false, { catalogs: TWO }), mine = held(box, "mine.ec", "quay-board"), ids = () => (openStats(box) || { catalogs: [] }).catalogs.map(c => c.id).join();
+          const pass = () => box.D.api.catalogChanged(box.D.win), text = page([part("north-lamps", 2), part("quay-board", 5)]);
+          spanOn(box, text);
+          const read = ids();
+          busy.add(path.resolve(mine.at)); pass();
+          await box.D.ask("etiuda:stats-write", text);
+          const known = ids() + "|" + lastAsk(box).catalogs.join();
+          busy.clear(); fs.unlinkSync(mine.at); pass();
+          return read === "north-lamps" && known === "north-lamps|north-lamps" && ids() === TWO.join();
+        }));
+      told("sp13b", "a file whose catalog was never read holds nothing back, nor does a folder named as a catalog",
+        await prove("sp13b", "if (unread && ", "if (unread) unread.push(\"quay-board\");\n      if (unread && ", async () => {
+          const out = [];
+          for (const how of ["file", "folder"]) {
+            busy.clear();
+            const box = await joined(false, { catalogs: TWO }), at = path.join(relayMirrorOf(box.D.ud, box.team), "old.ec");
+            if (how === "folder") fs.mkdirSync(at); else { fs.writeFileSync(at, "{}"); busy.add(path.resolve(at)); }
+            spanOn(box, page([part("north-lamps", 2), part("quay-board", 5)]));
+            out.push(lastAsk(box).catalogs.join() + "|" + (openStats(box) || { catalogs: [] }).catalogs.map(c => c.id).join());
+          }
+          return out.every(v => v === TWO.join() + "|" + TWO.join());
+        }));
+    } finally { cjsFs.readFileSync = realRead; }
 
     told("sp5", "a catalog that may no longer be named leaves the answer on the share at the first pass after a restart, before the page has said anything",
       await prove("sp5", "  withdrawPrivateStats(judge); /* plant:stats-withdraw-pass */", "  /* plant:stats-withdraw-pass */", async () => {

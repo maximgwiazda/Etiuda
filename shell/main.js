@@ -2186,12 +2186,10 @@ function statsJudge() {
   const use = teamUse();
   if (use.away) return { on: false, away: true, may: () => true };
   if (!use.member || use.stale || !use.seal) return { on: false, may: id => !statsCatalogPrivate(id) };
-  const unread = [], held = heldJudged(use, unread), inUse = inUseCatalogId();
-  /* A catalog whose file cannot be read stays out until it can; where the id was never known, every one but the catalog in use. */
-  const shut = id => unread.some(u => (u ? u === id : id !== inUse)); /* plant:stats-unread-out */
+  const unread = [], held = heldJudged(use, unread); /* a catalog whose file cannot be read stays out until it can */
   if (unread.length) statsLookAgain();
   return { on: true, team: use.seal.team, catalogs: use.catalogs, held: held, shut: unread.length > 0, may: id => {
-    if (typeof id !== "string" || !id || !idListedIn(id, use.catalogs) || shut(id)) return false; /* plant:stats-offered */
+    if (typeof id !== "string" || !id || !idListedIn(id, use.catalogs) || unread.indexOf(id) >= 0) return false; /* plant:stats-offered */
     const here = held.filter(h => h.id === id);
     return here.length ? here.every(h => h.team || (h.former && !statsCatalogPrivate(id))) : !statsCatalogPrivate(id);
   } };
@@ -4226,32 +4224,33 @@ function idTeamHere(id, judged) {
   if (!held) { const use = teamUse(); if (!(use.member && use.seal)) return true; held = heldJudged(use); }
   return held.filter(h => h.id === id).every(h => h.team);
 }
-const heldFileIds = new Map();                 // catalog file -> the id it held when last read, "" where it was none this desk opens
+const heldFileIds = new Map();                 // catalog file -> the id of the catalog it held when last read
 const heldUnread = new Set();                  // the files another program held at the last look
 /* The catalogs this desk holds, the catalog in use and every file in the catalog folder it can open, each {id, pin, team}, `team`
    being the shell's own teamListedDoc answer for the team `use` names: what the page is told a row is (contentView's teamPins), so
    it never derives the rule itself. A file's grew chain is judged, never learned (lineageAsked), since a teammate can write the
-   folder. `own` is a catalog known not to be the team's: nobody the team has trusted signed it. `unread`, where given, takes the id of
-   each file that cannot be read now, "" where that was never known. */
+   folder. `own` is a catalog known to be the person's own: unsigned, or signed by this desk. Any other signature says nothing, since
+   the team file may not name its key yet, or no longer. `unread`, where given, takes the id each file that cannot be read now held. */
 function heldJudged(use, unread) {
-  const out = [], seen = new Map();
+  const out = [], seen = new Map(), me = branchIdentity(false);
   if (!(use && use.member && use.seal)) return out;
   const texts = [loadedText];
   for (const file of ecFilesIn(catalogFolder())) {
     let text = "";
     try {
-      if (fs.statSync(file).size > BRANCH_TEXT_MAX) continue;
+      const st = fs.statSync(file);
+      if (!st.isFile() || st.size > BRANCH_TEXT_MAX) continue;
       text = heldUnread.has(file) ? fs.readFileSync(file, "utf8") : readOwn(file, "utf8"); /* one already found held is not waited for again */
       heldUnread.delete(file);
     } catch (e) {
       if (e.code === "ENOENT") continue;
       heldUnread.add(file);
-      if (unread && heldFileIds.get(file) !== "") unread.push(heldFileIds.get(file) || ""); /* plant:held-unread */
+      if (unread && heldFileIds.has(file)) unread.push(heldFileIds.get(file)); /* plant:held-unread */
       continue;
     }
     try { text = catalogRead(text).json; } catch { text = ""; /* not one this desk opens */ }
     const d = text ? catalogDocIn(text) : null;
-    heldFileIds.set(file, d && typeof d.id === "string" ? d.id : "");
+    if (d && typeof d.id === "string" && d.id) heldFileIds.set(file, d.id); else heldFileIds.delete(file);
     texts.push(text);
   }
   const was = lineageAsked;
@@ -4267,14 +4266,13 @@ function heldJudged(use, unread) {
       team = teamListedDoc(doc, use); /* plant:pcm-team-pins */
       /* `former`: a listed catalog a lead before this one signed, which a handover leaves in use until the next edition. */
       const former = !team && use.catalogs.indexOf(doc.id) >= 0 && forkChain(use.seal.team, null).some(k => catalogSigValid(doc, k.public, k.keyId) === true);
-      /* A key this desk once took an edition of this catalog under is the team's too, an author since taken off it among them. */
-      const signed = team || former || Object.keys(catalogRevs[doc.id] || {}).some(pub => catalogSigValid(doc, pub) === true); /* plant:held-signed-once */
+      const mine = !doc.sig || (!!me && deskFileGenuine(doc, me.id)); /* plant:held-own-signed */
       const row = { id: doc.id, pin: pin, team: team, former: former, own: false };
-      seen.set(pin, { row: row, signed: signed, from: use.catalogs.indexOf(doc.id) < 0 && doc.grew && doc.grew.id ? String(doc.grew.sha || "") : null });
+      seen.set(pin, { row: row, mine: mine, from: use.catalogs.indexOf(doc.id) < 0 && doc.grew && doc.grew.id ? String(doc.grew.sha || "") : null });
       out.push(row);
     }
     /* A copy is as its source is, and says nothing where that is not held here. */
-    const own = (pin, left) => { const h = seen.get(pin); return !!h && left > 0 && !h.row.team && (h.from === null ? !h.signed : own(h.from, left - 1)); };
+    const own = (pin, left) => { const h = seen.get(pin); return !!h && left > 0 && !h.row.team && h.mine && (h.from === null || own(h.from, left - 1)); };
     seen.forEach((h, pin) => { h.row.own = own(pin, 8); });
   } finally { lineageAsked = was; }
   return out;
@@ -6684,7 +6682,7 @@ function contentView(read) {
      shell's own teamListedDoc (heldJudged), which is all the page reads to say a row is the team's. `private`: the marks that hold,
      so the page is never told Private for a catalog this desk sends as the team's (idTeamHere); a mark it leaves out stays kept.
      `away`: the catalog folder cannot be reached, so its files and its team file are not being read. `ownPins`: the held catalogs known
-     not to be the team's, whose days of use are kept off its statistics for good; none while the team file is away or ahead of the key. */
+     to be the person's own, whose days of use are kept off its statistics for good; none while the team file is away or ahead of the key. */
   const use = team ? teamUse() : null;
   const judged = use && use.member && use.seal && use.seal.team === team ? heldJudged(use) : [];
   return { team: team, away: !branchRootReady(catalogFolder()),
