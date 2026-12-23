@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 367; /* the member mark went: - 5 legs, - 4 plants; a desk holding a certificate naming the code, refused and renewed to the mark: + 1 leg (d4b); sign out everywhere, live: + 1 leg (d34a) + 4 plants; the press of Ask again went with its path: - 1 plant; a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
+const EXPECTED = 380; /* a lead removed, refused past the span: + 8 legs (s36f to s36m) + 5 plants; the member mark went: - 5 legs, - 4 plants; a desk holding a certificate naming the code, refused and renewed to the mark: + 1 leg (d4b); sign out everywhere, live: + 1 leg (d34a) + 4 plants; the press of Ask again went with its path: - 1 plant; a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -2596,6 +2596,164 @@ async function main() {
   }
   await leg("s36e", noticeFreedInviteScene, "a freed notice naming a key ends the invitation session open on it and closes that session's socket at once");
 
+  /* ---- A LEAD REMOVED: the notice's `removed` keeps the key that leads the team refused past the longest certificate span, day 31 here,
+     where every other freeing's name has lapsed. ---- */
+  const DAY31 = 31 * DAY;
+  /* A team of licence `lic` working well past day 31, its lead's key K, and K named an hour in: removed where `gone`, else freed only. A relay
+     that does not take the field is told without it, as the service tells it. */
+  const leadNamed = async (kind, gone) => {
+    const until = T0 + 45 * DAY, w = await team(kind === "entra" ? { seats: true, until } : { until });
+    if (kind !== "entra") await renew(w, grantAt(w.lead.pub, T0, undefined, { fields: { licence: w.licence, until } }));
+    w.grant = (pub, t, lic) => kind === "entra" && !lic ? grantAt(pub, t, { licence: w.licence, live: t }) : ordinaryGrant(pub, t, lic || w.licence);
+    w.R.clock.now = T0 + HOUR;
+    const at = w.namedAt = w.R.clock.now;
+    if (gone) w.told = await postFreed(w, freedNoticeOf(w, [{ key: w.lead.pub, at, removed: at }], at));
+    if (!gone || w.told.status !== 200) w.plain = await postFreed(w, freedNoticeOf(w, [{ key: w.lead.pub, at }], at));
+    return w;
+  };
+  const postGrant = (w, grant, seat) => call(w.R, "POST", "/relay/v1/t/" + w.rt + "/grant", { json: Object.assign({ grant }, seat ? { seat } : {}) });
+  const leadCert = (w, lic, key) => certFor((key || w.lead).pub, lic || w.licence, w.R.clock.now, DAY, { lead: true });
+  const licOf = w => (storeOf(w).get("seats") || {}).licence || licenceRow(w);
+  const freedRowOf = (w, key) => ((storeOf(w).get("freedNotice") || {}).freed || []).find(x => x.key === (key || w.lead).pub);
+  async function removedOtherLicenceScene() {
+    const out = {}, okOf = [];
+    for (const kind of ["ordinary", "entra"]) {
+      const w = await leadNamed(kind, true), theirs = hex(16);
+      w.R.clock.now = T0 + DAY31;
+      const until = (storeOf(w).get("team") || {}).until;
+      const moved = await postGrant(w, w.grant(w.lead.pub, w.R.clock.now, theirs), leadCert(w, theirs));
+      const again = await createBy(w, w.lead, w.grant(w.lead.pub, w.R.clock.now, theirs), leadCert(w, theirs));
+      const licence = licOf(w) === w.licence, sameEnd = (storeOf(w).get("team") || {}).until === until;
+      const hello = await session(w, w.lead, leadCert(w, theirs)), member = await session(w, w.desks.a, certFor(w.desks.a.pub, w.licence, w.R.clock.now, DAY));
+      const next = await handTo(w, (pub, t) => w.grant(pub, t), leadCert(w, null, { pub: hex(32) }));
+      const heir = keyPair(false), t = w.R.clock.now;
+      const handed = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", { json: { to: { keyId: heir.keyId, pub: heir.pub }, t, seat: leadCert(w, null, heir),
+        sig: signHex(w.lead, C.leadBytes(w.rt, heir.keyId, heir.pub, t)), grant: w.grant(heir.pub, t) } });
+      const leads = await session(w, heir, leadCert(w, null, heir));
+      out[kind] = { told: said(w.told), otherLicence: said(moved), create: said(again), licenceKept: licence, endKept: sameEnd, theirHello: said(hello), member: said(member), noHeir: said(next), newLeader: said(handed), newLeaderOpens: said(leads) };
+      okOf.push(w.told.status === 200 && refused(moved, "bad-grant") && refused(again, "bad-grant") && licence && sameEnd && refused(hello, "seat-lapsed") && opened(member)
+        && next.status !== 200 && handed.status === 200 && opened(leads));
+    }
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
+  await leg("s36f", removedOtherLicenceScene, "a removed lead with another paid licence, on day 31, ordinary and Entra: their grant and create are refused bad-grant, the team keeps its licence and its end, their hello is refused, a member's desk opens and the new leader is handed the team and opens it");
+  async function removedRenewScene() {
+    const out = {}, okOf = [];
+    for (const kind of ["ordinary", "entra"]) {
+      const w = await leadNamed(kind, true);
+      w.R.clock.now = T0 + DAY31;
+      const before = dumpOf(w), now = w.R.clock.now;
+      const bare = await postGrant(w, w.grant(w.lead.pub, now)), desk = await postGrant(w, w.grant(w.lead.pub, now), certFor(w.lead.pub, w.licence, now, DAY));
+      const acts = await leadCalls(w, certFor(w.lead.pub, w.licence, now, DAY), { keep: ["a"], drop: hex(16), grant: (pub, t) => w.grant(pub, t) });
+      out[kind] = { told: said(w.told), noSeat: said(bare), agentSeat: said(desk), acts: callsSaid(acts), unchanged: dumpOf(w) === before };
+      okOf.push(w.told.status === 200 && refused(bare, "bad-grant") && refused(desk, "bad-grant") && allRefused(acts, "seat-lapsed") && dumpOf(w) === before);
+    }
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
+  await leg("s36g", removedRenewScene, "a removed lead who keeps a seat on the same licence, on day 31, ordinary and Entra: a renewal with no certificate or an agent's is refused bad-grant and their signed calls seat-lapsed, the store unchanged");
+  /* An ordinary freeing (a sign-out) lapses, so its owner's new licence is taken on day 31; one that follows a removal lifts nothing of it. */
+  async function signedOutNewLicenceScene() {
+    const w = await leadNamed("ordinary", false), theirs = hex(16);
+    w.R.clock.now = T0 + 20 * DAY;
+    const early = await postGrant(w, w.grant(w.lead.pub, w.R.clock.now, theirs), leadCert(w, theirs));
+    w.R.clock.now = T0 + DAY31;
+    const taken = await postGrant(w, w.grant(w.lead.pub, w.R.clock.now, theirs), leadCert(w, theirs)), moved = licOf(w) === theirs;
+    const opens = await session(w, w.lead, leadCert(w, theirs));
+    const r = await leadNamed("ordinary", true);
+    r.R.clock.now = T0 + DAY;
+    const out = await postFreed(r, freedNoticeOf(r, [{ key: r.lead.pub, at: r.R.clock.now }], r.R.clock.now));
+    r.R.clock.now = T0 + DAY + DAY31;
+    const still = await postGrant(r, r.grant(r.lead.pub, r.R.clock.now, theirs), leadCert(r, theirs));
+    const ok = w.plain.status === 200 && refused(early, "bad-grant") && taken.status === 200 && moved && opened(opens) && r.told.status === 200 && out.status === 200
+      && refused(still, "bad-grant") && licOf(r) === r.licence;
+    return { ok, detail: brief({ told: said(w.plain), day20: said(early), day31: said(taken), moved, opens: said(opens), removedThenOut: said(out), stillRefused: said(still) }) };
+  }
+  await leg("s36h", signedOutNewLicenceScene, "a lead's key freed by a sign-out alone: a new licence's grant is refused on day 20 and taken on day 31, and its lead opens the team; a sign-out after a removal leaves the removal standing");
+  /* THE ROLE GIVEN BACK: the later leader's certificate opens the team, and ends the removal for good, whatever repeats it. */
+  async function roleBackScene() {
+    const out = {}, okOf = [];
+    for (const kind of ["ordinary", "entra"]) {
+      const w = await leadNamed(kind, true);
+      w.R.clock.now = T0 + DAY31;
+      const now = w.R.clock.now, before = await session(w, w.lead, certFor(w.lead.pub, w.licence, now, DAY));
+      const renewed = await postGrant(w, w.grant(w.lead.pub, now), leadCert(w)), opens = await session(w, w.lead, leadCert(w));
+      const again = await postFreed(w, freedNoticeOf(w, [{ key: w.lead.pub, at: w.namedAt, removed: w.namedAt }], now)), acts = await session(w, w.lead, leadCert(w));
+      /* Their next grant carries no certificate, and is taken as any lead's. */
+      w.R.clock.now += MIN;
+      const bare = await postGrant(w, w.grant(w.lead.pub, w.R.clock.now));
+      /* A second removal stands as the first did. */
+      const t2 = w.R.clock.now, second = await postFreed(w, freedNoticeOf(w, [{ key: w.lead.pub, at: t2, removed: t2 }], t2));
+      w.R.clock.now = t2 + DAY31;
+      const shut = await postGrant(w, w.grant(w.lead.pub, w.R.clock.now, hex(16)));
+      out[kind] = { agentHello: said(before), renewed: said(renewed), opens: said(opens), repeat: said(again), opensAfter: said(acts), noCertificate: said(bare), second: said(second), shut: said(shut) };
+      okOf.push(w.told.status === 200 && refused(before, "seat-lapsed") && renewed.status === 200 && opened(opens) && again.status === 200 && opened(acts) && bare.status === 200
+        && second.status === 200 && refused(shut, "bad-grant") && licOf(w) === w.licence);
+    }
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
+  await leg("s36i", roleBackScene, "the role given back on the same licence, on day 31, ordinary and Entra: a leader's certificate issued since is taken at the grant route and the hello and ends the removal, which the same notice repeated does not bring back; a second removal stands again");
+  /* A HANDOVER ENDS IT: the new leader renews with no certificate, and the removed key's row is no longer the team's lead's, so it goes. */
+  async function removedHandoverScene() {
+    const w = await leadNamed("ordinary", true), heir = keyPair(false);
+    w.R.clock.now = T0 + DAY31;
+    const t = w.R.clock.now, handed = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", { json: { to: { keyId: heir.keyId, pub: heir.pub }, t, seat: leadCert(w, null, heir),
+      sig: signHex(w.lead, C.leadBytes(w.rt, heir.keyId, heir.pub, t)), grant: w.grant(heir.pub, t) } });
+    const gone = freedRowOf(w) === undefined;
+    w.R.clock.now += MIN;
+    const renewed = await postGrant(w, w.grant(heir.pub, w.R.clock.now)), old = await postGrant(w, w.grant(w.lead.pub, w.R.clock.now, hex(16)));
+    const ok = w.told.status === 200 && handed.status === 200 && gone && renewed.status === 200 && refused(old, "bad-grant");
+    return { ok, detail: brief({ told: said(w.told), handed: said(handed), rowGone: gone, newLeaderRenews: said(renewed), oldLead: said(old) }) };
+  }
+  await leg("s36j", removedHandoverScene, "a handover on day 31 ends a removal: the new leader renews with no certificate, the removed key's row is gone and its grant refused");
+  /* THE STORE IS BOUNDED, and the removal is the last thing it forgets: FREED_MAX later names, a notice's worth at a time. */
+  async function removedFullScene() {
+    const w = await leadNamed("ordinary", true), per = 20;
+    let taken = 0;
+    for (let i = 0; i < C.FREED_MAX; i += per) {
+      w.R.clock.now += 1000;
+      const at = w.R.clock.now;
+      if ((await postFreed(w, freedNoticeOf(w, Array.from({ length: per }, () => ({ key: hex(32), at })), at))).status === 200) taken++;
+    }
+    const rows = (storeOf(w).get("freedNotice") || {}).freed || [], kept = rows.length, row = freedRowOf(w);
+    w.R.clock.now = T0 + DAY31;
+    const shut = await postGrant(w, w.grant(w.lead.pub, w.R.clock.now, hex(16)));
+    w.R.clock.now += DAY;
+    const at = w.R.clock.now, one = await postFreed(w, freedNoticeOf(w, [{ key: hex(32), at }], at)), left = ((storeOf(w).get("freedNotice") || {}).freed || []).length;
+    const ok = w.told.status === 200 && taken === C.FREED_MAX / per && kept === C.FREED_MAX && !!row && refused(shut, "bad-grant") && one.status === 200 && left === 2 && !!freedRowOf(w);
+    return { ok, detail: brief({ told: said(w.told), notices: taken, kept, removalKept: !!row, day31: said(shut), afterLapse: left }) };
+  }
+  await leg("s36k", removedFullScene, "a store filled with FREED_MAX later names holds no more than that and keeps the lead's removal, which outlives them all once they lapse");
+  /* NOTHING OF IT OUTLIVES THE TEAM: ended by the service, or swept by the clock, no row names the removal. */
+  async function removedGoneScene() {
+    const e = await leadNamed("ordinary", true), t = e.R.clock.now + MIN;
+    e.R.clock.now = t;
+    const had = !!freedRowOf(e), via = K.delegationFor(t, { fields: { may: ["licence", "relay-grant"] } });
+    const n = { kind: "etiuda-service-notice", format: 1, what: "team-end", rt: e.rt, issued: t, via, sig: { alg: "ed25519", keyId: K.DELEGATE.id, value: "" } };
+    n.sig.value = signHex(K.DELEGATE, C.noticeBytes(n));
+    const ended = await postFreed(e, n), afterEnd = dumpOf(e);
+    const s = await leadNamed("ordinary", true), hadToo = !!freedRowOf(s);
+    s.R.clock.now = T0 + 45 * DAY + 91 * DAY;
+    const call1 = await session(s, s.desks.a, certFor(s.desks.a.pub, s.licence, s.R.clock.now, DAY)), rows = storeOf(s).dump().map(([k]) => k).sort().join();
+    const ok = had && hadToo && ended.status === 200 && afterEnd.indexOf(e.lead.pub) < 0 && storeOf(e).get("freedNotice") === undefined
+      && refused(call1, "not-enrolled") && storeOf(s).get("freedNotice") === undefined && storeOf(s).get("team") === undefined;
+    return { ok, detail: brief({ had, ended: said(ended), afterEnd, sweptCall: said(call1), sweptRows: rows }) };
+  }
+  await leg("s36l", removedGoneScene, "a removal goes with its team: ended by the service nothing left names the key, and swept by the clock no freed row is left");
+  /* The field judged: an instant no later than the entry's own; beside it nothing else, and never in a grant's list. */
+  async function removedShapeScene() {
+    const w = await leadNamed("ordinary", false), now = w.R.clock.now, key = w.lead.pub, before = dumpOf(w), grants = o => C.grantWhy(grantAt(key, now, undefined, { fields: { licence: w.licence, freed: [o] } }), key, now, K.ROOTS);
+    const tries = {};
+    for (const [name, removed] of [["later", now + 1], ["zero", 0], ["true", true], ["text", String(now)], ["null", null]]) tries[name] = await postFreed(w, freedNoticeOf(w, [{ key, at: now, removed }], now));
+    tries.other = await postFreed(w, freedNoticeOf(w, [{ key, at: now, removed: now, why: "left" }], now));
+    const unchanged = dumpOf(w) === before, inGrant = grants({ key, at: now, removed: now }), good = await postFreed(w, freedNoticeOf(w, [{ key, at: now, removed: now }], now));
+    const full = C.noticeWhy(freedNoticeOf(w, Array.from({ length: 20 }, () => ({ key: hex(32), at: now, removed: now })), now), w.rt, now, K.ROOTS);
+    const out = {};
+    for (const [k, r] of Object.entries(tries)) out[k] = said(r);
+    const ok = Object.values(tries).every(r => refused(r, "bad-grant")) && unchanged && inGrant === "shape" && good.status === 200 && full === null;
+    return { ok, detail: brief({ tries: out, unchanged, inGrant, good: said(good), twenty: full }) };
+  }
+  await leg("s36m", removedShapeScene, "a notice's removed that is no instant, or later than its entry's own, is refused bad-grant and changes nothing, a grant's list takes none, and twenty removals fit one notice");
+
   /* ---- THE MOVE OF THE MEMBERS: the move door the service hands a desk beside its certificate, and the team-end notice. ---- */
   const moveOf = (cert, o) => {
     const opts = o || {}, signer = opts.signer || K.DELEGATE, lead = opts.lead || keyPair(false), rt = opts.rt || hex(16);
@@ -3144,6 +3302,11 @@ async function main() {
     ["notice-freed-later", "s36d", noticeFreedRepeatScene, "an older freed notice replaces a later instant"],
     ["notice-freed-lapse", "s36d", noticeFreedRepeatScene, "a notice's freed name never lapses"],
     ["notice-freed-invite-sockets", "s36e", noticeFreedInviteScene, "an invitation's socket on a freed key stays open after the notice"],
+    ["lead-removed-stands", "s36f", removedOtherLicenceScene, "a removed lead's name lapses, so on day 31 their own licence takes the team"],
+    ["notice-removed-kept", "s36g", removedRenewScene, "a removal is kept as any freeing"],
+    ["notice-removed-first", "s36k", removedFullScene, "a full store forgets the lead's removal as its oldest name"],
+    ["lead-back-kept", "s36i", roleBackScene, "a role given back leaves the removal standing"],
+    ["removed-handover", "s36j", removedHandoverScene, "a removed lead's row outlives the handover past its span"],
     ["freed-invite-sessions", "s36e", noticeFreedInviteScene, "an invitation's session on a freed key lives on after the notice"],
     ["move-kind", "s37a", moveDoorScene, "a move door of another kind is judged on"],
     ["move-key-id", "s37a", moveDoorScene, "a move door's key id is not its lead's"],
