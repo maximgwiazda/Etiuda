@@ -32720,7 +32720,7 @@ What is typed here stays in this browser.`;
       nth[x.raw] = (nth[x.raw] || 0) + 1;
       out.push({ kind: "field", at: x.at, end: x.end, raw: x.raw, nth: nth[x.raw], sug: marginNear(x.inner, known) });
     });
-    if (o.base != null && marginNorm(o.whole != null ? o.whole : text) !== marginNorm(o.base)) (o.others || []).forEach((x) => {
+    if (marginNorm(o.base) && marginNorm(o.whole != null ? o.whole : text) !== marginNorm(o.base)) (o.others || []).forEach((x) => {
       const now = marginNorm(x.text);
       if (!marginNorm(x.base) || now !== marginNorm(x.base)) return;
       if (sil.langs && Object.prototype.hasOwnProperty.call(sil.langs, x.l) && sil.langs[x.l] === now) return;
