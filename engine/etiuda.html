@@ -7477,10 +7477,22 @@ What is typed here stays in this browser.`;
       return f ? varText(F[f]) : raw;
     });
   }
+  var VAR_NAME_VARS = ["PAX", "NAME", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE"];
+  var VAR_TITLES = { en: { m: "Mr", f: "Ms" }, pl: { m: "Panie", f: "Pani" }, de: { m: "Herr", f: "Frau" } };
+  function varAddressIn(def, rule, F, L, primary) {
+    const said2 = varWordsOf(rule, L, primary), w = rule.write || {};
+    if (!said2 || typeof w[L] === "string" || VAR_NAME_VARS.indexOf(def.name) < 0) return said2;
+    const lent = primary && typeof w[primary] === "string" ? primary : "en";
+    if (def.rules.some((r) => r && r.write && varText(r.write[lent]).includes("{@surname}"))) {
+      const title = (VAR_TITLES[L] || {})[F.gender];
+      return title && F.surname ? title + " {@surname}" : "{@name}";
+    }
+    return /\p{L}/u.test(said2.replace(VAR_WORD_RE, "")) ? "{@name}" : said2;
+  }
   function varResolve(def, F, L, primary) {
     const i = varRuleAt(def, F);
     if (i < 0) return { rule: -1, text: "" };
-    return { rule: i, text: varFillWords(varWordsOf(def.rules[i], L, primary), F) };
+    return { rule: i, text: varFillWords(varAddressIn(def, def.rules[i], F, L, primary), F) };
   }
   function varInlinePick(name, def, parts2, F) {
     const i = varRuleAt(def, F);
