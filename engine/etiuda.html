@@ -10429,7 +10429,7 @@ What is typed here stays in this browser.`;
     "All categories": "Wszystkie kategorie",
     "Show all categories; double-click to reset their order": "Pokazuje wszystkie kategorie; dwukrotne kliknięcie przywraca ich kolejność",
     "Filter by category; a green ring marks one that relates to the chosen scenario": "Filtruj według kategorii; zielona obwódka oznacza kategorię powiązaną z wybraną sytuacją",
-    "Filter by category; a green ring marks one that relates to the chosen scenario, and {KEY} shows every row": "Filtruj według kategorii; zielona obwódka oznacza kategorię powiązaną z wybraną sytuacją, a {KEY} pokazuje wszystkie rzędy",
+    "Filter by category; a green ring marks one that relates to the chosen scenario; {KEY} to show every row": "Filtruj według kategorii; zielona obwódka oznacza kategorię powiązaną z wybraną sytuacją, a {KEY} pokazuje wszystkie rzędy",
     "Supporting category": "Kategoria wspierająca",
     "Linked to the selected scenario": "Powiązana z wybraną sytuacją",
     "Hover here or hold Ctrl to show the scenario panel": "Najechanie tutaj lub przytrzymany Ctrl pokazuje panel sytuacji",
@@ -14959,6 +14959,7 @@ What is typed here stays in this browser.`;
     SC_DEFS: () => SC_DEFS,
     chordChips: () => chordChips,
     chordFromEvent: () => chordFromEvent,
+    chordInSentence: () => chordInSentence,
     chordsEqual: () => chordsEqual,
     cloneChord: () => cloneChord,
     emptyChord: () => emptyChord,
@@ -15414,6 +15415,10 @@ What is typed here stays in this browser.`;
     }
     return formatChord(scChord(id), SC_DEFS.find((x) => x.id === id));
   }
+  function chordInSentence(id) {
+    const s = formatActionChord(id);
+    return s === t("Hold Ctrl") ? s.charAt(0).toLowerCase() + s.slice(1) : s;
+  }
   var scMap = {};
   function loadShortcuts() {
     scMap = {};
@@ -15516,7 +15521,7 @@ What is typed here stays in this browser.`;
     if (ta) ta.title = tabAddTitle();
     if (intentEl) intentEl.title = t("One search: scenarios rank in the panel, replies filter below");
     const pillsEl = $("#pills");
-    if (pillsEl) pillsEl.title = t("Filter by category; a green ring marks one that relates to the chosen scenario, and {KEY} shows every row").replace("{KEY}", formatActionChord("expandPills"));
+    if (pillsEl) pillsEl.title = t("Filter by category; a green ring marks one that relates to the chosen scenario; {KEY} to show every row").replace("{KEY}", chordInSentence("expandPills"));
     hooks.updateIntentPlaceholder();
     document.querySelectorAll("kbd[data-sc]").forEach((k) => {
       k.textContent = formatActionChord(k.getAttribute("data-sc"));
@@ -38720,8 +38725,7 @@ What is typed here stays in this browser.`;
     const railBtn = $("#menuRail");
     if (pillsBtn) {
       menuLabel(pillsBtn, pillsWanted() ? t("Hide categories") : t("Show categories"));
-      const hold = scReady ? formatActionChord("expandPills") : t("Hold Ctrl");
-      pillsBtn.title = pillsWanted() ? t("Hide the category bar ({KEY} to show it)").replace("{KEY}", hold) : t("Show the category bar under the header.");
+      pillsBtn.title = pillsWanted() ? t("Hide the category bar ({KEY} to show it)").replace("{KEY}", chordInSentence("expandPills")) : t("Show the category bar under the header.");
     }
     if (railBtn) {
       menuLabel(railBtn, railWanted() ? t("Hide scenario panel") : t("Show scenario panel"));

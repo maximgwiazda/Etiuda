@@ -1281,7 +1281,7 @@ UI_STRINGS.pl={
   "All categories":"Wszystkie kategorie",
   "Show all categories; double-click to reset their order":"Pokazuje wszystkie kategorie; dwukrotne kliknięcie przywraca ich kolejność",
   "Filter by category; a green ring marks one that relates to the chosen scenario":"Filtruj według kategorii; zielona obwódka oznacza kategorię powiązaną z wybraną sytuacją",
-  "Filter by category; a green ring marks one that relates to the chosen scenario, and {KEY} shows every row":"Filtruj według kategorii; zielona obwódka oznacza kategorię powiązaną z wybraną sytuacją, a {KEY} pokazuje wszystkie rzędy",
+  "Filter by category; a green ring marks one that relates to the chosen scenario; {KEY} to show every row":"Filtruj według kategorii; zielona obwódka oznacza kategorię powiązaną z wybraną sytuacją, a {KEY} pokazuje wszystkie rzędy",
   "Supporting category":"Kategoria wspierająca",
   "Linked to the selected scenario":"Powiązana z wybraną sytuacją",
   "Hover here or hold Ctrl to show the scenario panel":"Najechanie tutaj lub przytrzymany Ctrl pokazuje panel sytuacji",

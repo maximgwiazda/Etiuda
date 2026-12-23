@@ -233,6 +233,11 @@ function formatActionChord(id){
   }
   return formatChord(scChord(id), SC_DEFS.find(x=>x.id===id));
 }
+/* The same key inside a sentence: one said as a phrase ("Hold Ctrl") takes a small first letter there, a key cap keeps its own. */
+function chordInSentence(id){
+  const s=formatActionChord(id);
+  return s===t("Hold Ctrl") ? s.charAt(0).toLowerCase()+s.slice(1) : s;
+}
 var scMap={}; // var: safe if formatActionChord/scChord run before this block finishes loading
 /* Stored under the action's id, only where the binding differs from its default. */
 function loadShortcuts(){
@@ -347,8 +352,8 @@ function syncShortcutTitles(){
   const pillsEl=$("#pills");
   /* The live one, so a rebind reaches it; the bar's own behaviour past two rows is the tour's
      to teach. */
-  if(pillsEl) pillsEl.title=t("Filter by category; a green ring marks one that relates to the chosen scenario, and {KEY} shows every row")
-    .replace("{KEY}",formatActionChord("expandPills"));
+  if(pillsEl) pillsEl.title=t("Filter by category; a green ring marks one that relates to the chosen scenario; {KEY} to show every row")
+    .replace("{KEY}",chordInSentence("expandPills"));
   /* The placeholder and the label title name the key too, and every <kbd data-sc> in static
      markup takes the live binding here, so a rebind reaches prose that was authored as HTML. */
   hooks.updateIntentPlaceholder();
@@ -366,6 +371,7 @@ export {
   isRefusedChord,
   fieldKeyRefusal,
   chordChips,
+  chordInSentence,
   formatActionChord,
   tabAddTitle,
   loadShortcuts,
