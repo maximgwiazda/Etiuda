@@ -195,12 +195,31 @@ function startPillCatAdd(addEl){
   const wrap=document.createElement("div");
   wrap.className="pill pill-new";
   wrap.innerHTML='<input type="text" placeholder="'+esc(t("New category"))+'" spellcheck="false" autocomplete="off">';
+  const lines=()=>Array.from(pills.children||[]).reduce((h,c)=>c.hidden ? h : Math.max(h,c.offsetTop+c.offsetHeight),0);
+  const was=lines();
   pills.insertBefore(wrap, addEl);
   addEl.hidden=true;
   const inp=wrap.querySelector("input");
+  /* Where the strip is full the field takes the place of the + and the last category, so no line opens under the bar. */
+  const gone=[];
+  while(lines()>was){
+    let prev=wrap.previousElementSibling;
+    while(prev && prev.hidden) prev=prev.previousElementSibling;
+    if(!prev) break;
+    const room=pills.clientWidth-prev.offsetLeft-prev.offsetWidth-(parseFloat(getComputedStyle(pills).columnGap)||6);
+    if(room>=96){
+      inp.style.width=Math.floor(room-2)+"px";
+      if(lines()<=was) break;
+      inp.style.width="";
+    }
+    if(!prev.dataset.k) break;
+    prev.hidden=true;
+    gone.push(prev);
+  }
   const finish=ok=>{
     const name=inp&&inp.value?inp.value.trim():"";
     wrap.remove();
+    gone.forEach(p=>{ p.hidden=false; });
     addEl.hidden=false;
     if(!ok||!name) return;
     hooks.ensureCustomCat(name);

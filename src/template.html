@@ -1609,6 +1609,7 @@ body.role-waits #roleDrum{display:none}
 @property --pills-vw{syntax:"*";inherits:false}
 @property --pills-vw-now{syntax:"<length>";inherits:false;initial-value:0px}
 @property --pills-show{syntax:"<length>";inherits:false;initial-value:0px}
+@property --pills-end{syntax:"*";inherits:false}
 .pills-slot{--pills-vw-now:100vw}
 html.e-pills-off .pills-slot{display:none}
 /* The slot's width in a box no clip resizes, for wirePillsWidthWatch: the slot's own width rule. */
@@ -1633,8 +1634,12 @@ html.e-pills-off .pills-slot{display:none}
      grade into an assumed colour, and there is no colour to assume over a gradient; masking fades
      the pills themselves and lets whatever is behind show through untouched. Anchored on the
      clip: the box is already the open height, so 100% would fade the wrong edge. */
-  -webkit-mask-image:linear-gradient(to bottom,#000 calc(var(--pills-show) - 14px),transparent var(--pills-show));
-  mask-image:linear-gradient(to bottom,#000 calc(var(--pills-show) - 14px),transparent var(--pills-show));
+  /* And the second line's end fades, at --pills-end (syncPillsCollapse): more categories follow it. The first layer keeps
+     the first line out of that fade. */
+  mask-image:linear-gradient(#000,#000),
+    linear-gradient(to right,#000 calc(var(--pills-end,100%) - 64px),rgb(0 0 0 / .15) var(--pills-end,100%)),
+    linear-gradient(to bottom,#000 calc(var(--pills-show) - 14px),transparent var(--pills-show));
+  mask-size:100% calc(var(--pills-2line, 4.2em) / 2),auto,auto;mask-repeat:no-repeat;mask-composite:add,intersect,add;
   /* All four sides at a constant 1px (transparent while closed), so becoming a popover never
      insets the pills mid-animation; the radius is constant too, and invisible while closed. */
   border:1px solid transparent;border-radius:12px;

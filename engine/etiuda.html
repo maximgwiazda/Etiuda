@@ -1609,6 +1609,7 @@ body.role-waits #roleDrum{display:none}
 @property --pills-vw{syntax:"*";inherits:false}
 @property --pills-vw-now{syntax:"<length>";inherits:false;initial-value:0px}
 @property --pills-show{syntax:"<length>";inherits:false;initial-value:0px}
+@property --pills-end{syntax:"*";inherits:false}
 .pills-slot{--pills-vw-now:100vw}
 html.e-pills-off .pills-slot{display:none}
 /* The slot's width in a box no clip resizes, for wirePillsWidthWatch: the slot's own width rule. */
@@ -1633,8 +1634,12 @@ html.e-pills-off .pills-slot{display:none}
      grade into an assumed colour, and there is no colour to assume over a gradient; masking fades
      the pills themselves and lets whatever is behind show through untouched. Anchored on the
      clip: the box is already the open height, so 100% would fade the wrong edge. */
-  -webkit-mask-image:linear-gradient(to bottom,#000 calc(var(--pills-show) - 14px),transparent var(--pills-show));
-  mask-image:linear-gradient(to bottom,#000 calc(var(--pills-show) - 14px),transparent var(--pills-show));
+  /* And the second line's end fades, at --pills-end (syncPillsCollapse): more categories follow it. The first layer keeps
+     the first line out of that fade. */
+  mask-image:linear-gradient(#000,#000),
+    linear-gradient(to right,#000 calc(var(--pills-end,100%) - 64px),rgb(0 0 0 / .15) var(--pills-end,100%)),
+    linear-gradient(to bottom,#000 calc(var(--pills-show) - 14px),transparent var(--pills-show));
+  mask-size:100% calc(var(--pills-2line, 4.2em) / 2),auto,auto;mask-repeat:no-repeat;mask-composite:add,intersect,add;
   /* All four sides at a constant 1px (transparent while closed), so becoming a popover never
      insets the pills mid-animation; the radius is constant too, and invisible while closed. */
   border:1px solid transparent;border-radius:12px;
@@ -29219,6 +29224,10 @@ What is typed here stays in this browser.`;
       void el.offsetHeight;
       slot.classList.remove("pills-measuring");
       slot.style.setProperty("--pills-full", openH + "px");
+      let end = 0;
+      for (const c of el.children) if (c.offsetTop > el.firstElementChild.offsetTop && c.offsetTop < two) end = Math.max(end, c.offsetLeft + c.offsetWidth);
+      if (end) el.style.setProperty("--pills-end", end + "px");
+      else el.style.removeProperty("--pills-end");
     }
     if (keepExpand) slot.classList.add("pills-expand");
   }
@@ -31712,12 +31721,32 @@ What is typed here stays in this browser.`;
     const wrap = document.createElement("div");
     wrap.className = "pill pill-new";
     wrap.innerHTML = '<input type="text" placeholder="' + esc(t("New category")) + '" spellcheck="false" autocomplete="off">';
+    const lines = () => Array.from(pills.children || []).reduce((h, c) => c.hidden ? h : Math.max(h, c.offsetTop + c.offsetHeight), 0);
+    const was = lines();
     pills.insertBefore(wrap, addEl);
     addEl.hidden = true;
     const inp = wrap.querySelector("input");
+    const gone = [];
+    while (lines() > was) {
+      let prev = wrap.previousElementSibling;
+      while (prev && prev.hidden) prev = prev.previousElementSibling;
+      if (!prev) break;
+      const room = pills.clientWidth - prev.offsetLeft - prev.offsetWidth - (parseFloat(getComputedStyle(pills).columnGap) || 6);
+      if (room >= 96) {
+        inp.style.width = Math.floor(room - 2) + "px";
+        if (lines() <= was) break;
+        inp.style.width = "";
+      }
+      if (!prev.dataset.k) break;
+      prev.hidden = true;
+      gone.push(prev);
+    }
     const finish = (ok) => {
       const name = inp && inp.value ? inp.value.trim() : "";
       wrap.remove();
+      gone.forEach((p) => {
+        p.hidden = false;
+      });
       addEl.hidden = false;
       if (!ok || !name) return;
       hooks.ensureCustomCat(name);

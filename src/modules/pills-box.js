@@ -243,6 +243,10 @@ function syncPillsCollapse(){
     void el.offsetHeight;                    // land back on the closed height before animating
     slot.classList.remove("pills-measuring");
     slot.style.setProperty("--pills-full",openH+"px");
+    // Where the second line ends, for its fade.
+    let end=0;
+    for(const c of el.children) if(c.offsetTop>el.firstElementChild.offsetTop && c.offsetTop<two) end=Math.max(end,c.offsetLeft+c.offsetWidth);
+    if(end) el.style.setProperty("--pills-end",end+"px"); else el.style.removeProperty("--pills-end");
   }
   if(keepExpand) slot.classList.add("pills-expand");
 }
