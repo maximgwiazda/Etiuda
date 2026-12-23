@@ -9133,6 +9133,12 @@ function resetOthersHere() {
   const s = storeState(), owner = s.who || s.last;
   return storeHeld() && !!owner && owner !== storeSeatedWho();
 }
+/* Whose work Save would hand over: also another's where desk.json's owner is not the seated account, which holds where store.json names
+   nobody. An own id that cannot be read makes nobody another's, so a person alone keeps their way out. */
+function saveOthersHere() {
+  const who = storeSeatedWho();
+  return resetOthersHere() || (!!deskOwner && !!who && deskOwner !== who);
+}
 let resetRead = "";
 function resetSyncOn() {
   const v = storeView();
@@ -9774,7 +9780,7 @@ const ownSavePending = new Map();
 ipcMain.handle("etiuda:choose-own-save", async (e, title) => {
   if (!fromEngine(e)) return null; /* plant:way-out-from-engine */
   /* Another account's work still in place is never this one's to save. */
-  if (resetOthersHere()) return { refused: true };
+  if (saveOthersHere()) return { refused: true };
   const kept = new Map();
   for (const [id, slot] of ownSavePending) if (id !== e.sender.id) kept.set(id, slot); /* plant:way-out-per-window */
   ownSavePending.clear();
@@ -12928,7 +12934,7 @@ function signinView() {
     deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true }), picture ? { picture: picture } : {}, /* plant:view-clock */ /* plant:view-picture */
     /* Who the account is as the shell tells people apart (storeWho), so the page compares the same thing; never its sub. */
     signed && typeof storeWho === "function" && storeWho(held) ? { who: storeWho(held) } : {},
-    typeof resetOthersHere === "function" && resetOthersHere() ? { others: true } : {},
+    typeof saveOthersHere === "function" && saveOthersHere() ? { others: true } : {},
     own.length ? { own: own.map(x => Object.assign({ n: x.n, team: x.team }, x.leaves ? { leaves: x.leaves } : {}, x.noteam ? { noteam: true } : {})) } : {},
     signed && typeof signinAgainShown === "function" && signinAgainShown(held).length ? { again: signinAgainShown(held) } : {},
     typeof teamMove !== "undefined" && teamMove && teamMove.held === "policy" ? { moveHeld: "policy" } : {}, /* plant:move-held-view */
