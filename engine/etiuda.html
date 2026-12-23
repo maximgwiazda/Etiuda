@@ -11118,11 +11118,12 @@ What is typed here stays in this browser.`;
     "The sign-in did not finish.": "Logowanie nie zostało dokończone.",
     "Nothing changed, and signing in can be tried again.": "Nic się nie zmieniło, a logowanie można ponowić.",
     "This account will leave the team on all its computers. The team's catalogs stay on them, with no new revisions.": "To konto opuści zespół na wszystkich swoich komputerach. Katalogi zespołu pozostaną na nich, ale bez nowych wersji.",
-    "This account left {TEAM}.": "To konto opuściło zespół {TEAM}.",
+    "This account left {TEAM}.": "To konto opuściło zespół: {TEAM}.",
     "This account left a team led by {LEAD}.": "To konto opuściło zespół, który prowadzi {LEAD}.",
     "This account left a team.": "To konto opuściło zespół.",
-    "The team leader decides on a request to join it again.": "O ponownym dołączeniu decyduje lider zespołu.",
-    "The request to join it again is waiting for the team leader.": "Prośba o ponowne dołączenie czeka na lidera zespołu.",
+    "The team leader decides on a request to join again.": "O ponownym dołączeniu decyduje lider zespołu.",
+    "The team leader declined the request to join again.": "Lider zespołu odrzucił prośbę o ponowne dołączenie.",
+    "The request to join again is waiting for the team leader.": "Prośba o ponowne dołączenie czeka na decyzję lidera zespołu.",
     "This desk will leave the team. Its catalogs stay here, with no new revisions.": "To stanowisko opuści zespół. Katalogi zespołu zostaną tutaj, bez nowych wersji.",
     "This desk has not left the team.": "To stanowisko nie opuściło zespołu.",
     "This desk left this team on {DATE}. Join it again?": "To stanowisko opuściło ten zespół {DATE}. Dołączyć do niego ponownie?",
@@ -36247,8 +36248,9 @@ What is typed here stays in this browser.`;
       /* plant:read-invited */
       /* The teams this account leads that this desk may join, by place; `leaves` where that takes it off another. */
       own: signedIn ? signinOwnRead(o.own) : [],
-      /* The teams this account left and may ask to join again, by place; `asked` while a request waits for the team's leader. */
-      again: signedIn ? signinInvitedRead(o.again).map((x) => ({ n: x.n, team: x.team, lead: x.lead, asked: o.again.some((a) => a && a.n === x.n && a.asked === true) })) : [],
+      /* The teams this account left and may ask to join again, by place; `asked` while a request waits for the team's leader,
+         `declined` where they refused the last. */
+      again: signedIn ? signinInvitedRead(o.again).map((x) => ({ n: x.n, team: x.team, lead: x.lead, asked: o.again.some((a) => a && a.n === x.n && a.asked === true), declined: o.again.some((a) => a && a.n === x.n && a.declined === true) })) : [],
       joinWait: signedIn && typeof o.joinWait === "string" && o.joinWait.length <= 120 ? o.joinWait : "",
       /* The service said this account's organisation holds its licence (a managed tenant), and why where it also owns one. */
       licenceManaged: o.licenceManaged === true,
@@ -37377,7 +37379,7 @@ What is typed here stays in this browser.`;
   }
   function signinAgainLine(x) {
     const left = x.team ? named(t("This account left {TEAM}."), "{TEAM}", x.team) : x.lead ? named(t("This account left a team led by {LEAD}."), "{LEAD}", x.lead) : t("This account left a team.");
-    return left + " " + (x.asked ? t("The request to join it again is waiting for the team leader.") : t("The team leader decides on a request to join it again."));
+    return left + " " + (x.asked ? t("The request to join again is waiting for the team leader.") : x.declined ? t("The team leader declined the request to join again.") : t("The team leader decides on a request to join again."));
   }
   function signinAgainHtml(x) {
     return x.asked ? "" : '<button type="button" class="btn primary" data-signin-act="rejoin" data-signin-again="' + esc(String(x.n)) + '">' + esc(t("Ask to join")) + "</button>";

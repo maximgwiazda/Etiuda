@@ -1007,17 +1007,18 @@ CASES.ownPress = async () => {
   if (off.length) console.log("    (" + off.join("; ") + ")");
   return asked.join() === "1,1,1,1,1,1" && !off.length;
 };
-/* dji34: a team this account left is said in Account with the one press that asks for it again, by place; asked for, that it waits, with none; a refusal in
+/* dji34: a team this account left is said in Account with the one press that asks for it again, by place; asked for, that it waits, with none; declined, that it was, with the press; a refusal in
    the words of a team no longer offered. */
 CASES.again = async () => {
   const asked = [], off = [], view = again => Object.assign({}, VIEWS.noteam, { again });
   const want = (name, html, says, not) => { const w = words(html); if (!says.every(x => w.split(x).length === 2) || not.some(x => has(html, x))) off.push(name + ": " + w); };
-  for (const [lang, left, led, none, asks, waits, press] of [["en", "This account left Claims Porto.", "This account left a team led by Marta Lis.", "This account left a team.", "The team leader decides on a request to join it again.", "The request to join it again is waiting for the team leader.", "Ask to join"],
-    ["pl", "To konto opuściło zespół Claims Porto.", "To konto opuściło zespół, który prowadzi Marta Lis.", "To konto opuściło zespół.", "O ponownym dołączeniu decyduje lider zespołu.", "Prośba o ponowne dołączenie czeka na lidera zespołu.", "Poproś o dołączenie"]]) {
+  for (const [lang, left, led, none, asks, waits, press, no] of [["en", "This account left Claims Porto.", "This account left a team led by Marta Lis.", "This account left a team.", "The team leader decides on a request to join again.", "The request to join again is waiting for the team leader.", "Ask to join", "The team leader declined the request to join again."],
+    ["pl", "To konto opuściło zespół: Claims Porto.", "To konto opuściło zespół, który prowadzi Marta Lis.", "To konto opuściło zespół.", "O ponownym dołączeniu decyduje lider zespołu.", "Prośba o ponowne dołączenie czeka na decyzję lidera zespołu.", "Poproś o dołączenie", "Lider zespołu odrzucił prośbę o ponowne dołączenie."]]) {
     want(lang + " offered", drawn(view([{ n: 0, team: "Claims Porto", lead: "Marta Lis" }]), lang).acct, [left + " " + asks, press], [waits, "works with its own catalog", "własnym katalogiem"]);
     want(lang + " led", drawn(view([{ n: 0, team: "", lead: "Marta Lis" }]), lang).acct, [led + " " + asks], []);
     want(lang + " nameless", drawn(view([{ n: 0, team: "", lead: "" }]), lang).acct, [none + " " + asks], []);
-    want(lang + " asked", drawn(view([{ n: 0, team: "Claims Porto", lead: "Marta Lis", asked: true }]), lang).acct, [left + " " + waits], [asks, press]);
+    want(lang + " asked", drawn(view([{ n: 0, team: "Claims Porto", lead: "Marta Lis", asked: true }]), lang).acct, [left + " " + waits], [asks, press, no]);
+    want(lang + " declined", drawn(view([{ n: 0, team: "Claims Porto", lead: "Marta Lis", declined: true }]), lang).acct, [left + " " + no, press], [asks, waits]);
   }
   let answer = { joined: "waiting" };
   const v = view([{ n: 2, team: "Claims Porto", lead: "Marta Lis" }]);

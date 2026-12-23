@@ -11084,11 +11084,11 @@ function signinOwnOf(v) {
   return out;
 }
 /* THE TEAMS THIS PERSON LEFT and may ask to join again (`again`, the licence service's againTold), each held to an invitation's rules: {licence, lead, team, label,
-   asked?}, `asked` while the request waits for the team's leader. Read again from signin.json the same way. */
+   asked?, declined?}, `asked` while the request waits for the team's leader, `declined` where they refused the last. Read again from signin.json the same way. */
 function signinAgainOf(v) {
   return (Array.isArray(v) ? v.slice(0, SIGNIN_INVITED_MAX) : []).map(e => {
     const x = e && typeof e === "object" ? signinInvitedOf([{ licence: e.licence, lead: e.lead, team: e.team, label: e.label, until: 1 }])[0] : null;
-    return x && x.team ? Object.assign({ licence: x.licence, lead: { person: x.lead.person, name: x.lead.name }, team: x.team, label: x.label }, e.asked === true ? { asked: true } : {}) : null;
+    return x && x.team ? Object.assign({ licence: x.licence, lead: { person: x.lead.person, name: x.lead.name }, team: x.team, label: x.label }, e.asked === true ? { asked: true } : e.declined === true ? { declined: true } : {}) : null;
   }).filter(Boolean);
 }
 const signinInvitedWords = list => Array.isArray(list) && list.length ? { invited: list } : {};
@@ -12289,7 +12289,7 @@ async function signinJoinNow(n, own) {
 function signinAgainShown(held) {
   const named = [].concat(held.invited || [], held.own || []).map(x => x.team), asks = teamJoin ? teamJoin.team : "";
   return (held.again || []).map((x, n) => (named.includes(x.team) || asks === x.team || teamPinStands(x.team) ? null
-    : Object.assign({ n: n, team: x.label || "", lead: x.lead.name }, x.asked ? { asked: true } : {}))).filter(Boolean);
+    : Object.assign({ n: n, team: x.label || "", lead: x.lead.name }, x.asked ? { asked: true } : x.declined ? { declined: true } : {}))).filter(Boolean);
 }
 /* After a renewal: the knock a waiting Join owes, at the door of its team the renewal handed, as an accepted Join knocks; the debt is
    written gone with the knock, taken or refused, so no later renewal knocks again. True where it knocked. */
@@ -12699,6 +12699,8 @@ function leftElsewhere() {
     }
     done[o.team] = o.at; changed = true;
   }
+  /* This computer's own word is remembered until an answer given since is read, so a later leaving elsewhere is heard. */
+  for (const [team, at] of Array.from(leaveSaid)) if (held.cert.issued > at) leaveSaid.delete(team);
   if (changed) { s.held = Object.assign({}, held, { offDone: done }); signinSave(); }
 }
 /* Whether an administrator took this person off `team`, and none has put them back since. */
