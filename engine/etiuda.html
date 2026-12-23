@@ -16464,6 +16464,7 @@ What is typed here stays in this browser.`;
     });
     syncTabAccent();
     syncTabBeads();
+    fitTabLabels();
     return true;
   }
   function applyTab(tb) {
@@ -17083,6 +17084,22 @@ What is typed here stays in this browser.`;
     }
     return bw;
   }
+  function frontTabNeed(front, w) {
+    const span = front && front.querySelector && front.querySelector(".tab-label>span");
+    if (!span || typeof document.createRange !== "function") return 0;
+    if (w < TAB_TAG_W) front.dataset.narrow = "";
+    else delete front.dataset.narrow;
+    const words = document.createRange();
+    words.selectNodeContents(span);
+    const text = words.getBoundingClientRect().width;
+    return text ? Math.min(210, Math.ceil(front.getBoundingClientRect().width - span.clientWidth + text) + 1) : 0;
+  }
+  function frontShare(need, w, n, room, margin) {
+    if (!(need > w)) return [w, w];
+    if (n * w + (n - 1) * margin > room) return [need, w];
+    const rest = n > 1 ? Math.min(w, Math.max(TAB_FLOOR_W - 16, Math.floor((room - (n - 1) * margin - need) / (n - 1)))) : w;
+    return [Math.max(w, Math.min(need, room - (n - 1) * (margin + rest))), rest];
+  }
   function applyTabWidths() {
     const bar = $("#tabsBar");
     const wrap = $("#tabsWrap") || bar && bar.parentElement;
@@ -17090,6 +17107,7 @@ What is typed here stays in this browser.`;
     const tabEls = [].slice.call(bar.querySelectorAll(".tab"));
     const n = tabEls.length;
     if (!n) return;
+    const shown2 = applyTabWidths._front;
     const tabMargin = 3;
     const barPadX = 0;
     const add = wrap.querySelector(".tab-add");
@@ -17131,8 +17149,8 @@ What is typed here stays in this browser.`;
     let shedOwn = null;
     if (wmW > 0) {
       const floorNeed = n * TAB_FLOOR_W + (n > 0 ? (n - 1) * tabMargin : 0) + barPadX;
-      const shown2 = grantW - (wasTight ? wmW : 0) - addW;
-      const tight = wasTight ? shown2 < floorNeed + 8 : shown2 < floorNeed;
+      const shown3 = grantW - (wasTight ? wmW : 0) - addW;
+      const tight = wasTight ? shown3 < floorNeed + 8 : shown3 < floorNeed;
       if (tight !== wasTight) {
         if (!hooks.shedHolding()) shedOwn = hooks.shedSnap();
         document.body.classList.toggle("strip-tight", tight);
@@ -17146,18 +17164,22 @@ What is typed here stays in this browser.`;
     const hardAvail = fitsNoNav ? availNoNav : Math.max(0, availNoNav - NAV_W);
     const preferAvail = hardAvail;
     const w = boundW(Math.floor((preferAvail - margins) / n));
-    const contentW = n * w + margins + barPadX;
+    const front = tabEls.find((el) => el.classList && el.classList.contains("on"));
+    const need = frontTabNeed(front, w);
+    const widths = (el, x) => {
+      el.style.flex = "0 0 " + x + "px";
+      el.style.width = x + "px";
+      el.style.maxWidth = x + "px";
+      el.style.minWidth = x + "px";
+    };
+    const [lead, rest] = frontShare(need, w, n, preferAvail, tabMargin);
+    const contentW = lead + (n - 1) * rest + margins + barPadX;
     const barW = Math.min(contentW, hardAvail);
     bar.style.flex = "0 0 " + barW + "px";
     bar.style.width = barW + "px";
     bar.style.minWidth = barW + "px";
     bar.style.maxWidth = barW + "px";
-    tabEls.forEach((el) => {
-      el.style.flex = "0 0 " + w + "px";
-      el.style.width = w + "px";
-      el.style.maxWidth = w + "px";
-      el.style.minWidth = w + "px";
-    });
+    tabEls.forEach((el) => widths(el, el === front ? lead : rest));
     bar.scrollLeft = sl0;
     updateTabOverflow();
     const listWrap = typeof wrap.querySelector === "function" ? wrap.querySelector("#tabsListWrap") : null;
@@ -17187,18 +17209,21 @@ What is typed here stays in this browser.`;
       if (bw !== barW) updateTabOverflow();
       if (bw < contentW - 1) {
         const w2 = boundW(Math.floor((bw - margins - barPadX) / n));
-        if (w2 < w) {
-          tabEls.forEach((el) => {
-            el.style.flex = "0 0 " + w2 + "px";
-            el.style.width = w2 + "px";
-            el.style.maxWidth = w2 + "px";
-            el.style.minWidth = w2 + "px";
-          });
+        const [lead2, rest2] = frontShare(need, w2, n, bw - barPadX, tabMargin);
+        if (lead2 < lead || rest2 < rest) {
+          tabEls.forEach((el) => widths(el, el === front ? lead2 : rest2));
           updateTabOverflow();
         }
       }
     }
     bar.scrollLeft = wasAtEnd ? bar.scrollWidth : sl0;
+    if (need) {
+      const key = front.dataset.tid || front.dataset.sid || "", f = front.getBoundingClientRect(), b = bar.getBoundingClientRect();
+      const come = key !== shown2;
+      if (f.right > b.right + 0.5 && (come || f.left < b.right)) bar.scrollLeft += Math.ceil(f.right - b.right);
+      else if (come && f.left < b.left - 0.5) bar.scrollLeft -= Math.ceil(b.left - f.left);
+      applyTabWidths._front = key;
+    }
     updateTabOverflow();
     applyTabWidths._wrapW = wrap.clientWidth;
     if (shedOwn) hooks.shedAnimate(shedOwn);
@@ -17209,12 +17234,6 @@ What is typed here stays in this browser.`;
     if (tabInsertAnimating) return;
     const tabEls = [].slice.call(bar.querySelectorAll(".tab"));
     if (!tabEls.length) return;
-    applyTabWidths();
-    const wides = tabEls.map((el) => el.getBoundingClientRect().width);
-    tabEls.forEach((el, i) => {
-      if (wides[i] < TAB_TAG_W) el.dataset.narrow = "";
-      else delete el.dataset.narrow;
-    });
     const rows = [];
     tabEls.forEach((el, i) => {
       const idx = tabs.findIndex((x) => x.id === el.dataset.tid);
@@ -17229,6 +17248,13 @@ What is typed here stays in this browser.`;
       if (!span) return;
       if (span.textContent !== name) span.textContent = name;
       rows.push({ el, span, name });
+    });
+    applyTabWidths();
+    const others = tabEls.filter((el) => !(el.classList && el.classList.contains("on")));
+    const wides = others.map((el) => el.getBoundingClientRect().width);
+    others.forEach((el, i) => {
+      if (wides[i] < TAB_TAG_W) el.dataset.narrow = "";
+      else delete el.dataset.narrow;
     });
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
