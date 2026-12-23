@@ -26134,7 +26134,12 @@ What is typed here stays in this browser.`;
     if (!edDirty() || !(edAgain || edReturn)) return null;
     const typed2 = edTyped(), base = edBaseTyped, ret = edReturn, view = edViewOf(modalCard, edFieldIn(modalCard, document.activeElement));
     const again = edAgain || (() => ret.go(ret.cur));
+    const subject = edSubject, restore = edActiveWin && edActiveWin.restore, entry = edEntry;
     return () => edNavTo(() => {
+      if (subject && restore && subject() === null) {
+        edAsNew(typed2, restore(entry));
+        return;
+      }
       again();
       edPutBack(typed2, base);
       edViewBack(view);
@@ -44152,7 +44157,7 @@ What is typed here stays in this browser.`;
       subject: () => {
         if (isNew) return "";
         const at = intentIdxOfId(id);
-        return at < 0 ? null : JSON.stringify(intentStoreKeys().map((f) => SW_STORE[f][at] || ""));
+        return at < 0 || (pack.intentRemoved || []).indexOf(id) >= 0 ? null : JSON.stringify(intentStoreKeys().map((f) => SW_STORE[f][at] || ""));
       },
       name: () => {
         const at = isNew ? -1 : intentIdxOfId(id);

@@ -323,12 +323,16 @@ function edChangedUnder(base, was, now, keep){
 }
 function edPutBack(was, base){ edRetype(was, base ? edTouched(was, base) : undefined); }
 /* What the editor in hand holds unsaved, as the Undo that brings it back: opened again on its entry as it stands then, the
-   typed fields put back, in its section and place. Null where it holds nothing. */
+   typed fields put back, in its section and place. An entry gone by then opens as a new one. Null where it holds nothing. */
 function edKept(){
   if(!edDirty() || !(edAgain || edReturn)) return null;
   const typed=edTyped(), base=edBaseTyped, ret=edReturn, view=edViewOf(modalCard, edFieldIn(modalCard, document.activeElement));
   const again=edAgain || (()=>ret.go(ret.cur));
-  return ()=>edNavTo(()=>{ again(); edPutBack(typed, base); edViewBack(view); });
+  const subject=edSubject, restore=edActiveWin && edActiveWin.restore, entry=edEntry;
+  return ()=>edNavTo(()=>{
+    if(subject && restore && subject()===null){ edAsNew(typed, restore(entry)); return; } /* plant:ed-undo-gone */
+    again(); edPutBack(typed, base); edViewBack(view);
+  });
 }
 /* A Save counts once the disk has it: taken at the press, called with the disk's yes. The window that pressed is then clean and
    its root is answered, unless more was typed in it meanwhile. */

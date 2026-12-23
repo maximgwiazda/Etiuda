@@ -387,7 +387,8 @@ function openIntentEditor(idx, fromManage, onMade){
     subject: ()=>{
       if(isNew) return "";
       const at=intentIdxOfId(id);
-      return at<0 ? null : JSON.stringify(intentStoreKeys().map(f=>SW_STORE[f][at]||""));
+      /* A supplied scenario deleted keeps its slot: pack.intentRemoved is what says it is gone. */
+      return at<0 || (pack.intentRemoved||[]).indexOf(id)>=0 ? null : JSON.stringify(intentStoreKeys().map(f=>SW_STORE[f][at]||""));
     },
     name: ()=>{ const at=isNew ? -1 : intentIdxOfId(id); return at>-1 ? intentNavName(at) : ""; },
     resettable: ()=>!isNew && !isCustom && i>-1 && intentIsOverridden(i),

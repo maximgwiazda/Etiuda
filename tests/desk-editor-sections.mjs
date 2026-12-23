@@ -22,6 +22,8 @@
  *        category on the first language
  *   es16 a new scenario refused at Save has the caret in the field the message stands under
  *   es17 asking for a scenario that is not there is said as a refusal
+ *   es18 an entry deleted under unsaved typing: its editor says so, and the Undo of leaving it opens a new one holding what the
+ *        boxes held
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -35,7 +37,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 17;
+const EXPECTED = 18;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -451,6 +453,41 @@ try {
   await l.close();
   check(/\brefusal\b/.test(gone.cls) && gone.said === "Scenario not found" && !gone.editor,
     "es17 a scenario that is not there is said as a refusal, and no editor opens", gone);
+  /* Each kind: typed, minimised, the entry deleted, the editor brought back, closed, and its typing asked for again. */
+  const gp = await boot({ width: 1600, height: 1000 }, true);
+  const inHandNow = async () => (await windows(gp))[0] || { press: "", line: "", held: "" };
+  const deleted = async (open, field, words, away) => {
+    await gp.evaluate(open); await sleep(300);
+    if (field === "#me_k") await go(gp, "keys");
+    await gp.type("#modalCard " + field, words); await gp.click("#modalMin"); await sleep(300);
+    await gp.evaluate(away); await sleep(400);
+    await gp.click("#edFab"); await sleep(600);
+    const said = await gp.evaluate(() => (document.querySelector("#modalCard > .modal-note") || { textContent: "" }).textContent);
+    await gp.click("#modalX"); await sleep(500);
+    await gp.click("#eUndoBtn"); await sleep(600);
+    const w = await inHandNow(), boxes = await gp.evaluate(() => [...document.querySelectorAll("#modalCard input, #modalCard textarea")].map(e => e.value));
+    await gp.evaluate(() => closeAllDialogs()); await sleep(300);
+    return { said, press: w.press, line: w.line, held: w.held.includes(words), boxes };
+  };
+  /* The person's own reply, so that nothing but the editor holds its words once it is gone. */
+  await gp.evaluate(() => openCardEditor(null, catOrder[0])); await sleep(300);
+  await gp.type("#modalCard #me_t_en", "Own title"); await gp.type("#modalCard #me_body_en", "Own body");
+  await gp.click("#modalCard #meSave"); await sleep(600);
+  await gp.evaluate(() => closeAllDialogs()); await sleep(300);
+  const reply = await deleted("openCardEditor(pack.custom[0].id)", "#me_k", " lantern", "removeCard(pack.custom[0].id)");
+  const scenario = await deleted("openIntentEditor(0)", "#ie_topic_en", " beacon", "removeIntent(intentIdAt(0))");
+  await gp.evaluate(() => openCategoryEditor(null, true)); await sleep(300);
+  await gp.type("#modalCard #ce_name_en", "Harbour"); await gp.click("#modalCard #ceSave"); await sleep(600);
+  await gp.evaluate(() => closeAllDialogs()); await sleep(300);
+  const category = await deleted("openCategoryEditor(Object.keys(pack.customCats)[0])", "#ce_name_en", " quay",
+    "removeCategory(Object.keys(pack.customCats)[0])");
+  await gp.close();
+  const goneLines = ["reply", "scenario", "category"].map(w => "This " + w + " is no longer in the catalog, so nothing here can be saved. The text can still be copied.");
+  const got = [reply, scenario, category];
+  check(got.every((g, i) => g.said === goneLines[i] && g.press === "Create" && g.held && g.line === [lines[1], lines[2], lines[0]][i])
+      && reply.boxes.includes("Own title") && reply.boxes.includes("Own body"),
+    "es18 an entry deleted under unsaved typing: the editor says so, and the Undo of leaving it opens a new one holding what the boxes held",
+    got.map(g => [g.said.slice(0, 40), g.press, g.line.slice(0, 40), g.held, g.boxes.slice(0, 4)]));
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
