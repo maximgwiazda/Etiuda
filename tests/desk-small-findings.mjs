@@ -27,7 +27,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SF11_SETTINGS_GAP = 28, SF11_LIBRARY_GAP = 28;
-const EXPECTED = 70;   /* All sections' columns and the found block's name: 64 before; the shield: fh42e retired, 65 before;  before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
+const EXPECTED = 72;   /* All sections' columns and the found block's name: 64 before; the shield: fh42e retired, 65 before;  before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -1068,6 +1068,52 @@ try {
   domPlants.push(["fh46d a table holding the sign-in line again turns fh46b red", async () => !fhTableOk(fhUiSrc + "\n  \"Etiuda for personal use, outside work, needs no sign-in.\":\"x\",")]);
 
 
+
+  /* sf40: a key said as a phrase takes a small letter inside a tooltip, and keeps its capital where it names the key by itself. */
+  {
+    const read = async lang => {
+      const { ctx, page } = await launchDeskPage(browser, { desk: { eUiLang: lang } });
+      await page.click("#settingsBtn");
+      await sleep(200);
+      const tips = await page.evaluate(() => ({ bar: document.getElementById("pills").title, menu: document.getElementById("menuPills").title }));
+      await page.evaluate(() => { hooks.openSettings("keys"); });
+      await sleep(300);
+      tips.alone = await page.evaluate(() => [...document.querySelectorAll("#setBody .sc-bind")].map(k => k.textContent).filter(x => /Ctrl$/.test(x) && x.includes(" ")));
+      await ctx.close();
+      return tips;
+    };
+    const en = await read("en"), pl = await read("pl");
+    check(/; hold Ctrl to show every row$/.test(en.bar) && en.menu === "Hide the category bar (hold Ctrl to show it)"
+      && /, a przytrzymany Ctrl pokazuje wszystkie rzędy$/.test(pl.bar) && /\(przytrzymany Ctrl pokazuje go, gdy jest ukryty\)$/.test(pl.menu)
+      && en.alone.includes("Hold Ctrl") && pl.alone.includes("Przytrzymany Ctrl"),
+      "sf40 the category bar's two tooltips write the held key small mid-sentence, English and Polish, and Keyboard shortcuts keeps its capital", { en, pl });
+  }
+
+  /* sf41: on Account's own page every line of cards under the licence ends where the identity card ends. */
+  {
+    const read = async width => {
+      const { ctx, page } = await launchDeskPage(browser, { width });
+      await page.evaluate(() => { hooks.openSettings("account"); });
+      await sleep(350);
+      const r = await page.evaluate(() => {
+        const body = document.getElementById("setBody"), box = e => e.getBoundingClientRect();
+        const lines = {};
+        body.querySelectorAll(".sx-tri>.set-row, .sx-more>.set-row").forEach(e => {
+          const y = Math.round(box(e).top);
+          lines[y] = Math.max(lines[y] || 0, box(e).right);
+        });
+        const top = body.querySelector(".sgn-top");
+        return { edge: top ? Math.round(box(top).right) : 0, lines: Object.values(lines).map(Math.round),
+          checked: !!body.querySelector('.sx-more>.set-row[data-row="checked"]') };
+      });
+      await ctx.close();
+      return r;
+    };
+    const all = [];
+    for (const w of [1440, 1024, 900]) all.push(await read(w));
+    check(all.every(r => r.edge > 0 && r.checked && r.lines.length >= 2 && r.lines.every(x => Math.abs(x - r.edge) <= 1)),
+      "sf41 Account at 1440, 1024 and 900: each line of cards under the licence, Last checked with them, ends at the identity card's right edge", all);
+  }
 
   for (const [label, fn] of domPlants) {
     if (PLANTS_OFF) notRun(label + " (ETIUDA_PLANTS=off)");

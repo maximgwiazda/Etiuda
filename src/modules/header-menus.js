@@ -11,7 +11,7 @@ import { toggleRail, railWanted, railLocked, syncRailPinBtn } from "./rail-panel
 import { closeTabList, openTabList, tabInsertAnimating, wireTabListBeforeOpen } from "./tabs.js";
 import { t } from "./ui-lang.js";
 import { CONTENT_LANGS, nextContentLang } from "./content-model.js";
-import { scReady, formatActionChord } from "./shortcuts.js";
+import { chordInSentence } from "./shortcuts.js";
 import { hooks } from "./hooks.js";
 import { eHost, eHotkey, eHotkeyLabel, eOpenPicker } from "./host.js";
 import { esc } from "./esc.js";
@@ -320,10 +320,8 @@ function syncSettingsMenu(){
   const railBtn=$("#menuRail");
   if(pillsBtn){
     menuLabel(pillsBtn, pillsWanted() ? t("Hide categories") : t("Show categories"));
-    // Avoid formatActionChord here during early boot (scReady may still be false).
-    const hold=scReady?formatActionChord("expandPills"):t("Hold Ctrl");
     pillsBtn.title = pillsWanted()
-      ? t("Hide the category bar ({KEY} to show it)").replace("{KEY}",hold)
+      ? t("Hide the category bar ({KEY} to show it)").replace("{KEY}",chordInSentence("expandPills"))
       : t("Show the category bar under the header.");
   }
   if(railBtn){
