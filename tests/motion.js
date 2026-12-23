@@ -259,6 +259,11 @@ async function track(p, kind, ms, act) {
   return p.evaluate((k, m) => window.__mt.run(k, m), kind, ms);
 }
 
+/* A page that moves whatever the machine's own setting is. A hosted runner's Windows has its animations off, so a page there reads
+   prefers-reduced-motion: reduce and rightly stands still, and every movement read from it was red (run 51240564582). A leg that
+   reads the still page asks for "reduce" itself. */
+const moves = p => p.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
+
 /* A compact boot for the standalone run: through the offer and the tour to a page with cards. */
 async function boot(p, url) {
   await require("./seat-page.js").seatPage(p);
@@ -722,7 +727,7 @@ leg("m14", "with the Animations switch off, opening the Menu, Settings and the c
     for (let i = 0; i < 3; i++) { await p.keyboard.press("Escape"); await sleep(150); }
     await p.evaluate(() => { if (screenOn) closeScreenTab(screenOn); });
   } finally {
-    await p.emulateMediaFeatures().catch(() => {});
+    await moves(p).catch(() => {});
     /* A leg that stopped half way must not leave the legs after it running still. */
     await p.evaluate(() => localStorage.removeItem("eMotionOff")).catch(() => {});
     if (await isStill(p).catch(() => true)) await boot(p, p.url()).catch(() => {});
@@ -743,7 +748,7 @@ async function viewFor(p, run, now) {
   return run.view;
 }
 
-module.exports = { LEGS, RUNS, SCALES, viewFor, judge, middleCard, instrument, rest, boot, VIEW };
+module.exports = { LEGS, RUNS, SCALES, viewFor, judge, middleCard, instrument, rest, boot, moves, VIEW };
 
 if (require.main === module) {
   const os = require("os");
@@ -758,6 +763,7 @@ if (require.main === module) {
     let fails = 0, n = 0;
     try {
       const p = await b.newPage();
+      await moves(p);
       await p.setViewport(VIEW);
       let view = SCALES[0];
       const errs = [];

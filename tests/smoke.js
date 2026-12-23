@@ -446,6 +446,13 @@ const t0 = Date.now();
   b = await puppeteer.launch(WHICH === "firefox"
     ? { browser: "firefox", executablePath: EXE.firefox(), headless: true, protocolTimeout: 300000 }
     : { executablePath: EXE.chrome(), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 300000 });
+  /* Every page of the walk moves, the contexts' own included (tests/motion.js, moves). */
+  if (WHICH === "chrome") {
+    const moving = of => { const make = of.newPage.bind(of); of.newPage = async (...a) => { const q = await make(...a); await MOTION.moves(q); return q; }; return of; };
+    const context = b.createBrowserContext.bind(b);
+    moving(b);
+    b.createBrowserContext = async (...a) => moving(await context(...a));
+  }
   const p = await b.newPage();
   await p.setViewport({ width: 1500, height: 950 });
   p.on("dialog", d => d.accept());
