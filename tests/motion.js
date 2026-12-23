@@ -156,6 +156,7 @@ function judge(r, opts) {
     const t = ((P.x - A.x) * T[0] + (P.y - A.y) * T[1]) / (L * L);
     return t < 0 ? -t * L : t > 1 ? (t - 1) * L : 0; };
   let moved = 0, still = 0, arrived = 0, left = 0;
+  const snaps = [];   // each start that is off: the pill and its old width where only its width was, else null
   const ghosted = k => r.frames.some(f => f["g:" + k.slice(2)] && f["g:" + k.slice(2)].anim);
   for (const k of new Set([...Object.keys(r.before), ...Object.keys(last)])) {
     const b = r.before[k], e = last[k];
@@ -186,7 +187,10 @@ function judge(r, opts) {
       /* A width within 1.5px of where it was is not tweened (the pill bar's floor for fractional scales). */
       const dw = s && s.start ? Math.abs(s.start.w - b.w) : 0;
       const off = s && s.start ? Math.max(Math.abs(s.start.x - b.x), Math.abs(s.start.y - b.y), dw < 1.5 ? 0 : dw) : 0;
-      if (off > 1) bad.startOff.push(name(k) + " " + Math.round(off) + "px");
+      if (off > 1) {
+        bad.startOff.push(name(k) + " " + Math.round(off) + "px");
+        snaps.push(Math.max(Math.abs(s.start.x - b.x), Math.abs(s.start.y - b.y)) <= 1 && Math.abs(s.start.w - e.w) < 1.5 ? { key: k.slice(2), w: b.w } : null);
+      }
       const far = Math.max(...r.frames.map(f => offBy(b, e, f[k])));
       if (far > 12 + 0.03 * travel) bad.offPath.push(name(k) + " " + Math.round(far) + "px");
       const past = Math.max(...r.frames.map(f => pastBy(b, e, f[k])));
@@ -200,7 +204,7 @@ function judge(r, opts) {
     }
   }
   const faults = Object.entries(bad).filter(([n, v]) => v.length && !(o.only && !o.only.includes(n)));
-  return { ok: faults.length === 0, moved, still, arrived, left,
+  return { ok: faults.length === 0, moved, still, arrived, left, snaps,
            text: moved + " moved, " + still + " still" + (o.wantArrivals ? ", " + arrived + " arrived" : "")
              + (o.wantLeaves || o.leaves.length ? ", " + left + " left" : "")
              + (faults.length ? "; " + faults.map(([n, v]) => n + " " + v.length + " (" + v.slice(0, 3).join(", ") + ")").join("; ") : "") };
@@ -254,6 +258,11 @@ async function track(p, kind, ms, act) {
   await p.evaluate(act);
   return p.evaluate((k, m) => window.__mt.run(k, m), kind, ms);
 }
+
+/* A page that moves whatever the machine's own setting is. A hosted runner's Windows has its animations off, so a page there reads
+   prefers-reduced-motion: reduce and rightly stands still, and every movement read from it was red (run 51240564582). A leg that
+   reads the still page asks for "reduce" itself. */
+const moves = p => p.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
 
 /* A compact boot for the standalone run: through the offer and the tour to a page with cards. */
 async function boot(p, url) {
@@ -328,6 +337,17 @@ leg("m3", "a search settle glides every pill that moves or changes width, All an
   return { ok, text: out.join(" | ") };
 });
 
+/* Whether the pills' old widths, put back on the row as it now stands, break its lines elsewhere. The row is left as it was. */
+const oldWidthsMoveALine = (p, was) => p.evaluate(was => {
+  const lines = () => [...document.querySelectorAll("#pills > *")].filter(x => x.offsetWidth > 0).map(x => x.offsetTop).join();
+  const els = was.map(o => [document.querySelector('#pills .pill[data-k="' + CSS.escape(o.key) + '"]'), o.w]), now = lines();
+  if (els.some(([el]) => !el)) return false;
+  for (const [el, w] of els) { el.style.transition = "none"; el.style.width = w + "px"; }
+  const moved = lines() !== now;
+  for (const [el] of els) { el.style.width = ""; void el.offsetWidth; el.style.transition = ""; }
+  return moved;
+}, was);
+
 leg("m4", "a pill's glide begins where it was painted, on a settle that changes widths and on a second pick", async p => {
   const out = [];
   let ok = true;
@@ -335,25 +355,34 @@ leg("m4", "a pill's glide begins where it was painted, on a settle that changes 
   const j1 = judge(r1, { only: ["startOff"] });
   ok = ok && j1.ok && j1.moved > 0;
   out.push("settle: " + j1.text);
-  await rest(p);
-  await p.evaluate(() => [...document.querySelectorAll("#intentRailList .rail-item[data-si]:not(.on)")][3].click());
-  await sleep(1500);
   /* The first scenario from the sixth row on that brings a category the pick has not made green: a
-     catalog whose scenarios share their categories gives a Ctrl pick no pill to move. */
-  const fresh = await p.evaluate(() => {
-    const have = new Set(intentCats().specific);
-    const rows = [...document.querySelectorAll("#intentRailList .rail-item[data-si]:not(.on)")];
-    const at = rows.findIndex((el, i) => i >= 5 && categoriesForIntent(+el.dataset.si).some(c => !have.has(c)));
-    window.__mtRow = at;
-    return at;
-  });
-  if (fresh < 0) return { ok: false, text: "settle: " + j1.text + " | no scenario adds a category to the pick, so a Ctrl pick moves no pill" };
-  const r2 = await track(p, "pills", 900, () => { window.__mtAct = () =>
-    [...document.querySelectorAll("#intentRailList .rail-item[data-si]:not(.on)")][window.__mtRow]
-      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true })); });
-  const j2 = judge(r2, { only: ["startOff"] });
-  ok = ok && j2.ok && j2.moved > 0;
-  out.push("Ctrl pick: " + j2.text);
+     catalog whose scenarios share their categories gives a Ctrl pick no pill to move. Where the old
+     widths put back would move a line break the bar snaps them by design (flipPills), so that
+     scenario shows no width tween: it is said, once the page has been asked, and the next is taken. */
+  let from = 5;
+  for (let tries = 0; ; tries++) {
+    await rest(p);
+    await p.evaluate(() => [...document.querySelectorAll("#intentRailList .rail-item[data-si]:not(.on)")][3].click());
+    await sleep(1500);
+    from = tries > 7 ? -1 : await p.evaluate(from => {
+      const have = new Set(intentCats().specific);
+      const rows = [...document.querySelectorAll("#intentRailList .rail-item[data-si]:not(.on)")];
+      return window.__mtRow = rows.findIndex((el, i) => i >= from && categoriesForIntent(+el.dataset.si).some(c => !have.has(c)));
+    }, from);
+    if (from < 0) return { ok: false, text: out.join(" | ") + " | no scenario adds a category to the pick with a width the bar can tween, so a Ctrl pick shows nothing" };
+    const r2 = await track(p, "pills", 900, () => { window.__mtAct = () =>
+      [...document.querySelectorAll("#intentRailList .rail-item[data-si]:not(.on)")][window.__mtRow]
+        .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true })); });
+    const j2 = judge(r2, { only: ["startOff"] });
+    if (!j2.ok && j2.snaps.every(Boolean) && await oldWidthsMoveALine(p, j2.snaps)) {
+      out.push("Ctrl pick of row " + from + ": the old widths would move a line, so they snap");
+      from++;
+      continue;
+    }
+    ok = ok && j2.ok && j2.moved > 0;
+    out.push("Ctrl pick of row " + from + ": " + j2.text);
+    break;
+  }
   return { ok, text: out.join(" | ") };
 });
 
@@ -698,7 +727,7 @@ leg("m14", "with the Animations switch off, opening the Menu, Settings and the c
     for (let i = 0; i < 3; i++) { await p.keyboard.press("Escape"); await sleep(150); }
     await p.evaluate(() => { if (screenOn) closeScreenTab(screenOn); });
   } finally {
-    await p.emulateMediaFeatures().catch(() => {});
+    await moves(p).catch(() => {});
     /* A leg that stopped half way must not leave the legs after it running still. */
     await p.evaluate(() => localStorage.removeItem("eMotionOff")).catch(() => {});
     if (await isStill(p).catch(() => true)) await boot(p, p.url()).catch(() => {});
@@ -719,7 +748,7 @@ async function viewFor(p, run, now) {
   return run.view;
 }
 
-module.exports = { LEGS, RUNS, SCALES, viewFor, judge, middleCard, instrument, rest, boot, VIEW };
+module.exports = { LEGS, RUNS, SCALES, viewFor, judge, middleCard, instrument, rest, boot, moves, VIEW };
 
 if (require.main === module) {
   const os = require("os");
@@ -734,6 +763,7 @@ if (require.main === module) {
     let fails = 0, n = 0;
     try {
       const p = await b.newPage();
+      await moves(p);
       await p.setViewport(VIEW);
       let view = SCALES[0];
       const errs = [];

@@ -8,7 +8,8 @@
  * the three dialogs' folds and the editor's Save, the tab strip, and the public first run: a
  * folder holding nothing but the engine and the sample, in a fresh context.
  *
- *   ETIUDA_FIXTURES=<folder> node tests/smoke.js            Chrome
+ *   node tests/smoke.js                                     Chrome, the tree's invented catalog
+ *   ETIUDA_FIXTURES=<folder> node tests/smoke.js            Chrome, the catalog of that folder
  *   ETIUDA_FIXTURES=<folder> node tests/smoke.js firefox    Firefox
  *
  * Exit code is the number of failed checks, capped at 63 (E.exitOf), so a caller can gate on it - and 78 where the run
@@ -75,7 +76,8 @@ const WHICH = (process.argv[2] || "chrome").toLowerCase();
    for a legitimate change is this one line, written deliberately.
    Chrome only. Firefox has never been counted here and a number nobody measured is worse than
    no number, so that run says out loud that it has none. */
-/* 308 since ArrowUp during a shortcut recording is named fixed, the row stays open and
+/* 303 since the note opens under the pointer always and its switch is gone (one check);
+   308 since ArrowUp during a shortcut recording is named fixed, the row stays open and
    nothing is stored (one check);
    303 since a pointer move off the list is judged to hand the keyboard's deck back (one check);
    302 since an address form picked through the override is shown, saved and read back after
@@ -86,7 +88,7 @@ const WHICH = (process.argv[2] || "chrome").toLowerCase();
    greens only that block's spine, a reply's title has the row while its controls wait, the
    scrollbar's thumb is opaque, every theme has one blue, an idle tab's dot is the band's ink, and
    Maintenance fits its window unscrolled; 278 was the tour's walk by its acts. */
-const EXPECTED = { chrome: 304 };
+const EXPECTED = { chrome: 303 };
 /* Hook coverage, board 341, opt-in and inert without the variable. The one-way valve's slots are
    CALLED and never imported, so no graph of import statements can say one was ever exercised.
    wireHooks freezes the object as its last act, so a driver that stands in front of
@@ -435,6 +437,31 @@ async function bootAndDismiss(pg, url, label) {
 }
 
 
+/* A deck's front reply brought where the pointer meets it. The cards above take their real heights only once they are drawn, so a
+   block scrolled to the middle once can end under the header, by how the machine's fonts wrap: a press there reached the search
+   box and nothing was copied. So it is scrolled again until its own words are under the point, twice running. */
+const frontClear = async (p, id) => {
+  let at = null;
+  for (let i = 0, clear = 0; i < 30 && clear < 2; i++) {
+    at = await p.evaluate(i => {
+      const el = document.querySelector('#list .card[data-id="' + CSS.escape(i) + '"] .txt[data-v]'), r = el.getBoundingClientRect();
+      const x = Math.round(r.left + Math.min(40, r.width / 2)), y = Math.round(r.top + Math.min(12, r.height / 2)), clear = el.contains(document.elementFromPoint(x, y));
+      if (!clear) el.scrollIntoView({ block: "center" });
+      return { x, y, clear };
+    }, id);
+    clear = at.clear ? clear + 1 : 0;
+    await sleep(100);
+  }
+  return at;
+};
+/* The deck under the pointer stands dealt and at rest, its second reply where a press meets it. */
+const dealt = (p, id) => p.waitForFunction(i => {
+  const card = document.querySelector('#list .card[data-id="' + CSS.escape(i) + '"]'), el = card && card.querySelectorAll(".txt[data-v]")[1];
+  if (!el || !card.classList.contains("deck-open") || card.classList.contains("deck-moving")) return false;
+  const r = el.getBoundingClientRect();
+  return el.contains(document.elementFromPoint(r.left + Math.min(40, r.width / 2), r.top + r.height / 2));
+}, { timeout: 3000, polling: 50 }, id).then(() => true, () => false);
+
 let b; let fails = 0; let checks = 0; let reachedEnd = false;
 const errs = [];
 const check = (ok, what) => { checks++; console.log((ok ? "  ok   " : "  FAIL ") + what); if (!ok) fails++; };
@@ -444,6 +471,13 @@ const t0 = Date.now();
   b = await puppeteer.launch(WHICH === "firefox"
     ? { browser: "firefox", executablePath: EXE.firefox(), headless: true, protocolTimeout: 300000 }
     : { executablePath: EXE.chrome(), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 300000 });
+  /* Every page of the walk moves, the contexts' own included (tests/motion.js, moves). */
+  if (WHICH === "chrome") {
+    const moving = of => { const make = of.newPage.bind(of); of.newPage = async (...a) => { const q = await make(...a); await MOTION.moves(q); return q; }; return of; };
+    const context = b.createBrowserContext.bind(b);
+    moving(b);
+    b.createBrowserContext = async (...a) => moving(await context(...a));
+  }
   const p = await b.newPage();
   await p.setViewport({ width: 1500, height: 950 });
   p.on("dialog", d => d.accept());
@@ -2236,10 +2270,11 @@ const t0 = Date.now();
   clean(e, "the dialogs");
 
   /* An editor's text input with a value longer than its box fades behind the caret, on a wrap
-     that keeps the border and the fill. */
+     that keeps the border and the fill. The editor opens on the pane of the language the desk
+     answers in, so the input is the first one shown. */
   e = since();
   await p.evaluate(() => document.querySelector('#list .card [data-act="edit"]').click()); await settle(p, "s77 evaluate(() => document.querySelector('#list .card [data-act='edit']'...");
-  const inpSel = await p.evaluate(() => { const i = document.querySelector('#modalCard .mf input:not([type])'); i.id = i.id || "smokeInp"; return "#" + i.id; });
+  const inpSel = await p.evaluate(() => { const i = [...document.querySelectorAll('#modalCard .mf input:not([type])')].find(x => x.offsetWidth > 0); if (!i) return "#noInputShown"; i.id = i.id || "smokeInp"; return "#" + i.id; });
   await p.click(inpSel); await p.keyboard.down("Control"); await p.keyboard.press("KeyA"); await p.keyboard.up("Control");
   await p.keyboard.type("A title long enough to run past the end of any box on any screen, and then some more words after that", { delay: 3 }); await settle(p, "s78 keyboard.type('A title long enough to run past the end of any box on...");
   const fade = await p.evaluate(sel => { const i = document.querySelector(sel), w = i.parentElement, cs = getComputedStyle(i), ws = getComputedStyle(w);
@@ -3264,12 +3299,12 @@ const t0 = Date.now();
     card.querySelectorAll(".txt[data-v]")[1].scrollIntoView({ block: "center" });
     return card.dataset.id;
   });
-  let cpAt = null;
+  let cpAt = null, cpDealt = false;
   if (cpCard) {
     await settle(p, "s156 if (cpCard) {");
-    const front = await p.evaluate(i => { const r = document.querySelector('#list .card[data-id="' + CSS.escape(i) + '"] .txt[data-v]').getBoundingClientRect();
-      return { x: Math.round(r.left + Math.min(40, r.width / 2)), y: Math.round(r.top + Math.min(12, r.height / 2)) }; }, cpCard);
+    const front = await frontClear(p, cpCard);
     await p.mouse.move(front.x, front.y); await settle(p, "s157 mouse.move(front.x, front.y)");
+    cpDealt = front.clear && await dealt(p, cpCard);
     cpAt = await p.evaluate(i => {
       const card = document.querySelector('#list .card[data-id="' + CSS.escape(i) + '"]');
       const el = card.querySelectorAll(".txt[data-v]")[1];
@@ -3289,7 +3324,7 @@ const t0 = Date.now();
     await p.mouse.click(cpAt.x, cpAt.y); await settle(p, "s158 mouse.click(cpAt.x, cpAt.y)");
     const cpOver = await p.evaluate(() => { window.__cpObs.disconnect(); return window.__cpOver; });
     check(cpOver.length === 1 && cpOver[0] === "e-copy-wash",
-      "a copy washes the block green and lays nothing else over it (" + JSON.stringify(cpOver) + ")");
+      "a copy washes the block green and lays nothing else over it (" + JSON.stringify(cpOver) + (cpDealt ? "" : "; THE DECK WAS NEVER DEALT under the pointer, so nothing was copied") + ")");
     /* THE GREEN SPINE IS THE COPIED MACRO'S ALONE. Read as the eye reads it, the painted colour of
        each block's spine against --ok resolved on the page; and a drag of the copied block within
        its card carries the green with it, put back after. */
