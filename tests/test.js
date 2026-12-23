@@ -417,8 +417,9 @@ function runUnitTests() {
   /* No z/ze on the tail, which is where joinIntents differs: a preposition in front of a topic
      list belongs to the card body and governs the whole list. */
   eq("joinTopics pl no zForm", F.joinTopics(["zwrot","zmiana lotu"], "pl").indexOf(" z ") < 0, true);
-  /* An unknown language reads as the default rather than losing the conjunction. */
-  eq("joinTopics other lang", F.joinTopics(["a","b"], "de"), "a and b");
+  /* Every other language joins as Intl knows it; a code Intl does not know joins by commas. */
+  eq("joinTopics other lang", F.joinTopics(["a","b","c"], "de"), "a, b und c");
+  eq("joinTopics unknown lang", F.joinTopics(["a","b"], "qq"), "a, b");
 
   /* THE ORDER IS THE WHOLE TABLE: Edge, Opera and Samsung all put Chrome in their string,
      and iPhone puts Mac OS X in it. A reading that names the wrong browser is worse than no

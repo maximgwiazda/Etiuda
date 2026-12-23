@@ -23,6 +23,7 @@ import { custGender } from "./gender-drum.js";
 function joinIntents(list,lg){
   const L=lg||lang;
   if(list.length<2) return list[0]||"";
+  if(L!=="pl" && L!=="en") return joinTopics(list,L);
   const tail=list[list.length-1], head=list.slice(0,-1);
   return L==="pl"
     ? head.join(", ")+" oraz "+zForm(tail)+" "+tail
@@ -126,7 +127,11 @@ function commentTokensInUse(){
 function joinTopics(list,l){
   if(list.length<2) return list[0]||"";
   const head=list.slice(0,-1).join(", "), tail=list[list.length-1];
-  return l==="pl" ? head+" oraz "+tail : head+" and "+tail;
+  if(l==="pl") return head+" oraz "+tail;
+  if(l==="en") return head+" and "+tail;
+  /* Any other language joins as Intl knows it, and by commas where Intl does not know it. */
+  try{ if(Intl.ListFormat.supportedLocalesOf(l).length) return new Intl.ListFormat(l,{type:"conjunction"}).format(list); }catch(e){}
+  return list.join(", ");
 }
 function cmtAt(i,l){ return intentFieldAt(i,"cmt",l); }
 /* {ACTION} in the CARD's language, the shape commentPartTopic already uses. A comma list
@@ -471,8 +476,8 @@ function fill(s,m,mark,inL,X){
   s=s.replace(/\{ACTION\}/g, ()=>M(commentPartCmt(L,noActionText(L),X),varMark("ACTION")));
   /* NO generic fallback for the nominative: it reaches customer-facing English, where a vague
      stand-in reads finished and says something nobody chose. Empty behaves like the instrumental:
-     a named hole on screen, nothing to the clipboard. {ACTION} keeps its fallback - "no action
-     taken" is a true statement about the chat, not a placeholder. */
+     a named hole on screen, nothing to the clipboard. {ACTION} keeps its fallback in English and
+     Polish - "no action taken" is a true statement about the chat, not a placeholder. */
   s=s.replace(/\{SCENARIO_NOMINATIVE\}/g, ()=>{
     const topic=commentPartTopic(L,X);
     if(!topic) noteBlank("SCENARIO_NOMINATIVE",false,X);

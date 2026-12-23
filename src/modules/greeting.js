@@ -18,7 +18,7 @@ function dayPart(X){
    in it. Callers with no card in hand pass nothing and get the toggle, as before. */
 /* NOT t(): that translates for the INTERFACE, and an English interface composes Polish comments
    all day. A fragment written into a comment follows the comment. */
-function noActionText(l){ return l==="pl" ? "nie podjęto działań" : "no action taken"; }
+function noActionText(l){ return l==="pl" ? "nie podjęto działań" : l==="en" ? "no action taken" : ""; }
 /* ONE TABLE, TWO READERS: the clock picks a phrase out of it, and the search expander
    flattens the whole of it. A phrase written into only one of those places leaves the cards
    composing it unfindable by the other. Slots are dayPart's, and Polish repeats its first

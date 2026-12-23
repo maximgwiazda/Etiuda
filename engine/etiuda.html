@@ -7628,7 +7628,7 @@ What is typed here stays in this browser.`;
     return varDayPart(d.getHours() * 60 + d.getMinutes());
   }
   function noActionText(l) {
-    return l === "pl" ? "nie podjęto działań" : "no action taken";
+    return l === "pl" ? "nie podjęto działań" : l === "en" ? "no action taken" : "";
   }
   var GREETINGS = VAR_GREETINGS;
   var CATALOG_GREETINGS = null;
@@ -18029,6 +18029,7 @@ What is typed here stays in this browser.`;
   function joinIntents(list2, lg) {
     const L = lg || lang;
     if (list2.length < 2) return list2[0] || "";
+    if (L !== "pl" && L !== "en") return joinTopics(list2, L);
     const tail = list2[list2.length - 1], head = list2.slice(0, -1);
     return L === "pl" ? head.join(", ") + " oraz " + zForm(tail) + " " + tail : head.join(", ") + " and " + tail;
   }
@@ -18092,7 +18093,13 @@ What is typed here stays in this browser.`;
   function joinTopics(list2, l) {
     if (list2.length < 2) return list2[0] || "";
     const head = list2.slice(0, -1).join(", "), tail = list2[list2.length - 1];
-    return l === "pl" ? head + " oraz " + tail : head + " and " + tail;
+    if (l === "pl") return head + " oraz " + tail;
+    if (l === "en") return head + " and " + tail;
+    try {
+      if (Intl.ListFormat.supportedLocalesOf(l).length) return new Intl.ListFormat(l, { type: "conjunction" }).format(list2);
+    } catch (e) {
+    }
+    return list2.join(", ");
   }
   function commentPartCmt(l, fallback2, X) {
     X = X || deskContext();
