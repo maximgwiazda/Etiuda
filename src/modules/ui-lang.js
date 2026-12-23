@@ -912,6 +912,7 @@ UI_STRINGS.pl={
   "Clear local changes?":"Wyczyścić zmiany lokalne?",
   "Eject catalog":"Odłącz katalog",
   "Catalog ejected":"Odłączono katalog",
+  "Catalog ejected. Conversations closed: {N}.":"Odłączono katalog. Zamknięte rozmowy: {N}.",
   "Show in folder":"Pokaż w folderze",
   "Copy the path":"Kopiuj ścieżkę",
   "Delete {FILE}?":"Usunąć {FILE}?",

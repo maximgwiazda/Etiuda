@@ -10033,6 +10033,7 @@ What is typed here stays in this browser.`;
     "Clear local changes?": "Wyczyścić zmiany lokalne?",
     "Eject catalog": "Odłącz katalog",
     "Catalog ejected": "Odłączono katalog",
+    "Catalog ejected. Conversations closed: {N}.": "Odłączono katalog. Zamknięte rozmowy: {N}.",
     "Show in folder": "Pokaż w folderze",
     "Copy the path": "Kopiuj ścieżkę",
     "Delete {FILE}?": "Usunąć {FILE}?",
@@ -44611,8 +44612,15 @@ What is typed here stays in this browser.`;
       toastRefusal(catalogStoreRefusal(eDeskFileShown()));
       return;
     }
+    snapshotActiveTab();
+    const gone = tabs.filter(tabHasWork).length;
     const was = putCatalogDown();
-    offerUndo("Catalog ejected", () => undoEject(was), null, from);
+    offerUndo(
+      gone ? t("Catalog ejected. Conversations closed: {N}.").replace("{N}", String(gone)) : "Catalog ejected",
+      () => undoEject(was),
+      null,
+      from
+    );
   }
   function putCatalogDown() {
     const keys = ejectKeys();
