@@ -1478,9 +1478,10 @@ FunctionEnd
     Sleep 2000 # plant:stage-clear-waits
   ${Loop}
   # A stage folder that outlives its removal is another account's, made under a parent anyone may write to and held open: it
-  # is never reused and renamed into place with that account's rights. Nothing of this run's is written yet; retry later.
+  # is never reused and renamed into place with that account's rights. A run's own that a held file kept is marked again for the next.
   ${If} ${FileExists} "$etiudaStage\*.*"
   ${OrIf} ${FileExists} "$etiudaStage"
+    !insertmacro etiudaStageLeft
     !insertmacro etiudaFailLog 1618 "$etiudaStage is still there after its removal" "none"
     DetailPrint `"$etiudaStage" is still there after its removal; the installed copy stays as it was.`
     !insertmacro etiudaFailBox 1618

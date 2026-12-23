@@ -80,10 +80,10 @@ written out in full for a tool that does not expand variables. The exit code say
 An upgrade writes the new version into a folder beside the installed one, `<folder>.setup-staging`, while the old
 version stays installed, registered and startable. Only once every file the package lists is there, at its size, does it
 close Etiuda Desk and swap the two folders, so a failed upgrade leaves the old version as it was. Anything in the folder that
-the old version's own list (`etiuda-files.ini`) does not name goes straight back into it. A folder already named
-`<folder>.setup-staging` that the installer did not make is left as it is, and `<folder>.setup-staging.1` is used instead.
-The old version waits in `<folder>.setup-previous` until the new one has started; an account that cannot write there, as with an all-users install,
-leaves it for the next upgrade or the uninstall. A locked folder or file is tried for about a minute
+the old version's own list (`etiuda-files.ini`) does not name goes straight back into it. A folder of your own already named
+`<folder>.setup-staging` is left as it is, and `<folder>.setup-staging.1` is used instead.
+The old version waits in `<folder>.setup-previous` until the new one has started; an account that cannot write there,
+as with an all-users install, leaves it for the next upgrade or the uninstall. A locked folder or file is tried for about a minute
 before the run ends with 1618. An upgrade in the same folder keeps each person's shortcuts as they left them; one that
 moves Etiuda Desk to another folder makes them again there, and then deletes from the old folder the files the installer
 wrote, with its `resources` and `locales` folders whole, leaving anything else in it, and anything locked, without

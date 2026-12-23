@@ -2196,7 +2196,9 @@ const keepsPersonsStage = nsh => {
   const loops = b.indexOf("${Loop}", b.indexOf("CreateDirectory \"$etiudaStage\"")), marked = loops > -1 && b[loops + 1] === "!insertmacro etiudaStageMark";
   const mark = code(macro(nsh, "etiudaStageMark")).includes("FileOpen $0 \"$etiudaStage\\${ETIUDA_FILES}\" w") && code(macro(nsh, "etiudaStageLeft")).includes("!insertmacro etiudaStageMark");
   const again = ["etiudaStageAbort", "etiudaSwap"].every(n => { const m = code(macro(nsh, n)), at = m.indexOf("!insertmacro etiudaRemoveTree \"$etiudaStage\""); return at > -1 && m[at + 1] === "!insertmacro etiudaStageLeft"; });
-  return { ok: right && early && marked && mark && again, names, early, marked, mark, again };
+  /* One the thirty tries could not clear, its list gone before the held file, is marked before the run ends 1618. */
+  const sv = b.indexOf("${OrIf} ${FileExists} \"$etiudaStage\""), survivor = sv > -1 && b[sv + 1] === "!insertmacro etiudaStageLeft" && /^!insertmacro etiudaFailLog 1618 /.test(b[sv + 2]);
+  return { ok: right && early && marked && mark && again && survivor, names, early, marked, mark, again, survivor };
 };
 const ps1 = keepsPersonsStage(NSH);
 check(ps1.ok, "im19a a folder by the stage's name that no run made is left and the stage takes the next name that is free or a run's own; the name is"
@@ -2204,6 +2206,8 @@ check(ps1.ok, "im19a a folder by the stage's name that no run made is left and t
 check(!keepsPersonsStage(NSH.replace("    ${If} ${FileExists} \"$0\\${ETIUDA_FILES}\"\n      ${ExitDo}\n    ${EndIf}\n    IntOp $etiudaMakeTries", "    ${ExitDo}\n    IntOp $etiudaMakeTries")).ok,
   "im19a control: the first name taken whatever stands there reads red");
 check(!keepsPersonsStage(NSH.replace("  ${Loop}\n  !insertmacro etiudaStageMark\n", "  ${Loop}\n")).ok, "im19a control: a stage made without its mark reads red");
+check(!keepsPersonsStage(NSH.replace("    !insertmacro etiudaStageLeft\n    !insertmacro etiudaFailLog 1618", "    !insertmacro etiudaFailLog 1618")).ok,
+  "im19a control: a run's own folder that outlives its removal left without its mark, and so taken for a person's by the next run, reads red");
 const uninstallKeepsPersons = nsh => {
   const names = ["", ".1", ".2"].map(n => ST1 + n), t = { dirs: new Set(["I"]), files: new Map([["I\\Etiuda.exe", F(10)], ["I\\etiuda-files.ini", F(1, NEW_LIST)]]), links: new Map() };
   for (const p of names) { [p, p + "\\resources"].forEach(d => t.dirs.add(d)); t.files.set(p + "\\Etiuda.exe", F(1)); t.files.set(p + "\\tool.exe", F(1)); t.files.set(p + "\\resources\\mine.txt", F(1)); }
