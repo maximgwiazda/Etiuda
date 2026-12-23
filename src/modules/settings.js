@@ -417,7 +417,7 @@ function accountTeamTile(v, p){
   if(v.joinWait) return row("team","people",t("Team"),signinJoinWaitWords(v).join(" "),"");
   /* A managed computer is told how its organisation admits it, whether or not it holds a seat. */
   if(signinManaged(v)) return row("team","people",t("Team"),doorSaid||t("No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.") /* plant:no-team-managed */,"");
-  if(v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer holds a seat. Etiuda Desk works with its own catalog."),""); /* plant:account-desk-only */
+  if(v.seat==="held") return row("team","people",t("Team"),doorSaid||t("No team yet. Etiuda Desk works with the catalogs on this computer."),""); /* plant:account-desk-only */
   return row("team","people",t("Team"),doorSaid||t("A team leader can invite this account by its email address. The invitation appears here."),"");
 }
 function accountGroups(){

@@ -3806,10 +3806,10 @@ CASES.testServiceAsar = async (s0, swap) => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 };
 /* A DESK-ONLY LICENCE: its certificate says so in a signed field. A seated person without a team gets the same words with either certificate. */
-const DESK_ONLY_EN = ["Working without a team", "This computer holds a seat. Etiuda Desk works with its own catalog."];
+const DESK_ONLY_EN = ["Working without a team", "Etiuda Desk works with the catalogs on this computer.", "No team yet. Etiuda Desk works with the catalogs on this computer."];
 /* What Account's Team tile said before a seated person without a team was told the desk works alone. */
 const NO_TEAM_LINE = "No team has accepted this account yet. A team leader can invite it by email address. The invitation appears here.";
-const DESK_ONLY_PL = ["Praca bez zespołu", "Ten komputer ma miejsce w licencji. Etiuda Desk działa na własnym katalogu."];
+const DESK_ONLY_PL = ["Praca bez zespołu", "Etiuda Desk korzysta z\u00a0katalogów na tym komputerze."];
 /* The shell's signinView over `held`, the rest stood in. */
 function viewOver(held, relaySeat) {
   const text = decl(MAIN, "function signinView(");
@@ -3867,7 +3867,7 @@ CASES.deskOnlyPage = async (s, page, setMod) => {
     && !!onTeam && onTeam.moment === "signed" && !("heading" in onTeam) && !("line" in onTeam)
     && !!pl && pl.heading === DESK_ONLY_PL[0] && pl.line === DESK_ONLY_PL[1]
     && !!plPlain && plPlain.heading === DESK_ONLY_PL[0] && plPlain.line === DESK_ONLY_PL[1]
-    && (page ? true : acct.includes(only.line) && acctPlain.includes(plain.line)
+    && (page ? true : acct.includes(DESK_ONLY_EN[2]) && acctPlain.includes(DESK_ONLY_EN[2])
       && acct.indexOf(NO_TEAM_LINE) < 0 && acct.indexOf("A team leader can invite this account") < 0
       && acctPlain.indexOf(NO_TEAM_LINE) < 0 && acctPlain.indexOf("A team leader can invite this account") < 0
       /* A seated person on a team is told the team, never that the desk works alone. */
@@ -7742,10 +7742,10 @@ if (!PLANTS_OFF) {
     await setRed("dsnk17", ["    if(v.noKeyring) h+=", "    if(false) h+="], "noKeyringLinux");
     await setRed("dsnk18", ["    : why===\"keyring\" ? t(", "    : false ? t("], "noKeyringWords");
   }
-  await plantPage("dsp119", ["    line:t(\"This computer holds a seat. Etiuda Desk works with its own catalog.\"), /* plant:panel-desk-only */",
+  await plantPage("dsp119", ["    line:t(\"Etiuda Desk works with the catalogs on this computer.\"), /* plant:panel-desk-only */",
     "    line:\"\""], "deskOnlyPage");
   {
-    const from = 'if(v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer holds a seat. Etiuda Desk works with its own catalog."),""); /* plant:account-desk-only */';
+    const from = 'if(v.seat==="held") return row("team","people",t("Team"),doorSaid||t("No team yet. Etiuda Desk works with the catalogs on this computer."),""); /* plant:account-desk-only */';
     const swap = [from, from.replace('if(v.seat', 'if(v.deskOnly && v.seat')];
     const r = await plantRed(async () => CASES.deskOnlyPage(S, undefined, await settingsWith(swap)));
     check(r.red, "dsp119a plant:account-desk-only makes ds22j fail" + said(r));

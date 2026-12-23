@@ -10929,7 +10929,8 @@ What is typed here stays in this browser.`;
     "Signed in with {PROVIDER}": "Zalogowano kontem {PROVIDER}",
     "Account settings": "Ustawienia konta",
     "Working without a team": "Praca bez zespołu",
-    "This computer holds a seat. Etiuda Desk works with its own catalog.": "Ten komputer ma miejsce w licencji. Etiuda Desk działa na własnym katalogu.",
+    "Etiuda Desk works with the catalogs on this computer.": "Etiuda Desk korzysta z katalogów na tym komputerze.",
+    "No team yet. Etiuda Desk works with the catalogs on this computer.": "Jeszcze bez zespołu. Etiuda Desk korzysta z katalogów na tym komputerze.",
     "A team on this licence": "Zespół w tej licencji",
     "This licence has a team. If the team leader has accepted this account before, a request to join adds this computer as soon as the team leader's Studio receives it. Otherwise the team leader can send an invitation.": "Ta licencja ma zespół. Jeśli to konto zostało już wcześniej przyjęte przez lidera zespołu, prośba o dołączenie doda ten komputer, gdy tylko Studio lidera zespołu ją otrzyma. W przeciwnym razie lider zespołu może wysłać zaproszenie.",
     "This team is no longer offered here, or this computer is already in a team, so nothing was sent.": "Ten zespół nie jest już tu proponowany albo ten komputer należy już do zespołu, więc nic nie wysłano.",
@@ -37516,7 +37517,7 @@ What is typed here stays in this browser.`;
       moment: "noteam",
       ident,
       heading: t("Working without a team"),
-      line: t("This computer holds a seat. Etiuda Desk works with its own catalog."),
+      line: t("Etiuda Desk works with the catalogs on this computer."),
       /* plant:panel-desk-only */
       acts: [{ act: "check", label: t("Check now") }, acct]
     };
@@ -49289,7 +49290,7 @@ What is typed here stays in this browser.`;
     if (v.doors.length && v.seat === "held") return row("team", "people", t("Team"), doorSaid || t("This licence has a team. If the team leader has accepted this account before, a request to join adds this computer as soon as the team leader's Studio receives it. Otherwise the team leader can send an invitation."), signinDoorsHtml(v.doors));
     if (v.joinWait) return row("team", "people", t("Team"), signinJoinWaitWords(v).join(" "), "");
     if (signinManaged(v)) return row("team", "people", t("Team"), doorSaid || t("No team has accepted this account yet. The catalog opens automatically once a team leader accepts it."), "");
-    if (v.seat === "held") return row("team", "people", t("Team"), doorSaid || t("This computer holds a seat. Etiuda Desk works with its own catalog."), "");
+    if (v.seat === "held") return row("team", "people", t("Team"), doorSaid || t("No team yet. Etiuda Desk works with the catalogs on this computer."), "");
     return row("team", "people", t("Team"), doorSaid || t("A team leader can invite this account by its email address. The invitation appears here."), "");
   }
   function accountGroups() {

@@ -984,7 +984,7 @@ function signinDoorOf(v){
     doors:v.doors, acts:[acct]};
   /* Any seated person without a team works without a team. deskOnly is no longer read for behaviour. */
   if(!p.team && v.reached && v.seat==="held") return {moment:"noteam", ident, heading:t("Working without a team"),
-    line:t("This computer holds a seat. Etiuda Desk works with its own catalog."), /* plant:panel-desk-only */
+    line:t("Etiuda Desk works with the catalogs on this computer."), /* plant:panel-desk-only */
     acts:[{act:"check", label:t("Check now")}, acct]};
   const out={moment:"signed", ident, team:p.team ? p.teamName+(p.team.name && p.team.lead ? " · "+named(t("Led by {LEAD}"),"{LEAD}",p.team.lead) : "") : t("No team yet"), acts:[acct]};
   if(!v.reached){ out.moment="offline"; out.say=signinSay("offline", v); out.calm=true; out.acts=[{act:"check", label:t("Check now")}, acct]; }
