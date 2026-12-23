@@ -3455,6 +3455,12 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
 .mf .field-wrap:has(>input.is-missing){border-color:#c44;box-shadow:0 0 0 2px rgba(196,68,68,.16)}
 .mf .field-wrap>input:not([type=checkbox]):not([type=radio]):not([type=hidden]){border:0;background:transparent;box-shadow:none;border-radius:0;outline:none}
 .modal-actions .mf-left{display:flex;gap:8px;margin-right:auto}
+/* A category's Delete held by its replies: why stands after Reset and wraps there, so no button moves. */
+.modal-actions .mf-left.ce-foot{flex:1 1 0;align-items:center}
+.ce-foot>.btn{flex:none}
+.ce-held{min-width:10em;font-size:13px;line-height:1.25;color:var(--dim);text-wrap:balance}
+/* Narrow, the sentence takes the status word's room: the head and the section keep their unsaved dots. */
+@media (max-width:700px){ .modal-actions:has(.ce-held:not([hidden])) .edp-status{display:none} }
 /* Like the plain hover, in red rather than accent - a destructive control should not light
    up like a safe one, but it should light up the same WAY.
    UNSCOPED because .modal-actions .btn.danger is three classes and beat .btn:hover;

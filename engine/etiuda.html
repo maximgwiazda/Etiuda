@@ -3455,6 +3455,12 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
 .mf .field-wrap:has(>input.is-missing){border-color:#c44;box-shadow:0 0 0 2px rgba(196,68,68,.16)}
 .mf .field-wrap>input:not([type=checkbox]):not([type=radio]):not([type=hidden]){border:0;background:transparent;box-shadow:none;border-radius:0;outline:none}
 .modal-actions .mf-left{display:flex;gap:8px;margin-right:auto}
+/* A category's Delete held by its replies: why stands after Reset and wraps there, so no button moves. */
+.modal-actions .mf-left.ce-foot{flex:1 1 0;align-items:center}
+.ce-foot>.btn{flex:none}
+.ce-held{min-width:10em;font-size:13px;line-height:1.25;color:var(--dim);text-wrap:balance}
+/* Narrow, the sentence takes the status word's room: the head and the section keep their unsaved dots. */
+@media (max-width:700px){ .modal-actions:has(.ce-held:not([hidden])) .edp-status{display:none} }
 /* Like the plain hover, in red rather than accent - a destructive control should not light
    up like a safe one, but it should light up the same WAY.
    UNSCOPED because .modal-actions .btn.danger is three classes and beat .btn:hover;
@@ -10014,6 +10020,7 @@ What is typed here stays in this browser.`;
     "Create a new category": "Utwórz nową kategorię",
     "Move or delete replies in this category first": "Kategorię można usunąć, gdy jej odpowiedzi zostaną przeniesione albo usunięte",
     "Move or delete the replies in this category first": "Kategorię można usunąć, gdy jej odpowiedzi zostaną przeniesione albo usunięte",
+    "Move or delete its replies first: {N}.": "Najpierw należy przenieść albo usunąć jej odpowiedzi: {N}.",
     "Delete reply": "Usuń odpowiedź",
     /* The copywriter's words, for the Library's Delete and the editors' alike, this and "Delete this intent" */
     "Delete this reply": "Usuń tę odpowiedź",
@@ -10230,7 +10237,6 @@ What is typed here stays in this browser.`;
     "own icon": "własna ikona",
     "automatic": "automatyczny",
     "Required": "Wymagane",
-    "Not deleted: it holds {N}. Move or delete them first.": "Nie usunięto: zawiera {N}. Najpierw należy je przenieść lub usunąć.",
     "Delete this category": "Usuń tę kategorię",
     "Names": "Nazwy",
     "Names the scenario in the list. It fills {SCENARIO_NOMINATIVE}.": "Nazwa sytuacji na liście. Wypełnia {SCENARIO_NOMINATIVE}.",
@@ -10911,7 +10917,7 @@ What is typed here stays in this browser.`;
     "The signed-in account and its licence.": "Zalogowane konto i jego licencja.",
     "This account's licence": "Licencja tego konta",
     "Etiuda Desk on this computer": "Etiuda Desk na tym komputerze",
-    "Own licence, paid until {ENDS}": "Własna licencja, opłacona do {ENDS}",
+    "Licence paid until {ENDS}": "Licencja opłacona do {ENDS}",
     "Team's licence, until {ENDS}": "Licencja zespołu, do {ENDS}",
     "Trial, until {DATE}": "Okres próbny, do {DATE}",
     "Computers with Desk": "Komputery z Etiudą Desk",
@@ -10929,7 +10935,8 @@ What is typed here stays in this browser.`;
     "Signed in with {PROVIDER}": "Zalogowano kontem {PROVIDER}",
     "Account settings": "Ustawienia konta",
     "Working without a team": "Praca bez zespołu",
-    "This computer holds a seat. Etiuda Desk works with its own catalog.": "Ten komputer ma miejsce w licencji. Etiuda Desk działa na własnym katalogu.",
+    "Etiuda Desk works with the catalogs on this computer.": "Etiuda Desk korzysta z katalogów na tym komputerze.",
+    "No team yet. Etiuda Desk works with the catalogs on this computer.": "Jeszcze bez zespołu. Etiuda Desk korzysta z katalogów na tym komputerze.",
     "A team on this licence": "Zespół w tej licencji",
     "This licence has a team. If the team leader has accepted this account before, a request to join adds this computer as soon as the team leader's Studio receives it. Otherwise the team leader can send an invitation.": "Ta licencja ma zespół. Jeśli to konto zostało już wcześniej przyjęte przez lidera zespołu, prośba o dołączenie doda ten komputer, gdy tylko Studio lidera zespołu ją otrzyma. W przeciwnym razie lider zespołu może wysłać zaproszenie.",
     "This team is no longer offered here, or this computer is already in a team, so nothing was sent.": "Ten zespół nie jest już tu proponowany albo ten komputer należy już do zespołu, więc nic nie wysłano.",
@@ -11309,7 +11316,7 @@ What is typed here stays in this browser.`;
     "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.": "Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca.",
     "The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.": "Właściciel licencji albo administrator może dodać miejsca lub ponownie przyjąć to konto. Praca zostaje na tym komputerze.",
     "This account's one trial covers both Etiuda Desk and Etiuda Studio.": "Jeden okres próbny tego konta obejmuje zarówno Etiudę Desk, jak i Etiudę Studio.",
-    "Own licence · paid until {ENDS}": "Własna licencja · opłacona do {ENDS}",
+    "Licence · paid until {ENDS}": "Licencja · opłacona do {ENDS}",
     "Team's licence · until {ENDS}": "Licencja zespołu · do {ENDS}",
     "A seat on the team {TEAM}; it renews by itself.": "Miejsce w zespole: {TEAM}; odnawia się samo.",
     "A seat on a team; it renews by itself.": "Miejsce w zespole; odnawia się samo.",
@@ -21583,6 +21590,11 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
+  function rescuedId(id, edit, alive, removed) {
+    if (!edit.changedAt) return uid("u:");
+    const own = "u:r" + flagSha256(new TextEncoder().encode(JSON.stringify([id, edit.changedAt]))).slice(0, 15);
+    return alive.has(own) || removed.has(own) ? uid("u:") : own;
+  }
   function rescueEdits(alive, pin, lost) {
     const ov = pack.overrides || {}, removed = new Set(pack.removed || []), bases = pack.editBases || {};
     let kept = 0;
@@ -21594,7 +21606,7 @@ What is typed here stays in this browser.`;
       Object.keys(full).forEach((k) => {
         if (k.charAt(0) !== "_") own[k] = full[k];
       });
-      own.id = uid("u:");
+      own.id = rescuedId(id, ov[id], alive, removed);
       delete own.retired;
       delete own.nextWas;
       if (Array.isArray(own.next)) {
@@ -26006,26 +26018,6 @@ What is typed here stays in this browser.`;
         });
     });
     edPanelDraw(p);
-  }
-  function edPanelNotice(root, html) {
-    const p = panelOf(root);
-    if (!p) return;
-    const page = pagesOf(p).filter((g) => !g.hidden)[0];
-    if (!page) return;
-    Array.from(p.querySelectorAll(".edp-use")).forEach((x) => x.remove());
-    const box = p.ownerDocument.createElement("div");
-    box.className = "edp-use";
-    box.setAttribute("role", "alert");
-    box.setAttribute("data-i18n-skip", "");
-    box.innerHTML = html;
-    (page.querySelector(".edp-in") || page).prepend(box);
-    page.scrollTop = 0;
-    const away = (e) => {
-      if (box.contains(e.target)) return;
-      box.remove();
-      p.ownerDocument.removeEventListener("pointerdown", away, true);
-    };
-    p.ownerDocument.addEventListener("pointerdown", away, true);
   }
   function edShowSpots(o) {
     const n = o.n, w = o.w, h = o.h, gap2 = o.gap, edge = o.edge, most = o.most, floor = o.top || edge;
@@ -37081,7 +37073,8 @@ What is typed here stays in this browser.`;
     const day = (at) => at ? doorDay(at, ds.now) : "";
     if (ds.seatOn === "trial") return named(t("Trial · until {DATE}"), "{DATE}", day(ds.deskEnd));
     if (ds.seatOn === "studio-trial") return named(t("Trial · until {DATE}"), "{DATE}", day(ds.studioEnd || ds.ends));
-    if (ds.seatOn === "own") return named(t("Own licence · paid until {ENDS}"), "{ENDS}", day(ds.ends));
+    if (ds.seatOn === "own" && !ds.ends) return t("Licence");
+    if (ds.seatOn === "own") return named(t("Licence · paid until {ENDS}"), "{ENDS}", day(ds.ends));
     if (ds.seatOn === "team") return named(t("Team's licence · until {ENDS}"), "{ENDS}", day(ds.ends));
     return "";
   }
@@ -37516,7 +37509,7 @@ What is typed here stays in this browser.`;
       moment: "noteam",
       ident,
       heading: t("Working without a team"),
-      line: t("This computer holds a seat. Etiuda Desk works with its own catalog."),
+      line: t("Etiuda Desk works with the catalogs on this computer."),
       /* plant:panel-desk-only */
       acts: [{ act: "check", label: t("Check now") }, acct]
     };
@@ -44178,6 +44171,14 @@ What is typed here stays in this browser.`;
     const n = E_HUE_NAMES[i];
     return n && HUE_SAID[n] ? HUE_SAID[n]() : n || "Colour " + (i + 1);
   };
+  function ceHeldSay(root, k) {
+    const del = root.querySelector(".mf-del"), why = root.querySelector(".ce-held"), save = root.querySelector(".modal-actions .btn.primary");
+    if (!del || !why) return;
+    const n = cardCounts[k] || 0;
+    del.disabled = n > 0 || !!(save && save.disabled);
+    why.hidden = !n;
+    why.textContent = n ? t("Move or delete its replies first: {N}.").replace("{N}", String(n)) : "";
+  }
   function openCategoryEditor(k, fromPill, onMade) {
     const isNew = k == null || k === "";
     if (k === "__orphan") return;
@@ -44211,6 +44212,8 @@ What is typed here stays in this browser.`;
       restore: CATEGORY_KIND.back,
       entry: isNew ? null : k,
       again: () => openCategoryEditor(k, fromPill, onMade),
+      /* A reply moved, deleted or added elsewhere frees or holds Delete. */
+      refresh: isNew ? null : (root) => ceHeldSay(root || modalCard, k),
       subject: () => isNew ? "" : CATS[k] == null ? null : JSON.stringify([
         CATS[k],
         catIconKey(k),
@@ -44227,8 +44230,8 @@ What is typed here stays in this browser.`;
         { key: "name", label: "Name", icon: "name", body: namesHtml },
         { key: "look", label: "Appearance", icon: "look", body: lookHtml }
       ] }),
-      /* DELETE LIVES HERE, not on the pill. It is never greyed: on a category holding replies it says why and lists them. */
-      actions: (isNew ? "" : '<span class="mf-left"><button type="button" class="btn danger mf-del" id="ceDelete" title="' + esc(t("Delete this category")) + '">Delete</button><button type="button" class="btn mf-reset" id="ceReset">Reset</button></span>') + '<span class="edp-status" role="status" data-i18n-skip></span><button type="button" class="btn" id="ceCancel">Cancel</button><button type="button" class="btn primary" id="ceSave">' + (isNew ? "Create" : "Save") + "</button>"
+      /* DELETE LIVES HERE, not on the pill. */
+      actions: (isNew ? "" : '<span class="mf-left ce-foot"><button type="button" class="btn danger mf-del" id="ceDelete" aria-describedby="ceHeld" title="' + esc(t("Delete this category")) + '">Delete</button><button type="button" class="btn mf-reset" id="ceReset">Reset</button><span class="ce-held" id="ceHeld" data-i18n-skip hidden></span></span>') + '<span class="edp-status" role="status" data-i18n-skip></span><button type="button" class="btn" id="ceCancel">Cancel</button><button type="button" class="btn primary" id="ceSave">' + (isNew ? "Create" : "Save") + "</button>"
     });
     const own = (sel) => modalCard.querySelector(sel);
     const nameEls = {};
@@ -44292,19 +44295,11 @@ What is typed here stays in this browser.`;
         shown: () => markCutText(panel),
         drawn: () => markCutText(panel)
       });
-      panel.addEventListener("click", (e) => {
-        const b = e.target.closest("[data-reply]");
-        if (b) hooks.openCardEditor(b.getAttribute("data-reply"));
-      });
     }
     own("#ceCancel").onclick = () => dismissModal();
+    if (!isNew) ceHeldSay(modalCard, k);
     const del = own("#ceDelete");
     if (del) del.onclick = () => {
-      const held2 = (cards || []).filter((m) => m && m.c === k);
-      if (held2.length || cardCounts[k]) {
-        edPanelNotice(modalCard, "<p>" + esc(t("Not deleted: it holds {N}. Move or delete them first.").replace("{N}", counted(held2.length || cardCounts[k], "{N} reply", "{N} replies"))) + '</p><div class="edp-rows">' + held2.map(edReplyRow).join("") + "</div>");
-        return;
-      }
       const kept = edKept();
       if (removeCategory(k, null, kept)) leave();
     };
@@ -49264,7 +49259,8 @@ What is typed here stays in this browser.`;
       const lines = deskDoorLines(ds), asks = ds.waitingOnLead ? lines[1] : "";
       if (ds.seatOn === "trial") return row("seat", "app", label2, asks, val(acctFill(t("Trial, until {DATE}"), "{DATE}", day(ds.deskEnd))));
       if (ds.seatOn === "team") return row("seat", "app", label2, asks, val(acctFill(t("Team's licence, until {ENDS}"), "{ENDS}", day(ds.ends))));
-      if (ds.seatOn === "own") return row("seat", "app", label2, asks, val(acctFill(t("Own licence, paid until {ENDS}"), "{ENDS}", day(ds.ends))));
+      if (ds.seatOn === "own" && !ds.ends) return row("seat", "app", label2, asks, val(t("Licence")));
+      if (ds.seatOn === "own") return row("seat", "app", label2, asks, val(acctFill(t("Licence paid until {ENDS}"), "{ENDS}", day(ds.ends))));
       const short = deskSeatShort(ds);
       return row("seat", "app", label2, short ? lines[1] : join(lines), short ? val(short) : "");
     }
@@ -49289,7 +49285,7 @@ What is typed here stays in this browser.`;
     if (v.doors.length && v.seat === "held") return row("team", "people", t("Team"), doorSaid || t("This licence has a team. If the team leader has accepted this account before, a request to join adds this computer as soon as the team leader's Studio receives it. Otherwise the team leader can send an invitation."), signinDoorsHtml(v.doors));
     if (v.joinWait) return row("team", "people", t("Team"), signinJoinWaitWords(v).join(" "), "");
     if (signinManaged(v)) return row("team", "people", t("Team"), doorSaid || t("No team has accepted this account yet. The catalog opens automatically once a team leader accepts it."), "");
-    if (v.seat === "held") return row("team", "people", t("Team"), doorSaid || t("This computer holds a seat. Etiuda Desk works with its own catalog."), "");
+    if (v.seat === "held") return row("team", "people", t("Team"), doorSaid || t("No team yet. Etiuda Desk works with the catalogs on this computer."), "");
     return row("team", "people", t("Team"), doorSaid || t("A team leader can invite this account by its email address. The invitation appears here."), "");
   }
   function accountGroups() {

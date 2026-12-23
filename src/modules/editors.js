@@ -7,7 +7,7 @@ import { langTabs, langPane, langFieldId, langEndonym, markMissing } from "./lan
 import { displayIntentRows, drawIntentRail } from "./rail-list.js";
 import { drawPills } from "./tabs.js";
 import { offerUndo, t, tc, toast, toastRefusal, counted } from "./ui-lang.js";
-import { edpIcon, edPanelHtml, edPanelWire, edPanelDraw, edPanelSaved, edPanelMiss, edPanelNotice } from "./ed-panel.js";
+import { edpIcon, edPanelHtml, edPanelWire, edPanelDraw, edPanelSaved, edPanelMiss } from "./ed-panel.js";
 import { edLangName, edLangTab, edOpenLang, edMarkTabs } from "./ed-words.js";
 import { cardTitle } from "./card-model.js";
 import { normalizeCardIntents } from "./card-intent.js";
@@ -47,6 +47,15 @@ const catIconName=k=>(CAT_ICON_NAME[k] ? CAT_ICON_NAME[k]() : k);
 const HUE_SAID={Blue:()=>t("Blue"), Orange:()=>t("Orange"), Green:()=>t("Green"), Red:()=>t("Red"), Violet:()=>t("Violet"),
   Pink:()=>t("Pink"), Magenta:()=>t("Magenta"), Cyan:()=>t("Cyan")};
 const hueName=i=>{ const n=E_HUE_NAMES[i]; return n && HUE_SAID[n] ? HUE_SAID[n]() : (n || "Colour "+(i+1)); };
+/* Delete is grey while a reply the person can see stands in the category, why after Reset, so no button moves; the lock on an entry that is gone (dialog.js) stays. */
+function ceHeldSay(root, k){
+  const del=root.querySelector(".mf-del"), why=root.querySelector(".ce-held"), save=root.querySelector(".modal-actions .btn.primary");
+  if(!del || !why) return;
+  const n=cardCounts[k]||0;
+  del.disabled=n>0 || !!(save && save.disabled);
+  why.hidden=!n;
+  why.textContent=n ? t("Move or delete its replies first: {N}.").replace("{N}",String(n)) : "";
+}
 /* ---- Category editor: name, icon and colour on one screen, via the pencil on a
    category row. Everything it writes lives in `pack` - so a catalog update can never
    overwrite a choice made here, and "Reset look" deletes the overrides to hand the
@@ -120,6 +129,8 @@ function openCategoryEditor(k,fromPill,onMade){
     restore: CATEGORY_KIND.back,
     entry: isNew?null:k,
     again: ()=>openCategoryEditor(k, fromPill, onMade),
+    /* A reply moved, deleted or added elsewhere frees or holds Delete. */
+    refresh: isNew?null:root=>ceHeldSay(root||modalCard, k),
     subject: ()=>isNew ? "" : CATS[k]==null ? null : JSON.stringify([CATS[k], catIconKey(k), catSlot(k), isAlwaysCat(k),
       CONTENT_LANGS.map(l=>(pack[catPackKey(l,primary)]||{})[k]||"")]),
     name: ()=>isNew ? "" : CATS[k]||"",
@@ -131,11 +142,12 @@ function openCategoryEditor(k,fromPill,onMade){
       {key:"name", label:"Name", icon:"name", body:namesHtml},
       {key:"look", label:"Appearance", icon:"look", body:lookHtml}
     ]}),
-    /* DELETE LIVES HERE, not on the pill. It is never greyed: on a category holding replies it says why and lists them. */
+    /* DELETE LIVES HERE, not on the pill. */
     actions:
-      (isNew ? "" : '<span class="mf-left">'
-        +'<button type="button" class="btn danger mf-del" id="ceDelete" title="'+esc(t("Delete this category"))+'">Delete</button>'
-        +'<button type="button" class="btn mf-reset" id="ceReset">Reset</button></span>')
+      (isNew ? "" : '<span class="mf-left ce-foot">'
+        +'<button type="button" class="btn danger mf-del" id="ceDelete" aria-describedby="ceHeld" title="'+esc(t("Delete this category"))+'">Delete</button>'
+        +'<button type="button" class="btn mf-reset" id="ceReset">Reset</button>'
+        +'<span class="ce-held" id="ceHeld" data-i18n-skip hidden></span></span>')
       +'<span class="edp-status" role="status" data-i18n-skip></span>'
       +'<button type="button" class="btn" id="ceCancel">Cancel</button>'
       +'<button type="button" class="btn primary" id="ceSave">'+(isNew?"Create":"Save")+'</button>'
@@ -189,20 +201,11 @@ function openCategoryEditor(k,fromPill,onMade){
   if(panel){
     edPanelWire(panel, {says:says, words:{unsaved:t("Not saved yet"), saved:t("Saved"), missing:t("Something is missing")},
       shown:()=>markCutText(panel), drawn:()=>markCutText(panel)});
-    panel.addEventListener("click",e=>{
-      const b=e.target.closest("[data-reply]");
-      if(b) hooks.openCardEditor(b.getAttribute("data-reply"));
-    });
   }
   own("#ceCancel").onclick=()=>dismissModal();
+  if(!isNew) ceHeldSay(modalCard, k);
   const del=own("#ceDelete");
   if(del) del.onclick=()=>{
-    const held=(cards||[]).filter(m=>m && m.c===k);
-    if(held.length || cardCounts[k]){
-      edPanelNotice(modalCard, '<p>'+esc(t("Not deleted: it holds {N}. Move or delete them first.").replace("{N}",counted(held.length||cardCounts[k],"{N} reply","{N} replies")))
-        +'</p><div class="edp-rows">'+held.map(edReplyRow).join("")+'</div>');
-      return;
-    }
     /* removeCategory keeps its own guard and its own Undo - this button is the affordance, not
        the safety. Leaving rather than reopening afterwards: the screen you were editing no longer
        exists. */

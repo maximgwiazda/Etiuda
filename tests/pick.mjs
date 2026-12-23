@@ -1056,7 +1056,8 @@ try {
       let hideTurned = false;
       if (hIdx >= 0) {
         const plantedLines = mainLines.slice();
-        plantedLines.splice(hIdx, 1);
+        /* Changed, not taken out: the line after it is its else. */
+        plantedLines[hIdx] = plantedLines[hIdx].replace("if (!signinWorksNow())", "if (false)");
         const udH = path.join(LAB, "picker-hide-plant");
         fs.mkdirSync(udH, { recursive: true });
         fs.writeFileSync(path.join(udH, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eCatalogFolder: path.join(LAB, "catalogs") } }), "utf8");
@@ -1398,10 +1399,10 @@ try {
       const runToggle = async src => {
         const calls = [];
         new Function("pickWin", "pickOpening", "theWindow", "hidePickNote", "pickPress", "pickTarget", "caretSelection",
-          "pickWithClip", "hidePicker", "pickTrace", "signinWorksNow", "focusDesk", src + "\npickToggle();")(
+          "pickWithClip", "hidePicker", "pickTrace", "signinWorksNow", "signinApart", "focusDesk", src + "\npickToggle();")(
           null, false, { isDestroyed: () => false }, () => {}, 0, null,
           () => Promise.resolve({ words: "the words", editable: true, fact: "editable", reason: "" }),
-          (p, w, text, sel, editable) => calls.push([text, sel, editable]), () => {}, () => {}, () => true, () => {});
+          (p, w, text, sel, editable) => calls.push([text, sel, editable]), () => {}, () => {}, () => true, () => false, () => {});
         await tick(20);
         return calls;
       };

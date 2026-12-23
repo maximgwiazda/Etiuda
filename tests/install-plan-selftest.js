@@ -1194,7 +1194,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     const b = code(macro(nsh, "etiudaStageBegin"));
     const outs = b.match(/SetOutPath [^\n]*/g) || [];
     const into = outs[outs.length - 1] === "SetOutPath \"$etiudaStage\"" && /StrCpy \$etiudaBase \$INSTDIR\n/.test(b)
-      && /StrCpy \$etiudaStage "\$etiudaBase\$\{ETIUDA_STAGE_SUFFIX\}"/.test(b) && !!defsOf(nsh)[0];
+      && /StrCpy \$0 "\$etiudaBase\$\{ETIUDA_STAGE_SUFFIX\}"\n[\s\S]*?\$\{Loop\}\n\s*StrCpy \$etiudaStage \$0\n/.test(b) && !!defsOf(nsh)[0];
     return !!stage && link > -1 && stage.index > link && stage.index < close && inPlaceOnlyWithout && into;
   };
   ok(stagedFirst(S, NSH) && status.swapPatched === true,

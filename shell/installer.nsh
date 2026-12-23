@@ -470,7 +470,8 @@
 
   # WHAT A RUN LEFT BESIDE THE INSTALL (the folder on the stack): a stopped run's stage, and the copies aside kept under a number
   # (etiudaSwap). Each is read by its own list where that list has its count, else by the install's, which then stands in as an
-  # update reads a copy installed before the list; the folder's own list goes last. Uninstaller only, where the list is defined.
+  # update reads a copy installed before the list; the folder's own list goes last. A folder by a stage's name with no list is a
+  # person's (etiudaStageBegin) and is left. Uninstaller only, where the list is defined.
   !ifdef BUILD_UNINSTALLER & ETIUDA_FILES
   Function un.etiudaBesideClear
     Exch $R0
@@ -480,9 +481,13 @@
     Push $R9
     StrCpy $R1 0
     unBesideNext:
-      StrCmp $R1 0 0 unBesideNumbered
-        StrCpy $R7 "$R0${ETIUDA_STAGE_SUFFIX}"
-        Goto unBesideOne
+      StrCpy $R7 "$R0${ETIUDA_STAGE_SUFFIX}"
+      StrCmp $R1 0 unBesideStage
+      IntCmp $R1 9 unBesideNumbered unBesideNumbered
+        IntOp $R8 $R1 - 9
+        StrCpy $R7 "$R7.$R8"
+      unBesideStage:
+        IfFileExists "$R7\${ETIUDA_FILES}" unBesideOne unBesideOn
       unBesideNumbered:
         StrCpy $R7 "$R0${ETIUDA_ASIDE_SUFFIX}.$R1"
       unBesideOne:
@@ -502,7 +507,7 @@
         RMDir "$R7"
       unBesideOn:
       IntOp $R1 $R1 + 1
-      IntCmp $R1 9 unBesideNext unBesideNext
+      IntCmp $R1 18 unBesideNext unBesideNext
     ClearErrors
     Pop $R9
     Pop $R8
@@ -1274,12 +1279,34 @@ Var etiudaWholeWhy
   Pop $R0
 !macroend
 
+# THE STAGE'S MARK is its list's own name, written with no count in it as the folder is made; the package's list is copied over it.
+!macro etiudaStageMark
+  Push $0
+  ClearErrors
+  FileOpen $0 "$etiudaStage\${ETIUDA_FILES}" w
+  ${IfNot} ${Errors}
+    FileWrite $0 "[files]$\r$\n"
+    FileClose $0
+  ${EndIf}
+  ClearErrors
+  Pop $0
+!macroend
+# A stage this run made whose removal a held file cut short is marked again, so the next run and the uninstall know it.
+!macro etiudaStageLeft
+  RMDir "$etiudaStage"
+  ${If} ${FileExists} "$etiudaStage\*.*"
+  ${AndIfNot} ${FileExists} "$etiudaStage\${ETIUDA_FILES}"
+    !insertmacro etiudaStageMark
+  ${EndIf}
+!macroend
+
 # A run that ends before the swap takes back what it wrote: the staged folder, and the setup copy installApplicationFiles
 # left for an updater this product does not have (customInstall takes it back on success). The installed copy is untouched.
 !macro etiudaStageAbort
   ${If} $etiudaStage != ""
     SetOutPath $PLUGINSDIR
     !insertmacro etiudaRemoveTree "$etiudaStage"
+    !insertmacro etiudaStageLeft
   ${EndIf}
   ${if} $installMode == "all"
     SetShellVarContext current
@@ -1370,7 +1397,18 @@ FunctionEnd
       Quit
     ${EndIf}
   ${EndIf}
-  StrCpy $etiudaStage "$etiudaBase${ETIUDA_STAGE_SUFFIX}"
+  # A folder by the stage's name without the list every stage holds from its making (etiudaStageMark) is a person's and stays as it is:
+  # the stage takes the first numbered name that is free or a run's own. Whatever $etiudaStage names is removed, so it is set only then.
+  StrCpy $0 "$etiudaBase${ETIUDA_STAGE_SUFFIX}"
+  StrCpy $etiudaMakeTries 0
+  ${DoWhile} ${FileExists} "$0"
+    ${If} ${FileExists} "$0\${ETIUDA_FILES}"
+      ${ExitDo}
+    ${EndIf}
+    IntOp $etiudaMakeTries $etiudaMakeTries + 1
+    StrCpy $0 "$etiudaBase${ETIUDA_STAGE_SUFFIX}.$etiudaMakeTries"
+  ${Loop}
+  StrCpy $etiudaStage $0
   # A parent this run made, or will make, given to Administrators with the stage once made (etiudaOwnAdmins below). .onInit's
   # SetOutPath $INSTDIR makes it before any hook, so it is told by its creation time, never by whether it exists now.
   ${GetParent} $etiudaBase $etiudaParentMade
@@ -1440,9 +1478,10 @@ FunctionEnd
     Sleep 2000 # plant:stage-clear-waits
   ${Loop}
   # A stage folder that outlives its removal is another account's, made under a parent anyone may write to and held open: it
-  # is never reused and renamed into place with that account's rights. Nothing of this run's is written yet; retry later.
+  # is never reused and renamed into place with that account's rights. A run's own that a held file kept is marked again for the next.
   ${If} ${FileExists} "$etiudaStage\*.*"
   ${OrIf} ${FileExists} "$etiudaStage"
+    !insertmacro etiudaStageLeft
     !insertmacro etiudaFailLog 1618 "$etiudaStage is still there after its removal" "none"
     DetailPrint `"$etiudaStage" is still there after its removal; the installed copy stays as it was.`
     !insertmacro etiudaFailBox 1618
@@ -1471,6 +1510,7 @@ FunctionEnd
     DetailPrint `Cannot write "$etiudaStage" yet; trying again.`
     Sleep 2000 # plant:stage-make-waits
   ${Loop}
+  !insertmacro etiudaStageMark
   # AN ALL-USERS INSTALL'S OWN FOLDERS BELONG TO ADMINISTRATORS: an account whose token is not split owns what it makes, and the next
   # update's folder check refuses that owner (allusers-folder.nsh). The stage becomes the install folder; a folder that was there keeps its owner.
   ${If} $installMode == "all"
@@ -1656,6 +1696,7 @@ FunctionEnd
       Quit
     ${EndIf}
     !insertmacro etiudaRemoveTree "$etiudaStage"
+    !insertmacro etiudaStageLeft
   ${Else}
     !insertmacro etiudaRenameRetry "$etiudaStage" "$etiudaBase"
     ${If} $0 != "moved"
