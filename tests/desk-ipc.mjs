@@ -2994,10 +2994,10 @@ try {
     ST.lsDel("e2aa~Pack"); ST.lsDel("eLayers"); ST.lsSet(layer83j, meta83j);
     globalThis.document = docWas83j;
     if (lang83j == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", lang83j);
-    const stays83j = " They stay on this computer and are there again when this account signs in here.";
-    check(!!resOnly83j && resOnly83j.count === 0 && saidOnly83j === "Not saved as files: scenarios." + stays83j
-        && !!resMixed83j && resMixed83j.count === 1 && /^Files saved in .+: 1\. Not saved as files: /.test(saidMixed83j)
-        && saidMixed83j.endsWith("Not saved as files: scenarios, Quick facts." + stays83j),
+    const stays83j = " They stay on this computer and come back when this account signs in here.";
+    check(!!resOnly83j && resOnly83j.count === 0 && saidOnly83j === "These cannot be saved as files: scenarios." + stays83j
+        && !!resMixed83j && resMixed83j.count === 1 && /^Files saved in .+: 1\. These cannot be saved as files: /.test(saidMixed83j)
+        && saidMixed83j.endsWith("These cannot be saved as files: scenarios, Quick facts." + stays83j),
       "83j scenarios and Quick facts no file can carry are named as staying, never called nothing (" + JSON.stringify([saidOnly83j, saidMixed83j]) + ")");
 
     // Build all three layers:

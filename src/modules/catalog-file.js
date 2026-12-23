@@ -1098,7 +1098,7 @@ const OWN_STAYS=[
   ["categories", p=>[p.customCats,p.catLabels,p.catLabelsPl,p.catIcons,p.catColors,p.catRoles,p.removedCats].some(bagHolds)],
   ["Quick facts", p=>typeof p.facts==="string"],
   ["roles", p=>Array.isArray(p.who)],
-  ["deletions", p=>bagHolds(p.removed)]
+  ["deleted replies", p=>bagHolds(p.removed)]
 ];
 function ownWorkStays(){
   const stored=ownLayers().map(ns=>({ ns, p:readLayerJson(ns, "Pack") }))
@@ -1147,7 +1147,7 @@ function ownWorkFiles(){
 }
 async function saveOwnWork(){
   const files=ownWorkFiles(), stays=ownWorkStays();
-  const left=stays.length ? t("Not saved as files: {LIST}. They stay on this computer and are there again when this account signs in here.")
+  const left=stays.length ? t("These cannot be saved as files: {LIST}. They stay on this computer and come back when this account signs in here.")
     .split("{LIST}").join(stays.map(k=>t(k)).join(", ")) : "";
   if(!files.length){
     toast(left || t("There is nothing of yours here to save: no replies of your own, no edits and no flags."));
