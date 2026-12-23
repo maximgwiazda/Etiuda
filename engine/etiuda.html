@@ -7689,6 +7689,7 @@ What is typed here stays in this browser.`;
     flagSha256: () => flagSha256,
     flagWordsHash: () => flagWordsHash,
     settleFlags: () => settleFlags,
+    settleSaid: () => settleSaid,
     unflagCard: () => unflagCard
   });
 
@@ -10467,7 +10468,7 @@ What is typed here stays in this browser.`;
     "Paraphrasing is not available now.": "Parafrazowanie jest teraz niedostępne.",
     "The paraphrasing service did not answer.": "Usługa parafrazowania nie odpowiedziała.",
     "Note to the team leader": "Notatka do lidera zespołu",
-    "The answer comes with the team's next revision.": "Odpowiedź przyjdzie z następną wersją katalogu.",
+    "The answer is shown under the reply.": "Wynik zgłoszenia pojawi się pod tą odpowiedzią.",
     "What looks wrong? (optional)": "Co się nie zgadza? (nieobowiązkowo)",
     "Taken back from the team leader": "Wycofano od lidera zespołu",
     "Not sent: 100 of your flags still wait for an answer.": "Nie wysłano: 100 zgłoszeń czeka jeszcze na odpowiedź.",
@@ -10476,7 +10477,11 @@ What is typed here stays in this browser.`;
     "The note was not sent: the team leader has already answered.": "Nie wysłano notatki: lider zespołu już odpowiedział.",
     "Change the note": "Zmień notatkę",
     "The team leader has corrected this reply.": "Lider zespołu poprawił tę odpowiedź.",
+    "The catalog's author has changed this reply.": "Autor katalogu zmienił tę odpowiedź.",
     "The team leader has looked and left it as it is.": "Lider zespołu sprawdził i zostawił bez zmian.",
+    "The catalog's author has looked and left it as it is.": "Autor katalogu sprawdził i zostawił bez zmian.",
+    "The team leader has passed this on to the catalog's author.": "Lider zespołu przekazał to autorowi katalogu.",
+    "The team no longer uses this catalog, so this will not be answered.": "Zespół nie korzysta już z tego katalogu, więc nie będzie odpowiedzi.",
     "The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it.": "Nie udało się zapisać zmiany na tym komputerze, więc zgłoszenia nie wycofano. Jeśli zostało już wysłane, lider zespołu nadal je widzi.",
     "Save": "Zapisz",
     "Cancel": "Anuluj",
@@ -14141,6 +14146,7 @@ What is typed here stays in this browser.`;
     eOnCatalogCopy: () => eOnCatalogCopy,
     eOnCatalogListing: () => eOnCatalogListing,
     eOnFolderPick: () => eOnFolderPick,
+    eOnTeamSaid: () => eOnTeamSaid,
     eOpenCatalogFolder: () => eOpenCatalogFolder,
     eOpenPicker: () => eOpenPicker,
     eOpenedRefused: () => eOpenedRefused,
@@ -14155,6 +14161,7 @@ What is typed here stays in this browser.`;
     eSizeSet: () => eSizeSet,
     eSizeShow: () => eSizeShow,
     eSizeState: () => eSizeState,
+    eTeamSaid: () => eTeamSaid,
     eTellAi: () => eTellAi,
     eWriteBranch: () => eWriteBranch,
     noteCatalogFolderHold: () => noteCatalogFolderHold,
@@ -19559,6 +19566,21 @@ What is typed here stays in this browser.`;
       return false;
     }
   }
+  function eTeamSaid() {
+    const h = eHost();
+    let v = null;
+    if (h && typeof h.teamSaid === "function") try {
+      v = h.teamSaid();
+    } catch (e) {
+      v = null;
+    }
+    const list2 = (x) => Array.isArray(x) ? x : [];
+    return { leads: list2(v && v.leads).map(String), catalogs: v && Array.isArray(v.catalogs) ? v.catalogs.map(String) : null, answers: list2(v && v.answers).filter((a) => a && typeof a === "object").map((a) => ({ catalog: String(a.catalog || ""), f: a.f, o: a.o })) };
+  }
+  function eOnTeamSaid(fn) {
+    const h = eHost();
+    if (h && typeof h.onTeamSaid === "function") h.onTeamSaid(fn);
+  }
   function eWriteBranch(stem, text) {
     if (!eHasBranch()) return Promise.resolve({ ok: false });
     try {
@@ -20133,13 +20155,18 @@ What is typed here stays in this browser.`;
     tell();
     return true;
   }
+  var authorHas = null;
+  function withAuthor() {
+    if (!authorHas) authorHas = new Set(eTeamSaid().answers.filter((a) => a.o === "passed").map((a) => String(a.f)));
+    return authorHas;
+  }
   function cardFlag(cardId) {
     const id = String(cardId == null ? "" : cardId);
     const rec = readFlags().filter((f) => f.card === id)[0];
-    if (rec) return { state: "sent", note: typeof rec.note === "string" ? rec.note : "" };
+    if (rec) return { state: "sent", note: typeof rec.note === "string" ? rec.note : "", passed: withAuthor().has(flagDigest(rec.r)) };
     const end = readEnds()[id];
-    if (end && (end.outcome === "changed" || end.outcome === "gone" || end.outcome === "kept"))
-      return { state: "answered", outcome: end.outcome, at: end.at };
+    if (end && (end.outcome === "changed" || end.outcome === "gone" || end.outcome === "kept" || end.outcome === "unlisted"))
+      return { state: "answered", outcome: end.outcome, at: end.at, author: end.by === "author" };
     return null;
   }
   function flagSeen(cardId) {
@@ -20182,7 +20209,8 @@ What is typed here stays in this browser.`;
     cards2.forEach((m) => {
       if (m && m.id != null) byId[String(m.id)] = m;
     });
-    const answered2 = answeredMap(doc && doc.answered);
+    const answered2 = answeredMap(doc && doc.answered), leads = eTeamSaid().leads, signer = String(doc && doc.sig && doc.sig.keyId || "");
+    const byAuthor = !!signer && leads.length > 0 && leads.indexOf(signer) < 0;
     const ends = readEnds(ns);
     let moved = false;
     const keep = [];
@@ -20197,12 +20225,47 @@ What is typed here stays in this browser.`;
         return;
       }
       moved = true;
-      if (!ends[rec.card]) ends[rec.card] = { outcome, at: Date.now() };
+      if (!ends[rec.card]) ends[rec.card] = Object.assign({ outcome, at: Date.now() }, byAuthor && outcome === "changed" ? { by: "author" } : null);
     });
-    if (!moved) return false;
+    return moved && landEnds(ends, keep, ns);
+  }
+  function landEnds(ends, keep, ns) {
     if (!writeEnds(ends, ns)) return false;
     writeFlags(keep, ns);
     return true;
+  }
+  function settleSaid() {
+    const said2 = eTeamSaid(), was = [...withAuthor()].sort().join(), by = {};
+    authorHas = null;
+    said2.answers.forEach((a) => {
+      if (a.o === "kept" || a.o === "left") (by[a.catalog] = by[a.catalog] || {})[String(a.f)] = a.o;
+    });
+    let any = false;
+    const end = (ns, of) => {
+      const list2 = readFlags(ns), keep = list2.filter((rec) => !of(rec)), ends = readEnds(ns);
+      if (keep.length === list2.length) return;
+      list2.forEach((rec) => {
+        const o = of(rec);
+        if (o && !ends[rec.card]) ends[rec.card] = Object.assign({ at: Date.now() }, o);
+      });
+      if (landEnds(ends, keep, ns)) any = true;
+    };
+    Object.keys(by).forEach((id) => end(layerNsOf({ id }), (rec) => {
+      const o = by[id][flagDigest(rec.r)];
+      return o === "kept" ? { outcome: "kept" } : o === "left" ? { outcome: "kept", by: "author" } : null;
+    }));
+    if (said2.catalogs) {
+      const used = new Set(said2.catalogs.map((id) => layerNsOf({ id })));
+      new Set(eLayers().concat([eLayer()])).forEach((ns) => {
+        if (!used.has(ns)) end(ns, () => ({ outcome: "unlisted" }));
+      });
+    }
+    if (any) tell();
+    else if ([...withAuthor()].sort().join() !== was) try {
+      hooks.rebuildCards();
+    } catch (e) {
+    }
+    return any;
   }
 
   // src/modules/card-flag-desk.js
@@ -20271,7 +20334,7 @@ What is typed here stays in this browser.`;
   }
   function flagSig(id) {
     const f = flagState(id);
-    return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
+    return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.author ? "a" : "") + (f.passed ? "p" : "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
   }
   function flagButtonHtml(id) {
     if (!flagOfferedNow()) return "";
@@ -20282,12 +20345,13 @@ What is typed here stays in this browser.`;
   function flagLineHtml(id) {
     const f = flagState(id);
     if (!f) return "";
+    if (f.passed) return replyLine("e-line-flag", ICON_FLAG + esc(t("The team leader has passed this on to the catalog's author.")) + (f.note ? " <q>" + esc(f.note) + "</q>" : ""), lineAct("unflag", t("Take it back")));
     if (f.state === "sent") return replyLine(
       "e-line-flag",
       ICON_FLAG + esc(t("With the team leader")) + (f.note ? ": <q>" + esc(f.note) + "</q>" : ""),
       lineAct("note", f.note ? t("Change the note") : t("Add a note")) + lineAct("unflag", t("Take it back"))
     );
-    return replyLine("e-line-ans", ICON_FLAG + esc(f.outcome === "changed" ? t("The team leader has corrected this reply.") : t("The team leader has looked and left it as it is.")), lineShut("seen"));
+    return replyLine("e-line-ans", ICON_FLAG + esc(f.outcome === "changed" ? f.author ? t("The catalog's author has changed this reply.") : t("The team leader has corrected this reply.") : f.outcome === "unlisted" ? t("The team no longer uses this catalog, so this will not be answered.") : f.author ? t("The catalog's author has looked and left it as it is.") : t("The team leader has looked and left it as it is.")), lineShut("seen"));
   }
   function flagLineAct(id, act) {
     if (act === "note") {
@@ -20398,7 +20462,7 @@ What is typed here stays in this browser.`;
     let back = false, note = null;
     const b = flagBubble(
       id,
-      '<h3 id="eFlagT">' + esc(again ? t("Note to the team leader") : t("Sent to the team leader")) + "</h3><p>" + esc(t("The answer comes with the team's next revision.")) + '</p><input type="text" class="e-flag-note" maxlength="500" value="' + esc(f.note || "") + '" placeholder="' + esc(hint) + '" aria-label="' + esc(hint) + '" spellcheck="false" autocomplete="off"><div class="tour-actions"><button type="button" class="btn" data-flag="back">' + esc(t("Take it back")) + '</button><button type="button" class="btn primary" data-flag="done">' + esc(t("Done")) + "</button></div>",
+      '<h3 id="eFlagT">' + esc(again ? t("Note to the team leader") : t("Sent to the team leader")) + "</h3><p>" + esc(t("The answer is shown under the reply.")) + '</p><input type="text" class="e-flag-note" maxlength="500" value="' + esc(f.note || "") + '" placeholder="' + esc(hint) + '" aria-label="' + esc(hint) + '" spellcheck="false" autocomplete="off"><div class="tour-actions"><button type="button" class="btn" data-flag="back">' + esc(t("Take it back")) + '</button><button type="button" class="btn primary" data-flag="done">' + esc(t("Done")) + "</button></div>",
       () => replyText(id) || buttonOf(id),
       372,
       (pressing) => {
@@ -21197,20 +21261,23 @@ What is typed here stays in this browser.`;
     slugCat: () => slugCat,
     uid: () => uid
   });
-  function uid(prefix) {
-    return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  }
-  function newCatalogId() {
-    const a = "abcdefghijklmnopqrstuvwxyz0123456789", n = 16;
+  function randomChars(n) {
+    const a = "abcdefghijklmnopqrstuvwxyz0123456789";
     let r = null;
     try {
       r = crypto.getRandomValues(new Uint8Array(n));
     } catch (e) {
       r = null;
     }
-    let out = "c-";
-    for (let i = 0; i < n; i++) out += a[(r ? r[i] : Math.floor(Math.random() * 256)) % a.length];
+    let out = "";
+    for (let i = 0; i < n; i++) out += a[(r ? r[i] : Math.floor(Math.random() * 256)) % (i ? a.length : 26)];
     return out;
+  }
+  function uid(prefix) {
+    return prefix + randomChars(16);
+  }
+  function newCatalogId() {
+    return "c-" + randomChars(16);
   }
   function slugCat(name) {
     const s = String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 28);
@@ -46105,6 +46172,7 @@ What is typed here stays in this browser.`;
   function wireHostCatalogWatch() {
     wireCatalogRevision();
     setTimeout(paintCatWaiting, 0);
+    eOnTeamSaid(settleSaid);
     const h = typeof window !== "undefined" && window.E_HOST || null;
     if (!h || typeof h.onCatalogFile !== "function") return;
     eCatalog();

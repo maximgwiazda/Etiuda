@@ -59,6 +59,7 @@ const REASONS = Object.freeze({
   "door-full": "The team's door is full for the moment, so the request was not taken.",
   "trial-over-paid": "This team's licence is paid and has not ended, so a trial's grant was not taken.",
   "author-ended": "The team's leader has not let that key send that catalog, or no longer does, so the file was left out.",
+  "passed-full": "As much is already kept for the authors of this team's catalogs as one team may have at a time.",
 });
 
 function refusal(reason) {
