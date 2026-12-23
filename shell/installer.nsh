@@ -1079,6 +1079,10 @@
     Push $R9
     StrCpy $R8 $APPDATA
     !insertmacro etiudaAsUser etiudaDeskDataRun
+    # What the person's instance left, handed back in $R8: its own variables are not seen here.
+    ${If} $R9 == "ran"
+      StrCpy $etiudaKeptFolder $R8
+    ${EndIf}
     ${If} $R9 != "ran"
       # An elevated instance whose hand-off to the person's failed clears nothing: never the administrator's own profile in its place.
       ${If} $R9 == "same"
@@ -1092,6 +1096,12 @@
     ${EndIf}
     Pop $R9
     Pop $R8
+    # A folder left with catalogs in it is named on the last page, where no stronger note is set.
+    ${If} $etiudaKeptFolder != ""
+      ${If} $etiudaKeptNote == ""
+        StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaCatalogsKept)$\r$\n$etiudaKeptFolder"
+      ${EndIf}
+    ${EndIf}
     ${If} $installMode == "all"
       SetShellVarContext all
     ${EndIf}
@@ -2407,6 +2417,8 @@ Var RemoveDataAsked
 # The last page's own text, and under it a note where ticked data was kept, or a failed hand-off leaves that unknown.
 Var etiudaKeptNote
 !define MUI_FINISHPAGE_TEXT "$(MUI_UNTEXT_FINISH_INFO_TEXT)$etiudaKeptNote"
+# The folder of Documents that Remove my data left with catalogs in it, "" where none.
+Var etiudaKeptFolder
 !ifndef ETIUDA_FAIL_LOG
   !define ETIUDA_FAIL_LOG "etiuda-setup-failure.log"
 !endif
@@ -2452,6 +2464,7 @@ Var etiudaKeptNote
     StrCpy $R9 "same"
   ${Else}
     !insertmacro etiudaDeskDataClear
+    StrCpy $R8 $etiudaKeptFolder
     StrCpy $R9 "ran"
   ${EndIf}
   ${If} $installMode == "all"
@@ -2686,6 +2699,7 @@ Var etiudaKeptNote
     LangString RemoveDataBox ${ID} "Usuń także dane z tego komputera"
     LangString RemoveDataLine ${ID} "Katalogi zapisane w samodzielnie wybranym folderze nie zostaną usunięte."
     LangString etiudaDataKept ${ID} "Dane pozostały na tym komputerze."
+    LangString etiudaCatalogsKept ${ID} "W tym folderze mogły pozostać katalogi lub wprowadzone w nich zmiany:" ; the copywriter's words
     LangString etiudaDataKeptOtherAccount ${ID} "Dane pozostały na tym komputerze, ponieważ program odinstalowano z innego konta Windows niż to, które jest zalogowane."
     LangString etiudaDataMayBeKept ${ID} "Dane mogły pozostać na tym komputerze."
   !else
@@ -2709,6 +2723,7 @@ Var etiudaKeptNote
     LangString RemoveDataBox ${ID} "Remove my data"
     LangString RemoveDataLine ${ID} "Catalogs in a folder you chose are not removed."
     LangString etiudaDataKept ${ID} "Your data is still on this computer."
+    LangString etiudaCatalogsKept ${ID} "Some catalogs, or changes made to them, may still be in this folder:" ; the copywriter's words
     LangString etiudaDataKeptOtherAccount ${ID} "Your data is still on this computer, because the uninstall ran under a different Windows account from the one signed in."
     LangString etiudaDataMayBeKept ${ID} "Your data may still be on this computer."
   !endif
@@ -2766,6 +2781,8 @@ Var etiudaKeptNote
   # removed as itself, never a folder; only where no desk file names a catalog folder or a team and neither Etiuda nor catalogs is a
   # link. desks\ stays whole: Reset takes this desk's own folders there by a hash of its keys, which this cannot read. Each folder goes once empty. Only the shipped desk's: a
   # test build shares the folder with it.
+  # What stays is logged, catalogs\ with anything in it and desks\ with a desk's own words, and $etiudaKeptFolder takes the one path
+  # the last page names: Documents\Etiuda for both.
   !if "${APP_ID}" == "app.etiuda.desktop"
   Function un.ClearDeskDocs
     Push $R0
@@ -2820,12 +2837,202 @@ Var etiudaKeptNote
     unDocsLast:
       RMDir $R0
     unDocsDone:
+      StrCpy $R2 ""
+      Push "$DOCUMENTS\Etiuda\catalogs"
+      Call un.etiudaHolds
+      Pop $R1
+      StrCmp $R1 "1" 0 unDocsWords
+        Push "$DOCUMENTS\Etiuda\catalogs"
+        Call un.etiudaKeptLog
+        Push "$DOCUMENTS\Etiuda\catalogs"
+        Call un.etiudaCatalogIn
+        Pop $R1
+        StrCmp $R1 "1" 0 unDocsWords
+        StrCpy $R2 "$DOCUMENTS\Etiuda\catalogs"
+    unDocsWords:
+      Call un.DeskWordsLeft
+      Pop $R1
+      StrCmp $R1 "1" 0 unDocsNamed
+      Push "$DOCUMENTS\Etiuda\desks"
+      Call un.etiudaKeptLog
+      StrCmp $R2 "" 0 unDocsBoth
+      StrCpy $R2 "$DOCUMENTS\Etiuda\desks"
+      Goto unDocsNamed
+    unDocsBoth:
+      StrCpy $R2 "$DOCUMENTS\Etiuda"
+    unDocsNamed:
+      StrCpy $etiudaKeptFolder $R2
       Pop $R5
       Pop $R4
       Pop $R3
       Pop $R2
       Pop $R1
       Pop $R0
+  FunctionEnd
+  # "1" on the stack where the folder on it is there and holds an entry, or cannot be listed; "0" where it is empty, not there, no
+  # folder or a link leading nowhere. A link to a folder is read through, and nothing is changed.
+  Function un.etiudaHolds
+    Exch $R0
+    Push $R1
+    Push $R2
+    Push $R3
+    StrCpy $R3 "0"
+    System::Call 'kernel32::GetFileAttributesW(w R0) i .R1'
+    IntCmp $R1 -1 unHoldsSaid
+    IntOp $R1 $R1 & 0x10
+    IntCmp $R1 0 unHoldsSaid
+    ClearErrors
+    FindFirst $R1 $R2 "$R0\*.*"
+    IfErrors unHoldsUnlisted
+    unHoldsEach:
+      StrCmp $R2 "" unHoldsClose
+      StrCmp $R2 "." unHoldsNext
+      StrCmp $R2 ".." unHoldsNext
+      StrCpy $R3 "1"
+      Goto unHoldsClose
+    unHoldsNext:
+      FindNext $R1 $R2
+      Goto unHoldsEach
+    unHoldsUnlisted:
+      # Opened through its link, a folder that only cannot be listed opens; one that is not there is not found (2 or 3).
+      System::Call 'kernel32::CreateFileW(w R0, i 0, i 7, p 0, i 3, i 0x02000000, p 0) i .R2 ?e'
+      Pop $R1
+      StrCpy $R3 "1"
+      StrCmp $R2 "-1" 0 unHoldsOpened
+      IntCmp $R1 2 unHoldsNowhere
+      IntCmp $R1 3 unHoldsNowhere
+      Goto unHoldsSaid
+    unHoldsNowhere:
+      StrCpy $R3 "0"
+      Goto unHoldsSaid
+    unHoldsOpened:
+      System::Call 'kernel32::CloseHandle(i R2)'
+      Goto unHoldsSaid
+    unHoldsClose:
+      FindClose $R1
+    unHoldsSaid:
+    StrCpy $R0 $R3
+    Pop $R3
+    Pop $R2
+    Pop $R1
+    Exch $R0
+  FunctionEnd
+  # "1" on the stack where the folder on it holds a catalog (*.ec) itself or in a folder of it, or a folder there cannot be listed;
+  # "0" otherwise. A link inside is never entered, nor a folder more than eight deep.
+  Var etiudaDepth
+  Function un.etiudaCatalogIn
+    Exch $R0
+    Push $R1
+    Push $R2
+    Push $R3
+    Push $R4
+    Push $R5
+    StrCpy $R3 "0"
+    ClearErrors
+    FindFirst $R1 $R2 "$R0\*.*"
+    IfErrors unCatalogUnlisted
+    unCatalogEach:
+      StrCmp $R2 "" unCatalogClose
+      StrCmp $R2 "." unCatalogNext
+      StrCmp $R2 ".." unCatalogNext
+      StrCpy $R5 "$R0\$R2"
+      System::Call 'kernel32::GetFileAttributesW(w R5) i .R4'
+      IntCmp $R4 -1 unCatalogFile
+      IntOp $R4 $R4 & 0x410
+      IntCmp $R4 0x410 unCatalogNext
+      IntCmp $R4 0x10 0 unCatalogFile unCatalogFile
+      IntCmp $etiudaDepth 8 unCatalogNext 0 unCatalogNext
+      IntOp $etiudaDepth $etiudaDepth + 1
+      Push $R5
+      Call un.etiudaCatalogIn
+      Pop $R3
+      IntOp $etiudaDepth $etiudaDepth - 1
+      StrCmp $R3 "1" unCatalogClose unCatalogNext
+    unCatalogFile:
+      StrCpy $R4 $R2 "" -3
+      StrCmp $R4 ".ec" 0 unCatalogNext
+      StrCpy $R3 "1"
+      Goto unCatalogClose
+    unCatalogNext:
+      FindNext $R1 $R2
+      Goto unCatalogEach
+    unCatalogUnlisted:
+      StrCpy $R3 "1"
+      Goto unCatalogSaid
+    unCatalogClose:
+      FindClose $R1
+    unCatalogSaid:
+    StrCpy $R0 $R3
+    Pop $R5
+    Pop $R4
+    Pop $R3
+    Pop $R2
+    Pop $R1
+    Exch $R0
+  FunctionEnd
+  # "1" on the stack where a folder of a desk's under Documents\Etiuda\desks holds that person's own words, or cannot be listed: a
+  # catalog of the desk's (its changes, replies and notes), so any *.ec but in-use.ec. Its figures, seat and join request are not.
+  Function un.DeskWordsLeft
+    Push $R0
+    Push $R1
+    Push $R2
+    Push $R3
+    Push $R4
+    Push $R5
+    Push $R6
+    StrCpy $R0 "$DOCUMENTS\Etiuda\desks"
+    StrCpy $R6 "0"
+    Push $R0
+    Call un.etiudaHolds
+    Pop $R4
+    StrCmp $R4 "1" 0 unWordsSaid
+    ClearErrors
+    FindFirst $R1 $R2 "$R0\*.*"
+    IfErrors unWordsUnlisted
+    unWordsDesk:
+      StrCmp $R2 "" unWordsClose
+      StrCmp $R2 "." unWordsNextDesk
+      StrCmp $R2 ".." unWordsNextDesk
+      StrCpy $R3 "$R0\$R2"
+      System::Call 'kernel32::GetFileAttributesW(w R3) i .R4'
+      IntOp $R4 $R4 & 0x410
+      IntCmp $R4 0x10 0 unWordsNextDesk unWordsNextDesk
+      ClearErrors
+      FindFirst $R4 $R5 "$R3\*.*"
+      IfErrors unWordsFound
+      unWordsFile:
+        StrCmp $R5 "" unWordsFilesDone
+        StrCmp $R5 "in-use.ec" unWordsNextFile
+        StrCpy $R3 $R5 "" -3
+        StrCmp $R3 ".ec" 0 unWordsNextFile
+        StrCpy $R6 "1"
+        Goto unWordsFilesDone
+      unWordsNextFile:
+        FindNext $R4 $R5
+        Goto unWordsFile
+      unWordsFilesDone:
+      FindClose $R4
+      StrCmp $R6 "1" unWordsClose
+    unWordsNextDesk:
+      FindNext $R1 $R2
+      Goto unWordsDesk
+    unWordsFound:
+      StrCpy $R6 "1"
+      Goto unWordsClose
+    unWordsUnlisted:
+      StrCpy $R6 "1"
+      Goto unWordsSaid
+    unWordsClose:
+      FindClose $R1
+    unWordsSaid:
+    StrCpy $R0 $R6
+    Pop $R6
+    Pop $R5
+    Pop $R4
+    Pop $R3
+    Pop $R2
+    Pop $R1
+    Exch $R0
   FunctionEnd
   # "1" on the stack where a desk file under any of the desk's folder names names a catalog folder (eCatalogFolder), is there
   # and cannot be read, or the search could not run; "0" where none does. Any
@@ -2940,7 +3147,7 @@ Var etiudaKeptNote
     unOwnNot:
     StrCpy $R0 "0"
     Push "the data of the Windows account this copy was installed for"
-    Call un.etiudaLeftLog
+    Call un.etiudaKeptLog
     StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaDataKept)"
     unOwnDone:
     Pop $R2
@@ -2989,7 +3196,7 @@ Var etiudaKeptNote
   unSessionNot:
     StrCpy $R0 "0"
     Push "the data of the account running this uninstall, which may not be the one signed in here"
-    Call un.etiudaLeftLog
+    Call un.etiudaKeptLog
   unSessionDone:
     Pop $R6
     Pop $R5
@@ -2999,9 +3206,21 @@ Var etiudaKeptNote
     Pop $R1
     Exch $R0
   FunctionEnd
-  # WHAT REMOVE MY DATA COULD NOT TAKE, the entry on the stack, is named in the failure log (etiudaFailLog's file, in the temp folder
-  # of the account that ran the removal), one block an entry; the uninstall goes on and ends as it would have.
+  # WHAT REMOVE MY DATA LEFT is named in the failure log (etiudaFailLog's file, in the temp folder of the account that ran the
+  # removal), the entry on the stack, one block an entry: what it could not remove, or what it kept on purpose.
   Function un.etiudaLeftLog
+    Exch $R0
+    Push "step: $R0 could not be removed"
+    Call un.etiudaLogLine
+    Pop $R0
+  FunctionEnd
+  Function un.etiudaKeptLog
+    Exch $R0
+    Push "was kept: $R0"
+    Call un.etiudaLogLine
+    Pop $R0
+  FunctionEnd
+  Function un.etiudaLogLine
     Exch $R0
     Push $R1
     Push $R2
@@ -3027,7 +3246,7 @@ Var etiudaKeptNote
       FileWrite $R7 "${PRODUCT_NAME} uninstall left data$\r$\n"
       FileWrite $R7 "time: $R1-$R2-$R3 $R4:$R5:$R6$\r$\n"
       FileWrite $R7 "code: 0$\r$\n"
-      FileWrite $R7 "step: $R0 could not be removed$\r$\n"
+      FileWrite $R7 "$R0$\r$\n"
       FileWrite $R7 "windows: none$\r$\n$\r$\n"
       FileClose $R7
     unLeftLogDone:
@@ -3165,7 +3384,26 @@ Var etiudaKeptNote
   !define MUI_PAGE_CUSTOMFUNCTION_LEAVE TurnResume # plant:turn-files-resume
 !macroend
 !macro customUninstallPage
-  !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.TurnResume # plant:turn-unfinish-resume
+  # A folder's path in the note wraps inside its label and an & in it shows: SS_EDITCONTROL and SS_NOPREFIX on the page's statics.
+  Function un.etiudaFinishShow
+    Push $0
+    Push $1
+    StrCpy $0 0
+    unShowPage:
+      FindWindow $0 "#32770" "" $HWNDPARENT $0
+      IntCmp $0 0 unShowDone
+      StrCpy $1 0
+    unShowStatic:
+      FindWindow $1 "Static" "" $0 $1
+      IntCmp $1 0 unShowPage
+      ${NSD_AddStyle} $1 0x2080
+      Goto unShowStatic
+    unShowDone:
+    Pop $1
+    Pop $0
+    Call un.TurnResume # plant:turn-unfinish-resume
+  FunctionEnd
+  !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.etiudaFinishShow
   !define MUI_PAGE_CUSTOMFUNCTION_LEAVE un.TurnStill # plant:turn-unfinish-still
 !macroend
 # THE INSTALLER'S FINISH PAGE IS THE TEMPLATE'S OWN, line for line (tests/install-plan-selftest.js 18b holds the copy), with a
