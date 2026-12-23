@@ -4483,6 +4483,11 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx:not(.lm) .set-ctl{flex:1 1 auto;min-width:0;justify-content:flex-start}
 .sx:not(.lm) .set-ctl>.set-seg,.sx:not(.lm) .set-ctl>select,.sx:not(.lm) .set-ctl>input[type=text]{flex:1 1 auto;min-width:0}
 .sx:not(.lm) .set-seg{grid-auto-columns:minmax(0,1fr)}
+/* A choice of two or three is the small control at the row's right, its words giving way first; where it cannot stand beside
+   them it keeps its size and the right edge. Size, a longer scale, keeps the row. */
+.sx:not(.lm) .set-row:not([data-row=size]):has(>.set-ctl>.set-seg:is([data-n="2"],[data-n="3"]))>.set-label{flex-basis:min(160px,calc(100% - 42px))}
+.sx:not(.lm) .set-row:not([data-row=size])>.set-ctl:has(>.set-seg:is([data-n="2"],[data-n="3"])){flex:0 1 auto;margin-left:auto}
+.sx:not(.lm) .set-row:not([data-row=size])>.set-ctl>.set-seg:is([data-n="2"],[data-n="3"]){flex:0 1 auto}
 /* At the wide margins a 546px window's row cannot hold Light, Dark and System in Polish on one line. */
 @media (max-width:720px){
   .sx:not(.lm) .sx-page{padding-left:20px;padding-right:20px}
