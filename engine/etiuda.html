@@ -25566,6 +25566,7 @@ What is typed here stays in this browser.`;
     edMinimise: () => edMinimise,
     edNavHtml: () => edNavHtml,
     edOpenNow: () => edOpenNow,
+    edRelang: () => edRelang,
     edReopen: () => edReopen,
     edReopenHere: () => edReopenHere,
     edResting: () => edResting,
@@ -27025,6 +27026,7 @@ What is typed here stays in this browser.`;
       edActiveWin.kind = cfg.place;
       edActiveWin.lines = cfg.lines;
       edActiveWin.restore = cfg.restore;
+      edActiveWin.lang = uiLang();
       edActiveWin.at = eLayer();
       edActiveWin.entry = entry;
       edFrontHist(edActiveWin);
@@ -27120,6 +27122,7 @@ What is typed here stays in this browser.`;
     if (edRest) edFocusOn(h.desk && document.contains(h.desk) ? h.desk : null);
     else edFocusOn(h.focus && modalCard.contains(h.focus) ? h.focus : modalCard);
     edReopenDue();
+    edRelang();
   }
   function wireFabArrival() {
     const stack = document.getElementById("fabStack");
@@ -27526,6 +27529,55 @@ What is typed here stays in this browser.`;
         edPanelClean(r.shell);
       }
     });
+  }
+  function edDrawAgain(inHand) {
+    const again = edAgain;
+    if (!again) return;
+    const typed2 = edDirty() ? edTyped() : null, base = edBaseTyped, edition = edEditionReset;
+    const view = edViewOf(modalCard, inHand ? edFieldIn(modalCard, document.activeElement) : edEdFocus);
+    const note = modalCard.querySelector(":scope > .modal-note");
+    edSelfRedraw(again);
+    if (typed2) edPutBack(typed2, base);
+    edViewBack(view);
+    edEdFocus = view && view.at ? modalCard.querySelector("#" + cssEsc(view.at.key)) : null;
+    const panel = modalCard.querySelector(".edp");
+    if (panel) {
+      panel.edLastField = edEdFocus;
+      panel.edNoCaret = !inHand;
+    }
+    if (note) {
+      modalCard.querySelector(":scope > h2").after(note);
+      translateTree(note);
+    }
+    edEditionReset = edition;
+    refreshDialogReset();
+  }
+  function edRelang() {
+    const front = edActiveWin;
+    if (!front || edHeld || modalEl.hidden) return;
+    const lang2 = uiLang();
+    const due = edWins.filter((r) => r.lang !== lang2 && r.at === eLayer() && !(r === front ? edGone : r.state && r.state.gone));
+    if (!due.length) return;
+    edShowEnd();
+    const at = document.activeElement, inFront = !!at && modalCard.contains(at);
+    const outside = at && !inFront ? at : null;
+    const mins = edWins.map((r) => r.min);
+    const others = due.filter((r) => r !== front);
+    others.forEach((r) => {
+      edShelve();
+      edUnshelve(r);
+      edDrawAgain(false);
+    });
+    if (others.length) {
+      edShelve();
+      edUnshelve(front);
+    }
+    if (due.indexOf(front) > -1) edDrawAgain(inFront);
+    edWins.forEach((r, i) => {
+      r.min = mins[i];
+    });
+    edPlaceSync();
+    if (outside && document.contains(outside)) edFocusOn(outside);
   }
   function edAlreadyOpen(kind2, entry) {
     if (entry == null || modalEl.hidden) return false;
@@ -38569,6 +38621,10 @@ What is typed here stays in this browser.`;
       }
     });
     translateChrome();
+    try {
+      edRelang();
+    } catch (e) {
+    }
     try {
       refreshDialogName();
     } catch (e) {

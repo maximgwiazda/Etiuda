@@ -20,6 +20,7 @@
  *   facts-undo               Quick facts dropped by Esc or Cancel come back by Undo
  *   reset-undo               Reset of a reply's or a scenario's saved edit is taken back by Undo
  *   rename-language          the Library's category row writes the name in the language it shows
+ *   ed-relang                an editor open or minimised as the interface language changes is drawn in it, its typing and place kept
  *   facts-edition            an edited Quick facts takes the new edition's words in, keeping the desk's own
  *   facts-own, facts-none, facts-blank  only what the desk wrote stays of an edited Quick facts over a revision, and a clash is said
  *   facts-draft              an edit not yet saved takes the revision's words in at Save
@@ -48,7 +49,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 36;
+const EXPECTED = 38;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -377,6 +378,16 @@ async function main() {
       "facts-kept-" + by + " typing in Quick facts kept over the desk's end takes in what changed meanwhile, line by line, and Save writes nothing newer over", r);
   }
   {
+    const r = await relanged();
+    const differ = (a, b) => { const x = a.split("|"), y = b.split("|"); return x.filter(w => y.indexOf(w) < 0).concat("/", y.filter(w => x.indexOf(w) < 0)).slice(0, 16); };
+    check(r.reply.words === r.freshReply && r.scenario.words === r.freshScenario,
+      "ed-relang an editor standing or minimised as the interface language changes reads as one opened in that language",
+      { reply: differ(r.reply.words, r.freshReply), scenario: differ(r.scenario.words, r.freshScenario) });
+    check(r.reply.typed === "My title|First step|Second step|parcel courier" && r.reply.hand === "me_k:6"
+      && r.scenario.typed === "My scenario" && r.scenario.hand.indexOf("ie_topic_") === 0 && /:2$/.test(r.scenario.hand),
+      "ed-relang and keeps what was typed, a step added among it, and the hand's place", { reply: [r.reply.typed, r.reply.hand], scenario: [r.scenario.typed, r.scenario.hand] });
+  }
+  {
     const r = await factsOverEdition();
     check(r.fee && !r.oldFee && r.added && r.hours && r.own,
       "facts-edition a new edition's Quick facts are seen over the desk's own edit, which is kept beside them", r);
@@ -552,6 +563,80 @@ async function renamedInPolish() {
     const polish = await page.evaluate(k => CATS[k], key);
     await page.evaluate(() => setUiLang("en"));
     return { before, polish, english: await page.evaluate(k => CATS[k], key) };
+  });
+}
+
+/* ed-relang. A new reply of two steps minimised in its Keywords section, then a new scenario left in front, each holding typing as
+   the interface language changes. Each then reads as one opened in that language. */
+const relangLab = labWith("relang", SAMPLE);
+const editorWords = page => page.evaluate(() => {
+  const card = document.getElementById("modalCard"), out = [];
+  const walk = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) { const n = walk.currentNode, s = n.nodeValue.trim(); if (s && !n.parentElement.closest("textarea, .me-mirror")) out.push(s); }
+  card.querySelectorAll("*").forEach(el => ["placeholder", "title", "aria-label"].forEach(a => { if (el.getAttribute(a)) out.push(el.getAttribute(a)); }));
+  return out.join("|");
+});
+const handNow = page => page.evaluate(() => { const at = document.activeElement; return at ? at.id + ":" + at.selectionStart : ""; });
+async function typedReply(page) {
+  await page.evaluate(() => openCardEditor(null));
+  await settle(page);
+  await page.evaluate(() => {
+    const put = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); };
+    const L = CONTENT_LANGS[0];
+    put("me_t_" + L, "My title");
+    document.querySelector('#modalCard .edp-radio[data-shape="steps"]').click();
+    put("me_body1_" + L, "First step");
+    put("me_body2_" + L, "Second step");
+    document.querySelector('#modalCard .edp-s[data-sec="keys"]').click();
+    put("me_k", "parcel courier");
+    const k = document.getElementById("me_k");
+    k.focus(); k.setSelectionRange(6, 6);
+  });
+  await settle(page);
+}
+const replyTyped = page => page.evaluate(() => ["me_t_", "me_body1_", "me_body2_"].map(f => (document.getElementById(f + CONTENT_LANGS[0]) || {}).value)
+  .concat((document.getElementById("me_k") || {}).value).join("|"));
+async function relanged() {
+  return scene(relangLab, "etiuda.html", async page => {
+    const out = {};
+    await typedReply(page);
+    await page.click("#modalMin");
+    await sleep(300);
+    await page.evaluate(() => setUiLang("pl"));
+    await settle(page);
+    await page.click("#edFab");
+    await sleep(500);
+    out.reply = { words: await editorWords(page), typed: await replyTyped(page), hand: await handNow(page) };
+    await page.evaluate(() => { edMarkClean(); closeModal(); setUiLang("en"); });
+    await sleep(300);
+    await page.evaluate(() => openIntentEditor(null));
+    await settle(page);
+    await page.evaluate(() => {
+      const e = document.getElementById("ie_topic_" + CONTENT_LANGS[0]);
+      e.value = "My scenario"; e.dispatchEvent(new Event("input", { bubbles: true }));
+      e.focus(); e.setSelectionRange(2, 2);
+    });
+    await page.evaluate(() => setUiLang("pl"));
+    await settle(page);
+    await sleep(300);
+    out.scenario = { words: await editorWords(page), typed: await page.evaluate(() => document.getElementById("ie_topic_" + CONTENT_LANGS[0]).value),
+      hand: await handNow(page) };
+    /* The same two, opened while Polish. */
+    await page.evaluate(() => { edMarkClean(); closeModal(); });
+    await sleep(300);
+    await typedReply(page);
+    out.freshReply = await editorWords(page);
+    await page.evaluate(() => { edMarkClean(); closeModal(); });
+    await sleep(300);
+    await page.evaluate(() => openIntentEditor(null));
+    await settle(page);
+    await page.evaluate(() => {
+      const e = document.getElementById("ie_topic_" + CONTENT_LANGS[0]);
+      e.value = "My scenario"; e.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await sleep(300);
+    out.freshScenario = await editorWords(page);
+    return out;
   });
 }
 
