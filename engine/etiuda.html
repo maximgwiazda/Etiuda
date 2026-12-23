@@ -18088,7 +18088,7 @@ What is typed here stays in this browser.`;
     return list2.length ? joinTopics(list2, l) : "";
   }
   function commentTokensInUse() {
-    return (cards || []).some((m) => m && /\{ACTION\}|\{SCENARIO_NOMINATIVE\}/.test(String(m.en || "") + String(m.pl || "")));
+    return (cards || []).some((m) => m && CONTENT_LANGS.some((l) => /\{ACTION\}|\{SCENARIO_NOMINATIVE\}/.test(cardText(m, "body", l))));
   }
   function joinTopics(list2, l) {
     if (list2.length < 2) return list2[0] || "";

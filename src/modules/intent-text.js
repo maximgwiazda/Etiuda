@@ -1,4 +1,4 @@
-import { cardLang, parts } from "./card-model.js";
+import { cardLang, cardText, parts } from "./card-model.js";
 import { intentArr, intentCount, CONTENT_LANGS, commentLang } from "./content-model.js";
 import { esc } from "./esc.js";
 import { dayPart, noActionText, greeting, greetTable, GREET_WORDS } from "./greeting.js";
@@ -112,7 +112,7 @@ function commentPartTopic(l,X){
    editor fields would ask for values nothing can consume - unanswerable for someone who
    has never seen the feature. They appear only once something uses them. */
 function commentTokensInUse(){
-  return (cards||[]).some(m=>m && /\{ACTION\}|\{SCENARIO_NOMINATIVE\}/.test(String(m.en||"")+String(m.pl||"")));
+  return (cards||[]).some(m=>m && CONTENT_LANGS.some(l=>/\{ACTION\}|\{SCENARIO_NOMINATIVE\}/.test(cardText(m,"body",l))));
 }
 /* Prefer a HAND-TYPED intent over the generic fallback - otherwise the typed
    subject silently became the generic word: a sentence that reads perfectly and says
