@@ -180,7 +180,7 @@ UI_STRINGS.pl={
   "Unlock - let the panel appear again when you hover the left edge":"Odblokuj: panel znów pokaże się po najechaniu na lewą krawędź",
   "Unlock - allow auto-hide on narrow windows, and allow the width to be dragged":"Odblokuj: w wąskich oknach panel będzie się chował, a jego szerokość da się zmieniać przeciąganiem",
   "Lock - stop the panel appearing on hover (Ctrl still shows it)":"Zablokuj: panel pokaże się tylko po przytrzymaniu Ctrl, nie po najechaniu",
-  "Hide the category bar, which {KEY} shows while it is hidden":"Ukryj pasek kategorii, który skrót {KEY} pokazuje, gdy jest ukryty",
+  "Hide the category bar ({KEY} to show it)":"Ukryj pasek kategorii ({KEY} pokazuje go, gdy jest ukryty)",
   "Show the category bar under the header.":"Pokaż pasek kategorii pod nagłówkiem.",
   "customer's name":"imię klienta",
   "Role":"Rola",

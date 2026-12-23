@@ -323,7 +323,7 @@ function syncSettingsMenu(){
     // Avoid formatActionChord here during early boot (scReady may still be false).
     const hold=scReady?formatActionChord("expandPills"):t("Hold Ctrl");
     pillsBtn.title = pillsWanted()
-      ? t("Hide the category bar, which {KEY} shows while it is hidden").replace("{KEY}",hold)
+      ? t("Hide the category bar ({KEY} to show it)").replace("{KEY}",hold)
       : t("Show the category bar under the header.");
   }
   if(railBtn){
