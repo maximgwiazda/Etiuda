@@ -3277,8 +3277,8 @@ if (deskOn()) try {
         /* MOVED: each step of a lapse once said its own title and body to a member ("The team's relay is due for renewal", "...is read-only until
            renewed", "...has stopped", "The relay no longer holds the team's copy", "The relay does not know the team just now", each with its body);
            a member is told one line in every step, and the notices of the team leader are Studio's. */
-        const LINE_EN = "The team is paused. The team leader has been notified.";
-        const LINE_PL = "Zespół jest wstrzymany. Powiadomiono lidera zespołu.";
+        const LINE_EN = "The team is paused.";
+        const LINE_PL = "Zespół jest wstrzymany.";
         /* The same news in the bubble, whose title is that the updates are paused. */
         const NOTE_EN = "Updates are pausedThe team leader has been notified.";
         const NOTE_PL = "Aktualizacje są wstrzymanePowiadomiono lidera zespołu.";
@@ -3316,8 +3316,8 @@ if (deskOn()) try {
         ST.lsSet("eUiLang", "en");
         const trialPl = NOTE_PL;
         const trialNotice = notice(), trialMade = lapseMade - madeB, trialSetEn = settings("en"), trialSetPl = settings("pl");
-        const trialRowEn = trialSetEn.indexOf(LINE_EN) >= 0 && trialSetEn.indexOf(TITLES[2]) < 0 && trialSetEn.indexOf("The licence or trial it came with") < 0;
-        const trialRowPl = trialSetPl.indexOf(LINE_PL) >= 0;
+        const trialRowEn = trialSetEn.indexOf(LINE_EN) >= 0 && trialSetEn.indexOf(TITLES[2]) < 0 && trialSetEn.indexOf("The licence or trial it came with") < 0 && trialSetEn.indexOf("has been notified") < 0;
+        const trialRowPl = trialSetPl.indexOf(LINE_PL) >= 0 && trialSetPl.indexOf("Powiadomiono") < 0;
         check(!!trialRow && !!trialRow.lapse && trialRow.lapse.step === "lapsed" && trialRow.lapse.until === BASE + 14 * DAYMS
           && trialRow.lapse.swept === BASE + 44 * DAYMS && trialRow.lapse.seen === false && !!paidStill && !paidStill.lapse
           && trialMade === 1 && trialNotice === trialPl && trialRowEn && trialRowPl,

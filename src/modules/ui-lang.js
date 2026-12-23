@@ -254,7 +254,7 @@ UI_STRINGS.pl={
   "Signed by its author. The team leader has accepted this catalog.":"Podpis autora. Lider zespołu przyjął ten katalog.",
   "Not signed":"Bez podpisu",
   "Teams":"Zespoły",
-  "The team is paused. The team leader has been notified.":"Zespół jest wstrzymany. Powiadomiono lidera zespołu.",
+  "The team is paused.":"Zespół jest wstrzymany.",
   "This team has ended. Its members were moved to another team leader.":"Ten zespół został rozwiązany. Jego członków przeniesiono do innego lidera zespołu.",
   "This team now has another team leader, but the organisation's IT policy keeps this computer with the previous one. The organisation's IT department can change that.":"Zespół ma teraz innego lidera zespołu, ale zasady IT organizacji zatrzymują ten komputer przy poprzednim. Zmienić to może dział IT organizacji.",
   "This team now has another team leader, who has not admitted this computer yet. Ask the new team leader to admit it.":"Zespół ma teraz innego lidera zespołu, a ten komputer nie został jeszcze przyjęty. Należy poprosić nowego lidera zespołu o przyjęcie.",

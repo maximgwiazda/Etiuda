@@ -405,9 +405,8 @@ function lapseKept(v){
   return {step:v.step, until:v.until, readOnly:v.readOnly, swept:v.swept, seen:v.seen===true};
 }
 /* The one line a team member is told of a lapse, at every step but "ended" (lapseNote); the team leader's own notices are Studio's. */
-const LAPSE_LINE="The team is paused. The team leader has been notified.";
-/* The team's row in Settings says it, for as long as the lapse lasts. A team ended on its relay has no team leader to be notified,
-   so it says the first sentence alone. */
+const LAPSE_LINE="The team is paused.";
+/* The team's row in Settings says it, for as long as the lapse lasts. A team ended on its relay says that instead. */
 function lapseNote(lapse){
   if(lapse && lapse.step==="ended") return t("This team has ended. Its members were moved to another team leader."); /* plant:lapse-ended-words */
   return t(LAPSE_LINE);
