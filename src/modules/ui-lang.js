@@ -871,6 +871,7 @@ UI_STRINGS.pl={
   "Create a new category":"Utwórz nową kategorię",
   "Move or delete replies in this category first":"Kategorię można usunąć, gdy jej odpowiedzi zostaną przeniesione albo usunięte",
   "Move or delete the replies in this category first":"Kategorię można usunąć, gdy jej odpowiedzi zostaną przeniesione albo usunięte",
+  "Move or delete its replies first: {N}.":"Najpierw należy przenieść albo usunąć jej odpowiedzi:\u00a0{N}.",
   "Delete reply":"Usuń odpowiedź",
   /* The copywriter's words, for the Library's Delete and the editors' alike, this and "Delete this intent" */
   "Delete this reply":"Usuń tę odpowiedź",
@@ -1087,7 +1088,6 @@ UI_STRINGS.pl={
   "own icon":"własna ikona",
   "automatic":"automatyczny",
   "Required":"Wymagane",
-  "Not deleted: it holds {N}. Move or delete them first.":"Nie usunięto: zawiera {N}. Najpierw należy je przenieść lub usunąć.",
   "Delete this category":"Usuń tę kategorię",
   "Names":"Nazwy",
   "Names the scenario in the list. It fills {SCENARIO_NOMINATIVE}.":"Nazwa sytuacji na liście. Wypełnia {SCENARIO_NOMINATIVE}.",

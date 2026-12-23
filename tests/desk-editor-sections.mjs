@@ -31,6 +31,10 @@
  *        entry where the revision took its own away
  *   es23 typing set aside is still in what a close confirmed keeps, while another editor's unsaved typing goes with the close
  *   es24 where the system cannot seal, typing set aside is counted by the close question with the open editors
+ *   es25 while replies stand in a category, retired ones too, its editor's Delete is grey, why and how many just to its right,
+ *        and no route deletes it
+ *   es26 the sentence moves neither Cancel nor Save and takes two lines at most on a narrow foot, in either language
+ *   es27 the last reply moved out while the editor stands: Delete lives again and the sentence is gone
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -44,7 +48,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 24;
+const EXPECTED = 27;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -60,18 +64,18 @@ const url = "file:///" + path.join(lab, "etiuda.html").replace(/\\/g, "/");
 let browser = null;
 
 /* `alone` gives the page a store of its own, so that nothing an earlier check saved is in it. */
-async function boot(viewport, alone) {
+async function boot(viewport, alone, doc, ui) {
   const page = await (alone ? await browser.createBrowserContext() : browser).newPage();
   await page.setViewport({ ...viewport, deviceScaleFactor: 1 });
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
-  await page.evaluateOnNewDocument(() => {
+  await page.evaluateOnNewDocument(ui => {
     try {
       for (const [k, v] of [["eTourDone_v3", "1"], ["eTourInvite_v3", "1"], ["eFirstSigninSeen", "1"], ["eAgent", "Bench Agent"],
-        ["eNameAsked", "1"], ["eTheme", "light"], ["eRail", "1"], ["eUiLang", "en"]]) localStorage.setItem(k, v);
+        ["eNameAsked", "1"], ["eTheme", "light"], ["eRail", "1"], ["eUiLang", ui]]) localStorage.setItem(k, v);
     } catch (e) {}
-  });
+  }, ui || "en");
   await seatPage(page);
-  await E.seedCatalog(page, SEED_CATALOG);
+  await E.seedCatalog(page, doc || SEED_CATALOG);
   await page.goto(url, { waitUntil: "load", timeout: 60000 });
   await page.waitForFunction(() => !!document.getElementById("ecYes") || document.querySelectorAll("#list .card").length > 0, { timeout: 30000 });
   if (await page.$("#ecYes")) await page.click("#ecYes");
@@ -621,6 +625,79 @@ try {
     "es23 typing set aside is still in what a close confirmed keeps, the other editor's unsaved typing gone with it",
     { said: (typing.match(/lantern|quay|harbour|"waits":true/g) || []).join(), kept: (onDisk.match(/lantern|quay|harbour/g) || []).join() });
   check(counted24.join() === "3,1", "es24 where the system cannot seal, typing set aside is counted with the open editors", counted24);
+  {
+    /* The sample with one reply of its first category retired, and every reply of its second. */
+    const sample = JSON.parse(SEED_CATALOG);
+    const [some, all] = [...new Set(sample.cards.map(c => c.shelf))];
+    const inShelf = k => sample.cards.filter(c => c.shelf === k);
+    inShelf(some)[0].retired = true;
+    inShelf(all).forEach(c => { c.retired = true; });
+    const retiring = JSON.stringify(sample), perShelf = [inShelf(some).length, inShelf(all).length];
+    const said = { en: k => "Move or delete its replies first: " + k + ".",
+      pl: k => "Najpierw należy przenieść albo usunąć jej odpowiedzi:\u00a0" + k + "." };
+    const foot = (page, key, typed) => page.evaluate(async (key, typed) => {
+      closeAllDialogs(); await new Promise(r => setTimeout(r, 300));
+      openCategoryEditor(key); await new Promise(r => setTimeout(r, 400));
+      const card = document.getElementById("modalCard"), one = s => card.querySelector(s);
+      if (typed) {
+        const el = one("input[data-l]"); el.value += " x"; el.dispatchEvent(new Event("input", { bubbles: true }));
+        await new Promise(r => setTimeout(r, 300));
+      }
+      const box = el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, mid: (r.top + r.bottom) / 2 }; };
+      const why = one(".modal-actions .ce-held"), shown = !!why && why.getClientRects().length > 0, range = document.createRange();
+      if (shown) range.selectNodeContents(why);
+      return { off: one("#ceDelete").disabled, why: shown ? why.textContent : "",
+        lines: shown ? new Set([...range.getClientRects()].map(r => Math.round(r.top))).size : 0,
+        del: box(one("#ceDelete")), at: shown ? box(why) : null, reset: box(one("#ceReset")), cancel: box(one("#ceCancel")), save: box(one("#ceSave")) };
+    }, key, !!typed);
+    const empty = page => page.evaluate(async () => {
+      closeAllDialogs(); await new Promise(r => setTimeout(r, 300));
+      openCategoryEditor(null, true); await new Promise(r => setTimeout(r, 300));
+      const el = document.querySelector("#modalCard #ce_name_en, #modalCard input[data-l=en]");
+      el.value = "Harbour"; el.dispatchEvent(new Event("input", { bubbles: true }));
+      document.querySelector("#modalCard #ceSave").click(); await new Promise(r => setTimeout(r, 600));
+      return Object.keys(pack.customCats)[0];
+    });
+    const hd = await boot({ width: 1600, height: 1000 }, true, retiring);
+    const bare = await empty(hd);
+    const full = await foot(hd, some), asleep = await foot(hd, all), free = await foot(hd, bare);
+    const refused = await hd.evaluate(k => { closeAllDialogs(); return { removed: removeCategory(k), kept: CATS[k] !== undefined }; }, all);
+    const beside = f => !!f.at && f.at.left >= f.del.right && f.at.left - f.del.right < 16 && Math.abs(f.at.mid - f.del.mid) < 6 && f.reset.left >= f.at.right;
+    check(full.off && full.why === said.en(perShelf[0]) && beside(full) && asleep.off && asleep.why === said.en(perShelf[1]) && beside(asleep)
+        && !free.off && free.why === "" && !refused.removed && refused.kept,
+      "es25 replies stand in a category, retired ones too: Delete grey, why just to its right, and no route deletes it",
+      { perShelf, full: [full.off, full.why, full.del, full.at, full.reset], asleep: [asleep.off, asleep.why], free: [free.off, free.why], refused });
+    const widths = [];
+    for (const ui of ["en", "pl"]) {
+      const page = ui === "en" ? hd : await boot({ width: 1600, height: 1000 }, true, retiring, "pl");
+      const none = ui === "en" ? bare : await empty(page);
+      /* 530 is the window at its narrowest; a name typed over brings the status word into the foot. */
+      for (const [width, typed] of [1600, 640, 530].flatMap(w => [[w, false], [w, true]])) {
+        await page.setViewport({ width, height: 900, deviceScaleFactor: 1 }); await sleep(300);
+        const held = await foot(page, some, typed), off = await foot(page, none, typed);
+        widths.push({ ui, width, typed, why: held.why === said[ui](perShelf[0]), lines: held.lines,
+          moved: ["cancel", "save"].filter(k => Math.abs(held[k].left - off[k].left) > 0.5 || Math.abs(held[k].top - off[k].top) > 0.5),
+          over: !!held.at && (held.at.left < held.del.right || held.reset.left < held.at.right || held.at.top < held.cancel.top - 8 || held.at.bottom > held.cancel.bottom + 8) });
+      }
+      if (ui === "pl") await page.close();
+    }
+    check(widths.every(w => w.why && w.lines >= 1 && w.lines <= 2 && !w.moved.length && !w.over),
+      "es26 the sentence moves neither Cancel nor Save and takes two lines at most, at every width, in either language", widths);
+    await hd.setViewport({ width: 1600, height: 1000, deviceScaleFactor: 1 }); await sleep(300);
+    const before27 = await foot(hd, some);
+    await hd.evaluate((from, to) => {
+      [...cards, ...retiredCards()].filter(c => c.c === from).forEach(c => { pack.overrides[c.id] = { c: to }; });
+      rebuildCards(); render();
+    }, some, bare);
+    await sleep(500);
+    const after27 = await hd.evaluate(() => {
+      const card = document.getElementById("modalCard"), why = card.querySelector(".ce-held");
+      return { off: card.querySelector("#ceDelete").disabled, shown: !!why && why.getClientRects().length > 0 };
+    });
+    await hd.close();
+    check(before27.off && !after27.off && !after27.shown,
+      "es27 the last reply moved out while the editor stands: Delete lives again and the sentence is gone", { before: before27.off, after27 });
+  }
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}

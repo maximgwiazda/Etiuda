@@ -2,7 +2,7 @@ import { refreshCatRoles } from "./cat-roles.js";
 import { CATS, CONTENT_LANGS, STARTER_CATS, starterDesk } from "./content-model.js";
 import { CAT_LABELS_BY_LANG } from "./icons.js";
 import { v2CatKey } from "./catalog-v2.js";
-import { BASE_CATS, pack, savePack, packSnapshot, packUndoFor } from "./pack.js";
+import { BASE_CATS, pack, savePack, packSnapshot, packUndoFor, retiredCards } from "./pack.js";
 import { lyGet, lySet } from "./storage.js";
 import { uiLang, t, toast, offerUndo } from "./ui-lang.js";
 import { cardCounts, setCatOrder, catOrder, setCats, cats } from "./app-state.js";
@@ -54,6 +54,8 @@ function applyCatsToGlobal(){
   // Roles name categories, so they are re-resolved whenever the category set changes
   refreshCatRoles();
 }
+/* The replies standing in a category, put away and retired ones included: while one does, it is not deleted. */
+function categoryHeld(k){ return (cardCounts[k]||0)+retiredCards().filter(m=>m.c===k).length; }
 /** Delete an empty category. Empty-only everywhere, so no path silently destroys contents.
  *  No special-category guard: a category carries no roles, and the empty-only rule is what
  *  actually guards content. */
@@ -61,7 +63,7 @@ function removeCategory(k, from, also){
   if(!k) return false;
   from=from||originAmong([['[data-delcat="'+cssEsc(k)+'"]'], ['#pills [data-k="'+cssEsc(k)+'"]', "#pills [data-k]"]],
     ()=>document.getElementById("pills"));   /* as removeCard reads it (favourites.js) */
-  if(cardCounts[k]){ toast("Move or delete the replies in this category first"); return false; }
+  if(categoryHeld(k)){ toast("Move or delete the replies in this category first"); return false; }
   const was=packSnapshot(), wasOrder=catOrder.slice();
   if(pack.customCats && pack.customCats[k]) delete pack.customCats[k];
   else {
@@ -105,5 +107,5 @@ export {
   catCatalogLabel,
   loadCatOrder,
   applyCatsToGlobal,
-  removeCategory
+  categoryHeld, removeCategory
 };
