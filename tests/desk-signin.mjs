@@ -7976,7 +7976,7 @@ if (!PLANTS_OFF) {
   /* B-3a2b plants: stop's instant flush and door raise, shell picker hide, and browser build's door. */
   await plantWire("dsgp21", ["  try{ eDeskFlush(); }catch(e){} /* plant:stop-flush */\n", ""], "stopInstant");
   await plantWire("dsgp22", ["  landDoor(); /* plant:stop-raise-door */\n", ""], "stopInstant");
-  await plantWire("dsgp23", ["  if (!signinWorksNow()) hidePicker(false); /* plant:stop-hide-picker */\n", ""], "stopHidePickerShell");
+  await plantWire("dsgp23", ["  if (!signinWorksNow()) hidePicker(false); /* plant:stop-hide-picker */", "  if (false) hidePicker(false);"], "stopHidePickerShell");
   await plantWire("dsgp24", ["    if(!signinHost()) return true; /* plant:door-due-browser */\n", ""], "browserDoor");
   await plantWire("dsgp25", ["  if(!signinHost()) return true; /* plant:door-holds-browser */\n", ""], "browserDoor");
   await plantWire("dsgp26", ["  if(!signinHost()){ el.innerHTML=doorBrowserHtml(); hugDottedGround(el); return; } /* plant:door-paint-browser */\n", ""], "browserDoor");
