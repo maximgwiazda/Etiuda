@@ -17095,6 +17095,7 @@ What is typed here stays in this browser.`;
     if (w < TAB_TAG_W) front.dataset.narrow = "";
     else delete front.dataset.narrow;
     const words = document.createRange();
+    if (!words || typeof words.selectNodeContents !== "function") return 0;
     words.selectNodeContents(span);
     const text = words.getBoundingClientRect().width;
     return text ? Math.min(210, Math.ceil(front.getBoundingClientRect().width - span.clientWidth + text) + 1) : 0;
@@ -29214,6 +29215,9 @@ What is typed here stays in this browser.`;
     void el.offsetHeight;
     const two = pillsTwoLines(el);
     const full = pillsWrapHeight(el);
+    const kids = Array.from(el.children), top = kids[0].offsetTop;
+    let end = 0;
+    for (const c of kids) if (c.offsetTop > top && c.offsetTop < two) end = Math.max(end, c.offsetLeft + c.offsetWidth || 0);
     slot.style.removeProperty("--pills-full");
     if (slot.style.getPropertyValue("--pills-2line") !== two + "px") slot.style.setProperty("--pills-2line", two + "px");
     if (full > two + 1) {
@@ -29224,10 +29228,10 @@ What is typed here stays in this browser.`;
       void el.offsetHeight;
       slot.classList.remove("pills-measuring");
       slot.style.setProperty("--pills-full", openH + "px");
-      let end = 0;
-      for (const c of el.children) if (c.offsetTop > el.firstElementChild.offsetTop && c.offsetTop < two) end = Math.max(end, c.offsetLeft + c.offsetWidth);
-      if (end) el.style.setProperty("--pills-end", end + "px");
-      else el.style.removeProperty("--pills-end");
+      if (el.style) {
+        if (end) el.style.setProperty("--pills-end", end + "px");
+        else el.style.removeProperty("--pills-end");
+      }
     }
     if (keepExpand) slot.classList.add("pills-expand");
   }

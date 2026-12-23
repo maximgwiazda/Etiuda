@@ -1297,6 +1297,7 @@ function frontTabNeed(front, w){
   if(!span || typeof document.createRange!=="function") return 0;
   if(w<TAB_TAG_W) front.dataset.narrow=""; else delete front.dataset.narrow;
   const words=document.createRange();
+  if(!words || typeof words.selectNodeContents!=="function") return 0;
   words.selectNodeContents(span);
   const text=words.getBoundingClientRect().width;
   return text ? Math.min(210, Math.ceil(front.getBoundingClientRect().width-span.clientWidth+text)+1) : 0;
