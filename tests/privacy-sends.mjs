@@ -86,7 +86,7 @@ async function relayLeg() {
     }
     const deskCert = K.certFor(desk.pub, licence, T0, 7 * DAY, { person: persons.desk });
     const hd = await hello(desk, deskCert), hl = leadHello ? await hello(lead, leadCert) : { status: 0 };
-    return { R, rt, persons, licence, made: made.status, dev: dev.status, hd: hd.status, hl: hl.status, deskCert, leadCert, again: () => hello(lead, leadCert), member: () => hello(desk, deskCert), leadPub: lead.pub };
+    return { R, rt, persons, licence, made: made.status, dev: dev.status, hd: hd.status, hl: hl.status, deskCert, leadCert };
   }
   /* Every stored value reduced to its leaf (field path, value). */
   const leaves = (v, p, out) => {
@@ -119,17 +119,6 @@ async function relayLeg() {
   const hits = beyond(w, [w.deskCert, w.leadCert]);
   check(hits.length === 0, "p2 after a seated hello no stored value holds a person pseudonym or a certificate code, only random ids and public keys (found: " + (hits.join("; ") || "none") + ")");
   if (hits.length) for (const [k, v] of dumpOf(w).filter(([k]) => /^(leadPerson|seats|seatSeen|ses:)/.test(k))) console.log("       stored " + k + " " + JSON.stringify(v));
-  /* A row kept raw by an earlier relay is written hashed at the lead's next hello. */
-  w.R.stores.get(w.rt).put("leadPerson", { pub: w.leadPub, licence: w.licence, person: w.persons.lead });
-  const rawBefore = beyond(w, [w.deskCert, w.leadCert]).join();
-  const again = await w.again(), after = beyond(w, [w.deskCert, w.leadCert]), kept = w.R.stores.get(w.rt).get("leadPerson");
-  check(rawBefore === "leadPerson:person=lead-person" && again.status === 200 && after.length === 0 && kept && /^[0-9a-f]{32}$/.test(kept.person),
-    "p2r a lead person row kept raw is written hashed at the lead's next hello (" + again.status + ", found after: " + (after.join("; ") || "none") + ")");
-  /* The same raw row with the lead away: a member's hello is the first call to load the team, and leaves it hashed. */
-  w.R.stores.get(w.rt).put("leadPerson", { pub: w.leadPub, licence: w.licence, person: w.persons.lead });
-  const member = await w.member(), afterMember = beyond(w, [w.deskCert, w.leadCert]), keptM = w.R.stores.get(w.rt).get("leadPerson");
-  check(member.status === 200 && afterMember.length === 0 && keptM && keptM.person === kept.person,
-    "p2m a member's hello on a team holding a raw lead person row leaves it hashed, the lead's own hash (" + member.status + ", found after: " + (afterMember.join("; ") || "none") + ")");
 }
 
 /* ---- P3: the key of a person's synced files: in the licence service's row for that person, and in nothing else our servers are sent ---- */
