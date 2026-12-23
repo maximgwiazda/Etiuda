@@ -6721,8 +6721,9 @@ async function main() {
        With it, and outside what is digested, the author's list names each text's hash, and an answer stays when its permission ends or the leader takes the item back.
        The "member" mark's row gone from CERT_MARKS moved it: no Studio joins another leader's team, so no certificate carries it.
        A reason of the reader's own, newer-form, moved it: a program says it of a file it cannot read yet, and no relay ever answers it.
-       A freed notice's entry saying its person was removed moved it: `removed`, which a relay before it refuses with the whole notice. */
-    const WIRE_SHA = "3e15d586e6ecd3d8d86af5a3f8846e769f9d5ea8ad869fe0fa1b48db46eb516a";
+       A freed notice's entry saying its person was removed moved it: `removed`, which a relay before it refuses with the whole notice, and `back`, its
+       role given back, alike. */
+    const WIRE_SHA = "b028d884117d6a7fbdb71ee4c79b260731727c67e6df1556d40f9f9a46ca4ff0";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));

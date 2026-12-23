@@ -249,6 +249,8 @@ const STORE_CERT_SPAN_MS = 24 * 60 * 60 * 1000;
    A freed notice names keys the service freed, {key, at} newest first as a grant's freed list, so the team refuses them at once
    without waiting for a lead's Studio to carry a grant; kept apart from any grant's list (freedNotice), so no grant lifts it. An entry's
    `removed`, absent on every other freeing, is the instant its person lost the role or the licence, or left (leadRemoved).
+   `back`, absent alike, is the instant the role was given back to them, on whatever licence the team stands now: it lifts every name of that key as
+   old or older, a grant's too, and an entry whose `at` is its `back` names nobody freed (freedBefore).
    A team-end ends a relay team for every key on it, its lead's included, as a store-end ends a store: its members were moved. */
 const NOTICE_KIND = "etiuda-service-notice";
 const NOTICE_FIELDS = { "store-end": ["kind", "format", "what", "rt", "mark", "issued", "via", "sig"], "freed": ["kind", "format", "what", "rt", "keys", "issued", "via", "sig"],
@@ -447,10 +449,10 @@ function grantWhy(grant, leadPub, now, roots, revoked) {
   return null;
 }
 const grantOk = (grant, leadPub, now, roots, revoked) => grantWhy(grant, leadPub, now, roots, revoked) === null;
-/* `marked`, a notice's list: an entry may carry `removed`, an instant no later than its `at`. */
+/* `marked`, a notice's list: an entry may carry `removed` or `back`, never both, an instant no later than its `at`. */
 function freedShaped(list, issued, marked) {
-  const removedOk = f => marked === true && Number.isSafeInteger(f.removed) && f.removed > 0 && f.removed <= f.at;
-  const entryOk = f => plain(f) && (exactly(f, ["key", "at"]) || (exactly(f, ["key", "at", "removed"]) && removedOk(f))) && is(HEX64, f.key)
+  const markOk = (f, m) => marked === true && exactly(f, ["key", "at", m]) && Number.isSafeInteger(f[m]) && f[m] > 0 && f[m] <= f.at;
+  const entryOk = f => plain(f) && (exactly(f, ["key", "at"]) || markOk(f, "removed") || markOk(f, "back")) && is(HEX64, f.key)
     && Number.isSafeInteger(f.at) && f.at >= 0 && f.at <= issued;
   return Array.isArray(list) && list.length >= 1 && list.length <= FREED_MAX && list.every(entryOk) && new Set(list.map(f => f.key)).size === list.length
     && list.every((f, i) => i === 0 || f.at <= list[i - 1].at);
@@ -970,10 +972,14 @@ function createCore(deps) {
      door's reopening of a bound request) and for a key's session. */
   function freedBefore(cert, deskPub) {
     const seats = store.get("seats"), all = store.get("freedAll"), told = store.get("freedNotice");
-    let named = plain(seats) && Array.isArray(seats.freed) ? seats.freed.find(f => plain(f) && f.key === deskPub) : undefined;
-    if (!named && plain(all) && Array.isArray(all.freed)) named = all.freed.find(f => plain(f) && f.key === deskPub); /* plant:freed-ordinary-read */
+    /* A name no later than the role given back (`back`) is lifted, whichever list holds it; a later one stands. */
+    const row = plain(told) && Array.isArray(told.freed) ? told.freed.find(f => plain(f) && f.key === deskPub && Number.isSafeInteger(f.at)) : undefined;
+    let stands = f => plain(f) && f.key === deskPub;
+    stands = f => plain(f) && f.key === deskPub && !(row && row.back >= f.at); /* plant:back-lifts */
+    let named = plain(seats) && Array.isArray(seats.freed) ? seats.freed.find(stands) : undefined;
+    if (!named && plain(all) && Array.isArray(all.freed)) named = all.freed.find(stands); /* plant:freed-ordinary-read */
     /* The service's freed notice names a key as a grant does; the later instant of the two decides. */
-    let noticed = plain(told) && Array.isArray(told.freed) ? told.freed.find(f => plain(f) && f.key === deskPub && Number.isSafeInteger(f.at)) : undefined;
+    let noticed = row && stands(row) ? row : undefined;
     noticed = noticed && noticed.at + CERT_SPAN_MS > clock() ? noticed : undefined; /* plant:notice-freed-lapse */
     if (!noticed) noticed = leadRemoved(deskPub); /* plant:lead-removed-stands */
     if (noticed && (!named || noticed.at > named.at)) named = noticed; /* plant:notice-freed-read */
@@ -986,8 +992,9 @@ function createCore(deps) {
   }
 
   /* A LEAD REMOVED (a notice's `removed`) stays named past CERT_SPAN_MS, with no end, while its key leads the team: or a new licence of its
-     own would move the team off the members' and the next leader's. It ends with a handover, with the team, or with a leader's certificate
-     of the team's licence issued since (`back`, leadBack); a freeing that is no removal lapses, so an owner's new licence is taken. */
+     own would move the team off the members' and the next leader's. It ends with a handover, with the team, or with `back` no earlier: a
+     leader's certificate of the team's licence issued since (leadBack), or the service's word that the role was given back, on the licence that
+     replaced it too (notice). A freeing that is no removal lapses, so an owner's new licence is taken. */
   const standsRemoved = (x, leadPub) => x.key === leadPub && Number.isSafeInteger(x.removed) && !(x.back >= x.removed);
   function leadRemoved(pub) {
     const team = store.get("team"), told = store.get("freedNotice");
@@ -1371,15 +1378,25 @@ function createCore(deps) {
     if (n.what === "freed") {
       if (team.store) return no("bad-grant"); /* plant:notice-freed-store */
       const leadPub = team.lead.pub, was = store.get("freedNotice"), rows = noticeLive(plain(was) ? was.freed : null, leadPub), held = new Map(rows.map(x => [x.key, x.at])), newly = [];
-      /* Beside its instant, a key's latest removal and the certificate that ended it: a later freeing of another kind lifts neither. */
-      const marks = new Map(rows.filter(x => x.removed !== undefined).map(x => [x.key, x.back === undefined ? { removed: x.removed } : { removed: x.removed, back: x.back }]));
-      for (const x of noticeLive(n.keys, leadPub)) {
-        const mark = marks.get(x.key);
-        if (x.removed !== undefined && !(mark && mark.removed >= x.removed)) marks.set(x.key, Object.assign({}, mark, { removed: x.removed })); /* plant:notice-removed-kept */
+      /* Beside its instant, a key's latest removal and the latest instant its role was given back, each the later of what is held and told, so any order
+         of arrival ends alike; a freeing of another kind lifts neither. */
+      const marksOf = x => Object.assign({}, x.removed === undefined ? {} : { removed: x.removed }, x.back === undefined ? {} : { back: x.back });
+      const marks = new Map(rows.map(x => [x.key, marksOf(x)]));
+      /* A role given back is heard however late, or the removal it answers would stand for good. */
+      let heard = noticeLive(n.keys, leadPub);
+      heard = heard.concat(n.keys.filter(k => k.back !== undefined && heard.indexOf(k) < 0)); /* plant:notice-back-late */
+      for (const x of heard) {
+        const mark = Object.assign({}, marks.get(x.key));
+        if (x.removed !== undefined && !(mark.removed >= x.removed)) mark.removed = x.removed; /* plant:notice-removed-kept */
+        if (x.back !== undefined && !(mark.back >= x.back)) mark.back = x.back; /* plant:notice-back-kept */
+        marks.set(x.key, mark);
         const had = held.get(x.key);
         let later = had === undefined || x.at !== had;
         later = had === undefined || x.at > had; /* plant:notice-freed-later */
-        if (later) { held.set(x.key, x.at); newly.push(x.key); }
+        let ends = later;
+        ends = later && !(x.back >= x.at); /* plant:back-ends-nothing */
+        if (later) held.set(x.key, x.at);
+        if (ends) newly.push(x.key);
       }
       /* Past FREED_MAX the oldest names go, and never the lead's removal, of which there is at most one. */
       const next = [...held].map(([key, at]) => Object.assign({ key, at }, marks.get(key))).sort((p, q) => q.at - p.at);
