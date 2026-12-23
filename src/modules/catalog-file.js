@@ -1168,8 +1168,8 @@ async function saveOwnWork(){
   const res=await eSaveOwnFiles(t("Save your own work as files…"), files);
   if(!res || res.canceled) return { ok:false, canceled:true };
   if(!res.ok){
-    /* A folder the shell refused is no one file's failure. */
-    toastRefusal(res.refused ? t("Nothing was saved.") : t("{FILE} could not be saved.").split("{FILE}").join(res.name || ""));
+    /* The shell refuses the folder for one cause: the work here is another account's (shell/main.js etiuda:choose-own-save). */
+    toastRefusal(res.refused ? t("Nothing was saved: the work on this computer belongs to another account.") : t("{FILE} could not be saved.").split("{FILE}").join(res.name || ""));
     return { ok:false, name:res.name||"", saved:res.saved||[] };
   }
   const count=(res.saved||[]).length;

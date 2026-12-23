@@ -237,7 +237,11 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
   // release with all three fixed, its makensis, plug-ins and stubs in one archive pinned by SHA-256 in app-builder-lib.
   // tests/install-plan-selftest.js 15a reads the pin, tests/nsis-compile.mjs the version the compiler prints.
   toolsets: { nsis: "1.2.1" },
-  deb: { artifactName: "etiuda-desk_${version}_amd64.${ext}" },
+  // DEPENDS replaces electron-builder's own list, so that list stands here whole, then the two libraries the program loads and
+  // it leaves out: a bare Ubuntu has neither, and without the sound library the program does not start. "a | b" is either name.
+  deb: { artifactName: "etiuda-desk_${version}_amd64.${ext}",
+    depends: ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libuuid1", "libsecret-1-0",
+      "libasound2 | libasound2t64", "libgbm1"] },
   appImage: { artifactName: "etiuda-desk-${version}-x86_64.${ext}" },
   nsis: {
     oneClick: false,
