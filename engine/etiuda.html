@@ -14484,11 +14484,11 @@ What is typed here stays in this browser.`;
   });
 
   // src/modules/pax-name.js
-  var PAX_TITLE = /^(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna|panny|pannie|pannę|panną|panno|mgr|inż)\.?$/i;
-  var PAX_FEMALE = /^(?:mrs|ms|miss|madam|pani|panią|panna|panny|pannie|pannę|panną|panno)\.?$/i;
-  var PAX_MALE = /^(?:mr|mstr|sir|pan|pana|panu|panem|panie)\.?$/i;
+  var PAX_TITLE = /^(?:(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna|panny|pannie|pannę|panną|panno|mgr|inż|frau|herr|пан|пані)\.?|hr\.)$/i;
+  var PAX_FEMALE = /^(?:(?:mrs|ms|miss|madam|pani|panią|panna|panny|pannie|pannę|panną|panno|frau|пані)\.?)$/i;
+  var PAX_MALE = /^(?:(?:mr|mstr|sir|pan|pana|panu|panem|panie|herr|пан)\.?|hr\.)$/i;
   var PAX_PARTICLE = /^(?:de|del|della|da|di|du|van|von|der|den|ten|ter|la|le)$/i;
-  var PAX_PAIR = /^(?:(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna)\.?(?: (?:and|i|oraz) | ?[&+\/] ?)(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna)\.?|państwo|państwa|państwu|państwem)(?= |$)/i;
+  var PAX_PAIR = /^(?:(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna|frau|herr)\.?(?: (?:and|i|oraz|und) | ?[&+\/] ?)(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna|frau|herr)\.?|państwo|państwa|państwu|państwem)(?= |$)/i;
   function formatPaxName(raw) {
     let s = String(raw || "").trim().replace(/\s+/g, " ").replace(/ ?,$/, "");
     const title = (w) => w === "p." || PAX_TITLE.test(w);
@@ -14510,7 +14510,7 @@ What is typed here stays in this browser.`;
     const oneCase = (w) => w === w.toUpperCase() || w === w.toLowerCase();
     const whole = oneCase(words.join(" "));
     return words.map((w) => {
-      if (pair && /^(?:and|i|oraz)$/i.test(w)) return w.toLowerCase();
+      if (pair && /^(?:and|i|oraz|und)$/i.test(w)) return w.toLowerCase();
       if (/^(ii|iii|iv)$/i.test(w)) return w.toUpperCase();
       if (!whole && (!oneCase(w) || w === w.toLowerCase() && (PAX_PARTICLE.test(w) || w === "y"))) return w;
       return w.split(pair ? /([-\/])/ : /(-)/).map(

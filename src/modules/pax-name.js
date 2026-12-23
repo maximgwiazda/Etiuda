@@ -4,13 +4,14 @@
    the tab names the person, so it carries the name as the chat gave it, written once, in capitals as a name is.) */
 
 /* Held once, for the two functions below. "p." counts in lower case alone, a capital P. being an initial. */
-const PAX_TITLE=/^(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna|panny|pannie|pannę|panną|panno|mgr|inż)\.?$/i;
+/* "Hr." counts with its full stop alone, so no bare two letters of a name are read as a title. */
+const PAX_TITLE=/^(?:(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna|panny|pannie|pannę|panną|panno|mgr|inż|frau|herr|пан|пані)\.?|hr\.)$/i;
 /* The titles that say a gender, Polish ones in their cases; the rest of PAX_TITLE says none. */
-const PAX_FEMALE=/^(?:mrs|ms|miss|madam|pani|panią|panna|panny|pannie|pannę|panną|panno)\.?$/i;
-const PAX_MALE=/^(?:mr|mstr|sir|pan|pana|panu|panem|panie)\.?$/i;
+const PAX_FEMALE=/^(?:(?:mrs|ms|miss|madam|pani|panią|panna|panny|pannie|pannę|panną|panno|frau|пані)\.?)$/i;
+const PAX_MALE=/^(?:(?:mr|mstr|sir|pan|pana|panu|panem|panie|herr|пан)\.?|hr\.)$/i;
 const PAX_PARTICLE=/^(?:de|del|della|da|di|du|van|von|der|den|ten|ter|la|le)$/i;
 /* Two titles joined, or the word for a couple: such a name is kept whole, its second title and all. */
-const PAX_PAIR=/^(?:(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna)\.?(?: (?:and|i|oraz) | ?[&+\/] ?)(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna)\.?|państwo|państwa|państwu|państwem)(?= |$)/i;
+const PAX_PAIR=/^(?:(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna|frau|herr)\.?(?: (?:and|i|oraz|und) | ?[&+\/] ?)(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna|frau|herr)\.?|państwo|państwa|państwu|państwem)(?= |$)/i;
 /* A name typed in one case is set right whole; in a mixed one only its shouted or uncapitalised words are, so McDonald
    and van der Berg stay as typed. SURNAME/FIRST TITLE and SURNAME, FIRST read first name first, unless both sides of
    the comma are several words, which may be two people. A leading title is dropped where two words follow it. */
@@ -35,7 +36,7 @@ function formatPaxName(raw){
   const oneCase=w=>w===w.toUpperCase() || w===w.toLowerCase();
   const whole=oneCase(words.join(" "));
   return words.map(w=>{
-    if(pair && /^(?:and|i|oraz)$/i.test(w)) return w.toLowerCase();
+    if(pair && /^(?:and|i|oraz|und)$/i.test(w)) return w.toLowerCase();
     if(/^(ii|iii|iv)$/i.test(w)) return w.toUpperCase();
     if(!whole && (!oneCase(w) || (w===w.toLowerCase() && (PAX_PARTICLE.test(w) || w==="y")))) return w;
     return w.split(pair ? /([-\/])/ : /(-)/).map(p=>
