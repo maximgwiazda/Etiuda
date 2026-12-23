@@ -32,7 +32,7 @@ const nodeRequire = createRequire(import.meta.url);
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
 /* The floor: every leg below runs, or the file says it did not complete. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 105 - 12 - 7 - 15 - 1 - 6 - 2 + 2 - 1 + 1; /* 12 retired with the folder team (RETIRED_TWO_TEAMS_ONE_FOLDER), 7 with the conflict sibling of the team file, 16 with a folder team's head, ring and wait and the row's fork (each marked RETIRED); then the six fork and syncer plants (14br to 14bu, 14bv and 14bx; 14bv moved to relay-channel 939h3) and the two sibling plants (14cc, 14cj) retired, and 14by and 14cd moved back as page checks over a stand-in host, and 962s5t7 (its plant line is gone) retired */
+const EXPECTED = 105 - 12 - 7 - 15 - 1 - 6 - 2 + 2 - 1 + 1 + 1; /* 12 retired with the folder team (RETIRED_TWO_TEAMS_ONE_FOLDER), 7 with the conflict sibling of the team file, 16 with a folder team's head, ring and wait and the row's fork (each marked RETIRED); then the six fork and syncer plants (14br to 14bu, 14bv and 14bx; 14bv moved to relay-channel 939h3) and the two sibling plants (14cc, 14cj) retired, and 14by and 14cd moved back as page checks over a stand-in host, and 962s5t7 (its plant line is gone) retired */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -1110,6 +1110,44 @@ try {
         "14ca a team whose changes need a newer version is told once, in English and in Polish, without a button until a release is offered,"
         + " then with the one that opens its page, and not again once it was pressed: " + JSON.stringify(got) + ", opened " + opened
         + ", newer-seen " + seen.length);
+    }
+
+    /* A newer team file that also hands the team to a new leader (shell/relay/channel.cjs, over the shell's copy). */
+    {
+      const C = nodeRequire(path.join(APP, "shell", "relay", "channel.cjs")), B = nodeRequire(path.join(APP, "shell", "relay", "blob.cjs"));
+      const keys = keyId => {
+        const p = crypto.generateKeyPairSync("ed25519");
+        return { keyId, public: p.publicKey.export({ type: "spki", format: "der" }).subarray(12).toString("hex"), privateKey: p.privateKey };
+      };
+      const was = keys("lead-one"), next = keys("lead-two"), K = crypto.randomBytes(32), rt = crypto.randomBytes(16).toString("hex");
+      const team = "t-" + crypto.randomBytes(4).toString("hex"), dir = fs.mkdtempSync(path.join(LAB, "handed-newer-"));
+      const named = k => ({ keyId: k.keyId, public: k.public });
+      const signed = (doc, key, prefix) => {
+        doc.sig = { alg: "Ed25519", keyId: key.keyId };
+        doc.sig.value = crypto.sign(null, Buffer.concat([Buffer.from(prefix, "utf8"), B.signedBytes(doc)]), key.privateKey).toString("hex");
+        return doc;
+      };
+      const teamFile = (format, rev, lead, more) => JSON.stringify(signed(Object.assign({ format, kind: "etiuda-team", id: team, epoch: 1, rev,
+        lead: named(lead), channel: { kind: "relay", rt, url: "https://relay.test" }, roster: [] }, more || {}), lead, ""));
+      const step = by => signed({ format: 1, kind: B.HANDOVER_KIND, team, from: named(was), to: named(next) }, by, B.HANDOVER_PREFIX);
+      let told = 0;
+      const said = [];
+      const prog = C.createProgram({ io: C.diskIO(dir), pin: { teamId: team, rt, lead: named(was) }, say: l => said.push(l), onNewer: () => { told++; } });
+      const give = (writer, body, counter, seq) => {
+        const b = B.seal({ relayTeamId: rt, epoch: 1, teamKey: K, writer, path: "etiuda-team.json", body, counter });
+        prog.applyBatch([{ seq, ct: b.ciphertext, meta: { v: 1, size: b.ciphertext.length, id: b.id, epoch: 1, supersedes: null, writer: writer.keyId,
+          counter, nonce: b.nonce, sig: b.signature, place: "root", del: false } }], { keyFor: () => K });
+      };
+      const held = () => JSON.parse(fs.readFileSync(path.join(dir, "etiuda-team.json"), "utf8")).rev;
+      give(was, teamFile(1, 1, was), 1, 1);
+      /* A statement the old leader did not sign proves nothing. */
+      give(next, teamFile(2, 2, next, { handover: [step(next)] }), 1, 2);
+      const silent = told === 0 && prog.newer() === null;
+      give(next, teamFile(2, 3, next, { handover: [step(was)] }), 2, 3);
+      const pinned = prog.pinned().lead.keyId;
+      check(silent && told === 1 && !!prog.newer() && pinned === was.keyId && held() === 1,
+        "14cb a team file of a later version that hands the team to a new leader is told and left out, the pin and the file held staying;"
+        + " without a genuine handover nothing is told: silent " + silent + ", told " + told + ", pinned " + pinned + ", held rev " + held());
     }
 
     /* A copy of a page module with one plant line taken out, its imports pointed back at the tree. */

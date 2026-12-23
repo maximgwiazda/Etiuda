@@ -884,7 +884,7 @@ function createProgram(opts) {
     if (leadDiffers && !B.handedTo(doc, pin.lead)) return R("bad-signature"); /* plant:team-handover */
     const signerPub = leadDiffers ? (lead && lead.public) : pin.lead.public;
     if (!B.verifySigned(signerPub, "", bytes, doc.sig.value)) return R("bad-signature"); /* plant:team-sig */
-    if (!leadDiffers && doc.kind === "etiuda-team" && doc.id === pin.teamId && +doc.format > 1) return R("newer-form");
+    if (doc.kind === "etiuda-team" && doc.id === pin.teamId && +doc.format > 1) return R("newer-form");
     const chain = B.genuineChain(doc, pin.lead) || (st && st.chain) || [{ keyId: pin.lead.keyId, public: pin.lead.public }];
     const folder = !pin.rt;
     if (doc.kind !== "etiuda-team" || doc.id !== pin.teamId || (folder ? relayOf(doc) !== null : relayOf(doc) !== pin.rt)) return R("wrong-team"); /* plant:team-own */
@@ -1812,6 +1812,8 @@ function createProgram(opts) {
     let doc = null;
     try { doc = JSON.parse(peek.body.replace(/^\uFEFF/, "")); } catch { return null; }
     const t = teamJudged(doc);
+    /* A later form that hands the team on is told here, since no landing sees it. */
+    if (t.reason === "newer-form" && table(doc.lead) && doc.lead.keyId === m.writer) noteNewer(it, floors0);
     if (!t.ok || !t.handed || !table(doc.lead) || doc.lead.keyId !== m.writer) return null;
     const floors = it.floor !== undefined ? floorsWith(floors0, m.writer, m.epoch, it.floor) : floors0;
     const r = judge(blob, leadTrust([], t.chain), m.epoch, key, floors);
@@ -1866,8 +1868,8 @@ function createProgram(opts) {
     const lead = [], rest = [];
     for (const it of items || []) {
       if (!it || !table(it.meta)) continue;
-      /* Listed again after being left out as newer: judged against the floor that stood then. */
-      if (st.newer && it.meta.writer === pin.lead.keyId && it.seq >= st.newer.seq) it.floor = floorAt(st.newer.floors, it.meta.writer, it.meta.epoch);
+      /* Listed again after being left out as newer: judged against the floor that stood then. One already taken keeps the present floor. */
+      if (st.newer && it.meta.writer === pin.lead.keyId && it.seq >= st.newer.seq && !api.knows(it.meta.id)) it.floor = floorAt(st.newer.floors, it.meta.writer, it.meta.epoch);
       if (isLeadKey(it.meta.writer) && signedUpload(it)) st.leadEpoch = Math.max(st.leadEpoch, it.meta.epoch); /* plant:lead-epoch */
       (isLeadKey(it.meta.writer) ? lead : rest).push(it);
     }
