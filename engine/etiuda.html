@@ -18105,8 +18105,9 @@ What is typed here stays in this browser.`;
     const list2 = X.intents.map((i) => pickedScenarioForm(i, "topic", l, X)).filter(Boolean);
     return list2.length ? joinTopics(list2, l) : "";
   }
+  var COMMENT_TOKENS = /\{ACTION\}|\{SCENARIO_NOMINATIVE\}/;
   function commentTokensInUse() {
-    return (cards || []).some((m) => m && CONTENT_LANGS.some((l) => /\{ACTION\}|\{SCENARIO_NOMINATIVE\}/.test(cardText(m, "body", l))));
+    return (cards || []).some((m) => m && CONTENT_LANGS.some((l) => COMMENT_TOKENS.test(cardText(m, "body", l))));
   }
   function joinTopics(list2, l) {
     if (list2.length < 2) return list2[0] || "";

@@ -112,8 +112,9 @@ function commentPartTopic(l,X){
    nothing unless some card contains them, and on a catalog without comment cards the two
    editor fields would ask for values nothing can consume - unanswerable for someone who
    has never seen the feature. They appear only once something uses them. */
+const COMMENT_TOKENS=/\{ACTION\}|\{SCENARIO_NOMINATIVE\}/;
 function commentTokensInUse(){
-  return (cards||[]).some(m=>m && CONTENT_LANGS.some(l=>/\{ACTION\}|\{SCENARIO_NOMINATIVE\}/.test(cardText(m,"body",l))));
+  return (cards||[]).some(m=>m && CONTENT_LANGS.some(l=>COMMENT_TOKENS.test(cardText(m,"body",l))));
 }
 /* Prefer a HAND-TYPED intent over the generic fallback - otherwise the typed
    subject silently became the generic word: a sentence that reads perfectly and says
