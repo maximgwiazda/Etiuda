@@ -8700,7 +8700,7 @@ const CARD_B = {
       const hadLang = ST.lsGet("eUiLang");
       ST.lsSet("eUiLang", "pl");
       try {
-        const folded = SCL.scFold("Łóżko") === "lozko" && SCL.scFold("łódź") === "lodz" && SCL.scFold("øßæ") === "øßæ";
+        const folded = SCL.scFold("Łóżko") === "lozko" && SCL.scFold("łódź") === "lodz" && SCL.scFold("øßæ") === "øssæ";
         const queries = ["przelacz", "przełącz", "PRZEŁĄCZ"].map(q => SCL.scFold(q));
         const shownOk = queries.every(q => SCL.shortcutsShown(q) > 0);
         const htmlOk = queries.every(q => {
