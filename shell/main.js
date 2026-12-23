@@ -15969,46 +15969,44 @@ let pickWin = null, pickLoaded = null, pickOpening = false, pickShown = null;
 let pickTour = false, pickTourAdd = 0, pickTourGo = "";
 /* THE CARET HELPER (shell/caret.cs): beside the asar, or in dist/.caret from the tree; null where there
    is none, which is every platform but Windows, and then the agent pastes as before. */
-const CARET_WHICH_MS = 1500, CARET_WAIT_MS = 150, CARET_PASTE_MS = 4000, CARET_FREE_MS = 4500;
+const CARET_WAIT_MS = 150, CARET_PASTE_MS = 4000, CARET_READ_MS = 1000, CARET_FREE_MS = 5500;
 let pickTarget = null, pickPress = 0;           // the window in front at this press, if somebody else's
 function caretTool() {
   if (process.platform !== "win32") return null;
   const at = app.isPackaged ? path.join(process.resourcesPath, "caret.exe") : path.join(__dirname, "..", "dist", ".caret", "caret.exe");
   return fs.existsSync(at) ? at : null;
 }
-/* Which window is in front, as the helper numbers it, or null where it is one of this program's own. */
-function caretWhich() {
-  const tool = caretTool();
-  if (!tool) return Promise.resolve(null);
-  return new Promise(done => execFile(tool, ["which"], { windowsHide: true, timeout: CARET_WHICH_MS }, (err, out) => {
-    const m = /^(\d+) (\d+)$/.exec(String(out || "").trim());
-    done(!err && m && +m[2] !== process.pid ? m[1] : null);
-  }));
-}
-/* THE WORDS SELECTED in the window in front, and whether they can be edited there. The helper's first line is the fact
-   and the rest are the words. Nothing selected, no text pattern, a refusal, a failure, or no answer within
-   CARET_SELECTION_MS leaves the words empty and the fact unknown, and the picker opens with nothing to suggest from. */
+/* THE WINDOW IN FRONT, AND THE WORDS SELECTED IN IT, one look for both, so a reply goes to the window its selection was read in.
+   The helper's first line names the window and is heard as it comes, once: `at` is told its number, or null where it is one of this
+   program's own or none. The fact and the words follow. Nothing selected, no text pattern, a refusal, a failure, another window
+   come forward, or no answer within CARET_SELECTION_MS leaves the words empty and the fact unknown. */
 const CARET_SELECTION_MS = 300;
-function caretSelection() {
+function caretSelection(at) {
+  let named = false;
+  const name = m => { if (!named) { named = true; if (at) at(m && +m[1] && +m[2] !== process.pid ? m[1] : null); } };
   const empty = reason => ({ words: "", editable: null, fact: "unknown", reason: reason });
   const tool = caretTool();
-  if (!tool) return Promise.resolve(empty("failed"));
+  if (!tool) { name(null); return Promise.resolve(empty("failed")); }
   return new Promise(done => {
     let told = false;
     const tell = t => { if (!told) { told = true; done(t); } };
     const late = setTimeout(() => tell(empty("timeout")), CARET_SELECTION_MS); /* plant:selection-wait */
-    execFile(tool, ["selection"], { windowsHide: true, timeout: CARET_SELECTION_MS * 4, encoding: "utf8", maxBuffer: 64 * 1024 }, (err, out) => {
+    const front = /^(\d+) (\d+)\n/;
+    const run = execFile(tool, ["selection"], { windowsHide: true, timeout: CARET_SELECTION_MS * 4, encoding: "utf8", maxBuffer: 64 * 1024 }, (err, out) => {
       clearTimeout(late);
+      name(front.exec(String(out || "")));
       if (err) {
         const code = err.code;
         tell(empty(code === 1 || code === 2 ? "no selection" : code === 3 ? "no text pattern" : code === 6 ? "refused" : "failed"));
         return;
       }
-      tell(readSelectionFact(out));
+      tell(readSelectionFact(String(out || "").replace(front, "")));
     });
+    let heard = "";
+    if (run && run.stdout) run.stdout.on("data", part => { heard += part; const m = front.exec(heard); if (m) name(m); });
   });
 }
-/* The last paste, for the next write to wait on, since the helper presses Ctrl+V on whatever the clipboard holds by then. Held
+/* The last paste, for the next write to wait on, since Ctrl+V takes whatever the clipboard holds once the window gets to it. Held
    until the call handed back is made, and at most `ms`, so a helper that never answers cannot hold up every later copy. */
 let pickPasted = Promise.resolve();
 function holdPasted(ms) {
@@ -16019,13 +16017,14 @@ function holdPasted(ms) {
 }
 /* Started while the picker is still in front: Windows lets a program started by the window in front
    hand the front to another, and to nothing else. The reply is on the clipboard whatever it answers, and `done` hears
-   whether Ctrl+V was pressed. */
+   whether Ctrl+V was pressed. Nothing tells when the window has read the clipboard, so once pressed it is held CARET_READ_MS more:
+   a window busy for longer still takes what is there by then. */
 function caretPaste(target, done) {
   const tool = caretTool();
   if (!tool || !target) { setImmediate(() => done(false)); return; }
   const free = holdPasted(CARET_FREE_MS);
   execFile(tool, ["paste", target], { windowsHide: true, timeout: CARET_PASTE_MS }, err => {
-    free();
+    if (err) free(); else setTimeout(free, CARET_READ_MS);
     if (err) console.error("etiuda: the caret helper answered " + (err.code != null ? err.code : err.message)
       + ", so the reply waits on the clipboard");
     done(!err);
@@ -16173,9 +16172,10 @@ ipcMain.handle("etiuda:pick-put", (e) => {
     hidePicker(true);
     const lf = s => String(s || "").replace(/\r\n/g, "\n");
     if (!was || !target) { free(); showPickNote(false); return false; }
-    return new Promise(done => setTimeout(done, REWORD_PUT_WAIT_MS)).then(() => caretSelection()).then(got => {
+    let now = null;
+    return new Promise(done => setTimeout(done, REWORD_PUT_WAIT_MS)).then(() => caretSelection(w => { now = w; })).then(got => {
       if (press !== pickPress) { free(); return false; }
-      const same = !!(got && got.words) && lf(got.words) === lf(was); /* plant:reword-put-same */
+      const same = !!(got && got.words) && now === target && lf(got.words) === lf(was); /* plant:reword-put-same */
       if (same) caretPaste(target, pasted => { free(); showPickNote(pasted); }); else { free(); showPickNote(false); }
       return same;
     });
@@ -16280,15 +16280,14 @@ function pickToggle() {
   if (signinApart()) { focusDesk(); return; }
   pickOpening = true;
   hidePickNote();
-  /* Asked at once, before anything of this program comes forward; the opening waits for the answer
-     only briefly, and an answer that comes later names the picker itself, which is no target. */
+  /* Asked at once, before anything of this program comes forward: the window in front and what is selected in it. The opening
+     waits for the window only briefly, and an answer that comes later names the picker itself, which is no target; with nothing
+     selected there is nothing to suggest from. The clipboard is neither read nor written at the press. One trace line names the fact. */
   const press = ++pickPress;
   pickTarget = null;
-  const which = caretWhich().then(t => { if (press === pickPress) pickTarget = t; });
-  /* The selection, asked beside which window is in front and before anything of this program comes forward; with none,
-     the picker opens with nothing to suggest from. The clipboard is neither read nor written at the press. One trace
-     line names the fact. */
-  caretSelection().then(got => {
+  let named = null;
+  const which = new Promise(go => { named = go; });
+  caretSelection(w => { if (press === pickPress) pickTarget = w; named(); }).then(got => {
     const words = got && got.words;
     if (words) { pickTrace(got.fact || "unknown", got.reason || ""); pickWithClip(press, which, words, true, got.editable); } /* plant:selection-first */
     else { pickTrace("unknown", (got && got.reason) || "failed"); pickWithClip(press, which, "", false, null); }
