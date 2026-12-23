@@ -122,7 +122,7 @@ const W = {
       "trial": (n, d) => [`Trial · until ${d}`, `Trial, day ${n} of 14`, true], /* was: `Etiuda's own trial, day ${n} of 14.` */
       "trial-wait": (n, d) => [`Trial · until ${d}`, tIn("en", "Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}.").split("{N}").join(n).split("{LEAD}").join(LEAD), true],
       "studio-trial": (d, s) => [`Trial · until ${s}`, `This account's one trial covers both Etiuda Desk and Etiuda Studio.`, true],
-      "own": (e) => [`Own licence · paid until ${e}`, ``, true], /* was: `Own licence` under the name as well */
+      "own": (e) => [`Licence · paid until ${e}`, ``, true], /* was: `Own licence` under the name as well */
       "team": (e) => [`Team's licence · until ${e}`, `A seat on the team ${TEAM_NAME}; it renews by itself.`, true], /* was: ...it renews by itself, and the team's licence runs until ${e}. */
       "org": (e) => ["This account has a seat on its organisation's licence.", `It renews by itself; the licence runs until ${e}.`, false]
     },
@@ -171,7 +171,7 @@ const W = {
       "trial": (n, d) => [`Okres próbny · do ${d}`, `Okres próbny, dzień ${n} z 14`, true], /* was: `Własny okres próbny Etiudy, dzień ${n} z 14.` */
       "trial-wait": (n, d) => [`Okres próbny · do ${d}`, tIn("pl", "Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}.").split("{N}").join(n).split("{LEAD}").join(LEAD), true],
       "studio-trial": (d, s) => [`Okres próbny · do ${s}`, `Jeden okres próbny tego konta obejmuje zarówno Etiudę Desk, jak i Etiudę Studio.`, true],
-      "own": (e) => [`Własna licencja · opłacona do ${e}`, ``, true], /* was: `Własna licencja` under the name as well */
+      "own": (e) => [`Licencja · opłacona do ${e}`, ``, true], /* was: `Własna licencja` under the name as well */
       "team": (e) => [`Licencja zespołu · do ${e}`, `Miejsce w zespole: ${TEAM_NAME}; odnawia się samo.`, true], /* was: ...odnawia się samo, a licencja zespołu obowiązuje do ${e}. */
       "org": (e) => ["To konto ma miejsce w licencji swojej organizacji.", `Odnawia się samo; licencja obowiązuje do ${e}.`, false]
     },
@@ -226,7 +226,7 @@ const DZ = {
     stopped: (d, why) => `Etiuda Desk stopped on ${d}: ${why}. A licence, a purchase or a team leader's invitation restores it.`,
     buy: "Buy a licence",
     gives: "Etiuda Desk on this computer",
-    trial: d => `Trial, until ${d}`, team: e => `Team's licence, until ${e}`, own: e => `Own licence, paid until ${e}`,
+    trial: d => `Trial, until ${d}`, team: e => `Team's licence, until ${e}`, own: e => `Licence paid until ${e}`,
     comps: "Computers with Desk", compsTip: "A fourth computer takes the place of the one unused longest.", count: (n, of) => `${n} of ${of}`, upTo: "Up to three",
     onTeam: `${TEAM_NAME}, led by ${LEAD}`,
     managedGives: "Your organisation gave this account its licence and decides who uses Etiuda on this computer."
@@ -257,7 +257,7 @@ const DZ = {
     stopped: (d, why) => `Etiuda Desk zatrzymała się ${d}: ${why}. Działanie przywróci licencja, zakup albo zaproszenie od lidera zespołu.`,
     buy: "Kup licencję",
     gives: "Etiuda Desk na tym komputerze",
-    trial: d => `Okres próbny, do ${d}`, team: e => `Licencja zespołu, do ${e}`, own: e => `Własna licencja, opłacona do ${e}`,
+    trial: d => `Okres próbny, do ${d}`, team: e => `Licencja zespołu, do ${e}`, own: e => `Licencja opłacona do ${e}`,
     comps: "Komputery z Etiudą Desk", compsTip: "Czwarty komputer zajmuje miejsce tego, który najdłużej nie był używany.", count: (n, of) => `${n} z ${of}`, upTo: "Najwyżej trzy",
     onTeam: `${TEAM_NAME}, prowadzi ${LEAD}`,
     managedGives: "Licencję przydzieliła temu kontu organizacja i to ona decyduje, kto korzysta z Etiudy na tym komputerze."
@@ -849,8 +849,8 @@ CASES.wayOn = (src) => {
    cases the desk can tell: own trial (A), Studio's trial (B), own licence (C), a team's seat (D). The fifth, a team's seat
    with the person's own licence kept aside (E), is not in what the service sends, so the team's seat shows D. */
 const SHORT = {
-  en: { trial: d => `Trial · until ${d}`, studio: s => `Trial · until ${s}`, own: e => `Own licence · paid until ${e}`, team: e => `Team's licence · until ${e}` },
-  pl: { trial: d => `Okres próbny · do ${d}`, studio: s => `Okres próbny · do ${s}`, own: e => `Własna licencja · opłacona do ${e}`, team: e => `Licencja zespołu · do ${e}` }
+  en: { trial: d => `Trial · until ${d}`, studio: s => `Trial · until ${s}`, own: e => `Licence · paid until ${e}`, team: e => `Team's licence · until ${e}` },
+  pl: { trial: d => `Okres próbny · do ${d}`, studio: s => `Okres próbny · do ${s}`, own: e => `Licencja · opłacona do ${e}`, team: e => `Licencja zespołu · do ${e}` }
 };
 for (const lang of ["en", "pl"]) {
   CASES["seatFamily_" + lang] = (pg = P) => {
@@ -1265,7 +1265,7 @@ if (!PLANTS_OFF) {
     ["if(ds.seatOn===\"studio-trial\") return named(t(\"Trial \u00b7 until {DATE}\"),\"{DATE}\",day(ds.studioEnd||ds.ends)); /* plant:seat-short-studio */", "if(false) return \"\";"],
     "seatFamily_en");
   await plant("ddp28", SIGNIN_PATH,
-    ["if(ds.seatOn===\"own\") return named(t(\"Own licence \u00b7 paid until {ENDS}\"),\"{ENDS}\",day(ds.ends)); /* plant:seat-short-own */", "if(false) return \"\";"],
+    ["if(ds.seatOn===\"own\") return named(t(\"Licence \u00b7 paid until {ENDS}\"),\"{ENDS}\",day(ds.ends)); /* plant:seat-short-own */", "if(false) return \"\";"],
     "seatFamily_pl");
   await plant("ddp29", SIGNIN_PATH,
     ["if(ds.seatOn===\"team\") return named(t(\"Team's licence \u00b7 until {ENDS}\"),\"{ENDS}\",day(ds.ends)); /* plant:seat-short-team */", "if(false) return \"\";"],
@@ -1278,7 +1278,7 @@ if (!PLANTS_OFF) {
     ["val(acctFill(t(\"Trial, until {DATE}\"),\"{DATE}\",day(ds.deskEnd)))); /* plant:gives-trial */", "\"\");"],
     "account_en");
   await plant("ddp33", SETTINGS_PATH,
-    ["val(acctFill(t(\"Own licence, paid until {ENDS}\"),\"{ENDS}\",day(ds.ends)))); /* plant:gives-own */", "val(acctFill(t(\"Team's licence, until {ENDS}\"),\"{ENDS}\",day(ds.ends))));"],
+    ["val(acctFill(t(\"Licence paid until {ENDS}\"),\"{ENDS}\",day(ds.ends)))); /* plant:gives-own */", "val(acctFill(t(\"Team's licence, until {ENDS}\"),\"{ENDS}\",day(ds.ends))));"],
     "account_pl");
   await plant("ddp34", SETTINGS_PATH,
     ["val(acctFill(t(\"Team's licence, until {ENDS}\"),\"{ENDS}\",day(ds.ends)))); /* plant:gives-team */", "\"\");"],

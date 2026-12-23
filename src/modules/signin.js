@@ -589,7 +589,7 @@ function deskSeatShort(ds){
   const day=at=>at?doorDay(at, ds.now):"";
   if(ds.seatOn==="trial") return named(t("Trial · until {DATE}"),"{DATE}",day(ds.deskEnd)); /* plant:seat-short-trial */
   if(ds.seatOn==="studio-trial") return named(t("Trial · until {DATE}"),"{DATE}",day(ds.studioEnd||ds.ends)); /* plant:seat-short-studio */
-  if(ds.seatOn==="own") return named(t("Own licence · paid until {ENDS}"),"{ENDS}",day(ds.ends)); /* plant:seat-short-own */
+  if(ds.seatOn==="own") return named(t("Licence · paid until {ENDS}"),"{ENDS}",day(ds.ends)); /* plant:seat-short-own */
   if(ds.seatOn==="team") return named(t("Team's licence · until {ENDS}"),"{ENDS}",day(ds.ends)); /* plant:seat-short-team */
   return "";
 }

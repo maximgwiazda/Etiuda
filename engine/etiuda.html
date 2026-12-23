@@ -10911,7 +10911,7 @@ What is typed here stays in this browser.`;
     "The signed-in account and its licence.": "Zalogowane konto i jego licencja.",
     "This account's licence": "Licencja tego konta",
     "Etiuda Desk on this computer": "Etiuda Desk na tym komputerze",
-    "Own licence, paid until {ENDS}": "Własna licencja, opłacona do {ENDS}",
+    "Licence paid until {ENDS}": "Licencja opłacona do {ENDS}",
     "Team's licence, until {ENDS}": "Licencja zespołu, do {ENDS}",
     "Trial, until {DATE}": "Okres próbny, do {DATE}",
     "Computers with Desk": "Komputery z Etiudą Desk",
@@ -11309,7 +11309,7 @@ What is typed here stays in this browser.`;
     "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.": "Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca.",
     "The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.": "Właściciel licencji albo administrator może dodać miejsca lub ponownie przyjąć to konto. Praca zostaje na tym komputerze.",
     "This account's one trial covers both Etiuda Desk and Etiuda Studio.": "Jeden okres próbny tego konta obejmuje zarówno Etiudę Desk, jak i Etiudę Studio.",
-    "Own licence · paid until {ENDS}": "Własna licencja · opłacona do {ENDS}",
+    "Licence · paid until {ENDS}": "Licencja · opłacona do {ENDS}",
     "Team's licence · until {ENDS}": "Licencja zespołu · do {ENDS}",
     "A seat on the team {TEAM}; it renews by itself.": "Miejsce w zespole: {TEAM}; odnawia się samo.",
     "A seat on a team; it renews by itself.": "Miejsce w zespole; odnawia się samo.",
@@ -37081,7 +37081,7 @@ What is typed here stays in this browser.`;
     const day = (at) => at ? doorDay(at, ds.now) : "";
     if (ds.seatOn === "trial") return named(t("Trial · until {DATE}"), "{DATE}", day(ds.deskEnd));
     if (ds.seatOn === "studio-trial") return named(t("Trial · until {DATE}"), "{DATE}", day(ds.studioEnd || ds.ends));
-    if (ds.seatOn === "own") return named(t("Own licence · paid until {ENDS}"), "{ENDS}", day(ds.ends));
+    if (ds.seatOn === "own") return named(t("Licence · paid until {ENDS}"), "{ENDS}", day(ds.ends));
     if (ds.seatOn === "team") return named(t("Team's licence · until {ENDS}"), "{ENDS}", day(ds.ends));
     return "";
   }
@@ -49264,7 +49264,7 @@ What is typed here stays in this browser.`;
       const lines = deskDoorLines(ds), asks = ds.waitingOnLead ? lines[1] : "";
       if (ds.seatOn === "trial") return row("seat", "app", label2, asks, val(acctFill(t("Trial, until {DATE}"), "{DATE}", day(ds.deskEnd))));
       if (ds.seatOn === "team") return row("seat", "app", label2, asks, val(acctFill(t("Team's licence, until {ENDS}"), "{ENDS}", day(ds.ends))));
-      if (ds.seatOn === "own") return row("seat", "app", label2, asks, val(acctFill(t("Own licence, paid until {ENDS}"), "{ENDS}", day(ds.ends))));
+      if (ds.seatOn === "own") return row("seat", "app", label2, asks, val(acctFill(t("Licence paid until {ENDS}"), "{ENDS}", day(ds.ends))));
       const short = deskSeatShort(ds);
       return row("seat", "app", label2, short ? lines[1] : join(lines), short ? val(short) : "");
     }
