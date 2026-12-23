@@ -45,13 +45,15 @@ function judge(srcRaw) {
   const hl = fnText(src, "harnessLaunch");
   let marker = null;
   try {
-    const run = (argv, env, testBuild) => new Function("process", "testIdentityBuild", hl + "\nreturn harnessLaunch();")({ argv, env }, () => !!testBuild);
+    const run = (argv, env, testBuild, door) => new Function("process", "testIdentityBuild", "TEST_DOOR", hl + "\nreturn harnessLaunch();")({ argv, env }, () => !!testBuild, door !== false);
     marker = {
       plain: run(["Etiuda.exe"], {}),
       udd: run(["Etiuda.exe", "--user-data-dir=C:\\lab\\ud"], {}),
       offscreen: run(["Etiuda.exe"], { ETIUDA_TEST_OFFSCREEN: "" }),
       docs: run(["Etiuda.exe"], { ETIUDA_TEST_DOCUMENTS: "C:\\lab\\d" }),
       devtools: run(["Etiuda.exe"], { ETIUDA_TEST_DEVTOOLS: "1" }),
+      released: run(["Etiuda.exe"], { ETIUDA_TEST_OFFSCREEN: "1", ETIUDA_TEST_DOCUMENTS: "C:\\lab\\d" }, false, false),
+      releasedUdd: run(["Etiuda.exe", "--user-data-dir=C:\\lab\\ud"], {}, false, false),
       lookalike: run(["Etiuda.exe", "--user-data-dirx", "C:\\x\\--user-data-dir=y"], {}),
       testBuild: run(["Etiuda QA.exe"], {}, true),
     };
@@ -116,10 +118,11 @@ function regVerbs(srcRaw) {
 const mainSrc = shellJoin(shellFiles(shellText(MAIN)).filter(([n]) => n !== "tray.cjs"));
 const now = judge(mainSrc);
 const m = now.marker || {};
-ok(m.plain === false && m.udd === true && m.offscreen === true && m.docs === true && m.devtools === true && m.lookalike === false
-   && m.testBuild === true,
-  "hw1 the harness marker: a plain start is no harness launch; --user-data-dir, or any of ETIUDA_TEST_OFFSCREEN (even empty), "
-  + "ETIUDA_TEST_DOCUMENTS or ETIUDA_TEST_DEVTOOLS, is, and so is the installer legs' build started bare; a look-alike switch is not: " + JSON.stringify(m));
+ok(m.plain === false && m.udd === true && m.offscreen === true && m.docs === true && m.devtools === false && m.released === false
+   && m.releasedUdd === true && m.lookalike === false && m.testBuild === true,
+  "hw1 the harness marker: a plain start is no harness launch; --user-data-dir is; ETIUDA_TEST_OFFSCREEN (even empty) or "
+  + "ETIUDA_TEST_DOCUMENTS is where the test door is open and never in a release; ETIUDA_TEST_DEVTOOLS is nothing; the installer legs' "
+  + "build started bare is; a look-alike switch is not: " + JSON.stringify(m));
 ok(Object.values(now.wrappers).every(v => v === "guarded"),
   "hw2 the login item (Start with Windows), the jump list, a toast and the first-close toast write nothing under the marker and once without: "
   + JSON.stringify(now.wrappers));
@@ -171,7 +174,7 @@ ok(mainSrc.indexOf("plant:harness-test-build") > -1 && testBuildLifted.marker &&
   const hlSrc = fnText(code(mainSrc), "harnessLaunch");
   const idSrc = fnText(code(mainSrc), "deskAppId");
   const toastRun = (argv, env, testBuild) => {
-    try { return new Function("process", "testIdentityBuild", hlSrc + "\nreturn harnessLaunch(true);")({ argv, env }, () => !!testBuild); }
+    try { return new Function("process", "testIdentityBuild", "TEST_DOOR", hlSrc + "\nreturn harnessLaunch(true);")({ argv, env }, () => !!testBuild, true); }
     catch (e) { return "threw " + e.message; }
   };
   const bare = toastRun(["Etiuda QA.exe"], {}, true);

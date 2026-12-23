@@ -3,23 +3,28 @@
 const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, net, protocol, session,
   safeStorage, screen, shell, systemPreferences, utilityProcess } = require("electron");
 
-/* AN INSTALLED DESK, loaded from inside app.asar, opens no debugging endpoint and takes neither
-   ETIUDA_TEST_DOCUMENTS nor ETIUDA_TEST_SAVE_AS unless ETIUDA_TEST_DEVTOOLS=1, which tests/engine.js
-   shellLaunch sets beside any of them. tests/shell-office.mjs 8 holds it. */
+const path = require("node:path");
+const fs = require("node:fs");
+
+/* WHAT WAS BUILT OPENS THE TEST DOOR, never the environment: a checkout, or a packing whose package.json inside app.asar says
+   etiudaTestDoor (tools/test-door.cjs, the harness's alone; tools/sellable.mjs refuses it). A release opens no debugging endpoint and
+   takes no test variable. tests/shell-office.mjs 8 holds it. */
 const INSTALLED = /[\\/]app\.asar([\\/]|$)/i.test(__dirname);
-const TEST_DOOR = !INSTALLED || process.env.ETIUDA_TEST_DEVTOOLS === "1";
+function testDoorBuild() {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8")).etiudaTestDoor === true; }
+  catch (e) { return false; }
+}
+const TEST_DOOR = !INSTALLED || testDoorBuild();
 if (!TEST_DOOR) {
   for (const s of ["remote-debugging-port", "remote-debugging-pipe"]) {
     if (!app.commandLine.hasSwitch(s)) continue;
     app.commandLine.removeSwitch(s);
     console.error("etiuda: --" + s + " is not taken by an installed desk");
   }
-  for (const v of ["ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_SAVE_AS"])
+  for (const v of ["ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_SAVE_AS", "ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_CONTEXT_MENU"])
     if (process.env[v]) console.error("etiuda: " + v + " is not taken by an installed desk");
 }
 const { execFile, execFileSync } = require("node:child_process");
-const path = require("node:path");
-const fs = require("node:fs");
 const os = require("node:os");
 const crypto = require("node:crypto");
 const zlib = require("node:zlib");
@@ -38,12 +43,12 @@ const { decideClose, showNotification: showNotificationOf, notifyFirstClose: not
 /* The test build is a harness build for everything but a toast: harnessLaunch(true) reads it as a person's start, so a Test Service
    desk shows the first-close note and the desk's toasts, under its own app id (deskAppId), never the shipped one. */
 /* A HARNESS LAUNCH WRITES NOTHING THE ACCOUNT KEEPS OUTSIDE ITS LAB: no login item, jump list or toast.
-   Every harness launch carries a user-data folder of its own (the door refuses one without) or a test variable, and the
-   installer legs' build is one by what it is, whoever starts it; a customer's start is none of these. */
+   Every harness launch carries a user-data folder of its own (the door refuses one without) or a test variable the door takes, and
+   the installer legs' build is one by what it is, whoever starts it; a customer's start is none of these. */
 function harnessLaunch(toast) {
   const argv = Array.isArray(process.argv) ? process.argv : [];
   return argv.some(a => /^--user-data-dir(=|$)/.test(String(a)))
-    || ["ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_DEVTOOLS"].some(k => process.env[k] !== undefined)
+    || (TEST_DOOR && ["ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_DOCUMENTS"].some(k => process.env[k] !== undefined))
     || (!toast && testIdentityBuild()); /* plant:harness-test-build */
 }
 /* The name earlier builds' Run value carries: Electron's default id, "electron.app." and the app's name. */
@@ -15909,14 +15914,14 @@ ipcMain.handle("etiuda:update-open", (e) => {
   return ok;
 });
 
-/* THE HARNESS'S OWN WINDOW, a contract of three values. Nothing else here reads the variable.
+/* THE HARNESS'S OWN WINDOW, a contract of three values, taken behind the test door alone.
      1   placed beyond the far corner of every display, never shown, never focused.
      2   the same placement, shown without focus: a window with a frame and a rectangle to
          measure, on no display, which is what a check ABOUT the window needs and cannot get
          from 1, since EnumWindows passes over a window nobody showed.
      anything else, unset included, is an ordinary launch a customer gets. */
-const OFFSCREEN = process.env.ETIUDA_TEST_OFFSCREEN === "1";
-const OFFSCREEN_SHOWN = process.env.ETIUDA_TEST_OFFSCREEN === "2";
+const OFFSCREEN = TEST_DOOR && process.env.ETIUDA_TEST_OFFSCREEN === "1";
+const OFFSCREEN_SHOWN = TEST_DOOR && process.env.ETIUDA_TEST_OFFSCREEN === "2";
 /* Both values place the window and neither focuses it; they differ only in whether it is shown. */
 const PLACED_ASIDE = OFFSCREEN || OFFSCREEN_SHOWN;
 /* Past the far corner of the largest display, with a margin, and a fallback that is already off
@@ -16150,7 +16155,7 @@ function contextMenuFor(wc, p) {
 }
 /* ETIUDA_TEST_CONTEXT_MENU: the harness reads the menu from stdout instead of a popup, which would
    take the pointer and the keyboard of whoever is at the desk until dismissed. */
-const MENU_TO_LOG = !!process.env.ETIUDA_TEST_CONTEXT_MENU;
+const MENU_TO_LOG = TEST_DOOR && !!process.env.ETIUDA_TEST_CONTEXT_MENU;
 
 /* The one window, held so a folder change arriving through a desk save can re-arm the watch and
    offer what the new folder holds. There is exactly one; a second would need a list. */
@@ -17559,7 +17564,7 @@ function dispatchColdStartArgs(win, argv) {
 /* The variables the shell reads once at start. A development start handed to the running copy says which of them it carried, by
    name only: none of them reaches the copy that runs, and a copy closed to the tray is still running. */
 const START_SWITCHES = Object.freeze(["ETIUDA_SIGNIN_LAB", "ETIUDA_SIGNIN_PREVIEW", "ETIUDA_SIGNIN_TRACE", "ETIUDA_GOOGLE_CLIENT_SECRET",
-  "ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_SAVE_AS", "ETIUDA_TEST_DEVTOOLS", "ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_CONTEXT_MENU",
+  "ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_SAVE_AS", "ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_CONTEXT_MENU",
   "ETIUDA_EMBED_MODEL", "ETIUDA_EMBED_RUNTIME"]);
 function handedOverLine(env) {
   const set = START_SWITCHES.filter(k => typeof env[k] === "string" && env[k] !== "");
