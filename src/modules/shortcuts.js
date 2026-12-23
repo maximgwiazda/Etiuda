@@ -10,7 +10,7 @@ const SC_DEFS=[
   /* One toggle, not an Alt+1/Alt+2 pair. No inField: in a typing field, empty or not, the slash
      types a slash, and anywhere else it switches the language. Stored
      overrides for the retired pair drop via loadShortcuts' unknown-id check. */
-  {id:"langToggle",label:"Toggle language",hint:"Switch the replies between English and Polish",
+  {id:"langToggle",label:"Toggle language",hint:"Switch the replies to the next language",
     def:{code:"Slash",key:"/",ctrl:0,alt:0,shift:0,meta:0}},
   /* Plain Tab and Shift+Tab walk focus. The chat tabs move on Ctrl+Tab and Ctrl+Shift+Tab,
      the pair a browser uses, and a new conversation opens on Ctrl+T, which is free in this

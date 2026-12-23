@@ -583,7 +583,7 @@ UI_STRINGS.pl={
   "Copy focused reply":"Kopiuj zaznaczoną odpowiedź",
   "Copy other language":"Kopiuj w drugim języku",
   "Escape / clear":"Escape / wyczyść",
-  "Switch the replies between English and Polish":"Przełącza odpowiedzi między angielskim a polskim",
+  "Switch the replies to the next language":"Przełącza odpowiedzi na następny język",
   "Switch to the next tab, round to the first after the last":"Przełącza na następną rozmowę, a po ostatniej wraca do pierwszej",
   "Switch to the previous tab, round to the last after the first":"Przełącza na poprzednią rozmowę, a po pierwszej wraca do ostatniej",
   "Open a tab for a new customer":"Otwiera rozmowę dla nowego klienta",
