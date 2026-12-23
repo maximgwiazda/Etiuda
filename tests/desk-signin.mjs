@@ -579,7 +579,11 @@ CASES.buyWords = s => {
   const hp = s.signinSettle(held0, stray({ pays: { team: { provider: "stripe", previousOwner: true, until: UNTIL } } }), NOW), viewP = s.signinViewOf(hp, viewFacts({}));
   const prevOk = same(prev, { pays: { provider: "stripe", previousOwner: true, until: UNTIL } }) && same(prevPortal, prev) && prevOdd.every(b => same(b, { pays: { provider: "stripe" } }))
     && same(hp.buy, prev) && same(back(hp).buy, prev) && same(viewP.buy, { pays: { provider: "stripe", portal: false, previousOwner: true, until: UNTIL } });
-  return prevOk && same(yes.buy, { pays: { provider: "stripe", portal: PORTAL } }) && other.buy === undefined && same(both.buy, { pays: { provider: "paddle" } })
+  /* The day it is paid to goes with it, whole or not at all. */
+  const DAYED = { provider: "stripe", previousOwner: true, until: UNTIL, paidDay: "2027-01-05" }, hd = s.signinSettle(held0, stray({ pays: { team: DAYED } }), NOW);
+  const dayOk = same(hd.buy, { pays: DAYED }) && same(back(hd).buy, { pays: DAYED }) && s.signinViewOf(hd, viewFacts({})).buy.pays.paidDay === "2027-01-05"
+    && same(prevAns(Object.assign({}, DAYED, { paidDay: "soon" })), prev);
+  return prevOk && dayOk && same(yes.buy, { pays: { provider: "stripe", portal: PORTAL } }) && other.buy === undefined && same(both.buy, { pays: { provider: "paddle" } })
     && odd.every(b => same(b, { pays: { provider: "stripe" } })) && same(live, { pays: { provider: "stripe", portal: "https://billing.stripe.com/p/login/aB3dE5gH7jK9" } })
     && nobody.every(b => b === undefined)
     && same(one.buy, { held: E("already-pays") }) && same(kinds, ["already-pays", "managed", "review", "pending"])
@@ -4926,12 +4930,12 @@ CASES.computersKept = s => {
 /* The words kept: the seat goes with the certificate it came with and stays with it through an answer of none; the trials stay until an
    answer names others; signin.json keeps all three and reads them typed; the same account signed in again keeps them, another drops them. */
 CASES.wordsKept = async (s, swap) => {
-  const seat = { on: "team", ends: NOW + 9 * DAY_MS, lead: B2B_LEAD }, trials = { desk: NOW - DAY_MS };
+  const seat = { on: "team", ends: NOW + 9 * DAY_MS, lead: B2B_LEAD, paidDay: "2027-01-05" }, trials = { desk: NOW - DAY_MS };
   const a = s.signinSettle(heldOf({ cert: null }), readOk(s, { seat, trials }), NOW);
   const b = s.signinSettle(a, readOk(s, {}, false), NOW, NOW + 5);
   const c = s.signinSettle(b, readOk(s, { trials: { desk: NOW - DAY_MS, studio: NOW + DAY_MS } }), NOW);
   const back = h => s.signinFileRead(s.signinFileText({ held: h })).held;
-  const odd = back(Object.assign({}, b, { holding: { on: "team", ends: 1, lead: "<i>x</i>" }, trials: { desk: "x" } }));
+  const odd = back(Object.assign({}, b, { holding: { on: "team", ends: 1, lead: "<i>x</i>", paidDay: "5 Jan" }, trials: { desk: "x" } }));
   const loose = back(Object.assign({}, a, { cert: null, holding: seat }));
   const view = s.signinViewOf(b, viewFacts({}));
   /* The same account signed in again and answered none keeps all three; another account's sign-in starts with what its answer names. */
@@ -4941,7 +4945,7 @@ CASES.wordsKept = async (s, swap) => {
     && b.cert === a.cert && JSON.stringify(b.holding) === JSON.stringify(seat) && JSON.stringify(b.trials) === JSON.stringify(trials)
     && c.holding === undefined && c.trials.studio === NOW + DAY_MS
     && JSON.stringify(back(b).holding) === JSON.stringify(seat) && JSON.stringify(back(b).trials) === JSON.stringify(trials) && back(b).ended === NOW + 5
-    && odd.holding.lead === undefined && odd.trials === undefined && loose.holding === undefined && JSON.stringify(loose.trials) === JSON.stringify(trials)
+    && odd.holding.lead === undefined && !("paidDay" in odd.holding) && odd.trials === undefined && loose.holding === undefined && JSON.stringify(loose.trials) === JSON.stringify(trials)
     && JSON.stringify(view.holding) === JSON.stringify(seat) && JSON.stringify(view.trials) === JSON.stringify(trials) && view.holding !== b.holding
     && s.signinViewOf(b, viewFacts({ offered: [] })).holding === null
     && !!same && same.cert === b.cert && same.ended === NOW + 5 && JSON.stringify(same.holding) === JSON.stringify(seat)
@@ -5297,7 +5301,7 @@ CASES.pageWords = async (s, page) => {
   if (!pg) return false;
   const r = o => pg.signinRead(Object.assign({ offered: ["microsoft"], signedIn: "microsoft" }, o));
   const ch = n => String.fromCharCode(n);
-  const full = r({ ended: NOW, holding: { on: "team", ends: NOW + 1, lead: B2B_LEAD }, trials: { desk: NOW, studio: NOW + 1, x: 1 }, registered: true });
+  const full = r({ ended: NOW, holding: { on: "team", ends: NOW + 1, lead: B2B_LEAD, paidDay: "2027-01-05" }, trials: { desk: NOW, studio: NOW + 1, x: 1 }, registered: true });
   const odd = r({ ended: "1", holding: { on: "gift", ends: 1 }, trials: { desk: -1 }, registered: "yes" });
   const lead = v => (r({ holding: { on: "team", ends: 1, lead: v } }).holding || {}).lead;
   const out = pg.signinRead({ offered: ["microsoft"], ended: NOW, holding: { on: "own", ends: 1 }, trials: { desk: NOW }, registered: true });
@@ -5308,7 +5312,7 @@ CASES.pageWords = async (s, page) => {
   const quiet = seamReads && fs.readdirSync(path.join(ROOT, "src", "modules")).filter(n => n.endsWith(".js") && n !== "signin.js")
     .every(n => !/\.(?:holding|registered)\b/.test(fs.readFileSync(path.join(ROOT, "src", "modules", n), "utf8")))
     && !/\b(?:v|s|sv|view|signinV)\.(?:ended|holding|trials|registered)\b/.test(outside);
-  return full.ended === NOW && JSON.stringify(full.holding) === JSON.stringify({ on: "team", ends: NOW + 1, lead: B2B_LEAD })
+  return full.ended === NOW && JSON.stringify(full.holding) === JSON.stringify({ on: "team", ends: NOW + 1, lead: B2B_LEAD, paidDay: "2027-01-05" })
     && JSON.stringify(full.trials) === JSON.stringify({ desk: NOW, studio: NOW + 1 }) && full.registered === true
     && odd.ended === 0 && odd.holding === null && odd.trials === null && odd.registered === false
     && lead("<b>x</b>") === undefined && lead("x" + ch(1)) === undefined && lead("L".repeat(121)) === undefined && lead(B2B_LEAD) === B2B_LEAD

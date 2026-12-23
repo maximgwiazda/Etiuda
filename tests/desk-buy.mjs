@@ -332,7 +332,18 @@ CASES.paidUntil = async () => {
   storage.lsSet("eUiLang", "pl");
   let pl = "";
   try { pl = buyLineOf(await acctOf(v, OFFER)); } finally { storage.lsSet("eUiLang", "en"); }
-  return !!st && st.offer === false && opened === false && S.opened.length === 0
+  /* The day it is paid to, where the service sent one beside the end; once that has passed, the sentence of the end in its place, said once
+     where the seat's own tile says it. */
+  const dated = async (now, holding, lang) => { storage.lsSet("eUiLang", lang || "en");
+    try { return await acctOf(Object.assign({}, v, { now, works: true, holding, buy: { pays: Object.assign({}, v.buy.pays, { paidDay: "2027-02-19" }) } }), OFFER); } finally { storage.lsSet("eUiLang", "en"); } };
+  const runs = await dated(Date.UTC(2027, 1, 10), null), over = await dated(Date.UTC(2027, 1, 25), null), overPl = await dated(Date.UTC(2027, 1, 25), null, "pl");
+  const own = await dated(Date.UTC(2027, 1, 25), { on: "own", ends: UNTIL, paidDay: "2027-02-19" });
+  const paidOk = words(buyLineOf(runs)).indexOf("The licence is paid until " + shownDay(new Date(2027, 1, 19, 12).getTime(), "en-GB").replace(" 2027", "") + ", on the previous owner's account.") >= 0
+    && /The paid time has ended\. Without a renewal, Etiuda Desk works until 5 Mar\./.test(words(buyLineOf(over))) && words(over).indexOf("19 Feb") < 0
+    && /Opłacony czas minął\. Bez odnowienia licencji Etiuda Desk działa do 5 mar\./.test(words(buyLineOf(overPl)))
+    && words(own).split("The paid time has ended.").length === 2 && buyLineOf(own) === "";
+  if (!paidOk) console.log("  b14 saw " + JSON.stringify([runs, over, overPl].map(h => words(buyLineOf(h))).concat(words(own).slice(0, 600))));
+  return paidOk && !!st && st.offer === false && opened === false && S.opened.length === 0
     && words(en).indexOf("The licence is paid until " + day("en-GB") + ", on the previous owner's account.") >= 0
     && !/<button/.test(en) && !/data-e-open/.test(en) && en.indexOf("http") < 0 && words(en).indexOf("already pays") < 0
     && words(pl).indexOf("Licencja jest opłacona do " + day("pl-PL") + " z konta poprzedniego właściciela.") >= 0 && !/<button/.test(pl) && pl.indexOf("http") < 0;

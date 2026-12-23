@@ -1775,6 +1775,8 @@ UI_STRINGS.pl={
   "This account's licence":"Licencja tego konta",
   "Etiuda Desk on this computer":"Etiuda Desk na tym komputerze",
   "Licence paid until {ENDS}":"Licencja opłacona do {ENDS}",
+  "Team's licence":"Licencja zespołu",
+  "The paid time has ended. Without a renewal, Etiuda Desk works until {DATE}.":"Opłacony czas minął. Bez odnowienia licencji Etiuda Desk działa do {DATE}.",
   "Team's licence, until {ENDS}":"Licencja zespołu, do {ENDS}",
   "Trial, until {DATE}":"Okres próbny, do {DATE}",
   "Computers with Desk":"Komputery z Etiudą Desk",

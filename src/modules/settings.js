@@ -33,7 +33,7 @@ import { rewordState, rewordSwitchSet } from "./card-reword.js";
 import { SIGNIN_NAMES, signinCheckWords, signinNow, signinShown, signinParts, signinSay, signinNoSeat, signinTold, signinActsHtml, signinWhen, signinProvidersHtml, signinIdentHtml, signinInvitedLine, signinLeavesSaid, signinInviteJoinHtml, signinOwnHeading, signinOwnLine, signinOwnJoinHtml, signinAgainLine, signinAgainHtml, signinOwnHtml, signinInviteHeading, signinJoinRefusedNow, signinJoinRefusedHtml, signinJoinWaitWords, signinChoosingNow, signinDoorsHtml, signinDoorRefusedNow,
   signinAct, signinStart, signinOnChange, signinPreviewHtml, signinLinkHtml, signinLinkSelect, signinManaged, signinKeepsAccount, signoutTabsWords,
   signinCapHolds, signinStranded, signinStrandedWords, signinWaiting, signinWaitingWords, syncNow, syncLine, syncState, syncStateWords, syncSet, syncOnChange, syncOpened, syncWantsSignin,
-  firstSigninOpenNow, deskDoorState, deskDoorLines, deskSeatShort, buyOffered, doorDay, signinCopy, signinCopied } from "./signin.js";
+  firstSigninOpenNow, deskDoorState, deskDoorLines, deskSeatShort, buyOffered, doorDay, signinPaid, paidOverWords, signinCopy, signinCopied } from "./signin.js";
 import { hangBubble } from "./bubble.js";
 
 /* THE SETTINGS SCREEN, a screen tab. Opening it shows every section on one page, under its name,
@@ -351,7 +351,12 @@ const PAY_NAMES={stripe:"Stripe", paddle:"Paddle"};
 function payName(p){ return PAY_NAMES[p] || ""; }
 function buyPaysRow(v){
   const p=v.buy.pays, who=payName(p.provider);
-  if(p.previousOwner) return row("buy","forward",t("This account's licence"),t("The licence is paid until {DATE}, on the previous owner's account.").split("{DATE}").join(dateWords(p.until)),""); /* words: the designer's */
+  if(p.previousOwner){
+    const now=v.now||Date.now(), d=signinPaid(p, p.until, now), ds=deskDoorState(v);
+    if(d.grace && ds.state==="working" && ds.seatOn==="own" && ds.grace) return null; /* the seat's own tile says it */
+    return row("buy","forward",t("This account's licence"),d.grace ? paidOverWords(p.until, now)
+      : t("The licence is paid until {DATE}, on the previous owner's account.").split("{DATE}").join(doorDay(d.paid, now)),""); /* words: the designer's */
+  }
   return p.portal
     ? row("buy","forward",t("This account's licence"),t("This account already pays for a licence, so this opens its subscription at {PROVIDER}, where seats for team members are added.").split("{PROVIDER}").join(who), /* words: the copywriter's */
       '<button type="button" class="btn" data-e-open="buy">'+esc(t("Add seats…"))+'</button>')
@@ -388,12 +393,14 @@ function accountGivesTile(v, ds){
     : t("Signed in. Access begins automatically when a seat on the licence is free."),"");
   if(ds.state==="ended"){ const r=row("seat","app",label,join(deskDoorLines(ds)),""); r.dot=true; return r; } /* plant:account-seat-dot */
   if(ds.state==="working"){ /* plant:account-seat-state */
+    if(ds.grace) return row("seat","app",label,join(managed ? [t("Your organisation gave this account its licence and decides who uses Etiuda on this computer."),deskDoorLines(ds)[1]] : deskDoorLines(ds)),
+      !managed && deskSeatShort(ds) ? val(deskSeatShort(ds)) : ""); /* the paid time over, the licence's end still ahead */
     if(managed) return row("seat","app",label,t("Your organisation gave this account its licence and decides who uses Etiuda on this computer."),""); /* plant:gives-managed */
     const lines=deskDoorLines(ds), asks=ds.waitingOnLead ? lines[1] : "";
     if(ds.seatOn==="trial") return row("seat","app",label,asks,val(acctFill(t("Trial, until {DATE}"),"{DATE}",day(ds.deskEnd)))); /* plant:gives-trial */
-    if(ds.seatOn==="team") return row("seat","app",label,asks,val(acctFill(t("Team's licence, until {ENDS}"),"{ENDS}",day(ds.ends)))); /* plant:gives-team */
+    if(ds.seatOn==="team") return row("seat","app",label,asks,val(acctFill(t("Team's licence, until {ENDS}"),"{ENDS}",day(ds.paid)))); /* plant:gives-team */
     if(ds.seatOn==="own" && !ds.ends) return row("seat","app",label,asks,val(t("Licence")));
-    if(ds.seatOn==="own") return row("seat","app",label,asks,val(acctFill(t("Licence paid until {ENDS}"),"{ENDS}",day(ds.ends)))); /* plant:gives-own */
+    if(ds.seatOn==="own") return row("seat","app",label,asks,val(acctFill(t("Licence paid until {ENDS}"),"{ENDS}",day(ds.paid)))); /* plant:gives-own */
     const short=deskSeatShort(ds);
     return row("seat","app",label,short ? lines[1] : join(lines),short ? val(short) : "");
   }
@@ -454,8 +461,9 @@ function accountGroups(){
     else if(v.own.length) status.push(row("own","people",signinOwnHeading(v.own),"",signinOwnHtml(v.own)));
     if(signinJoinRefusedNow()) status.push({key:"joinno", html:signinJoinRefusedHtml()});
     if(cause) status.push(row("cause","check",t("Licence"),cause,""));
-    if(buy) buying.push(buyRow(v));
-    else if(held) buying.push(held);
+    const buyR=buy ? buyRow(v) : null;
+    if(buyR) buying.push(buyR);
+    else if(held && !buy) buying.push(held);
     const payHeld=v.buy && v.buy.held ? payHeldRow(v.buy.held) : null;
     if(payHeld) buying.push(payHeld);
     checked=row("checked","clock",t("Last checked"),v.reached ? "" : t("Cannot reach the sign-in service."),

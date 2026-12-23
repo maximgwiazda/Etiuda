@@ -27,7 +27,7 @@ function signinPayRead(b){
   if(!b || typeof b!=="object") return null;
   const prov=p=>p==="stripe" || p==="paddle";
   const p=b.pays && typeof b.pays==="object" && prov(b.pays.provider)
-    ? Object.assign({provider:b.pays.provider, portal:b.pays.portal===true}, b.pays.previousOwner===true && Number.isSafeInteger(b.pays.until) && b.pays.until>0 ? {previousOwner:true, until:b.pays.until} : {}) : null;
+    ? Object.assign({provider:b.pays.provider, portal:b.pays.portal===true}, b.pays.previousOwner===true && Number.isSafeInteger(b.pays.until) && b.pays.until>0 ? Object.assign({previousOwner:true, until:b.pays.until}, signinDayRead(b.pays.paidDay)) : {}) : null;
   const h=b.held && typeof b.held==="object" && prov(b.held.provider) && Number.isSafeInteger(b.held.at) && b.held.at>0
     && (b.held.kind==="already-pays" || b.held.kind==="managed" || b.held.kind==="review" || b.held.kind==="pending") ? {kind:b.held.kind, provider:b.held.provider, at:b.held.at} : null;
   return p || h ? Object.assign({}, p ? {pays:p} : {}, h ? {held:h} : {}) : null;
@@ -125,12 +125,22 @@ function signinOwnRead(v){
   return signinInvitedRead(v).map(x=>Object.assign({n:x.n, team:x.team}, x.leaves ? {leaves:x.leaves} : {}, v.some(o=>o && o.n===x.n && o.noteam===true) ? {noteam:true} : {}));
 }
 function signinTimeRead(v){ return Number.isSafeInteger(v) && v>0 && v<=8.64e15 ? v : 0; } /* plant:read-time */
+/* The day a licence is paid to, as the service writes it beside the end: {paidDay}, or nothing. */
+function signinDayRead(v){ return typeof v==="string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? {paidDay:v} : {}; }
+/* THE DAY THE WORDS NAME: `paid`, the day `h` is paid to, at noon of this computer's calendar, or its end `end` where the service named no such day
+   (a trial, a licence with no grace). `grace`: that day is over and the end still ahead, the one time the end itself is said (paidOverWords). */
+function signinPaid(h, end, now){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(h && h.paidDay || ""));
+  if(!m || !end) return {paid:end, grace:false};
+  return {paid:new Date(+m[1], m[2]-1, +m[3], 12).getTime(), grace:now>=new Date(+m[1], m[2]-1, +m[3]+1).getTime() && now<end};
+}
+function paidOverWords(end, now){ return named(t("The paid time has ended. Without a renewal, Etiuda Desk works until {DATE}."),"{DATE}",doorDay(end, now)); }
 const SIGNIN_HOLDING_ON=["trial", "studio-trial", "own", "team", "org"];
 function signinHoldingRead(h){
   if(!h || typeof h!=="object" || SIGNIN_HOLDING_ON.indexOf(h.on)<0) return null; /* plant:read-holding */
   const out={on:h.on, ends:signinTimeRead(h.ends)};
   if(h.on==="team" && typeof h.lead==="string" && h.lead.length<=120 && h.lead.trim() && !/[<>]/.test(h.lead) && !/[\x00-\x1f\x7f-\x9f]/.test(h.lead)) out.lead=h.lead; /* plant:read-lead */
-  return out;
+  return Object.assign(out, signinDayRead(h.paidDay));
 }
 function signinTrialsRead(v){
   if(!v || typeof v!=="object") return null;
@@ -540,7 +550,7 @@ function deskDoorState(v){
   const studioEnd=(v.trials&&v.trials.studio)||0;
   /* A person has one trial: the answer names it by where it began, so either key is its end. */
   const trialEnd=deskEnd||studioEnd; /* plant:door-one-trial */
-  const ends=seat&&seat.ends?seat.ends:0;
+  const ends=seat&&seat.ends?seat.ends:0, paid=signinPaid(seat, ends, v.now||Date.now());
   const team=signinTeam();
   const asked=Array.isArray(v.asked) ? v.asked : [];
   const lead=(seat&&seat.lead)||(team&&team.lead)||(asked.length===1 ? asked[0] : ""); /* plant:door-asked-lead */
@@ -572,7 +582,7 @@ function deskDoorState(v){
   else if(!works && !v.signedIn && !v.busy && FAIL_FIRST.indexOf(v.said)<0 && v.offered.length && v.registered && !v.online && !signinWaiting(v) && !signinStranded(v)) state="first-offline"; /* plant:door-first-offline */
   else if(!works && !v.signedIn && !v.busy && FAIL_FIRST.indexOf(v.said)<0 && v.offered.length && v.registered && v.online && !signinWaiting(v) && !signinStranded(v)) state="first";
   return {state:state, at:v.at||0, lead:lead, deskEnd:deskEnd, studioEnd:studioEnd, trialEnd:trialEnd, ended:v.ended||0, until:v.until||0,
-    stoppedAt:v.stoppedAt||0, why:seatOn, seatOn:seatOn, ends:ends, day:day, waitingOnLead:waitingOnLead, askedMany:askedMany, trialFull:v.refused==="trial-full", /* plant:door-state-trial-full */
+    stoppedAt:v.stoppedAt||0, why:seatOn, seatOn:seatOn, ends:ends, paid:paid.paid, grace:paid.grace, day:day, waitingOnLead:waitingOnLead, askedMany:askedMany, trialFull:v.refused==="trial-full", /* plant:door-state-trial-full */
     orgLicence:orgLicence, online:v.online!==false, now:v.now||0, out:state==="freed" && v.freedWhy==="signed-out", /* plant:door-state-out */
     removed:state==="freed" && v.freedWhy==="removed"}; /* plant:door-state-removed */
 }
@@ -590,16 +600,17 @@ function deskSeatShort(ds){
   const day=at=>at?doorDay(at, ds.now):"";
   if(ds.seatOn==="trial") return named(t("Trial · until {DATE}"),"{DATE}",day(ds.deskEnd)); /* plant:seat-short-trial */
   if(ds.seatOn==="studio-trial") return named(t("Trial · until {DATE}"),"{DATE}",day(ds.studioEnd||ds.ends)); /* plant:seat-short-studio */
-  if(ds.seatOn==="own" && !ds.ends) return t("Licence");
-  if(ds.seatOn==="own") return named(t("Licence · paid until {ENDS}"),"{ENDS}",day(ds.ends)); /* plant:seat-short-own */
-  if(ds.seatOn==="team") return named(t("Team's licence · until {ENDS}"),"{ENDS}",day(ds.ends)); /* plant:seat-short-team */
+  if(ds.seatOn==="own" && (!ds.ends || ds.grace)) return t("Licence");
+  if(ds.seatOn==="own") return named(t("Licence · paid until {ENDS}"),"{ENDS}",day(ds.paid)); /* plant:seat-short-own */
+  if(ds.seatOn==="team" && ds.grace) return t("Team's licence");
+  if(ds.seatOn==="team") return named(t("Team's licence · until {ENDS}"),"{ENDS}",day(ds.paid)); /* plant:seat-short-team */
   return "";
 }
 /* Heading and line for the state the door, the panel and the Seat row all read. */
 function deskDoorLines(ds){
   const lead=ds.lead||"", n=String(ds.day||0), dayAt=(at)=>at?doorDay(at, ds.now):"";
   const trial=dayAt(ds.trialEnd);
-  const ends=dayAt(ds.ends), ended=dayAt(ds.ended), until=dayAt(ds.until);
+  const ends=dayAt(ds.paid), ended=dayAt(ds.ended), until=dayAt(ds.until);
   const stopped=dayAt(ds.stoppedAt);
   const fill=(s, map)=>Object.keys(map).reduce((a,k)=>a.split(k).join(map[k]), s);
   if(ds.state==="first" || ds.state==="first-offline") return [t("Etiuda Desk starts with a sign-in."),
@@ -637,6 +648,7 @@ function deskDoorLines(ds){
   if(ds.state==="working" && ds.seatOn==="studio-trial"){
     return ["", t("This account's one trial covers both Etiuda Desk and Etiuda Studio.")];
   }
+  if(ds.state==="working" && ds.grace) return [ds.seatOn==="org" ? t("This account has a seat on its organisation's licence.") : "", paidOverWords(ds.ends, ds.now)];
   if(ds.state==="working" && ds.seatOn==="own") return ["", ""]; // the dated short form alone says whose seat
   if(ds.state==="working" && ds.seatOn==="team"){
     const team=signinTeam(), teamName=team ? team.name : ""; /* plant:seat-team-name */
@@ -1693,6 +1705,8 @@ export {
   closeFirstSignin,
   deskWorks,
   doorDay,
+  signinPaid,
+  paidOverWords,
   doorAsk,
   doorHolds,
   signinLeftLines,

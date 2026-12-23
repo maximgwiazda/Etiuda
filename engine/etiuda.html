@@ -10940,6 +10940,8 @@ What is typed here stays in this browser.`;
     "This account's licence": "Licencja tego konta",
     "Etiuda Desk on this computer": "Etiuda Desk na tym komputerze",
     "Licence paid until {ENDS}": "Licencja opłacona do {ENDS}",
+    "Team's licence": "Licencja zespołu",
+    "The paid time has ended. Without a renewal, Etiuda Desk works until {DATE}.": "Opłacony czas minął. Bez odnowienia licencji Etiuda Desk działa do {DATE}.",
     "Team's licence, until {ENDS}": "Licencja zespołu, do {ENDS}",
     "Trial, until {DATE}": "Okres próbny, do {DATE}",
     "Computers with Desk": "Komputery z Etiudą Desk",
@@ -36449,7 +36451,7 @@ What is typed here stays in this browser.`;
   function signinPayRead(b) {
     if (!b || typeof b !== "object") return null;
     const prov = (p2) => p2 === "stripe" || p2 === "paddle";
-    const p = b.pays && typeof b.pays === "object" && prov(b.pays.provider) ? Object.assign({ provider: b.pays.provider, portal: b.pays.portal === true }, b.pays.previousOwner === true && Number.isSafeInteger(b.pays.until) && b.pays.until > 0 ? { previousOwner: true, until: b.pays.until } : {}) : null;
+    const p = b.pays && typeof b.pays === "object" && prov(b.pays.provider) ? Object.assign({ provider: b.pays.provider, portal: b.pays.portal === true }, b.pays.previousOwner === true && Number.isSafeInteger(b.pays.until) && b.pays.until > 0 ? Object.assign({ previousOwner: true, until: b.pays.until }, signinDayRead(b.pays.paidDay)) : {}) : null;
     const h = b.held && typeof b.held === "object" && prov(b.held.provider) && Number.isSafeInteger(b.held.at) && b.held.at > 0 && (b.held.kind === "already-pays" || b.held.kind === "managed" || b.held.kind === "review" || b.held.kind === "pending") ? { kind: b.held.kind, provider: b.held.provider, at: b.held.at } : null;
     return p || h ? Object.assign({}, p ? { pays: p } : {}, h ? { held: h } : {}) : null;
   }
@@ -36561,12 +36563,23 @@ What is typed here stays in this browser.`;
   function signinTimeRead(v) {
     return Number.isSafeInteger(v) && v > 0 && v <= 864e13 ? v : 0;
   }
+  function signinDayRead(v) {
+    return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? { paidDay: v } : {};
+  }
+  function signinPaid(h, end, now) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(h && h.paidDay || ""));
+    if (!m || !end) return { paid: end, grace: false };
+    return { paid: new Date(+m[1], m[2] - 1, +m[3], 12).getTime(), grace: now >= new Date(+m[1], m[2] - 1, +m[3] + 1).getTime() && now < end };
+  }
+  function paidOverWords(end, now) {
+    return named(t("The paid time has ended. Without a renewal, Etiuda Desk works until {DATE}."), "{DATE}", doorDay(end, now));
+  }
   var SIGNIN_HOLDING_ON = ["trial", "studio-trial", "own", "team", "org"];
   function signinHoldingRead(h) {
     if (!h || typeof h !== "object" || SIGNIN_HOLDING_ON.indexOf(h.on) < 0) return null;
     const out = { on: h.on, ends: signinTimeRead(h.ends) };
     if (h.on === "team" && typeof h.lead === "string" && h.lead.length <= 120 && h.lead.trim() && !/[<>]/.test(h.lead) && !/[\x00-\x1f\x7f-\x9f]/.test(h.lead)) out.lead = h.lead;
-    return out;
+    return Object.assign(out, signinDayRead(h.paidDay));
   }
   function signinTrialsRead(v) {
     if (!v || typeof v !== "object") return null;
@@ -37046,7 +37059,7 @@ What is typed here stays in this browser.`;
     const deskEnd = v.trials && v.trials.desk || seatOn === "trial" && seat && seat.ends || 0;
     const studioEnd = v.trials && v.trials.studio || 0;
     const trialEnd = deskEnd || studioEnd;
-    const ends = seat && seat.ends ? seat.ends : 0;
+    const ends = seat && seat.ends ? seat.ends : 0, paid = signinPaid(seat, ends, v.now || Date.now());
     const team = signinTeam();
     const asked = Array.isArray(v.asked) ? v.asked : [];
     const lead = seat && seat.lead || team && team.lead || (asked.length === 1 ? asked[0] : "");
@@ -37086,6 +37099,8 @@ What is typed here stays in this browser.`;
       why: seatOn,
       seatOn,
       ends,
+      paid: paid.paid,
+      grace: paid.grace,
       day,
       waitingOnLead,
       askedMany,
@@ -37111,15 +37126,16 @@ What is typed here stays in this browser.`;
     const day = (at) => at ? doorDay(at, ds.now) : "";
     if (ds.seatOn === "trial") return named(t("Trial · until {DATE}"), "{DATE}", day(ds.deskEnd));
     if (ds.seatOn === "studio-trial") return named(t("Trial · until {DATE}"), "{DATE}", day(ds.studioEnd || ds.ends));
-    if (ds.seatOn === "own" && !ds.ends) return t("Licence");
-    if (ds.seatOn === "own") return named(t("Licence · paid until {ENDS}"), "{ENDS}", day(ds.ends));
-    if (ds.seatOn === "team") return named(t("Team's licence · until {ENDS}"), "{ENDS}", day(ds.ends));
+    if (ds.seatOn === "own" && (!ds.ends || ds.grace)) return t("Licence");
+    if (ds.seatOn === "own") return named(t("Licence · paid until {ENDS}"), "{ENDS}", day(ds.paid));
+    if (ds.seatOn === "team" && ds.grace) return t("Team's licence");
+    if (ds.seatOn === "team") return named(t("Team's licence · until {ENDS}"), "{ENDS}", day(ds.paid));
     return "";
   }
   function deskDoorLines(ds) {
     const lead = ds.lead || "", n = String(ds.day || 0), dayAt = (at) => at ? doorDay(at, ds.now) : "";
     const trial = dayAt(ds.trialEnd);
-    const ends = dayAt(ds.ends), ended = dayAt(ds.ended), until = dayAt(ds.until);
+    const ends = dayAt(ds.paid), ended = dayAt(ds.ended), until = dayAt(ds.until);
     const stopped = dayAt(ds.stoppedAt);
     const fill2 = (s, map) => Object.keys(map).reduce((a, k) => a.split(k).join(map[k]), s);
     if (ds.state === "first" || ds.state === "first-offline") return [
@@ -37174,6 +37190,7 @@ What is typed here stays in this browser.`;
     if (ds.state === "working" && ds.seatOn === "studio-trial") {
       return ["", t("This account's one trial covers both Etiuda Desk and Etiuda Studio.")];
     }
+    if (ds.state === "working" && ds.grace) return [ds.seatOn === "org" ? t("This account has a seat on its organisation's licence.") : "", paidOverWords(ds.ends, ds.now)];
     if (ds.state === "working" && ds.seatOn === "own") return ["", ""];
     if (ds.state === "working" && ds.seatOn === "team") {
       const team = signinTeam(), teamName = team ? team.name : "";
@@ -49321,7 +49338,11 @@ What is typed here stays in this browser.`;
   }
   function buyPaysRow(v) {
     const p = v.buy.pays, who = payName(p.provider);
-    if (p.previousOwner) return row("buy", "forward", t("This account's licence"), t("The licence is paid until {DATE}, on the previous owner's account.").split("{DATE}").join(dateWords(p.until)), "");
+    if (p.previousOwner) {
+      const now = v.now || Date.now(), d = signinPaid(p, p.until, now), ds = deskDoorState(v);
+      if (d.grace && ds.state === "working" && ds.seatOn === "own" && ds.grace) return null;
+      return row("buy", "forward", t("This account's licence"), d.grace ? paidOverWords(p.until, now) : t("The licence is paid until {DATE}, on the previous owner's account.").split("{DATE}").join(doorDay(d.paid, now)), "");
+    }
     return p.portal ? row(
       "buy",
       "forward",
@@ -49365,12 +49386,19 @@ What is typed here stays in this browser.`;
       return r;
     }
     if (ds.state === "working") {
+      if (ds.grace) return row(
+        "seat",
+        "app",
+        label2,
+        join(managed ? [t("Your organisation gave this account its licence and decides who uses Etiuda on this computer."), deskDoorLines(ds)[1]] : deskDoorLines(ds)),
+        !managed && deskSeatShort(ds) ? val(deskSeatShort(ds)) : ""
+      );
       if (managed) return row("seat", "app", label2, t("Your organisation gave this account its licence and decides who uses Etiuda on this computer."), "");
       const lines = deskDoorLines(ds), asks = ds.waitingOnLead ? lines[1] : "";
       if (ds.seatOn === "trial") return row("seat", "app", label2, asks, val(acctFill(t("Trial, until {DATE}"), "{DATE}", day(ds.deskEnd))));
-      if (ds.seatOn === "team") return row("seat", "app", label2, asks, val(acctFill(t("Team's licence, until {ENDS}"), "{ENDS}", day(ds.ends))));
+      if (ds.seatOn === "team") return row("seat", "app", label2, asks, val(acctFill(t("Team's licence, until {ENDS}"), "{ENDS}", day(ds.paid))));
       if (ds.seatOn === "own" && !ds.ends) return row("seat", "app", label2, asks, val(t("Licence")));
-      if (ds.seatOn === "own") return row("seat", "app", label2, asks, val(acctFill(t("Licence paid until {ENDS}"), "{ENDS}", day(ds.ends))));
+      if (ds.seatOn === "own") return row("seat", "app", label2, asks, val(acctFill(t("Licence paid until {ENDS}"), "{ENDS}", day(ds.paid))));
       const short = deskSeatShort(ds);
       return row("seat", "app", label2, short ? lines[1] : join(lines), short ? val(short) : "");
     }
@@ -49420,8 +49448,9 @@ What is typed here stays in this browser.`;
       else if (v.own.length) status.push(row("own", "people", signinOwnHeading(v.own), "", signinOwnHtml(v.own)));
       if (signinJoinRefusedNow()) status.push({ key: "joinno", html: signinJoinRefusedHtml() });
       if (cause) status.push(row("cause", "check", t("Licence"), cause, ""));
-      if (buy) buying.push(buyRow(v));
-      else if (held2) buying.push(held2);
+      const buyR = buy ? buyRow(v) : null;
+      if (buyR) buying.push(buyR);
+      else if (held2 && !buy) buying.push(held2);
       const payHeld = v.buy && v.buy.held ? payHeldRow(v.buy.held) : null;
       if (payHeld) buying.push(payHeld);
       checked = row(

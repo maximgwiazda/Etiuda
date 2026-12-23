@@ -11044,7 +11044,9 @@ function signinRevokedNext(kept, offered) {
 function signinRevokedHas(list, cert) {
   return !!list && Array.isArray(list.keys) && !!cert && !!cert.via && !!cert.via.key && list.keys.indexOf(String(cert.via.key.pub)) >= 0; /* plant:revoked-has */
 }
-/* THE SEAT AND TRIALS BESIDE AN ANSWER, unsigned words for the page that no judgement reads: `seat` {on, ends, lead?}, `on` one of
+/* THE DAY A LICENCE IS PAID TO, beside its end and before the end's days of grace: {paidDay}, a day as the service writes one, or nothing. */
+const signinPaidDay = v => (typeof v.paidDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.paidDay) ? { paidDay: v.paidDay } : {});
+/* THE SEAT AND TRIALS BESIDE AN ANSWER, unsigned words for the page that no judgement reads: `seat` {on, ends, lead?, paidDay?}, `on` one of
    SIGNIN_HOLDING_ON or no seat at all, `lead` (a team's seat only) a name from outside, kept only as plain text of at most
    SIGNIN_LEAD_MAX characters with no control, bidirectional or angle-bracket character; `trials` {desk?, studio?}, each an end. */
 const SIGNIN_HOLDING_ON = Object.freeze(["trial", "studio-trial", "own", "team", "org"]), SIGNIN_LEAD_MAX = 120;
@@ -11053,7 +11055,7 @@ function signinHoldingOf(v) {
   const out = { on: String(v.on), ends: Number.isSafeInteger(v.ends) && v.ends > 0 ? v.ends : 0 };
   const lead = v.on === "team" && typeof v.lead === "string" ? v.lead.trim() : "";
   if (lead && lead.length <= SIGNIN_LEAD_MAX && !/[\u0000-\u001f\u007f-\u009f<>\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(lead)) out.lead = lead; /* plant:holding-lead */
-  return out;
+  return Object.assign(out, signinPaidDay(v));
 }
 /* THE OPEN JOIN REQUESTS beside an answer (`asked`: one per lead the person asked, each with the lead object the service names): kept only
    as the leads' plain names, at most SIGNIN_ASKED_MAX of them, each text of at most SIGNIN_LEAD_MAX characters with no control,
@@ -11270,14 +11272,14 @@ function signinComputersOf(v) {
 /* WHAT THE SERVICE SAYS OF THE PERSON'S PAYMENTS (board 1020), beside a seating answer and only where it holds something: "pays", of which the
    desk reads `team` alone (the licence of the person's own that a subscription pays; any other key changes nothing here), its
    provider and the provider's portal where the address is Stripe's own login link; and "held", newest first, of which the desk keeps the
-   first entry it can read, its kind, provider and day. Kept as `buy`: {pays?: {provider, portal?} or {provider, previousOwner, until}, held?: {kind, provider, at}}. */
+   first entry it can read, its kind, provider and day. Kept as `buy`: {pays?: {provider, portal?} or {provider, previousOwner, until, paidDay?}, held?: {kind, provider, at}}. */
 const SIGNIN_PAY_PROVIDERS = ["stripe", "paddle"];
 const SIGNIN_HELD_KINDS = ["already-pays", "managed", "review", "pending"];
 const SIGNIN_PORTAL = /^https:\/\/billing\.stripe\.com\/p\/login\/(?:test_)?[A-Za-z0-9]{8,64}$/; /* plant:portal-shape */
 function signinPaysOk(d) {
   if (!d || typeof d !== "object" || Array.isArray(d) || SIGNIN_PAY_PROVIDERS.indexOf(d.provider) < 0) return null;
-  /* An owner who is not the payer is told `previousOwner` and `until` (ms) and has no portal. */
-  if (d.previousOwner === true && Number.isSafeInteger(d.until) && d.until > 0) return { provider: d.provider, previousOwner: true, until: d.until };
+  /* An owner who is not the payer is told `previousOwner`, `until` (ms) and `paidDay`, and has no portal. */
+  if (d.previousOwner === true && Number.isSafeInteger(d.until) && d.until > 0) return Object.assign({ provider: d.provider, previousOwner: true, until: d.until }, signinPaidDay(d));
   return Object.assign({ provider: d.provider }, typeof d.portal === "string" && SIGNIN_PORTAL.test(d.portal) ? { portal: d.portal } : {});
 }
 function signinHeldOk(e) {
@@ -11544,7 +11546,7 @@ function signinViewOf(kept, o) {
   if (signedIn && held && Array.isArray(held.invited) && held.invited.length) view.invited = signinOfferedView(signinInvitedView(held.invited), held.invited, now); /* plant:view-offered */
   if (signedIn && held && typeof held.joinWait === "string" && held.joinWait) view.joinWait = held.joinWait;
   /* What the person pays and what is held, for the page: the portal as a yes or no, never its address (the shell builds the address, buyAddress). */
-  if (signedIn && held && held.buy) view.buy = Object.assign({}, held.buy.pays ? { pays: Object.assign({ provider: held.buy.pays.provider, portal: !!held.buy.pays.portal }, held.buy.pays.previousOwner ? { previousOwner: true, until: held.buy.pays.until } : {}) } : {}, held.buy.held ? { held: Object.assign({}, held.buy.held) } : {}); /* plant:view-buy */
+  if (signedIn && held && held.buy) view.buy = Object.assign({}, held.buy.pays ? { pays: Object.assign({ provider: held.buy.pays.provider, portal: !!held.buy.pays.portal }, held.buy.pays.previousOwner ? Object.assign({ previousOwner: true, until: held.buy.pays.until }, signinPaidDay(held.buy.pays)) : {}) } : {}, held.buy.held ? { held: Object.assign({}, held.buy.held) } : {}); /* plant:view-buy */
   /* When a lead took back this computer's seat: only where one did, as `asked`. */
   if (signedIn && held && held.freed > 0) view.freed = held.freed; /* plant:view-freed */
   /* Freed by the person's signing out everywhere, or their removal from the licence, not by a lead: only where it was, as `freed`. */

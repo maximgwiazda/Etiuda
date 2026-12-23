@@ -18,7 +18,7 @@ const SETTINGS_PATH = path.join(ROOT, "src", "modules", "settings.js");
 const TEMPLATE_PATH = path.join(ROOT, "src", "template.html");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
-const CHECKS = 58, PLANTS = 69; /* - dd32 and ddp18 (the offline sentence has no glyph); - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
+const CHECKS = 60, PLANTS = 69; /* + dd85 and dd86 (the day a licence is paid to); - dd32 and ddp18 (the offline sentence has no glyph); - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -347,7 +347,9 @@ CASES.seamShape = (pg = P) => {
     /* The refusal "trial-full": the licence bought after the person's trial has no seat for them (deskDoorLines says the designer's lines). */
     trialFull: "boolean",
     /* When the service last answered (deskDoorLines says since when a sign-in was not checked). */
-    at: "number"
+    at: "number",
+    /* The day the words name, the one a licence is paid to where the service sent it, and whether it has passed with the end still ahead. */
+    paid: "number", grace: "boolean"
   };
   const expectedKeys = Object.keys(expectedTypes).sort().join();
   hostOn(VIEWS.ended);
@@ -884,6 +886,33 @@ CASES.noEnd = (set = SET, pg = P) => [["en", "Licence"], ["pl", "Licencja"]].eve
   const tile = acctHtml(set, v, lang).match(/<div class="set-row" data-row="seat">[\s\S]*?<div class="set-ctl">([\s\S]*?)<\/div><\/div>/);
   return foot === word && !!tile && textOf(tile[1]) === word;
 });
+/* THE DAY A LICENCE IS PAID TO, sent beside its end: while it runs every form names that day alone and nothing names the end, on the day itself too;
+   once it has passed the forms name no day and the one sentence names the end, on an account's own licence, a team's, an organisation's and a managed
+   one's; past the end, and where no paid day was sent, nothing of it is said. */
+const PAID = {
+  en: { day: "3 Nov 2027", own: "Licence paid until 3 Nov 2027", team: "Team's licence, until 3 Nov 2027", org: "It renews by itself; the licence runs until 3 Nov 2027.", bare: ["Licence", "Team's licence"],
+    over: d => `The paid time has ended. Without a renewal, Etiuda Desk works until ${d}.` },
+  pl: { day: "3 lis 2027", own: "Licencja opłacona do 3 lis 2027", team: "Licencja zespołu, do 3 lis 2027", org: "Odnawia się samo; licencja obowiązuje do 3 lis 2027.", bare: ["Licencja", "Licencja zespołu"],
+    over: d => `Opłacony czas minął. Bez odnowienia licencji Etiuda Desk działa do ${d}.` }
+};
+for (const lang of ["en", "pl"]) {
+  CASES["paidDay_" + lang] = (set = SET, pg = P) => {
+    const W = PAID[lang], end = dayOf(T_ENDS, lang);
+    const seen = (on, now, extra) => {
+      const w = VIEWS.working(on), v = Object.assign({}, w, { now, holding: Object.assign({}, w.holding, { paidDay: "2027-11-03" }) }, extra || {});
+      /* The oracle's days carry the year of T_NOW's clock, so a day of the clock's own year is read without it. */
+      const html = acctHtml(set, v, lang), row = (/<div class="set-row" data-row="seat">[\s\S]*?<div class="set-ctl">[\s\S]*?<\/div><\/div>/.exec(html) || [""])[0], panel = panelHtml(pg, v, lang);
+      return { row: textOf(row), panel: textOf(panel), foot: footOf(panel) };
+    };
+    const short = s => s.split(" 2027").join(""), last = new Date(2027, 10, 3, 23, 59).getTime(), next = new Date(2027, 10, 4, 0, 0).getTime();
+    const runs = ["own", "team"].every(on => { const a = seen(on, T_NOW), b = seen(on, last);
+      return a.row.includes(W[on]) && b.row.includes(short(W[on])) && a.foot.endsWith(W.day) && ![a.row, a.panel].some(x => x.includes(end)) && ![b.row, b.panel].some(x => x.includes(short(end))); });
+    const org = seen("org", T_NOW), said = W.over(short(end));
+    const over = ["own", "team", "org"].every((on, i) => { const g = seen(on, next); return g.row.includes(said) && g.panel.includes(said) && !g.row.includes(short(W.day)) && !g.panel.includes(short(W.day)) && (i > 1 || g.foot === W.bare[i]); });
+    const managed = seen("org", next, { licenceManaged: true }), past = seen("own", T_ENDS), head = said.split(". ")[0];
+    return runs && org.panel.includes(W.org) && over && managed.row.includes(said) && !past.row.includes(head) && !past.panel.includes(head);
+  };
+}
 /* The person's one trial, taken on by Studio, told with or without its end: the short form takes the seat's end, and the line says no day. */
 for (const lang of ["en", "pl"]) {
   CASES["studioNoDeskEnd_" + lang] = (pg = P) => {
@@ -1136,6 +1165,8 @@ const RUN_LIST = [
   ["dd81", "undated", "door (EN & PL): a seat refused with no request sent is said as no free seat, a company with no running licence as no seat for the account, and no sentence stands around a trial or a stop that has no date"],
   ["dd82", "doorNamed", "panel (EN & PL): a door to a team the desk knows says its name and its leader, with no host and no print; a team it never knew keeps both"],
   ["dd83", "noEnd", "licence line (EN & PL): an own licence with no end date is named alone, in the panel's foot and on Account's tile"],
+  ["dd85", "paidDay_en", "a licence's paid day (EN): named alone while it runs, the end in the one sentence once it has passed, on the panel and Account's tile"],
+  ["dd86", "paidDay_pl", "a licence's paid day (PL): named alone while it runs, the end in the one sentence once it has passed, on the panel and Account's tile"],
   ["dd84", "askDoor", "door (EN & PL): where the view asks for the person's sign-in again the door says so and offers Sign in again, filled, with no Check now; a seat replaced keeps its own words"],
   ["dd34", "doorNotNoneWhenDue", "review 51 B2: deskDoorState never answers none while signed in and due (waiting, full, no licence, team seat marked by another key), and paintFirstSignin never draws the retired fallback (its old left column and Signing in; was: the Sign in to Etiuda heading, which every door now carries)"],
 ];
@@ -1301,10 +1332,10 @@ if (!PLANTS_OFF) {
     ["if(ds.seatOn===\"studio-trial\") return named(t(\"Trial \u00b7 until {DATE}\"),\"{DATE}\",day(ds.studioEnd||ds.ends)); /* plant:seat-short-studio */", "if(false) return \"\";"],
     "seatFamily_en");
   await plant("ddp28", SIGNIN_PATH,
-    ["if(ds.seatOn===\"own\") return named(t(\"Licence \u00b7 paid until {ENDS}\"),\"{ENDS}\",day(ds.ends)); /* plant:seat-short-own */", "if(false) return \"\";"],
+    ["if(ds.seatOn===\"own\") return named(t(\"Licence \u00b7 paid until {ENDS}\"),\"{ENDS}\",day(ds.paid)); /* plant:seat-short-own */", "if(false) return \"\";"],
     "seatFamily_pl");
   await plant("ddp29", SIGNIN_PATH,
-    ["if(ds.seatOn===\"team\") return named(t(\"Team's licence \u00b7 until {ENDS}\"),\"{ENDS}\",day(ds.ends)); /* plant:seat-short-team */", "if(false) return \"\";"],
+    ["if(ds.seatOn===\"team\") return named(t(\"Team's licence \u00b7 until {ENDS}\"),\"{ENDS}\",day(ds.paid)); /* plant:seat-short-team */", "if(false) return \"\";"],
     "seatFamily_pl");
   await plant("ddp30", SIGNIN_PATH,
     ["day(ds.studioEnd||ds.ends)", "day(ds.studioEnd)"],
@@ -1314,10 +1345,10 @@ if (!PLANTS_OFF) {
     ["val(acctFill(t(\"Trial, until {DATE}\"),\"{DATE}\",day(ds.deskEnd)))); /* plant:gives-trial */", "\"\");"],
     "account_en");
   await plant("ddp33", SETTINGS_PATH,
-    ["val(acctFill(t(\"Licence paid until {ENDS}\"),\"{ENDS}\",day(ds.ends)))); /* plant:gives-own */", "val(acctFill(t(\"Team's licence, until {ENDS}\"),\"{ENDS}\",day(ds.ends))));"],
+    ["val(acctFill(t(\"Licence paid until {ENDS}\"),\"{ENDS}\",day(ds.paid)))); /* plant:gives-own */", "val(acctFill(t(\"Team's licence, until {ENDS}\"),\"{ENDS}\",day(ds.paid))));"],
     "account_pl");
   await plant("ddp34", SETTINGS_PATH,
-    ["val(acctFill(t(\"Team's licence, until {ENDS}\"),\"{ENDS}\",day(ds.ends)))); /* plant:gives-team */", "\"\");"],
+    ["val(acctFill(t(\"Team's licence, until {ENDS}\"),\"{ENDS}\",day(ds.paid)))); /* plant:gives-team */", "\"\");"],
     "account_en");
   await plant("ddp35", SETTINGS_PATH,
     ["if(managed) return row(\"seat\",\"app\",label,t(\"Your organisation gave this account its licence and decides who uses Etiuda on this computer.\"),\"\"); /* plant:gives-managed */", "if(false) return null;"],
