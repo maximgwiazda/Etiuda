@@ -2332,6 +2332,8 @@ async function certified(shell) {
   want("the control, no policy", was, was.works && was.cat === pin.public && was.follows && was.v.signedIn === "microsoft");
   const free = await reaches(plain);
   want("the control, a renewal and a Join", free, free.asked === "renew,join");
+  /* Its look at the certificate, set for the next turn, runs before the clock is moved: the desks share one list of what was reached. */
+  await new Promise(r => setTimeout(r, 20));
   stop(plain);
   for (const how of ["refused", "there", "late"]) {
     const state = { key: how === "late" ? how : { how } }, reg = standInReg(() => state.key, 65001, true);
