@@ -8,7 +8,8 @@ import { flagSha256 } from "./card-flag.js";
 import { uid } from "./ids.js";
 import { lyGet, lySet, ssGet, ssSet, ssDel } from "./storage.js";
 import { catalogCountsLine, sayAfterLoad, toast } from "./ui-lang.js";
-import { CAT_LABELS_PL } from "./icons.js";
+import { CAT_LABELS_BY_LANG } from "./icons.js";
+import { catPackKey } from "./cat-set.js";
 import { CARD_BOOL_FLAGS, cardFieldKey } from "./card-fields.js";
 import { baseCard, splitPartsRaw } from "./card-model.js";
 import { editionFieldKeys } from "./edition-changes.js";
@@ -235,7 +236,10 @@ function keepOwnShelves(cats){
     const k=m&&m.c;
     if(!k || cats[k] || pack.customCats[k]) return;
     pack.customCats[k]=pack.catLabels[k]||BASE_CATS[k]||k;
-    if(CAT_LABELS_PL[k] && !pack.catLabelsPl[k]) pack.catLabelsPl[k]=CAT_LABELS_PL[k];
+    Object.keys(CAT_LABELS_BY_LANG).forEach(l=>{
+      const name=CAT_LABELS_BY_LANG[l][k], bag=catPackKey(l);
+      if(name && !(pack[bag]||{})[k]) (pack[bag]||(pack[bag]={}))[k]=name;
+    });
   });
 }
 /* THE CARDS WHOSE NEW TEXT THE AGENT TOOK in the offer, kept against the catalog object the offer

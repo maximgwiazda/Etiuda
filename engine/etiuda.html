@@ -21686,7 +21686,10 @@ What is typed here stays in this browser.`;
       const k = m && m.c;
       if (!k || cats2[k] || pack.customCats[k]) return;
       pack.customCats[k] = pack.catLabels[k] || BASE_CATS[k] || k;
-      if (CAT_LABELS_PL[k] && !pack.catLabelsPl[k]) pack.catLabelsPl[k] = CAT_LABELS_PL[k];
+      Object.keys(CAT_LABELS_BY_LANG).forEach((l) => {
+        const name = CAT_LABELS_BY_LANG[l][k], bag = catPackKey(l);
+        if (name && !(pack[bag] || {})[k]) (pack[bag] || (pack[bag] = {}))[k] = name;
+      });
     });
   }
   var takenFor = /* @__PURE__ */ new WeakMap();
@@ -40653,8 +40656,13 @@ What is typed here stays in this browser.`;
   }
   function herCat(hers, c) {
     const prim = catalogLangs(hers)[0], first = String((hers && hers.categories || {})[c] || c);
-    const pl = prim === "pl" ? first : String((hers && hers[v2CatKey("pl", prim)] || {})[c] || "");
-    return { key: c, first, pl, name: uiLang() === "pl" && pl || first };
+    const more = {};
+    catalogLangs(hers).slice(1).forEach((l) => {
+      const name = String((hers && hers[v2CatKey(l, prim)] || {})[c] || "");
+      if (name) more[l] = name;
+    });
+    const pl = prim === "pl" ? first : more.pl || "";
+    return { key: c, first, pl, more, name: uiLang() === "pl" && pl || first };
   }
   function herCatHere(hc) {
     if (CATS[hc.key]) return hc.key;
@@ -40673,7 +40681,10 @@ What is typed here stays in this browser.`;
         key = hooks.ensureCustomCat(hc.first);
         lookCats.add(key);
         const icon = (hers.icons || {})[h.c], hue = (hers.colors || {})[h.c];
-        if (hc.pl && hc.pl !== hc.first) pack.catLabelsPl[key] = hc.pl;
+        Object.keys(hc.more).forEach((l) => {
+          const bag = catPackKey(l, catalogLangs(hers)[0]);
+          if (hc.more[l] !== hc.first) (pack[bag] || (pack[bag] = {}))[key] = hc.more[l];
+        });
         if (icon) pack.catIcons[key] = icon;
         if (hue != null) pack.catColors[key] = hue;
       }
@@ -40700,7 +40711,7 @@ What is typed here stays in this browser.`;
     pack.custom = (pack.custom || []).filter((m) => !(m && m.id === h.own));
     const k = h.cat;
     if (lookCats.has(k) && !pack.custom.some((m) => m && m.c === k) && !BASE_M.some((m) => m.c === k) && pack.customCats[k] != null) {
-      ["customCats", "catLabels", "catLabelsPl", "catRoles", "catIcons", "catColors"].forEach((f) => {
+      Object.keys(pack).filter((f) => f.startsWith("catLabels")).concat("customCats", "catRoles", "catIcons", "catColors").forEach((f) => {
         if (pack[f]) delete pack[f][k];
       });
       lookCats.delete(k);

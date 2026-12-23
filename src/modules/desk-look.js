@@ -14,6 +14,7 @@ import { CATS, catalogLangs } from "./content-model.js";
 import { v2CatKey, v2PlainMarker } from "./catalog-v2.js";
 import { marginMarkWords } from "./card-margin.js";
 import { catIconSvg } from "./cat-identity.js";
+import { catPackKey } from "./cat-set.js";
 import { BASE_M } from "./pack.js";
 import { catOrder, setCatOrder, cats, setCats } from "./app-state.js";
 import { lySet } from "./storage.js";
@@ -116,11 +117,16 @@ function deskNewTaken(it,hers){
   const m=(pack.custom||[]).find(o=>o && keys.every(k=>deskText(o[k])===deskText(h[k])));
   return m ? {own:m.id, cat:m.c} : null;
 }
-// Her category: its key, its names in the catalog's first language and in Polish, and the one the interface reads.
+// Her category: its key, its names in the catalog's first language and in every other, and the one the interface reads.
 function herCat(hers,c){
   const prim=catalogLangs(hers)[0], first=String(((hers&&hers.categories)||{})[c]||c);
-  const pl=prim==="pl" ? first : String(((hers&&hers[v2CatKey("pl",prim)])||{})[c]||"");
-  return {key:c, first:first, pl:pl, name:(uiLang()==="pl" && pl) || first};
+  const more={};
+  catalogLangs(hers).slice(1).forEach(l=>{
+    const name=String(((hers&&hers[v2CatKey(l,prim)])||{})[c]||"");
+    if(name) more[l]=name;
+  });
+  const pl=prim==="pl" ? first : more.pl||"";
+  return {key:c, first:first, pl:pl, more:more, name:(uiLang()==="pl" && pl) || first};
 }
 // Her category as this desk has it, by her key or by a name of hers, as ensureCustomCat matches one; "" where it lacks it.
 function herCatHere(hc){
@@ -142,7 +148,10 @@ function deskTakeNew(it,hers,to){
       key=hooks.ensureCustomCat(hc.first);
       lookCats.add(key);
       const icon=((hers.icons||{})[h.c]), hue=((hers.colors||{})[h.c]);
-      if(hc.pl && hc.pl!==hc.first) pack.catLabelsPl[key]=hc.pl;
+      Object.keys(hc.more).forEach(l=>{
+        const bag=catPackKey(l,catalogLangs(hers)[0]);
+        if(hc.more[l]!==hc.first) (pack[bag]||(pack[bag]={}))[key]=hc.more[l];
+      });
       if(icon) pack.catIcons[key]=icon;
       if(hue!=null) pack.catColors[key]=hue;
     }
@@ -167,7 +176,8 @@ function deskGiveNew(it,hers){
   const k=h.cat;
   if(lookCats.has(k) && !pack.custom.some(m=>m && m.c===k) && !BASE_M.some(m=>m.c===k) && pack.customCats[k]!=null){
     // What removeCategory clears (cat-set.js), without its toast and Undo.
-    ["customCats","catLabels","catLabelsPl","catRoles","catIcons","catColors"].forEach(f=>{ if(pack[f]) delete pack[f][k]; });
+    Object.keys(pack).filter(f=>f.startsWith("catLabels")).concat("customCats","catRoles","catIcons","catColors")
+      .forEach(f=>{ if(pack[f]) delete pack[f][k]; });
     lookCats.delete(k);
     setCatOrder(catOrder.filter(x=>x!==k));
     if(cats.indexOf(k)>-1) setCats(cats.filter(x=>x!==k));
