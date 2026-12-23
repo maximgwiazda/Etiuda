@@ -18,7 +18,7 @@ const SETTINGS_PATH = path.join(ROOT, "src", "modules", "settings.js");
 const TEMPLATE_PATH = path.join(ROOT, "src", "template.html");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
-const CHECKS = 56, PLANTS = 69; /* - dd32 and ddp18 (the offline sentence has no glyph); - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
+const CHECKS = 57, PLANTS = 69; /* - dd32 and ddp18 (the offline sentence has no glyph); - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -874,6 +874,16 @@ for (const lang of ["en", "pl"]) {
       && short(VIEWS.ended) === "" && short(VIEWS.waiting) === "" && short(VIEWS.trialOver) === "" && short(VIEWS.stopped("own")) === "";
   };
 }
+/* A person's own licence with no end date is named alone, in the panel's foot and on Account's tile: no "paid until" before nothing. */
+CASES.noEnd = (set = SET, pg = P) => [["en", "Licence"], ["pl", "Licencja"]].every(([lang, word]) => {
+  const v = Object.assign({}, VIEWS.working("own"), { holding: { on: "own", ends: 0 } });
+  storage.lsSet("eUiLang", lang);
+  hostOn(v);
+  let foot;
+  try { foot = pg.deskSeatShort(pg.deskDoorState(pg.signinRead(v))); } finally { hostOff(); }
+  const tile = acctHtml(set, v, lang).match(/<div class="set-row" data-row="seat">[\s\S]*?<div class="set-ctl">([\s\S]*?)<\/div><\/div>/);
+  return foot === word && !!tile && textOf(tile[1]) === word;
+});
 /* The person's one trial, taken on by Studio, told with or without its end: the short form takes the seat's end, and the line says no day. */
 for (const lang of ["en", "pl"]) {
   CASES["studioNoDeskEnd_" + lang] = (pg = P) => {
@@ -1111,6 +1121,7 @@ const RUN_LIST = [
   ["dd80", "unchecked", "door (EN & PL): a certificate that ran out while the seat's own end is later says since when the sign-in was not checked, with Sign in again and Check now, never ended and never a purchase"],
   ["dd81", "undated", "door (EN & PL): a seat refused with no request sent is said as no free seat, a company with no running licence as no seat for the account, and no sentence stands around a trial or a stop that has no date"],
   ["dd82", "doorNamed", "panel (EN & PL): a door to a team the desk knows says its name and its leader, with no host and no print; a team it never knew keeps both"],
+  ["dd83", "noEnd", "licence line (EN & PL): an own licence with no end date is named alone, in the panel's foot and on Account's tile"],
   ["dd34", "doorNotNoneWhenDue", "review 51 B2: deskDoorState never answers none while signed in and due (waiting, full, no licence, team seat marked by another key), and paintFirstSignin never draws the retired fallback (its old left column and Signing in; was: the Sign in to Etiuda heading, which every door now carries)"],
 ];
 

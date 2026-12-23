@@ -392,6 +392,7 @@ function accountGivesTile(v, ds){
     const lines=deskDoorLines(ds), asks=ds.waitingOnLead ? lines[1] : "";
     if(ds.seatOn==="trial") return row("seat","app",label,asks,val(acctFill(t("Trial, until {DATE}"),"{DATE}",day(ds.deskEnd)))); /* plant:gives-trial */
     if(ds.seatOn==="team") return row("seat","app",label,asks,val(acctFill(t("Team's licence, until {ENDS}"),"{ENDS}",day(ds.ends)))); /* plant:gives-team */
+    if(ds.seatOn==="own" && !ds.ends) return row("seat","app",label,asks,val(t("Licence")));
     if(ds.seatOn==="own") return row("seat","app",label,asks,val(acctFill(t("Licence paid until {ENDS}"),"{ENDS}",day(ds.ends)))); /* plant:gives-own */
     const short=deskSeatShort(ds);
     return row("seat","app",label,short ? lines[1] : join(lines),short ? val(short) : "");
