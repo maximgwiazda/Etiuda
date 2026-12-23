@@ -29,6 +29,7 @@ const REASONS = Object.freeze({
   "hello-replay": "That hello has already been used.",
   "nonce-stale": "That challenge has expired.",
   "bad-signature": "That signature does not hold, so the file was left out.",
+  "newer-form": "That file is in a newer form than this version reads, so it was left out.",
   "token-spent": "This invitation has already been used.",
   "removed": "That desk is no longer on the team.",
   "replay-counter": "An older copy of that file was left out.",
@@ -1033,9 +1034,12 @@ function opened(input) {
   if (b.relayTeamId != null && b.relayTeamId !== input.relayTeamId) return refusal("bad-signature");
   const aad = aadOf(f);
   const parts = linesOf(ct);
-  if (!aad || !parts
-    || typeof nonce !== "string" || !HEX24.test(nonce) || typeof signature !== "string" || !HEX128.test(signature))
+  if (!aad || typeof nonce !== "string" || !HEX24.test(nonce) || typeof signature !== "string" || !HEX128.test(signature))
     return refusal("bad-signature");
+  /* NEWER, NOT DAMAGED: only under the pinned leader's own signature is a form this program cannot read a later one. */
+  const pinned = input.trust && input.trust.lead;
+  const fromLead = !!pinned && pinned.keyId === f.writerKeyId;
+  if (!parts) return refusal(fromLead && verifyUpload(pinned.public, aad, ct, signature) ? "newer-form" : "bad-signature");
   const role = writerOf(input.trust, f.writerKeyId);
   if (!role) return refusal("not-roster");
   if (!verifyUpload(role.public, aad, ct, signature)) return refusal("bad-signature");
@@ -1053,7 +1057,7 @@ function opened(input) {
     plain = Buffer.concat([d.update(parts.sealed.subarray(0, parts.sealed.length - TAG_BYTES)), d.final()]);
   } catch { return refusal("bad-signature"); }
   const doc = unframe(plain);
-  if (!doc) return refusal("bad-signature");
+  if (!doc) return refusal(fromLead && role.role === "lead" ? "newer-form" : "bad-signature");
   const place = placeOf(doc.path, role, doc.kind);
   if (!place.ok) return place;
   const out = { ok: true, kind: doc.kind, path: place.path, writerKeyId: f.writerKeyId, role: role.role, epoch: f.epoch,

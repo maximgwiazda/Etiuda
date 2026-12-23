@@ -6575,6 +6575,19 @@ function strandedShown(team) {
   try { s = relayChannel.stranded(); } catch { s = null; }
   return s ? { seen: s.seen === true } : null;
 }
+/* Whether a file of the relay team this desk follows was left out this run as newer than this program, `seen` once dismissed. */
+function newerShown(team) {
+  const here = relayWorks();
+  if (!here || here.team !== team || !relayChannel || typeof relayChannel.newer !== "function") return null;
+  let s = null;
+  try { s = relayChannel.newer(); } catch { s = null; }
+  return s ? { seen: s.seen === true } : null;
+}
+function newerDismissed(team) {
+  const here = relayWorks();
+  if (here && here.team === String(team || "") && relayChannel && typeof relayChannel.newerSeen === "function") relayChannel.newerSeen();
+  return joinView();
+}
 /* The conflict copies the relay channel kept beside the team's edition on this computer and never sent, for the team's row: the
    first three by file name and how many more; null where there are none or the team is not the one followed. */
 function keptApartShown(team) {
@@ -6681,6 +6694,8 @@ function leadsView() {
     if (fork) row.fork = fork; /* plant:fork-row */
     const stranded = strandedShown(t);
     if (stranded) row.stranded = stranded; /* plant:stranded-row */
+    const newer = newerShown(t);
+    if (newer) row.newer = newer;
     const keptApart = keptApartShown(t);
     if (keptApart) row.keptApart = keptApart.names; /* plant:kept-apart-row */
     if (keptApart && keptApart.more) row.keptApartMore = keptApart.more; /* plant:kept-apart-more-row */
@@ -7062,6 +7077,8 @@ function relayRun() {
     onFork: () => sendJoin(theWindow),
     /* This desk was left behind by a handover and the key change after it, so the page is told now. */
     onStranded: () => sendJoin(theWindow),
+    /* A file of the team is in a newer form than this program reads. */
+    onNewer: () => sendJoin(theWindow),
     /* The team's door was full for this desk's knock, or is no longer: the page says so, and the channel knocks again by itself. */
     onDoorFull: full => {
       if (full) teamDoorFull.add(team); else teamDoorFull.delete(team); /* plant:door-full-told */
@@ -9437,7 +9454,7 @@ ipcMain.on("etiuda:branch-reach", (e) => {
 ipcMain.handle("etiuda:history-list", (e) => (fromEngine(e) ? historyView() : []));
 ipcMain.handle("etiuda:history-read", (e, sha, file) => (fromEngine(e) ? historyOpen(sha, file) : null));
 ipcMain.handle("etiuda:history-put", (e, sha, file) => (fromEngine(e) ? historyPutBack(sha, file) : { ok: false }));
-// "leave", "lapse-seen", "fork-seen" and "stranded-seen" name a team, "lapse-seen" with the step its notice showed, "read" and "invite" carry an invitation's text, and the others name a file; "invite"
+// "leave", "lapse-seen", "fork-seen", "stranded-seen" and "newer-seen" name a team, "lapse-seen" with the step its notice showed, "read" and "invite" carry an invitation's text, and the others name a file; "invite"
 // "leads" answers the pinned leads alone. "held" is a link waiting here,
 // "link" is the yes to that link, "link-leave" the yes that leaves the team this desk is on first, and "link-no" lets it go. The link's text stays in this process.
 function shareActiveContext() {
@@ -9578,6 +9595,7 @@ ipcMain.handle("etiuda:team-join", (e, op, file, name, note) => (!fromEngine(e) 
   : op === "content" ? contentView() : op === "private" ? markPrivate(file, name === "on") : op === "library" ? libraryTell(file)
   : op === "cancel" ? cancelJoin() : op === "order-seen" ? orderSeen(file) : op === "arrived" ? orderArrived(file) : op === "gone-seen" ? goneSaid(file)
   : op === "lapse-seen" ? lapseSeen(file, name) : op === "fork-seen" ? forkDismissed(file) : op === "stranded-seen" ? strandedDismissed(file)
+  : op === "newer-seen" ? newerDismissed(file)
   : op === "leave" ? leaveTeam(file) : joinView()));
 
 /* THE FOLDERS AN UNINSTALL TAKES, which no catalog folder may stand in: the program's own, which every uninstall deletes, and the

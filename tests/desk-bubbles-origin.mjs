@@ -457,7 +457,7 @@ async function runUndoClose(page, label) {
 /* THE NOTICES, each from the control of what it concerns: the catalog's name, the Menu where Settings hold its equal,
    else Etiuda's name at the band's left; a second from one control hangs from the first. */
 const NOTICES = [
-  ["eTeamLapse", "#catNow"], ["eTeamFork", "#catNow"], ["eTeamStranded", "#catNow"],
+  ["eTeamLapse", "#catNow"], ["eTeamFork", "#catNow"], ["eTeamStranded", "#catNow"], ["eTeamNewer", "#catNow"],
   ["eHotkeyNote", "#settingsBtn"], ["eSaveWarn", ".row .brand"], ["eDeskWarn", ".row .brand"], ["eDeskNewer", ".row .brand"],
 ];
 async function runNotices(page, label) {
