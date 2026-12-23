@@ -24,6 +24,7 @@
  *   es17 asking for a scenario that is not there is said as a refusal
  *   es18 an entry deleted under unsaved typing: its editor says so, and the Undo of leaving it opens a new one holding what the
  *        boxes held
+ *   es19 a supplied scenario's wording for a sentence cleared and saved: the field shows the catalog's, which a reply fills
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -37,7 +38,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 18;
+const EXPECTED = 19;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -488,6 +489,20 @@ try {
       && reply.boxes.includes("Own title") && reply.boxes.includes("Own body"),
     "es18 an entry deleted under unsaved typing: the editor says so, and the Undo of leaving it opens a new one holding what the boxes held",
     got.map(g => [g.said.slice(0, 40), g.press, g.line.slice(0, 40), g.held, g.boxes.slice(0, 4)]));
+  const n19 = await boot({ width: 1600, height: 1000 }, true);
+  await n19.evaluate(() => openIntentEditor(0)); await sleep(300);
+  const sentence = () => n19.evaluate(() => ({ fields: ["en", "pl"].map(l => document.querySelector("#modalCard #ie_clause_" + l).value),
+    filled: ["en", "pl"].map(l => intentArr("clause", l)[0]), kept: JSON.stringify(pack.intentOverrides),
+    status: document.querySelector("#modalCard .edp-status").textContent }));
+  const delivered = (await sentence()).filled;
+  await n19.evaluate(() => ["en", "pl"].forEach(l => { const el = document.querySelector("#modalCard #ie_clause_" + l);
+    el.value = ""; el.dispatchEvent(new Event("input", { bubbles: true })); }));
+  await n19.click("#modalCard #ieSave"); await sleep(600);
+  const cleared = await sentence();
+  await n19.close();
+  check(delivered.every(Boolean) && cleared.fields.join("|") === delivered.join("|") && cleared.filled.join("|") === delivered.join("|")
+      && cleared.kept === "{}" && cleared.status === "Saved",
+    "es19 a supplied scenario's wording for a sentence, cleared and saved, shows the catalog's in its field, which is what a reply fills", { delivered, cleared });
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}

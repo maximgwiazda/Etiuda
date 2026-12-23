@@ -44269,6 +44269,15 @@ What is typed here stays in this browser.`;
         pack.intentCustom[ix] = Object.assign({ id }, next);
       } else {
         const at = intentIdxOfId(id), own = {};
+        INTENT_TEXT_FIELDS.filter((f) => !INTENT_BLANK_CLEARS[f]).forEach((f) => CONTENT_LANGS.forEach((l) => {
+          const k = intentFieldKey(f, l), theirs = String((BASE_STORE[k] || [])[at] || "").trim(), el = $("#" + langFieldId("ie", f, l));
+          if (next[k] || !theirs) return;
+          next[k] = theirs;
+          if (el) {
+            el.value = theirs;
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+        }));
         Object.keys(next).forEach((k) => {
           if (next[k] !== String((BASE_STORE[k] || [])[at] || "").trim()) own[k] = next[k];
         });
