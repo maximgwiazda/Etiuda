@@ -1397,7 +1397,8 @@ function createProgram(opts) {
 
   /* On the lead's side: the lines the team file being sent carries, or null: one for each desk its roster names and has let in, by that
      entry's own box, and the lead's own; so a desk taken off the roster has none in this file or any later one. None at all where the
-     file is sealed for another epoch than its own, whose key its roster need not be let into. */
+     file is sealed for another epoch than its own, whose key its roster need not be let into. False where the lead's own cannot be made:
+     its box is out of reach, so no desk's can be either. A desk whose own box agrees with nobody is left out alone. */
   function keyLines(op, me, sealing, ctx) {
     if (op.invite || op.kind !== "file" || pathKey(op.rel) !== pathKey(TEAM_NAME) || me.place !== "root" || !ctx || typeof ctx.agree !== "function") return null;
     const t = judgedBytes(op.body), leadBox = t ? boxOf(t.doc) : null;
@@ -1412,6 +1413,9 @@ function createProgram(opts) {
       if (row) rows.push(row); /* plant:desk-lines */
     }
     const own = leadLineOf(agreed(ctx, leadBox), bound);
+    let held = false;
+    held = !own; /* plant:line-held */
+    if (held) return false;
     if (own) rows.push(own); /* plant:lead-line */
     return B.sealLines(rows, sealing.key);
   }
@@ -2160,15 +2164,17 @@ function createProgram(opts) {
 
   /* A file owed, sealed and signed: the next counter, the blob it replaces named so the relay keeps one per chain.
      An invitation upload retried after a lost reply is sealed under that upload's id. The lead's team file carries its computers'
-     lines, made from `ctx0`'s agreement. */
+     lines, made from `ctx0`'s agreement; null where they cannot be made now, and it must not go without them. */
   function sealOut(op, me, sealing, ctx0) {
+    const lines = keyLines(op, me, sealing, ctx0);
+    if (lines === false) return null;
     const was = lastSent(op);
     let held = null;
     held = op.byInvite ? lostBlob(op.inviteId) : null; /* plant:lost-id */
     const blob = B.seal({ relayTeamId: pin.rt, epoch: sealing.epoch, teamKey: sealing.key, writer: { keyId: me.keyId, privateKey: me.privateKey },
       path: op.rel, body: op.body, counter: nextCounter(), place: op.place ? null : me.place, kind: op.kind,
       supersedes: op.supersedes !== undefined ? op.supersedes : (was ? was.id : null),
-      id: op.id || held || null, lines: keyLines(op, me, sealing, ctx0) });
+      id: op.id || held || null, lines });
     if (op.place) blob.place = op.place;
     if (op.rel === TEAM_NAME && typeof op.body === "string") {
       try {
@@ -2567,7 +2573,7 @@ function createProgram(opts) {
    under; invite() on a desk joining at the door as {door, box, inv}, box the lead's box as 64 hex; inviteKeys() on the lead's side, the live
    invitations as {id, key}; agree(box) the 32-byte X25519 agreement of this program's own box with another's, given as 64
    hex, or null: the lead's with a desk's, a desk's with the lead's, for a desk's own line in the team file and for the
-   lead's answer; sealEdition(text) a catalog's text as the mirror keeps the team's editions, or null while it cannot; reads() on a desk, true while it holds the team's key and its request still waits; onAnswer(answer) on a desk, "joined" or "refused", once the lead's answer opens; request(method,
+   lead's answer; agreement(), where given, that same function for one whole upload or batch, or null while the box is out of reach; sealEdition(text) a catalog's text as the mirror keeps the team's editions, or null while it cannot; reads() on a desk, true while it holds the team's key and its request still waits; onAnswer(answer) on a desk, "joined" or "refused", once the lead's answer opens; request(method,
    url, headers, body) answering {status, header(name), bytes} and throwing where the relay does not answer; connect(url,
    headers, {message, close}) a socket or null; write(abs, text) the shell's atomic write; say(line); onTeam() after a team
    file lands; onRemoved() once, when the relay refuses this desk as removed and the shell is listening, after which
@@ -2631,8 +2637,11 @@ function createChannel(opts) {
   function ctx() {
     const inv = typeof o.invite === "function" ? o.invite() : null;
     const who = typeof o.agree === "function" ? me() : null;
+    let one;
     return {
-      agree: typeof o.agree === "function" ? peer => o.agree(peer) : null,
+      /* Asked for once a context, so all it is used for stands or falls together. */
+      agree: typeof o.agreement === "function" ? peer => { if (one === undefined) one = o.agreement() || null; return one ? one(peer) : null; } /* plant:agree-once */
+        : typeof o.agree === "function" ? peer => o.agree(peer) : null,
       self: who && typeof who.place === "string" ? { place: who.place, box: typeof who.box === "string" ? who.box : "" } : null,
       mine: mineId(),
       sealEdition: typeof o.sealEdition === "function" ? text => o.sealEdition(text) : null,
@@ -3276,6 +3285,7 @@ function createChannel(opts) {
      did not take it. The blob stays, so a retry the relay already holds can be recorded as sent. `put` sends it, authed where not named. */
   async function upload(op, who, sealing, put) {
     const blob = prog.sealOut(op, who, sealing, ctx());
+    if (!blob) return { lines: false };
     const lim = prog.allowUpload(blob, who.keyId);
     if (!lim.ok) return { lim };
     const meta = { v: 1, id: blob.id, supersedes: blob.supersedes, epoch: blob.epoch, writer: blob.writerKeyId, counter: blob.counter,
@@ -3347,6 +3357,8 @@ function createChannel(opts) {
       if (sealing.byInvite) op.inviteId = ctx().inviteId;
       let u = await upload(op, who, sealing);
       if (u.why && u.why.reason === "superseded" && await lapsed(op)) u = await upload(op, who, sealing); /* plant:unchain */
+      /* The team file waits for its lines, and all after it, sealed for a key only those lines hand out; both go at the next cycle. */
+      if (u.lines === false) { sayOnce("the team file waits: this computer's key could not be read for the lines it carries"); return { ok: false, reason: "lines" }; }
       if (u.ok) { floorlessFile = null; floorlessTries = 0; room(""); continue; }
       if (u.lim) { if (u.lim.reason === "rate") { if (sawReplay) scheduleCounterRetry(); return u.lim; } room(u.lim.reason); prog.refusedOut(op, u.lim); continue; }
       /* door-full here is a door request sent late while the door is full, asked again at the next cycle as a rate is. */

@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 550; /* 534 and kl1 to kl9 with eight plants and old1 to old3, less rmo1d, rmo2d, rmo4b and rmo4c; 529 and a4bk and its four plants; 528 and a4rx; 526 and 939s and its plant; 519 and a4r, a4rn, a4rm and the four plants of the waiting desk's reading; 511 and gap4b and het2b, the plants of the switch take-back and the seat file deletion; 509 and gap4 and het2, a switch inside the admit gap and the seat file after a sign out; 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
+const EXPECTED = 553; /* 534 and kl1 to kl11 with nine plants and old1 to old3, less rmo1d, rmo2d, rmo4b and rmo4c; 529 and a4bk and its four plants; 528 and a4rx; 526 and 939s and its plant; 519 and a4r, a4rn, a4rm and the four plants of the waiting desk's reading; 511 and gap4b and het2b, the plants of the switch take-back and the seat file deletion; 509 and gap4 and het2, a switch inside the admit gap and the seat file after a sign out; 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -6867,6 +6867,28 @@ async function klForged(mod) {
   await a.ch.stop(); await dK.ch.stop();
   return out;
 }
+/* The lead's box out of reach while the team file is sealed, then back; then its agreement failing after the first of an upload, for a program
+   handed it once for the whole (`agreement`); last, one desk's box that agrees with nobody. */
+async function klUnread(mod) {
+  const w = await rmoTeam(mod, "ku"), { K, X, Y, k1 } = w, k2 = crypto.randomBytes(32), k3 = crypto.randomBytes(32), k4 = crypto.randomBytes(32), own = agreeWith(w.LBX), L = { out: false, once: false, asked: 0 };
+  const a = w.lead("klu-a", new Map([[1, k1]]), null, { agree: p => (L.out || (L.once && L.asked++ > 0) ? null : own(p)), agreement: () => (L.out ? null : own) });
+  const sent = () => { const all = blobsOn(w.tm.rt, LEAD.keyId).filter(v => !v.del), e = Math.max(...all.map(v => v.epoch)); return { epoch: e, lines: Math.max(...all.filter(v => v.epoch === e).map(v => B.linesOf(klBytes(w.tm.rt, v)).count)) }; };
+  put(a.mirror, C.TEAM_NAME, w.docAt(1, 1, k1, [K, X, Y])); a.ch.start(); await settle(a);
+  const dK = w.desk(K, "klu-k"); dK.ch.start(); await settle(dK);
+  const seq0 = w.seqNow(), out = {};
+  L.out = true; a.keys.set(2, k2); put(a.mirror, C.TEAM_NAME, w.docAt(2, 2, k2, [K, Y])); put(a.mirror, "lane.ec", "{\"note\":\"at 2\"}\n"); await settle(a);
+  out.held = { puts: blobsOn(w.tm.rt, LEAD.keyId).filter(v => v.seq > seq0).length, step: w.inStep(a) };
+  L.out = false; await settle(a); await settle(dK);
+  out.next = Object.assign(sent(), { key: !!dK.held.get(2), lane: read(dK.mirror, "lane.ec"), step: w.inStep(a) });
+  L.once = true; a.keys.set(3, k3); put(a.mirror, C.TEAM_NAME, w.docAt(3, 3, k3, [K, Y])); await settle(a);
+  out.once = sent();
+  L.once = false; a.keys.set(4, k4);
+  const odd = JSON.parse(w.docAt(4, 4, k4, [K, Y])); odd.roster[1].desk.box = "00".repeat(32); delete odd.sig;
+  put(a.mirror, C.TEAM_NAME, JSON.stringify(signDoc(odd, LEAD)) + "\n"); await settle(a);
+  out.odd = sent();
+  await a.ch.stop(); await dK.ch.stop();
+  return out;
+}
 if (partOn("pLines")) {
   try {
     markPart("pLines");
@@ -6893,10 +6915,16 @@ if (partOn("pLines")) {
     const f = await klForged(C);
     check(f.kept.every(Boolean) && f.keys.length === 0 && f.said[0] === 1 && f.said[1] === 1 && f.lane === null,
       "kl9 a line opens a file the lead did not sign, a file that is no team file, or is one of another key number: each time nothing is written, no key is kept and no other key is asked for: " + JSON.stringify(f));
+    const u = await klUnread(C);
+    check(u.held.puts === 0 && u.held.step === false && u.next.epoch === 2 && u.next.lines === 3 && u.next.key && u.next.lane === "{\"note\":\"at 2\"}\n" && u.next.step === true,
+      "kl10 a team file whose lines cannot be made, the lead's box being out of reach, does not go up, nor anything after it; at the next pass it goes with every line: " + JSON.stringify({ held: u.held, next: u.next }));
+    check(u.once.epoch === 3 && u.once.lines === 3 && u.odd.epoch === 4 && u.odd.lines === 2,
+      "kl11 every line of one upload is made from one agreement, and a desk whose box agrees with nobody leaves out its own line alone: " + JSON.stringify({ once: u.once, odd: u.odd }));
     const legs = [["kl1p", "plant:desk-lines", "leaves the desks at the old key", klMove, y => !y.k2], ["kl2p", "plant:line-let-in", "gives a line to a desk not let in", klJoin, y => y.named.y === true],
       ["kl4p", "plant:lead-line", "leaves the lead's other computer behind", klMove, y => !y.b.file || y.b.file.epoch === 1], ["kl4q", "plant:lead-line-waits", "never asks for the file again under its key", klMove, y => y.b.stepWithKey === false],
       ["kl5p", "plant:own-line", "opens no file by a line", klRace, y => !y.key], ["kl6p", "plant:invite-box", "leaves somebody just let in with no team file", klJoin, y => !y.joined.file],
-      ["kl8p", "plant:line-epoch", "hands out a key of a later epoch", klJoin, y => y.ahead.lines > 0], ["kl9p", "plant:line-team-only", "lets a line open another file", klForged, y => y.lane !== null]];
+      ["kl8p", "plant:line-epoch", "hands out a key of a later epoch", klJoin, y => y.ahead.lines > 0], ["kl9p", "plant:line-team-only", "lets a line open another file", klForged, y => y.lane !== null],
+      ["kl10p", "plant:line-held", "sends the team file with no line", klUnread, y => y.held.puts > 0]];
     for (const [id, tag, what, run, red] of legs) {
       if (PLANTS_OFF) { skip(id + " lifting " + tag + " " + what); continue; }
       const q = await liftChannel(tag, async mod => red(await run(mod)));
