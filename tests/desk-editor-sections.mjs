@@ -22,6 +22,15 @@
  *        category on the first language
  *   es16 a new scenario refused at Save has the caret in the field the message stands under
  *   es17 asking for a scenario that is not there is said as a refusal
+ *   es18 an entry deleted under unsaved typing: its editor says so, and the Undo of leaving it opens a new one holding what the
+ *        boxes held
+ *   es19 a supplied scenario's wording for a sentence cleared and saved: the field shows the catalog's, which a reply fills
+ *   es20 Delete pressed in an editor with unsaved typing: its Undo brings back the entry and the typing
+ *   es21 typing left for a catalog no longer in use, an editor's or Quick facts', stays out of the new one and comes back with it
+ *   es22 a new revision of the catalog in use leaves a standing "Changes not saved" Undo, which brings the typing back, to a new
+ *        entry where the revision took its own away
+ *   es23 typing set aside is still in what a close confirmed keeps, while another editor's unsaved typing goes with the close
+ *   es24 where the system cannot seal, typing set aside is counted by the close question with the open editors
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -35,7 +44,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 17;
+const EXPECTED = 24;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -451,6 +460,167 @@ try {
   await l.close();
   check(/\brefusal\b/.test(gone.cls) && gone.said === "Scenario not found" && !gone.editor,
     "es17 a scenario that is not there is said as a refusal, and no editor opens", gone);
+  /* Each kind: typed, minimised, the entry deleted, the editor brought back, closed, and its typing asked for again. */
+  const gp = await boot({ width: 1600, height: 1000 }, true);
+  const inHandNow = async () => (await windows(gp))[0] || { press: "", line: "", held: "" };
+  const deleted = async (open, field, words, away) => {
+    await gp.evaluate(open); await sleep(300);
+    if (field === "#me_k") await go(gp, "keys");
+    await gp.type("#modalCard " + field, words); await gp.click("#modalMin"); await sleep(300);
+    await gp.evaluate(away); await sleep(400);
+    await gp.click("#edFab"); await sleep(600);
+    const said = await gp.evaluate(() => (document.querySelector("#modalCard > .modal-note") || { textContent: "" }).textContent);
+    await gp.click("#modalX"); await sleep(500);
+    await gp.click("#eUndoBtn"); await sleep(600);
+    const w = await inHandNow(), boxes = await gp.evaluate(() => [...document.querySelectorAll("#modalCard input, #modalCard textarea")].map(e => e.value));
+    await gp.evaluate(() => closeAllDialogs()); await sleep(300);
+    return { said, press: w.press, line: w.line, held: w.held.includes(words), boxes };
+  };
+  /* The person's own reply, so that nothing but the editor holds its words once it is gone. */
+  await gp.evaluate(() => openCardEditor(null, catOrder[0])); await sleep(300);
+  await gp.type("#modalCard #me_t_en", "Own title"); await gp.type("#modalCard #me_body_en", "Own body");
+  await gp.click("#modalCard #meSave"); await sleep(600);
+  await gp.evaluate(() => closeAllDialogs()); await sleep(300);
+  const reply = await deleted("openCardEditor(pack.custom[0].id)", "#me_k", " lantern", "removeCard(pack.custom[0].id)");
+  const scenario = await deleted("openIntentEditor(0)", "#ie_topic_en", " beacon", "removeIntent(intentIdAt(0))");
+  await gp.evaluate(() => openCategoryEditor(null, true)); await sleep(300);
+  await gp.type("#modalCard #ce_name_en", "Harbour"); await gp.click("#modalCard #ceSave"); await sleep(600);
+  await gp.evaluate(() => closeAllDialogs()); await sleep(300);
+  const category = await deleted("openCategoryEditor(Object.keys(pack.customCats)[0])", "#ce_name_en", " quay",
+    "removeCategory(Object.keys(pack.customCats)[0])");
+  await gp.close();
+  const goneLines = ["reply", "scenario", "category"].map(w => "This " + w + " is no longer in the catalog, so nothing here can be saved. The text can still be copied.");
+  const got = [reply, scenario, category];
+  check(got.every((g, i) => g.said === goneLines[i] && g.press === "Create" && g.held && g.line === [lines[1], lines[2], lines[0]][i])
+      && reply.boxes.includes("Own title") && reply.boxes.includes("Own body"),
+    "es18 an entry deleted under unsaved typing: the editor says so, and the Undo of leaving it opens a new one holding what the boxes held",
+    got.map(g => [g.said.slice(0, 40), g.press, g.line.slice(0, 40), g.held, g.boxes.slice(0, 4)]));
+  const n19 = await boot({ width: 1600, height: 1000 }, true);
+  await n19.evaluate(() => openIntentEditor(0)); await sleep(300);
+  const sentence = () => n19.evaluate(() => ({ fields: ["en", "pl"].map(l => document.querySelector("#modalCard #ie_clause_" + l).value),
+    filled: ["en", "pl"].map(l => intentArr("clause", l)[0]), kept: JSON.stringify(pack.intentOverrides),
+    status: document.querySelector("#modalCard .edp-status").textContent }));
+  const delivered = (await sentence()).filled;
+  await n19.evaluate(() => ["en", "pl"].forEach(l => { const el = document.querySelector("#modalCard #ie_clause_" + l);
+    el.value = ""; el.dispatchEvent(new Event("input", { bubbles: true })); }));
+  await n19.click("#modalCard #ieSave"); await sleep(600);
+  const cleared = await sentence();
+  await n19.close();
+  check(delivered.every(Boolean) && cleared.fields.join("|") === delivered.join("|") && cleared.filled.join("|") === delivered.join("|")
+      && cleared.kept === "{}" && cleared.status === "Saved",
+    "es19 a supplied scenario's wording for a sentence, cleared and saved, shows the catalog's in its field, which is what a reply fills", { delivered, cleared });
+  const dp = await boot({ width: 1600, height: 1000 }, true);
+  const pressedDelete = async (open, field, words, del, back) => {
+    await dp.evaluate(open); await sleep(300);
+    if (field === "#me_k") await go(dp, "keys");
+    await dp.type("#modalCard " + field, words);
+    await dp.evaluate(id => document.querySelector("#modalCard #" + id).click(), del); await sleep(600);
+    const there = await dp.evaluate(back), shut = await dp.evaluate(() => document.getElementById("modal").hidden);
+    await dp.click("#eUndoBtn"); await sleep(700);
+    const w = (await windows(dp))[0] || { line: "", held: "" };
+    const got = { there, shut, again: await dp.evaluate(back), line: w.line, held: w.held.includes(words) };
+    await dp.evaluate(() => closeAllDialogs()); await sleep(300);
+    return got;
+  };
+  await dp.evaluate(() => openCategoryEditor(null, true)); await sleep(300);
+  await dp.type("#modalCard #ce_name_en", "Harbour"); await dp.click("#modalCard #ceSave"); await sleep(600);
+  await dp.evaluate(() => closeAllDialogs()); await sleep(300);
+  const deletes = [
+    await pressedDelete("openCardEditor(cards[0].id)", "#me_k", " lantern", "meDelete", "cards.length"),
+    await pressedDelete("openIntentEditor(0)", "#ie_topic_en", " beacon", "ieDelete", "intentCount() - (pack.intentRemoved || []).length"),
+    await pressedDelete("openCategoryEditor(Object.keys(pack.customCats)[0])", "#ce_name_en", " quay", "ceDelete",
+      "Object.keys(pack.customCats).length")
+  ];
+  await dp.close();
+  check(deletes.every(d => d.shut && d.again === d.there + 1 && d.held && d.line === ""),
+    "es20 Delete pressed in an editor with unsaved typing: its Undo brings back the entry and the typing", deletes);
+  const sw = await boot({ width: 1600, height: 1000 }, true);
+  const turn = async doc => { await E.seedCatalog(sw, doc); await sw.evaluate(c => activateCatalog(parseCatalogFile(c), {}), doc); await sleep(1500); };
+  const seen = () => sw.evaluate(() => ({ undo: !!document.getElementById("eUndo"), mine: cards.filter(c => /lantern|quay/.test(c.k || "")).length,
+    boxes: [...document.querySelectorAll("#modal .modal-card input, #modal .modal-card textarea")].map(e => e.value).join("|") }));
+  const type = async words => { await sw.evaluate(id => openCardEditor(id), ids[0]); await sleep(300); await go(sw, "keys");
+    await sw.type("#modalCard #me_k", words); };
+  const swOther = JSON.stringify(elsewhere);
+  /* Closed over the other catalog, where the editor stood as its catalog was changed. */
+  await type(" lantern"); await turn(swOther);
+  await sw.click("#modalX"); await sleep(600);
+  const closed = await seen(), told = await sw.evaluate(() => document.getElementById("toast").textContent);
+  await turn(SEED_CATALOG);
+  const closedBack = await seen();
+  await sw.evaluate(() => closeAllDialogs()); await sleep(300);
+  /* Closed first, the catalog changed while its Undo stood. */
+  await type(" quay"); await sw.click("#modalX"); await sleep(300);
+  await turn(swOther);
+  const stood = await seen();
+  await turn(SEED_CATALOG);
+  const stoodBack = await seen();
+  await sw.evaluate(() => closeAllDialogs()); await sleep(300);
+  /* Quick facts left by Cancel, the same way. */
+  await sw.evaluate(() => { document.getElementById("factsBtn").click(); document.getElementById("factsEditBtn").click(); }); await sleep(400);
+  await sw.type("#factsEdit", " harbour"); await sw.evaluate(() => document.getElementById("factsCancelBtn").click()); await sleep(300);
+  await turn(swOther); await turn(SEED_CATALOG);
+  const facts = await sw.evaluate(() => JSON.stringify(heldTyping().facts));
+  await sw.close();
+  check(!closed.undo && closed.mine === 0 && /kept/.test(told) && /lantern/.test(closedBack.boxes)
+      && !stood.undo && stood.boxes === "" && /quay/.test(stoodBack.boxes) && /harbour/.test(facts),
+    "es21 typing left for a catalog no longer in use stays out of the new one and comes back with it",
+    { closed: [closed.undo, closed.mine, closed.boxes.slice(0, 60)], told, closedBack: /lantern/.test(closedBack.boxes),
+      stood: [stood.undo, stood.boxes.slice(0, 60)], stoodBack: /quay/.test(stoodBack.boxes), facts: facts.slice(0, 60) });
+  const rv = await boot({ width: 1600, height: 1000 }, true);
+  const revision = async (rev, without) => {
+    const doc = JSON.parse(SEED_CATALOG);
+    doc.rev = rev;
+    doc.cards = doc.cards.filter(c => c.id !== without);
+    const text = JSON.stringify(doc);
+    await E.seedCatalog(rv, text); await rv.evaluate(c => activateCatalog(parseCatalogFile(c), {}), text); await sleep(1200);
+  };
+  const leftThenRevised = async (id, words, rev, without) => {
+    await rv.evaluate(n => openCardEditor(n), id); await sleep(300); await go(rv, "keys");
+    await rv.type("#modalCard #me_k", words); await rv.click("#modalX"); await sleep(300);
+    await revision(rev, without);
+    const stands = await rv.evaluate(() => !!document.getElementById("eUndo"));
+    if (stands) { await rv.click("#eUndoBtn"); await sleep(700); }
+    const w = (await windows(rv))[0] || { press: "", line: "", held: "" };
+    await rv.evaluate(() => closeAllDialogs()); await sleep(300);
+    return { stands, held: w.held.includes(words), press: w.press, line: w.line };
+  };
+  const base = JSON.parse(SEED_CATALOG).rev || 1;
+  const kept22 = await leftThenRevised(ids[0], " lantern", base + 1);
+  const gone22 = await leftThenRevised(ids[1], " quay", base + 2, ids[1]);
+  await rv.evaluate(() => { document.getElementById("factsBtn").click(); document.getElementById("factsEditBtn").click(); }); await sleep(400);
+  await rv.type("#factsEdit", " harbour"); await rv.evaluate(() => document.getElementById("factsCancelBtn").click()); await sleep(300);
+  await revision(base + 3, ids[1]);
+  if (await rv.$("#eUndoBtn")) { await rv.click("#eUndoBtn"); await sleep(600); }
+  const facts22 = await rv.evaluate(() => JSON.stringify(heldTyping().facts));
+  await rv.close();
+  check(kept22.stands && kept22.held && kept22.line === "" && gone22.stands && gone22.held && gone22.press === "Create"
+      && gone22.line === lines[1] && /harbour/.test(facts22),
+    "es22 a new revision of the catalog in use leaves a standing Changes not saved Undo, which brings the typing back",
+    { kept: kept22, gone: gone22, facts: facts22.slice(0, 80) });
+  const cl = await boot({ width: 1600, height: 1000 }, true);
+  const typeIn = async (id, words) => { await cl.evaluate(n => openCardEditor(n), id); await sleep(300); await go(cl, "keys");
+    await cl.type("#modalCard #me_k", words); };
+  await typeIn(ids[0], " lantern"); await cl.click("#modalMin"); await sleep(300);
+  await typeIn(ids[1], " quay"); await cl.click("#modalX"); await sleep(300);
+  const second = JSON.stringify(elsewhere);
+  await E.seedCatalog(cl, second); await cl.evaluate(c => activateCatalog(parseCatalogFile(c), {}), second); await sleep(1500);
+  await cl.click("#edFab"); await sleep(500); await cl.click("#modalX"); await sleep(500);
+  await typeIn(ids[0], " harbour"); await sleep(700);
+  const counted24 = await cl.evaluate(() => {
+    const count = sealed => { window.E_HOST = { tabsSealed: sealed }; const n = unsavedEditors(); delete window.E_HOST; return n; };
+    return [count(false), count(true)];
+  });
+  const typing = await cl.evaluate(() => JSON.stringify(heldTyping()));
+  await cl.close();
+  /* The shell's own letting go, on what the page says it holds. */
+  const letGo = /^function typingLetGo\(\) \{[\s\S]*?^\}/m.exec(fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8"))[0];
+  const onDisk = new Function("said", "let typingNow = said, typingOver = false, written = said;"
+    + " const typingLate = null, tabsWho = '', typingJoin = a => a, typingWrite = () => { written = typingNow; }, typingGone = () => { written = ''; };\n"
+    + letGo + "\ntypingLetGo(); return written;")(typing);
+  check(/lantern/.test(onDisk) && /quay/.test(onDisk) && !/harbour/.test(onDisk),
+    "es23 typing set aside is still in what a close confirmed keeps, the other editor's unsaved typing gone with it",
+    { said: (typing.match(/lantern|quay|harbour|"waits":true/g) || []).join(), kept: (onDisk.match(/lantern|quay|harbour/g) || []).join() });
+  check(counted24.join() === "3,1", "es24 where the system cannot seal, typing set aside is counted with the open editors", counted24);
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}

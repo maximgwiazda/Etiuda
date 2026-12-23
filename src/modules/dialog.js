@@ -7,9 +7,9 @@ import { mgOpen } from "./app-state.js";
 import { animateModalHeightFrom, animatePinnedHeight, cutLeaves, dismissNode, mgAccordion, mgPinCard, mgReduceMotion, M_MS, E_EASE, E_FLY } from "./motion.js";
 import { formatActionChord } from "./shortcuts.js";
 import { scStopCapture } from "./shortcuts-list.js";
-import { dismissStandingUndo, offerUndo, t, tc, translateTree } from "./ui-lang.js";
+import { dismissStandingUndo, offerUndo, t, tc, toast, translateTree } from "./ui-lang.js";
 import { hooks } from "./hooks.js";
-import { eLayer } from "./storage.js";
+import { E_NS, eLayer } from "./storage.js";
 import { esc } from "./esc.js";
 import { statusPlace } from "./status-text.js";
 import { cssEsc } from "./css-esc.js";
@@ -323,12 +323,16 @@ function edChangedUnder(base, was, now, keep){
 }
 function edPutBack(was, base){ edRetype(was, base ? edTouched(was, base) : undefined); }
 /* What the editor in hand holds unsaved, as the Undo that brings it back: opened again on its entry as it stands then, the
-   typed fields put back, in its section and place. Null where it holds nothing. */
+   typed fields put back, in its section and place. An entry gone by then opens as a new one. Null where it holds nothing. */
 function edKept(){
   if(!edDirty() || !(edAgain || edReturn)) return null;
   const typed=edTyped(), base=edBaseTyped, ret=edReturn, view=edViewOf(modalCard, edFieldIn(modalCard, document.activeElement));
   const again=edAgain || (()=>ret.go(ret.cur));
-  return ()=>edNavTo(()=>{ again(); edPutBack(typed, base); edViewBack(view); });
+  const subject=edSubject, restore=edActiveWin && edActiveWin.restore, entry=edEntry;
+  return ()=>edNavTo(()=>{
+    if(subject && restore && subject()===null){ edAsNew(typed, restore(entry)); return; }
+    again(); edPutBack(typed, base); edViewBack(view);
+  });
 }
 /* A Save counts once the disk has it: taken at the press, called with the disk's yes. The window that pressed is then clean and
    its root is answered, unless more was typed in it meanwhile. */
@@ -426,10 +430,11 @@ function edWireNav(list,cur,go){
     /* Leaving with changes unsaved leaves at once, and Undo goes back to them. */
     const was=edDirty() ? edTyped() : null, base=edBaseTyped;
     const view=was ? edViewOf(modalCard, edFieldIn(modalCard, document.activeElement)) : null;
+    const held=was ? edTypingOf(edActiveWin) : null;
     const from=originOf($(d<0 ? "#edPrev" : "#edNext"));
     const prevWin=edActiveWin;
     edGo(()=>go(list[j]));
-    if(was && edActiveWin===prevWin) offerUndo("Changes not saved", ()=>edGo(()=>{ go(cur); edPutBack(was, base); edViewBack(view); }), null, from);
+    if(was && edActiveWin===prevWin) edLeft(held ? [held] : [], edAway(held) ? null : ()=>edGo(()=>{ go(cur); edPutBack(was, base); edViewBack(view); }), from);
   };
   const p=$("#edPrev"), n=$("#edNext");
   if(p){ p.disabled=(i<=0); p.onclick=()=>step(-1); }
@@ -523,7 +528,7 @@ function setModalBack(fn){ modalBack=(typeof fn==="function")?fn:null; }
 function dismissModal(alone){
   /* plant:maintenance-unsaved-edit-guard */
   /* Leaving keeps the edit, a new entry's too: its Undo opens the editor again and retypes. */
-  const kept=edKept();
+  const kept=edKept(), held=kept ? edTypingOf(edActiveWin) : null;
   /* Its Undo hangs from the control that opened the editor, the catalog's name in the bar where none stands. */
   const from=kept ? originOf(modalOpener, ()=>document.getElementById("catNow")) : null;
   edBaseline=null; edReturn=null;
@@ -532,7 +537,7 @@ function dismissModal(alone){
   modalBack=null;
   /* `alone` closes the editor in hand and nothing else, as the showcase's X does: its way back belongs to its own X. */
   if(back && !alone) back(); else closeModal();
-  if(kept) offerUndo("Changes not saved", kept, null, from);
+  if(kept) edLeft(held ? [held] : [], edAway(held) ? null : kept, from);
   return true;
 }
 /* A flex column with a scrolling middle, so the scrollbar sits beside the content it
@@ -1538,7 +1543,7 @@ function edAlreadyOpen(kind, entry){
    that held typing, each with it, the one in hand in front again. It stands above the tour, whose start is one
    of the acts that close them all, and pressing it ends the tour. */
 function closeAllDialogs(){
-  const kept=edDirtyWins();
+  const kept=edDirtyWins(), held=edTypingOpen();
   if(edShow){ edShow=false; modalEl.classList.remove("ed-show"); }
   if(edHeld){ edHeld=null; modalEl.classList.remove("ed-held"); }
   edWins.forEach(r=>{ if(r.shell) r.shell.remove(); r.shell=null; });
@@ -1547,29 +1552,65 @@ function closeAllDialogs(){
   edMulti();
   if(!modalEl.hidden) closeModal();
   if(!kept.length) return;
-  offerUndo("Changes not saved", ()=>edBringBack(kept), null, ()=>document.getElementById("catNow"));
+  const here=kept.filter(k=>!edAway(k));
+  edLeft(held, here.length ? ()=>edBringBack(here) : null, ()=>document.getElementById("catNow"));
 }
 /* How many editors hold unsaved changes, for the question a quit asks. */
 function edUnsaved(){ return edDirtyWins().length; }
 /* THE TYPING OF EVERY EDITOR HOLDING UNSAVED CHANGES, as plain data that goes aside with its person (tabs.js heldTypingNow): the kind of
    editor, the layer it was opened in, its entry, what is typed, what the entry gave when it opened, and the entry's signature then. */
-function edTypingNow(){
-  const out=[];
-  edWins.forEach(r=>{
-    let st=null, typed=null, view=null;
-    if(r===edActiveWin){
-      if(edHeld){ if(edHeld.dirty){ st=edHeld; typed=edHeld.typed; view=edHeld.view; } }
-      else if(edDirty()){
-        st={kind:edPlaceKind, entry:edEntry, baseTyped:edBaseTyped, sig:edSubjectSig}; typed=edTyped();
-        view=edViewOf(modalCard, edRest ? edEdFocus : edFieldIn(modalCard, document.activeElement));
-      }
-    } else if(r.shell && r.state && r.state.baseline!==null && edFormState(r.shell)!==r.state.baseline){
-      st=r.state; typed=edTyped(r.shell); view=edViewOf(r.shell, r.state.focus);
+function edTypingOf(r){
+  let st=null, typed=null, view=null;
+  if(r===edActiveWin){
+    if(edHeld){ if(edHeld.dirty){ st=edHeld; typed=edHeld.typed; view=edHeld.view; } }
+    else if(edDirty()){
+      st={kind:edPlaceKind, entry:edEntry, baseTyped:edBaseTyped, sig:edSubjectSig}; typed=edTyped();
+      view=edViewOf(modalCard, edRest ? edEdFocus : edFieldIn(modalCard, document.activeElement));
     }
-    if(!st || !typed || !st.kind) return;
-    out.push({kind:st.kind, at:r.at, entry:st.entry==null ? null : String(st.entry), typed:typed, base:st.baseTyped||null, sig:typeof st.sig==="string" ? st.sig : null, view:view});
-  });
-  return out;
+  } else if(r.shell && r.state && r.state.baseline!==null && edFormState(r.shell)!==r.state.baseline){
+    st=r.state; typed=edTyped(r.shell); view=edViewOf(r.shell, r.state.focus);
+  }
+  if(!st || !typed || !st.kind) return null;
+  return {kind:st.kind, at:r.at, entry:st.entry==null ? null : String(st.entry), typed:typed, base:st.baseTyped||null, sig:typeof st.sig==="string" ? st.sig : null, view:view};
+}
+const edTypingOpen=()=>edWins.map(edTypingOf).filter(Boolean);
+function edTypingNow(){ return edTypingOpen().concat(edParked); }
+/* TYPING LEFT FOR A CATALOG NO LONGER IN USE waits here and comes back with it, as typing set aside does: no Undo puts it into another. */
+let edParked=[];
+const edAway=h=>!!h && !!h.at && h.at!==eLayer();
+/* Marked as waiting, so a close confirmed keeps it: the close question named the open editors alone. */
+const edPark=list=>{ list.forEach(h=>{ h.waits=true; }); edParked.push(...list); };
+/* How many editors' typing waits here. */
+function edWaiting(){ return edParked.length; }
+/* The leaving of editors that held `held` (records as edTypingNow takes them): `bring` is its Undo, for what is of the catalog in use.
+   The rest is set aside and said so. The bubble stays through a new revision of its catalog; another catalog sets its typing aside. */
+function edLeft(held, bring, from){
+  const away=held.filter(edAway), here=held.filter(h=>!edAway(h));
+  if(away.length){
+    edPark(away); edSaidGone();
+    toast(away.every(h=>h.at===E_NS) ? "What was typed is kept. It comes back when the catalog is ejected."
+      : "What was typed is kept. It comes back when that catalog is loaded again.");
+  }
+  if(!bring) return;
+  let restarted=false;
+  offerUndo("Changes not saved", ()=>{
+    if(!restarted){ bring(); return; }
+    // The desk has started again since: each opens from its record, on the entry as it stands now or as a new one.
+    if(hooks.tourActive && hooks.tourActive() && hooks.endTour) hooks.endTour(false);
+    edParked.push(...here); hooks.typingParked();
+  }, null, from);
+  const u=document.getElementById("eUndo");
+  if(u) u.eRestart=()=>{
+    if(here.some(edAway)){ edPark(here.filter(edAway)); return false; }
+    restarted=true; return true;
+  };
+}
+/* At a start in place, what waits for the catalog now in use opens again. */
+function edParkedBack(open){
+  const due=edParked.filter(h=>h.at===eLayer());
+  if(!due.length) return;
+  edParked=edParked.filter(h=>h.at!==eLayer());
+  edParked.push(...edTypingBack(due, open));
 }
 /* The typing given back to its person: each editor opened again on its entry by `open[kind]`, and the fields the person typed put back over
    what the entry holds now, as a change made elsewhere is met (edMergeUnder). Where a typed field changed underneath, the editor says the
@@ -1603,15 +1644,15 @@ function edDirtyWins(){
   edWins.forEach(r=>{
     if(r===edActiveWin){
       if(edHeld){
-        if(edHeld.again && edHeld.dirty) out.push({seq:r.seq, again:edHeld.again, typed:edHeld.typed, front:1});
+        if(edHeld.again && edHeld.dirty) out.push({seq:r.seq, at:r.at, again:edHeld.again, typed:edHeld.typed, front:1});
         return;
       }
-      if(edAgain && edDirty()) out.push({seq:r.seq, again:edAgain, typed:edTyped(), front:1});
+      if(edAgain && edDirty()) out.push({seq:r.seq, at:r.at, again:edAgain, typed:edTyped(), front:1});
       return;
     }
     const sh=r.shell, st=r.state;
     if(!sh || !st || !st.again || st.baseline===null || edFormState(sh)===st.baseline) return;
-    out.push({seq:r.seq, again:st.again, typed:edTyped(sh), front:0});
+    out.push({seq:r.seq, at:r.at, again:st.again, typed:edTyped(sh), front:0});
   });
   return out.sort((a,b)=>(a.front-b.front) || (a.seq-b.seq));
 }
@@ -1652,10 +1693,10 @@ function openCover(){
 
 export {
   modalOpen, modalTabTarget, tabTargetIn, openCover, mountModalBody, modalResize, dismissModal, closeModal,
-  edOpenNow, wireModalX, wireModalBody, wireFocusModality, wireEditorPlace, wireEditorRest, modalFront, edResting, edToDesk, edToFront, edF6, edAlreadyOpen, closeAllDialogs, edSubjectSoon, edSubjectCheck, edCatalogTaken, edCanSave,
+  edOpenNow, wireModalX, wireModalBody, wireFocusModality, wireEditorPlace, wireEditorRest, modalFront, edResting, edToDesk, edToFront, edF6, edAlreadyOpen, closeAllDialogs, edSubjectSoon, edSubjectCheck, edCatalogTaken, edParkedBack, edCanSave,
   edMinimise, edFabPress, edShowing, syncCornerClass, edKeys, edReopen, edReopenHere,
   accOpen, accHtml, mfSec, askDetails, catToggle, wireFolds, wireAcc,
   openDialog, refreshDialogName, refreshDialogChrome,
   dressDialogInputs,
-  edNavHtml, edWireNav, edKept, edSaving, edBringNode, edFocusUnless, edMarkClean, edDirty, edUnsaved, edTypingNow, edTypingBack, edStepLang,
+  edNavHtml, edWireNav, edKept, edSaving, edBringNode, edFocusUnless, edMarkClean, edDirty, edUnsaved, edWaiting, edTypingNow, edTypingBack, edStepLang,
 };

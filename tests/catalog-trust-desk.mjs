@@ -798,7 +798,7 @@ if (process.argv[2] === "--launch") {
    ================================================================================================ */
 async function parent() {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-  const EXPECTED = 144 + 6 + 16 + 3 + (PLANTS_OFF ? 0 : 3 + 7 + 8 + 2 + 3); /* 75w3, 75w4 and 75w7 with plants on; 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82o and 82q, and 82p1 to 82p8, 82p10 and 82p11 with plants on; 1150gp and 1150hp with plants on */
+  const EXPECTED = 145 + 6 + 16 + 3 + (PLANTS_OFF ? 0 : 3 + 7 + 8 + 2 + 3); /* 75w3, 75w4 and 75w7 with plants on; 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82o, 82q and 82r, and 82p1 to 82p8, 82p10 and 82p11 with plants on; 1150gp and 1150hp with plants on */
   let asserted = 0, failed = 0;
   const check = (ok, line) => { asserted++; if (ok) console.log("  ok   " + line); else { failed++; console.log("  FAIL " + line); } };
 
@@ -2650,6 +2650,21 @@ async function parent() {
       && S6.heldRev === 3 && S7.heldRev === 5 && same(notes(S7), ["Fifth."]) && !errs82(...s82n.setup, S1, S2, S3, S4, S5, S6, S7).length,
       "82n the notes nobody closed stand in the one bubble, newest first, with that of a revision seen here and passed over; Close closes them all, and an older revision opened on purpose brings the notes after it back: "
       + JSON.stringify({ waiting: S1.reloaded, second: notes(S2), third: notes(S3), said: told82(S3), fourth: notes(S4), closed: notesOf(S5).map(x => x.up), older: S6.heldRev, again: [S7.heldRev, notes(S7)], errors: errs82(...s82n.setup, S1, S2, S3, S4, S5, S6, S7) }));
+    /* 82r: every note read, the catalog taken off the desk, rev 3 opened on the empty desk, which loads with no question, and then the
+       leader's revision 5 found again and left unread, and a sixth. */
+    const C = run(s82n.lab, START82.concat(["closenote", "wait:2600"]), false, BAND);
+    const deskAt = path.join(s82n.lab, "userdata", "desk.json"), emptied = JSON.parse(fs.readFileSync(deskAt, "utf8"));
+    Object.keys(emptied.keys).filter(k => /^eCatalog(?!Folder)/.test(k)).forEach(k => delete emptied.keys[k]);
+    fs.writeFileSync(deskAt, JSON.stringify(emptied), "utf8");
+    put82(s82n, noted(3, "2026-09-21", "Third."));
+    const R1 = run(s82n.lab, ["desk", "wire", "pickpath:lamp-3.ec", "settle", "settle"], false, BAND);
+    put82(s82n, noted(5, "2026-09-23", "Fifth."));
+    const R2again = run(s82n.lab, START82, false, BAND);
+    put82(s82n, noted(6, "2026-09-24", "Sixth."));
+    const R3again = run(s82n.lab, START82, false, BAND);
+    check(R1.heldRev === 3 && R3again.heldRev === 6 && same(notes(R3again), ["Sixth.", "Fifth."]) && !errs82(C, R1, R2again, R3again).length,
+      "82r after an older revision opened on the empty desk, the catalog taken off it, the later notes are kept until they are read: "
+      + JSON.stringify({ older: R1.heldRev, second: [R2again.heldRev, notes(R2again)], third: [R3again.heldRev, notes(R3again)], errors: errs82(C, R1, R2again, R3again) }));
     /* 83: A CATALOG SOMEBODY ELSE WRITES. The team's leader lets one author write it, in the signed team file; the author signs with a key of
        their own and counts their own numbers, so the first of the author's and the leader's put back load whatever their number. */
     const AUTHOR83 = crypto.generateKeyPairSync("ed25519"), OTHER83 = crypto.generateKeyPairSync("ed25519"), AID83 = "studio-" + "83".repeat(8), OID83 = "studio-" + "84".repeat(8);

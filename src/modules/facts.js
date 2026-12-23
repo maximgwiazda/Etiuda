@@ -237,11 +237,16 @@ function exitFactsEdit(save,discard){
     const base=factsTyped ? factsTyped.base : factsWords();
     factsDrafts.delete(at);
     /* Undo puts the words back as a draft of their own catalog, and reopens the edit where that catalog is in use. */
-    if(text!=null && text!==was) offerUndo("Changes not saved", ()=>{
-      exitFactsEdit(false);
-      factsDrafts.set(at,{text:text, was:was, base:base});
-      if(eLayer()===at) openFactsPanel();
-    }, null, originOf($("#factsCancelBtn"), ()=>$("#factsEditBtn")));
+    if(text!=null && text!==was){
+      offerUndo("Changes not saved", ()=>{
+        exitFactsEdit(false);
+        factsDrafts.set(at,{text:text, was:was, base:base});
+        if(eLayer()===at) openFactsPanel();
+      }, null, originOf($("#factsCancelBtn"), ()=>$("#factsEditBtn")));
+      const u=document.getElementById("eUndo");
+      // It stays through a new revision of its catalog; with another in use, the words wait as their own catalog's draft.
+      if(u) u.eRestart=()=>{ if(eLayer()===at) return true; factsDrafts.set(at,{text:text, was:was, base:base}); return false; };
+    }
   }else{
     // Interrupted: remember it only if it actually differs from what is stored.
     keepFactsDraft(ta?ta.value:null);

@@ -306,6 +306,7 @@ function boot(){
     saveSession: tabs.saveTabSession,
     heldTyping: typingAside.heldTyping,
     typingBack: typingAside.typingBack,
+    typingParked: typingAside.typingParked,
   });
   /* The language this window last showed, which seeds the first tab; a first run starts in the
      interface's own, which follows the system. syncLangSeg clamps it to what the catalog speaks. */

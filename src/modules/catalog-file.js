@@ -21,7 +21,7 @@ import { BASE_CATS, BASE_M, pack, whoOptions, flushStats, retiredCards } from ".
 import { catIconKey, catSlot } from "./cat-identity.js";
 import { catPackKey, catCatalogLabel } from "./cat-set.js";
 import { normalizeCardIntents } from "./card-intent.js";
-import { intentIdAt, intentIdxFromId } from "./intent-id.js";
+import { intentIdAt, intentIdxFromId, intentOrder } from "./intent-id.js";
 import { rebuildCards } from "./rebuild.js";
 import { cards } from "./app-state.js";
 import { hooks } from "./hooks.js";
@@ -511,7 +511,8 @@ function deskMarkOf(c){
  *  in view goes with the catalog it orbits; a new edition of the same catalog carries it forward. */
 function activateCatalog(c,opts){
   const same=catalogLoaded() && layerNsOf(c)===eLayer();
-  const loose=eLayer()===E_NS && (pack.custom||[]).length>0;
+  const loose=eLayer()===E_NS;
+  const ownReplies=loose && (pack.custom||[]).length>0, ownScenarios=loose && (pack.intentCustom||[]).length>0;
   flushLayer();
   /* A CATALOG NO FOLDER FILE HOLDS stays loadable once another takes its place; one that cannot be kept stops the take, nothing changed. */
   if(!same && !keepOutgoing(!!(opts&&opts.keep))){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; } /* plant:kept-refuse */
@@ -550,7 +551,9 @@ function activateCatalog(c,opts){
   }catch(e){}
   edCatalogTaken(same);
   hooks.restartDesk();
-  if(loose) sayAfterLoad("The replies made without a catalog are kept. They come back when the catalog is ejected.");
+  if(ownReplies && ownScenarios) sayAfterLoad("The replies and scenarios made without a catalog are kept. They come back when the catalog is ejected.");
+  else if(ownReplies) sayAfterLoad("The replies made without a catalog are kept. They come back when the catalog is ejected.");
+  else if(ownScenarios) sayAfterLoad("The scenarios made without a catalog are kept. They come back when the catalog is ejected.");
   /* A marked file just opened shows the bubble. Boot reads the stored copy and never comes through here. */
   try{
     const sentence=deskMarkSentence(deskMarkOf(c));
@@ -1087,7 +1090,24 @@ function buildLayerOwnDoc(ns, p, isLoose, activeCat, baseById, ownId){
   }
   return JSON.stringify(outDoc, null, 2)+"\n";
 }
-function ownWorkFiles(){
+const ownLayers=()=>[E_NS].concat(eLayers().filter(ns=>ns!==E_NS));
+/* What no file of one's own carries, by kind; it stays in the layers on this computer. Each layer is {ns, p, filed, whole}:
+   `filed` the categories its file names; `whole` a loose layer with replies of its own, whose words are all in its file. */
+const bagHolds=v=>!!v && typeof v==="object" && Object.keys(v).length>0;
+const CAT_BAGS=["customCats","catLabels","catLabelsPl","catIcons","catColors","catRoles"];
+const unfiledCat=(p,filed)=>bagHolds(p.removedCats) || CAT_BAGS.some(b=>Object.keys(p[b]||{}).some(k=>!filed.has(k)));
+// The desk fills both orders in by itself, so only the layer in use can tell that they were moved.
+const orderMoved=ns=>ns===eLayer() && (!cardOrderIsBase() || intentOrder.some((v,i)=>i>0 && v<intentOrder[i-1]));
+const OWN_STAYS=[
+  ["scenarios", x=>!x.whole && [x.p.intentCustom,x.p.intentOverrides,x.p.intentRemoved].some(bagHolds)],
+  ["categories", x=>!x.whole && unfiledCat(x.p, x.filed)],
+  ["Quick facts", x=>!x.whole && typeof x.p.facts==="string"],
+  ["roles", x=>!x.whole && Array.isArray(x.p.who)],
+  ["deleted replies", x=>!x.whole && bagHolds(x.p.removed)],
+  ["favourites and order", x=>["favourites","hidden","intentFavourites","intentHidden"].some(f=>bagHolds(x.p[f])) || orderMoved(x.ns)]
+];
+const ownWorkStays=layers=>OWN_STAYS.filter(([,has])=>layers.some(has)).map(([kind])=>kind);
+function ownWorkFiles(seen){
   const active=storedCatalog();
   const activeNs=active && active.id ? layerNsOf(active) : "";
   const seenNames=new Set();
@@ -1098,8 +1118,7 @@ function ownWorkFiles(){
     return candidate;
   };
   const files=[];
-  const layers=[E_NS].concat(eLayers().filter(ns=>ns!==E_NS));
-  layers.forEach(ns=>{
+  ownLayers().forEach(ns=>{
     const isLoose=ns===E_NS;
     const isActive=!isLoose && !!activeNs && ns===activeNs;
     const p=readLayerJson(ns, "Pack");
@@ -1117,6 +1136,10 @@ function ownWorkFiles(){
       : (catalogNameOfFile(lsGet(ns+"SharedFile")) || ("catalog-"+ns.slice(1,-1)));
     const stem=catalogFileStem(stemRaw);
     if(p){
+      if(seen){
+        const own=collectLayerCards(p, isLoose, baseById);
+        seen.push({ ns, p, filed:new Set(own.map(m=>m.c)), whole:isLoose && own.length>0 });
+      }
       const ecText=buildLayerOwnDoc(ns, p, isLoose, isActive ? active : null, baseById, ownCatalogId(stem+"-"+(isLoose?"loose":ns.slice(1,-1))));
       if(ecText) files.push({ name:uniqueName(stem+"-own", ".ec"), text:ecText });
     }
@@ -1129,9 +1152,13 @@ function ownWorkFiles(){
   return files;
 }
 async function saveOwnWork(){
-  const files=ownWorkFiles();
+  const layers=[], files=ownWorkFiles(layers), stays=ownWorkStays(layers);
+  /* A computer that keeps no profile is told nothing of seals by the shell, and there nothing stays to come back. */
+  const h=eHost(), forgets=!!h && typeof h.tabsSealed!=="boolean";
+  const left=stays.length ? t("These cannot be saved as files: {LIST}.").split("{LIST}").join(stays.map(k=>t(k)).join(", "))
+    +(forgets ? "" : " "+t("They stay on this computer and come back when Etiuda Desk works for this account again.")) : "";
   if(!files.length){
-    toast(t("There is nothing of yours here to save: no replies of your own, no edits and no flags."));
+    toast(left || t("There is nothing of yours here to save: no replies of your own, no edits and no flags."));
     return { ok:true, count:0, files:[] };
   }
   if(!eHasOwnSaver()){
@@ -1146,7 +1173,7 @@ async function saveOwnWork(){
   }
   const count=(res.saved||[]).length;
   const folderShown=eHomeless(res.dir, eDeskHome()) || res.dir || "";
-  toast(t("Files saved in {FOLDER}: {N}.").split("{FOLDER}").join(folderShown).split("{N}").join(String(count)));
+  toast(t("Files saved in {FOLDER}: {N}.").split("{FOLDER}").join(folderShown).split("{N}").join(String(count))+(left ? " "+left : ""));
   return { ok:true, count, files:res.saved||[], dir:res.dir||"" };
 }
 
