@@ -15,6 +15,9 @@ const PAD_FLOOR = 4096;
 const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 const KEY_BYTES = 32;
+/* A key line: its tag, its nonce, the sealed key. The tail after the lines, a version and their count, is odd, so no file with lines
+   measures as a sealed part alone. */
+const LINE_TAG_BYTES = 16, LINE_BYTES = LINE_TAG_BYTES + NONCE_BYTES + KEY_BYTES + TAG_BYTES, LINES_TAIL = 5, LINES_V = 1, LINES_MAX = 4096;
 const AAD_LABEL = "etiuda-relay-blob";
 /* Neither a prefix of the engine's other signed prefixes nor one of them a prefix of this. */
 const UPLOAD_PREFIX = "etiuda-relay-upload\n";
@@ -26,6 +29,7 @@ const REASONS = Object.freeze({
   "hello-replay": "That hello has already been used.",
   "nonce-stale": "That challenge has expired.",
   "bad-signature": "That signature does not hold, so the file was left out.",
+  "newer-form": "That file is in a newer form than this version reads, so it was left out.",
   "token-spent": "This invitation has already been used.",
   "removed": "That desk is no longer on the team.",
   "replay-counter": "An older copy of that file was left out.",
@@ -139,6 +143,52 @@ function unframe(plain) {
   return { kind: doc.kind, path: doc.path, body: doc.body };
 }
 
+/* KEY LINES. After the sealed bytes of a team file the lead puts one line for each computer it has let in: the key the file is sealed
+   under, sealed for that computer alone. `rows` are {tag, key}, both from the agreement of two boxes (channel.cjs deskLineOf), and the
+   lines stand in the order of their tags, so nothing in them names a computer. The upload's signature covers them. */
+function sealLines(rows, teamKey) {
+  const team = bytesOf(teamKey);
+  if (!team || team.length !== KEY_BYTES || !Array.isArray(rows) || rows.length > LINES_MAX) throw new TypeError("relay blob: lines take a 32-byte team key and the computers' rows");
+  if (!rows.length) return null;
+  const lines = rows.map(r => {
+    /* Fresh for each line: two of the lead's computers may seal two keys for one computer under one number. */
+    const nonce = crypto.randomBytes(NONCE_BYTES);
+    const c = crypto.createCipheriv("aes-256-gcm", r.key, nonce, { authTagLength: TAG_BYTES });
+    return Buffer.concat([r.tag, nonce, c.update(team), c.final(), c.getAuthTag()]);
+  }).sort(Buffer.compare);
+  const tail = Buffer.alloc(LINES_TAIL);
+  tail[0] = LINES_V;
+  tail.writeUInt32BE(lines.length, 1);
+  return Buffer.concat(lines.concat([tail]));
+}
+
+/* An upload's bytes as {sealed, lines, count, at(tag)}: the sealed part, and the lines after it where it has any; null for bytes that are neither. */
+function linesOf(bytes) {
+  const b = bytesOf(bytes);
+  const whole = n => n >= PAD_FLOOR + TAG_BYTES && padStep(n - TAG_BYTES) === n - TAG_BYTES;
+  if (!b) return null;
+  if (whole(b.length)) return { sealed: b, lines: b.subarray(b.length), count: 0, at: () => -1 };
+  if (b.length < LINES_TAIL || b[b.length - LINES_TAIL] !== LINES_V) return null;
+  const count = b.readUInt32BE(b.length - LINES_TAIL + 1), end = b.length - LINES_TAIL, from = end - count * LINE_BYTES;
+  if (count < 1 || count > LINES_MAX || !whole(from)) return null;
+  const lines = b.subarray(from, end);
+  const at = tag => { for (let i = 0; i < count; i++) if (lines.compare(tag, 0, LINE_TAG_BYTES, i * LINE_BYTES, i * LINE_BYTES + LINE_TAG_BYTES) === 0) return i; return -1; };
+  return { sealed: b.subarray(0, from), lines, count, at };
+}
+
+/* The team key the line of `row` {tag, key} holds, or null. Nobody has vouched for it yet: it is kept only once it opened the file it came
+   with and that file passed its checks. */
+function openLine(parts, row) {
+  const i = parts && row ? parts.at(row.tag) : -1;
+  if (i < 0) return null;
+  const line = parts.lines.subarray(i * LINE_BYTES, (i + 1) * LINE_BYTES), ct = line.subarray(LINE_TAG_BYTES + NONCE_BYTES);
+  try {
+    const d = crypto.createDecipheriv("aes-256-gcm", row.key, line.subarray(LINE_TAG_BYTES, LINE_TAG_BYTES + NONCE_BYTES), { authTagLength: TAG_BYTES });
+    d.setAuthTag(ct.subarray(KEY_BYTES));
+    return Buffer.concat([d.update(ct.subarray(0, KEY_BYTES)), d.final()]);
+  } catch { return null; }
+}
+
 function publicKeyOf(hex) {
   if (typeof hex !== "string" || !HEX64.test(hex)) return null;
   try {
@@ -196,7 +246,7 @@ function verifyUpload(publicHex, aad, ciphertext, signatureHex) {
 }
 
 /* `writer` is { keyId, privateKey }, the private key a KeyObject or PKCS8 DER as bytes or hex. The nonce is
-   always fresh, the id fresh unless given, and `place` travels in the clear for the relay alone. */
+   always fresh, the id fresh unless given, and `place` travels in the clear for the relay alone. `lines` (sealLines) follow the sealed bytes. */
 function seal(opts) {
   const o = opts || {};
   const kind = o.kind === undefined ? "file" : o.kind;
@@ -217,7 +267,7 @@ function seal(opts) {
   const nonce = crypto.randomBytes(NONCE_BYTES);
   const cipher = crypto.createCipheriv("aes-256-gcm", key, nonce, { authTagLength: TAG_BYTES });
   cipher.setAAD(aad);
-  const ciphertext = Buffer.concat([cipher.update(frame({ kind: kind, path: o.path, body: body })), cipher.final(), cipher.getAuthTag()]);
+  const ciphertext = Buffer.concat([cipher.update(frame({ kind: kind, path: o.path, body: body })), cipher.final(), cipher.getAuthTag()].concat(o.lines || []));
   return {
     id: id, relayTeamId: fields.relayTeamId, epoch: fields.epoch, supersedes: fields.supersedes, writerKeyId: fields.writerKeyId,
     counter: fields.counter, place: place, deletion: kind === "delete", nonce: nonce.toString("hex"), ciphertext: ciphertext,
@@ -983,12 +1033,17 @@ function opened(input) {
   /* A blob may come without its team, as a fetch hands it; one that names another team fails closed. */
   if (b.relayTeamId != null && b.relayTeamId !== input.relayTeamId) return refusal("bad-signature");
   const aad = aadOf(f);
-  if (!aad || !ct || ct.length < PAD_FLOOR + TAG_BYTES || padStep(ct.length - TAG_BYTES) !== ct.length - TAG_BYTES
-    || typeof nonce !== "string" || !HEX24.test(nonce) || typeof signature !== "string" || !HEX128.test(signature))
+  const parts = linesOf(ct);
+  if (!aad || typeof nonce !== "string" || !HEX24.test(nonce) || typeof signature !== "string" || !HEX128.test(signature))
     return refusal("bad-signature");
+  /* NEWER, NOT DAMAGED: only under the pinned leader's own signature is a form this program cannot read a later one. */
+  const pinned = input.trust && input.trust.lead;
+  const fromLead = !!pinned && pinned.keyId === f.writerKeyId;
+  if (!parts) return refusal(fromLead && verifyUpload(pinned.public, aad, ct, signature) ? "newer-form" : "bad-signature");
   const role = writerOf(input.trust, f.writerKeyId);
   if (!role) return refusal("not-roster");
   if (!verifyUpload(role.public, aad, ct, signature)) return refusal("bad-signature");
+  if (parts.count && role.role !== "lead") return refusal("bad-signature");
   if (!isCount(input.epoch) || f.epoch !== input.epoch) return refusal("epoch");
   const fresh = counterFresh(input.counters, f.writerKeyId, f.epoch, f.counter);
   if (!fresh.ok) return fresh;
@@ -998,11 +1053,11 @@ function opened(input) {
   try {
     const d = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(nonce, "hex"), { authTagLength: TAG_BYTES });
     d.setAAD(aad);
-    d.setAuthTag(ct.subarray(ct.length - TAG_BYTES));
-    plain = Buffer.concat([d.update(ct.subarray(0, ct.length - TAG_BYTES)), d.final()]);
+    d.setAuthTag(parts.sealed.subarray(parts.sealed.length - TAG_BYTES));
+    plain = Buffer.concat([d.update(parts.sealed.subarray(0, parts.sealed.length - TAG_BYTES)), d.final()]);
   } catch { return refusal("bad-signature"); }
   const doc = unframe(plain);
-  if (!doc) return refusal("bad-signature");
+  if (!doc) return refusal(fromLead && role.role === "lead" ? "newer-form" : "bad-signature");
   const place = placeOf(doc.path, role, doc.kind);
   if (!place.ok) return place;
   const out = { ok: true, kind: doc.kind, path: place.path, writerKeyId: f.writerKeyId, role: role.role, epoch: f.epoch,
@@ -1037,9 +1092,9 @@ function inviteRefusedGenuine(doc, lead) {
 }
 
 module.exports = {
-  BLOB_MAX, TEAM_MAX, RATE_MAX, RATE_WINDOW_MS, PAD_FLOOR, NONCE_BYTES, TAG_BYTES, KEY_BYTES, AAD_LABEL, UPLOAD_PREFIX,
+  BLOB_MAX, TEAM_MAX, RATE_MAX, RATE_WINDOW_MS, PAD_FLOOR, NONCE_BYTES, TAG_BYTES, KEY_BYTES, LINE_TAG_BYTES, AAD_LABEL, UPLOAD_PREFIX,
   TO_PLACE_RE, toPlace, addressedTo,
-  REASONS, refusal, isId, isDeskId, aadOf, padStep, frame, unframe, uploadBytes, signUpload, verifyUpload, verifySigned, seal, openBlob,
+  REASONS, refusal, isId, isDeskId, aadOf, padStep, frame, unframe, sealLines, linesOf, openLine, uploadBytes, signUpload, verifyUpload, verifySigned, seal, openBlob,
   REFUSED_PREFIX, REFUSED_KIND,
   inviteRefusedSignedBytes, inviteRefusedGenuine,
   AUTHOR_KIND, AUTHOR_REV_JUMP, authorSlot, authorBytes, authorGenuine, authorsOf, authorBox, authorSealKey, authorTeamKey,

@@ -19,6 +19,8 @@
  *        across a restart, and a later one is said again
  *   op10 a team or a leader with no name kept gets whole sentences
  *   op11 moved by the person's own Join of an invitation: the bubble says the move and what stays in use, and no administrator
+ *   op13 taken off, then on a team by the person's own Join: its catalog has a row that loads, though its file carries the name of the one in
+ *        use, and takes that one's place by itself between conversations; a catalog of no team the person has in use keeps its place
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -427,6 +429,31 @@ legs.op11 = async () => {
     await page.close();
   }
 };
+legs.op13 = async () => {
+  /* The new team's file came under the old one's name. */
+  const file = "claims-lodz.ec", there = { files: [Object.assign({}, CAT_NEW.row, { name: file })], texts: { [file]: CAT_NEW.text } };
+  const joined = (leads, how) => Object.assign({}, there, { view: Object.assign({ sealed: null, join: null, joined: null, leads }, how) });
+  const off = row(OLD, { removed: true, admitted: false }), opens = { opens: { team: NEW.team, file } };
+  const offDesk = async () => { const page = await desk(base({})); await set(page, { view: { sealed: null, join: null, joined: null, leads: [off] } }); await talk(page, true); await set(page, joined([off, row(NEW)], opens)); return page; };
+  const page = await offDesk();
+  await library(page);
+  const got = await rows(page), old = got.filter(x => x.use), fresh = got.filter(x => !x.use);
+  check(old.length === 1 && old[0].tag === "no longer updated" && fresh.length === 1 && fresh[0].panel === "Team catalogs" && fresh[0].acts.includes("Load"),
+    "op13 the joined team's catalog has its own row with Load beside the one in use, whose file name it carries", got);
+  await page.close();
+  const next = await offDesk();
+  await sleep(2600);
+  const during = await inUse(next);
+  await set(next, joined([off, row(NEW)]));
+  await talk(next, false); await sleep(3500);
+  const after = await inUse(next), kept = await next.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("eKeptCatalogs") || "{}")));
+  check(during === "claims-lodz" && after === "claims-porto" && kept.includes("claims-lodz"), "op13 once the open conversation ends it takes that one's place by itself, and the old one is kept on the list", { during, after, kept });
+  await next.close();
+  const own = await desk(base({ view: { sealed: null, join: null, joined: null, leads: [] } }));
+  await set(own, joined([row(NEW)], opens)); await sleep(3500);
+  check(await inUse(own) === "claims-lodz", "op13 a catalog in use that no team took this desk off keeps its place", await inUse(own));
+  await own.close();
+};
 try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   for (const k of Object.keys(legs)) if (!process.argv[2] || process.argv.slice(2).indexOf(k) >= 0) {
@@ -436,7 +463,7 @@ try {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) { /* a handle still open; the temp folder keeps it */ }
 }
-const EXPECTED = 22;
+const EXPECTED = 25;
 if (!process.argv[2] && checks !== EXPECTED) { fails++; console.log("  FAIL ran " + checks + " checks, expected " + EXPECTED); }
 console.log("#counts checks=" + checks + " failed=" + fails + " expected=" + EXPECTED);
 console.log((fails ? "FAIL" : "ok") + " desk-orders-page: " + (checks - fails) + "/" + checks + " checks");

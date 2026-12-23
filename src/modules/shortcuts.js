@@ -91,9 +91,9 @@ const SC_DEFS=[
   {id:"selectSearch",label:"Select search text",
     hint:"Select everything in the search box, without clicking into it first",
     def:{code:"KeyA",key:"a",ctrl:1,alt:0,shift:0,meta:0},inField:0},
-  {id:"navUp",label:"Previous reply",hint:"Move focus to the previous alternative, step or reply",
+  {id:"navUp",label:"Reply above",hint:"Move focus to the previous alternative, step or reply",
     def:{code:"ArrowUp",key:"ArrowUp",ctrl:0,alt:0,shift:0,meta:0},inField:0,fixed:1},
-  {id:"navDown",label:"Next reply",hint:"Move focus to the next alternative, step or reply",
+  {id:"navDown",label:"Reply below",hint:"Move focus to the next alternative, step or reply",
     def:{code:"ArrowDown",key:"ArrowDown",ctrl:0,alt:0,shift:0,meta:0},inField:0,fixed:1},
   {id:"markTop",label:"Top of the list",
     hint:"Move the mark to the top of its list, then across to the other one",
@@ -149,7 +149,7 @@ function chordsEqual(a,b){
   return String(a.key||"").toLowerCase()===String(b.key||"").toLowerCase();
 }
 function formatChord(c, def){
-  if(def&&def.display) return def.display;
+  if(def&&def.display) return t(def.display);
   if(!c||(!c.code&&!c.key)) return "-";
   const parts=[];
   if(c.ctrl) parts.push("Ctrl");
@@ -228,7 +228,7 @@ function chordChips(id){
 }
 function formatActionChord(id){
   if(!scReady){
-    if(id==="expandPills") return "Hold Ctrl";
+    if(id==="expandPills") return t("Hold Ctrl");
     return "-";
   }
   return formatChord(scChord(id), SC_DEFS.find(x=>x.id===id));

@@ -276,6 +276,22 @@ try {
   }
   check(screens.length === 0, "pt5 with Settings or the Library in front, a press from the menu or the shortcut (hide; hide then show) and back on the chat tab leave the bar its room and nothing over it, after " + screenPresses + " presses", screens.slice(0, 8));
 
+  /* THE NEW CATEGORY'S FIELD: opened from the + with the bar hanging open, it stays drawn when the pointer goes. */
+  await page.setViewport({ width: 880, height: 1000, deviceScaleFactor: 1 });
+  await chatTab(); await mend(); await sleep(900);
+  const over = await page.evaluate(() => { const r = document.querySelector("#pills .pill").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await page.mouse.move(over[0], over[1], { steps: 4 }); await sleep(SETTLE);
+  await page.click("#pills .pill-add"); await sleep(150);
+  await page.mouse.move(2, 990); await sleep(SETTLE);
+  const field = await page.evaluate(() => {
+    const i = document.querySelector("#pills .pill-new input");
+    if (!i) return null;
+    const r = i.getBoundingClientRect();
+    return { overflow: document.getElementById("pillsSlot").classList.contains("pills-overflow"), drawn: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === i };
+  });
+  await page.keyboard.press("Escape"); await sleep(SETTLE);
+  check(!!field && field.overflow && field.drawn, "pt6 the new category's field stays drawn in an overflowing bar when the pointer leaves", field);
+
   /* THE CONTROL: the rail pushed up under the bar must be named by the same read. */
   await page.setViewport({ width: 1150, height: 1000, deviceScaleFactor: 1 });
   await sleep(900);

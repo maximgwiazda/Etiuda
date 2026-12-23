@@ -520,7 +520,8 @@ function paintCatalogList(){
        IS this catalog by the identity rule of board 431 takes the mark instead. One catalog is
        one row whichever way it was loaded; before this, the imported copy took a row of its own
        at the head and the folder listed the very same file again beneath it. */
-    let onAt=mine?files.findIndex(f=>f.name===mine):-1;
+    /* A file of that name holding another catalog, as a team's next leader may send one, is not the one in use and has a row of its own. */
+    let onAt=mine?files.findIndex(f=>f.name===mine && !(heldId && f.id && String(f.id)!==heldId)):-1; /* plant:in-use-by-id */
     if(onAt<0 && held) onAt=files.findIndex(f=>isCatalogUpdate(f,held));
     const deskOn=heldId?desks.findIndex(f=>f.id===heldId):-1;
     /* WHAT "NEWER" IS MEASURED AGAINST: the file's own date at the moment it was loaded, so the
@@ -603,7 +604,7 @@ function paintCatalogList(){
     ecKeyBubClose();
     closeTeamBubble("ePrivateBubble");
     const rows=ecGroupedRows(tops,under,alone,sided || parts.grouped || !!(content && content.team) || away, !!(content && content.team) || away); /* the headings stand wherever the desk is on a team */
-    box.innerHTML=rows.length?ecColsHtml(!!(content && content.team) || away || tops.some(x=>x.team))+rows.join(""):ecEmptyHtml();
+    box.innerHTML=rows.length?(rows.length>1?ecColsHtml(!!(content && content.team) || away || tops.some(x=>x.team)):"")+rows.join(""):ecEmptyHtml();
     const take=box.querySelector("button[data-ec-import]"), dirBtn=box.querySelector("button[data-ec-folder]");
     if(take) take.onclick=importCatalogHere;
     if(dirBtn) dirBtn.onclick=()=>eOpenCatalogFolder();
@@ -1446,7 +1447,7 @@ function removeKept(id,from){
   paintCatalogList();
   const name=catalogShownName(r.from);
   /* The copywriter's words where the row said "No longer on this team": its folder went with the team, so nothing is said of a file. */
-  const said=left ? (name ? t("{TITLE} is off the list. The team no longer sends it to this computer.").split("{TITLE}").join(name)
+  const said=()=>left ? (name ? t("{TITLE} is off the list. The team no longer sends it to this computer.").split("{TITLE}").join(name)
     : t("The catalog is off the list. The team no longer sends it to this computer.")) : name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
   offerUndo(said,()=>{
     if(!putKept(r)){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; }
@@ -1483,7 +1484,7 @@ function ecTeamSentence(){
   return (lead?t("{TEAM}, led by {LEAD}: everyone on the team works from the same revision."):t("{TEAM}: everyone on the team works from the same revision."))
     .replace(/\{TEAM\}|\{LEAD\}/g,m=>m==="{TEAM}"?name:lead);
 }
-/* THE TABLE'S COLUMN NAMES, once over every group; each row is a subgrid of the list's one grid, so the columns line up in any
+/* THE TABLE'S COLUMN NAMES, once over every group, and not over a single group, whose title stands for them; each row is a subgrid of the list's one grid, so the columns line up in any
    language. `share` false leaves out the Sharing heading, whose column then takes no room while its cells are empty (a desk with no team). */
 function ecColsHtml(share){
   const col=w=>'<span>'+esc(t(w))+'</span>';

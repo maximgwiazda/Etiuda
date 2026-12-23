@@ -1609,6 +1609,7 @@ body.role-waits #roleDrum{display:none}
 @property --pills-vw{syntax:"*";inherits:false}
 @property --pills-vw-now{syntax:"<length>";inherits:false;initial-value:0px}
 @property --pills-show{syntax:"<length>";inherits:false;initial-value:0px}
+@property --pills-end{syntax:"*";inherits:false}
 .pills-slot{--pills-vw-now:100vw}
 html.e-pills-off .pills-slot{display:none}
 /* The slot's width in a box no clip resizes, for wirePillsWidthWatch: the slot's own width rule. */
@@ -1633,8 +1634,12 @@ html.e-pills-off .pills-slot{display:none}
      grade into an assumed colour, and there is no colour to assume over a gradient; masking fades
      the pills themselves and lets whatever is behind show through untouched. Anchored on the
      clip: the box is already the open height, so 100% would fade the wrong edge. */
-  -webkit-mask-image:linear-gradient(to bottom,#000 calc(var(--pills-show) - 14px),transparent var(--pills-show));
-  mask-image:linear-gradient(to bottom,#000 calc(var(--pills-show) - 14px),transparent var(--pills-show));
+  /* And the second line's end fades, at --pills-end (syncPillsCollapse): more categories follow it. The first layer keeps
+     the first line out of that fade. */
+  mask-image:linear-gradient(#000,#000),
+    linear-gradient(to right,#000 calc(var(--pills-end,100%) - 64px),rgb(0 0 0 / .15) var(--pills-end,100%)),
+    linear-gradient(to bottom,#000 calc(var(--pills-show) - 14px),transparent var(--pills-show));
+  mask-size:100% calc(var(--pills-2line, 4.2em) / 2),auto,auto;mask-repeat:no-repeat;mask-composite:add,intersect,add;
   /* All four sides at a constant 1px (transparent while closed), so becoming a popover never
      insets the pills mid-animation; the radius is constant too, and invisible while closed. */
   border:1px solid transparent;border-radius:12px;
@@ -1649,10 +1654,12 @@ html.e-pills-off .pills-slot{display:none}
              border-color var(--m-reveal) var(--m-ease),
              background-color var(--m-reveal) var(--m-ease),
              box-shadow var(--m-reveal) var(--m-ease)}
+/* The strip also stays open while the new category's field stands, wherever the pointer goes. */
 body.pills-lines-expand .pills-slot.pills-overflow .pills,
 body.e-take-drag .pills-slot.pills-overflow .pills,
 .pills-slot.pills-overflow:hover .pills,
 .pills-slot.pills-overflow.pills-navpeek .pills,
+.pills-slot.pills-overflow:has(.pill-new) .pills,
 .pills-slot.pills-overflow.pills-expand .pills{
   /* none only while --pills-full is unset, the moment the open height is measured. Once
      set, the used length matches the closed rule, and max-height is not transitioned. */
@@ -1691,6 +1698,7 @@ body.pills-lines-expand .pills-slot.pills-overflow::before,
 body.e-take-drag .pills-slot.pills-overflow::before,
 .pills-slot.pills-overflow:hover::before,
 .pills-slot.pills-overflow.pills-navpeek::before,
+.pills-slot.pills-overflow:has(.pill-new)::before,
 .pills-slot.pills-overflow.pills-expand::before{
   --pills-show:var(--pills-full, var(--pills-2line, 4.2em));
   box-shadow:var(--shadow-pop)}
@@ -3107,7 +3115,9 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp .btn{display:inline-flex;align-items:center;gap:6px}
 .edp .btn.edp-small,.edp .btn.me-small{padding:3px 10px;font-size:13px}
 .edp .btn .edp-ic{width:15px;height:15px}
-.edp-missing{color:var(--edp-rd);background:color-mix(in srgb,var(--edp-rd) 10%,var(--edp-card));border-radius:8px;padding:6px 11px;font-size:13.5px;justify-self:start;align-self:flex-start}
+/* A refused field's words: line height 1 and padding inside it, so the line they join keeps its height. */
+.edp-missing{display:inline;margin-left:9px;padding:1px 7px;border-radius:6px;font:500 12.5px/1 var(--sans);letter-spacing:0;text-transform:none;vertical-align:baseline;color:var(--edp-rd);background:color-mix(in srgb,var(--edp-rd) 10%,var(--edp-card));justify-self:start;align-self:center}
+@media (max-width:600px){.edp-missing{margin-left:6px;padding:1px 4px;font-size:12px}} /* the longest words stay on the line */
 .edp [aria-invalid=true]{border-color:var(--edp-rd)!important}
 /* A list of rows: ticks, linked entries, candidates. */
 .edp-rows{display:grid;gap:1px;list-style:none}
@@ -3233,6 +3243,7 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
   :root:not([data-theme=light]) body.pills-lines-expand .pills-slot.pills-overflow::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow:hover::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow.pills-navpeek::after,
+  :root:not([data-theme=light]) .pills-slot.pills-overflow:has(.pill-new)::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow.pills-expand::after{
     --pills-show:var(--pills-full,var(--pills-2line,4.2em));opacity:1}
   :root:not([data-theme=light]) .pills-slot.pills-measuring::after{transition:none!important}
@@ -3259,6 +3270,7 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
   :root:not([data-theme=light]) body.pills-lines-expand .pills-slot.pills-overflow::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow:hover::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow.pills-navpeek::after,
+  :root:not([data-theme=light]) .pills-slot.pills-overflow:has(.pill-new)::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow.pills-expand::after{
     --pills-show:var(--pills-full,var(--pills-2line,4.2em));opacity:1}
   :root:not([data-theme=light]) .pills-slot.pills-measuring::after{transition:none!important}
@@ -3493,6 +3505,8 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
    text in the app. 350 + tracking gives the presence the bold was for. 350 needs Segoe UI
    Variable (Win11); older systems snap to 400 - degrades to plainer, never to broken. */
 .about-in{padding:6px 4px}
+/* In a card the mark and the words keep the rows' inner space. */
+.sx:not(.lm) .sx-block .about-in{padding:12px 16px}
 .about-in .acc-note{font:12.5px var(--sans);letter-spacing:0;text-transform:none;opacity:1}
 /* In a narrow window the licence fold's title and its line wrap, the line below the title; at full width both stay on one. */
 .about-in details.acc>summary{flex-wrap:wrap}
@@ -4112,9 +4126,9 @@ body.screen-on .pills-slot,
 body.screen-on .pills-probe,
 body.screen-on #railHit,
 body.screen-on #lanes { display: none !important; }
-/* No control under the corner: while one of its buttons stands over a screen (dialog.js syncCornerClass), the page's scrollport
-   ends above it, its clear border keeping the dotted ground, and an action bar keeps clear of it on the right, one button or two. */
-body.screen-on:is(.corner-1,.corner-2) #screenHost .sx-page{border-bottom:78px solid transparent} /* plant:corner-clear */
+/* While one of the corner's buttons stands over a screen (dialog.js syncCornerClass), the page runs to the window's foot and keeps
+   the corner's room after its last row, and an action bar keeps clear of it on the right, one button or two. */
+body.screen-on:is(.corner-1,.corner-2) #screenHost .sx-page{padding-bottom:78px;scroll-padding-bottom:78px} /* plant:corner-clear */
 body.screen-on.corner-1 #screenHost .screen-actions{padding-right:78px}
 body.screen-on.corner-2 #screenHost .screen-actions{padding-right:132px}
 /* THE WORK STAYS LAID OUT UNDER A SCREEN, skipped rather than undisplayed: display:none drops every card's style,
@@ -4480,6 +4494,11 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx:not(.lm) .set-ctl{flex:1 1 auto;min-width:0;justify-content:flex-start}
 .sx:not(.lm) .set-ctl>.set-seg,.sx:not(.lm) .set-ctl>select,.sx:not(.lm) .set-ctl>input[type=text]{flex:1 1 auto;min-width:0}
 .sx:not(.lm) .set-seg{grid-auto-columns:minmax(0,1fr)}
+/* A choice of two or three is the small control at the row's right, its words giving way first; where it cannot stand beside
+   them it keeps its size and the right edge. Size, a longer scale, keeps the row. */
+.sx:not(.lm) .set-row:not([data-row=size]):has(>.set-ctl>.set-seg:is([data-n="2"],[data-n="3"]))>.set-label{flex-basis:min(160px,calc(100% - 42px))}
+.sx:not(.lm) .set-row:not([data-row=size])>.set-ctl:has(>.set-seg:is([data-n="2"],[data-n="3"])){flex:0 1 auto;margin-left:auto}
+.sx:not(.lm) .set-row:not([data-row=size])>.set-ctl>.set-seg:is([data-n="2"],[data-n="3"]){flex:0 1 auto}
 /* At the wide margins a 546px window's row cannot hold Light, Dark and System in Polish on one line. */
 @media (max-width:720px){
   .sx:not(.lm) .sx-page{padding-left:20px;padding-right:20px}
@@ -8508,6 +8527,7 @@ What is typed here stays in this browser.`;
     translateTree: () => translateTree,
     uiLang: () => uiLang,
     uiLangKnown: () => uiLangKnown,
+    undoRelang: () => undoRelang,
     unsavedWords: () => unsavedWords
   });
 
@@ -8735,7 +8755,8 @@ What is typed here stays in this browser.`;
     else {
       const shown2 = kids.filter((k) => !k.hidden && k.getClientRects().length), hs = shown2.map((k) => k.offsetHeight);
       const gap2 = parseFloat(cs.rowGap) || 0, tops = new Array(n).fill(0);
-      shown2.forEach((k, i) => {
+      if (shown2.length === 1 && grid.closest && grid.closest(".lm-lib")) put2(shown2[0], "1", "1 / -1", "");
+      else shown2.forEach((k, i) => {
         let c = 0;
         for (let j = 1; j < n; j++) if (tops[j] < tops[c]) c = j;
         put2(k, "1", String(c + 1), tops[c] ? tops[c] + "px" : "");
@@ -9295,7 +9316,7 @@ What is typed here stays in this browser.`;
     "Unlock - let the panel appear again when you hover the left edge": "Odblokuj: panel znów pokaże się po najechaniu na lewą krawędź",
     "Unlock - allow auto-hide on narrow windows, and allow the width to be dragged": "Odblokuj: w wąskich oknach panel będzie się chował, a jego szerokość da się zmieniać przeciąganiem",
     "Lock - stop the panel appearing on hover (Ctrl still shows it)": "Zablokuj: panel pokaże się tylko po przytrzymaniu Ctrl, nie po najechaniu",
-    "Hide the category bar, which {KEY} shows while it is hidden": "Ukryj pasek kategorii, który skrót {KEY} pokazuje, gdy jest ukryty",
+    "Hide the category bar ({KEY} to show it)": "Ukryj pasek kategorii ({KEY} pokazuje go, gdy jest ukryty)",
     "Show the category bar under the header.": "Pokaż pasek kategorii pod nagłówkiem.",
     "customer's name": "imię klienta",
     "Role": "Rola",
@@ -9339,7 +9360,7 @@ What is typed here stays in this browser.`;
     "One of this reply's alternatives came back with no words, so the result is not shown. The reply is as it was; another try may do better.": "Jeden z wariantów odpowiedzi wrócił bez treści, więc wynik nie został pokazany. Ta odpowiedź pozostała bez zmian; kolejna próba może się udać.",
     "Paraphrasing and translation": "Parafrazowanie i tłumaczenie",
     "Paraphrase on a reply and Your own words? in Quick replies send the text and the instruction to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.": "Przycisk Sparafrazuj przy odpowiedzi i Własne słowa? w Szybkich odpowiedziach wysyłają tekst i polecenie do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu są ukryte i nic nie jest wysyłane.",
-    "Press": "Naciśnij",
+    "Press": "Skrót",
     "{KEY} clears the search.": "{KEY} czyści wyszukiwanie.",
     "No reply for {WHAT}": "Brak odpowiedzi: {WHAT}",
     "{COUNT} for {WHAT}": "{COUNT}: {WHAT}",
@@ -9428,8 +9449,8 @@ What is typed here stays in this browser.`;
     "also mentions your search": "zawierają też szukane słowa",
     "Close in meaning": "Bliskie znaczeniem",
     "A search ranks the replies by relevance; clear it to order them yourself": "Wyszukiwanie porządkuje odpowiedzi według trafności; po jego wyczyszczeniu kolejność można ustawić ręcznie",
-    "Drag header to reorder within the same highlight group": "Przeciągnij nagłówek, aby zmienić kolejność wśród odpowiedzi o tym samym wyróżnieniu",
-    "Drag header to reorder within the same highlight group; same category only": "Przeciągnij nagłówek, aby zmienić kolejność wśród odpowiedzi o tym samym wyróżnieniu i w tej samej kategorii",
+    "Drag header to reorder within the same highlight group": "Przeciąganie nagłówka zmienia kolejność wśród odpowiedzi o tym samym wyróżnieniu",
+    "Drag header to reorder within the same highlight group; same category only": "Przeciąganie nagłówka zmienia kolejność wśród odpowiedzi o tym samym wyróżnieniu i w tej samej kategorii",
     "{N} hidden": "ukrytych: {N}",
     "none": "brak",
     "steps": "kroki",
@@ -9544,7 +9565,8 @@ What is typed here stays in this browser.`;
     "Lock - keep the panel docked on narrow windows, and fix its width": "Zablokuj: panel zostanie zadokowany także w wąskich oknach, ze stałą szerokością",
     "Unlock the scenario panel": "Odblokuj panel sytuacji",
     "Lock the scenario panel open and fix its width": "Zablokuj panel sytuacji w pozycji otwartej, ze stałą szerokością",
-    "Hold Ctrl to show scenarios": "Przytrzymaj Ctrl, aby pokazać sytuacje",
+    "Hold Ctrl": "Przytrzymany Ctrl",
+    "Hold Ctrl to show scenarios": "Przytrzymany Ctrl pokazuje sytuacje",
     "English": "English",
     "Polski": "Polski",
     "Etiuda Source-Available Licence 1.0": "Etiuda Source-Available Licence 1.0",
@@ -9664,7 +9686,7 @@ What is typed here stays in this browser.`;
     "Clear the scenario": "Wyczyść sytuację",
     "Internal note": "Notatka wewnętrzna",
     "This category is empty.": "Ta kategoria jest pusta.",
-    "to create a reply here.": "aby utworzyć tu odpowiedź.",
+    "to create a reply here.": "tworzy tu odpowiedź.",
     "New reply": "Nowa odpowiedź",
     "Open the editor for a new reply, in the chosen category": "Otwiera edytor nowej odpowiedzi w wybranej kategorii",
     "Clear the chosen scenarios ({N})": "Wyczyść wybrane sytuacje ({N})",
@@ -9686,8 +9708,8 @@ What is typed here stays in this browser.`;
     "Gender, nonbinary while the name leaves it open. A click or the wheel changes it.": "Płeć niebinarna, dopóki imię tego nie rozstrzyga. Kliknięcie lub kółko myszy ją zmienia.",
     "Gender, set by hand. A new name is read afresh.": "Płeć ustawiona ręcznie. Nowe imię zostanie odczytane od nowa.",
     "gender": "płeć",
-    "Previous reply": "Poprzednia odpowiedź",
-    "Next reply": "Kolejna odpowiedź",
+    "Reply above": "Odpowiedź wyżej",
+    "Reply below": "Odpowiedź niżej",
     "Previous category": "Poprzednia kategoria",
     "Next category": "Następna kategoria",
     "Top of the list": "Początek listy",
@@ -9726,11 +9748,11 @@ What is typed here stays in this browser.`;
     "Closes or clears one thing per press: panels, then search, then scenarios, then all tabs": "Każde naciśnięcie zamyka lub czyści jedną rzecz: panele, wyszukiwanie, sytuacje, a na końcu wszystkie rozmowy",
     "Panel is locked open (always docked). Hide turns it off entirely.": "Panel jest zablokowany w pozycji otwartej, zawsze zadokowany. Przycisk Ukryj wyłącza go całkowicie.",
     "Show the scenario panel on wide windows. On narrow windows it stays hidden until the pointer reaches the left edge or Ctrl is held. The lock at the top of the panel keeps it open.": "Pokazuj panel sytuacji w szerokich oknach. W wąskich oknach panel pozostaje ukryty, dopóki wskaźnik nie dotknie lewej krawędzi albo nie zostanie przytrzymany Ctrl. Blokada na górze panelu utrzymuje go otwartym.",
-    "Scenario panel off. Hold Ctrl to show the scenario list as an overlay.": "Panel sytuacji wyłączony. Przytrzymaj Ctrl, aby zobaczyć listę sytuacji nad odpowiedziami.",
+    "Scenario panel off. Hold Ctrl to show the scenario list as an overlay.": "Panel sytuacji wyłączony. Przytrzymany Ctrl pokazuje listę sytuacji nad odpowiedziami.",
     "Polish replies - switch to English": "Odpowiedzi po polsku (przełącz na angielski)",
     "{LANG} replies - switch to {NEXT}": "Odpowiedzi: {LANG} (przełącz na {NEXT})",
     "English replies - switch to Polish": "Odpowiedzi po angielsku (przełącz na polski)",
-    "Click to filter · Ctrl+click to add/remove · drag to reorder": "Kliknij, aby filtrować · Ctrl+kliknij, aby dodać lub usunąć · przeciągnij, aby zmienić kolejność",
+    "Click to filter · Ctrl+click to add/remove · drag to reorder": "Kliknięcie filtruje · Ctrl+kliknięcie dodaje lub usuwa · przeciąganie zmienia kolejność",
     "Green ring: holds a reply linked to the chosen scenario": "Zielona obwódka: zawiera odpowiedź powiązaną z wybraną sytuacją",
     "Blue ring: a supporting category": "Niebieska obwódka: kategoria wspierająca",
     "Older catalog file found": "Znaleziono starszy plik katalogu",
@@ -9951,8 +9973,8 @@ What is typed here stays in this browser.`;
     "Every change appears at once, without animation": "Każda zmiana pojawia się od razu, bez animacji",
     "The panel is docked at any window width": "Panel jest zadokowany przy każdej szerokości okna",
     "The panel hides itself when the window gets narrow": "Panel chowa się, gdy okno staje się wąskie",
-    "Click, then press the new combination": "Kliknij, a następnie naciśnij nową kombinację klawiszy",
-    "Press keys…": "Naciśnij klawisze…",
+    "Click, then press the new combination": "Po kliknięciu należy nacisnąć nową kombinację klawiszy",
+    "Press keys…": "Czeka na klawisze…",
     "Fixed keys": "Klawisze stałe",
     "From any program": "Z dowolnego programu",
     /* words: placeholder */
@@ -10034,6 +10056,7 @@ What is typed here stays in this browser.`;
     "Clear local changes?": "Wyczyścić zmiany lokalne?",
     "Eject catalog": "Odłącz katalog",
     "Catalog ejected": "Odłączono katalog",
+    "Catalog ejected. Conversations closed: {N}.": "Odłączono katalog. Zamknięte rozmowy: {N}.",
     "Show in folder": "Pokaż w folderze",
     "Copy the path": "Kopiuj ścieżkę",
     "Delete {FILE}?": "Usunąć {FILE}?",
@@ -10097,7 +10120,7 @@ What is typed here stays in this browser.`;
     "Stop the reset": "Przerwij reset",
     "Edit reply": "Edytuj odpowiedź",
     "Edit this scenario": "Edytuj tę sytuację",
-    "hold Ctrl to edit, Shift to hide": "przytrzymaj Ctrl, aby edytować, Shift, aby ukryć",
+    "hold Ctrl to edit, Shift to hide": "przytrzymany Ctrl edytuje, Shift ukrywa",
     "Edit scenario": "Edytuj sytuację",
     "Edit this category": "Edytuj tę kategorię",
     "Edit this category's names, icon and colour": "Edytuj nazwy, ikonę i kolor tej kategorii",
@@ -10206,7 +10229,7 @@ What is typed here stays in this browser.`;
     "not named yet": "jeszcze bez nazwy",
     "own icon": "własna ikona",
     "automatic": "automatyczny",
-    "A category needs a name.": "Kategoria musi mieć nazwę.",
+    "Required": "Wymagane",
     "Not deleted: it holds {N}. Move or delete them first.": "Nie usunięto: zawiera {N}. Najpierw należy je przenieść lub usunąć.",
     "Delete this category": "Usuń tę kategorię",
     "Names": "Nazwy",
@@ -10215,16 +10238,12 @@ What is typed here stays in this browser.`;
     "What was done, for an internal comment. It fills {ACTION}.": "Co zrobiono, do komentarza wewnętrznego. Wypełnia {ACTION}.",
     "Offered when this scenario is chosen. A press opens the reply's editor.": "Podpowiadane po wybraniu tej sytuacji. Naciśnięcie otwiera edytor odpowiedzi.",
     "No reply is linked yet. A reply is linked in its own editor, under Scenarios.": "Brak powiązanych odpowiedzi. Odpowiedź łączy się z sytuacją w edytorze odpowiedzi, w części Sytuacje.",
-    "Fill in the name or the wording for a sentence.": "Należy wpisać nazwę albo formę używaną w zdaniu.",
+    "Required here or in the next field": "Wymagane tu lub w następnym polu",
     "Search scenarios": "Szukaj sytuacji",
     "No scenario has that name.": "Żadna sytuacja nie ma takiej nazwy.",
     "Add a reply: search by its title": "Dodaj odpowiedź: szukaj po tytule",
     "No reply has that title.": "Żadna odpowiedź nie ma takiego tytułu.",
     "Something is missing": "Czegoś brakuje",
-    "A reply needs a title.": "Odpowiedź musi mieć tytuł.",
-    "A reply needs a text.": "Odpowiedź musi mieć tekst.",
-    "Choose a category.": "Należy wybrać kategorię.",
-    "A named alternative needs a text.": "Nazwany wariant musi mieć tekst.",
     "Alternative removed": "Usunięto wariant",
     "Step removed": "Usunięto krok",
     "A category with this name already exists.": "Kategoria o tej nazwie już istnieje.",
@@ -10317,7 +10336,7 @@ What is typed here stays in this browser.`;
     "Ends Etiuda Desk completely, not to the tray": "Kończy działanie Etiudy Desk całkowicie, bez chowania do zasobnika",
     "Copy the report: counts and environment only, never your content": "Skopiuj raport: tylko liczby i dane o środowisku, nigdy treść odpowiedzi",
     "All tabs closed": "Zamknięto wszystkie rozmowy",
-    "Press Esc again to close all tabs": "Naciśnij Esc ponownie, aby zamknąć wszystkie rozmowy",
+    "Press Esc again to close all tabs": "Ponowne naciśnięcie Esc zamknie wszystkie rozmowy",
     "No scenario chosen": "Nie wybrano sytuacji",
     "Press the new shortcut (Esc to cancel, Ctrl+Backspace for the default)": "Oczekiwanie na nowy skrót (Esc anuluje, Ctrl+Backspace przywraca domyślny)",
     "Built-in quick facts restored": "Przywrócono wbudowane szybkie fakty",
@@ -10381,43 +10400,43 @@ What is typed here stays in this browser.`;
     "English replies": "Odpowiedzi po angielsku",
     "Polish replies": "Odpowiedzi po polsku",
     "{LANG} replies": "Odpowiedzi: {LANG}",
-    "Showing {LANG} replies; click or press {KEY} for {NEXT}": "Widoczne odpowiedzi: {LANG}; kliknij albo naciśnij {KEY}, aby przejść na {NEXT}",
-    "Showing English replies; click or press {KEY} for Polish": "Widoczne odpowiedzi po angielsku; kliknij albo naciśnij {KEY}, aby przejść na polski",
-    "Showing Polish replies; click or press {KEY} for English": "Widoczne odpowiedzi po polsku; kliknij albo naciśnij {KEY}, aby przejść na angielski",
+    "Showing {LANG} replies; click or press {KEY} for {NEXT}": "Widoczne odpowiedzi: {LANG}; kliknięcie albo {KEY} przełącza na {NEXT}",
+    "Showing English replies; click or press {KEY} for Polish": "Widoczne odpowiedzi po angielsku; kliknięcie albo {KEY} przełącza na polski",
+    "Showing Polish replies; click or press {KEY} for English": "Widoczne odpowiedzi po polsku; kliknięcie albo {KEY} przełącza na angielski",
     "Scroll tabs left": "Przewiń rozmowy w lewo",
     "Scroll tabs right": "Przewiń rozmowy w prawo",
     "Open tabs": "Otwarte karty",
     "All open tabs": "Wszystkie otwarte karty",
     "One tab for each customer, each with its own name, scenario, role and categories": "Osobna rozmowa dla każdego klienta, z własnym imieniem, sytuacją, rolą i kategoriami",
-    "Click to switch, or drag to reorder": "Kliknij, aby przełączyć, lub przeciągnij, aby zmienić kolejność",
+    "Click to switch, or drag to reorder": "Kliknięcie przełącza, przeciąganie zmienia kolejność",
     "The name customers see, and the language Etiuda Desk's own buttons and menus are written in": "Nazwa, którą widzą klienci, i język przycisków oraz menu samej Etiudy Desk",
     "The customer's name as the chat gives it. Replies use the first name.": "Imię i nazwisko klienta w postaci z czatu. W odpowiedziach używane jest samo imię.",
     "role": "rola",
     "The role of the person on the chat, for internal comments": "Rola osoby na czacie, do komentarzy wewnętrznych",
     "Scenario list": "Lista sytuacji",
-    "Click to pick, again to clear, and hold Ctrl for several": "Kliknij, aby wybrać, i ponownie, aby odznaczyć; z Ctrl można wybrać kilka",
+    "Click to pick, again to clear, and hold Ctrl for several": "Kliknięcie wybiera, ponowne odznacza; z Ctrl można wybrać kilka",
     "Scenario:": "Sytuacja:",
     "Clear": "Wyczyść",
     "Clear customer's name": "Wyczyść imię klienta",
     "Clear scenarios": "Wyczyść sytuacje",
     "Clear all selected scenarios": "Wyczyść wszystkie wybrane sytuacje",
     "All categories": "Wszystkie kategorie",
-    "Show all categories; double-click to reset their order": "Pokaż wszystkie kategorie; kliknij dwukrotnie, aby przywrócić ich kolejność",
+    "Show all categories; double-click to reset their order": "Pokazuje wszystkie kategorie; dwukrotne kliknięcie przywraca ich kolejność",
     "Filter by category; a green ring marks one that relates to the chosen scenario": "Filtruj według kategorii; zielona obwódka oznacza kategorię powiązaną z wybraną sytuacją",
     "Filter by category; a green ring marks one that relates to the chosen scenario, and {KEY} shows every row": "Filtruj według kategorii; zielona obwódka oznacza kategorię powiązaną z wybraną sytuacją, a {KEY} pokazuje wszystkie rzędy",
     "Supporting category": "Kategoria wspierająca",
     "Linked to the selected scenario": "Powiązana z wybraną sytuacją",
-    "Hover here or hold Ctrl to show the scenario panel": "Najedź tutaj lub przytrzymaj Ctrl, aby pokazać panel sytuacji",
+    "Hover here or hold Ctrl to show the scenario panel": "Najechanie tutaj lub przytrzymany Ctrl pokazuje panel sytuacji",
     "Keep the panel docked even on a narrow window": "Utrzymuje panel zadokowany nawet przy wąskim oknie",
     "Lock the scenario panel open": "Zablokuj panel sytuacji",
-    "Double-click to reset the scenario order": "Kliknij dwukrotnie, aby przywrócić kolejność sytuacji",
+    "Double-click to reset the scenario order": "Dwukrotne kliknięcie przywraca kolejność sytuacji",
     "Drag to reorder": "Przeciągnij, aby zmienić kolejność",
     "Drag to reorder, or onto a category to move it there": "Przeciągnięcie zmienia kolejność, a upuszczenie na kategorii przenosi tam odpowiedź.",
     "Dragging waits for the catalog's order: a third click on the sorted heading brings it back.": "Przeciąganie wraca razem z kolejnością z katalogu, którą przywraca trzecie kliknięcie posortowanego nagłówka.",
-    "Click to copy": "Kliknij, aby skopiować",
-    "Click to copy full URL": "Kliknij, aby skopiować pełny adres",
+    "Click to copy": "Kliknięcie kopiuje",
+    "Click to copy full URL": "Kliknięcie kopiuje pełny adres",
     "Click to copy the address": "Kliknięcie kopiuje adres",
-    "Click to copy, or drag to reorder these": "Kliknij, aby skopiować, lub przeciągnij, aby zmienić kolejność",
+    "Click to copy, or drag to reorder these": "Kliknięcie kopiuje, przeciąganie zmienia kolejność",
     "Show this reply again": "Pokaż tę odpowiedź ponownie",
     "Hide this scenario": "Ukryj tę sytuację",
     "Hide this scenario: it greys out and drops to the bottom": "Ukryj tę sytuację: trafi, wyszarzona, na koniec listy",
@@ -10625,7 +10644,7 @@ What is typed here stays in this browser.`;
     "Transitions, slides, and the replies re-sorting themselves. Switches itself off when your system asks for reduced motion.": "Przejścia, przesunięcia i przestawianie się odpowiedzi. Ustawienie wyłącza się samo, gdy system prosi o ograniczenie ruchu.",
     "Keyboard shortcuts": "Skróty klawiszowe",
     "Back to the default": "Przywrócono domyślny skrót",
-    "Type a word to find a reply": "Wpisz słowo, by znaleźć odpowiedź",
+    "Type a word to find a reply": "Tu można wpisać słowo z szukanej odpowiedzi",
     "Replies": "Odpowiedzi",
     "Texts": "Teksty",
     "The reply copied last": "Ostatnio skopiowana odpowiedź",
@@ -10661,7 +10680,7 @@ What is typed here stays in this browser.`;
     "{KEYS} alone is needed for typing. Add Ctrl or Alt.": "Samo {KEYS} służy do pisania. Należy dodać Ctrl lub Alt.",
     "Windows reserves {KEYS}. Ctrl+Shift with Space or a function key is free.": "Windows rezerwuje {KEYS} dla siebie. Ctrl+Shift ze spacją lub klawiszem funkcyjnym jest wolne.",
     "Etiuda Desk takes a letter, a digit, Space or a function key, with Ctrl, Alt or Shift.": "Etiuda Desk przyjmuje literę, cyfrę, spację lub klawisz funkcyjny, z Ctrl, Alt lub Shift.",
-    "Press the new combination (Esc to cancel, Backspace for the default, Delete for none)": "Naciśnij nową kombinację (Esc anuluje, Backspace przywraca domyślną, Delete wyłącza)",
+    "Press the new combination (Esc to cancel, Backspace for the default, Delete for none)": "Czeka na nową kombinację (Esc anuluje, Backspace przywraca domyślną, Delete wyłącza)",
     "The hotkey is off": "Skrót jest wyłączony",
     "Reset defaults": "Przywróć domyślne",
     "Layout": "Układ",
@@ -11117,9 +11136,15 @@ What is typed here stays in this browser.`;
     "Signing in again renews it.": "Ponowne zalogowanie je odnowi.",
     "The sign-in did not finish.": "Logowanie nie zostało dokończone.",
     "Nothing changed, and signing in can be tried again.": "Nic się nie zmieniło, a logowanie można ponowić.",
+    "This account will leave the team on all its computers. The team's catalogs stay on them, with no new revisions.": "To konto opuści zespół na wszystkich swoich komputerach. Katalogi zespołu pozostaną na nich, ale bez nowych wersji.",
+    "This account left {TEAM}.": "To konto opuściło zespół: {TEAM}.",
+    "This account left a team led by {LEAD}.": "To konto opuściło zespół, który prowadzi {LEAD}.",
+    "This account left a team.": "To konto opuściło zespół.",
+    "The team leader decides on a request to join again.": "O ponownym dołączeniu decyduje lider zespołu.",
+    "The request to join again was declined.": "Prośba o ponowne dołączenie została odrzucona.",
+    "The request to join again is waiting for the team leader.": "Prośba o ponowne dołączenie czeka na decyzję lidera zespołu.",
     "This desk will leave the team. Its catalogs stay here, with no new revisions.": "To stanowisko opuści zespół. Katalogi zespołu zostaną tutaj, bez nowych wersji.",
     "This desk has not left the team.": "To stanowisko nie opuściło zespołu.",
-    "After leaving a team, this desk can ask to join it again in Settings, under Account.": "Po opuszczeniu zespołu to stanowisko może ponownie poprosić o dołączenie w Ustawieniach, w części Konto.",
     "This desk left this team on {DATE}. Join it again?": "To stanowisko opuściło ten zespół {DATE}. Dołączyć do niego ponownie?",
     "This team no longer includes this desk.": "To stanowisko nie należy już do tego zespołu.",
     "The organisation's IT sets this desk's team.": "Zespół tego stanowiska ustawia dział IT organizacji.",
@@ -11170,6 +11195,8 @@ What is typed here stays in this browser.`;
     "Notify the team leader.": "Należy powiadomić lidera zespołu.",
     "The team's keys were replaced while this computer was away, so it can no longer open the team's catalog.": "Klucze zespołu zostały wymienione, gdy ten komputer był nieobecny, więc nie może on już otworzyć katalogu zespołu.",
     "Sign in again in the browser to get the new ones. The team leader needs to do nothing. Until then it shows the last revision it received.": "Aby otrzymać nowe, należy zalogować się ponownie w przeglądarce. Lider zespołu nie musi nic robić. Do tego czasu pokazuje ostatnią otrzymaną wersję.",
+    "This team's changes need a newer version of Etiuda Desk.": "Zmiany w tym zespole wymagają nowszej wersji Etiudy Desk.",
+    "They will arrive after the update.": "Dotrą po aktualizacji.",
     "Next replies": "Kolejne odpowiedzi",
     "Commits the firm": "Zobowiązuje firmę",
     "Does not commit the firm": "Nie zobowiązuje firmy",
@@ -11226,7 +11253,7 @@ What is typed here stays in this browser.`;
     "Now in your edits": "Już we własnych zmianach",
     "Now in {CAT}": "Już w kategorii {CAT}",
     "Give it back": "Oddaj odpowiedź",
-    "Drag it onto one of your categories, or press Enter to choose one": "Przeciągnij odpowiedź na jedną ze swoich kategorii albo naciśnij Enter i wybierz kategorię z listy",
+    "Drag it onto one of your categories, or press Enter to choose one": "Odpowiedź można przeciągnąć na jedną ze swoich kategorii albo wybrać kategorię z listy po naciśnięciu Enter",
     "Find a category": "Znajdź kategorię",
     "a category's name": "nazwa kategorii",
     "Add {CAT} as a category of this desk": "Dodaj {CAT} jako kategorię tego stanowiska",
@@ -11383,12 +11410,22 @@ What is typed here stays in this browser.`;
     el.className = "e-undo e-undo-toast";
     el.id = "eUndo";
     el.setAttribute("role", "status");
-    el.innerHTML = "<p>" + esc(t(said2)) + '</p><div class="tour-actions"><button type="button" class="btn primary" id="eUndoBtn" aria-label="' + esc(t("Undo")) + '" aria-keyshortcuts="Control+Z">' + esc(t("Undo")) + "<kbd>" + esc(UNDO_KEY) + '</kbd></button><button type="button" class="e-undo-x" id="eUndoX" aria-label="' + esc(t("Close")) + '" title="' + esc(t("Close")) + '">' + ICON_X + "</button></div>";
+    const words = () => typeof said2 === "function" ? said2() : t(said2);
+    el.innerHTML = "<p>" + esc(words()) + '</p><div class="tour-actions"><button type="button" class="btn primary" id="eUndoBtn" aria-label="' + esc(t("Undo")) + '" aria-keyshortcuts="Control+Z">' + esc(t("Undo")) + "<kbd>" + esc(UNDO_KEY) + '</kbd></button><button type="button" class="e-undo-x" id="eUndoX" aria-label="' + esc(t("Close")) + '" title="' + esc(t("Close")) + '">' + ICON_X + "</button></div>";
     cutLeaves();
     document.body.appendChild(el);
     placeToast(el);
     const tEl = $("#toast");
     if (tEl && tEl.classList.contains("show")) placeToast(tEl);
+    el.eSay = () => {
+      el.querySelector("p").textContent = words();
+      const go = el.querySelector("#eUndoBtn"), x = el.querySelector("#eUndoX");
+      go.firstChild.textContent = t("Undo");
+      go.setAttribute("aria-label", t("Undo"));
+      x.setAttribute("aria-label", t("Close"));
+      x.setAttribute("title", t("Close"));
+      placeToast(el);
+    };
     const onLapse = typeof lapse === "function" ? lapse : null;
     const close = (kept) => {
       clearTimeout(undoTimer);
@@ -11867,6 +11904,10 @@ What is typed here stays in this browser.`;
       const el = document.querySelector(sel);
       if (el) translateTree(el);
     });
+  }
+  function undoRelang() {
+    const el = document.getElementById("eUndo");
+    if (el && el.eSay) el.eSay();
   }
 
   // src/modules/pack.js
@@ -12544,6 +12585,7 @@ What is typed here stays in this browser.`;
     eTeamFork: "#catNow",
     eTeamStranded: "#catNow",
     eTeamElsewhere: "#catNow",
+    eTeamNewer: "#catNow",
     eHotkeyNote: "#settingsBtn"
   };
   var NOTICE_ETIUDA = ".row .brand";
@@ -12570,6 +12612,7 @@ What is typed here stays in this browser.`;
       go.type = "button";
       go.className = "btn primary";
       go.textContent = act.label;
+      if (act.open) go.setAttribute("data-e-open", act.open);
       go.onclick = () => {
         dropNotice(d);
         act.run();
@@ -15150,7 +15193,7 @@ What is typed here stays in this browser.`;
     },
     {
       id: "navUp",
-      label: "Previous reply",
+      label: "Reply above",
       hint: "Move focus to the previous alternative, step or reply",
       def: { code: "ArrowUp", key: "ArrowUp", ctrl: 0, alt: 0, shift: 0, meta: 0 },
       inField: 0,
@@ -15158,7 +15201,7 @@ What is typed here stays in this browser.`;
     },
     {
       id: "navDown",
-      label: "Next reply",
+      label: "Reply below",
       hint: "Move focus to the next alternative, step or reply",
       def: { code: "ArrowDown", key: "ArrowDown", ctrl: 0, alt: 0, shift: 0, meta: 0 },
       inField: 0,
@@ -15294,7 +15337,7 @@ What is typed here stays in this browser.`;
     return String(a.key || "").toLowerCase() === String(b.key || "").toLowerCase();
   }
   function formatChord(c, def) {
-    if (def && def.display) return def.display;
+    if (def && def.display) return t(def.display);
     if (!c || !c.code && !c.key) return "-";
     const parts2 = [];
     if (c.ctrl) parts2.push("Ctrl");
@@ -15359,7 +15402,7 @@ What is typed here stays in this browser.`;
   }
   function formatActionChord(id) {
     if (!scReady) {
-      if (id === "expandPills") return "Hold Ctrl";
+      if (id === "expandPills") return t("Hold Ctrl");
       return "-";
     }
     return formatChord(scChord(id), SC_DEFS.find((x) => x.id === id));
@@ -16465,6 +16508,7 @@ What is typed here stays in this browser.`;
     });
     syncTabAccent();
     syncTabBeads();
+    fitTabLabels();
     return true;
   }
   function applyTab(tb) {
@@ -17084,6 +17128,23 @@ What is typed here stays in this browser.`;
     }
     return bw;
   }
+  function frontTabNeed(front, w) {
+    const span = front && front.querySelector && front.querySelector(".tab-label>span");
+    if (!span || typeof document.createRange !== "function") return 0;
+    if (w < TAB_TAG_W) front.dataset.narrow = "";
+    else delete front.dataset.narrow;
+    const words = document.createRange();
+    if (!words || typeof words.selectNodeContents !== "function") return 0;
+    words.selectNodeContents(span);
+    const text = words.getBoundingClientRect().width;
+    return text ? Math.min(210, Math.ceil(front.getBoundingClientRect().width - span.clientWidth + text) + 1) : 0;
+  }
+  function frontShare(need, w, n, room, margin) {
+    if (!(need > w)) return [w, w];
+    if (n * w + (n - 1) * margin > room) return [need, w];
+    const rest = n > 1 ? Math.min(w, Math.max(TAB_FLOOR_W - 16, Math.floor((room - (n - 1) * margin - need) / (n - 1)))) : w;
+    return [Math.max(w, Math.min(need, room - (n - 1) * (margin + rest))), rest];
+  }
   function applyTabWidths() {
     const bar = $("#tabsBar");
     const wrap = $("#tabsWrap") || bar && bar.parentElement;
@@ -17091,6 +17152,7 @@ What is typed here stays in this browser.`;
     const tabEls = [].slice.call(bar.querySelectorAll(".tab"));
     const n = tabEls.length;
     if (!n) return;
+    const shown2 = applyTabWidths._front;
     const tabMargin = 3;
     const barPadX = 0;
     const add = wrap.querySelector(".tab-add");
@@ -17132,8 +17194,8 @@ What is typed here stays in this browser.`;
     let shedOwn = null;
     if (wmW > 0) {
       const floorNeed = n * TAB_FLOOR_W + (n > 0 ? (n - 1) * tabMargin : 0) + barPadX;
-      const shown2 = grantW - (wasTight ? wmW : 0) - addW;
-      const tight = wasTight ? shown2 < floorNeed + 8 : shown2 < floorNeed;
+      const shown3 = grantW - (wasTight ? wmW : 0) - addW;
+      const tight = wasTight ? shown3 < floorNeed + 8 : shown3 < floorNeed;
       if (tight !== wasTight) {
         if (!hooks.shedHolding()) shedOwn = hooks.shedSnap();
         document.body.classList.toggle("strip-tight", tight);
@@ -17147,18 +17209,22 @@ What is typed here stays in this browser.`;
     const hardAvail = fitsNoNav ? availNoNav : Math.max(0, availNoNav - NAV_W);
     const preferAvail = hardAvail;
     const w = boundW(Math.floor((preferAvail - margins) / n));
-    const contentW = n * w + margins + barPadX;
+    const front = tabEls.find((el) => el.classList && el.classList.contains("on"));
+    const need = frontTabNeed(front, w);
+    const widths = (el, x) => {
+      el.style.flex = "0 0 " + x + "px";
+      el.style.width = x + "px";
+      el.style.maxWidth = x + "px";
+      el.style.minWidth = x + "px";
+    };
+    const [lead, rest] = frontShare(need, w, n, preferAvail, tabMargin);
+    const contentW = lead + (n - 1) * rest + margins + barPadX;
     const barW = Math.min(contentW, hardAvail);
     bar.style.flex = "0 0 " + barW + "px";
     bar.style.width = barW + "px";
     bar.style.minWidth = barW + "px";
     bar.style.maxWidth = barW + "px";
-    tabEls.forEach((el) => {
-      el.style.flex = "0 0 " + w + "px";
-      el.style.width = w + "px";
-      el.style.maxWidth = w + "px";
-      el.style.minWidth = w + "px";
-    });
+    tabEls.forEach((el) => widths(el, el === front ? lead : rest));
     bar.scrollLeft = sl0;
     updateTabOverflow();
     const listWrap = typeof wrap.querySelector === "function" ? wrap.querySelector("#tabsListWrap") : null;
@@ -17188,18 +17254,21 @@ What is typed here stays in this browser.`;
       if (bw !== barW) updateTabOverflow();
       if (bw < contentW - 1) {
         const w2 = boundW(Math.floor((bw - margins - barPadX) / n));
-        if (w2 < w) {
-          tabEls.forEach((el) => {
-            el.style.flex = "0 0 " + w2 + "px";
-            el.style.width = w2 + "px";
-            el.style.maxWidth = w2 + "px";
-            el.style.minWidth = w2 + "px";
-          });
+        const [lead2, rest2] = frontShare(need, w2, n, bw - barPadX, tabMargin);
+        if (lead2 < lead || rest2 < rest) {
+          tabEls.forEach((el) => widths(el, el === front ? lead2 : rest2));
           updateTabOverflow();
         }
       }
     }
     bar.scrollLeft = wasAtEnd ? bar.scrollWidth : sl0;
+    if (need) {
+      const key = front.dataset.tid || front.dataset.sid || "", f = front.getBoundingClientRect(), b = bar.getBoundingClientRect();
+      const come = key !== shown2;
+      if (f.right > b.right + 0.5 && (come || f.left < b.right)) bar.scrollLeft += Math.ceil(f.right - b.right);
+      else if (come && f.left < b.left - 0.5) bar.scrollLeft -= Math.ceil(b.left - f.left);
+      applyTabWidths._front = key;
+    }
     updateTabOverflow();
     applyTabWidths._wrapW = wrap.clientWidth;
     if (shedOwn) hooks.shedAnimate(shedOwn);
@@ -17210,12 +17279,6 @@ What is typed here stays in this browser.`;
     if (tabInsertAnimating) return;
     const tabEls = [].slice.call(bar.querySelectorAll(".tab"));
     if (!tabEls.length) return;
-    applyTabWidths();
-    const wides = tabEls.map((el) => el.getBoundingClientRect().width);
-    tabEls.forEach((el, i) => {
-      if (wides[i] < TAB_TAG_W) el.dataset.narrow = "";
-      else delete el.dataset.narrow;
-    });
     const rows = [];
     tabEls.forEach((el, i) => {
       const idx = tabs.findIndex((x) => x.id === el.dataset.tid);
@@ -17230,6 +17293,13 @@ What is typed here stays in this browser.`;
       if (!span) return;
       if (span.textContent !== name) span.textContent = name;
       rows.push({ el, span, name });
+    });
+    applyTabWidths();
+    const others = tabEls.filter((el) => !(el.classList && el.classList.contains("on")));
+    const wides = others.map((el) => el.getBoundingClientRect().width);
+    others.forEach((el, i) => {
+      if (wides[i] < TAB_TAG_W) el.dataset.narrow = "";
+      else delete el.dataset.narrow;
     });
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
@@ -20457,7 +20527,7 @@ What is typed here stays in this browser.`;
       if (f && f.state === "sent") toastRefusal(t("The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it."));
       return;
     }
-    offerUndo(t("Taken back from the team leader"), () => {
+    offerUndo("Taken back from the team leader", () => {
       const got = flagCard(id);
       if (got && !got.refused && note) saveFlagNote(id, note);
       hooks.render();
@@ -21795,7 +21865,7 @@ What is typed here stays in this browser.`;
     savePack([id]);
     if (!take && !left) useEditionMark(id);
     hooks.rebuildCards();
-    offerUndo((take ? t("The team's text is in use: {TITLE}") : t("Your own wording stays in use: {TITLE}")).split("{TITLE}").join(title), () => {
+    offerUndo(() => (take ? t("The team's text is in use: {TITLE}") : t("Your own wording stays in use: {TITLE}")).split("{TITLE}").join(title), () => {
       back();
       savePack([id]);
       keepMarksHere(held2);
@@ -22195,6 +22265,106 @@ What is typed here stays in this browser.`;
   }
   var revisionBubbleUp = () => up();
 
+  // src/modules/update-offer.js
+  var UPDATE_LATER_MS = 7 * 24 * 60 * 60 * 1e3;
+  var updateNow = { offer: "", look: "" };
+  function updateHost() {
+    const h = eHost();
+    return h && typeof h.updateState === "function" ? h : null;
+  }
+  function updateRead(v) {
+    const o = v && typeof v === "object" ? v : {};
+    return {
+      offer: typeof o.offer === "string" && /^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/.test(o.offer) ? o.offer : "",
+      look: o.look === "read" || o.look === "older" || o.look === "failed" ? o.look : ""
+    };
+  }
+  function updateLaterHeld() {
+    let o = null;
+    try {
+      o = JSON.parse(lsGet("eUpdateLater") || "null");
+    } catch (e) {
+      o = null;
+    }
+    return o && typeof o === "object" && typeof o.version === "string" && Number.isFinite(o.until) ? o : null;
+  }
+  function updateInMenu(state, later, now) {
+    const offer = state && state.offer;
+    if (!offer) return "";
+    if (later && later.version === offer && now < later.until) return "";
+    return offer;
+  }
+  function updateLater(now) {
+    if (!updateNow.offer) return;
+    lsSet("eUpdateLater", JSON.stringify({ version: updateNow.offer, until: (now == null ? Date.now() : now) + UPDATE_LATER_MS }));
+    syncUpdateOffer();
+  }
+  function updateOffered() {
+    return updateNow.offer;
+  }
+  var offerWatch = null;
+  function watchOffer(fn) {
+    offerWatch = fn;
+  }
+  function openUpdatePage() {
+    const h = updateHost();
+    if (!h || typeof h.openUpdatePage !== "function") return;
+    try {
+      Promise.resolve(h.openUpdatePage()).catch(() => {
+      });
+    } catch (e) {
+    }
+  }
+  function updateAbout(running) {
+    if (!updateHost()) return null;
+    const s = updateNow;
+    const second = s.offer ? t("Newest available: {VERSION}").split("{VERSION}").join(s.offer) : s.look === "read" ? t("This is the newest version.") : s.look === "older" ? t("No version newer than this build has been published.") : t("Whether a newer version exists could not be checked just now.");
+    return { lines: [t("This version: {VERSION}").split("{VERSION}").join(String(running)), second], offer: s.offer };
+  }
+  function syncUpdateOffer() {
+    const v = updateHost() ? updateInMenu(updateNow, updateLaterHeld(), Date.now()) : "";
+    const btn = $("#settingsBtn"), dot = $("#updDot"), row2 = $("#menuUpdate"), sep = $("#menuUpdateSep");
+    const words = t("Etiuda Desk {VERSION} is available").split("{VERSION}").join(v);
+    if (dot) {
+      dot.hidden = !v;
+      if (v) {
+        const said2 = t("A newer Etiuda Desk is available: {VERSION}").split("{VERSION}").join(v);
+        dot.setAttribute("aria-label", said2);
+        dot.title = said2;
+      }
+    }
+    if (btn && typeof btn.removeAttribute === "function") {
+      if (v) btn.setAttribute("aria-describedby", "updDot");
+      else btn.removeAttribute("aria-describedby");
+    }
+    if (row2) {
+      row2.hidden = !v;
+      const head = $("#menuUpdateT"), see = $("#menuUpdateSee"), later = $("#menuUpdateLater");
+      if (head) head.textContent = v ? words : "";
+      if (see) {
+        see.textContent = t("See what's new");
+        see.title = t("Opens the page of this release");
+      }
+      if (later) later.textContent = t("Later");
+    }
+    if (sep) sep.hidden = !v;
+    if (offerWatch) offerWatch();
+  }
+  function wireUpdateOffer() {
+    const h = updateHost();
+    if (!h) return;
+    try {
+      updateNow = updateRead(h.updateState());
+    } catch (e) {
+      updateNow = updateRead(null);
+    }
+    if (typeof h.onUpdate === "function") h.onUpdate((v) => {
+      updateNow = updateRead(v);
+      syncUpdateOffer();
+    });
+    syncUpdateOffer();
+  }
+
   // src/modules/team-join.js
   var joinNow = null;
   var joinShut = "";
@@ -22365,10 +22535,15 @@ What is typed here stays in this browser.`;
     return Object.assign({ team: o.team, name: o.name, leader: o.leader, at: o.at }, v.in === true ? { in: true } : { file: v.file });
   }
   var arrivedHeard = null;
+  var joinComes = null;
   function onTeamArrived(fn) {
     arrivedHeard = fn;
   }
+  function joinComesNow() {
+    return joinComes && heldOffTeam() && teamLeads().some((l) => l.team === joinComes.team && !l.removed && !l.off) ? joinComes : null;
+  }
   function teamArrivedTold(step) {
+    joinComes = null;
     return joinAsk("arrived", step);
   }
   function orderNamed(o) {
@@ -22688,6 +22863,33 @@ What is typed here stays in this browser.`;
       } }
     );
   }
+  var newerUp = "";
+  var newerDismissed = /* @__PURE__ */ new Set();
+  function syncNewerNotice() {
+    if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+    const l = (joinNow && joinNow.leads || []).filter((x) => x.newer && !x.newer.seen && !newerDismissed.has(x.team))[0] || null;
+    const offer = l ? updateOffered() : "";
+    const want = l ? l.team + "|" + offer : "", up3 = document.getElementById("eTeamNewer");
+    if (want === newerUp && (!want || up3)) return;
+    if (up3) dropNotice(up3);
+    newerUp = want;
+    if (!l) return;
+    const done = () => {
+      newerDismissed.add(l.team);
+      newerUp = "";
+      joinAsk("newer-seen", l.team);
+    };
+    eNotice(
+      "eTeamNewer",
+      t("This team's changes need a newer version of Etiuda Desk."),
+      t("They will arrive after the update."),
+      done,
+      offer ? { label: t("See what's new"), open: "update", run: () => {
+        done();
+        openUpdatePage();
+      } } : null
+    );
+  }
   function relayElsewhereWords(l) {
     const name = teamNameOf(l);
     const w = {
@@ -22750,18 +22952,22 @@ What is typed here stays in this browser.`;
         const fork = forkKept(l.fork);
         if (fork) row2.fork = fork;
         if (l.stranded && typeof l.stranded === "object") row2.stranded = { seen: l.stranded.seen === true };
+        if (l.newer && typeof l.newer === "object") row2.newer = { seen: l.newer.seen === true };
         const keptApart = Array.isArray(l.keptApart) ? l.keptApart.filter((f) => typeof f === "string" && f && f.length <= 200).map(String).slice(0, 3) : [];
         if (keptApart.length) row2.keptApart = keptApart;
         if (keptApart.length && Number.isSafeInteger(l.keptApartMore) && l.keptApartMore > 0) row2.keptApartMore = l.keptApartMore;
         if (l.awaitsEdition === true) row2.awaitsEdition = true;
         if (l.off === true) row2.off = true;
         if (l.goneSeen === true) row2.goneSeen = true;
+        if (l.leavesAll === true) row2.leavesAll = true;
         return row2;
       }) : []
     };
     const order = orderTook(s.order), arrived = arrivedTook(s.arrived);
     if (order) joinNow.order = order;
     if (arrived) joinNow.arrived = arrived;
+    const comes = [s.joined, s.opens].find((x) => x && typeof x.file === "string" && x.file);
+    if (comes) joinComes = { team: String(comes.team), file: comes.file };
     if (s.joined && s.joined.file) {
       closeJoinBubble();
       if (wholeThingEmpty() || nsGet("Sample") === "1") {
@@ -22788,6 +22994,7 @@ What is typed here stays in this browser.`;
     syncRelayElsewhere();
     syncForkNotice();
     syncStrandedNotice();
+    syncNewerNotice();
     if (s.onRelay === true) joinNow.onRelay = true;
     if (s.share && typeof s.share === "object" && s.share.team) {
       joinNow.share = {
@@ -22807,7 +23014,7 @@ What is typed here stays in this browser.`;
     }
     if (changed === true || JSON.stringify(joinNow) !== was) paintJoin();
     syncOrderKnown();
-    if (arrivedHeard) arrivedHeard(arrived);
+    if (arrivedHeard) arrivedHeard(arrived || joinComesNow());
     if (JSON.stringify(joinNow) !== was || s.joined && s.joined.file) teamContent();
     return joinNow;
   }
@@ -22817,6 +23024,7 @@ What is typed here stays in this browser.`;
   function wireTeamJoin(gate) {
     if (gate !== void 0) joinGate = gate && typeof gate.holds === "function" ? gate : null;
     if (!eHasJoin()) return;
+    watchOffer(syncNewerNotice);
     if (typeof eHost().onTeamJoin === "function") eHost().onTeamJoin(joinTook);
     if (typeof eHost().onCatalogCopy === "function") eOnCatalogCopy(noteCatalogCopy);
     joinAsk("state");
@@ -24236,7 +24444,8 @@ What is typed here stays in this browser.`;
     };
     pendingDrops.add(lapse);
     paintShareMark();
-    offerUndo(t(said2).split("{TITLE}").join(replyTitle(cur.card || {})), () => {
+    const title = replyTitle(cur.card || {});
+    offerUndo(() => t(said2).split("{TITLE}").join(title), () => {
       pendingDrops.delete(lapse);
       takeBack();
       answeredIds.delete(cur.id);
@@ -25578,6 +25787,7 @@ What is typed here stays in this browser.`;
     edNavHtml: () => edNavHtml,
     edOpenNow: () => edOpenNow,
     edParkedBack: () => edParkedBack,
+    edRelang: () => edRelang,
     edReopen: () => edReopen,
     edReopenHere: () => edReopenHere,
     edResting: () => edResting,
@@ -25742,6 +25952,17 @@ What is typed here stays in this browser.`;
     if (!p) return [];
     return pagesOf(p).map((g) => [g.getAttribute("data-page"), g]).filter((x) => x[1].edpBase != null && edPanelState(p, x[0]) !== x[1].edpBase).map((x) => x[0]);
   }
+  function sayMissing(m, say) {
+    const block = m.field.closest(".me-bl"), head = block && block.querySelector(".me-bh>button");
+    if (head) {
+      head.before(say);
+      return;
+    }
+    const mf = m.field.closest(".mf"), page = m.field.closest("[data-page]");
+    const line = mf ? mf.querySelector(":scope > label") : page && page.querySelector(".edp-head h3");
+    if (line) line.append(say);
+    else (m.after || m.field).after(say);
+  }
   function edPanelMiss(root, list2) {
     const p = panelOf(root);
     if (!p || !list2.length) return false;
@@ -25753,11 +25974,11 @@ What is typed here stays in this browser.`;
       m.field.setAttribute("data-missing", m.sec);
       m.field.setAttribute("aria-invalid", "true");
       if (!m.message) return;
-      const say = p.ownerDocument.createElement("div");
+      const say = p.ownerDocument.createElement("span");
       say.className = "edp-missing";
       say.setAttribute("role", "alert");
       say.textContent = m.message || "";
-      (m.after || m.field).after(say);
+      sayMissing(m, say);
       m.field.edpSays = say;
     });
     const first = list2[0];
@@ -27044,6 +27265,7 @@ What is typed here stays in this browser.`;
       edActiveWin.kind = cfg.place;
       edActiveWin.lines = cfg.lines;
       edActiveWin.restore = cfg.restore;
+      edActiveWin.lang = uiLang();
       edActiveWin.at = eLayer();
       edActiveWin.entry = entry;
       edFrontHist(edActiveWin);
@@ -27139,6 +27361,7 @@ What is typed here stays in this browser.`;
     if (edRest) edFocusOn(h.desk && document.contains(h.desk) ? h.desk : null);
     else edFocusOn(h.focus && modalCard.contains(h.focus) ? h.focus : modalCard);
     edReopenDue();
+    edRelang();
   }
   function wireFabArrival() {
     const stack = document.getElementById("fabStack");
@@ -27545,6 +27768,55 @@ What is typed here stays in this browser.`;
         edPanelClean(r.shell);
       }
     });
+  }
+  function edDrawAgain(inHand) {
+    const again = edAgain;
+    if (!again) return;
+    const typed2 = edDirty() ? edTyped() : null, base = edBaseTyped, edition = edEditionReset;
+    const view = edViewOf(modalCard, inHand ? edFieldIn(modalCard, document.activeElement) : edEdFocus);
+    const note = modalCard.querySelector(":scope > .modal-note");
+    edSelfRedraw(again);
+    if (typed2) edPutBack(typed2, base);
+    edViewBack(view);
+    edEdFocus = view && view.at ? modalCard.querySelector("#" + cssEsc(view.at.key)) : null;
+    const panel = modalCard.querySelector(".edp");
+    if (panel) {
+      panel.edLastField = edEdFocus;
+      panel.edNoCaret = !inHand;
+    }
+    if (note) {
+      modalCard.querySelector(":scope > h2").after(note);
+      translateTree(note);
+    }
+    edEditionReset = edition;
+    refreshDialogReset();
+  }
+  function edRelang() {
+    const front = edActiveWin;
+    if (!front || edHeld || modalEl.hidden) return;
+    const lang2 = uiLang();
+    const due = edWins.filter((r) => r.lang !== lang2 && r.at === eLayer() && !(r === front ? edGone : r.state && r.state.gone));
+    if (!due.length) return;
+    edShowEnd();
+    const at = document.activeElement, inFront = !!at && modalCard.contains(at);
+    const outside = at && !inFront ? at : null;
+    const mins = edWins.map((r) => r.min);
+    const others = due.filter((r) => r !== front);
+    others.forEach((r) => {
+      edShelve();
+      edUnshelve(r);
+      edDrawAgain(false);
+    });
+    if (others.length) {
+      edShelve();
+      edUnshelve(front);
+    }
+    if (due.indexOf(front) > -1) edDrawAgain(inFront);
+    edWins.forEach((r, i) => {
+      r.min = mins[i];
+    });
+    edPlaceSync();
+    if (outside && document.contains(outside)) edFocusOn(outside);
   }
   function edAlreadyOpen(kind2, entry) {
     if (entry == null || modalEl.hidden) return false;
@@ -29174,15 +29446,24 @@ What is typed here stays in this browser.`;
     document.documentElement.style.removeProperty("--e-pills-h");
     const keepExpand = slot.classList.contains("pills-expand") || document.body.classList.contains("pills-lines-expand");
     slot.classList.remove("pills-overflow", "pills-expand");
-    if (!pillsWanted() || document.body.classList.contains("pills-off") || document.body.classList.contains("e-lanes") || !el.querySelector(".pill")) {
+    const noEnd = () => {
+      if (!el.style || !el.style.removeProperty) return;
+      el.style.removeProperty("--pills-end");
+      if (el.getAttribute && !el.getAttribute("style")) el.removeAttribute("style");
+    };
+    if (!pillsWanted() || document.body.classList.contains("pills-off") || document.body.classList.contains("e-lanes") || !el.querySelector(".pill") || !(el.children && el.children.length)) {
       slot.style.removeProperty("--pills-2line");
       slot.style.removeProperty("--pills-vw");
+      noEnd();
       return;
     }
     slot.style.setProperty("--pills-vw", getComputedStyle(slot).getPropertyValue("--pills-vw-now"));
     void el.offsetHeight;
     const two = pillsTwoLines(el);
     const full = pillsWrapHeight(el);
+    const kids = Array.from(el.children), top = kids[0].offsetTop;
+    let end = 0;
+    for (const c of kids) if (c.offsetTop > top && c.offsetTop < two) end = Math.max(end, c.offsetLeft + c.offsetWidth || 0);
     slot.style.removeProperty("--pills-full");
     if (slot.style.getPropertyValue("--pills-2line") !== two + "px") slot.style.setProperty("--pills-2line", two + "px");
     if (full > two + 1) {
@@ -29193,7 +29474,9 @@ What is typed here stays in this browser.`;
       void el.offsetHeight;
       slot.classList.remove("pills-measuring");
       slot.style.setProperty("--pills-full", openH + "px");
-    }
+      if (!end) noEnd();
+      else if (el.style) el.style.setProperty("--pills-end", end + "px");
+    } else noEnd();
     if (keepExpand) slot.classList.add("pills-expand");
   }
   var ePillsSettled = false;
@@ -31688,12 +31971,32 @@ What is typed here stays in this browser.`;
     const wrap = document.createElement("div");
     wrap.className = "pill pill-new";
     wrap.innerHTML = '<input type="text" placeholder="' + esc(t("New category")) + '" spellcheck="false" autocomplete="off">';
+    const lines = () => Array.from(pills.children || []).reduce((h, c) => c.hidden ? h : Math.max(h, c.offsetTop + c.offsetHeight), 0);
+    const was = lines();
     pills.insertBefore(wrap, addEl);
     addEl.hidden = true;
     const inp = wrap.querySelector("input");
+    const gone = [];
+    while (lines() > was) {
+      let prev = wrap.previousElementSibling;
+      while (prev && prev.hidden) prev = prev.previousElementSibling;
+      if (!prev) break;
+      const room = pills.clientWidth - prev.offsetLeft - prev.offsetWidth - (parseFloat(getComputedStyle(pills).columnGap) || 6);
+      if (room >= 96) {
+        inp.style.width = Math.floor(room - 2) + "px";
+        if (lines() <= was) break;
+        inp.style.width = "";
+      }
+      if (!prev.dataset.k) break;
+      prev.hidden = true;
+      gone.push(prev);
+    }
     const finish = (ok) => {
       const name = inp && inp.value ? inp.value.trim() : "";
       wrap.remove();
+      gone.forEach((p) => {
+        p.hidden = false;
+      });
       addEl.hidden = false;
       if (!ok || !name) return;
       hooks.ensureCustomCat(name);
@@ -33125,8 +33428,9 @@ What is typed here stays in this browser.`;
     const back = packUndoFor(snapshot);
     savePack([id]);
     hooks.rebuildCards();
+    const title = cardTitle(findCard(id) || m);
     offerUndo(
-      t("Saved as your wording: {TITLE}").split("{TITLE}").join(cardTitle(findCard(id) || m)),
+      () => t("Saved as your wording: {TITLE}").split("{TITLE}").join(title),
       () => {
         back();
         savePack([id]);
@@ -35964,98 +36268,6 @@ What is typed here stays in this browser.`;
     }) : null;
   }
 
-  // src/modules/update-offer.js
-  var UPDATE_LATER_MS = 7 * 24 * 60 * 60 * 1e3;
-  var updateNow = { offer: "", look: "" };
-  function updateHost() {
-    const h = eHost();
-    return h && typeof h.updateState === "function" ? h : null;
-  }
-  function updateRead(v) {
-    const o = v && typeof v === "object" ? v : {};
-    return {
-      offer: typeof o.offer === "string" && /^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/.test(o.offer) ? o.offer : "",
-      look: o.look === "read" || o.look === "older" || o.look === "failed" ? o.look : ""
-    };
-  }
-  function updateLaterHeld() {
-    let o = null;
-    try {
-      o = JSON.parse(lsGet("eUpdateLater") || "null");
-    } catch (e) {
-      o = null;
-    }
-    return o && typeof o === "object" && typeof o.version === "string" && Number.isFinite(o.until) ? o : null;
-  }
-  function updateInMenu(state, later, now) {
-    const offer = state && state.offer;
-    if (!offer) return "";
-    if (later && later.version === offer && now < later.until) return "";
-    return offer;
-  }
-  function updateLater(now) {
-    if (!updateNow.offer) return;
-    lsSet("eUpdateLater", JSON.stringify({ version: updateNow.offer, until: (now == null ? Date.now() : now) + UPDATE_LATER_MS }));
-    syncUpdateOffer();
-  }
-  function openUpdatePage() {
-    const h = updateHost();
-    if (!h || typeof h.openUpdatePage !== "function") return;
-    try {
-      Promise.resolve(h.openUpdatePage()).catch(() => {
-      });
-    } catch (e) {
-    }
-  }
-  function updateAbout(running) {
-    if (!updateHost()) return null;
-    const s = updateNow;
-    const second = s.offer ? t("Newest available: {VERSION}").split("{VERSION}").join(s.offer) : s.look === "read" ? t("This is the newest version.") : s.look === "older" ? t("No version newer than this build has been published.") : t("Whether a newer version exists could not be checked just now.");
-    return { lines: [t("This version: {VERSION}").split("{VERSION}").join(String(running)), second], offer: s.offer };
-  }
-  function syncUpdateOffer() {
-    const v = updateHost() ? updateInMenu(updateNow, updateLaterHeld(), Date.now()) : "";
-    const btn = $("#settingsBtn"), dot = $("#updDot"), row2 = $("#menuUpdate"), sep = $("#menuUpdateSep");
-    const words = t("Etiuda Desk {VERSION} is available").split("{VERSION}").join(v);
-    if (dot) {
-      dot.hidden = !v;
-      if (v) {
-        const said2 = t("A newer Etiuda Desk is available: {VERSION}").split("{VERSION}").join(v);
-        dot.setAttribute("aria-label", said2);
-        dot.title = said2;
-      }
-    }
-    if (btn && typeof btn.removeAttribute === "function") {
-      if (v) btn.setAttribute("aria-describedby", "updDot");
-      else btn.removeAttribute("aria-describedby");
-    }
-    if (row2) {
-      row2.hidden = !v;
-      const head = $("#menuUpdateT"), see = $("#menuUpdateSee"), later = $("#menuUpdateLater");
-      if (head) head.textContent = v ? words : "";
-      if (see) {
-        see.textContent = t("See what's new");
-        see.title = t("Opens the page of this release");
-      }
-      if (later) later.textContent = t("Later");
-    }
-    if (sep) sep.hidden = !v;
-  }
-  function wireUpdateOffer() {
-    const h = updateHost();
-    if (!h) return;
-    try {
-      updateNow = updateRead(h.updateState());
-    } catch (e) {
-      updateNow = updateRead(null);
-    }
-    if (typeof h.onUpdate === "function") h.onUpdate((v) => {
-      updateNow = updateRead(v);
-      syncUpdateOffer();
-    });
-    syncUpdateOffer();
-  }
-
   // src/modules/org-model.js
   var org_model_exports = {};
   __export(org_model_exports, {
@@ -36234,6 +36446,9 @@ What is typed here stays in this browser.`;
       /* plant:read-invited */
       /* The teams this account leads that this desk may join, by place; `leaves` where that takes it off another. */
       own: signedIn ? signinOwnRead(o.own) : [],
+      /* The teams this account left and may ask to join again, by place; `asked` while a request waits for the team's leader,
+         `declined` where they refused the last. */
+      again: signedIn ? signinInvitedRead(o.again).map((x) => ({ n: x.n, team: x.team, lead: x.lead, asked: o.again.some((a) => a && a.n === x.n && a.asked === true), declined: o.again.some((a) => a && a.n === x.n && a.declined === true) })) : [],
       joinWait: signedIn && typeof o.joinWait === "string" && o.joinWait.length <= 120 ? o.joinWait : "",
       /* The service said this account's organisation holds its licence (a managed tenant), and why where it also owns one. */
       licenceManaged: o.licenceManaged === true,
@@ -37360,6 +37575,13 @@ What is typed here stays in this browser.`;
   function signinOwnHtml(own) {
     return own.map((x) => '<div class="sgn-code sgn-invite" data-signin-own-row><span>' + esc(signinOwnLine(x)) + "</span>" + signinOwnJoinHtml(x) + "</div>").join("");
   }
+  function signinAgainLine(x) {
+    const left = x.team ? named(t("This account left {TEAM}."), "{TEAM}", x.team) : x.lead ? named(t("This account left a team led by {LEAD}."), "{LEAD}", x.lead) : t("This account left a team.");
+    return left + " " + (x.asked ? t("The request to join again is waiting for the team leader.") : x.declined ? t("The request to join again was declined.") : t("The team leader decides on a request to join again."));
+  }
+  function signinAgainHtml(x) {
+    return x.asked ? "" : '<button type="button" class="btn primary" data-signin-act="rejoin" data-signin-again="' + esc(String(x.n)) + '">' + esc(t("Ask to join")) + "</button>";
+  }
   function signinLeavesSaid(x) {
     return x.ended ? "" : leavesSaid(x.leaves, x.team, x.lead);
   }
@@ -37714,6 +37936,15 @@ What is typed here stays in this browser.`;
         signinOwnRefused(no);
         signinChanged(signinNow(), false);
         if (no && inBub) openSigninPanel();
+        return r;
+      });
+    }
+    if (act === "rejoin") {
+      const n = Number(btn && btn.getAttribute ? btn.getAttribute("data-signin-again") : NaN);
+      if (!signinV.again.some((x) => x.n === n && !x.asked)) return Promise.resolve(null);
+      return signinCall("signinRejoin", n).then((r) => {
+        signinOwnRefused(r && r.refused ? String(r.refused) : "");
+        signinChanged(signinNow(), false);
         return r;
       });
     }
@@ -38496,8 +38727,8 @@ What is typed here stays in this browser.`;
     const railBtn = $("#menuRail");
     if (pillsBtn) {
       menuLabel(pillsBtn, pillsWanted() ? t("Hide categories") : t("Show categories"));
-      const hold = scReady ? formatActionChord("expandPills") : "Hold Ctrl";
-      pillsBtn.title = pillsWanted() ? t("Hide the category bar, which {KEY} shows while it is hidden").replace("{KEY}", hold) : t("Show the category bar under the header.");
+      const hold = scReady ? formatActionChord("expandPills") : t("Hold Ctrl");
+      pillsBtn.title = pillsWanted() ? t("Hide the category bar ({KEY} to show it)").replace("{KEY}", hold) : t("Show the category bar under the header.");
     }
     if (railBtn) {
       menuLabel(railBtn, railWanted() ? t("Hide scenario panel") : t("Show scenario panel"));
@@ -38644,6 +38875,14 @@ What is typed here stays in this browser.`;
       }
     });
     translateChrome();
+    try {
+      edRelang();
+    } catch (e) {
+    }
+    try {
+      undoRelang();
+    } catch (e) {
+    }
     try {
       refreshDialogName();
     } catch (e) {
@@ -43680,7 +43919,7 @@ What is typed here stays in this browser.`;
         sec: "content",
         field: titleBox,
         after: titleBox && titleBox.closest && titleBox.closest(".field-wrap"),
-        message: say("A reply needs a title."),
+        message: say("Required"),
         land: () => meFocusField("t", primary)
       });
       if (!text2[cardFieldKey("body", primary)]) {
@@ -43689,7 +43928,7 @@ What is typed here stays in this browser.`;
           sec: "content",
           field: box,
           after: box && box.parentNode,
-          message: say("A reply needs a text."),
+          message: say("Required"),
           land: () => {
             edLangTab(modalCard, primary);
             if (box) box.focus();
@@ -43699,7 +43938,7 @@ What is typed here stays in this browser.`;
       if (!c || !CATS[c]) need.push({
         sec: "cat",
         field: $("#meCatPick"),
-        message: say("Choose a category."),
+        message: say("Required"),
         land: () => {
           const chip = modalCard.querySelector("#meCatPick .cat-chip");
           if (chip) chip.focus();
@@ -43715,7 +43954,7 @@ What is typed here stays in this browser.`;
           sec: "content",
           field: box,
           after: box.parentNode,
-          message: say("A named alternative needs a text."),
+          message: say("Required"),
           land: () => {
             edLangTab(modalCard, bare.l);
             box.focus();
@@ -44097,9 +44336,12 @@ What is typed here stays in this browser.`;
           sec: "name",
           field: el,
           after: el && el.closest && el.closest(".field-wrap"),
-          message: t("A category needs a name."),
+          message: t("Required"),
           land: () => {
-            if (el) el.focus();
+            if (el) {
+              el.focus();
+              markMissing(el);
+            }
           }
         }]);
         return;
@@ -44114,7 +44356,10 @@ What is typed here stays in this browser.`;
             after: el && el.closest && el.closest(".field-wrap"),
             message: t("A category with this name already exists."),
             land: () => {
-              if (el) el.focus();
+              if (el) {
+                el.focus();
+                markMissing(el);
+              }
             }
           }]);
           return;
@@ -44348,11 +44593,14 @@ What is typed here stays in this browser.`;
         const land = () => {
           edLangTab(modalCard, primary);
           const el = $("#" + topic);
-          if (el) el.focus();
+          if (el) {
+            el.focus();
+            markMissing(el);
+          }
         };
         edPanelMiss(modalCard, ["topic", "clause"].map((f, k) => {
           const el = $("#" + langFieldId("ie", f, primary));
-          return { sec: "names", field: el, after: el && el.closest && el.closest(".field-wrap"), message: k ? "" : t("Fill in the name or the wording for a sentence."), land };
+          return { sec: "names", field: el, after: el && el.closest && el.closest(".field-wrap"), message: k ? "" : t("Required here or in the next field"), land };
         }));
         return;
       }
@@ -44410,8 +44658,8 @@ What is typed here stays in this browser.`;
     if (panel) edPanelDraw(panel);
     const openLang = !isNew && ["topic", "clause"].some((f) => val[intentFieldKey(f, lang)]) ? lang : CONTENT_LANGS[0];
     if (panel) edOpenLang(panel, openLang);
-    const focusClause = () => {
-      const el = $("#" + langFieldId("ie", "clause", openLang));
+    const focusName = () => {
+      const el = $("#" + langFieldId("ie", "topic", openLang));
       if (el && el.focus) {
         el.focus();
         try {
@@ -44420,8 +44668,8 @@ What is typed here stays in this browser.`;
         }
       }
     };
-    focusClause();
-    setTimeout(() => edFocusUnless(focusClause), 30);
+    focusName();
+    setTimeout(() => edFocusUnless(focusName), 30);
   }
   var SCENARIO_KIND = {
     place: "intent",
@@ -44721,8 +44969,15 @@ What is typed here stays in this browser.`;
       toastRefusal(catalogStoreRefusal(eDeskFileShown()));
       return;
     }
+    snapshotActiveTab();
+    const gone = tabs.filter(tabHasWork).length;
     const was = putCatalogDown();
-    offerUndo("Catalog ejected", () => undoEject(was), null, from);
+    offerUndo(
+      gone ? () => t("Catalog ejected. Conversations closed: {N}.").replace("{N}", String(gone)) : "Catalog ejected",
+      () => undoEject(was),
+      null,
+      from
+    );
   }
   function putCatalogDown() {
     const keys = ejectKeys();
@@ -45130,7 +45385,7 @@ What is typed here stays in this browser.`;
       const shaped = (f) => !!f.desk && f.id.indexOf(f.desk.id + "-") === 0;
       const desks = all.filter((f) => shaped(f) && !(me && f.desk.id === me.id)), own = me ? all.filter((f) => shaped(f) && f.desk.id === me.id) : [];
       const heldId = held2 ? String(held2.id || "") : "";
-      let onAt = mine ? files.findIndex((f) => f.name === mine) : -1;
+      let onAt = mine ? files.findIndex((f) => f.name === mine && !(heldId && f.id && String(f.id) !== heldId)) : -1;
       if (onAt < 0 && held2) onAt = files.findIndex((f) => isCatalogUpdate(f, held2));
       const deskOn = heldId ? desks.findIndex((f) => f.id === heldId) : -1;
       const at = +(nsGet("CatalogFileAt") || 0) || ((files[onAt] || {}).mtime || 0);
@@ -45239,7 +45494,7 @@ What is typed here stays in this browser.`;
       ecKeyBubClose();
       closeTeamBubble("ePrivateBubble");
       const rows = ecGroupedRows(tops, under, alone, sided || parts2.grouped || !!(content && content.team) || away, !!(content && content.team) || away);
-      box.innerHTML = rows.length ? ecColsHtml(!!(content && content.team) || away || tops.some((x) => x.team)) + rows.join("") : ecEmptyHtml();
+      box.innerHTML = rows.length ? (rows.length > 1 ? ecColsHtml(!!(content && content.team) || away || tops.some((x) => x.team)) : "") + rows.join("") : ecEmptyHtml();
       const take = box.querySelector("button[data-ec-import]"), dirBtn = box.querySelector("button[data-ec-folder]");
       if (take) take.onclick = importCatalogHere;
       if (dirBtn) dirBtn.onclick = () => eOpenCatalogFolder();
@@ -46074,7 +46329,7 @@ What is typed here stays in this browser.`;
     }
     paintCatalogList();
     const name = catalogShownName(r.from);
-    const said2 = left ? name ? t("{TITLE} is off the list. The team no longer sends it to this computer.").split("{TITLE}").join(name) : t("The catalog is off the list. The team no longer sends it to this computer.") : name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
+    const said2 = () => left ? name ? t("{TITLE} is off the list. The team no longer sends it to this computer.").split("{TITLE}").join(name) : t("The catalog is off the list. The team no longer sends it to this computer.") : name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
     offerUndo(said2, () => {
       if (!putKept(r)) {
         toastRefusal(catalogStoreRefusal(eDeskFileShown()));
@@ -48016,7 +48271,7 @@ What is typed here stays in this browser.`;
             to.focus({ preventScroll: true });
           } catch (_) {
           }
-          const undoMsg = t("Taken off the wheel: {NAME}.").replace("{NAME}", name);
+          const undoMsg = () => t("Taken off the wheel: {NAME}.").replace("{NAME}", name);
           offerUndo(undoMsg, () => {
             pack.who = was;
             savePack();
@@ -48817,10 +49072,10 @@ What is typed here stays in this browser.`;
     const v = signinNow(), c = v && v.managed ? v.managed.contact : "";
     return c ? t("Your organisation has assigned this computer to a different team leader. Contact: {CONTACT}.").split("{CONTACT}").join(c) : t("Your organisation has assigned this computer to a different team leader. Contact your IT department.");
   }
-  function teamRowHtml(l, status, bar) {
+  function teamRowHtml(l, status) {
     const notes = [
       l.removed ? heldOffTeam() === l.team ? "" : t("This team no longer includes this desk.") : status,
-      l.otherLead ? teamOtherLeadNote() : l.policy ? t("The organisation's IT sets this desk's team.") : bar ? t("After leaving a team, this desk can ask to join it again in Settings, under Account.") : ""
+      l.otherLead ? teamOtherLeadNote() : l.policy ? t("The organisation's IT sets this desk's team.") : ""
     ];
     if (l.head) notes.push(teamHeadNote(l.head));
     if (l.awaitsEdition) notes.push(t("No revision is published for this team yet. The first opens here automatically."));
@@ -48847,7 +49102,8 @@ What is typed here stays in this browser.`;
     const repaint = () => {
       if (document.getElementById("setBody")) paintSettings();
     };
-    offerUndo("This desk will leave the team. Its catalogs stay here, with no new revisions.", () => {
+    const l = teamLeads().find((x) => x.team === team);
+    offerUndo(l && l.leavesAll ? "This account will leave the team on all its computers. The team's catalogs stay on them, with no new revisions." : "This desk will leave the team. Its catalogs stay here, with no new revisions.", () => {
       drop();
       repaint();
     }, () => {
@@ -49050,7 +49306,8 @@ What is typed here stays in this browser.`;
     if (!stranded && v.signedIn && !signinChoosingNow()) {
       const p = signinParts(v), val = (x) => '<span class="sgn-val">' + esc(x) + "</span>";
       const ds = deskDoorState(v);
-      status.push(accountGivesTile(v, ds), accountComputersTile(v), accountTeamTile(v, p));
+      const again = p.team ? [] : v.again.map((x) => row("team", "people", t("Team"), signinAgainLine(x), signinAgainHtml(x)));
+      status.push(accountGivesTile(v, ds), accountComputersTile(v), ...again.length && !v.doors.length && !v.joinWait && !signinDoorRefusedNow() ? [] : [accountTeamTile(v, p)], ...again);
       if (v.managed && v.managed.provider) status.push(row("signin", "user", t("Sign-in"), "", lockedHtml(signinHeldTo(v.managed))));
       v.invited.forEach((x) => status.push(row("invited", "people", signinInviteHeading([x]), [signinInvitedLine(x), signinLeavesSaid(x)].filter(Boolean).join(" "), signinInviteJoinHtml(x))));
       if (v.own.length === 1) status.push(row("own", "people", signinOwnHeading(v.own), signinOwnLine(v.own[0]), signinOwnJoinHtml(v.own[0])));
@@ -49335,7 +49592,7 @@ What is typed here stays in this browser.`;
     return ' title="' + esc(t("Needs a team")) + '"';
   }
   function teamsGroups() {
-    const rows = teamLeads().map((l, i, all) => ({ key: "team", html: teamRowHtml(l, "", i === all.findIndex((x) => !x.policy)) }));
+    const rows = teamLeads().map((l) => ({ key: "team", html: teamRowHtml(l, "") }));
     const policySaid = teamPolicySaid();
     if (policySaid.length) rows.unshift({ key: "teampolicy", html: '<div class="set-row" data-row="teampolicy">' + sxIcon("desks") + '<div class="set-label">' + esc(t("Team")) + policySaid.map((l) => "<small>" + esc(l) + "</small>").join("") + "</div></div>" });
     return rows.length ? [{ rows }] : [];
@@ -51587,10 +51844,10 @@ What is typed here stays in this browser.`;
       toast(said2);
       return;
     }
-    const left = scChord(taken.from), command = t(SC_DEFS.find((d) => d.id === taken.from).label);
+    const left = scChord(taken.from), command = () => t(SC_DEFS.find((d) => d.id === taken.from).label);
     const words = left.code || left.key ? "Saved {KEYS}. {COMMAND} is back to {KEY}." : "Saved {KEYS}. {COMMAND} has no shortcut now.";
     hideToast();
-    offerUndo(t(words).split("{KEYS}").join(formatChord(chord)).split("{KEY}").join(formatChord(left)).split("{COMMAND}").join(command), () => {
+    offerUndo(() => t(words).split("{KEYS}").join(formatChord(chord)).split("{KEY}").join(formatChord(left)).split("{COMMAND}").join(command()), () => {
       scGive(taken.was);
       const held2 = saveShortcuts();
       if (scRepaint) scRepaint();

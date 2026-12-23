@@ -1275,7 +1275,7 @@ try {
     const lang = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
     const statusLine = settings.split(/\r?\n/).filter(l => l.indexOf("teamRowHtml(l,") >= 0).join("\n");
     /* MOVED: it held "the team's status sentence is the hint of the first team row whose roster still lists this desk, and both languages are in the string table". The sentence went with the told notice (nobody is told beforehand), so the row carries no status and the string is gone. */
-    check(statusLine.indexOf(STATUS_EN) < 0 && statusLine.indexOf("teamRowHtml(l, \"\",") >= 0
+    check(statusLine.indexOf(STATUS_EN) < 0 && statusLine.indexOf("teamRowHtml(l, \"\")") >= 0
         && lang.indexOf("\"" + STATUS_EN.slice(0, 80)) < 0
         && JOIN_TABLE.every(p => lang.indexOf(JSON.stringify(p[0]) + ":" + JSON.stringify(p[1])) >= 0) && lang.indexOf(JOIN_EN_WAS) < 0
         && lang.indexOf("\"" + SENT_EN + "\":\"" + SENT_PL + "\"") >= 0,
@@ -1509,11 +1509,11 @@ try {
     const tell = typeof H.eCatalogEject === "function" ? H.eCatalogEject : function () {};
     /* ejectCatalog tells a resting editor the catalog is another one (Editors stage 2, edCatalogTaken(false)); a stand-in here. */
     const runEject = new Function("eCatalogEject", "ejectKeys", "keepKeys", "lsDel", "ssDel", "TAB_KEY", "hooks", "offerUndo", "undoEject",
-      "edCatalogTaken", "originOf",
+      "edCatalogTaken", "originOf", "snapshotActiveTab", "tabs", "tabHasWork",
       declOf(pageSrc, "function ejectCatalog(") + "\n" + declOf(pageSrc, "function putCatalogDown(") + "\nreturn ejectCatalog;")(
       tell, () => ["eCatalog"], () => ({ keys: {}, tabs: null }),
       (k) => { delete ls[k]; }, () => {}, "tabs",
-      { flushPillState() {}, restartDesk() { restarts++; } }, () => {}, () => {}, () => {}, () => () => null);
+      { flushPillState() {}, restartDesk() { restarts++; } }, () => {}, () => {}, () => {}, () => () => null, () => {}, [], () => false);
     /* Undo of that eject, through the same preload. The shell is told only if undoEject names the catalog. */
     let undoBack = false;
     let undoThrew = "";

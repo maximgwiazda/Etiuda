@@ -136,7 +136,7 @@ function withdrawFlag(id, typed){
     if(f && f.state==="sent") toastRefusal(t("The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it."));
     return;
   }
-  offerUndo(t("Taken back from the team leader"), ()=>{
+  offerUndo("Taken back from the team leader", ()=>{
     const got=flagCard(id);
     if(got && !got.refused && note) saveFlagNote(id, note);
     hooks.render();

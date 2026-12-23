@@ -32,7 +32,7 @@ const nodeRequire = createRequire(import.meta.url);
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
 /* The floor: every leg below runs, or the file says it did not complete. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 105 - 12 - 7 - 15 - 1 - 6 - 2 + 2 - 1; /* 12 retired with the folder team (RETIRED_TWO_TEAMS_ONE_FOLDER), 7 with the conflict sibling of the team file, 16 with a folder team's head, ring and wait and the row's fork (each marked RETIRED); then the six fork and syncer plants (14br to 14bu, 14bv and 14bx; 14bv moved to relay-channel 939h3) and the two sibling plants (14cc, 14cj) retired, and 14by and 14cd moved back as page checks over a stand-in host, and 962s5t7 (its plant line is gone) retired */
+const EXPECTED = 105 - 12 - 7 - 15 - 1 - 6 - 2 + 2 - 1 + 1 + 1; /* 12 retired with the folder team (RETIRED_TWO_TEAMS_ONE_FOLDER), 7 with the conflict sibling of the team file, 16 with a folder team's head, ring and wait and the row's fork (each marked RETIRED); then the six fork and syncer plants (14br to 14bu, 14bv and 14bx; 14bv moved to relay-channel 939h3) and the two sibling plants (14cc, 14cj) retired, and 14by and 14cd moved back as page checks over a stand-in host, and 962s5t7 (its plant line is gone) retired */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -1033,6 +1033,121 @@ try {
         + ", without it " + (shown.gone ? "down" : "still up") + ", Polish " + JSON.stringify(shown.pl) + ", asked stranded-seen "
         + seenAsks.length + (seenAsks[0] ? " for " + (seenAsks[0][1] === T ? "the team" : JSON.stringify(seenAsks[0][1])) : "")
         + ", dismissed " + (shown.hidden ? "down" : "still up") + ", after the next view " + (shown.stays ? "down" : "up again"));
+    }
+
+    /* The page, for a team whose file is in a newer form than this version reads: the row as the shell gives it
+       (tests/relay-blob.mjs 13b drives the reader), shown once with the update button where a release is offered. */
+    {
+      const nodes = new Map();
+      const mk = tag => ({ tag, id: "", className: "", textContent: "", type: "", children: [], attrs: {}, style: {}, parent: null, onclick: null,
+        classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+        setAttribute(k, v) { this.attrs[k] = String(v); },
+        appendChild(c) { c.parent = this; this.children.push(c); if (c.id) nodes.set(c.id, c); return c; },
+        remove() { if (this.parent) this.parent.children = this.parent.children.filter(x => x !== this); if (this.id && nodes.get(this.id) === this) nodes.delete(this.id); this.parent = null; },
+        get firstChild() { return this.children[0] || null; } });
+      const textOf = e => (e.textContent || "") + (e.children || []).map(textOf).join("");
+      const buttonsOf = (e, out = []) => { if (!e) return out; if (e.tag === "button") out.push(e); for (const c of e.children || []) buttonsOf(c, out); return out; };
+      const pause = ms => new Promise(r => setTimeout(r, ms));
+      const was = { document: globalThis.document, host: window.E_HOST, add: globalThis.addEventListener, remove: globalThis.removeEventListener };
+      const T = "t-" + crypto.randomBytes(4).toString("hex");
+      const asked = [];
+      let state = "newer", took = null, offered = null, opened = 0;
+      const view = () => ({ leads: [Object.assign({ team: T, print: "0123456789abcdef", admitted: true, seen: true, lead: "Ada Quay", folder: "", relay: "relay.test" },
+        state === "gone" ? {} : { newer: { seen: state === "seen" } })] });
+      const got = {};
+      try {
+        const body = mk("body");
+        globalThis.document = { body, documentElement: mk("html"), createElement: mk,
+          createTextNode: s => ({ textContent: String(s), children: [] }), getElementById: id => nodes.get(id) || null,
+          querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {} };
+        globalThis.addEventListener = () => {};
+        globalThis.removeEventListener = () => {};
+        window.E_HOST = { teamJoin: (...a) => { asked.push(a.slice(0, 2)); if (a[0] === "newer-seen" && a[1] === T) state = "seen"; return Promise.resolve(view()); },
+          onTeamJoin: fn => { took = fn; }, updateState: () => ({ offer: "", look: "" }), onUpdate: fn => { offered = fn; }, openUpdatePage: () => { opened++; } };
+        const HK = await import(MOD("hooks.js"));
+        HK.hooks.render = () => {};
+        const ST = await import(MOD("storage.js")), TJ = await import(MOD("team-join.js")), UO = await import(MOD("update-offer.js"));
+        const all = () => body.children.filter(c => c.id === "eTeamNewer");
+        const notice = () => (all()[0] ? textOf(all()[0].children[0]) : "");
+        const labels = () => buttonsOf(all()[0]).map(textOf);
+        ST.lsSet("eUiLang", "en");
+        UO.wireUpdateOffer();
+        TJ.wireTeamJoin({ holds: () => false, whenOpen: fn => fn(), again: () => {} });
+        await pause(30);
+        got.en = notice();
+        got.bare = labels().join("|");
+        took(view());
+        got.once = all().length;
+        /* The version note is read after the notice is up: the button comes with its address. */
+        if (offered) offered({ offer: "9.9.9", look: "read" });
+        got.offered = all().length + ":" + labels().join("|");
+        state = "gone";
+        took(view());
+        got.gone = all().length;
+        state = "newer";
+        ST.lsSet("eUiLang", "pl");
+        took(view());
+        got.pl = notice();
+        const see = buttonsOf(all()[0])[0];
+        got.open = see ? see.attrs["data-e-open"] : "";
+        if (see) see.onclick();
+        await pause(30);
+        took(view());
+        state = "newer";
+        took(view());
+        got.after = all().length;
+      } finally {
+        globalThis.document = was.document;
+        window.E_HOST = was.host;
+        globalThis.addEventListener = was.add;
+        globalThis.removeEventListener = was.remove;
+      }
+      const EN = "This team's changes need a newer version of Etiuda Desk. They will arrive after the update.";
+      const PL = "Zmiany w tym zespole wymagają nowszej wersji Etiudy Desk. Dotrą po aktualizacji.";
+      const seen = asked.filter(a => a[0] === "newer-seen");
+      check(got.en === EN && got.pl === PL && got.bare === "Close" && got.once === 1 && got.offered === "1:See what's new|Close" && got.gone === 0
+        && got.open === "update" && opened === 1 && seen.length === 1 && seen[0][1] === T && got.after === 0,
+        "14ca a team whose changes need a newer version is told once, in English and in Polish, without a button until a release is offered,"
+        + " then with the one that opens its page, and not again once it was pressed: " + JSON.stringify(got) + ", opened " + opened
+        + ", newer-seen " + seen.length);
+    }
+
+    /* A newer team file that also hands the team to a new leader (shell/relay/channel.cjs, over the shell's copy). */
+    {
+      const C = nodeRequire(path.join(APP, "shell", "relay", "channel.cjs")), B = nodeRequire(path.join(APP, "shell", "relay", "blob.cjs"));
+      const keys = keyId => {
+        const p = crypto.generateKeyPairSync("ed25519");
+        return { keyId, public: p.publicKey.export({ type: "spki", format: "der" }).subarray(12).toString("hex"), privateKey: p.privateKey };
+      };
+      const was = keys("lead-one"), next = keys("lead-two"), K = crypto.randomBytes(32), rt = crypto.randomBytes(16).toString("hex");
+      const team = "t-" + crypto.randomBytes(4).toString("hex"), dir = fs.mkdtempSync(path.join(LAB, "handed-newer-"));
+      const named = k => ({ keyId: k.keyId, public: k.public });
+      const signed = (doc, key, prefix) => {
+        doc.sig = { alg: "Ed25519", keyId: key.keyId };
+        doc.sig.value = crypto.sign(null, Buffer.concat([Buffer.from(prefix, "utf8"), B.signedBytes(doc)]), key.privateKey).toString("hex");
+        return doc;
+      };
+      const teamFile = (format, rev, lead, more) => JSON.stringify(signed(Object.assign({ format, kind: "etiuda-team", id: team, epoch: 1, rev,
+        lead: named(lead), channel: { kind: "relay", rt, url: "https://relay.test" }, roster: [] }, more || {}), lead, ""));
+      const step = by => signed({ format: 1, kind: B.HANDOVER_KIND, team, from: named(was), to: named(next) }, by, B.HANDOVER_PREFIX);
+      let told = 0;
+      const said = [];
+      const prog = C.createProgram({ io: C.diskIO(dir), pin: { teamId: team, rt, lead: named(was) }, say: l => said.push(l), onNewer: () => { told++; } });
+      const give = (writer, body, counter, seq) => {
+        const b = B.seal({ relayTeamId: rt, epoch: 1, teamKey: K, writer, path: "etiuda-team.json", body, counter });
+        prog.applyBatch([{ seq, ct: b.ciphertext, meta: { v: 1, size: b.ciphertext.length, id: b.id, epoch: 1, supersedes: null, writer: writer.keyId,
+          counter, nonce: b.nonce, sig: b.signature, place: "root", del: false } }], { keyFor: () => K });
+      };
+      const held = () => JSON.parse(fs.readFileSync(path.join(dir, "etiuda-team.json"), "utf8")).rev;
+      give(was, teamFile(1, 1, was), 1, 1);
+      /* A statement the old leader did not sign proves nothing. */
+      give(next, teamFile(2, 2, next, { handover: [step(next)] }), 1, 2);
+      const silent = told === 0 && prog.newer() === null;
+      give(next, teamFile(2, 3, next, { handover: [step(was)] }), 2, 3);
+      const pinned = prog.pinned().lead.keyId;
+      check(silent && told === 1 && !!prog.newer() && pinned === was.keyId && held() === 1,
+        "14cb a team file of a later version that hands the team to a new leader is told and left out, the pin and the file held staying;"
+        + " without a genuine handover nothing is told: silent " + silent + ", told " + told + ", pinned " + pinned + ", held rev " + held());
     }
 
     /* A copy of a page module with one plant line taken out, its imports pointed back at the tree. */

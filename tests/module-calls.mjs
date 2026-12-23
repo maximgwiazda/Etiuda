@@ -6757,7 +6757,7 @@ const CARD_B = {
           "true|General||Ogólne|General|true|General || Core|Podstawy|catLabels,catLabelsPl || ");
       });
 
-    check("editors.js", "908ce5 the intent editor focuses the first declared language's clause, on a catalog without en as on one with it",
+    check("editors.js", "908ce5 the intent editor focuses the first declared language's name, on a catalog without en as on one with it",
       () => {
         setupCat(["de", "uk"], "Allgemein", { uk: { gen: "Загальне" } });
         globalThis.document.activeElement = globalThis.document.body;
@@ -6767,7 +6767,7 @@ const CARD_B = {
         globalThis.document.activeElement = globalThis.document.body;
         ED.openIntentEditor(null, false);
         const focusEn = globalThis.document.activeElement && globalThis.document.activeElement.id;
-        return eq([focusDe, focusEn].join(" || "), "ie_clause_de || ie_clause_en");
+        return eq([focusDe, focusEn].join(" || "), "ie_topic_de || ie_topic_en");
       });
 
     check("cat-set.js", "908ce6 on a de-uk catalog, an empty category holding a uk name loses that key when the category is removed",

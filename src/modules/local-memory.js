@@ -8,7 +8,7 @@ import { originOf } from "./dom.js";
 import { flushStats } from "./pack.js";
 import { E_NS, LAYER_KEYS, eDeskFileShown, eLayer, eLayers, lsDel, lsGet, lsSet, nsKey, ssDel, ssGet, ssSet } from "./storage.js";
 import { intentIdAt } from "./intent-id.js";
-import { TAB_KEY, saveTabSession, tabSaveTimer } from "./tabs.js";
+import { TAB_KEY, saveTabSession, tabSaveTimer, tabs, snapshotActiveTab, tabHasWork } from "./tabs.js";
 import { offerUndo, t, toastRefusal } from "./ui-lang.js";
 import { hooks } from "./hooks.js";
 import { syncClearKind } from "./signin.js";
@@ -205,8 +205,12 @@ function ejectCatalog(e){
   const from=originOf(at, ()=>document.getElementById("catNow"));
   /* The catalog of a team this desk was taken off may be the only copy, and its Undo does not last: on the list first, or not ejected. */
   if(typeof heldOff==="function" && heldOff() && !keepOutgoing(true)){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return; }
+  /* Counted before the restart takes them, and said after it, in the language the desk then stands in. */
+  snapshotActiveTab();
+  const gone=tabs.filter(tabHasWork).length;
   const was=putCatalogDown();
-  offerUndo("Catalog ejected", ()=>undoEject(was), null, from);
+  offerUndo(gone ? ()=>t("Catalog ejected. Conversations closed: {N}.").replace("{N}",String(gone)) : "Catalog ejected",
+    ()=>undoEject(was), null, from);
 }
 /* The eject itself, with no Undo: Delete's, once the file is in the Recycle Bin. Answers what Undo would put back. */
 function putCatalogDown(){

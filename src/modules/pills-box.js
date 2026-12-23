@@ -212,11 +212,18 @@ function syncPillsCollapse(){
      flowed three. A bar that is not on screen clips nothing; say so, and the peek needs
      no overrides at all. */
   slot.classList.remove("pills-overflow","pills-expand");
+  /* With nothing cut the strip carries no style of its own, as a fresh one does. */
+  const noEnd=()=>{
+    if(!el.style||!el.style.removeProperty) return;
+    el.style.removeProperty("--pills-end");
+    if(el.getAttribute&&!el.getAttribute("style")) el.removeAttribute("style");
+  };
   // The lanes take the bar off screen as a hidden bar is, without touching the preference.
   if(!pillsWanted()||document.body.classList.contains("pills-off")||document.body.classList.contains("e-lanes")
-    ||!el.querySelector(".pill")){
+    ||!el.querySelector(".pill")||!(el.children&&el.children.length)){
     slot.style.removeProperty("--pills-2line");
     slot.style.removeProperty("--pills-vw");
+    noEnd();
     return;
   }
   /* The slot's cap reads both variables: see .pills-slot in the sheet. --pills-2line is inherited by
@@ -227,6 +234,10 @@ function syncPillsCollapse(){
   void el.offsetHeight;
   const two=pillsTwoLines(el);
   const full=pillsWrapHeight(el);
+  // Where the second line ends, for its fade: read in flow, while this layout stands.
+  const kids=Array.from(el.children), top=kids[0].offsetTop;
+  let end=0;
+  for(const c of kids) if(c.offsetTop>top && c.offsetTop<two) end=Math.max(end,c.offsetLeft+c.offsetWidth||0);
   /* The open bar is a popover; nothing here needs to know where it sits inside the
      header any more. */
   slot.style.removeProperty("--pills-full");
@@ -243,7 +254,8 @@ function syncPillsCollapse(){
     void el.offsetHeight;                    // land back on the closed height before animating
     slot.classList.remove("pills-measuring");
     slot.style.setProperty("--pills-full",openH+"px");
-  }
+    if(!end) noEnd(); else if(el.style) el.style.setProperty("--pills-end",end+"px");
+  } else noEnd();
   if(keepExpand) slot.classList.add("pills-expand");
 }
 let ePillsSettled=false;

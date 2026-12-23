@@ -52,6 +52,9 @@ function signinRead(v){
     invited: signedIn ? signinInvitedRead(o.invited) : [], /* plant:read-invited */
     /* The teams this account leads that this desk may join, by place; `leaves` where that takes it off another. */
     own: signedIn ? signinOwnRead(o.own) : [],
+    /* The teams this account left and may ask to join again, by place; `asked` while a request waits for the team's leader,
+       `declined` where they refused the last. */
+    again: signedIn ? signinInvitedRead(o.again).map(x=>({n:x.n, team:x.team, lead:x.lead, asked:o.again.some(a=>a && a.n===x.n && a.asked===true), declined:o.again.some(a=>a && a.n===x.n && a.declined===true)})) : [],
     joinWait: signedIn && typeof o.joinWait==="string" && o.joinWait.length<=120 ? o.joinWait : "",
     /* The service said this account's organisation holds its licence (a managed tenant), and why where it also owns one. */
     licenceManaged: o.licenceManaged===true,
@@ -1038,6 +1041,14 @@ function signinOwnJoinHtml(x){
 function signinOwnHtml(own){
   return own.map(x=>'<div class="sgn-code sgn-invite" data-signin-own-row><span>'+esc(signinOwnLine(x))+'</span>'+signinOwnJoinHtml(x)+'</div>').join("");
 }
+/* A TEAM THIS ACCOUNT LEFT, in Account: asked for again by one press, or that the request waits; declined, the press stands. */
+function signinAgainLine(x){
+  const left=x.team ? named(t("This account left {TEAM}."),"{TEAM}",x.team) : x.lead ? named(t("This account left a team led by {LEAD}."),"{LEAD}",x.lead) : t("This account left a team.");
+  return left+" "+(x.asked ? t("The request to join again is waiting for the team leader.") : x.declined ? t("The request to join again was declined.") : t("The team leader decides on a request to join again."));
+}
+function signinAgainHtml(x){
+  return x.asked ? "" : '<button type="button" class="btn primary" data-signin-act="rejoin" data-signin-again="'+esc(String(x.n))+'">'+esc(t("Ask to join"))+'</button>';
+}
 /* Under a row's line, the team its Join takes the person off; nothing on a row whose Join is gone. */
 function signinLeavesSaid(x){ return x.ended ? "" : leavesSaid(x.leaves, x.team, x.lead); }
 function signinLeavesHtml(x){
@@ -1341,6 +1352,11 @@ function signinAct(act, btn){
       if(no && inBub) openSigninPanel();
       return r;
     });
+  }
+  if(act==="rejoin"){
+    const n=Number(btn && btn.getAttribute ? btn.getAttribute("data-signin-again") : NaN);
+    if(!signinV.again.some(x=>x.n===n && !x.asked)) return Promise.resolve(null);
+    return signinCall("signinRejoin", n).then(r=>{ signinOwnRefused(r && r.refused ? String(r.refused) : ""); signinChanged(signinNow(), false); return r; });
   }
   if(act==="choose"){ signinChoosing=true; signinV=Object.assign({}, signinV, {said:""}); paintSigninPanel(); if(firstSigninOpen) paintFirstSignin(); signinTell(); return; }
   if(act==="stop"){ signinCall("signinStop"); return; }
@@ -1698,6 +1714,8 @@ export {
   signinOwnHeading,
   signinOwnLine,
   signinOwnJoinHtml,
+  signinAgainLine,
+  signinAgainHtml,
   signinOwnHtml,
   signinJoinRefusedHtml,
   signinJoinRefusedNow,

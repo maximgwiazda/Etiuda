@@ -578,6 +578,7 @@ function syncTabActive(id){
   });
   syncTabAccent();
   syncTabBeads();
+  fitTabLabels();   // the room the front tab takes moves with it
   return true;
 }
 function applyTab(tb){
@@ -1289,6 +1290,26 @@ function settleBarWidth(from, o0, probed, o1, floor){
   }
   return bw;
 }
+/* The width at which the tab in front reads its whole name beside its X, up to the cap a tab has on a wide window; 0 where
+   nothing is laid out. Its tag goes where the equal share `w` is too small for one, as on every tab. */
+function frontTabNeed(front, w){
+  const span=front && front.querySelector && front.querySelector(".tab-label>span");
+  if(!span || typeof document.createRange!=="function") return 0;
+  if(w<TAB_TAG_W) front.dataset.narrow=""; else delete front.dataset.narrow;
+  const words=document.createRange();
+  if(!words || typeof words.selectNodeContents!=="function") return 0;
+  words.selectNodeContents(span);
+  const text=words.getBoundingClientRect().width;
+  return text ? Math.min(210, Math.ceil(front.getBoundingClientRect().width-span.clientWidth+text)+1) : 0;
+}
+/* What the front tab and each other one get of `room`, `w` being the equal share. A strip that fits takes the front's extra from
+   the others, down to what a tab without an X can spare, and never starts to scroll for it; one that scrolls already grows. */
+function frontShare(need, w, n, room, margin){
+  if(!(need>w)) return [w, w];
+  if(n*w+(n-1)*margin>room) return [need, w];
+  const rest=n>1 ? Math.min(w, Math.max(TAB_FLOOR_W-16, Math.floor((room-(n-1)*margin-need)/(n-1)))) : w;
+  return [Math.max(w, Math.min(need, room-(n-1)*(margin+rest))), rest];
+}
 function applyTabWidths(){
   const bar=$("#tabsBar");
   const wrap=$("#tabsWrap")||(bar&&bar.parentElement);
@@ -1296,6 +1317,7 @@ function applyTabWidths(){
   const tabEls=[].slice.call(bar.querySelectorAll(".tab"));
   const n=tabEls.length;
   if(!n) return;
+  const shown=applyTabWidths._front;   // read before a nested pass can move it on
   const tabMargin=3;   // .tab margin-right (last tab 0 - see CSS)
   const barPadX=0;     // .tabs-bar has no padding (folder look)
   const add=wrap.querySelector(".tab-add");
@@ -1412,18 +1434,22 @@ function applyTabWidths(){
      takes the full available width and scrolls inside it; when it is narrower the bar shrinks
      to the content so the + button still sits immediately after the last tab rather than
      floating at the end of an empty strip. */
-  const contentW=n*w+margins+barPadX;
+  const front=tabEls.find(el=>el.classList && el.classList.contains("on"));
+  const need=frontTabNeed(front, w);
+  const widths=(el, x)=>{
+    el.style.flex="0 0 "+x+"px";
+    el.style.width=x+"px";
+    el.style.maxWidth=x+"px";
+    el.style.minWidth=x+"px";
+  };
+  const [lead, rest]=frontShare(need, w, n, preferAvail, tabMargin);
+  const contentW=lead+(n-1)*rest+margins+barPadX;
   const barW=Math.min(contentW, hardAvail);
   bar.style.flex="0 0 "+barW+"px";
   bar.style.width=barW+"px";
   bar.style.minWidth=barW+"px";
   bar.style.maxWidth=barW+"px";
-  tabEls.forEach(el=>{
-    el.style.flex="0 0 "+w+"px";
-    el.style.width=w+"px";
-    el.style.maxWidth=w+"px";
-    el.style.minWidth=w+"px";   // w, not a literal - boundW above already applied the floor
-  });
+  tabEls.forEach(el=>widths(el, el===front ? lead : rest));
   bar.scrollLeft=sl0;   /* first restore - the staircase below reads geometry and must not read
                            it at the probe's clamped zero; the FINAL restore comes after
                            the staircase, because shrinking the bar grows the scroll range
@@ -1466,11 +1492,9 @@ function applyTabWidths(){
        overflow. */
     if(bw<contentW-1){
       const w2=boundW(Math.floor((bw-margins-barPadX)/n));
-      if(w2<w){
-        tabEls.forEach(el=>{
-          el.style.flex="0 0 "+w2+"px"; el.style.width=w2+"px";
-          el.style.maxWidth=w2+"px";    el.style.minWidth=w2+"px";
-        });
+      const [lead2, rest2]=frontShare(need, w2, n, bw-barPadX, tabMargin);
+      if(lead2<lead || rest2<rest){
+        tabEls.forEach(el=>widths(el, el===front ? lead2 : rest2));
         updateTabOverflow();
       }
     }
@@ -1479,6 +1503,14 @@ function applyTabWidths(){
      end goes to the NEW end - scrollWidth self-clamps to the maximum, wherever the redraw and
      the staircase moved it. Anything else restores the number, clamped by the browser. */
   bar.scrollLeft=wasAtEnd ? bar.scrollWidth : sl0;
+  /* A tab newly in front, or one the widening pushed past the strip's edge, is brought into view with its X. */
+  if(need){
+    const key=front.dataset.tid||front.dataset.sid||"", f=front.getBoundingClientRect(), b=bar.getBoundingClientRect();
+    const come=key!==shown;
+    if(f.right>b.right+0.5 && (come || f.left<b.right)) bar.scrollLeft+=Math.ceil(f.right-b.right);
+    else if(come && f.left<b.left-0.5) bar.scrollLeft-=Math.ceil(b.left-f.left);
+    applyTabWidths._front=key;
+  }
   updateTabOverflow();
   // What this pass made of the wrap - the ResizeObserver in bindTabScroll compares against it.
   applyTabWidths._wrapW=wrap.clientWidth;
@@ -1499,15 +1531,6 @@ function fitTabLabels(){
   const tabEls=[].slice.call(bar.querySelectorAll(".tab"));
   if(!tabEls.length) return;
 
-  applyTabWidths();
-
-  /* Below 140px a tab has no room for a tag and a close button together: CSS reads this mark, and every width is
-     read before any mark is written. */
-  const wides=tabEls.map(el=>el.getBoundingClientRect().width);
-  tabEls.forEach((el,i)=>{
-    if(wides[i]<TAB_TAG_W) el.dataset.narrow=""; else delete el.dataset.narrow;
-  });
-
   const rows=[];
   tabEls.forEach((el,i)=>{
     const idx=tabs.findIndex(x=>x.id===el.dataset.tid);
@@ -1526,6 +1549,16 @@ function fitTabLabels(){
     if(!span) return;
     if(span.textContent!==name) span.textContent=name;
     rows.push({el:el,span:span,name:name});
+  });
+  // The names stand first: the front tab is sized by its own.
+  applyTabWidths();
+
+  /* Below 140px a tab has no room for a tag and a close button together: CSS reads this mark, and every width is
+     read before any mark is written. The front tab's mark is applyTabWidths' own: it is wider than the share it is judged by. */
+  const others=tabEls.filter(el=>!(el.classList && el.classList.contains("on")));
+  const wides=others.map(el=>el.getBoundingClientRect().width);
+  others.forEach((el,i)=>{
+    if(wides[i]<TAB_TAG_W) el.dataset.narrow=""; else delete el.dataset.narrow;
   });
   /* Every name written before any is measured: a read between two writes lays the strip out
      again for each tab, which is the rule writePillCounts follows for the same reason. */

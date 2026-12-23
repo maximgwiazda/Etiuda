@@ -3,7 +3,7 @@ import { intentStoreKeys, intentFieldKey, intentCount, CATS, CONTENT_LANGS, INTE
 import { closeModal, dismissModal, edAlreadyOpen, edCanSave, edFocusUnless, edKept, edMarkClean, edNavHtml, edReopen, edSaving, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
 import { catIconInner, E_HUE_CYCLE, E_HUE_NAMES, CAT_ICON_KEYS } from "./icons.js";
 import { intentNavName, commentTokensInUse } from "./intent-text.js";
-import { langTabs, langPane, langFieldId, langEndonym } from "./lang-tabs.js";
+import { langTabs, langPane, langFieldId, langEndonym, markMissing } from "./lang-tabs.js";
 import { displayIntentRows, drawIntentRail } from "./rail-list.js";
 import { drawPills } from "./tabs.js";
 import { offerUndo, t, tc, toast, toastRefusal, counted } from "./ui-lang.js";
@@ -229,8 +229,8 @@ function openCategoryEditor(k,fromPill,onMade){
     const nm=nameVal(primary);
     if(!nm){
       const el=nameEls[primary];
-      edPanelMiss(modalCard, [{sec:"name", field:el, after:el && el.closest && el.closest(".field-wrap"), message:t("A category needs a name."),
-        land:()=>{ if(el) el.focus(); }}]);
+      edPanelMiss(modalCard, [{sec:"name", field:el, after:el && el.closest && el.closest(".field-wrap"), message:t("Required"),
+        land:()=>{ if(el){ el.focus(); markMissing(el); } }}]);
       return;
     }
     let key=k;
@@ -238,7 +238,7 @@ function openCategoryEditor(k,fromPill,onMade){
       if(Object.keys(CATS).some(x=>CATS[x].toLowerCase()===nm.toLowerCase())){
         const el=nameEls[primary];
         edPanelMiss(modalCard, [{sec:"name", field:el, after:el && el.closest && el.closest(".field-wrap"), message:t("A category with this name already exists."),
-          land:()=>{ if(el) el.focus(); }}]);
+          land:()=>{ if(el){ el.focus(); markMissing(el); } }}]);
         return;
       }
       key=ensureCustomCat(nm);
@@ -471,10 +471,10 @@ function openIntentEditor(idx, fromManage, onMade){
     const hasForm=next[intentFieldKey("clause",primary)] || next[intentFieldKey("topic",primary)];
     /* Only the PRIMARY language is asked for, which is what makes a second language additive. */
     if(!hasForm){
-      const land=()=>{ edLangTab(modalCard,primary); const el=$("#"+topic); if(el) el.focus(); };
+      const land=()=>{ edLangTab(modalCard,primary); const el=$("#"+topic); if(el){ el.focus(); markMissing(el); } };
       edPanelMiss(modalCard, ["topic","clause"].map((f,k)=>{
         const el=$("#"+langFieldId("ie",f,primary));
-        return {sec:"names", field:el, after:el && el.closest && el.closest(".field-wrap"), message:k ? "" : t("Fill in the name or the wording for a sentence."), land:land};
+        return {sec:"names", field:el, after:el && el.closest && el.closest(".field-wrap"), message:k ? "" : t("Required here or in the next field"), land:land};
       }));
       return;
     }
@@ -519,15 +519,15 @@ function openIntentEditor(idx, fromManage, onMade){
   /* The conversation's language where the scenario is written in it, else the first; a new one in the first. */
   const openLang=!isNew && ["topic","clause"].some(f=>val[intentFieldKey(f,lang)]) ? lang : CONTENT_LANGS[0];
   if(panel) edOpenLang(panel, openLang);
-  const focusClause=()=>{
-    const el=$("#"+langFieldId("ie","clause",openLang));
+  const focusName=()=>{
+    const el=$("#"+langFieldId("ie","topic",openLang));
     if(el && el.focus){
       el.focus();
       try{ el.select(); }catch(_){}
     }
   };
-  focusClause();
-  setTimeout(()=>edFocusUnless(focusClause),30);
+  focusName();
+  setTimeout(()=>edFocusUnless(focusName),30);
 }
 
 /* The scenario's and the category's kinds of editor, as dialog.js describes one. */

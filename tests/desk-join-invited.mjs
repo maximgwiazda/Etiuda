@@ -28,6 +28,7 @@
  * own, is drawn in the invitation's row with its Join and its own words: in the panel, the bubble and Account on a desk with no team, in Account
  * alone, with what the Join takes the desk off, on a desk on another team. (dji31) Its Join asks the shell at once, by place, with no confirm.
  * (dji32) A Join refused as cannot-join has a sentence of its own, English and Polish, and any other refusal keeps the general one.
+ * (dji34) A team the account left is said in Account, asked for again by one press, or that the request waits.
  * (dji33) A knock still owed goes unpaid once this desk is on that team by any way, or a later join, move or order takes the person elsewhere.
  *
  * THE SHELL'S HALF IS SLICED from shell/main.js, as tests/desk-buy.mjs slices it; the page's half is imported, and drawn again by the
@@ -59,7 +60,7 @@ const MENUS = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHELL_PLANTS = 43, PAGE_PLANTS = 36;
-const EXPECTED = 36 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
+const EXPECTED = 37 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1006,6 +1007,36 @@ CASES.ownPress = async () => {
   if (off.length) console.log("    (" + off.join("; ") + ")");
   return asked.join() === "1,1,1,1,1,1" && !off.length;
 };
+/* dji34: a team this account left is said in Account with the one press that asks for it again, by place; asked for, that it waits, with none; declined, that it was, with the press; a refusal in
+   the words of a team no longer offered. */
+CASES.again = async () => {
+  const asked = [], off = [], view = again => Object.assign({}, VIEWS.noteam, { again });
+  const want = (name, html, says, not) => { const w = words(html); if (!says.every(x => w.split(x).length === 2) || not.some(x => has(html, x))) off.push(name + ": " + w); };
+  for (const [lang, left, led, none, asks, waits, press, no] of [["en", "This account left Claims Porto.", "This account left a team led by Marta Lis.", "This account left a team.", "The team leader decides on a request to join again.", "The request to join again is waiting for the team leader.", "Ask to join", "The request to join again was declined."],
+    ["pl", "To konto opuściło zespół: Claims Porto.", "To konto opuściło zespół, który prowadzi Marta Lis.", "To konto opuściło zespół.", "O ponownym dołączeniu decyduje lider zespołu.", "Prośba o ponowne dołączenie czeka na decyzję lidera zespołu.", "Poproś o dołączenie", "Prośba o ponowne dołączenie została odrzucona."]]) {
+    want(lang + " offered", drawn(view([{ n: 0, team: "Claims Porto", lead: "Marta Lis" }]), lang).acct, [left + " " + asks, press], [waits, "works with its own catalog", "własnym katalogiem"]);
+    want(lang + " led", drawn(view([{ n: 0, team: "", lead: "Marta Lis" }]), lang).acct, [led + " " + asks], []);
+    want(lang + " nameless", drawn(view([{ n: 0, team: "", lead: "" }]), lang).acct, [none + " " + asks], []);
+    want(lang + " asked", drawn(view([{ n: 0, team: "Claims Porto", lead: "Marta Lis", asked: true }]), lang).acct, [left + " " + waits], [asks, press, no]);
+    want(lang + " declined", drawn(view([{ n: 0, team: "Claims Porto", lead: "Marta Lis", declined: true }]), lang).acct, [left + " " + no, press], [asks, waits]);
+  }
+  let answer = { joined: "waiting" };
+  const v = view([{ n: 2, team: "Claims Porto", lead: "Marta Lis" }]);
+  hostOn(v, { signinRejoin: n => { asked.push(n); return Promise.resolve(answer); } });
+  storage.lsSet("eUiLang", "en");
+  try {
+    PG.signinChanged(v, false);
+    const press = n => PG.signinAct("rejoin", { getAttribute: k => (k === "data-signin-again" ? String(n) : null) });
+    await press(2); await press(5);
+    answer = { refused: "join" };
+    await press(2);
+    if (!has(words(PG.signinPanelHtml(PG.signinDoor(PG.signinNow()))), "This team is no longer offered here")) off.push("refused");
+    answer = { joined: "waiting" };
+    await press(2);
+  } finally { hostOff(); }
+  if (off.length) console.log("    (" + off.join("; ") + ")");
+  return asked.join() === "2,2,2" && !off.length;
+};
 /* dji29: a vouched Join's debt beside an order naming its team goes with no knock and stays gone once the door is shown, and stands while it is
    not; an order elsewhere that stood when the Join was made leaves it. The order read keeps `invited` only where it is true. */
 CASES.knockMoved = () => {
@@ -1076,6 +1107,7 @@ check(await run("joinCannot"), "dji32 a Join answered cannot-join is read as its
 check(await run("knockGone"), "dji33 a knock still owed goes unpaid once the desk is on that team or asking there, once a later order names another team, and once any join or move begins; that team's door shown afterwards is not knocked");
 check(await run("ownDrawn"), "dji30 a team the account leads is drawn in the invitation's row with its own heading, line and Join, in the panel and Account on a desk with no team, several under one heading; on another team in Account alone with what the Join takes this desk off, a whole sentence for each name not kept, English and Polish");
 check(!!built && built.own === true && await run("ownPress"), "dji31 its Join, in the bubble too, asks the shell at once by place with no confirm; a refusal is said in words that name no invitation, and goes with the next act");
+check(await run("again"), "dji34 a team this account left is said in Account by its name or its leader's, with one press that asks for it again; asked for, it says that the request waits for the team leader; a refusal is said in the words of a team no longer offered");
 check(await run("knockMoved"), "dji29 a Join that moved the person owes no knock once the order names the team, and the order keeps that an invitation made it");
 check(await run("noPaste"), "dji7 no paste field outside the empty desk: Settings, the Library and the Menu draw no Join a team, and no request card offers the paste");
 

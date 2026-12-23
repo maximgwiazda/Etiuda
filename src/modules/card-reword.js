@@ -227,7 +227,8 @@ function approveReword(id){
   savePack([id]);
   hooks.rebuildCards();
   /* Undo gives the earlier words back and proposes the paraphrase again. */
-  offerUndo(t("Saved as your wording: {TITLE}").split("{TITLE}").join(cardTitle(findCard(id)||m)),
+  const title=cardTitle(findCard(id)||m);
+  offerUndo(()=>t("Saved as your wording: {TITLE}").split("{TITLE}").join(title),
     ()=>{ back(); savePack([id]); rewordKeep(id, r, conv); hooks.rebuildCards(); }, null, from);
   return true;
 }

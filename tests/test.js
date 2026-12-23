@@ -748,7 +748,7 @@ function ejectUndoTests() {
     intentFavourites: ["i1"], intentHidden: ["i2"], searchMisses: 3, editBases: { c1: "b" }, cardOrder: ["c1"] });
   const LAYER = extractDecl(fs.readFileSync(path.join(E.ROOT, "src", "modules", "storage.js"), "utf8"), "const LAYER_KEYS=")
     .replace(/^const LAYER_KEYS=/, "").replace(/;\s*$/, "");
-  const world = (ssOk, desk = true) => {
+  const world = (ssOk, desk = true, chats = []) => {
     const w = { ls: {}, ss: {}, restarts: 0, undo: null, said: null, reloads: 0 };
     const ns = k => "e" + k;
     const hooks = { flushPillState: () => {}, restartDesk: () => { w.restarts++; }, tourActive: () => false, endTour: () => {} };
@@ -758,16 +758,18 @@ function ejectUndoTests() {
         "saveTabSession", "ssGet", "ssSet", "ssDel", "TAB_KEY", "lsGet", "lsSet", "lsDel", "lsKeys", "eLayers",
         "offerUndo", "toastRefusal", "catalogStoreRefusal", "eDeskFileShown", "location", "eHasBranch", "LAYER_KEYS", "edCatalogTaken",
         "originOf", "syncClearKind", "document", "eLayer", "intentIdAt",
+        "t", "tabs", "tabHasWork", "snapshotActiveTab",
         loose +"\n" + markers.map(m => extractDecl(src, m)).join("\n")
         + "\nreturn {ejectCatalog, clearLocalMemory, bringBackCleared: typeof bringBackCleared==='function' ? bringBackCleared : null};")(
         ns("Catalog"), ns("CatalogOk"), "e", ns, hooks, () => {}, () => {}, null, () => {},
         ssGet, (k, v) => { if (ssOk) w.ss[k] = String(v); }, k => { delete w.ss[k]; }, "eSessionTabs",
         k => (k in w.ls ? w.ls[k] : null), (k, v) => { w.ls[k] = String(v); return true; }, k => { delete w.ls[k]; },
         () => Object.keys(w.ls), () => ["eab12~"],
-        (said, fn) => { w.said = said; w.undo = fn; }, () => {}, () => "", () => "",
+        (said, fn) => { w.said = typeof said === "function" ? said() : said; w.undo = fn; }, () => {}, () => "", () => "",
         { reload: () => { w.reloads++; } }, () => desk, JSON.parse(LAYER), same => { w.taken = (w.taken || []).concat(same); },
         /* where the Undo hangs is the page's (tests/desk-bubbles-origin.mjs); here, a page with no controls */
-        () => () => null, () => "", { getElementById: () => null }, () => "eab12~", i => "t:s" + i);
+        () => () => null, () => "", { getElementById: () => null }, () => "eab12~", i => "t:s" + i,
+        said => said, chats, c => !!c.work, () => {});
     } catch (e) { w.F = null; w.err = e.message; }
     w.ls = { eCatalog: "{\"cards\":[1]}", eCatalogOk: "sig", eSample: "1", eCatalogNo: "no", eCatalogFile: "shop.ec",
              eCatalogFileAt: "1700", eCatalogTrust: "valid", eCatalogFrom: "shop.ec", "eab12~Pack": OWN_PACK, ePack: "[\"loose\"]",
@@ -833,6 +835,10 @@ function ejectUndoTests() {
     [Object.keys(page.ls).sort(), page.restarts, page.said], [KEPT, 1, "Local changes cleared"]);
   if (page.undo) page.undo();
   eq("and its Undo puts every key back, byte for byte", sorted(page.ls) + sorted(page.ss) === pageBefore, true);
+  const busy = world(true, true, [{ work: true }, { work: false }, { work: true }]);
+  busy.F.ejectCatalog();
+  eq("an eject says how many conversations went with it, the blank ones not counted", busy.said,
+    "Catalog ejected. Conversations closed: 2.");
   const deaf = world(false);
   deaf.F.ejectCatalog();
   const took = !("eCatalog" in deaf.ls);
@@ -1424,7 +1430,7 @@ function keptTests() {
       ICON_LOAD: "<i-load>", ICON_EJECT: "<i-eject>", ICON_X: "<i-x>", ICON_EXPORT: "<i-export>", ICON_SUCCESS: "<i-ok class=\"ic\">", catalogEdited: () => false, trustMarkHtml: () => "", teamLeads: () => [],
       carryCardLayer: () => new Set(), pinned: c => c, newCatalogId: () => "loose-new", t: x => x,
       catalogStoreRefusal: () => "could not save", eDeskFileShown: () => "", toastRefusal: s => { world.refused.push(s); },
-      offerUndo: (said, fn) => { world.said = said; world.undo = fn; }, paintCatalogList: () => { world.painted++; },
+      offerUndo: (said, fn) => { world.said = typeof said === "function" ? said() : said; world.undo = fn; }, paintCatalogList: () => { world.painted++; },
       lsGet: k => (kv.has(k) ? kv.get(k) : null),
       lsSet: (k, v) => { if (world.failKey && k === world.failKey) return !!world.lie; kv.set(k, String(v)); return true; },
       lsDel: k => { kv.delete(k); },

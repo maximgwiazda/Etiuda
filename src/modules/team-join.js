@@ -15,6 +15,7 @@ import { cutLeaves, dismissNode } from "./motion.js";
 import { hooks } from "./hooks.js";
 import { ICON_LOCK, ICON_DESK, ICON_LOOK, ICON_TEAM, ICON_CHEVRON_R } from "./icons.js";
 import { nsGet } from "./storage.js";
+import { openUpdatePage, updateOffered, watchOffer } from "./update-offer.js";
 import { eNotice, dropNotice } from "./pack.js";
 import { setStatsWithheld } from "./desk-stats.js";
 import { v2TeamNameWhy } from "./catalog-v2.js";
@@ -158,10 +159,14 @@ function arrivedTook(v){
   if(!o || (v.in!==true && !(typeof v.file==="string" && v.file))) return null;
   return Object.assign({team:o.team, name:o.name, leader:o.leader, at:o.at}, v.in===true ? {in:true} : {file:v.file});
 }
-let arrivedHeard=null;
+let arrivedHeard=null, joinComes=null;
 function onTeamArrived(fn){ arrivedHeard=fn; }
+/* The joined team's catalog while the one in use is of a team that took this desk off, and this desk is on the joined one still. */
+function joinComesNow(){
+  return joinComes && heldOffTeam() && teamLeads().some(l=>l.team===joinComes.team && !l.removed && !l.off) ? joinComes : null; /* plant:join-comes-off */
+}
 /* "in" once the page has taken that catalog, "seen" once its bubble is closed. */
-function teamArrivedTold(step){ return joinAsk("arrived",step); }
+function teamArrivedTold(step){ joinComes=null; return joinAsk("arrived",step); }
 /* The name an order's team has of its own, "" where none is kept: then every sentence below is a whole one that names no team. */
 function orderNamed(o){ return isDefaultName(o.name,o.leader) ? "" : o.name; }
 const orderFill=(s,vals)=>String(s).replace(/\{(TEAM|NEW|OLD|LEADER|OLDLEAD)\}/g,(m,k)=>vals[k]);
@@ -466,6 +471,26 @@ function syncStrandedNotice(){
       joinAsk("stranded-seen", want);
     }, {label:t("Sign in again"), run:()=>{ if(joinGate && typeof joinGate.again==="function") joinGate.again(); }});
 }
+/* A file of the team is newer than this version reads, as the shell keeps it for this run; the button where a release is offered. */
+let newerUp="";
+const newerDismissed=new Set();
+function syncNewerNotice(){
+  if(typeof document==="undefined" || typeof document.getElementById!=="function") return;
+  const l=((joinNow&&joinNow.leads)||[]).filter(x=>x.newer && !x.newer.seen && !newerDismissed.has(x.team))[0]||null;
+  const offer=l?updateOffered():"";
+  const want=l?l.team+"|"+offer:"", up=document.getElementById("eTeamNewer");
+  if(want===newerUp && (!want || up)) return;
+  if(up) dropNotice(up);
+  newerUp=want;
+  if(!l) return;
+  const done=()=>{
+    newerDismissed.add(l.team);
+    newerUp="";
+    joinAsk("newer-seen", l.team);
+  };
+  eNotice("eTeamNewer", t("This team's changes need a newer version of Etiuda Desk."), t("They will arrive after the update."), done,
+    offer ? {label:t("See what's new"), open:"update", run:()=>{ done(); openUpdatePage(); }} : null);
+}
 /* The team's file names a relay this build does not use: the copywriter's two sentences. */
 function relayElsewhereWords(l){
   const name=teamNameOf(l); /* plant:elsewhere-words-name */
@@ -519,18 +544,23 @@ function joinTook(v,changed){
              const fork=forkKept(l.fork);
              if(fork) row.fork=fork;
              if(l.stranded && typeof l.stranded==="object") row.stranded={seen:l.stranded.seen===true};
+             if(l.newer && typeof l.newer==="object") row.newer={seen:l.newer.seen===true};
              const keptApart=Array.isArray(l.keptApart)?l.keptApart.filter(f=>typeof f==="string"&&f&&f.length<=200).map(String).slice(0,3):[];
              if(keptApart.length) row.keptApart=keptApart; /* plant:kept-apart-kept */
              if(keptApart.length && Number.isSafeInteger(l.keptApartMore) && l.keptApartMore>0) row.keptApartMore=l.keptApartMore; /* plant:kept-apart-more-kept */
              if(l.awaitsEdition===true) row.awaitsEdition=true;
              if(l.off===true) row.off=true;
              if(l.goneSeen===true) row.goneSeen=true;
+             if(l.leavesAll===true) row.leavesAll=true;
              return row;
            }):[]};
   const order=orderTook(s.order), arrived=arrivedTook(s.arrived);
   if(order) joinNow.order=order;
   if(arrived) joinNow.arrived=arrived;
-  /* Admitted: an empty desk loads the catalog the invitation named. A desk that already has one keeps it. */
+  /* Admitted: an empty desk loads the catalog the invitation named. A desk that already has one keeps it, but where the one in use is of a team
+     that took this desk off: the joined team's then takes its place between conversations, as one an order brings does. */
+  const comes=[s.joined,s.opens].find(x=>x && typeof x.file==="string" && x.file);
+  if(comes) joinComes={team:String(comes.team), file:comes.file};
   if(s.joined && s.joined.file){
     closeJoinBubble();
     if(wholeThingEmpty() || nsGet("Sample")==="1"){
@@ -551,6 +581,7 @@ function joinTook(v,changed){
   syncRelayElsewhere(); /* plant:elsewhere-notice */
   syncForkNotice();
   syncStrandedNotice();
+  syncNewerNotice();
   if(s.onRelay===true) joinNow.onRelay=true;
   if(s.share && typeof s.share==="object" && s.share.team){
     joinNow.share={
@@ -572,7 +603,7 @@ function joinTook(v,changed){
   }
   if(changed===true || JSON.stringify(joinNow)!==was) paintJoin();
   syncOrderKnown();
-  if(arrivedHeard) arrivedHeard(arrived);
+  if(arrivedHeard) arrivedHeard(arrived || joinComesNow()); /* plant:join-comes */
   if(JSON.stringify(joinNow)!==was || (s.joined && s.joined.file)) teamContent();
   return joinNow;
 }
@@ -582,6 +613,7 @@ function noteCatalogCopy(m){
 function wireTeamJoin(gate){
   if(gate!==undefined) joinGate=(gate && typeof gate.holds==="function") ? gate : null;
   if(!eHasJoin()) return;
+  watchOffer(syncNewerNotice);
   if(typeof eHost().onTeamJoin==="function") eHost().onTeamJoin(joinTook);
   if(typeof eHost().onCatalogCopy==="function") eOnCatalogCopy(noteCatalogCopy);
   joinAsk("state");

@@ -7,7 +7,7 @@ import { mgOpen } from "./app-state.js";
 import { animateModalHeightFrom, animatePinnedHeight, cutLeaves, dismissNode, mgAccordion, mgPinCard, mgReduceMotion, M_MS, E_EASE, E_FLY } from "./motion.js";
 import { formatActionChord } from "./shortcuts.js";
 import { scStopCapture } from "./shortcuts-list.js";
-import { dismissStandingUndo, offerUndo, t, tc, toast, translateTree } from "./ui-lang.js";
+import { dismissStandingUndo, offerUndo, t, tc, toast, translateTree, uiLang } from "./ui-lang.js";
 import { hooks } from "./hooks.js";
 import { E_NS, eLayer } from "./storage.js";
 import { esc } from "./esc.js";
@@ -1120,6 +1120,7 @@ function edAfterOpen(cfg){
     edActiveWin.kind=cfg.place;
     edActiveWin.lines=cfg.lines;
     edActiveWin.restore=cfg.restore;
+    edActiveWin.lang=uiLang();
     edActiveWin.at=eLayer();   // whose words the editor holds: another catalog's may be taken while it stands
     edActiveWin.entry=entry;
     edFrontHist(edActiveWin);
@@ -1199,6 +1200,7 @@ function edRestore(quiet){
   if(edRest) edFocusOn((h.desk && document.contains(h.desk)) ? h.desk : null);
   else edFocusOn((h.focus && modalCard.contains(h.focus)) ? h.focus : modalCard);
   edReopenDue();
+  edRelang();   // the language may have changed while it was held
 }
 /* THE ACTION BUTTONS JOIN FROM THE LEFT: the stack packs from its right edge, and a button that appears takes the place left of every
    one standing, so none that stood moves. Each arrival takes the next order. */
@@ -1520,6 +1522,44 @@ function edRefreshShells(){
     if(clean && r.state.baseline!==null){ r.state.baseline=edFormState(r.shell); r.state.baseTyped=edTyped(r.shell); edPanelClean(r.shell); }
   });
 }
+/* The editor in hand drawn again by its opener: what was typed, the section, the language's tab, the hand's place and a line said
+   above it come along. `inHand` says the keyboard was in it. */
+function edDrawAgain(inHand){
+  const again=edAgain;
+  if(!again) return;
+  const typed=edDirty() ? edTyped() : null, base=edBaseTyped, edition=edEditionReset;
+  const view=edViewOf(modalCard, inHand ? edFieldIn(modalCard, document.activeElement) : edEdFocus);
+  const note=modalCard.querySelector(":scope > .modal-note");
+  edSelfRedraw(again);
+  if(typed) edPutBack(typed, base);
+  edViewBack(view);
+  edEdFocus=view && view.at ? modalCard.querySelector("#"+cssEsc(view.at.key)) : null;
+  const panel=modalCard.querySelector(".edp");
+  if(panel){ panel.edLastField=edEdFocus; panel.edNoCaret=!inHand; }   // the opener's own first field gives way
+  if(note){ modalCard.querySelector(":scope > h2").after(note); translateTree(note); }
+  edEditionReset=edition;
+  refreshDialogReset();
+}
+/* A change of interface language draws each open editor again in its own window: words composed as it was drawn are out of the
+   sweep's reach. One whose entry is gone, or is another catalog's, stays as drawn. */
+function edRelang(){
+  const front=edActiveWin;
+  if(!front || edHeld || modalEl.hidden) return;
+  const lang=uiLang();
+  const due=edWins.filter(r=>r.lang!==lang && r.at===eLayer() && !(r===front ? edGone : r.state && r.state.gone));
+  if(!due.length) return;
+  edShowEnd();
+  const at=document.activeElement, inFront=!!at && modalCard.contains(at);
+  const outside=at && !inFront ? at : null;
+  const mins=edWins.map(r=>r.min);
+  const others=due.filter(r=>r!==front);
+  others.forEach(r=>{ edShelve(); edUnshelve(r); edDrawAgain(false); });
+  if(others.length){ edShelve(); edUnshelve(front); }
+  if(due.indexOf(front)>-1) edDrawAgain(inFront);
+  edWins.forEach((r,i)=>{ r.min=mins[i]; });
+  edPlaceSync();
+  if(outside && document.contains(outside)) edFocusOn(outside);
+}
 /* Asked from outside for an entry an editor already shows: that window comes forward, minimised or not, untouched, and the
    editor is not built again. An editor redrawing itself (Save, Reset, Prev and Next) is the one in front and passes. */
 function edAlreadyOpen(kind, entry){
@@ -1696,7 +1736,7 @@ export {
   edOpenNow, wireModalX, wireModalBody, wireFocusModality, wireEditorPlace, wireEditorRest, modalFront, edResting, edToDesk, edToFront, edF6, edAlreadyOpen, closeAllDialogs, edSubjectSoon, edSubjectCheck, edCatalogTaken, edParkedBack, edCanSave,
   edMinimise, edFabPress, edShowing, syncCornerClass, edKeys, edReopen, edReopenHere,
   accOpen, accHtml, mfSec, askDetails, catToggle, wireFolds, wireAcc,
-  openDialog, refreshDialogName, refreshDialogChrome,
+  openDialog, refreshDialogName, refreshDialogChrome, edRelang,
   dressDialogInputs,
   edNavHtml, edWireNav, edKept, edSaving, edBringNode, edFocusUnless, edMarkClean, edDirty, edUnsaved, edWaiting, edTypingNow, edTypingBack, edStepLang,
 };
