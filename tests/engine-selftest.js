@@ -359,6 +359,7 @@ try {
       + 'if (o.ownsDesk) opts.ownsDesk = true;'
       + 'if (o.docs !== undefined) opts.env = Object.assign({}, process.env, { ETIUDA_TEST_DOCUMENTS: o.docs });'
       + 'if (o.saveAs !== undefined) opts.env = Object.assign({}, opts.env || process.env, { ETIUDA_TEST_SAVE_AS: o.saveAs });'
+      + 'if (o.off !== undefined) opts.env = Object.assign({}, opts.env || process.env, { ETIUDA_TEST_OFFSCREEN: o.off });'
       + 'if (o.declare !== undefined) opts.realCatalogFolder = o.declare;'
       + 'if (o.take) { const t = E.takeDeskLock(o.who); console.log("TOOK " + JSON.stringify(t.ok)); }'
       + 'const c = E.shellLaunch(o.who, o.exe || process.execPath, [' + JSON.stringify(probeFile)
@@ -465,6 +466,23 @@ try {
        && E.releaseProgram(process.execPath) === false,
        "21i a launch with ETIUDA_TEST_DOCUMENTS into a release package is refused before the spawn (exit " + refused.code
        + "), and a marked one, an identity one and a program with no asar are not: " + [release, marked, older, process.execPath].map(E.releaseProgram).join(","));
+
+    /* 21i2. A tree that carries the harness without the package reader is refused in words, never for a missing module. */
+    const unread = run('const M = require("module"); const load = M._load; M._load = function (r) { if (/test-service/.test(r)) '
+      + 'throw new Error("Cannot find module " + r); return load.apply(this, arguments); }; const E = require("./engine.js"); '
+      + 'console.log("SAYS " + E.releaseProgram(' + JSON.stringify(marked) + ') + " " + E.releaseProgram(process.execPath));', WALL_OPEN);
+    ok(/^SAYS true false\r?$/m.test(unread.out), "21i2 with no reader for a package's manifest every packaged desk counts as a release, and a "
+      + "program with no asar still does not: " + JSON.stringify(unread.out.trim().split("\n").pop().slice(0, 80)));
+
+    /* 21j. A release drops ETIUDA_TEST_OFFSCREEN too, so a launch relying on it would put a window on the screen: refused unless
+       --hidden keeps it off. The stand-in is a copy of node under another name, so the marker says whether it was spawned. */
+    const standIn = path.join(path.dirname(release), "stand-in.exe");
+    fs.copyFileSync(process.execPath, standIn);
+    const shown = fire({ who: "a-suite.js", args: ["--user-data-dir=" + ownUd], off: "1", exe: standIn });
+    const hidden = fire({ who: "a-suite.js", args: ["--user-data-dir=" + ownUd, "--hidden"], off: "1", exe: standIn });
+    ok(shown.code === E.NO_VERDICT && shown.launched === false && /takes no ETIUDA_TEST_OFFSCREEN/.test(shown.out) && hidden.launched === true,
+       "21j a launch with ETIUDA_TEST_OFFSCREEN into a release package is refused before the spawn (exit " + shown.code + ", marker "
+       + shown.launched + "), and goes through with --hidden on the line: " + hidden.launched);
 
     /* 21k. THE WINDOW WALL. 21d's launch with the variable empty and with yesterday's date, each
        refused before the spawn; 21d itself, carrying today's, is the allow arm. The declared

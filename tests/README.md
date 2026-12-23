@@ -785,17 +785,19 @@ window on screen (red on the shell before the change; lifting `plant:shown-told`
 
 The fuses do not reach Chromium's `--remote-debugging-port` or `--remote-debugging-pipe`, and
 either one drives the window. So `shell/main.js`, run from inside `app.asar`, removes both before
-ready and takes no `ETIUDA_TEST_*` variable, unless the `package.json` inside that asar says
+ready and takes no `ETIUDA_TEST_*` variable and no `ETIUDA_SIGNIN_PREVIEW`, unless the `package.json` inside that asar says
 `etiudaTestDoor` (`testDoorBuild`). No variable of the environment opens it. Only the harness's
 packing writes the mark (`tools/test-door.cjs`): `electron-builder --config
 tools/electron-builder-door.cjs` (`shell-smoke.js`, and `tools/package-linux.mjs --test-door` for the
 Linux legs), the installer legs' `tools/electron-builder-test.cjs`, and `markedCopy`, a copy of a
 build already made (`packaged-start.js`, whose subject is the release's own files).
 `tools/sellable.mjs testBuildProblems` refuses a package carrying it. A run from a checkout keeps the
-door. `E.shellLaunch` refuses a launch that relies on `ETIUDA_TEST_DOCUMENTS` against a package with
-no mark, which would read the real Documents. `tests/shell-office.mjs` leg 8 loads the shell from a
-checkout, from a release's `app.asar` and from a marked one. `tests/engine-selftest.js` 21h and 21i
-hold the launcher, and `tests/sellable.mjs` 9i to 9k the refusal. What Chromium then does was measured once, outside the harness, on a windowless Electron
+door (`tools/signin-preview.cmd` and `.sh` start one). `E.shellLaunch` refuses, against a package
+with no mark, a launch that relies on `ETIUDA_TEST_DOCUMENTS`, which would read the real Documents,
+or on `ETIUDA_TEST_OFFSCREEN` without `--hidden`, which would put a window on the screen.
+`tests/shell-office.mjs` leg 8 loads the shell from a checkout, from a release's `app.asar` and from
+a marked one. `tests/engine-selftest.js` 21h to 21j hold the launcher, and `tests/sellable.mjs` 9i to
+9k the refusal. What Chromium then does was measured once, outside the harness, on a windowless Electron
 44.3.0 and 44.4.5: removed before ready, neither switch opens an endpoint. `tests/shell-smoke.js` 6d to 6f hold that on the real packaged exe: the lab's build with the mark taken out
 leaves no `DevToolsActivePort` in its own user-data folder, with the mark the port opens (6e), and with
 the shell's door test edited out of a copy of the asar it opens without the mark (6f).

@@ -274,12 +274,14 @@ function deskRefusal(who, args, options) {
   return null;
 }
 
-/* A PACKAGED DESK THE HARNESS DID NOT PACK: it drops the harness's variables. A test identity build from before the door's mark
-   carries its identity alone and takes them, so only a package with neither mark counts. No asar beside `exe`: not a packaged one. */
+/* A PACKAGED DESK THE HARNESS DID NOT PACK drops the harness's variables: a package with neither mark (an older test build carries
+   its identity alone). No asar beside `exe`: not a packaged one. No reader of packages in this tree: every package counts. */
 function releaseProgram(exe) {
   const asar = path.join(path.dirname(String(exe)), "resources", "app.asar");
   if (!fs.existsSync(asar)) return false;
-  const pkg = require("../tools/test-service.cjs").asarPackage(asar);
+  let read;
+  try { read = require("../tools/test-service.cjs").asarPackage; } catch (e) { return true; }
+  const pkg = read(asar);
   return !pkg || (pkg.etiudaTestDoor !== true && pkg.etiudaTestBuild === undefined);
 }
 
@@ -296,6 +298,9 @@ function shellLaunch(who, exe, args, options) {
   if (carried.ETIUDA_TEST_DOCUMENTS && releaseProgram(exe))
     refuse(who + " would launch a packaged desk that takes no ETIUDA_TEST_DOCUMENTS, so it would read this person's own Documents: " + exe,
       "drive a build the harness packed (tools/electron-builder-door.cjs, or tools/test-door.cjs markedCopy).");
+  if (carried.ETIUDA_TEST_OFFSCREEN && (args || []).indexOf("--hidden") < 0 && releaseProgram(exe))
+    refuse(who + " would launch a packaged desk that takes no ETIUDA_TEST_OFFSCREEN, so its window would come up on the screen: " + exe,
+      "drive a build the harness packed, or put --hidden on the line.");
   opts.env = Object.assign({}, carried);
   /* The main-process crash guard: loaded into Electron before the app so an uncaught exception prints to stderr rather than raising a native dialog. */
   const guard = path.join(__dirname, "no-crash-dialog.js").replace(/\\/g, "/");
