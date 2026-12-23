@@ -190,20 +190,18 @@ function varFillWords(s,F){
     return f ? varText(F[f]) : raw;
   });
 }
-/* The address variables, and the title each language puts before a surname. */
+/* The name variables, the two that address the customer, and the title each language puts before a surname. */
 const VAR_NAME_VARS=["PAX","NAME","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE"];
+const VAR_ADDRESSING=["PAX","NAME_VOCATIVE"];
 const VAR_TITLES={ en:{m:"Mr",f:"Ms"}, pl:{m:"Panie",f:"Pani"}, de:{m:"Herr",f:"Frau"} };
-/* An address with no words in L never borrows another language's title: a team that addresses by surname gets L's own title
-   or the full name, and words that are not desk words alone give the full name. */
+/* The rule that holds, borrowed by a language it has no words for, keeps its desk words alone. Words of its own are never
+   borrowed: an address by surname takes L's title, and anything else the full name. Titles here are vocative, so only an address. */
 function varAddressIn(def,rule,F,L,primary){
   const said=varWordsOf(rule,L,primary), w=rule.write||{};
   if(!said || typeof w[L]==="string" || VAR_NAME_VARS.indexOf(def.name)<0) return said;
-  const lent=primary && typeof w[primary]==="string" ? primary : "en";
-  if(def.rules.some(r=>r && r.write && varText(r.write[lent]).includes("{@surname}"))){
-    const title=(VAR_TITLES[L]||{})[F.gender];
-    return title && F.surname ? title+" {@surname}" : "{@name}";
-  }
-  return /\p{L}/u.test(said.replace(VAR_WORD_RE,"")) ? "{@name}" : said;
+  if(!/\p{L}/u.test(said.replace(VAR_WORD_RE,""))) return said;
+  const title=VAR_ADDRESSING.indexOf(def.name)>-1 && said.includes("{@surname}") && (VAR_TITLES[L]||{})[F.gender];
+  return title && F.surname ? title+" {@surname}" : "{@name}";
 }
 /* What a variable writes for these facts, its desk words filled in; tokens of other variables are
    left in place for the caller, which fills them as it fills a card. */

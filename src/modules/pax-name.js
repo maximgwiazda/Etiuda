@@ -77,8 +77,10 @@ function paxTitleGender(raw){
   if(PAX_PAIR.test(String(raw||"").trim().replace(/\s+/g," "))) return "n";
   const parts=String(raw||"").trim().split(/[\/,]/).map(p=>p.trim().split(/\s+/));
   const one=parts.length===2 && (String(raw).includes("/") || parts[0].length===1 || parts[1].length===1 || PAX_PARTICLE.test(parts[0][0]));
+  /* One word alone before the comma or slash is the surname, however it reads. */
+  const surname=parts.length===2 && parts[0].length===1 ? parts[0] : null;
   const read=one ? parts : parts.slice(0,1), titles=[];
-  for(const words of read) for(const w of words){ if(!PAX_TITLE.test(w)) break; titles.push(w); }
+  for(const words of read) if(words!==surname) for(const w of words){ if(!PAX_TITLE.test(w)) break; titles.push(w); }
   if(one) titles.push(parts[1][parts[1].length-1]);
   const said=titles.find(w=>PAX_FEMALE.test(w) || PAX_MALE.test(w));
   return said ? (PAX_FEMALE.test(said) ? "f" : "m") : "";

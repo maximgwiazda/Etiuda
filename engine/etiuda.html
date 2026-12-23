@@ -7478,16 +7478,14 @@ What is typed here stays in this browser.`;
     });
   }
   var VAR_NAME_VARS = ["PAX", "NAME", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE"];
+  var VAR_ADDRESSING = ["PAX", "NAME_VOCATIVE"];
   var VAR_TITLES = { en: { m: "Mr", f: "Ms" }, pl: { m: "Panie", f: "Pani" }, de: { m: "Herr", f: "Frau" } };
   function varAddressIn(def, rule, F, L, primary) {
     const said2 = varWordsOf(rule, L, primary), w = rule.write || {};
     if (!said2 || typeof w[L] === "string" || VAR_NAME_VARS.indexOf(def.name) < 0) return said2;
-    const lent = primary && typeof w[primary] === "string" ? primary : "en";
-    if (def.rules.some((r) => r && r.write && varText(r.write[lent]).includes("{@surname}"))) {
-      const title = (VAR_TITLES[L] || {})[F.gender];
-      return title && F.surname ? title + " {@surname}" : "{@name}";
-    }
-    return /\p{L}/u.test(said2.replace(VAR_WORD_RE, "")) ? "{@name}" : said2;
+    if (!/\p{L}/u.test(said2.replace(VAR_WORD_RE, ""))) return said2;
+    const title = VAR_ADDRESSING.indexOf(def.name) > -1 && said2.includes("{@surname}") && (VAR_TITLES[L] || {})[F.gender];
+    return title && F.surname ? title + " {@surname}" : "{@name}";
   }
   function varResolve(def, F, L, primary) {
     const i = varRuleAt(def, F);
@@ -14555,8 +14553,9 @@ What is typed here stays in this browser.`;
     if (PAX_PAIR.test(String(raw || "").trim().replace(/\s+/g, " "))) return "n";
     const parts2 = String(raw || "").trim().split(/[\/,]/).map((p) => p.trim().split(/\s+/));
     const one = parts2.length === 2 && (String(raw).includes("/") || parts2[0].length === 1 || parts2[1].length === 1 || PAX_PARTICLE.test(parts2[0][0]));
+    const surname = parts2.length === 2 && parts2[0].length === 1 ? parts2[0] : null;
     const read4 = one ? parts2 : parts2.slice(0, 1), titles = [];
-    for (const words of read4) for (const w of words) {
+    for (const words of read4) if (words !== surname) for (const w of words) {
       if (!PAX_TITLE.test(w)) break;
       titles.push(w);
     }
