@@ -8,7 +8,8 @@
  * the three dialogs' folds and the editor's Save, the tab strip, and the public first run: a
  * folder holding nothing but the engine and the sample, in a fresh context.
  *
- *   ETIUDA_FIXTURES=<folder> node tests/smoke.js            Chrome
+ *   node tests/smoke.js                                     Chrome, the tree's invented catalog
+ *   ETIUDA_FIXTURES=<folder> node tests/smoke.js            Chrome, the catalog of that folder
  *   ETIUDA_FIXTURES=<folder> node tests/smoke.js firefox    Firefox
  *
  * Exit code is the number of failed checks, capped at 63 (E.exitOf), so a caller can gate on it - and 78 where the run
@@ -75,7 +76,8 @@ const WHICH = (process.argv[2] || "chrome").toLowerCase();
    for a legitimate change is this one line, written deliberately.
    Chrome only. Firefox has never been counted here and a number nobody measured is worse than
    no number, so that run says out loud that it has none. */
-/* 308 since ArrowUp during a shortcut recording is named fixed, the row stays open and
+/* 303 since the note opens under the pointer always and its switch is gone (one check);
+   308 since ArrowUp during a shortcut recording is named fixed, the row stays open and
    nothing is stored (one check);
    303 since a pointer move off the list is judged to hand the keyboard's deck back (one check);
    302 since an address form picked through the override is shown, saved and read back after
@@ -86,7 +88,7 @@ const WHICH = (process.argv[2] || "chrome").toLowerCase();
    greens only that block's spine, a reply's title has the row while its controls wait, the
    scrollbar's thumb is opaque, every theme has one blue, an idle tab's dot is the band's ink, and
    Maintenance fits its window unscrolled; 278 was the tour's walk by its acts. */
-const EXPECTED = { chrome: 304 };
+const EXPECTED = { chrome: 303 };
 /* Hook coverage, board 341, opt-in and inert without the variable. The one-way valve's slots are
    CALLED and never imported, so no graph of import statements can say one was ever exercised.
    wireHooks freezes the object as its last act, so a driver that stands in front of
@@ -2236,10 +2238,11 @@ const t0 = Date.now();
   clean(e, "the dialogs");
 
   /* An editor's text input with a value longer than its box fades behind the caret, on a wrap
-     that keeps the border and the fill. */
+     that keeps the border and the fill. The editor opens on the pane of the language the desk
+     answers in, so the input is the first one shown. */
   e = since();
   await p.evaluate(() => document.querySelector('#list .card [data-act="edit"]').click()); await settle(p, "s77 evaluate(() => document.querySelector('#list .card [data-act='edit']'...");
-  const inpSel = await p.evaluate(() => { const i = document.querySelector('#modalCard .mf input:not([type])'); i.id = i.id || "smokeInp"; return "#" + i.id; });
+  const inpSel = await p.evaluate(() => { const i = [...document.querySelectorAll('#modalCard .mf input:not([type])')].find(x => x.offsetWidth > 0); if (!i) return "#noInputShown"; i.id = i.id || "smokeInp"; return "#" + i.id; });
   await p.click(inpSel); await p.keyboard.down("Control"); await p.keyboard.press("KeyA"); await p.keyboard.up("Control");
   await p.keyboard.type("A title long enough to run past the end of any box on any screen, and then some more words after that", { delay: 3 }); await settle(p, "s78 keyboard.type('A title long enough to run past the end of any box on...");
   const fade = await p.evaluate(sel => { const i = document.querySelector(sel), w = i.parentElement, cs = getComputedStyle(i), ws = getComputedStyle(w);
