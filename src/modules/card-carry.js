@@ -4,6 +4,7 @@ import { dropRestoredMark } from "./edition-marks.js";
 import { dropNews } from "./revision-news.js";
 import { intentIdAt, BASE_STORE } from "./intent-id.js";
 import { CONTENT_LANGS, intentFieldKey } from "./content-model.js";
+import { flagSha256 } from "./card-flag.js";
 import { uid } from "./ids.js";
 import { lyGet, lySet, ssGet, ssSet, ssDel } from "./storage.js";
 import { catalogCountsLine, sayAfterLoad, toast } from "./ui-lang.js";
@@ -188,6 +189,13 @@ function carryIntentLayer(find){
   try{ rec=JSON.parse(lyGet(REQUESTS_ASIDE)||"null"); }catch(e){}
   try{ lySet(REQUESTS_ASIDE,JSON.stringify((Array.isArray(rec)?rec:[]).concat(add))); }catch(e){}
 }
+/* THE ID OF A RESCUED REPLY comes from the card's id and the edit's date, which the sync carries, so an agent's computers that take an
+   edition apart make one reply. The date gives a teammate's rescue of the same card, and a later edit once the card is back, other ids. */
+function rescuedId(id,edit,alive,removed){
+  if(!edit.changedAt) return uid("u:");
+  const own="u:r"+flagSha256(new TextEncoder().encode(JSON.stringify([id,edit.changedAt]))).slice(0,15);
+  return alive.has(own) || removed.has(own) ? uid("u:") : own;
+}
 /* The card an edit was written against: BASE_M while the catalog being put down is still in it,
    else the copy the desk's own save kept (pack.js keepEditBases). One with neither stays dormant. */
 function rescueEdits(alive,pin,lost){
@@ -199,7 +207,7 @@ function rescueEdits(alive,pin,lost){
     if(!base) return;
     const full=Object.assign({},base,ov[id]), own={};
     Object.keys(full).forEach(k=>{ if(k.charAt(0)!=="_") own[k]=full[k]; });
-    own.id=uid("u:");
+    own.id=rescuedId(id,ov[id],alive,removed);
     delete own.retired;   // the base may have slept; an own card is never born asleep
     delete own.nextWas;   // an own card has no catalog list to have replaced
     // A link kept names a card that lives on; the card it came from and the ones gone with it do not.
