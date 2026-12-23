@@ -155,7 +155,10 @@ const eq = (got, want) => got === want ? true
     () => eq(W.foldAccents("Łóżko"), "lozko")
       && eq(W.foldAccents("zażółć gęślą"), "zazolc gesla")
       && eq(W.foldAccents("Settings"), "settings")
-      && eq(W.foldAccents("øßæ"), "øßæ"));
+      && eq(W.foldAccents("øæ"), "øæ"));
+  check("words.js", "both folds read ß as ss, capital or small, so Strasse finds Straße; ae, oe and ue stay as typed",
+    () => eq(["Straße", "STRAẞE"].map(s => W.foldAccents(s) + " " + W.splitWords(s).join()).join("|") + "|" + W.foldAccents("Rueckgabe"),
+      "strasse strasse|strasse strasse|rueckgabe"));
   check("words.js", "splitWords lowercases, folds and drops punctuation",
     () => eq(W.splitWords("Zmiana, bagaż!").join("|"), "zmiana|bagaz"));
   check("words.js", "sharedPrefixLen counts the shared head",

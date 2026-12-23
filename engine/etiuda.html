@@ -7020,7 +7020,7 @@ What is typed here stays in this browser.`;
     return t2;
   }
   function foldAccents(s) {
-    return String(s || "").toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[łŁ]/g, "l");
+    return String(s || "").toLocaleLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[łŁ]/g, "l");
   }
   function splitWords(s) {
     return foldDiacritics(String(s == null ? "" : s).toLowerCase()).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
