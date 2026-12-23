@@ -578,7 +578,7 @@ function isCatalogName(name) {
   const n = path.basename(String(name || ""));
   /* The head is named with the files the watch already hears, so a landing reaches Settings. */
   return /\.ec$/i.test(n) || n === SPAN_NAME || n === TEAM_NAME || n === JOINS_NAME
-    || n === PAUSE_NAME || n === "etiuda-head.json" || conflictSiblingName(TEAM_NAME, n);
+    || n === "etiuda-head.json" || conflictSiblingName(TEAM_NAME, n);
 }
 
 /* A catalog is read as data and never run: the text is a document and nothing else, the same one the engine's
@@ -1779,7 +1779,6 @@ function deskEnvelopeBody(keysText) {
     + (ejectOwed ? ',"ejectOwed":' + JSON.stringify(ejectOwed) : "")
     + (catalogAskIds.length ? ',"catalogAsks":' + JSON.stringify(catalogAskIds) : "")
     + (inUseN > 0 ? ',"inUseN":' + inUseN : "")
-    + (Object.keys(teamPauseSeen).length ? ',"teamPauseSeen":' + JSON.stringify(teamPauseSeen) : "")
     + (recentCatalogs.length ? ',"recentCatalogs":' + JSON.stringify(recentCatalogs) : "")
     + (deskRefused.length ? ',"refused":' + JSON.stringify(deskRefused) : "")
     + (Object.keys(deskSavedAt).length ? ',"savedAt":' + JSON.stringify(deskSavedAt) : "")
@@ -2665,7 +2664,6 @@ function statsAnswerGenuine(doc, folder, keyHex) {
    Studio's folder door). Studio slices these to read a request. */
 const JOIN_PREFIX = "etiuda-desk-join\n";
 const JOIN_KIND = "etiuda-join", JOINS_KIND = "etiuda-team-joins", JOINS_NAME = "etiuda-team-joins.json";
-const PAUSE_NAME = "etiuda-team-pause.json", PAUSE_KIND = "etiuda-team-pause";
 const WITHDRAWN_NAME = ".withdrawn.json", WITHDRAWN_KIND = "etiuda-catalog-ask-withdrawn";
 const JOIN_HEX_RE = /^[0-9a-f]{64}$/;
 function joinHash(parts) {
@@ -3028,7 +3026,7 @@ function deskSetForget() {
   deskBranch = null; deskBranchOld = []; deskStranded = false; deskStrandedFor = "";
   branchRevs = {}; readRevs = {}; catalogRevs = {}; heldBranch.clear();
   teamPins = {}; teamKeys = {}; teamEpochSeen = {}; teamRoster = {}; teamRevSeen = {}; teamChannel = {}; teamPinFrom = {}; teamShown = {};
-  teamLeft = {}; teamKnown = {}; teamLapseSeen = {}; teamContentLead = {}; teamContentSaid = {}; teamRelayGone = {}; teamGoneSeen = {}; teamWas = {}; teamForks = {}; teamPauseSeen = {};
+  teamLeft = {}; teamKnown = {}; teamLapseSeen = {}; teamContentLead = {}; teamContentSaid = {}; teamRelayGone = {}; teamGoneSeen = {}; teamWas = {}; teamForks = {};
   shareSent = {}; shareKept = {}; catalogLineage = {}; catalogRoots = {}; answerKept = null;
   for (const set of [teamOpened, teamBarred, teamElsewhere, teamDoorFull, teamHanded, teamSaid, catalogPrivate, editionTeam, editionTeams, leadPinsSeen, relayCatalogNamed, relaySaidFor]) set.clear();
   for (const map of [catalogLineageSha, teamListedLast]) for (const k of Object.keys(map)) delete map[k];
@@ -4460,7 +4458,6 @@ const teamHanded = new Set();                  // team ids whose key a sign-in o
 const teamDoorFull = new Set();                // team ids whose standing door was full for this desk's last knock; the channel asks again by itself
 let teamWas = {};                              // team id -> [{keyId, public}]: the leads this desk followed before its pin, oldest first
 let teamForks = {};                            // team id -> {said, last, seen}: the forks of its lead key this desk has said, the latest, and the one the agent dismissed
-let teamPauseSeen = {};                        // team id -> {t: number, paused: boolean}
 let inUseN = 0;                                // monotonic counter for in-use.ec
 const LAPSE_SEEN_RE = /^(grace|read-only|lapsed|gone|unknown|ended):(-?[0-9]+|null)$/;
 const editionTeam = new Map();                 // an opened edition's pin -> the first team whose envelope held it; this run only
@@ -6260,55 +6257,6 @@ function refusedWithdrawEnds(j) {
   endRefusedRelay(j); /* plant:refused-cancel-ends */
   return true;
 }
-function leadForPause(team, root) {
-  if (teamPins[team]) return teamPins[team];
-  if (teamJoin && teamJoin.team === team && teamJoin.invite && teamJoin.invite.lead
-      && typeof teamJoin.invite.lead.keyId === "string" && /^[0-9a-f]{64}$/.test(String(teamJoin.invite.lead.public || ""))) {
-    return { keyId: teamJoin.invite.lead.keyId, public: teamJoin.invite.lead.public };
-  }
-  if (root) {
-    try {
-      const doc = teamTextChosen(root).doc;
-      if (doc && doc.id === team && teamWhole(doc) && doc.lead && typeof doc.lead.keyId === "string" && /^[0-9a-f]{64}$/.test(String(doc.lead.public || ""))) {
-        return { keyId: doc.lead.keyId, public: doc.lead.public };
-      }
-    } catch { /* ignore */ }
-  }
-  return null;
-}
-function pauseJudge(team, root) {
-  if (!team || !root) return false;
-  const lead = leadForPause(team, root);
-  if (!lead) return teamPauseSeen[team] ? teamPauseSeen[team].paused === true : false;
-  let file = path.join(root, PAUSE_NAME);
-  let text = "";
-  try { text = fs.readFileSync(file, "utf8"); } catch {
-    return teamPauseSeen[team] ? teamPauseSeen[team].paused === true : false;
-  }
-  try {
-    const doc = JSON.parse(text.replace(/^\uFEFF/, ""));
-    if (doc && +doc.format === 1 && doc.kind === PAUSE_KIND && doc.team === team
-        && typeof doc.paused === "boolean" && Number.isInteger(doc.t) && doc.t >= 0) {
-      const highest = teamPauseSeen[team] ? teamPauseSeen[team].t : -1;
-      if (doc.t > highest) {
-        const sig = doc.sig;
-        if (sig && sig.alg === "Ed25519" && String(sig.keyId) === String(lead.keyId) && /^[0-9a-f]{128}$/.test(String(sig.value || ""))) {
-          const pub = crypto.createPublicKey({
-            key: Buffer.concat([SPKI_ED25519, Buffer.from(String(lead.public), "hex")]),
-            format: "der", type: "spki"
-          });
-          if (crypto.verify(null, askSignedBytes(doc), pub, Buffer.from(String(sig.value), "hex"))) {
-            if (true) { /* plant:f9-team-pause */
-              teamPauseSeen[team] = { t: doc.t, paused: doc.paused };
-              persistDeskEnvelope();
-            }
-          }
-        }
-      }
-    }
-  } catch { /* ignore bad pause */ }
-  return teamPauseSeen[team] ? teamPauseSeen[team].paused === true : false;
-}
 /* Moves the request on and says where it stands: admitted once this desk keeps a newer key for the team than when it
    asked, revealed once the lead's opening for its commitment is read and the reveal written, refused where the lead said so.
    `leads` is leadsView's. */
@@ -6339,7 +6287,6 @@ function joinView() {
     if (view.opens && view.opens.team === arrived.team) delete view.opens;
   }
   if (j && me) {
-    const paused = pauseJudge(j.team, root);
     if (!j.file) {
       const named = sealedOutside();
       if (named && named.team === j.team) { j.file = named.file; persistDeskEnvelope(); }
@@ -6348,7 +6295,6 @@ function joinView() {
     if (j.invite && j.invite.relay && j.invite.relay.end) relayEnd = j.invite.relay.end; /* plant:h35-relay-state */
     view.join = { team: j.team, file: j.file, asked: j.asked, name: j.name,
                   state: j.refused ? "refused" : relayEnd };
-    if (paused) view.join.paused = true;
     if (j.invite) view.join.invite = { lead: String(j.invite.lead && j.invite.lead.name || "") };
     /* A relay join names its relay's host, so the page words it as one; the state is "removed" where the relay refused the key,
        and "turned" where it or the lead turned a door request away. */
@@ -6811,7 +6757,6 @@ function forgetLead(team) {
   delete teamContentLead[team];
   delete shareSent[team];
   delete shareKept[team];
-  delete teamPauseSeen[team];
   delete teamRelayGone[team];
   if (typeof teamGoneSeen !== "undefined") delete teamGoneSeen[team];
   delete teamWas[team];
@@ -7907,12 +7852,6 @@ function deskFilesRead(written) {
       }
     }
     if (doc && Number.isInteger(doc.inUseN) && doc.inUseN >= 1 && doc.inUseN > inUseN) inUseN = doc.inUseN;
-    if (doc && table(doc.teamPauseSeen)) Object.keys(doc.teamPauseSeen).forEach(t => {
-      const v = doc.teamPauseSeen[t];
-      if (SEALED_TEAM_RE.test(t) && table(v) && Number.isInteger(v.t) && v.t >= 0 && typeof v.paused === "boolean") {
-        if (!teamPauseSeen[t] || v.t > teamPauseSeen[t].t) teamPauseSeen[t] = { t: v.t, paused: v.paused };
-      }
-    });
     if (doc && Array.isArray(doc.catalogAsks)) doc.catalogAsks.forEach(id => {
       const s = String(id || "");
       if (ASK_ID_RE.test(s) && catalogAskIds.indexOf(s) < 0) catalogAskIds.push(s);

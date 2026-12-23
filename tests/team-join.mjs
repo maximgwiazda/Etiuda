@@ -47,7 +47,7 @@ const ASIDE = {
   "15ep": offWindows("15ep", "15em stands aside off Windows, so lifting plant:w2-folder-not-writable has no green leg there to turn"),
 };
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 103; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it, and retired b3a2-p1: - 1); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
+const EXPECTED = 100; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it, and retired b3a2-p1: - 1); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -845,113 +845,25 @@ try {
   await Dwait.join("invite", waitBlob, "Nia");
   const paint = view => { if (tookFn) tookFn(view); return TJ.teamJoinEmptyHtml(); };
 
-  /* The waiting desk's team folder is its relay mirror now (P2: it was the share the invitation named), where the lead's pause file reaches it. */
-  const waitYard = path.join(Dwait.ud, "relay", relayRtOf(waitBlob));
-
-  /* Board 945 item 9, Part A: etiuda-team-pause.json tells a waiting desk the lead cannot admit desks for now */
-  const LAPSE_EN = "The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.";
-  const LAPSE_PL = "Licencja lidera zespołu jest wstrzymana, więc na razie nikt nie może zostać przyjęty. Stanowisko zostanie przyjęte automatycznie, gdy licencja znów będzie aktywna.";
-  const pausePath = path.join(waitYard, "etiuda-team-pause.json");
-  const signPause = (doc, keyPair) => {
-    const o = Object.assign({}, doc, { sig: { alg: "Ed25519", keyId: keyPair.keyId } });
-    o.sig.value = crypto.sign(null, Dwait.api.askSignedBytes(o), keyPair.privateKey).toString("hex");
-    return o;
-  };
-  const pauseDoc = (paused, t, keyPair, teamId) => signPause({
-    format: 1, kind: "etiuda-team-pause", team: teamId || TEAM, paused, t
-  }, keyPair || { keyId: LEAD.keyId, privateKey: lead.privateKey });
-
-  // 15ea: a paused:true file signed by the lead turns a waiting desk's line into the lapse sentence, in English and Polish
-  fs.writeFileSync(pausePath, JSON.stringify(pauseDoc(true, 1000)) + "\n");
-  Dwait.api.catalogChanged(Dwait.win);
-  let pState = await Dwait.join("state");
-  if (tookFn) tookFn(pState);
-  ST.lsSet("eUiLang", "en");
-  let pEn = TJ.teamJoinEmptyHtml();
-  ST.lsSet("eUiLang", "pl");
-  let pPl = TJ.teamJoinEmptyHtml();
-  if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
-  const pausedOk = !!(pState && pState.join && pState.join.paused === true)
-    && (pEn.indexOf(LAPSE_EN) >= 0 || pEn.indexOf("The team leader&#39;s licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.") >= 0)
-    && pEn.indexOf("Waiting for the team") < 0
-    && pPl.indexOf(LAPSE_PL) >= 0 && pPl.indexOf("Stanowisko czeka, aż lider") < 0;
-  check(pausedOk,
-    "15ea a paused:true file signed by the lead turns a waiting desk's line into the lapse sentence, in English and in Polish: "
-    + (pausedOk ? "said" : "not said"));
-
-  // 15eb: forged, other-team, and older pause files do not change anything
-  const pauseForgedPair = crypto.generateKeyPairSync("ed25519");
-  const pauseForgedLead = { keyId: "forged-lead", privateKey: pauseForgedPair.privateKey };
-  fs.writeFileSync(pausePath, JSON.stringify(pauseDoc(true, 5000, pauseForgedLead)) + "\n");
-  Dwait.api.catalogChanged(Dwait.win);
-  let forgedState = await Dwait.join("state");
-  fs.writeFileSync(pausePath, JSON.stringify(pauseDoc(true, 6000, null, "t-other-team-1234")) + "\n");
-  Dwait.api.catalogChanged(Dwait.win);
-  let otherTeamState = await Dwait.join("state");
-  fs.writeFileSync(pausePath, JSON.stringify(pauseDoc(false, 2000)) + "\n");
-  Dwait.api.catalogChanged(Dwait.win);
-  let resumedState = await Dwait.join("state");
-  if (tookFn) tookFn(resumedState);
-  fs.writeFileSync(pausePath, JSON.stringify(pauseDoc(true, 1500)) + "\n");
-  Dwait.api.catalogChanged(Dwait.win);
-  let oldPauseState = await Dwait.join("state");
-  if (tookFn) tookFn(oldPauseState);
-  ST.lsSet("eUiLang", "en");
-  let oldPauseHtml = TJ.teamJoinEmptyHtml();
-  if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
-  const ignoreBad = !!(resumedState && resumedState.join && !resumedState.join.paused)
-    && !!(oldPauseState && oldPauseState.join && !oldPauseState.join.paused)
-    && oldPauseHtml.indexOf("Waiting for the team leader to accept this desk") >= 0
-    && oldPauseHtml.indexOf("cannot let desks in for now") < 0;
-  check(ignoreBad,
-    "15eb forged, other-team, and older pause files change nothing: "
-    + (ignoreBad ? "ignored" : "changed state"));
-
-  // 15ec: newer paused:true lifts to pause again, and resume at strictly higher t restores waiting line
-  fs.writeFileSync(pausePath, JSON.stringify(pauseDoc(true, 3000)) + "\n");
-  Dwait.api.catalogChanged(Dwait.win);
-  let pauseAgain = await Dwait.join("state");
-  fs.writeFileSync(pausePath, JSON.stringify(pauseDoc(false, 4000)) + "\n");
-  Dwait.api.catalogChanged(Dwait.win);
-  let resumeAgain = await Dwait.join("state");
-  if (tookFn) tookFn(resumeAgain);
-  ST.lsSet("eUiLang", "en");
-  let resumedHtml = TJ.teamJoinEmptyHtml();
-  if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
-  const cycleOk = !!(pauseAgain && pauseAgain.join && pauseAgain.join.paused === true)
-    && !!(resumeAgain && resumeAgain.join && !resumeAgain.join.paused)
-    && resumedHtml.indexOf("Waiting for the team leader to accept this desk") >= 0;
-  check(cycleOk,
-    "15ec a paused:false file with rising t clears the pause and restores the waiting line: "
-    + (cycleOk ? "cycle ok" : "cycle failed"));
-
-  // 15ed: lifting plant:f9-team-pause leaves the waiting line bare while paused
+  /* A note that the team leader's licence is paused, which an earlier Studio wrote beside the team file, signed by the leader: it is not read, and the
+     waiting desk's line is the one it has with no such file. */
   {
-    if (PLANTS_OFF) {
-      skip("15ed lifting plant:f9-team-pause leaves the waiting line bare while paused");
-    } else {
-      const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = shellText(mainPath);
-      const lines = before.toString("utf8").split(/\n/);
-      const at = lines.findIndex(l => l.indexOf("plant:f9-team-pause") >= 0);
-      let turned = false;
-      if (at >= 0) {
-        lines[at] = "      if (false) { /* plant:f9-team-pause */";
-        shellWrite(mainPath, lines.join("\n"));
-        const Dplanted = await deskWith("door-wait-plant", folder("invite-own-plant"), null, lines.join("\n"));
-        const plantBlob = relayBlobOf({ team: TEAM, lead: lampLead, secret: newSecret() });
-        const plantYard = path.join(Dplanted.ud, "relay", relayRtOf(plantBlob));
-        await Dplanted.join("invite", plantBlob, "Nia");
-        fs.writeFileSync(path.join(plantYard, "etiuda-team-pause.json"), JSON.stringify(pauseDoc(true, 1000)) + "\n");
-        Dplanted.api.catalogChanged(Dplanted.win);
-        const st = await Dplanted.join("state");
-        turned = !st.join || !st.join.paused;
-      }
-      shellWrite(mainPath, before);
-      const same = (shellText(mainPath) === before);
-      check(turned && same, "15ed lifting plant:f9-team-pause leaves the waiting line bare while paused (FAIL 15ea pause file ignored): "
-        + (turned ? "turned" : "did not turn") + ", sha " + (same ? "restored" : "differs"));
-    }
+    const linesNow = async () => {
+      Dwait.api.catalogChanged(Dwait.win);
+      const st = await Dwait.join("state"), said = {};
+      if (tookFn) tookFn(st);
+      for (const l of ["en", "pl"]) { ST.lsSet("eUiLang", l); said[l] = TJ.teamJoinEmptyHtml(); }
+      if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
+      return { said, keys: Object.keys(st && st.join || {}).sort().join() };
+    };
+    const before = await linesNow();
+    const note = { format: 1, kind: "etiuda-team-pause", team: TEAM, paused: true, t: 1000, sig: { alg: "Ed25519", keyId: LEAD.keyId } };
+    note.sig.value = crypto.sign(null, Dwait.api.askSignedBytes(note), lead.privateKey).toString("hex");
+    fs.writeFileSync(path.join(Dwait.ud, "relay", relayRtOf(waitBlob), "etiuda-team-pause.json"), JSON.stringify(note) + "\n");
+    const after = await linesNow();
+    check(JSON.stringify(after) === JSON.stringify(before) && after.said.en.indexOf("Waiting for the team leader to accept this desk") >= 0,
+      "15ea a signed note that the team leader's licence is paused, left by an earlier Studio, is not read: the waiting desk's line stays as it was, in"
+      + " English and in Polish: " + JSON.stringify([after.keys, before.keys]));
   }
 
   /* Board 922, F1. A relay join that waits says so in the copywriter's words, and a relay invitation the relay refused as used or
