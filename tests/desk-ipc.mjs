@@ -2973,7 +2973,7 @@ try {
     // 83j: work no file can carry is never called nothing
     const said83j = [], docWas83j = globalThis.document;
     const toast83j = new Proxy({}, { get: (t, k) => (k === "classList" ? { contains: () => false, add: noop, remove: noop, toggle: noop } : fake()),
-      set: (t, k, v) => { if (k === "textContent") said83j.push(String(v)); return true; } });
+      set: (t, k, v) => { if (k === "textContent" || k === "innerHTML") said83j.push(String(v).replace(/<[^>]*>/g, "").trim()); return true; } });
     globalThis.document = new Proxy({}, { set: () => true, get: (t, k) => (k === "querySelector"
       ? (sel => (sel === "#toast" ? toast83j : fake())) : docWas83j[k]) });
     const out83j = path.join(out83Root, "pick-stays");
@@ -2996,6 +2996,10 @@ try {
     window.E_HOST = Object.assign({}, hostWas83, { tabsSealed: undefined });
     await (saveFn ? saveFn() : null);
     const saidNothingKept83j = said83j[said83j.length - 1] || "";
+    /* A folder the shell refuses, the button having stood a moment too long, is said with no file's name. */
+    window.E_HOST = Object.assign({}, hostWas83, { chooseOwnSave: async () => ({ refused: true }) });
+    const resRefused83j = saveFn ? await saveFn() : null;
+    const saidRefused83j = said83j[said83j.length - 1] || "";
     window.E_HOST = hostWas83;
     ST.lsDel("e2aa~Pack"); ST.lsDel("eLayers"); ST.lsSet(layer83j, meta83j);
     globalThis.document = docWas83j;
@@ -3007,6 +3011,8 @@ try {
         && saidMixed83j.endsWith(list83j + stays83j) && saidNothingKept83j.endsWith(list83j),
       "83j what no file can carry is named, never called nothing, and said to stay only where the desk keeps it ("
       + JSON.stringify([saidOnly83j, saidMixed83j, saidNothingKept83j]) + ")");
+    check(!!resRefused83j && resRefused83j.ok === false && saidRefused83j === "Nothing was saved.",
+      "83k a save the shell refuses says that nothing was saved, and names no file (" + JSON.stringify(saidRefused83j) + ")");
 
     // Build all three layers:
     // (1) Inactive empty layer (meta-only) + inactive catalog layer with editBases, override, custom card & flag

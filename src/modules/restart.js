@@ -107,9 +107,9 @@ function takeSyncedDesk(keys){
   /* The catalog itself taken away behind the page (Start from my account): the desk starts again in place, without it. */
   if(keys.indexOf(E_CATALOG_STORE)>-1){ restartDesk(); return; } /* plant:synced-catalog-restart */
   const layer=eLayer(), mine=n=>keys.indexOf(layer+n)>-1;
-  const packed=mine("Pack"), ordered=mine("CatOrder"), intents=mine("IntentOrder");
+  const packed=mine("Pack"), counted=mine("Stats") || mine("Days"), ordered=mine("CatOrder"), intents=mine("IntentOrder");
   const heldAgain=packed ? intentsHeldById() : null;
-  if(packed) takePack();
+  if(packed || counted) takePack(counted);
   if(heldAgain) heldAgain();
   if(intents) setIntentOrderLoaded(false);
   if(packed || ordered) loadCatOrder();

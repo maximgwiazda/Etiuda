@@ -8,7 +8,8 @@ import { flagSha256 } from "./card-flag.js";
 import { uid } from "./ids.js";
 import { lyGet, lySet, ssGet, ssSet, ssDel } from "./storage.js";
 import { catalogCountsLine, sayAfterLoad, toast } from "./ui-lang.js";
-import { CAT_LABELS_PL } from "./icons.js";
+import { CAT_LABELS_BY_LANG } from "./icons.js";
+import { catPackKey } from "./cat-set.js";
 import { CARD_BOOL_FLAGS, cardFieldKey } from "./card-fields.js";
 import { baseCard, splitPartsRaw } from "./card-model.js";
 import { editionFieldKeys } from "./edition-changes.js";
@@ -58,14 +59,14 @@ function rekeyOldCards(list,alive){
 }
 /* The same conversion makes each category key the shelf "t-" + key, so a layer naming the old
    key follows it wherever the new catalog has that shelf and not the key. */
-const CAT_MAPS=["catLabels","catLabelsPl","catRoles","catIcons","catColors"];
+const CAT_MAPS=["catRoles","catIcons","catColors"];
 function rekeyOldShelves(cats){
   const to=k=>(k && !cats[k] && cats["t-"+k]) ? "t-"+k : k;
   let n=0;
   const move=m=>{ if(m && m.c && to(m.c)!==m.c){ m.c=to(m.c); n++; } };
   (pack.custom||[]).forEach(move);
   Object.keys(pack.overrides||{}).forEach(id=>move(pack.overrides[id]));
-  CAT_MAPS.forEach(name=>{
+  CAT_MAPS.concat(Object.keys(pack).filter(f=>f.startsWith("catLabels"))).forEach(name=>{
     const o=pack[name]||{};
     Object.keys(o).forEach(k=>{
       const k2=to(k);
@@ -235,7 +236,10 @@ function keepOwnShelves(cats){
     const k=m&&m.c;
     if(!k || cats[k] || pack.customCats[k]) return;
     pack.customCats[k]=pack.catLabels[k]||BASE_CATS[k]||k;
-    if(CAT_LABELS_PL[k] && !pack.catLabelsPl[k]) pack.catLabelsPl[k]=CAT_LABELS_PL[k];
+    Object.keys(CAT_LABELS_BY_LANG).forEach(l=>{
+      const name=CAT_LABELS_BY_LANG[l][k], bag=catPackKey(l);
+      if(name && !(pack[bag]||{})[k]) (pack[bag]||(pack[bag]={}))[k]=name;
+    });
   });
 }
 /* THE CARDS WHOSE NEW TEXT THE AGENT TOOK in the offer, kept against the catalog object the offer

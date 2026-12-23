@@ -91,7 +91,9 @@ function cardBodyHtml(m,i,ctx){
     /* Spec 2.6: the primary is untinted and every other language shares the secondary tint.
      Written as "is it Polish" while there were two, which tinted nothing at all on a desk
      whose primary is Polish. */
-  const ps=parts(m,_L), cls=_L===CONTENT_LANGS[0]?"":" plx", edDiff=rw ? rewordDiffParts(m,_L,ps,rw) : editionDiffParts(m,_L,ps);
+  /* A stand-in, the card having no text in the language asked for, shows its language mark at rest. */
+  const standIn=_L!==(CONTENT_LANGS.indexOf(m.lockLang)>-1 ? m.lockLang : lang);
+  const ps=parts(m,_L), cls=(_L===CONTENT_LANGS[0]?"":" plx")+(standIn?" standin":""), edDiff=rw ? rewordDiffParts(m,_L,ps,rw) : editionDiffParts(m,_L,ps);
     if(ps.length){
       // _L, never lang: on a pinned card the badge must name the language actually shown.
       const many=ps.length>1, word=m.seq?t("STEP"):_L.toUpperCase();
@@ -102,7 +104,7 @@ function cardBodyHtml(m,i,ctx){
         // role=button tells assistive tech these blocks act, not just read. No tabindex on
         // purpose: 200+ stops would swamp the tab order, and ↑↓/Enter already drive them.
         return '<div class="txt'+cls+on+'" role="button" data-v="'+vi+'" data-l="'+esc(_L)+'"'+(many?' title="'+esc(t("Click to copy, or drag to reorder these"))+'"':' title="'+esc(t("Click to copy"))+'"')+'>'+
-        /* The language mark waits for the pointer or the keys; a step's or an alternative's number stands. */
+        /* The language mark waits for the pointer or the keys, except on a stand-in; a step's or an alternative's number stands. */
         '<span class="tag">'+(m.seq ? esc(tag) : '<i class="lm">'+esc(word)+'</i>'+esc(tag.slice(word.length)))+'</span>'+
         (tag.length>4?'<i class="troom" style="--n:'+tag.length+'"></i>':'')+
         (edDiff&&edDiff[vi]!=null?edDiff[vi]:escFilled(fill(p,m,true)))

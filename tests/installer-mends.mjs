@@ -58,6 +58,9 @@
  *       c  un.etiudaLeftLog run: one appended block an entry in the failure log, under its own head
  *       d  the default catalog folder, Documents\Etiuda\catalogs, by Reset's rule (planReset): only the files Reset takes, never a
  *          folder, never through a link; desks\ stays whole
+ *       l  what is left there is logged and named for the last page: catalogs\ with anything in it, desks\ with a desk's own words,
+ *          nothing where empty or not there; handed back from the person's instance, never over a stronger note
+ *       m  the last page wraps a long path inside its label and shows an &
  *       e  --delete-app-data, the switch whole and outside quotes alone, clears as the ticked box does, and an update's or a reinstall's /KEEP_APP_DATA beside it keeps everything
  *       g  a desk file that is there and cannot be read, before findstr or after it, keeps the default catalog folder, as one naming a
  *          folder does
@@ -173,6 +176,10 @@ function replay(nsh, entry, fsys, vars, args, more) {
       if (/^\w+:$/.test(op)) continue;
       const sys = /^System::Call 'kernel32::GetFileAttributesW\(w (\w+)\) i \.(\w+)'$/.exec(l);
       if (sys) { V["$" + sys[2]] = String(attrs(V["$" + sys[1]])); continue; }
+      const thru = /^System::Call 'kernel32::CreateFileW\(w (\w+), i 0, i 7, p 0, i 3, i 0x02000000, p 0\) i \.(\w+) \?e'$/.exec(l);
+      if (thru) { const at = fullOf(V["$" + thru[1]]), barred = fsys.barred && fsys.barred.has(at), there = fsys.dirs.has(at);
+        V["$" + thru[2]] = there && !barred ? "1" : "-1"; stack.push(barred ? "5" : there ? "0" : "2"); continue; }
+      if (/^System::Call 'kernel32::CloseHandle\(i \w+\)'$/.test(l)) continue;
       if (op === "Exch" && t.length === 1) { if (stack.length < 2) throw new Error("exch of a short stack"); const top = stack.pop(), next = stack.pop(); stack.push(top, next); }
       else if (op === "Exch") { const top = stack.pop(); stack.push(V[t[1]]); V[t[1]] = top; }
       else if (op === "Push") stack.push(val(t[1]));
@@ -192,8 +199,10 @@ function replay(nsh, entry, fsys, vars, args, more) {
       else if (op === "FindFirst") {
         const p = val(t[3]), cut = p.lastIndexOf("\\"), d = fullOf(p.slice(0, cut)), mask = p.slice(cut + 1);
         const re = new RegExp("^" + mask.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$", "i");
-        finds.push(fsys.dirs.has(d) ? (mask === "*.*" ? [".", ".."].concat(kids(d)) : kids(d).filter(n => re.test(n))) : []);
+        const listed = fsys.dirs.has(d) && !(fsys.unlisted && fsys.unlisted.has(d));
+        finds.push(listed ? (mask === "*.*" ? [".", ".."].concat(kids(d)) : kids(d).filter(n => re.test(n))) : []);
         V[t[1]] = String(finds.length - 1); V[t[2]] = finds[finds.length - 1].shift() || "";
+        if (!V[t[2]]) errors = true;
       }
       else if (op === "StrLen") V[t[1]] = String(val(t[2]).length);
       else if (op === "nsExec::Exec") {
@@ -893,8 +902,8 @@ const failLog = nsh => {
   const quiet = !!tryOr(() => runFailLog(nsh, ["24", "x", "none"], held, "T"), null) && held.map.size === 0;
   const m = macro(nsh, "etiudaFailLog") + macro(nsh, "etiudaProbeMake") + macro(nsh, "etiudaProbeOpen");
   const place = !/\$EXEDIR|\$EXEPATH|\$INSTDIR|\$CMDLINE|\$PLUGINSDIR/.test(m) && /FileOpen \$R0 "\$TEMP\\\$\{ETIUDA_FAIL_LOG\}" a\b/.test(m);
-  /* Remove my data's own block (un.etiudaLeftLog, im15c) is the one other writer of the file; the stage's mark (im19a) is no log. */
-  const noOther = (nsh.replace(fnIn(nsh, "un.etiudaLeftLog"), "").replace(macro(nsh, "etiudaStageMark"), "").match(/FileOpen \$\w+ [^\n]* [wa]\n/g) || []).length === 1;
+  /* Remove my data's own block (un.etiudaLogLine, im15c) is the one other writer of the file; the stage's mark (im19a) is no log. */
+  const noOther = (nsh.replace(fnIn(nsh, "un.etiudaLogLine"), "").replace(macro(nsh, "etiudaStageMark"), "").match(/FileOpen \$\w+ [^\n]* [wa]\n/g) || []).length === 1;
   const probes = /CreateDirectoryW\(w "\$\{PATH\}"/.test(m) && /CreateFileW\(w "\$\{PATH\}", i 0x80000000, i 1,/.test(m)
     && code(macro(nsh, "etiudaStageEnd")).join("\n").includes("${If} $etiudaWholeCode == \"24\"\n!insertmacro etiudaProbeOpen")
     && code(macro(nsh, "etiudaStageBegin")).join("\n").includes("!insertmacro etiudaProbeMake \"$etiudaStage\"");
@@ -1626,6 +1635,7 @@ const removeTreeStub = (stack, fsys, parentOf) => {
   for (const map of [fsys.files, fsys.links]) for (const q of [...map.keys()]) if (q === p || q.startsWith(p + "\\")) map.delete(q);
 };
 const leftStub = (stack, fsys) => { (fsys.left = fsys.left || []).push(stack.pop()); };
+const keptStub = (stack, fsys) => { (fsys.kept = fsys.kept || []).push(stack.pop()); };
 const dataFolder = () => ({
   dirs: new Set(["D", "D\\relay", "D\\relay\\rt", "D\\relay\\rt\\desks", "D\\relay\\rt\\desks\\me", "D\\catalog-history", "D\\conversations", "D\\team", "X"]),
   files: new Map([["D\\settings.json", F(1)], ["D\\etiuda-license.js", F(1)], ["D\\etiuda-revoked.json", F(1)], ["D\\Local State", F(1)],
@@ -1688,30 +1698,33 @@ const clearedWhere = (nsh, c) => {
       if (l === "${Else}") { open.push(!open.pop()); continue; }
       if (l === "${EndIf}") { if (!open.length) return; open.pop(); continue; }
       if (!live) continue;
-      if ((m = /^StrCpy (\$R\d) (\S+)$/.exec(l))) env.R[m[1]] = env.val(m[2]);
+      if ((m = /^StrCpy (\$R\d|\$etiudaKeptFolder) (\S+)$/.exec(l))) env.R[m[1]] = env.val(m[2]);
       else if ((m = /^Push (\$R\d)$/.exec(l))) env.stack.push(env.R[m[1]]);
       else if ((m = /^Pop (\$R\d)$/.exec(l))) env.R[m[1]] = env.stack.pop();
       else if ((m = /^Push "([^"$]*)"$/.exec(l))) env.stack.push(m[1]);
       else if (l === "Call un.etiudaLeftLog") out.push({ by: env.who, logged: env.stack.pop() });
-      else if ((m = /^StrCpy \$etiudaKeptNote "(\S*)"$/.exec(l))) env.note = m[1];
+      else if ((m = /^StrCpy \$etiudaKeptNote "(.*)"$/.exec(l))) env.note = m[1].replace("$etiudaKeptFolder", () => env.val("$etiudaKeptFolder"));
       else if (l === "SetShellVarContext current") env.ctx = "current";
       else if (l === "SetShellVarContext all") env.ctx = "all";
-      else if (l === "!insertmacro etiudaDeskDataClear") out.push({ by: env.who, at: env.appdata() });
+      else if (l === "!insertmacro etiudaDeskDataClear") { out.push({ by: env.who, at: env.appdata() }); env.R.$etiudaKeptFolder = c.left || ""; }
       else if ((m = /^!insertmacro etiudaAsUser (\w+)$/.exec(l))) {
         env.R.$R9 = "unreached";
         if (c.inner && c.outerAppdata) {
           const outer = { who: "person", ctx: "all", R: Object.assign({}, env.R), stack: [], appdata() { return this.ctx === "current" ? c.outerAppdata : "ProgramData"; } };
-          outer.val = s => s === "$installMode" ? c.mode : /^\$R\d$/.test(s) ? outer.R[s] : s === "$APPDATA" ? outer.appdata() : s.replace(/^"(.*)"$/, "$1");
+          delete outer.R.$etiudaKeptFolder;
+          outer.val = s => valIn(outer, s);
           exec(code(macro(nsh, m[1])), outer);
-          Object.assign(env.R, outer.R);
+          for (const k of Object.keys(outer.R)) if (/^\$R\d$/.test(k)) env.R[k] = outer.R[k];
           env.outerCtx = outer.ctx;
         }
       }
     }
   };
-  const env = { who: c.inner ? "elevated" : "person", ctx: c.mode === "all" ? "all" : "current", R: { $R8: "r8", $R9: "r9" }, stack: [],
+  const valIn = (e, s) => s === "$installMode" ? c.mode : /^\$R\d$/.test(s) ? e.R[s] : s === "$APPDATA" ? e.appdata()
+    : s === "$etiudaKeptFolder" ? e.R[s] || "" : s === "$etiudaKeptNote" ? e.note || "" : s.replace(/^"(.*)"$/, "$1");
+  const env = { who: c.inner ? "elevated" : "person", ctx: c.mode === "all" ? "all" : "current", R: { $R8: "r8", $R9: "r9" }, stack: [], note: c.note,
     appdata() { return this.ctx === "current" ? c.ownAppdata : "ProgramData"; } };
-  env.val = s => s === "$installMode" ? c.mode : /^\$R\d$/.test(s) ? env.R[s] : s === "$APPDATA" ? env.appdata() : s.replace(/^"(.*)"$/, "$1");
+  env.val = s => valIn(env, s);
   exec(body, env);
   return { out, note: env.note, kept: env.R.$R8 === "r8" && env.R.$R9 === "r9" && !env.stack.length, ctx: env.ctx, outerCtx: env.outerCtx };
 };
@@ -1738,25 +1751,28 @@ check(!placeHolds(NSH.replace("    ${If} $R9 != \"ran\"\n", "    ${If} 1 == 1\n"
   "im15b control: the elevated instance clearing whatever the person's instance did reads red");
 check(!placeHolds(NSH.replace("      ${OrIfNot} ${UAC_IsInnerInstance}\n", "      ${OrIf} $R9 == \"unreached\"\n")).ok,
   "im15b control: the elevated instance clearing the administrator's profile where the hand-off failed reads red");
-check(!placeHolds(NSH.replace("  ${If} $APPDATA == $R8\n    StrCpy $R9 \"same\"\n  ${Else}\n    !insertmacro etiudaDeskDataClear\n    StrCpy $R9 \"ran\"\n  ${EndIf}\n",
+check(!placeHolds(NSH.replace("  ${If} $APPDATA == $R8\n    StrCpy $R9 \"same\"\n  ${Else}\n    !insertmacro etiudaDeskDataClear\n    StrCpy $R8 $etiudaKeptFolder\n    StrCpy $R9 \"ran\"\n  ${EndIf}\n",
   "  !insertmacro etiudaDeskDataClear\n  StrCpy $R9 \"ran\"\n")).ok,
   "im15b control: the same account's profile cleared from the person's instance, the same-account path changed, reads red");
 
 /* im15c: un.etiudaLeftLog run: the failure log's file in the temp folder, appended, one block an entry in its time, code, step and
-   windows lines, under a head that is not a stopped setup's; a log that cannot be opened ends nothing; the stack and registers kept. */
-function runLeftLog(nsh, entry, files) {
-  const lines = code(fnIn(nsh, "un.etiudaLeftLog"));
-  if (!lines.length) return null;
+   windows lines, under a head that is not a stopped setup's; what was kept on purpose (un.etiudaKeptLog) says so in its step's place; a
+   log that cannot be opened ends nothing; the stack and registers kept. */
+function runLeftLog(nsh, entry, files, name) {
+  const first = name || "un.etiudaLeftLog";
+  if (!code(fnIn(nsh, first)).length) return null;
   const V = { $TEMP: "T", $R0: "r0", $R1: "r1", $R7: "r7" }, stack = [entry], handles = [];
   let errors = false;
   const DEF = { ETIUDA_FAIL_LOG: "etiuda-setup-failure.log", PRODUCT_NAME: "Etiuda Test Service" };
   const val = s => String(s).replace(/^"(.*)"$/, "$1").replace(/\$\{(\w+)\}/g, (m, d) => DEF[d] !== undefined ? DEF[d] : m)
     .replace(/\$\\r/g, "\r").replace(/\$\\n/g, "\n").replace(/\$(R\d|TEMP)/g, (m, v) => V["$" + v] !== undefined ? V["$" + v] : m);
+  const run = fn => { const lines = code(fnIn(nsh, fn)); if (!lines.length) throw new Error("no function " + fn);
   for (let pc = 0; pc < lines.length; pc++) {
     const raw = lines[pc], tk = raw.match(/"[^"]*"|'[^']*'|\S+/g), op = tk[0];
     if (/^\w+:$/.test(op)) continue;
     if (op === "Exch") { const top = stack.pop(); stack.push(V[tk[1]]); V[tk[1]] = top; }
-    else if (op === "Push") stack.push(V[tk[1]]);
+    else if (op === "Push") stack.push(/^"/.test(tk[1]) ? val(tk[1]) : V[tk[1]]);
+    else if (op === "Call") run(tk[1]);
     else if (op === "Pop") V[tk[1]] = stack.pop();
     else if (op === "System::Alloc") stack.push("mem");
     else if (op === "System::Call") {
@@ -1777,28 +1793,33 @@ function runLeftLog(nsh, entry, files) {
     else if (op === "FileWrite") { const p = handles[+V[tk[1]].slice(1)]; files.map.set(p, files.map.get(p) + val(tk[2])); }
     else if (op === "FileClose") { /* nothing held */ }
     else throw new Error("the log's reader does not know " + raw);
-  }
+  } };
+  run(first);
   return { stack, V };
 }
 const leftLogHolds = nsh => {
   const files = { map: new Map([["T\\etiuda-setup-failure.log", "earlier\r\n\r\n"]]) };
   const r1 = tryOr(() => runLeftLog(nsh, "P\\etiuda\\conversations", files), null);
-  const r2 = tryOr(() => runLeftLog(nsh, "P\\etiuda\\relay", files), null);
+  const r2 = tryOr(() => runLeftLog(nsh, "P\\Etiuda\\catalogs", files, "un.etiudaKeptLog"), null);
   const text = files.map.get("T\\etiuda-setup-failure.log") || "";
-  const block = p => "Etiuda Test Service uninstall left data\r\ntime: 1999-03-04 05:06:07\r\ncode: 0\r\nstep: " + p + " could not be removed\r\nwindows: none\r\n\r\n";
-  const wrote = !!r1 && !!r2 && text === "earlier\r\n\r\n" + block("P\\etiuda\\conversations") + block("P\\etiuda\\relay") && files.map.size === 1;
-  const kept = !!r1 && r1.stack.length === 0 && r1.V.$R0 === "r0" && r1.V.$R1 === "r1" && r1.V.$R7 === "r7";
+  const block = line => "Etiuda Test Service uninstall left data\r\ntime: 1999-03-04 05:06:07\r\ncode: 0\r\n" + line + "\r\nwindows: none\r\n\r\n";
+  const wrote = !!r1 && !!r2 && text === "earlier\r\n\r\n" + block("step: P\\etiuda\\conversations could not be removed") + block("was kept: P\\Etiuda\\catalogs")
+    && files.map.size === 1;
+  const kept = [r1, r2].every(r => !!r && r.stack.length === 0 && r.V.$R0 === "r0" && r.V.$R1 === "r1" && r.V.$R7 === "r7");
   const held = { map: new Map(), locked: true };
   const quiet = !!tryOr(() => runLeftLog(nsh, "P\\x", held), null) && held.map.size === 0;
   return { ok: wrote && kept && quiet, wrote, kept, quiet, text };
 };
 const ll15 = leftLogHolds(NSH);
-check(ll15.ok, "im15c an entry Remove my data could not take is named in the failure log in the temp folder, appended, one block an entry with"
-  + " its time, code 0 and the entry's path, under the head \"<product> uninstall left data\"; a log that cannot be opened ends nothing", JSON.stringify(ll15));
+check(ll15.ok, "im15c an entry Remove my data left is named in the failure log in the temp folder, appended, one block an entry with its time,"
+  + " code 0 and the entry's path, as one that could not be removed or one that was kept, under the head \"<product> uninstall left data\"; a log"
+  + " that cannot be opened ends nothing", JSON.stringify(ll15));
 check(!leftLogHolds(NSH.replace("    FileOpen $R7 \"$TEMP\\${ETIUDA_FAIL_LOG}\" a\n", "    FileOpen $R7 \"$TEMP\\${ETIUDA_FAIL_LOG}\" w\n")).ok,
   "im15c control: the log opened for writing over, losing an earlier block, reads red");
-check(!leftLogHolds(NSH.replace("      FileWrite $R7 \"step: $R0 could not be removed$\\r$\\n\"\n", "")).ok,
+check(!leftLogHolds(NSH.replace("      FileWrite $R7 \"$R0$\\r$\\n\"\n", "")).ok,
   "im15c control: the block without the entry's path reads red");
+check(!leftLogHolds(NSH.replace("    Push \"was kept: $R0\"\n", "    Push \"step: $R0 could not be removed\"\n")).ok,
+  "im15c control: what was kept on purpose logged as a failed removal reads red");
 
 /* im15d: the default catalog folder, un.ClearDeskDocs replayed: in Documents\Etiuda\catalogs only the files Reset takes (desk-reset.cjs
    ownedName: etiuda-ring.json, etiuda-team.json and *.ec), a link among them as itself, never a folder; desks\ whole, as its folders are
@@ -1812,12 +1833,13 @@ const docsTree = () => ({
   files: new Map([[CATS + "\\Team.ec", F(1)], [CATS + "\\etiuda-ring.json", F(1)], [CATS + "\\ETIUDA-TEAM.JSON", F(1)], [CATS + "\\notes.txt", F(1)],
     [CATS + "\\.ec", F(1)], [CATS + "\\" + LONG_EC, F(1)], [CATS + "\\Sub\\Inner.ec", F(1)], [DOCS + "\\desks\\k-1\\Own.ec", F(1)], ["Y\\Chosen.ec", F(1)]]),
   links: new Map([[CATS + "\\Linked.ec", "Y"]]) });
-const docsRun = (nsh, fsys, chosen) => tryOr(() => replay(nsh, "un.ClearDeskDocs", fsys, {}, [], { fns: ["un.ClearDeskDocs"],
-  stubs: { "un.etiudaRemoveTree": removeTreeStub, "un.etiudaLeftLog": leftStub, "un.DeskFolderChosen": st => st.push(chosen ? "1" : "0") } }), null);
+const docsRun = (nsh, fsys, chosen) => tryOr(() => replay(nsh, "un.ClearDeskDocs", fsys, {}, [], { fns: ["un.ClearDeskDocs", "un.etiudaHolds",
+  "un.etiudaCatalogIn", "un.DeskWordsLeft"],
+  stubs: { "un.etiudaRemoveTree": removeTreeStub, "un.etiudaLeftLog": leftStub, "un.etiudaKeptLog": keptStub, "un.DeskFolderChosen": st => st.push(chosen ? "1" : "0") } }), null);
 const OWNED_GONE = [CATS + "\\Team.ec", CATS + "\\etiuda-ring.json", CATS + "\\ETIUDA-TEAM.JSON", CATS + "\\Linked.ec"];
 const docsHold = nsh => {
   const r1 = docsRun(nsh, docsTree(), false);
-  const takes = !!r1 && OWNED_GONE.every(p => !has(r1, p)) && r1.stack.length === 0 && !(r1.fsys.left || []).length;
+  const takes = !!r1 && OWNED_GONE.every(p => !has(r1, p)) && r1.stack.length === 0 && JSON.stringify([r1.fsys.left || [], r1.fsys.kept || []]) === JSON.stringify([[], [CATS, DOCS + "\\desks"]]);
   const stays = !!r1 && [CATS + "\\notes.txt", CATS + "\\.ec", CATS + "\\" + LONG_EC, CATS + "\\Sub\\Inner.ec", CATS + "\\Folder.ec", DOCS + "\\desks\\k-1\\Own.ec", "Y\\Chosen.ec"]
     .every(p => has(r1, p));
   const bare = { dirs: new Set([DOCS, CATS]), files: new Map([[CATS + "\\Team.ec", F(1)]]), links: new Map() };
@@ -1833,7 +1855,7 @@ const docsHold = nsh => {
   const catLink = !!r5 && r5.fsys.links.has(CATS) && has(r5, "Y\\Team.ec");
   const held = docsTree(); held.locked = new Set([CATS + "\\Team.ec"]);
   const r6 = docsRun(nsh, held, false);
-  const named = !!r6 && JSON.stringify(r6.fsys.left || []) === JSON.stringify([CATS + "\\Team.ec"]) && !has(r6, CATS + "\\etiuda-ring.json");
+  const named = !!r6 && JSON.stringify([r6.fsys.left || [], r6.fsys.kept || []]) === JSON.stringify([[CATS + "\\Team.ec"], [CATS, DOCS + "\\desks"]]) && !has(r6, CATS + "\\etiuda-ring.json");
   const clear = code(macro(nsh, "etiudaDeskDataClear"));
   const first = clear[0] === "!if \"${APP_ID}\" == \"app.etiuda.desktop\"" && clear[1] === "Call un.ClearDeskDocs";
   const guarded = /\n[ \t]*!if "\$\{APP_ID\}" == "app\.etiuda\.desktop"\n[ \t]*Function un\.ClearDeskDocs\n/.test("\n" + nsh);
@@ -2011,9 +2033,9 @@ const pairHolds = nsh => {
   const after = (cmd, was, where) => { const fsys = { dirs: new Set(), files: new Map(), links: new Map() };
     const w = where || { mode: "all", inst: "C:\\Program Files\\Etiuda", profile: "C:\\Users\\admin" };
     const r = tryOr(() => replay(text, "un.Scan", fsys, { $R0: "r0", $R1: "r1", $R2: "r2", $etiudaCmd: cmd, $etiudaRemove: was,
-      $etiudaMode: w.mode, $etiudaInst: w.inst, $etiudaProfile: w.profile, $etiudaFrom: w.from || "" }, [], { reg: w.reg, fns: ["un.Scan", "un.etiudaOwnInstall"], stubs: { "un.etiudaLeftLog": leftStub,
+      $etiudaMode: w.mode, $etiudaInst: w.inst, $etiudaProfile: w.profile, $etiudaFrom: w.from || "" }, [], { reg: w.reg, fns: ["un.Scan", "un.etiudaOwnInstall"], stubs: { "un.etiudaKeptLog": keptStub,
         "un.etiudaOwnSession": st => { if (w.session !== undefined) st[st.length - 1] = w.session; } } }), null);
-    return r && r.stack.length === 0 && r.V.$R0 === "r0" && r.V.$R1 === "r1" && r.V.$R2 === "r2" ? r.V.$etiudaRemove + "|" + (r.fsys.left || []).join(";") : null; };
+    return r && r.stack.length === 0 && r.V.$R0 === "r0" && r.V.$R1 === "r1" && r.V.$R2 === "r2" ? r.V.$etiudaRemove + "|" + (r.fsys.kept || []).join(";") : null; };
   /* A per-user run started from `from`, the running account's registration naming `reg`: the template has put reg in $INSTDIR, or its
      default folder where there is none, which lies under the running account's own profile. */
   const user = (from, reg) => ({ mode: "CurrentUser", from, reg, profile: "C:\\Users\\pat", inst: reg || "C:\\Users\\pat\\AppData\\Local\\Programs\\Etiuda" });
@@ -2058,9 +2080,9 @@ const sessionRun = (nsh, c) => {
   };
   const regs = { $R0: "r0", $R1: "r1", $R2: "r2", $R3: "r3", $R4: "r4", $R5: "r5", $R6: "r6" };
   const r = tryOr(() => replay(nsh, "un.etiudaOwnSession", { dirs: new Set(), files: new Map(), links: new Map() }, Object.assign({}, regs),
-    [c.ticked === undefined ? "1" : c.ticked], { fns: ["un.etiudaOwnSession"], sys, inner: c.inner, stubs: { "un.etiudaLeftLog": leftStub } }), null);
+    [c.ticked === undefined ? "1" : c.ticked], { fns: ["un.etiudaOwnSession"], sys, inner: c.inner, stubs: { "un.etiudaKeptLog": keptStub } }), null);
   if (!r || r.stack.length !== 1 || !Object.keys(regs).every(k => r.V[k] === regs[k]) || freed !== (c.fails ? 0 : asked)) return "no run";
-  return c.note ? r.V.$etiudaKeptNote || "" : r.stack[0] + "|" + (r.fsys.left || []).join(";");
+  return c.note ? r.V.$etiudaKeptNote || "" : r.stack[0] + "|" + (r.fsys.kept || []).join(";");
 };
 const sessionHolds = nsh => {
   const LOG = "0|the data of the account running this uninstall, which may not be the one signed in here";
@@ -2094,7 +2116,7 @@ const keptPage = nsh => {
   const FROM = "D:\\Apps\\Etiuda";
   const own = "Function un.etiudaOwnInstall\n" + (fnIn(nsh, "un.etiudaOwnInstall") || "").replace(/\$UninstallerFrom/g, "$etiudaFrom") + "\nFunctionEnd\n";
   const copy = (ticked, reg) => { const r = tryOr(() => replay(own, "un.etiudaOwnInstall", { dirs: new Set(), files: new Map(), links: new Map() }, { $etiudaFrom: FROM },
-    [ticked], { reg, fns: ["un.etiudaOwnInstall"], stubs: { "un.etiudaLeftLog": leftStub } }), null); return r ? r.V.$etiudaKeptNote || "" : "no run"; };
+    [ticked], { reg, fns: ["un.etiudaOwnInstall"], stubs: { "un.etiudaKeptLog": keptStub } }), null); return r ? r.V.$etiudaKeptNote || "" : "no run"; };
   const lines = key => nsh.split("\n").map(l => l.trim()).filter(l => l.startsWith("LangString " + key + " ${ID} ")).map(l => l.slice(key.length + 18));
   const out = {
     otherAccount: note({}) === says("etiudaDataKeptOtherAccount"), otherDomain: note({ own: "CORP\\pat" }) === says("etiudaDataKeptOtherAccount"),
@@ -2105,8 +2127,14 @@ const keptPage = nsh => {
     ownCopy: copy("1", FROM) === "", copyNotTicked: copy("0", "C:\\Else") === "",
     handOffFailed: handed({ inner: true }) === says("etiudaDataMayBeKept"), handedOver: handed({ inner: true, outerAppdata: "P" }) === "",
     noHandOff: handed({ inner: false }) === "",
+    catalogsPerUser: handed({ mode: "user", inner: false, left: "K" }) === says("etiudaCatalogsKept") + "$\\r$\\nK",
+    catalogsSameAccount: handed({ inner: true, ownAppdata: "P", outerAppdata: "P", left: "K" }) === says("etiudaCatalogsKept") + "$\\r$\\nK",
+    catalogsHandedBack: handed({ inner: true, outerAppdata: "P", left: "K" }) === says("etiudaCatalogsKept") + "$\\r$\\nK",
+    strongerStands: handed({ mode: "user", inner: false, left: "K", note: "STRONGER" }) === "STRONGER",
     same: note({ own: "PC\\pat" }) === "", notTicked: note({ ticked: "0" }) === "", inner: note({ inner: true }) === "",
-    nowhereElse: (nsh.match(/StrCpy \$etiudaKeptNote /g) || []).length === 4,
+    nowhereElse: (nsh.match(/StrCpy \$etiudaKeptNote /g) || []).length === 5,
+    catalogWords: JSON.stringify(lines("etiudaCatalogsKept").map(l => l.replace(/ ;.*$/, ""))) === JSON.stringify([
+      '"W\u00a0tym folderze mogły pozostać katalogi lub wprowadzone w\u00a0nich zmiany:"', '"Some catalogs, or changes made to them, may still be in this folder:"']),
     page: nsh.includes('\nVar etiudaKeptNote\n!define MUI_FINISHPAGE_TEXT "$(MUI_UNTEXT_FINISH_INFO_TEXT)$etiudaKeptNote"\n'),
     words: JSON.stringify([lines("etiudaDataKeptOtherAccount"), lines("etiudaDataKept"), lines("etiudaDataMayBeKept")]) === JSON.stringify([
       ['"Dane pozostały na tym komputerze, ponieważ program odinstalowano z innego konta Windows niż to, które jest zalogowane."',
@@ -2117,6 +2145,86 @@ const keptPage = nsh => {
 };
 check(keptPage(NSH).ok, "im15k where ticked data is kept, the uninstaller's last page says so, in both languages; another account is given as the reason only"
   + " where Windows answered all three and they differ, and after a failed hand-off the data only may be there", JSON.stringify(keptPage(NSH).out));
+
+/* im15l: what Remove my data leaves in Documents\Etiuda: the path the last page takes, only where a catalog is left or a folder cannot
+   be listed, the failure log's entries for what could not be removed, and those for what was kept. */
+const DESKS = DOCS + "\\desks", DESK1 = DESKS + "\\k-1", WORDS = DESK1 + "\\Team-0123abcd.ec";
+const tree = (dirs, files, links, unlisted) => ({ dirs: new Set(dirs), files: new Map((files || []).map(p => [p, F(1)])),
+  links: new Map(links || []), unlisted: new Set(unlisted || []) });
+const deepTree = n => { const dirs = [DOCS, CATS]; let at = CATS; for (let i = 1; i <= n; i++) dirs.push(at += "\\" + i); return tree(dirs, [at + "\\Far.ec"]); };
+const leftIn = nsh => {
+  const got = (t, chosen) => { const r = docsRun(nsh, t, chosen); return r && r.stack.length === 0 ? [r.V.$etiudaKeptFolder, r.fsys.left || [], r.fsys.kept || []] : "no run"; };
+  const is = (t, chosen, path, left, kept) => JSON.stringify(got(t, chosen)) === JSON.stringify([path, left, kept]);
+  const nothing = (t, chosen) => is(t, chosen, "", [], []);
+  const logOnly = (t, chosen) => is(t, chosen, "", [], [CATS]);
+  const named = (t, chosen) => is(t, chosen, CATS, [], [CATS]);
+  const desk = t => is(t, false, DESKS, [], [DESKS]);
+  const stuck = tree([DOCS, CATS], [CATS + "\\Team.ec"]); stuck.locked = new Set([CATS + "\\Team.ec"]);
+  const barred = tree([DOCS, CATS], [], [], [CATS]); barred.barred = new Set([CATS]);
+  const out = {
+    notThere: nothing(tree([])), isFile: nothing(tree([], [DOCS])),
+    emptied: nothing(tree([DOCS, CATS, DESKS, DESK1], [CATS + "\\Team.ec"])),
+    chosenEmpty: nothing(tree([DOCS, CATS]), true),
+    linkToEmpty: nothing(tree([DOCS, "Y"], [], [[CATS, "Y"]])),
+    danglingCatalogs: nothing(tree([DOCS], [], [[CATS, "Gone"]])),
+    danglingDesks: nothing(tree([DOCS], [], [[DESKS, "Gone"]])),
+    noWords: nothing(tree([DOCS, DESKS, DESK1], [DESK1 + "\\in-use.ec", DESK1 + "\\stats.estat", DESK1 + "\\seat.json", DESK1 + "\\join.json", DESKS + "\\loose.ec"])),
+    deskLink: nothing(tree([DOCS, DESKS, "Y"], ["Y\\Own.ec"], [[DESKS + "\\k-9", "Y"]])),
+    chosen: named(tree([DOCS, CATS], [CATS + "\\Team.ec"]), true),
+    upper: named(tree([DOCS, CATS], [CATS + "\\TEAM.EC"]), true),
+    nested: named(tree([DOCS, CATS, CATS + "\\Sub", CATS + "\\Sub\\In"], [CATS + "\\Sub\\In\\Team.ec"]), false),
+    atBound: named(deepTree(8), false),
+    pastBound: logOnly(deepTree(9), false),
+    others: logOnly(tree([DOCS, CATS], [CATS + "\\notes.txt"]), false),
+    ringOnly: logOnly(tree([DOCS, CATS], [CATS + "\\etiuda-ring.json"]), true),
+    emptySub: logOnly(tree([DOCS, CATS, CATS + "\\Sub"]), false),
+    linkInside: logOnly(tree([DOCS, CATS, "Y"], ["Y\\Team.ec"], [[CATS + "\\far", "Y"]]), true),
+    linkNamed: logOnly(tree([DOCS, CATS, "Y"], [], [[CATS + "\\old.ec", "Y"]]), true),
+    topLink: named(tree(["Z", "Z\\catalogs"], ["Z\\catalogs\\Team.ec"], [[DOCS, "Z"]]), false),
+    catalogsLink: named(tree([DOCS, "Y"], ["Y\\Team.ec"], [[CATS, "Y"]]), false),
+    stuck: is(stuck, false, CATS, [CATS + "\\Team.ec"], [CATS]),
+    words: desk(tree([DOCS, CATS, DESKS, DESK1], [CATS + "\\Team.ec", WORDS])),
+    wordsAlone: desk(tree([DOCS, DESKS, DESK1], [WORDS])),
+    answer: desk(tree([DOCS, DESKS, DESK1], [DESK1 + "\\catalog-answer.ec"])),
+    secondDesk: desk(tree([DOCS, DESKS, DESK1, DESKS + "\\k-2"], [DESK1 + "\\stats.estat", DESKS + "\\k-2\\Own.ec"])),
+    both: is(tree([DOCS, CATS, DESKS, DESK1], [CATS + "\\Team.ec", WORDS]), true, DOCS, [], [CATS, DESKS]),
+    notesAndWords: is(tree([DOCS, CATS, DESKS, DESK1], [CATS + "\\notes.txt", WORDS]), false, DESKS, [], [CATS, DESKS]),
+    unlistedCatalogs: named(tree([DOCS, CATS], [], [], [CATS]), true),
+    barred: named(barred, true),
+    unlistedSub: named(tree([DOCS, CATS, CATS + "\\Sub"], [], [], [CATS + "\\Sub"]), true),
+    unlistedDesks: desk(tree([DOCS, DESKS], [], [], [DESKS])),
+    unlistedDesk: desk(tree([DOCS, DESKS, DESK1], [], [], [DESK1])) };
+  return { ok: Object.values(out).every(Boolean), out };
+};
+const li = leftIn(NSH);
+check(li.ok, "im15l a folder of Documents\\Etiuda left with something in it is logged as kept, and named on the last page only where it holds a"
+  + " catalog: an .ec in catalogs\\ or a folder of it, one in a desk's folder that is not in-use.ec, both as Documents\\Etiuda; a folder that"
+  + " cannot be listed counts; a link inside is not entered; an empty or absent folder, or a link leading nowhere, says nothing",
+  JSON.stringify(li.out));
+const leftRed = (from, to) => { const t = NSH.replace(from, to); return t !== NSH && !leftIn(t).ok; };
+check(leftRed("        StrCmp $R5 \"in-use.ec\" unWordsNextFile\n", ""), "im15l control: the in-use notice read as a person's words reads red");
+check(leftRed("      StrCpy $etiudaKeptFolder $R2\n", ""), "im15l control: what is left not handed on reads red");
+check(leftRed("      StrCmp $R2 \".\" unHoldsNext\n", ""), "im15l control: an empty folder read as holding something reads red");
+check(leftRed("      StrCmp $R4 \".ec\" 0 unCatalogNext\n", ""), "im15l control: any file taken for a catalog reads red");
+check(leftRed("      IntOp $R4 $R4 & 0x410\n      IntCmp $R4 0x410", "      IntOp $R4 $R4 & 0x10\n      IntCmp $R4 0x410"), "im15l control: a link inside entered reads red");
+check(leftRed("      IntCmp $R4 0x410 unCatalogNext\n", ""), "im15l control: a linked folder taken for a catalog by its name reads red");
+check(leftRed("      IntCmp $etiudaDepth 8 unCatalogNext 0 unCatalogNext\n", ""), "im15l control: the walk with no bound reads red");
+check(leftRed("      IntCmp $R1 2 unHoldsNowhere\n", ""),
+  "im15l control: a link leading nowhere read as a folder that cannot be listed reads red");
+check(leftRed("      IntCmp $R4 0x10 0 unWordsNextDesk unWordsNextDesk\n", ""), "im15l control: a linked desk folder looked into reads red");
+check(!keptPage(NSH.replace("      StrCpy $etiudaKeptFolder $R8\n", "")).ok, "im15l control: the folder not handed back from the person's instance reads red");
+check(!keptPage(NSH.replace("      ${If} $etiudaKeptNote == \"\"\n", "      ${If} 1 == 1\n")).ok, "im15l control: a stronger note written over reads red");
+
+/* im15m: the label MUI makes for the finish text cuts a path with no space in it at its edge and reads an & as a mnemonic. */
+const finishLabel = nsh => {
+  const m = macro(nsh, "customUninstallPage"), show = code(fnIn(m, "un.etiudaFinishShow")).map(l => l.replace(/\s+# plant:\S+$/, ""));
+  return /\n\s*!define MUI_PAGE_CUSTOMFUNCTION_SHOW un\.etiudaFinishShow\b/.test("\n" + m)
+    && show.includes("FindWindow $0 \"#32770\" \"\" $HWNDPARENT $0") && show.includes("FindWindow $1 \"Static\" \"\" $0 $1")
+    /* SS_EDITCONTROL 0x2000, which breaks a word longer than the line, and SS_NOPREFIX 0x80. */
+    && show.includes("${NSD_AddStyle} $1 0x2080") && show.includes("Call un.TurnResume");
+};
+check(finishLabel(NSH), "im15m the uninstaller's last page wraps a long path inside its label and shows an & in it, the turning resumed as before");
+check(!finishLabel(NSH.replace("      ${NSD_AddStyle} $1 0x2080\n", "")), "im15m control: the label left as MUI makes it reads red");
 
 /* ---- im16: the uninstall takes what a run left beside the folder, the program's files only ---- */
 const besideTree = () => {

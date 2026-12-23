@@ -10,7 +10,7 @@ const SC_DEFS=[
   /* One toggle, not an Alt+1/Alt+2 pair. No inField: in a typing field, empty or not, the slash
      types a slash, and anywhere else it switches the language. Stored
      overrides for the retired pair drop via loadShortcuts' unknown-id check. */
-  {id:"langToggle",label:"Toggle language",hint:"Switch the replies between English and Polish",
+  {id:"langToggle",label:"Toggle language",hint:"Switch the replies to the next language",
     def:{code:"Slash",key:"/",ctrl:0,alt:0,shift:0,meta:0}},
   /* Plain Tab and Shift+Tab walk focus. The chat tabs move on Ctrl+Tab and Ctrl+Shift+Tab,
      the pair a browser uses, and a new conversation opens on Ctrl+T, which is free in this
@@ -113,7 +113,7 @@ const SC_DEFS=[
     def:{code:"ArrowRight",key:"ArrowRight",ctrl:0,alt:0,shift:1,meta:0},inField:0,fixed:1},
   {id:"copy",label:"Copy focused reply",hint:"Copy the focused text in the active language",
     def:{code:"Enter",key:"Enter",ctrl:0,alt:0,shift:0,meta:0},inField:0,fixed:1},
-  {id:"copyOther",label:"Copy other language",hint:"Copy the focused text in the other language",
+  {id:"copyOther",label:"Copy next language",hint:"Copy the focused text in the next language",
     def:{code:"Enter",key:"Enter",ctrl:0,alt:0,shift:1,meta:0},inField:0,fixed:1},
   /* The platform's own undo, so fixed: the Undo bubble's while one stands (keydown.js), a field's own otherwise.
      The bubble's button names it as ui-lang.js UNDO_KEY. */
@@ -233,6 +233,11 @@ function formatActionChord(id){
   }
   return formatChord(scChord(id), SC_DEFS.find(x=>x.id===id));
 }
+/* The same key inside a sentence: one said as a phrase ("Hold Ctrl") takes a small first letter there, a key cap keeps its own. */
+function chordInSentence(id){
+  const s=formatActionChord(id);
+  return s===t("Hold Ctrl") ? s.charAt(0).toLowerCase()+s.slice(1) : s;
+}
 var scMap={}; // var: safe if formatActionChord/scChord run before this block finishes loading
 /* Stored under the action's id, only where the binding differs from its default. */
 function loadShortcuts(){
@@ -347,8 +352,8 @@ function syncShortcutTitles(){
   const pillsEl=$("#pills");
   /* The live one, so a rebind reaches it; the bar's own behaviour past two rows is the tour's
      to teach. */
-  if(pillsEl) pillsEl.title=t("Filter by category; a green ring marks one that relates to the chosen scenario, and {KEY} shows every row")
-    .replace("{KEY}",formatActionChord("expandPills"));
+  if(pillsEl) pillsEl.title=t("Filter by category; a green ring marks one that relates to the chosen scenario; {KEY} to show every row")
+    .replace("{KEY}",chordInSentence("expandPills"));
   /* The placeholder and the label title name the key too, and every <kbd data-sc> in static
      markup takes the live binding here, so a rebind reaches prose that was authored as HTML. */
   hooks.updateIntentPlaceholder();
@@ -366,6 +371,7 @@ export {
   isRefusedChord,
   fieldKeyRefusal,
   chordChips,
+  chordInSentence,
   formatActionChord,
   tabAddTitle,
   loadShortcuts,

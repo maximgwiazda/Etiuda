@@ -2,9 +2,8 @@ import { placeBubble } from "./bubble.js";
 import { catalogVariables } from "./variables.js";
 import { CONTENT_LANGS } from "./content-model.js";
 import { cardFieldKey } from "./card-fields.js";
-import { langEndonym } from "./lang-tabs.js";
 import { E_SPRING, M_MS, mgReduceMotion, dismissNode } from "./motion.js";
-import { t, uiLang } from "./ui-lang.js";
+import { t, uiLang, langName } from "./ui-lang.js";
 import { plBindHtml } from "./pl-bind.js";
 import { wireTokenBubble } from "./token-bubble.js";
 import { esc } from "./esc.js";
@@ -149,7 +148,7 @@ function marginWhat(name,known){
 }
 function marginSugName(sug){ const m=/^\{([A-Z][A-Z0-9_]*)/.exec(String(sug||"")); return m?m[1]:""; }
 // A tab is named by its label, quoted: a Polish sentence cannot take "Polski" capitalised mid-way.
-function marginTab(l){ return '"'+langEndonym(l)+'"'; }
+function marginTab(l){ return '"'+langName(l)+'"'; }
 function marginHeading(f,known){
   if(f.kind==="mark") return marginMarkWords(f.raw);
   if(f.kind==="lang") return t("{TAB} still has the earlier text").replace("{TAB}",()=>marginTab(f.l));

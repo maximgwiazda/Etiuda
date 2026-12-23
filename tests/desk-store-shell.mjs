@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 350;
+const EXPECTED = 352;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -272,7 +272,7 @@ const pictureMade = buf => {
 };
 /* ---- the shell, evaluated whole: `src` is shell/main.js's text or a planted copy of it ---- */
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
-const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
+const TAIL_NAMES = ["deskSetSettle", "storeBringBack", "storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
   "signinOutNow", "tellSignin", "startReads", "closeAnswered", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinPictureShared", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs", "closeHeld",
   "deskSetSettle", "deskApart", "relayHere", "joinView", "sealCatalog", "signedBytesOf", "relayMirrorOf", "readCatalog", "teamReadsOn", "deskRoster", "rawCatalogFolder"];
 const TAIL_STATE = ["relayChannel", "storeNow", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter", "recentCatalogs", "teamKeys", "teamJoin", "teamLeft", "answerKept", "branchRevs"];
@@ -1397,6 +1397,52 @@ async function backScene(src) {
   return { ok, detail: brief({ off, on }) };
 }
 
+/* (x3c) COUNTS OF USE ARE THE PERSON'S, though they follow no sync: the statistics a lead is sent are built from them. A has counted, B
+   takes the desk and counts, A comes back to A's own, B's in the folder set aside as B left. */
+async function countsScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
+  const sync = T.get().storeSyncing, ch = sync && sync.channel();
+  if (ch) await ch.idle();
+  const KEYS = ["eStats", "eDays", "eab12~Stats", "eab12~Days"];
+  const counts = n => Object.fromEntries(KEYS.map(k => [k, JSON.stringify(/Days$/.test(k) ? { ["2026-01-0" + n]: { c: { 0: n } } } : { useCounts: { one: n }, searchMisses: n })]));
+  const read = text => { const keys = JSON.parse(text || "{}").keys || {}; return KEYS.map(k => keys[k] || "").join("|"); };
+  const mine = n => KEYS.map(k => counts(n)[k]).join("|"), none = KEYS.map(() => "").join("|");
+  const aFile = w.file, heldA = T.signinState().held;
+  T.patchDesk(JSON.stringify(counts(1)));
+  T.signinOutNow();
+  seatAnother(T, w, heldA);
+  const b = await startOf(T, UD);
+  const atB = read(deskText(UD));
+  T.patchDesk(JSON.stringify(counts(2)));
+  T.signinOutNow();
+  T.signinState().held = heldA;
+  w.file = aFile;
+  const back = await startOf(T, UD);
+  const atA = read(deskText(UD)), f = back.folder, bAside = f && fs.existsSync(path.join(f, "desk.json")) ? read(fs.readFileSync(path.join(f, "desk.json"), "utf8")) : "";
+  const got = { bStarted: b.ok, backStarted: back.ok, bSaw: atB === none ? "none" : atB === mine(1) ? "A's" : "other", aSees: atA === mine(1) ? "own" : atA === mine(2) ? "B's" : "other", bKept: bAside === mine(2) };
+  return { ok: b.ok && back.ok && got.bSaw === "none" && got.aSees === "own" && got.bKept, detail: brief(got) };
+}
+
+/* (x3d) DAYS NAMES ITS IDS BY THEIR PLACE IN STATS, so a return takes both of a layer or neither: a return tried again on a desk whose
+   Stats have counted anew leaves A's Days in the folder beside A's Stats. */
+async function countsPairScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
+  const sync = T.get().storeSyncing, ch = sync && sync.channel();
+  if (ch) await ch.idle();
+  const whoA = (storeJson(UD) || {}).who, heldA = T.signinState().held;
+  T.patchDesk(JSON.stringify({ eStats: JSON.stringify({ useCounts: { one: 1 }, dayIds: ["one"] }), eDays: JSON.stringify({ "2026-01-01": { c: { 0: 1 } } }) }));
+  T.signinOutNow();
+  seatAnother(T, w, heldA);
+  const b = await startOf(T, UD);
+  const anew = JSON.stringify({ useCounts: { two: 1 }, dayIds: ["two"] });
+  T.patchDesk(JSON.stringify({ eStats: anew }));
+  T.storeBringBack(whoA);
+  const keys = JSON.parse(deskText(UD) || "{}").keys || {};
+  const got = { bStarted: b.ok, stats: keys.eStats === anew ? "new" : "other", days: keys.eDays === undefined ? "none" : "put back",
+    kept: !!b.folder && fs.existsSync(path.join(b.folder, "desk.json")) };
+  return { ok: b.ok && got.stats === "new" && got.days === "none" && got.kept, detail: brief(got) };
+}
+
 /* (x6j) The earlier account's ledger and kept list never reach the new account's store: A synced on this desk, then removed a catalog B's
    other computer holds under the same name, and holds a kept version; B, seated, starts from its account by itself. B's other computer
    keeps its catalog through every merge after, the catalog reaches this desk, and nothing of A's ledger or kept list is here. */
@@ -1683,7 +1729,18 @@ async function answerStartRollbackScene(src) {
   T.patchDesk(JSON.stringify({ eAgent: "Alice" }));
   const syncA = T.get().storeSyncing;
   if (syncA) { syncA.merge(); const c = syncA.channel(); if (c) { c.kick(); await c.idle(); } }
-  const heldA = T.signinState().held;
+  /* Save your own work, as the page is told of it and as the shell answers its folder. */
+  const save = async () => ({ others: T.signinView().others === true,
+    refused: ((await r.shell.ipc.handle["etiuda:choose-own-save"]({ senderFrame: PAGE_EVENT.senderFrame, sender: { id: 1 } }, "t")) || {}).refused === true });
+  /* The desk records A as its owner, as A's sign-in does: A alone keeps the way out, and A's own id unreadable keeps it too. */
+  T.branchIdentity(true);
+  T.deskSetSettle();
+  const recorded = JSON.parse(deskText(UD)).owner === storeJson(UD).who;
+  const alone = await save();
+  const heldA = T.signinState().held, subA = heldA.sub;
+  heldA.sub = "";
+  const blind = await save();
+  heldA.sub = subA;
   T.signinOutNow();
   seatAnother(T, w, heldA);
   const deskBefore = fs.readFileSync(path.join(UD, "desk.json"));
@@ -1695,6 +1752,13 @@ async function answerStartRollbackScene(src) {
   const asideDir = path.join(UD, "Previous account");
   const leftovers = fs.existsSync(asideDir) ? fs.readdirSync(asideDir) : [];
   const view = T.storeView();
+  const onA = await save();
+  /* store.json gone or damaged names nobody: the desk's own owner still does. */
+  const names = Object.assign({}, T.storeState());
+  Object.assign(T.storeState(), { who: "", last: "", ask: "" });
+  const unnamed = await save();
+  Object.assign(T.storeState(), { who: names.who, last: names.last, ask: names.ask });
+  const saves = recorded && !alone.others && !alone.refused && !blind.others && !blind.refused && onA.others && onA.refused && unnamed.others && unnamed.refused;
   /* While A's work is still on the desk B's sign-in waits: the page is told of no working sign-in, and that it did not complete. */
   const shown = T.signinView(), waits = shown.signedIn === "" && shown.works !== true && shown.said === "signin-state";
   /* The failed try leaves the desk held: store.json differs from what it was by the two names that say so. */
@@ -1711,8 +1775,8 @@ async function answerStartRollbackScene(src) {
   const named = st1.ask === whoB && st1.last === whoA && !merging;
   /* The next look tries again, and where the move now succeeds the desk starts from this account. */
   const again = await startOf(T, UD), after = T.signinView(), seated = after.signedIn !== "" && after.works === true;
-  const ok = held && named && waits && again.ok === true && seated && !fs.existsSync(path.join(catDir, "alpha.ec")) && T.storeView().line === "on";
-  return { ok, detail: brief({ ans, held, named, waits, again: again.ok, seated, treeOk: storeTree(UD) === treeBefore, leftovers, line: view.line, said: r.shell.said.slice(-2) }) };
+  const ok = held && named && waits && again.ok === true && seated && !fs.existsSync(path.join(catDir, "alpha.ec")) && T.storeView().line === "on" && saves;
+  return { ok, detail: brief({ recorded, alone, blind, onA, unnamed, ans, held, named, waits, again: again.ok, seated, treeOk: storeTree(UD) === treeBefore, leftovers, line: view.line, said: r.shell.said.slice(-2) }) };
 }
 
 /* (x6w) After the set-aside, A's keys, leave and owed end still never reach B. */
@@ -4839,11 +4903,13 @@ const LEGS = [
   ["x5", returnScene, "A synced; B seated edits the desk and signs out; A back is not the account last seated, so it starts from its own account as B did: B's edit is set aside with the rest, A's store is looked at and merged as A's own"],
   ["x2", sameBackScene, "the ordinary case: the same account signed out and back finds its store on, the same store, its sync running, nothing asked"],
   ["x3", backScene, "A turned sync off here, signed out; B came and went; A back finds its switch off as it left it, nothing looked at; left on, A's own store is on and syncing; B's content set aside both times"],
+  ["x3c", countsScene, "A's counts of use go aside with A, over each catalog and loose: B sees none of them, A back finds A's own and no mixture, and B's are in the folder set aside as B left"],
+  ["x3d", countsPairScene, "counts tried again on a desk whose Stats have counted anew: neither Stats nor Days of that layer is put back, so no day is read against another's ids, and A's folder stays"],
   ["x6j", answerMineJoinsScene, "the earlier account's ledger and kept list never reach the new account's store: a catalog A removed that B's other computer holds stays there through every merge, reaches this desk, and no kept version of A's is here"],
   ["x6b", answerMineOwnScene, "the account whose state it is keeps its own switch and owed store/end when another account's set-aside did not finish: A's return finds its content where it was and sets none of it aside, its switch stays off, the row says ending, nothing is looked at, and the next renewal posts the store/end"],
   ["x6s", answerStartScene, "a second account's first look sets aside desk.json, store.json, userData/store and own .ec files byte for byte (team folders untouched), clears synced desk keys, uploads none of it, loads this account's own store, and A's return sets B's content aside in its turn and brings A's back, its folder gone (before what was set aside came back, the second lay beside the first)"],
   ["x6sn", answerStartNewAccountScene, "a second account with no store yet: A's content is set aside and B's store is made empty with nothing of A's uploaded"],
-  ["x6f", answerStartRollbackScene, "a failure halfway during set-aside puts back everything moved, leaves no half-made folder, keeps the desk held and says so, and the page is told of no working sign-in while it is; the next look tries again and, the move now succeeding, starts from this account, its sign-in told"],
+  ["x6f", answerStartRollbackScene, "a failure halfway during set-aside puts back everything moved, leaves no half-made folder, keeps the desk held and says so, and the page is told of no working sign-in while it is; the next look tries again and, the move now succeeding, starts from this account, its sign-in told; while held, the view says another's work is here and no folder is given to save it, the desk's recorded owner telling where store.json names nobody, as A alone is given one, A's own id unreadable or not"],
   ["x6w", answerNeighboursScene, "after the set-aside, A's keys, owed leave and owed store/end still never reach B"],
   /* RETIRED (etiuda:open-set-aside removed after the set-aside notice was dropped): x6o, x6r, x6l, x6a. */
   ["sa1", cameBackScene, "what was set aside of A's comes back when A is seated again, the relay unreached or not: catalogs, cards, settings, the loaded and kept catalogs, the floors; A's later edits from another computer stand over A's older unsent ones, kept as a version, and what was never sent reaches it; B and A in turn lose nothing, mix nothing and leave one folder"],

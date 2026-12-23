@@ -125,11 +125,11 @@ function railBand(r){
   return 4;
 }
 /* Graded, not boolean, because a sort needs an ordering where a filter needs a yes. Same
-   vocabulary: the four display fields plus the rare-keyword lane. Every term must land
-   somewhere or the row scores 0. */
+   vocabulary: the display fields, every language's words among them, plus the rare-keyword
+   lane. Every term must land somewhere or the row scores 0. */
 function railScore(r, terms){
   const hay=foldDiacritics((String(r.t||"")+" "+String(r.clause||"")+" "
-    +String(r.alt||"")+" "+String(r.also||"")).toLowerCase());
+    +String(r.alt||"")+" "+String(r.also||"")+" "+String(r.more||"")).toLowerCase());
   const words=splitWords(hay);
   let s=0;
   for(const t of terms){

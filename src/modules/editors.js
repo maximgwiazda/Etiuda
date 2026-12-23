@@ -3,10 +3,10 @@ import { intentStoreKeys, intentFieldKey, intentCount, CATS, CONTENT_LANGS, INTE
 import { closeModal, dismissModal, edAlreadyOpen, edCanSave, edFocusUnless, edKept, edMarkClean, edNavHtml, edReopen, edSaving, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
 import { catIconInner, E_HUE_CYCLE, E_HUE_NAMES, CAT_ICON_KEYS } from "./icons.js";
 import { intentNavName, commentTokensInUse } from "./intent-text.js";
-import { langTabs, langPane, langFieldId, langEndonym, markMissing } from "./lang-tabs.js";
+import { langTabs, langPane, langFieldId, markMissing } from "./lang-tabs.js";
 import { displayIntentRows, drawIntentRail } from "./rail-list.js";
 import { drawPills } from "./tabs.js";
-import { offerUndo, t, tc, toast, toastRefusal, counted } from "./ui-lang.js";
+import { offerUndo, t, tc, toast, toastRefusal, counted, langName } from "./ui-lang.js";
 import { edpIcon, edPanelHtml, edPanelWire, edPanelDraw, edPanelSaved, edPanelMiss } from "./ed-panel.js";
 import { edLangName, edLangTab, edOpenLang, edMarkTabs } from "./ed-words.js";
 import { cardTitle } from "./card-model.js";
@@ -107,10 +107,10 @@ function openCategoryEditor(k,fromPill,onMade){
   /* ONE BOX PER CONTENT LANGUAGE: a category can be named differently per language and the format carries each. Every
      secondary box is optional - empty means "no separate name", falling back to the primary one. */
   const namesHtml=head(t("Name"), CONTENT_LANGS.length>1 ? t("Left empty, a language shows the first one's name.") : "")
-    +CONTENT_LANGS.map((l,i)=>'<div class="mf"><label data-i18n-skip>'+esc(CONTENT_LANGS.length>1 ? edLangName(l).replace(/^./,c=>c.toUpperCase()) : t("Name"))+'</label>'
+    +CONTENT_LANGS.map((l,i)=>'<div class="mf"><label data-i18n-skip>'+esc(CONTENT_LANGS.length>1 ? langName(l) : t("Name"))+'</label>'
         +'<input id="'+langFieldId("ce","name",l)+'" data-l="'+l+'" value="'+esc(origFor(l))+'"'
         +' autocomplete="off" spellcheck="false" placeholder="'+esc(i?orig:"")+'"'
-        +' aria-label="'+esc(t("Category name"))+' ('+esc(langEndonym(l))+')"></div>').join("")
+        +' aria-label="'+esc(t("Category name"))+' ('+esc(langName(l))+')"></div>').join("")
     +'<label class="ce-sup" title="'+esc(t("Make this a supporting category, relevant regardless of the scenario"))+'"><input type="checkbox" id="ceAlways"'+(always?" checked":"")+'>'
     +'<span><b>'+esc(t("Supporting category"))+'</b><small>'+esc(t("Its replies suit every scenario: a greeting, a goodbye."))+'</small></span></label>';
   const lookHtml=head(t("Appearance"))

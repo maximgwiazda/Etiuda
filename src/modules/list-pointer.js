@@ -528,6 +528,10 @@ function notReadyMsg(m, gap, lang){
     : gap==="name" ? t("Not ready: {TITLE} needs the customer's name, and none is typed yet. Type it, then copy again.")
     : gap==="gender" ? t("Not ready: {TITLE} needs the customer's gender, and it is still open. Choose it beside the customer's name, then copy again.")
     : gap==="agent" ? t("Not ready: {TITLE} needs your name, and none is set yet. Set it in Settings, then copy again.")
+    : gap==="greeting" ? t("Not ready: {TITLE} needs a greeting in {LANG}, and the catalog has none. Edit the reply, then copy again.")
+    : gap==="action" ? t("Not ready: {TITLE} needs an action in {LANG}, and the chosen scenario has none. Edit the reply, then copy again.")
+    : gap==="actionNone" ? t("Not ready: {TITLE} needs an action in {LANG}, and the catalog has none. Edit the reply, then copy again.")
+    : gap==="empty" ? t("Not ready: {TITLE} has nothing to copy in {LANG}. Edit the reply, then copy again.")
     : t("Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.");
   return line.split("{LANG}").join(String(lang||"").toUpperCase()).split("{TITLE}").join(cardTitle(m));
 }

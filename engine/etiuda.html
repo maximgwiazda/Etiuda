@@ -2130,7 +2130,7 @@ html.carddrag, html.carddrag .card, html.carddrag *{cursor:default!important;use
   background:var(--card-bg);
   border:1px solid var(--card-border,var(--line));border-radius:var(--radius);
   box-shadow:var(--card-shadow,none);
-  cursor:default;white-space:pre-wrap;font-size:14px;
+  cursor:default;white-space:pre-wrap;overflow-wrap:break-word;font-size:14px;
   user-select:none;-webkit-user-select:none}
 /* THE SPINE IS A PSEUDO-ELEMENT AND NOT A BORDER, so that hover and the mark can set
    border-color for all four sides as they always have without wiping it.
@@ -2175,7 +2175,7 @@ html.txtdrag, html.txtdrag .txt, html.txtdrag *{cursor:default!important;user-se
   letter-spacing:.5px;pointer-events:none}
 .txt.plx .tag{color:var(--pl)}
 #list .tag .lm{font-style:normal;opacity:0}
-body:not(.e-kbdnav) #list .card:hover .tag .lm,#list .txt.sel .tag .lm{opacity:1}
+body:not(.e-kbdnav) #list .card:hover .tag .lm,#list .txt.sel .tag .lm,#list .txt.standin .tag .lm{opacity:1}
 /* Few replies under a search, a scenario or a category are set to be read at arm's length. */
 #list.e-few .txt{font-size:16.5px;line-height:1.6;padding-top:16px;padding-bottom:16px;padding-left:20px}
 #list.e-few .ctitle{font-size:17px}
@@ -4389,7 +4389,10 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sgn-you{margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line)}
 .sx:not(.lm) .sgn-top .sgn-you>.set-row{min-height:0;padding:0;border:0;background:none}
 .sgn-top .sgn-you + .sgn-ft{margin-top:12px}
-.sx:not(.lm) .sx-tiles .sx-card.sx-tri{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+/* A line of tiles fills the width, a short last line included, and the cards under them take all of it. */
+.sx:not(.lm) .sx-tiles .sx-card.sx-tri{display:flex;flex-wrap:wrap}
+.sx:not(.lm) .sx-tiles .sx-card.sx-tri>.set-row{flex:1 1 280px;min-width:0}
+.sx:not(.lm) .sx-tiles .sx-card.sx-more{grid-template-columns:minmax(0,1fr)}
 .sx-group>.sx-card.sx-more{margin-top:12px}
 .sx:not(.lm) .sx-tiles .sx-card.sx-tri>.set-row[data-row=checked]{grid-column:1/-1;min-height:0;padding-top:8px;padding-bottom:8px;
   background:transparent;border-color:transparent}
@@ -7020,7 +7023,7 @@ What is typed here stays in this browser.`;
     return t2;
   }
   function foldAccents(s) {
-    return String(s || "").toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[łŁ]/g, "l");
+    return String(s || "").toLocaleLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[łŁ]/g, "l");
   }
   function splitWords(s) {
     return foldDiacritics(String(s == null ? "" : s).toLowerCase()).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -7477,10 +7480,20 @@ What is typed here stays in this browser.`;
       return f ? varText(F[f]) : raw;
     });
   }
+  var VAR_NAME_VARS = ["PAX", "NAME", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE"];
+  var VAR_ADDRESSING = ["PAX", "NAME_VOCATIVE"];
+  var VAR_TITLES = { en: { m: "Mr", f: "Ms" }, pl: { m: "Panie", f: "Pani" }, de: { m: "Herr", f: "Frau" } };
+  function varAddressIn(def, rule, F, L, primary) {
+    const said2 = varWordsOf(rule, L, primary), w = rule.write || {};
+    if (!said2 || typeof w[L] === "string" || VAR_NAME_VARS.indexOf(def.name) < 0) return said2;
+    if (!/\p{L}/u.test(said2.replace(VAR_WORD_RE, ""))) return said2;
+    const title = VAR_ADDRESSING.indexOf(def.name) > -1 && said2.includes("{@surname}") && (VAR_TITLES[L] || {})[F.gender];
+    return title && F.surname ? title + " {@surname}" : "{@name}";
+  }
   function varResolve(def, F, L, primary) {
     const i = varRuleAt(def, F);
     if (i < 0) return { rule: -1, text: "" };
-    return { rule: i, text: varFillWords(varWordsOf(def.rules[i], L, primary), F) };
+    return { rule: i, text: varFillWords(varAddressIn(def, def.rules[i], F, L, primary), F) };
   }
   function varInlinePick(name, def, parts2, F) {
     const i = varRuleAt(def, F);
@@ -7616,7 +7629,7 @@ What is typed here stays in this browser.`;
     return varDayPart(d.getHours() * 60 + d.getMinutes());
   }
   function noActionText(l) {
-    return l === "pl" ? "nie podjęto działań" : "no action taken";
+    return l === "pl" ? "nie podjęto działań" : l === "en" ? "no action taken" : "";
   }
   var GREETINGS = VAR_GREETINGS;
   var CATALOG_GREETINGS = null;
@@ -7637,7 +7650,7 @@ What is typed here stays in this browser.`;
   function greeting(l, X) {
     const tab = X ? X.greet : greetTable(), langs = X ? X.langs : CONTENT_LANGS;
     const L = langs.indexOf(l) > -1 ? l : X ? X.lang : lang;
-    return (tab[L] || tab[langs[0]] || GREETINGS.en)[dayPart(X)];
+    return tab[L] ? tab[L][dayPart(X)] : "";
   }
   function greetLine(name, l) {
     const L = CONTENT_LANGS.indexOf(l) > -1 ? l : lang;
@@ -7659,7 +7672,8 @@ What is typed here stays in this browser.`;
     cardFieldKeys: () => cardFieldKeys,
     cardRequiredKeys: () => cardRequiredKeys,
     cardStorageKeys: () => cardStorageKeys,
-    carryUnwritten: () => carryUnwritten
+    carryUnwritten: () => carryUnwritten,
+    searchLangs: () => searchLangs
   });
   var CARD_FIELD_KEY = {
     t: { en: "t", pl: "tPl" },
@@ -7698,6 +7712,10 @@ What is typed here stays in this browser.`;
       if (out.indexOf(k) < 0) out.push(k);
     });
     return out;
+  }
+  function searchLangs() {
+    const pair = Object.keys(CARD_FIELD_KEY.body);
+    return pair.filter((l) => CONTENT_LANGS.indexOf(l) > -1).concat(CONTENT_LANGS.filter((l) => pair.indexOf(l) < 0));
   }
   function cardRequiredKeys(codes) {
     const cs = codes || CONTENT_LANGS;
@@ -9396,7 +9414,7 @@ What is typed here stays in this browser.`;
     "Signed by its author. The team leader has accepted this catalog.": "Podpis autora. Lider zespołu przyjął ten katalog.",
     "Not signed": "Bez podpisu",
     "Teams": "Zespoły",
-    "The team is paused. The team leader has been notified.": "Zespół jest wstrzymany. Powiadomiono lidera zespołu.",
+    "The team is paused.": "Zespół jest wstrzymany.",
     "This team has ended. Its members were moved to another team leader.": "Ten zespół został rozwiązany. Jego członków przeniesiono do innego lidera zespołu.",
     "This team now has another team leader, but the organisation's IT policy keeps this computer with the previous one. The organisation's IT department can change that.": "Zespół ma teraz innego lidera zespołu, ale zasady IT organizacji zatrzymują ten komputer przy poprzednim. Zmienić to może dział IT organizacji.",
     "This team now has another team leader, who has not admitted this computer yet. Ask the new team leader to admit it.": "Zespół ma teraz innego lidera zespołu, a ten komputer nie został jeszcze przyjęty. Należy poprosić nowego lidera zespołu o przyjęcie.",
@@ -9445,6 +9463,7 @@ What is typed here stays in this browser.`;
     "Settings names a file where the catalog folder should be, so nothing was opened. The folder can be chosen again from the Library.": "W Ustawieniach wskazano plik tam, gdzie powinien być folder z plikami katalogów, więc niczego nie otwarto. Folder można wybrać ponownie w Bibliotece.",
     "This computer did not open the catalog folder just now. Clicking the link again tries again.": "Ten komputer nie otworzył teraz folderu z plikami katalogów. Można spróbować ponownie, klikając ten sam link.",
     "{FILE} could not be saved.": "Nie udało się zapisać pliku {FILE}.",
+    "Nothing was saved.": "Niczego nie zapisano.",
     'In the reply "{TITLE}", the line {LINE} is in square brackets but does not mark a step or an alternative, so it will be shown as text.': 'W odpowiedzi "{TITLE}" wiersz {LINE} jest w nawiasach kwadratowych, ale nie oznacza kroku ani wariantu, więc będzie widoczny jako tekst.',
     "The line {LINE} marks a step or an alternative, and this reply is a single text. Change or remove that line.": "Wiersz {LINE} oznacza krok albo wariant, a ta odpowiedź to jeden tekst. Należy zmienić albo usunąć ten wiersz.",
     "Other such lines: {N}.": "Inne takie wiersze: {N}.",
@@ -9723,9 +9742,9 @@ What is typed here stays in this browser.`;
     "First category": "Pierwsza kategoria",
     "Last category": "Ostatnia kategoria",
     "Copy focused reply": "Kopiuj zaznaczoną odpowiedź",
-    "Copy other language": "Kopiuj w drugim języku",
+    "Copy next language": "Kopiuj w następnym języku",
     "Escape / clear": "Escape / wyczyść",
-    "Switch the replies between English and Polish": "Przełącza odpowiedzi między angielskim a polskim",
+    "Switch the replies to the next language": "Przełącza odpowiedzi na następny język",
     "Switch to the next tab, round to the first after the last": "Przełącza na następną rozmowę, a po ostatniej wraca do pierwszej",
     "Switch to the previous tab, round to the last after the first": "Przełącza na poprzednią rozmowę, a po pierwszej wraca do ostatniej",
     "Open a tab for a new customer": "Otwiera rozmowę dla nowego klienta",
@@ -9750,7 +9769,7 @@ What is typed here stays in this browser.`;
     "Select the first category, skipping All and any the search has emptied": "Wybiera pierwszą kategorię, pomijając Wszystkie i te opróżnione przez wyszukiwanie",
     "Select the last category, skipping any the search has emptied": "Wybiera ostatnią kategorię, pomijając te opróżnione przez wyszukiwanie",
     "Copy the focused text in the active language": "Kopiuje zaznaczony tekst w aktywnym języku",
-    "Copy the focused text in the other language": "Kopiuje zaznaczony tekst w drugim języku",
+    "Copy the focused text in the next language": "Kopiuje zaznaczony tekst w następnym języku",
     "Closes or clears one thing per press: panels, then search, then scenarios, then all tabs": "Każde naciśnięcie zamyka lub czyści jedną rzecz: panele, wyszukiwanie, sytuacje, a na końcu wszystkie rozmowy",
     "Panel is locked open (always docked). Hide turns it off entirely.": "Panel jest zablokowany w pozycji otwartej, zawsze zadokowany. Przycisk Ukryj wyłącza go całkowicie.",
     "Show the scenario panel on wide windows. On narrow windows it stays hidden until the pointer reaches the left edge or Ctrl is held. The lock at the top of the panel keeps it open.": "Pokazuj panel sytuacji w szerokich oknach. W wąskich oknach panel pozostaje ukryty, dopóki wskaźnik nie dotknie lewej krawędzi albo nie zostanie przytrzymany Ctrl. Blokada na górze panelu utrzymuje go otwartym.",
@@ -9886,7 +9905,6 @@ What is typed here stays in this browser.`;
     "The team's signature cannot be trusted.": "Podpis zespołu nie jest wiarygodny.",
     "Notify the team leader, {NAME}.": "Należy powiadomić lidera zespołu: {NAME}.",
     "The team leader, {NAME}, has been notified.": "Powiadomiono lidera zespołu: {NAME}.",
-    "The team leader has been notified.": "Powiadomiono lidera zespołu.",
     "update needed": "wymaga aktualizacji",
     "updates paused": "aktualizacje wstrzymane",
     "Rev {R} is waiting. Show what it changes": "Wersja {R} czeka. Pokaż, co zmienia",
@@ -10429,7 +10447,7 @@ What is typed here stays in this browser.`;
     "All categories": "Wszystkie kategorie",
     "Show all categories; double-click to reset their order": "Pokazuje wszystkie kategorie; dwukrotne kliknięcie przywraca ich kolejność",
     "Filter by category; a green ring marks one that relates to the chosen scenario": "Filtruj według kategorii; zielona obwódka oznacza kategorię powiązaną z wybraną sytuacją",
-    "Filter by category; a green ring marks one that relates to the chosen scenario, and {KEY} shows every row": "Filtruj według kategorii; zielona obwódka oznacza kategorię powiązaną z wybraną sytuacją, a {KEY} pokazuje wszystkie rzędy",
+    "Filter by category; a green ring marks one that relates to the chosen scenario; {KEY} to show every row": "Filtruj według kategorii; zielona obwódka oznacza kategorię powiązaną z wybraną sytuacją, a {KEY} pokazuje wszystkie rzędy",
     "Supporting category": "Kategoria wspierająca",
     "Linked to the selected scenario": "Powiązana z wybraną sytuacją",
     "Hover here or hold Ctrl to show the scenario panel": "Najechanie tutaj lub przytrzymany Ctrl pokazuje panel sytuacji",
@@ -10713,6 +10731,10 @@ What is typed here stays in this browser.`;
     "Password": "Hasło",
     "Beside the customer's name there is now a wheel: it sets the role of the person on the chat, for internal comments.": "Obok imienia klienta jest teraz pokrętło: ustawia się nim rolę osoby na czacie, do komentarzy wewnętrznych.",
     "Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje roli, a żadna nie jest wybrana. Należy wybrać ją obok imienia klienta i skopiować ponownie.",
+    "Not ready: {TITLE} needs a greeting in {LANG}, and the catalog has none. Edit the reply, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje powitania w wersji {LANG}, a w katalogu żadnego nie ma. Należy poprawić odpowiedź i skopiować ponownie.",
+    "Not ready: {TITLE} needs an action in {LANG}, and the chosen scenario has none. Edit the reply, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje czynności w wersji {LANG}, a wybrana sytuacja żadnej nie ma. Należy poprawić odpowiedź i skopiować ponownie.",
+    "Not ready: {TITLE} needs an action in {LANG}, and the catalog has none. Edit the reply, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje czynności w wersji {LANG}, a w katalogu żadnej nie ma. Należy poprawić odpowiedź i skopiować ponownie.",
+    "Not ready: {TITLE} has nothing to copy in {LANG}. Edit the reply, then copy again.": "Jeszcze nie gotowe: w odpowiedzi {TITLE} nie ma nic do skopiowania w wersji {LANG}. Należy poprawić odpowiedź i skopiować ponownie.",
     "Not ready: {TITLE} needs a scenario, and none is chosen yet. Choose one, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje sytuacji, a żadna nie jest wybrana. Należy ją wybrać i skopiować ponownie.",
     "Not ready: {TITLE} needs a scenario in {LANG}, and the chosen one has no {LANG} words. Choose another, then copy again.": "Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje nazwy sytuacji w wersji {LANG}, a wybrana sytuacja jej nie ma. Należy wybrać inną i skopiować ponownie.",
     // placeholder: the three lines below, which the copywriter's words do not cover
@@ -12844,8 +12866,8 @@ What is typed here stays in this browser.`;
     }
     return ok;
   }
-  function takePack() {
-    if (lyGet("Pack") == null) dropStats();
+  function takePack(counted2) {
+    if (counted2 || lyGet("Pack") == null) dropStats();
     else flushStats();
     loadPack();
     ePackEpoch++;
@@ -14445,6 +14467,7 @@ What is typed here stays in this browser.`;
     AFFINITY_W: () => AFFINITY_W,
     affinityWordWeight: () => affinityWordWeight,
     cardIntentAffinity: () => cardIntentAffinity,
+    catalogStopWords: () => catalogStopWords,
     dropLabelStats: () => dropLabelStats,
     intentAffinityGroups: () => intentAffinityGroups,
     setCatalogStop: () => setCatalogStop
@@ -14484,11 +14507,11 @@ What is typed here stays in this browser.`;
   });
 
   // src/modules/pax-name.js
-  var PAX_TITLE = /^(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna|panny|pannie|pannę|panną|panno|mgr|inż)\.?$/i;
-  var PAX_FEMALE = /^(?:mrs|ms|miss|madam|pani|panią|panna|panny|pannie|pannę|panną|panno)\.?$/i;
-  var PAX_MALE = /^(?:mr|mstr|sir|pan|pana|panu|panem|panie)\.?$/i;
+  var PAX_TITLE = /^(?:(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna|panny|pannie|pannę|panną|panno|mgr|inż|frau|herr|пан|пані)\.?|hr\.)$/i;
+  var PAX_FEMALE = /^(?:(?:mrs|ms|miss|madam|pani|panią|panna|panny|pannie|pannę|panną|panno|frau|пані)\.?)$/i;
+  var PAX_MALE = /^(?:(?:mr|mstr|sir|pan|pana|panu|panem|panie|herr|пан)\.?|hr\.)$/i;
   var PAX_PARTICLE = /^(?:de|del|della|da|di|du|van|von|der|den|ten|ter|la|le)$/i;
-  var PAX_PAIR = /^(?:(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna)\.?(?: (?:and|i|oraz) | ?[&+\/] ?)(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna)\.?|państwo|państwa|państwu|państwem)(?= |$)/i;
+  var PAX_PAIR = /^(?:(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna|frau|herr)\.?(?: (?:and|i|oraz|und) | ?[&+\/] ?)(?:mr|mrs|ms|miss|mstr|mx|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna|frau|herr)\.?|państwo|państwa|państwu|państwem)(?= |$)/i;
   function formatPaxName(raw) {
     let s = String(raw || "").trim().replace(/\s+/g, " ").replace(/ ?,$/, "");
     const title = (w) => w === "p." || PAX_TITLE.test(w);
@@ -14510,7 +14533,7 @@ What is typed here stays in this browser.`;
     const oneCase = (w) => w === w.toUpperCase() || w === w.toLowerCase();
     const whole = oneCase(words.join(" "));
     return words.map((w) => {
-      if (pair && /^(?:and|i|oraz)$/i.test(w)) return w.toLowerCase();
+      if (pair && /^(?:and|i|oraz|und)$/i.test(w)) return w.toLowerCase();
       if (/^(ii|iii|iv)$/i.test(w)) return w.toUpperCase();
       if (!whole && (!oneCase(w) || w === w.toLowerCase() && (PAX_PARTICLE.test(w) || w === "y"))) return w;
       return w.split(pair ? /([-\/])/ : /(-)/).map(
@@ -14543,8 +14566,9 @@ What is typed here stays in this browser.`;
     if (PAX_PAIR.test(String(raw || "").trim().replace(/\s+/g, " "))) return "n";
     const parts2 = String(raw || "").trim().split(/[\/,]/).map((p) => p.trim().split(/\s+/));
     const one = parts2.length === 2 && (String(raw).includes("/") || parts2[0].length === 1 || parts2[1].length === 1 || PAX_PARTICLE.test(parts2[0][0]));
+    const surname = parts2.length === 2 && parts2[0].length === 1 ? parts2[0] : null;
     const read4 = one ? parts2 : parts2.slice(0, 1), titles = [];
-    for (const words of read4) for (const w of words) {
+    for (const words of read4) if (words !== surname) for (const w of words) {
       if (!PAX_TITLE.test(w)) break;
       titles.push(w);
     }
@@ -14959,6 +14983,7 @@ What is typed here stays in this browser.`;
     SC_DEFS: () => SC_DEFS,
     chordChips: () => chordChips,
     chordFromEvent: () => chordFromEvent,
+    chordInSentence: () => chordInSentence,
     chordsEqual: () => chordsEqual,
     cloneChord: () => cloneChord,
     emptyChord: () => emptyChord,
@@ -14984,7 +15009,7 @@ What is typed here stays in this browser.`;
     {
       id: "langToggle",
       label: "Toggle language",
-      hint: "Switch the replies between English and Polish",
+      hint: "Switch the replies to the next language",
       def: { code: "Slash", key: "/", ctrl: 0, alt: 0, shift: 0, meta: 0 }
     },
     /* Plain Tab and Shift+Tab walk focus. The chat tabs move on Ctrl+Tab and Ctrl+Shift+Tab,
@@ -15272,8 +15297,8 @@ What is typed here stays in this browser.`;
     },
     {
       id: "copyOther",
-      label: "Copy other language",
-      hint: "Copy the focused text in the other language",
+      label: "Copy next language",
+      hint: "Copy the focused text in the next language",
       def: { code: "Enter", key: "Enter", ctrl: 0, alt: 0, shift: 1, meta: 0 },
       inField: 0,
       fixed: 1
@@ -15414,6 +15439,10 @@ What is typed here stays in this browser.`;
     }
     return formatChord(scChord(id), SC_DEFS.find((x) => x.id === id));
   }
+  function chordInSentence(id) {
+    const s = formatActionChord(id);
+    return s === t("Hold Ctrl") ? s.charAt(0).toLowerCase() + s.slice(1) : s;
+  }
   var scMap = {};
   function loadShortcuts() {
     scMap = {};
@@ -15516,7 +15545,7 @@ What is typed here stays in this browser.`;
     if (ta) ta.title = tabAddTitle();
     if (intentEl) intentEl.title = t("One search: scenarios rank in the panel, replies filter below");
     const pillsEl = $("#pills");
-    if (pillsEl) pillsEl.title = t("Filter by category; a green ring marks one that relates to the chosen scenario, and {KEY} shows every row").replace("{KEY}", formatActionChord("expandPills"));
+    if (pillsEl) pillsEl.title = t("Filter by category; a green ring marks one that relates to the chosen scenario; {KEY} to show every row").replace("{KEY}", chordInSentence("expandPills"));
     hooks.updateIntentPlaceholder();
     document.querySelectorAll("kbd[data-sc]").forEach((k) => {
       k.textContent = formatActionChord(k.getAttribute("data-sc"));
@@ -18017,11 +18046,13 @@ What is typed here stays in this browser.`;
   function joinIntents(list2, lg) {
     const L = lg || lang;
     if (list2.length < 2) return list2[0] || "";
+    if (L !== "pl" && L !== "en") return joinTopics(list2, L);
     const tail = list2[list2.length - 1], head = list2.slice(0, -1);
     return L === "pl" ? head.join(", ") + " oraz " + zForm(tail) + " " + tail : head.join(", ") + " and " + tail;
   }
   function scenarioForm(field, read4, l, comment) {
-    if (field === "cmt") return read4(field, l) || read4(field, comment);
+    const founding = (x) => x === "en" || x === "pl";
+    if (field === "cmt") return read4(field, l) || (founding(l) && founding(comment) ? read4(field, comment) : "");
     const words = (f, lg) => {
       const value = read4(f, lg);
       return String(value).trim() ? value : "";
@@ -18074,13 +18105,20 @@ What is typed here stays in this browser.`;
     const list2 = X.intents.map((i) => pickedScenarioForm(i, "topic", l, X)).filter(Boolean);
     return list2.length ? joinTopics(list2, l) : "";
   }
+  var COMMENT_TOKENS = /\{ACTION\}|\{SCENARIO_NOMINATIVE\}/;
   function commentTokensInUse() {
-    return (cards || []).some((m) => m && /\{ACTION\}|\{SCENARIO_NOMINATIVE\}/.test(String(m.en || "") + String(m.pl || "")));
+    return (cards || []).some((m) => m && CONTENT_LANGS.some((l) => COMMENT_TOKENS.test(cardText(m, "body", l))));
   }
   function joinTopics(list2, l) {
     if (list2.length < 2) return list2[0] || "";
     const head = list2.slice(0, -1).join(", "), tail = list2[list2.length - 1];
-    return l === "pl" ? head + " oraz " + tail : head + " and " + tail;
+    if (l === "pl") return head + " oraz " + tail;
+    if (l === "en") return head + " and " + tail;
+    try {
+      if (Intl.ListFormat.supportedLocalesOf(l).length) return new Intl.ListFormat(l, { type: "conjunction" }).format(list2);
+    } catch (e) {
+    }
+    return list2.join(", ");
   }
   function commentPartCmt(l, fallback2, X) {
     X = X || deskContext();
@@ -18209,7 +18247,7 @@ What is typed here stays in this browser.`;
     return name;
   }
   var GAPS = null;
-  var GAP_ORDER = ["role", "scenario", "scenarioWords", "name", "gender", "agent"];
+  var GAP_ORDER = ["role", "scenario", "scenarioWords", "name", "gender", "agent", "greeting", "action", "actionNone", "empty"];
   function gap(kind2) {
     if (GAPS) GAPS.add(kind2);
   }
@@ -18246,10 +18284,41 @@ What is typed here stays in this browser.`;
   var MOOD = "(?:\\p{Extended_Pictographic}|(?:[:;=]-?[()DPp]|<3)(?![\\p{L}\\p{N}]))";
   var GREETED_END = new RegExp("^\\s*(?:[,.!?…:;)]|" + MOOD + "|$)", "u");
   var CLOSING_END = new RegExp("^\\s*(?:[.!?…]|,\\s*$|" + MOOD + "|$)", "u");
+  var AS_WRITTEN = /^(?:\p{Ll}[\p{Ll}\p{N}]*\p{Lu}|https?:|mailto:|www\.|[\p{L}\p{N}._+-]+@|[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{Ll}{2,}(?![\p{L}\p{N}]))/u;
+  var raised = (all, lead, c, at, text) => AS_WRITTEN.test(text.slice(at + lead.length)) ? all : lead + c.toLocaleUpperCase();
+  var NO_GREET = "";
+  var NO_ACTION = "";
+  var LEAVES_BEFORE = /(?:(?:^|\n)[ \t]*(?:(?:[-*\u2013\u2022\u00B7\u25AA\u25E6\u2023]|\d{1,3}[.)])[ \t]+)?|[.!?…][ \t]+)[\u0001\u0002]*$/;
+  var INTRODUCED = /:[ \t]*\n\s*$/;
+  var LEAVES_AFTER = /^[ \t]*(?![:;=]-?[()DPp]|<3)(?:[,!.:;…]+[ \t]*(?=$|["'„“«(\[]*[\p{L}\p{N}\u0001\u0003\u0005\u0006]|\p{Extended_Pictographic})|(?=$|[\p{Lu}\u0001\u0003]|\p{Extended_Pictographic}))/u;
+  var REMAINS = /^(?:[\s\u0001\u0002\-*\u2013\u2014\u2022\u00B7\u25AA\u25E6\u2023.,!?:;…()\[\]"'„“”«»\uFE0F]|\d{1,3}[.)]|\p{Extended_Pictographic})*$/u;
+  function dropUnsaid(s, mark, X) {
+    s = s.split(FILL_A + NO_GREET + FILL_B).join(NO_GREET);
+    let at;
+    while (at = /[\u0005\u0006]/.exec(s)) {
+      let head = s.slice(0, at.index), tail = s.slice(at.index + 1);
+      const after = LEAVES_AFTER.exec(tail.split("\n")[0]);
+      if (!after || !LEAVES_BEFORE.test(head) || INTRODUCED.test(head)) {
+        const word = at[0] === NO_GREET ? "greeting" : "action";
+        gap(word === "action" && !X.intents.length ? "actionNone" : word);
+        s = head + (mark ? FILL_M_A + t(word) + FILL_M_B : "") + tail;
+        continue;
+      }
+      tail = tail.slice(after[0].length);
+      const line = head.slice(head.lastIndexOf("\n") + 1), rest = tail.split("\n")[0];
+      if (REMAINS.test(line + rest)) {
+        head = head.slice(0, head.length - line.length);
+        tail = tail.slice(rest.length).replace(/^\s*\n/, "");
+        if (!tail) head = head.replace(/\s+$/, "");
+      } else if (!rest) head = head.replace(/[^\S\n]+$/, "");
+      s = head + tail.replace(/^([\u0001"'“„«(\[]*)(\p{Ll})/u, raised);
+    }
+    return s;
+  }
   function greetedBy(before, X) {
     const team = catalogVariable("GREET", X.vars || null);
     const own = (team && team.rules || []).flatMap((r) => Object.values(r && r.write || {})).map((w) => String(w).trim()).filter((w) => !w.includes("{"));
-    const words = HELLOS.concat(own, ...Object.values(X.greet || {})).filter(Boolean).map((w) => String(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).sort((a, b) => b.length - a.length);
+    const words = HELLOS.concat(NO_GREET, own, ...Object.values(X.greet || {})).filter(Boolean).map((w) => String(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).sort((a, b) => b.length - a.length);
     return new RegExp("(?:^\\s*" + BULLET + '|[.!?…]\\s\\s*)(?:["\\u201C\\u201E\\u2018\\u00AB(]|\\p{Extended_Pictographic}\\uFE0F?\\s*)*(?:' + words.join("|") + ")\\s*,?\\s*$", "iu").test(before);
   }
   function dropName(s, token, X) {
@@ -18263,7 +18332,7 @@ What is typed here stays in this browser.`;
       const closing = address && /[^\s,]\s*,\s*$/.test(before) && CLOSING_END.test(after);
       const opening = address && !ABBREVIATED.test(before) && OPENS_SENTENCE.test(before) && /^\s*[,!]/.test(after);
       if (opening && !greeted) {
-        tail = tail.replace(/^((?:<[^<>]*>)*)\s*[,!]\s*/, "$1").replace(/^((?:<[^<>]*>|["'“„(])*)(\p{Ll})/u, (_, lead, c) => lead + c.toLocaleUpperCase());
+        tail = tail.replace(/^((?:<[^<>]*>)*)\s*[,!]\s*/, "$1").replace(/^((?:<[^<>]*>|["'“„(])*)(\p{Ll})/u, raised);
       } else {
         if (!greeted && !closing) hole = true;
         if (token !== "NAME" || greeted) head = head.replace(/,?[ \t]*((?:<[^<>]*>)*)$/, "$1");
@@ -18287,6 +18356,11 @@ What is typed here stays in this browser.`;
       VAR_DEPTH--;
     }
   }
+  function greetWritten(def, m, L, F, X) {
+    const i = varRuleAt(def, F), rule = i > -1 ? def.rules[i] : null;
+    const unworded = rule && rule.write && typeof rule.write[L] !== "string" && varWordsOf(rule, L, X.langs[0]);
+    return unworded ? greeting(L, X) : varWritten(def, m, L, F, X);
+  }
   function fillVariables(s, m, L, M2, facts, X) {
     const vars = X.vars || null;
     return s.replace(VAR_TOKEN_RE, (raw, name, arg) => {
@@ -18301,8 +18375,11 @@ What is typed here stays in this browser.`;
       if (!vars || name === "SCENARIO_INSTRUMENTAL" || name === "PAX" || name === "NAME_VOCATIVE" || name === "NAME_GENITIVE" || name === "NAME_NOMINATIVE") return raw;
       const def = catalogVariable(name, vars);
       if (!def) return raw;
-      const written = varWritten(def, m, L, facts(), X);
-      if (!written) noteBlank(name, true, X);
+      const written = name === "GREET" ? greetWritten(def, m, L, facts(), X) : varWritten(def, m, L, facts(), X);
+      if (!written) {
+        if (name === "GREET") return NO_GREET;
+        noteBlank(name, true, X);
+      }
       return M2(written, varMark(name));
     });
   }
@@ -18311,6 +18388,7 @@ What is typed here stays in this browser.`;
     X = X || deskContext();
     const L = X.langs.indexOf(inL) > -1 ? inL : cardLang(m, X.langs, X.lang);
     s = s.replace(FILL_STRIP, "");
+    if (!VAR_DEPTH) s = s.replace(/[\u0005\u0006]/g, "");
     const MISS = mark ? ((name) => FILL_M_A + name + FILL_M_B) : (() => "");
     const M2 = mark ? ((v, name) => {
       const t2 = String(v == null ? "" : v);
@@ -18328,6 +18406,9 @@ What is typed here stays in this browser.`;
       });
       s = s.replace(/\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/g, (_, arg) => M2(pick(arg), varMark("SCENARIO_INSTRUMENTAL")));
     }
+    const hello = greeting(L, X);
+    if (!hello) s = s.replace(/\{GREET\}/g, NO_GREET);
+    s = s.replace(/\u0005[ \t]+(?=\{(?:PAX|NAME(?:_[A-Z]+)?)\})/g, NO_GREET + ", ");
     const nameless = !formatPaxName(X.pax);
     const without = (token, label2) => {
       if (mark) {
@@ -18341,7 +18422,7 @@ What is typed here stays in this browser.`;
     if (!nameless) s = s.replace(/\{NAME\}/g, () => M2(formatPaxName(X.pax), t("customer's name")));
     else if (mark) s = s.replace(/\{NAME\}/g, () => MISS(t("customer's name")));
     else without("NAME");
-    s = s.replace(/\{GREET\}/g, () => M2(greeting(L, X), varMark("GREET")));
+    s = s.replace(/\{GREET\}/g, () => M2(hello, varMark("GREET")));
     s = s.replace(/\{DAYPART:([^}]*)\}/g, (_, body) => {
       const parts2 = String(body).split("|");
       const p = dayPart(X);
@@ -18398,7 +18479,10 @@ What is typed here stays in this browser.`;
       s = s.replace(/([ \t]*)\{ROLE\}[ \t]*(?=[,.;:!?])/g, (_, sp) => mark ? (sp ? " " : "") + MISS(t("role")) : "");
       s = s.replace(/\{ROLE\}\s*/g, mark ? MISS(t("role")) + " " : "");
     }
-    s = s.replace(/\{ACTION\}/g, () => M2(commentPartCmt(L, noActionText(L), X), varMark("ACTION")));
+    s = s.replace(/\{ACTION\}/g, () => {
+      const done = commentPartCmt(L, noActionText(L), X);
+      return done ? M2(done, varMark("ACTION")) : NO_ACTION;
+    });
     s = s.replace(/\{SCENARIO_NOMINATIVE\}/g, () => {
       const topic = commentPartTopic(L, X);
       if (!topic) noteBlank("SCENARIO_NOMINATIVE", false, X);
@@ -18411,14 +18495,16 @@ What is typed here stays in this browser.`;
       if (it && L === "pl") s = s.replace(SCENARIO_PREPOSITION, (_, prep, sp) => scenarioPreposition(prep, it) + sp);
       s = s.replace(/\{SCENARIO_INSTRUMENTAL\}/g, () => M2(it, varMark("SCENARIO_INSTRUMENTAL")));
     }
-    return s;
+    return VAR_DEPTH ? s : dropUnsaid(s, mark, X);
   }
   function fillForCopy(s, m, inL, X) {
     X = X || deskContext();
     const was = GAPS, found = /* @__PURE__ */ new Set();
     GAPS = found;
     try {
-      return { text: fill(s, m, 0, inL, X), gap: GAP_ORDER.find((k) => found.has(k)) || "" };
+      const text = fill(s, m, 0, inL, X);
+      if (!text.trim() && String(s == null ? "" : s).trim()) found.add("empty");
+      return { text, gap: GAP_ORDER.find((k) => found.has(k)) || "" };
     } finally {
       GAPS = was;
     }
@@ -18442,6 +18528,7 @@ What is typed here stays in this browser.`;
     const other = CONTENT_LANGS.filter((l) => l !== uiLang())[0] || CONTENT_LANGS[0];
     const altArr = intentArr("clause", other) || intentArr("clause", CONTENT_LANGS[0]) || [];
     const altTopic = intentArr("topic", other) || intentArr("topic", CONTENT_LANGS[0]) || [];
+    const rest = CONTENT_LANGS.filter((l) => l !== uiLang() && l !== other).flatMap((l) => [intentArr("clause", l) || [], intentArr("topic", l) || []]);
     const removed = new Set(pack.intentRemoved || []);
     const catOf = primaryCatKeys();
     const rows = intentOrder.filter((i) => !removed.has(intentIdAt(i))).filter((i) => includeHidden || !isIntentHiddenIdx(i)).map((i) => ({
@@ -18449,6 +18536,7 @@ What is typed here stays in this browser.`;
       clause: intentClauseUi(i) || "",
       alt: altArr[i] || "",
       also: String(altTopic[i] || "").trim(),
+      more: rest.map((a) => a[i] || "").join(" ").trim(),
       cat: catOf.get(intentIdAt(i)) || "",
       kw: kwByIntent[i] || null,
       idx: i,
@@ -18501,16 +18589,20 @@ What is typed here stays in this browser.`;
     return foldDiacritics(parts2.map((x) => String(x == null ? "" : x)).join(" ").toLowerCase()).replace(/\s+/g, " ").trim();
   }
   var cardStaticHayCache = /* @__PURE__ */ new WeakMap();
+  function cardBodies(m) {
+    return searchLangs().map((l) => m[cardFieldKey("body", l)]);
+  }
   function cardStaticHay(m) {
     const hit = cardStaticHayCache.get(m);
     if (hit) return hit;
+    const bodies = cardBodies(m);
     const st = {
       title: normHay(cardFieldKeys("t").map((k) => m[k])),
       keys: normHay(CARD_SHARED_FIELDS.map((k) => m[k])),
       /* bodyA and bodyB straddle the live copies so the assembled body keeps the ORIGINAL
          part order - raw, expanded, filled, note. Any other split reorders the text and
          changes which substrings span a boundary, and hay.indexOf reads across boundaries. */
-      bodyA: normHay([m.en, m.pl, expandSearchPlaceholders(m.en), expandSearchPlaceholders(m.pl)]),
+      bodyA: normHay(bodies.concat(bodies.map(expandSearchPlaceholders))),
       bodyB: normHay(cardFieldKeys("note").map((k) => m[k]))
     };
     cardStaticHayCache.set(m, st);
@@ -18525,8 +18617,9 @@ What is typed here stays in this browser.`;
     if (key != null && st.liveKey === key) return st.live;
     const live = [];
     try {
-      if (m.en) live.push(fill(m.en, m));
-      if (m.pl) live.push(fill(m.pl, m));
+      cardBodies(m).forEach((b) => {
+        if (b) live.push(fill(b, m));
+      });
     } catch (_) {
     }
     const hay = normHay(live);
@@ -18720,6 +18813,9 @@ What is typed here stays in this browser.`;
   }
   function affinityStop(l) {
     return CATALOG_STOP && CATALOG_STOP[l] || AFFINITY_STOP;
+  }
+  function catalogStopWords(l) {
+    return Object.keys(CATALOG_STOP && CATALOG_STOP[l] || {});
   }
   var AFFINITY_FULL_SHARE = 0.1;
   var AFFINITY_MAX_SHARE = 0.25;
@@ -19629,6 +19725,7 @@ What is typed here stays in this browser.`;
     const h = eHost();
     if (!h || typeof h.chooseOwnSave !== "function" || typeof h.writeOwnSave !== "function") return null;
     const chosen = await Promise.resolve(h.chooseOwnSave(String(title || "")));
+    if (chosen && chosen.refused) return { canceled: false, ok: false, refused: true, saved: [] };
     if (!chosen || !chosen.dir) return { canceled: true };
     const saved = [];
     try {
@@ -21437,7 +21534,7 @@ What is typed here stays in this browser.`;
     });
     return n;
   }
-  var CAT_MAPS = ["catLabels", "catLabelsPl", "catRoles", "catIcons", "catColors"];
+  var CAT_MAPS = ["catRoles", "catIcons", "catColors"];
   function rekeyOldShelves(cats2) {
     const to = (k) => k && !cats2[k] && cats2["t-" + k] ? "t-" + k : k;
     let n = 0;
@@ -21449,7 +21546,7 @@ What is typed here stays in this browser.`;
     };
     (pack.custom || []).forEach(move);
     Object.keys(pack.overrides || {}).forEach((id) => move(pack.overrides[id]));
-    CAT_MAPS.forEach((name) => {
+    CAT_MAPS.concat(Object.keys(pack).filter((f) => f.startsWith("catLabels"))).forEach((name) => {
       const o = pack[name] || {};
       Object.keys(o).forEach((k) => {
         const k2 = to(k);
@@ -21633,7 +21730,10 @@ What is typed here stays in this browser.`;
       const k = m && m.c;
       if (!k || cats2[k] || pack.customCats[k]) return;
       pack.customCats[k] = pack.catLabels[k] || BASE_CATS[k] || k;
-      if (CAT_LABELS_PL[k] && !pack.catLabelsPl[k]) pack.catLabelsPl[k] = CAT_LABELS_PL[k];
+      Object.keys(CAT_LABELS_BY_LANG).forEach((l) => {
+        const name = CAT_LABELS_BY_LANG[l][k], bag = catPackKey(l);
+        if (name && !(pack[bag] || {})[k]) (pack[bag] || (pack[bag] = {}))[k] = name;
+      });
     });
   }
   var takenFor = /* @__PURE__ */ new WeakMap();
@@ -22055,7 +22155,7 @@ What is typed here stays in this browser.`;
       b.later ? t("The team's signature cannot be trusted.") : "",
       who ? put(t("Notify the team leader, {NAME}."), { NAME: who }) : t("Notify the team leader.")
     )];
-    return [t("Updates are paused"), join(stays, b.ended ? t("This team has ended. Its members were moved to another team leader.") : who ? put(t("The team leader, {NAME}, has been notified."), { NAME: who }) : t("The team leader has been notified."))];
+    return [t("Updates are paused"), join(stays, b.ended ? t("This team has ended. Its members were moved to another team leader.") : b.unknown && who ? put(t("The team leader, {NAME}, has been notified."), { NAME: who }) : "")];
   }
   function showBlock(byPress) {
     const b = blockNow();
@@ -22064,7 +22164,7 @@ What is typed here stays in this browser.`;
       b.read = true;
       if (b.seen) b.seen();
     };
-    open("block", "<h3>" + esc(w[0]) + '</h3><p class="e-rv-sub">' + esc(w[1]) + "</p>", [{ word: t("Close"), main: true, run: seen }], byPress, seen);
+    open("block", "<h3>" + esc(w[0]) + "</h3>" + (w[1] ? '<p class="e-rv-sub">' + esc(w[1]) + "</p>" : ""), [{ word: t("Close"), main: true, run: seen }], byPress, seen);
   }
   function revisionBlocked(of, state) {
     const was = blocks[of];
@@ -22806,7 +22906,7 @@ What is typed here stays in this browser.`;
     if (v.step === "grace" && (v.until === null || v.readOnly === null)) return null;
     return { step: v.step, until: v.until, readOnly: v.readOnly, swept: v.swept, seen: v.seen === true };
   }
-  var LAPSE_LINE = "The team is paused. The team leader has been notified.";
+  var LAPSE_LINE = "The team is paused.";
   function lapseNote(lapse) {
     if (lapse && lapse.step === "ended") return t("This team has ended. Its members were moved to another team leader.");
     return t(LAPSE_LINE);
@@ -22827,6 +22927,7 @@ What is typed here stays in this browser.`;
     revisionBlocked("paused", l ? {
       key: lapseKey(l),
       ended: l.lapse.step === "ended",
+      unknown: l.lapse.step === "unknown",
       read: l.lapse.seen,
       seen: () => joinAsk("lapse-seen", l.team, l.lapse.step)
     } : null);
@@ -30440,15 +30541,15 @@ What is typed here stays in this browser.`;
   function builtinNone() {
     return !meaningLive() || !meaning.cards.length && !meaning.intents.length;
   }
-  function catEnOf(key) {
+  function catMainOf(key) {
     const over = pack.catLabels && pack.catLabels[key];
     if (over) return String(over).trim();
     return String(BASE_CATS[key] || "").trim();
   }
-  function catPlOf(key) {
-    const over = pack.catLabelsPl && pack.catLabelsPl[key];
-    if (over) return String(over).trim();
-    return String(CAT_LABELS_PL[key] || "").trim();
+  function catNameOf(key, l) {
+    if (l === CONTENT_LANGS[0]) return "";
+    const own = pack[catPackKey(l, CONTENT_LANGS[0])];
+    return String(own && own[key] || catCatalogLabel(l, key) || "").trim();
   }
   function joinParts2(parts2) {
     const out = [];
@@ -30461,21 +30562,23 @@ What is typed here stays in this browser.`;
   function searchPassages() {
     const out = [];
     const list2 = cards || [];
+    const langs = searchLangs(), many = langs.length > 2;
     for (let i = 0; i < list2.length; i++) {
       const m = list2[i];
       if (!m || m.id == null) continue;
-      for (let pass = 0; pass < 2; pass++) {
-        const pl = pass === 1;
-        const title = String(pl ? m.tPl || "" : m.t || "").trim();
-        const body = expandSearchPlaceholders(pl ? m.pl : m.en);
-        const note = String(pl ? m.notePl || "" : m.note || "").trim();
-        const keys = String(m.k || "").trim();
-        const catEn = catEnOf(m.c);
-        const catPl = catPlOf(m.c);
-        const catOwn = pl && catPl && catPl !== catEn ? catPl : "";
-        const classText = joinParts2([title, keys, catEn, catOwn, body, note]);
+      const keys = String(m.k || "").trim();
+      const catMain = catMainOf(m.c);
+      for (let j = 0; j < langs.length; j++) {
+        const l = langs[j];
+        const title = String(m[cardFieldKey("t", l)] || "").trim();
+        const body = expandSearchPlaceholders(m[cardFieldKey("body", l)]);
+        const note = String(m[cardFieldKey("note", l)] || "").trim();
+        if (many && j && !title && !body.trim() && !note) continue;
+        const own = many || j ? catNameOf(m.c, l) : "";
+        const catOwn = own && own !== catMain ? own : "";
+        const classText = joinParts2([title, keys, catMain, catOwn, body, note]);
         if (!classText) continue;
-        const searchBody = joinParts2([keys, catEn, catOwn, body, note]);
+        const searchBody = joinParts2([keys, catMain, catOwn, body, note]);
         out.push({
           surface: "card",
           id: String(m.id),
@@ -30486,8 +30589,7 @@ What is typed here stays in this browser.`;
     const n = intentCount();
     for (let i = 0; i < n; i++) {
       const id = String(intentIdAt(i));
-      for (let pass = 0; pass < 2; pass++) {
-        const lang2 = pass === 0 ? "en" : "pl";
+      for (const lang2 of langs) {
         const topic = String(intentFieldAt(i, "topic", lang2) || "").trim();
         const clause = String(intentFieldAt(i, "clause", lang2) || "").trim();
         if (!topic && !clause) continue;
@@ -30508,11 +30610,12 @@ What is typed here stays in this browser.`;
   function cheapStamp() {
     let n = 0, chars = 0, labels = 5381;
     const list2 = cards || [];
+    const fields = cardStorageKeys();
     for (let i = 0; i < list2.length; i++) {
       const m = list2[i];
       if (!m) continue;
       n++;
-      chars += String(m.t || "").length + String(m.tPl || "").length + String(m.en || "").length + String(m.pl || "").length + String(m.k || "").length + String(m.note || "").length + String(m.notePl || "").length;
+      for (let f = 0; f < fields.length; f++) chars += String(m[fields[f]] || "").length;
     }
     const keys = Object.keys(BASE_CATS);
     for (let i = 0; i < keys.length; i++) {
@@ -30520,8 +30623,7 @@ What is typed here stays in this browser.`;
       labels = mixHash(k, labels);
       labels = mixHash(BASE_CATS[k], labels);
       labels = mixHash(pack.catLabels && pack.catLabels[k], labels);
-      labels = mixHash(pack.catLabelsPl && pack.catLabelsPl[k], labels);
-      labels = mixHash(CAT_LABELS_PL[k], labels);
+      for (let j = 1; j < CONTENT_LANGS.length; j++) labels = mixHash(catNameOf(k, CONTENT_LANGS[j]), labels);
     }
     return String(ePackEpoch) + "|" + n + "|" + chars + "|" + labels.toString(16) + "|" + intentCount();
   }
@@ -30770,7 +30872,7 @@ What is typed here stays in this browser.`;
     const count = intentCount();
     for (let i = 0; i < count; i++) {
       const words = [];
-      for (const lang2 of ["en", "pl"]) for (const f of ["topic", "clause"]) words.push(...splitWords(intentFieldAt(i, f, lang2)));
+      for (const lang2 of CONTENT_LANGS) for (const f of ["topic", "clause"]) words.push(...splitWords(intentFieldAt(i, f, lang2)));
       const n = reach(words);
       if (n) intents.push({ id: String(intentIdAt(i)), n, i });
     }
@@ -30882,7 +30984,7 @@ What is typed here stays in this browser.`;
     return 4;
   }
   function railScore(r, terms) {
-    const hay = foldDiacritics((String(r.t || "") + " " + String(r.clause || "") + " " + String(r.alt || "") + " " + String(r.also || "")).toLowerCase());
+    const hay = foldDiacritics((String(r.t || "") + " " + String(r.clause || "") + " " + String(r.alt || "") + " " + String(r.also || "") + " " + String(r.more || "")).toLowerCase());
     const words = splitWords(hay);
     let s = 0;
     for (const t2 of terms) {
@@ -32280,74 +32382,6 @@ What is typed here stays in this browser.`;
     wireCardMargin: () => wireCardMargin
   });
 
-  // src/modules/lang-tabs.js
-  var lang_tabs_exports = {};
-  __export(lang_tabs_exports, {
-    langEndonym: () => langEndonym,
-    langFieldId: () => langFieldId,
-    langFocus: () => langFocus,
-    langPane: () => langPane,
-    langTabs: () => langTabs,
-    markMissing: () => markMissing,
-    wireLangTabs: () => wireLangTabs
-  });
-  function langTabs() {
-    return '<div class="lang-tabs" role="tablist" title="' + esc(t("Switch the language being edited") + " · " + formatActionChord("edPrevLang") + " / " + formatActionChord("edNextLang")) + '"><span class="lang-tabs-lab">' + esc(t("Editing")) + "</span>" + CONTENT_LANGS.map((l, i) => '<button type="button" role="tab" data-i18n-skip data-l="' + esc(l) + '"' + (i ? ' data-alt="1"' : ' class="on"') + ">" + esc(langEndonym(l)) + "</button>").join("") + "</div>";
-  }
-  function langPane(l, i, body) {
-    return '<div class="lang-pane' + (i ? "" : " on") + '" data-l="' + esc(l) + '">' + body + "</div>";
-  }
-  function langFieldId(prefix, field, l) {
-    return prefix + "_" + field + "_" + l;
-  }
-  function markMissing(el, ev) {
-    if (!el || el.classList.contains("is-missing")) return;
-    const kind2 = ev || "input";
-    el.classList.add("is-missing");
-    const fold2 = el.closest ? el.closest("details.mf-fold") : null;
-    if (fold2) fold2.classList.add("mf-missing");
-    const clear = () => {
-      el.classList.remove("is-missing");
-      el.removeEventListener(kind2, clear);
-      if (fold2 && !fold2.querySelector(".is-missing")) fold2.classList.remove("mf-missing");
-    };
-    el.addEventListener(kind2, clear);
-  }
-  function langFocus(id, l) {
-    const el = document.getElementById(id);
-    const pane = el && el.closest ? el.closest(".lang-pane") : null;
-    const strip = pane && pane.parentNode ? pane.parentNode.querySelector(".lang-tabs") : null;
-    const b = strip ? strip.querySelector('button[data-l="' + cssEsc(l) + '"]') : null;
-    if (b) b.click();
-    if (!el) return;
-    el.focus();
-    markMissing(el);
-  }
-  function wireLangTabs() {
-    document.addEventListener("click", (e) => {
-      const b = e.target && e.target.closest && e.target.closest(".lang-tabs button[data-l]");
-      if (!b) return;
-      const strip = b.closest(".lang-tabs"), l = b.getAttribute("data-l");
-      const tabs2 = Array.prototype.slice.call(strip.querySelectorAll("button[data-l]"));
-      const was = tabs2.findIndex((x) => x.classList.contains("on")), now = tabs2.indexOf(b);
-      const still = mgReduceMotion();
-      const dir = still || was < 0 || now === was ? "" : now > was ? "lang-in-next" : "lang-in-prev";
-      tabs2.forEach((x) => x.classList.toggle("on", x === b));
-      const scope = strip.parentNode;
-      if (scope) scope.querySelectorAll(".lang-pane[data-l]").forEach((p) => {
-        if (p.parentNode !== scope) return;
-        const on = p.dataset.l === l;
-        p.classList.remove("lang-in-next", "lang-in-prev");
-        p.classList.toggle("on", on);
-        if (on && dir) p.classList.add(dir);
-      });
-    }, true);
-  }
-  var LANG_ENDONYM = { en: "English", pl: "Polski", uk: "Українська" };
-  function langEndonym(l) {
-    return LANG_ENDONYM[l] || String(l || "").toUpperCase();
-  }
-
   // src/modules/token-bubble.js
   var TOK_REST_MS = 400;
   var TOK_NAME = /^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
@@ -32745,7 +32779,7 @@ What is typed here stays in this browser.`;
     return m ? m[1] : "";
   }
   function marginTab(l) {
-    return '"' + langEndonym(l) + '"';
+    return '"' + langName(l) + '"';
   }
   function marginHeading(f, known) {
     if (f.kind === "mark") return marginMarkWords(f.raw);
@@ -33920,7 +33954,7 @@ What is typed here stays in this browser.`;
     return (m && m.seq ? t("Step {N} has no {LANG} text, so nothing was copied.") : t("Alternative {N} has no {LANG} text, so nothing was copied.")).replace("{N}", String((vi | 0) + 1)).replace("{LANG}", String(lang2 || "").toUpperCase());
   }
   function notReadyMsg(m, gap2, lang2) {
-    const line = gap2 === "scenario" ? t("Not ready: {TITLE} needs a scenario, and none is chosen yet. Choose one, then copy again.") : gap2 === "scenarioWords" ? t("Not ready: {TITLE} needs a scenario in {LANG}, and the chosen one has no {LANG} words. Choose another, then copy again.") : gap2 === "name" ? t("Not ready: {TITLE} needs the customer's name, and none is typed yet. Type it, then copy again.") : gap2 === "gender" ? t("Not ready: {TITLE} needs the customer's gender, and it is still open. Choose it beside the customer's name, then copy again.") : gap2 === "agent" ? t("Not ready: {TITLE} needs your name, and none is set yet. Set it in Settings, then copy again.") : t("Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.");
+    const line = gap2 === "scenario" ? t("Not ready: {TITLE} needs a scenario, and none is chosen yet. Choose one, then copy again.") : gap2 === "scenarioWords" ? t("Not ready: {TITLE} needs a scenario in {LANG}, and the chosen one has no {LANG} words. Choose another, then copy again.") : gap2 === "name" ? t("Not ready: {TITLE} needs the customer's name, and none is typed yet. Type it, then copy again.") : gap2 === "gender" ? t("Not ready: {TITLE} needs the customer's gender, and it is still open. Choose it beside the customer's name, then copy again.") : gap2 === "agent" ? t("Not ready: {TITLE} needs your name, and none is set yet. Set it in Settings, then copy again.") : gap2 === "greeting" ? t("Not ready: {TITLE} needs a greeting in {LANG}, and the catalog has none. Edit the reply, then copy again.") : gap2 === "action" ? t("Not ready: {TITLE} needs an action in {LANG}, and the chosen scenario has none. Edit the reply, then copy again.") : gap2 === "actionNone" ? t("Not ready: {TITLE} needs an action in {LANG}, and the catalog has none. Edit the reply, then copy again.") : gap2 === "empty" ? t("Not ready: {TITLE} has nothing to copy in {LANG}. Edit the reply, then copy again.") : t("Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.");
     return line.split("{LANG}").join(String(lang2 || "").toUpperCase()).split("{TITLE}").join(cardTitle(m));
   }
   function readyText(m, raw, lang2) {
@@ -33982,7 +34016,8 @@ What is typed here stays in this browser.`;
     cardH += '<span class="cacts">' + (folded ? "" : rewordButtonHtml()) + (_note ? '<button type="button" data-act="note" title="' + esc(t("Internal note")) + '" aria-label="' + esc(t("Internal note")) + '" aria-expanded="false">' + _svg("ic", _NOTE) + "</button>" : "") + '<button type="button" data-act="edit" title="' + esc(t("Edit this reply")) + '" aria-label="' + esc(t("Edit this reply")) + '">' + ICON_EDIT + "</button>" + shareButtonHtml(m) + flagButtonHtml(String(m.id || "")) + hideBtn + foldBtn + '<button type="button" class="star-btn' + (fav ? " on" : "") + '" data-act="fav" title="' + esc(favTip) + '" aria-label="' + esc(favTip) + '" aria-pressed="' + (fav ? "true" : "false") + '">' + (fav ? ICON_STAR_ON : ICON_STAR_OFF) + "</button></span></div>";
     if (folded) return { cardH: cardH + flagLineHtml(String(m.id || "")) + "</div>", hitBadge, catBadge };
     const _L = cardLang(m);
-    const ps = parts(m, _L), cls = _L === CONTENT_LANGS[0] ? "" : " plx", edDiff = rw ? rewordDiffParts(m, _L, ps, rw) : editionDiffParts(m, _L, ps);
+    const standIn = _L !== (CONTENT_LANGS.indexOf(m.lockLang) > -1 ? m.lockLang : lang);
+    const ps = parts(m, _L), cls = (_L === CONTENT_LANGS[0] ? "" : " plx") + (standIn ? " standin" : ""), edDiff = rw ? rewordDiffParts(m, _L, ps, rw) : editionDiffParts(m, _L, ps);
     if (ps.length) {
       const many = ps.length > 1, word = m.seq ? t("STEP") : _L.toUpperCase();
       cardH += ps.map((p, vi) => {
@@ -36037,8 +36072,8 @@ What is typed here stays in this browser.`;
   var LICENSOR = { en: "Licensor: Stardust Maxim Gwiazda, NIP 5242711262, Poland.", pl: "Licencjodawca: Stardust Maxim Gwiazda, NIP 5242711262, Polska." };
   var STARDUST_URL = "https://stardustcore.com";
   var MAKER = { en: "Made by {STARDUST}.", pl: "Etiuda. Tworzy ją {STARDUST}." };
-  var TERMS = { en: "Free for your own affairs; at work, each person has a subscription of their own.", pl: "Do własnych spraw bezpłatnie; w pracy każda osoba ma własną subskrypcję." };
-  var EULA = { en: "Etiuda End-User Licence Agreement\n\nStardust Maxim Gwiazda, NIP 5242711262, Poland. This licence covers Etiuda: its two programs, Etiuda Desk and Etiuda Studio.\n\nThe licence. Etiuda is licensed to you, not sold: the right to install and use the software on the terms below. This licence governs each program as it is installed from its installer. The Etiuda Source-Available Licence 1.0 governs the published source, and each keeps to its own.\n\nSeats. A licence covers one named person and up to three devices they work on. An organisation holds a licence for each person who uses the software. Etiuda Studio is covered by the licence that includes it, held for each author an organisation names.\n\nPersonal use and work. Etiuda is free for your own affairs. A licence is bought when the software is used for work, whether for an employer, a client, or a business of your own.\n\nTrial. An organisation may use Etiuda in full for fourteen days to see whether it suits the work. After that a licence is bought, or the software is removed.\n\nUpdates. A licence carries the versions released in the twelve months after purchase, and the last of those stays in use without limit of time. Etiuda does not update itself.\n\nPrivacy. Neither Etiuda Desk nor Etiuda Studio sends an organisation's catalogs, its replies or its conversations with customers to us or to anyone else unless they are first encrypted on the computer that sends them, except to an AI service the organisation itself sets up in Etiuda Studio's settings or by machine policy. Etiuda Desk's Settings name what it sends to that service, and it sends nothing while that use is turned off. Etiuda Studio sends that service an organisation's text only when a team leader starts a job and selects Send: old replies to bring in, with the names of the catalog's categories and scenarios; a reply to put into its other language, with replies of the same catalog already written in that language; or a short description to draft a new reply from, with the names of the catalog's categories and scenarios and, where a category is chosen, its replies. Before each send it shows what will be sent and where, and it sends nothing while no service is set up. A team's files travel through our servers, sealed on the team's own computers before they are sent. Outside the sealed files, the servers that carry them see only: identifiers, random or derived under a key those servers do not hold, for the team, the team leader's key, each person on the licence and their store, and the licence itself, from which those servers cannot work out a name, a number or a seat's code, though some stay the same across one leader's or one person's teams; the public keys of the team's devices and of whoever its leader lets publish a catalog there, what kind of seat each holds, and which were released and when; whether the licence is paid or on trial, whether it counts seats, when a seat on it was last confirmed and whether the team leader's seat has been given up; what kind each message is and which of the team's devices it is for; which file replaces or deletes which, and how many files each device has sent; for a catalog published there by somebody other than the team's leader, an identifier of that catalog and the number of each revision; each file's size rounded up and when it was sent; and the IP address and time of each connection, and so how often each device writes. The signed pass that comes with the licence and admits the team to those servers carries some of these, and holds no name, no email address and no payment details. Our licence service keeps the name and email address of each person who signs in, so that it can admit them, and a record of who leads each team, of who is on it and since when, which that team's leader can see, and of what the licence's administrators change and who changed it. Our licence service also keeps a small copy of the sign-in account's picture, where there is one, as part of the account's identifying data, and deletes it when it deletes the account's name. It also keeps, encrypted, the keys that open each team's files, each person's synced files and each team leader's signing key. It gives a team's keys only to the people on that team, and a person's keys only to that person, when they sign in; so we hold what opens all of these. It also keeps, encrypted, the name a team leader gives a team, and shows it to the licence's owner and administrators, to its other team leaders, to a leader giving up or taking over the team or some of its people, to the people on it, to the leader of another team that a person leaves to join it by invitation, and to those invited to it, asking to join it or choosing a team to join, and to those a licence's administrator adds to it, moves to it or takes off it. When a team leader offers a catalog to a team led by somebody else, the service keeps that catalog's name, encrypted, and shows it to the catalog's author, to that team's leader and to the licence's owner and administrators. It receives no catalog. If the owner of an organisation's licence has not signed in for 45 days, a co-administrator of that licence may ask to become its owner. Our licence service then emails the owner, and ownership passes to the co-administrator unless the owner signs in within 7 days. With sync across computers turned on, a person's own catalogs, their changes to catalogs and their settings travel between that person's computers through our servers, sealed on the computer that sends them. A team leader's signing key, teams and lists of people travel in the same way, also when sync is turned off. The files are stored in the European Union and may pass, still sealed, through Cloudflare's network elsewhere. When and why the programs connect to us is set out in the privacy notice on etiuda.dev.\n\nTransfer. A licence stays with the person named on it and may not be sold, rented, lent or sublicensed. When that person leaves, an organisation may name a colleague instead.\n\nWarranty. The software is supplied as it stands, without a promise that it fits a particular purpose or runs without fault. Nothing here narrows the rights a consumer holds by law.\n\nLiability. Our liability is limited to what was paid for the licence in the twelve months before the claim; lost profit, lost time and lost or damaged data are excluded. Liability for death or personal injury caused by our negligence, for fraud, and wherever the law forbids a limit, is unlimited.\n\nTermination. The licence ends whenever you remove the software. We may end it if its terms are broken and not put right within thirty days of our asking, and the software is then removed from every device.\n\nGoverning law. Polish law governs this licence. A consumer may bring a claim before the courts of their own country; other claims go to the courts of the seller's registered seat.\n\nBuilt-in model. When this installer includes the built-in suggestion model, that model is EmbeddingGemma 2, Google DeepMind, Apache 2.0. The conversion to ONNX and the quantisation, made by Maxim Gwiazda on 9 November 2026, modify the original weights. The program does not fetch the model. An install without it suggests from matching words alone.\n\nThe model is published under the Apache Licence 2.0. Its text follows.\n\nApache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n\"License\" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.\n\n\"Licensor\" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.\n\n\"Legal Entity\" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, \"control\" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.\n\n\"You\" (or \"Your\") shall mean an individual or Legal Entity exercising permissions granted by this License.\n\n\"Source\" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.\n\n\"Object\" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.\n\n\"Work\" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).\n\n\"Derivative Works\" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.\n\n\"Contribution\" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, \"submitted\" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as \"Not a Contribution.\"\n\n\"Contributor\" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:\n\n(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and\n\n(b) You must cause any modified files to carry prominent notices stating that You changed the files; and\n\n(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and\n\n(d) If the Work includes a \"NOTICE\" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.\n\nYou may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS\n\nEtiuda is a trademark of Maxim Gwiazda.\n", pl: "Umowa licencyjna użytkownika końcowego Etiudy\n\nStardust Maxim Gwiazda, NIP 5242711262, Polska. Licencja obejmuje Etiudę: jej dwa programy, Etiudę Desk i Etiudę Studio.\n\nLicencja. Etiuda jest licencjonowana, a nie sprzedawana: to prawo do zainstalowania i używania oprogramowania na warunkach poniżej. Ta licencja reguluje każdy z programów zainstalowany z jego instalatora. Opublikowany kod źródłowy reguluje Licencja Etiuda Source-Available 1.0, a każdy z tych dokumentów zostaje przy swoim.\n\nStanowiska. Licencja obejmuje jedną wskazaną z imienia i nazwiska osobę oraz do trzech urządzeń, na których ta osoba pracuje. Organizacja ma licencję dla każdej osoby, która korzysta z oprogramowania. Etiuda Studio jest objęta licencją, która ją zawiera, po jednej na każdego autora wskazanego przez organizację.\n\nUżytek własny i praca. Do własnych spraw Etiuda jest bezpłatna. Licencję kupuje się wtedy, gdy oprogramowanie służy pracy: dla pracodawcy, dla klienta albo we własnej firmie.\n\nOkres próbny. Organizacja może korzystać z pełnej Etiudy przez czternaście dni i sprawdzić, czy narzędzie odpowiada jej pracy. Potem kupuje licencję albo usuwa oprogramowanie.\n\nAktualizacje. Licencja obejmuje wersje wydane w ciągu dwunastu miesięcy od zakupu, a ostatnia z nich zostaje do używania bez ograniczenia w czasie. Etiuda nie aktualizuje się sama.\n\nPrywatność. Ani Etiuda Desk, ani Etiuda Studio nie wysyłają do nas ani do nikogo innego katalogów organizacji, jej odpowiedzi ani rozmów z klientami bez wcześniejszego zaszyfrowania na komputerze, z którego są wysyłane, z wyjątkiem usługi AI, którą organizacja sama ustawi w ustawieniach Etiudy Studio albo w zasadach grupy. Co Etiuda Desk wysyła do tej usługi, wskazują jej Ustawienia, a gdy to użycie jest wyłączone, nic do niej nie wysyła. Etiuda Studio wysyła do tej usługi treści organizacji tylko wtedy, gdy lider zespołu rozpocznie zadanie i wybierze Wyślij: dawne odpowiedzi do zaimportowania, razem z nazwami kategorii i sytuacji katalogu; odpowiedź do przełożenia na drugi język, razem z odpowiedziami tego samego katalogu już napisanymi w tym języku; albo krótki opis, z którego ma powstać nowa odpowiedź, razem z nazwami kategorii i sytuacji katalogu oraz, jeśli wybrano kategorię, jej odpowiedziami. Przed każdym wysłaniem pokazuje, co i dokąd zostanie wysłane, a gdy żadna usługa nie jest ustawiona, nic nie wysyła. Pliki zespołu przechodzą przez nasze serwery, zapieczętowane jeszcze na komputerach zespołu. Poza zapieczętowanymi plikami serwery, które je przenoszą, widzą tylko: identyfikatory, losowe albo wyprowadzone kluczem, którego te serwery nie znają, dla zespołu, klucza lidera zespołu, każdej osoby na licencji i jej magazynu oraz samej licencji, z których te serwery nie ustalą żadnej nazwy, numeru ani kodu miejsca, choć niektóre są takie same we wszystkich zespołach jednego lidera lub jednej osoby; klucze publiczne urządzeń zespołu i osób, którym jego lider pozwala publikować tam katalog, rodzaj miejsca każdego z nich oraz to, które zwolniono i kiedy; to, czy licencja jest opłacona czy próbna, czy liczy miejsca, kiedy ostatnio potwierdzono na niej miejsce i czy miejsce lidera zespołu zostało zwolnione; rodzaj każdej wiadomości i to, do którego z urządzeń zespołu jest skierowana; to, który plik zastępuje lub usuwa który, i ile plików wysłało każde urządzenie; w przypadku katalogu, który publikuje tam ktoś inny niż lider zespołu, identyfikator tego katalogu i numer każdej wersji; rozmiar każdego pliku zaokrąglony w górę i czas jego wysłania; oraz adres IP i czas każdego połączenia, a z tego także, jak często które urządzenie zapisuje. Podpisana przepustka, która wraz z licencją otwiera zespołowi te serwery, niesie część tych danych i nie zawiera nazwy, adresu e-mail ani danych płatności. Nasza usługa licencyjna przechowuje imię i nazwisko oraz adres e-mail każdej osoby, która się loguje, aby móc ją wpuścić, a także zapis, kto prowadzi każdy zespół oraz kto i od kiedy do niego należy, dostępny dla lidera tego zespołu, oraz zapis zmian wprowadzanych przez administratorów licencji i tego, kto je wprowadził. Nasza usługa licencyjna przechowuje także małą kopię zdjęcia z konta logowania, jeśli je ma, jako część danych identyfikujących konto, i usuwa ją razem z imieniem i nazwiskiem. Przechowuje też, w postaci zaszyfrowanej, klucze do plików każdego zespołu, do zsynchronizowanych plików każdej osoby i do klucza podpisującego każdego lidera zespołu. Klucze zespołu przekazuje tylko osobom z tego zespołu, a klucze danej osoby tylko tej osobie, gdy się zalogują; mamy więc to, co to wszystko otwiera. Przechowuje też, w postaci zaszyfrowanej, nazwę, którą lider nadał zespołowi, i pokazuje ją właścicielowi i administratorom licencji, pozostałym liderom zespołów w tej licencji, liderowi, który oddaje lub przejmuje ten zespół albo część jego członków, członkom tego zespołu, liderowi innego zespołu, z którego ktoś przechodzi do tego na zaproszenie, oraz osobom zaproszonym do tego zespołu, proszącym o przyjęcie lub wybierającym zespół, do którego chcą dołączyć, a także tym, które administrator licencji do niego dodaje lub przenosi albo z niego usuwa. Gdy lider proponuje katalog zespołowi, który prowadzi ktoś inny, usługa przechowuje w postaci zaszyfrowanej nazwę tego katalogu i pokazuje ją jego autorowi, liderowi tego zespołu oraz właścicielowi i administratorom licencji. Nie otrzymuje żadnego katalogu. Jeśli właściciel licencji organizacji nie loguje się od 45 dni, współadministrator tej licencji może poprosić o jej własność. Nasza usługa licencyjna wysyła wtedy właścicielowi e-mail, a własność przechodzi na współadministratora, chyba że właściciel zaloguje się w ciągu 7 dni. Gdy włączona jest synchronizacja między komputerami, własne katalogi danej osoby, jej zmiany w katalogach i jej ustawienia przechodzą między komputerami tej osoby przez nasze serwery, zapieczętowane na komputerze, który je wysyła. Klucz podpisujący lidera zespołu, jego zespoły i listy osób przechodzą tak samo, także przy wyłączonej synchronizacji. Pliki są przechowywane w Unii Europejskiej, a po drodze mogą, nadal zapieczętowane, przejść przez sieć Cloudflare poza nią. Kiedy i po co programy łączą się z nami, opisuje polityka prywatności na etiuda.dev.\n\nPrzeniesienie. Licencja zostaje przy osobie, na którą została wystawiona, i nie podlega sprzedaży, najmowi, użyczeniu ani dalszemu licencjonowaniu. Gdy ta osoba odchodzi, organizacja może wskazać na jej miejsce kogoś innego.\n\nZapewnienia. Oprogramowanie jest udostępniane w takiej postaci, w jakiej jest, bez zapewnienia, że nadaje się do określonego celu albo że działa bez usterek. Nic w tej licencji nie uszczupla praw, które przysługują konsumentowi z mocy prawa.\n\nOdpowiedzialność. Nasza odpowiedzialność ogranicza się do kwoty zapłaconej za licencję w ciągu dwunastu miesięcy przed zgłoszeniem roszczenia; nie obejmuje utraconych korzyści, straconego czasu ani utraty lub uszkodzenia danych. Odpowiedzialność za śmierć lub uszczerbek na zdrowiu wskutek naszego niedbalstwa, za oszustwo oraz wszędzie tam, gdzie prawo nie dopuszcza ograniczenia, pozostaje nieograniczona.\n\nZakończenie. Licencja kończy się, kiedy usuwasz oprogramowanie. Możemy ją zakończyć, jeśli jej warunki zostaną naruszone i naruszenie nie ustanie w ciągu trzydziestu dni od naszego wezwania; wtedy oprogramowanie usuwa się z każdego urządzenia.\n\nPrawo właściwe. Licencję reguluje prawo polskie. Konsument może wnieść sprawę przed sąd swojego kraju; pozostałe sprawy rozpatrują sądy właściwe dla siedziby sprzedawcy.\n\nWbudowany model. Gdy ten instalator zawiera wbudowany model podpowiedzi, jest to EmbeddingGemma 2, Google DeepMind, Apache 2.0. Konwersja do ONNX i kwantyzacja, wykonane przez Maxima Gwiazdę 9 listopada 2026 r., zmieniają oryginalne wagi. Program nie pobiera tego modelu. Instalacja bez niego podpowiada wyłącznie przez dopasowanie słów.\n\nModel jest publikowany na licencji Apache 2.0. Dalej jest jej tekst.\n\nApache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n\"License\" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.\n\n\"Licensor\" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.\n\n\"Legal Entity\" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, \"control\" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.\n\n\"You\" (or \"Your\") shall mean an individual or Legal Entity exercising permissions granted by this License.\n\n\"Source\" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.\n\n\"Object\" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.\n\n\"Work\" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).\n\n\"Derivative Works\" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.\n\n\"Contribution\" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, \"submitted\" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as \"Not a Contribution.\"\n\n\"Contributor\" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:\n\n(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and\n\n(b) You must cause any modified files to carry prominent notices stating that You changed the files; and\n\n(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and\n\n(d) If the Work includes a \"NOTICE\" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.\n\nYou may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS\n\nEtiuda jest znakiem towarowym Maxima Gwiazdy.\n" };
+  var TERMS = { en: "Each person has a subscription of their own; the trial is free for fourteen days.", pl: "Każda osoba ma własną subskrypcję; okres próbny jest bezpłatny i trwa czternaście dni." };
+  var EULA = { en: "Etiuda End-User Licence Agreement\n\nStardust Maxim Gwiazda, NIP 5242711262, Poland. This licence covers Etiuda: its two programs, Etiuda Desk and Etiuda Studio.\n\nThe licence. Etiuda is licensed to you, not sold: the right to install and use the software on the terms below. This licence governs each program as it is installed from its installer. The Etiuda Source-Available Licence 1.0 governs the published source, and each keeps to its own.\n\nSeats. A licence covers one named person and up to three devices they work on. An organisation holds a licence for each person who uses the software. Etiuda Studio is covered by the licence that includes it, held for each author an organisation names.\n\nWho needs a licence. Everyone who uses Etiuda needs a licence, for work and for their own affairs alike. Only the trial is free.\n\nTrial. Each person may use Etiuda in full for fourteen days, once, from the first time they sign in without a licence, to see whether it suits them. One trial covers both programs. After that a licence is bought, or the software is removed.\n\nPaid time and updates. A licence carries every version released while it is paid for. Both programs work for another fourteen days after the paid time, so that a renewal has time to arrive, and then stop. The right to use Etiuda ends with those fourteen days. After a refund there are no such fourteen days: Etiuda Studio stops at the next check of the licence, and Etiuda Desk within thirty days. The work a person made stays theirs: own replies, edited replies and flags can still be saved as files from Etiuda Desk, and the drafts of the catalogs on that computer from Etiuda Studio. The work stays on the computer. Only open conversations and text not yet saved go: Etiuda Desk deletes them thirty days after it stops. After a renewal both programs work again. Etiuda does not update itself.\n\nPrivacy. Neither Etiuda Desk nor Etiuda Studio sends an organisation's catalogs, its replies or its conversations with customers to us or to anyone else unless they are first encrypted on the computer that sends them, except to an AI service the organisation itself sets up in Etiuda Studio's settings or by machine policy. Etiuda Desk's Settings name what it sends to that service, and it sends nothing while that use is turned off. Etiuda Studio sends that service an organisation's text only when a team leader starts a job and selects Send: old replies to bring in, with the names of the catalog's categories and scenarios; a reply to put into its other language, with replies of the same catalog already written in that language; or a short description to draft a new reply from, with the names of the catalog's categories and scenarios and, where a category is chosen, its replies. Before each send it shows what will be sent and where, and it sends nothing while no service is set up. A team's files travel through our servers, sealed on the team's own computers before they are sent. Outside the sealed files, the servers that carry them see only: identifiers, random or derived under a key those servers do not hold, for the team, the team leader's key, each person on the licence and their store, and the licence itself, from which those servers cannot work out a name, a number or a seat's code, though some stay the same across one leader's or one person's teams; the public keys of the team's devices and of whoever its leader lets publish a catalog there, what kind of seat each holds, and which were released and when; whether the licence is paid or on trial, whether it counts seats, when a seat on it was last confirmed and whether the team leader's seat has been given up; what kind each message is and which of the team's devices it is for; which file replaces or deletes which, and how many files each device has sent; for a catalog published there by somebody other than the team's leader, an identifier of that catalog and the number of each revision; each file's size rounded up and when it was sent; and the IP address and time of each connection, and so how often each device writes. The signed pass that comes with the licence and admits the team to those servers carries some of these, and holds no name, no email address and no payment details. Our licence service keeps the name and email address of each person who signs in, so that it can admit them, and a record of who leads each team, of who is on it and since when, which that team's leader can see, and of what the licence's administrators change and who changed it. Our licence service also keeps a small copy of the sign-in account's picture, where there is one, as part of the account's identifying data, and deletes it when it deletes the account's name. It also keeps, encrypted, the keys that open each team's files, each person's synced files and each team leader's signing key. It gives a team's keys only to the people on that team, and a person's keys only to that person, when they sign in; so we hold what opens all of these. It also keeps, encrypted, the name a team leader gives a team, and shows it to the licence's owner and administrators, to its other team leaders, to a leader giving up or taking over the team or some of its people, to the people on it, to the leader of another team that a person leaves to join it by invitation, and to those invited to it, asking to join it or choosing a team to join, and to those a licence's administrator adds to it, moves to it or takes off it. When a team leader offers a catalog to a team led by somebody else, the service keeps that catalog's name, encrypted, and shows it to the catalog's author, to that team's leader and to the licence's owner and administrators. It receives no catalog. If the owner of an organisation's licence has not signed in for 45 days, a co-administrator of that licence may ask to become its owner. Our licence service then emails the owner, and ownership passes to the co-administrator unless the owner signs in within 7 days. With sync across computers turned on, a person's own catalogs, their changes to catalogs and their settings travel between that person's computers through our servers, sealed on the computer that sends them. A team leader's signing key, teams and lists of people travel in the same way, also when sync is turned off. The files are stored in the European Union and may pass, still sealed, through Cloudflare's network elsewhere. When and why the programs connect to us is set out in the privacy notice on etiuda.dev.\n\nTransfer. A licence stays with the person named on it and may not be sold, rented, lent or sublicensed. When that person leaves, an organisation may name a colleague instead.\n\nWarranty. The software is supplied as it stands, without a promise that it fits a particular purpose or runs without fault. Nothing here narrows the rights a consumer holds by law.\n\nLiability. Our liability is limited to what was paid for the licence in the twelve months before the claim; lost profit, lost time and lost or damaged data are excluded. Liability for death or personal injury caused by our negligence, for fraud, and wherever the law forbids a limit, is unlimited.\n\nTermination. The licence ends when the right to use Etiuda ends, as set out under Paid time and updates, or whenever you remove the software. We may end it if its terms are broken and not put right within thirty days of our asking, and the software is then removed from every device.\n\nGoverning law. Polish law governs this licence. A consumer may bring a claim before the courts of their own country; other claims go to the courts of the seller's registered seat.\n\nBuilt-in model. When this installer includes the built-in suggestion model, that model is EmbeddingGemma 2, Google DeepMind, Apache 2.0. The conversion to ONNX and the quantisation, made by Maxim Gwiazda on 9 November 2026, modify the original weights. The program does not fetch the model. An install without it suggests from matching words alone.\n\nThe model is published under the Apache Licence 2.0. Its text follows.\n\nApache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n\"License\" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.\n\n\"Licensor\" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.\n\n\"Legal Entity\" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, \"control\" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.\n\n\"You\" (or \"Your\") shall mean an individual or Legal Entity exercising permissions granted by this License.\n\n\"Source\" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.\n\n\"Object\" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.\n\n\"Work\" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).\n\n\"Derivative Works\" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.\n\n\"Contribution\" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, \"submitted\" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as \"Not a Contribution.\"\n\n\"Contributor\" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:\n\n(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and\n\n(b) You must cause any modified files to carry prominent notices stating that You changed the files; and\n\n(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and\n\n(d) If the Work includes a \"NOTICE\" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.\n\nYou may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS\n\nEtiuda is a trademark of Maxim Gwiazda.\n", pl: "Umowa licencyjna użytkownika końcowego Etiudy\n\nStardust Maxim Gwiazda, NIP 5242711262, Polska. Licencja obejmuje Etiudę: jej dwa programy, Etiudę Desk i Etiudę Studio.\n\nLicencja. Etiuda jest licencjonowana, a nie sprzedawana: to prawo do zainstalowania i używania oprogramowania na warunkach poniżej. Ta licencja reguluje każdy z programów zainstalowany z jego instalatora. Opublikowany kod źródłowy reguluje Licencja Etiuda Source-Available 1.0, a każdy z tych dokumentów zostaje przy swoim.\n\nStanowiska. Licencja obejmuje jedną wskazaną z imienia i nazwiska osobę oraz do trzech urządzeń, na których ta osoba pracuje. Organizacja ma licencję dla każdej osoby, która korzysta z oprogramowania. Etiuda Studio jest objęta licencją, która ją zawiera, po jednej na każdego autora wskazanego przez organizację.\n\nKto potrzebuje licencji. Licencji potrzebuje każda osoba, która korzysta z Etiudy, w pracy i do własnych spraw. Bezpłatny jest tylko okres próbny.\n\nOkres próbny. Każda osoba może raz korzystać z pełnej Etiudy przez czternaście dni od pierwszego zalogowania bez licencji i sprawdzić, czy jej odpowiada. Jeden okres próbny obejmuje oba programy. Potem kupuje się licencję albo usuwa oprogramowanie.\n\nOpłacony czas i aktualizacje. Licencja obejmuje każdą wersję wydaną w opłaconym czasie. Oba programy działają jeszcze przez czternaście dni po jego końcu, żeby odnowienie zdążyło dotrzeć, a potem się zatrzymują. Prawo do używania Etiudy kończy się wraz z tymi czternastoma dniami. Po zwrocie pieniędzy tych czternastu dni nie ma: Etiuda Studio zatrzymuje się przy najbliższym sprawdzeniu licencji, a Etiuda Desk w ciągu trzydziestu dni. To, co dana osoba napisała, pozostaje jej: własne odpowiedzi, zmienione odpowiedzi i zgłoszenia nadal można zapisać jako pliki z Etiudy Desk, a szkice katalogów z tego komputera z Etiudy Studio. To, co powstało w programach, zostaje na komputerze. Wyjątkiem są otwarte rozmowy i niezapisany jeszcze tekst: Etiuda Desk usuwa je trzydzieści dni po zatrzymaniu. Po odnowieniu oba programy działają znowu. Etiuda nie aktualizuje się sama.\n\nPrywatność. Ani Etiuda Desk, ani Etiuda Studio nie wysyłają do nas ani do nikogo innego katalogów organizacji, jej odpowiedzi ani rozmów z klientami bez wcześniejszego zaszyfrowania na komputerze, z którego są wysyłane, z wyjątkiem usługi AI, którą organizacja sama ustawi w ustawieniach Etiudy Studio albo w zasadach grupy. Co Etiuda Desk wysyła do tej usługi, wskazują jej Ustawienia, a gdy to użycie jest wyłączone, nic do niej nie wysyła. Etiuda Studio wysyła do tej usługi treści organizacji tylko wtedy, gdy lider zespołu rozpocznie zadanie i wybierze Wyślij: dawne odpowiedzi do zaimportowania, razem z nazwami kategorii i sytuacji katalogu; odpowiedź do przełożenia na drugi język, razem z odpowiedziami tego samego katalogu już napisanymi w tym języku; albo krótki opis, z którego ma powstać nowa odpowiedź, razem z nazwami kategorii i sytuacji katalogu oraz, jeśli wybrano kategorię, jej odpowiedziami. Przed każdym wysłaniem pokazuje, co i dokąd zostanie wysłane, a gdy żadna usługa nie jest ustawiona, nic nie wysyła. Pliki zespołu przechodzą przez nasze serwery, zapieczętowane jeszcze na komputerach zespołu. Poza zapieczętowanymi plikami serwery, które je przenoszą, widzą tylko: identyfikatory, losowe albo wyprowadzone kluczem, którego te serwery nie znają, dla zespołu, klucza lidera zespołu, każdej osoby na licencji i jej magazynu oraz samej licencji, z których te serwery nie ustalą żadnej nazwy, numeru ani kodu miejsca, choć niektóre są takie same we wszystkich zespołach jednego lidera lub jednej osoby; klucze publiczne urządzeń zespołu i osób, którym jego lider pozwala publikować tam katalog, rodzaj miejsca każdego z nich oraz to, które zwolniono i kiedy; to, czy licencja jest opłacona czy próbna, czy liczy miejsca, kiedy ostatnio potwierdzono na niej miejsce i czy miejsce lidera zespołu zostało zwolnione; rodzaj każdej wiadomości i to, do którego z urządzeń zespołu jest skierowana; to, który plik zastępuje lub usuwa który, i ile plików wysłało każde urządzenie; w przypadku katalogu, który publikuje tam ktoś inny niż lider zespołu, identyfikator tego katalogu i numer każdej wersji; rozmiar każdego pliku zaokrąglony w górę i czas jego wysłania; oraz adres IP i czas każdego połączenia, a z tego także, jak często które urządzenie zapisuje. Podpisana przepustka, która wraz z licencją otwiera zespołowi te serwery, niesie część tych danych i nie zawiera nazwy, adresu e-mail ani danych płatności. Nasza usługa licencyjna przechowuje imię i nazwisko oraz adres e-mail każdej osoby, która się loguje, aby móc ją wpuścić, a także zapis, kto prowadzi każdy zespół oraz kto i od kiedy do niego należy, dostępny dla lidera tego zespołu, oraz zapis zmian wprowadzanych przez administratorów licencji i tego, kto je wprowadził. Nasza usługa licencyjna przechowuje także małą kopię zdjęcia z konta logowania, jeśli je ma, jako część danych identyfikujących konto, i usuwa ją razem z imieniem i nazwiskiem. Przechowuje też, w postaci zaszyfrowanej, klucze do plików każdego zespołu, do zsynchronizowanych plików każdej osoby i do klucza podpisującego każdego lidera zespołu. Klucze zespołu przekazuje tylko osobom z tego zespołu, a klucze danej osoby tylko tej osobie, gdy się zalogują; mamy więc to, co to wszystko otwiera. Przechowuje też, w postaci zaszyfrowanej, nazwę, którą lider nadał zespołowi, i pokazuje ją właścicielowi i administratorom licencji, pozostałym liderom zespołów w tej licencji, liderowi, który oddaje lub przejmuje ten zespół albo część jego członków, członkom tego zespołu, liderowi innego zespołu, z którego ktoś przechodzi do tego na zaproszenie, oraz osobom zaproszonym do tego zespołu, proszącym o przyjęcie lub wybierającym zespół, do którego chcą dołączyć, a także tym, które administrator licencji do niego dodaje lub przenosi albo z niego usuwa. Gdy lider proponuje katalog zespołowi, który prowadzi ktoś inny, usługa przechowuje w postaci zaszyfrowanej nazwę tego katalogu i pokazuje ją jego autorowi, liderowi tego zespołu oraz właścicielowi i administratorom licencji. Nie otrzymuje żadnego katalogu. Jeśli właściciel licencji organizacji nie loguje się od 45 dni, współadministrator tej licencji może poprosić o jej własność. Nasza usługa licencyjna wysyła wtedy właścicielowi e-mail, a własność przechodzi na współadministratora, chyba że właściciel zaloguje się w ciągu 7 dni. Gdy włączona jest synchronizacja między komputerami, własne katalogi danej osoby, jej zmiany w katalogach i jej ustawienia przechodzą między komputerami tej osoby przez nasze serwery, zapieczętowane na komputerze, który je wysyła. Klucz podpisujący lidera zespołu, jego zespoły i listy osób przechodzą tak samo, także przy wyłączonej synchronizacji. Pliki są przechowywane w Unii Europejskiej, a po drodze mogą, nadal zapieczętowane, przejść przez sieć Cloudflare poza nią. Kiedy i po co programy łączą się z nami, opisuje polityka prywatności na etiuda.dev.\n\nPrzeniesienie. Licencja zostaje przy osobie, na którą została wystawiona, i nie podlega sprzedaży, najmowi, użyczeniu ani dalszemu licencjonowaniu. Gdy ta osoba odchodzi, organizacja może wskazać na jej miejsce kogoś innego.\n\nZapewnienia. Oprogramowanie jest udostępniane w takiej postaci, w jakiej jest, bez zapewnienia, że nadaje się do określonego celu albo że działa bez usterek. Nic w tej licencji nie uszczupla praw, które przysługują konsumentowi z mocy prawa.\n\nOdpowiedzialność. Nasza odpowiedzialność ogranicza się do kwoty zapłaconej za licencję w ciągu dwunastu miesięcy przed zgłoszeniem roszczenia; nie obejmuje utraconych korzyści, straconego czasu ani utraty lub uszkodzenia danych. Odpowiedzialność za śmierć lub uszczerbek na zdrowiu wskutek naszego niedbalstwa, za oszustwo oraz wszędzie tam, gdzie prawo nie dopuszcza ograniczenia, pozostaje nieograniczona.\n\nZakończenie. Licencja kończy się wraz z prawem do używania Etiudy, opisanym w części Opłacony czas i aktualizacje, albo wtedy, kiedy usuwasz oprogramowanie. Możemy ją zakończyć, jeśli jej warunki zostaną naruszone i naruszenie nie ustanie w ciągu trzydziestu dni od naszego wezwania; wtedy oprogramowanie usuwa się z każdego urządzenia.\n\nPrawo właściwe. Licencję reguluje prawo polskie. Konsument może wnieść sprawę przed sąd swojego kraju; pozostałe sprawy rozpatrują sądy właściwe dla siedziby sprzedawcy.\n\nWbudowany model. Gdy ten instalator zawiera wbudowany model podpowiedzi, jest to EmbeddingGemma 2, Google DeepMind, Apache 2.0. Konwersja do ONNX i kwantyzacja, wykonane przez Maxima Gwiazdę 9 listopada 2026 r., zmieniają oryginalne wagi. Program nie pobiera tego modelu. Instalacja bez niego podpowiada wyłącznie przez dopasowanie słów.\n\nModel jest publikowany na licencji Apache 2.0. Dalej jest jej tekst.\n\nApache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n\"License\" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.\n\n\"Licensor\" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.\n\n\"Legal Entity\" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, \"control\" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.\n\n\"You\" (or \"Your\") shall mean an individual or Legal Entity exercising permissions granted by this License.\n\n\"Source\" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.\n\n\"Object\" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.\n\n\"Work\" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).\n\n\"Derivative Works\" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.\n\n\"Contribution\" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, \"submitted\" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as \"Not a Contribution.\"\n\n\"Contributor\" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:\n\n(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and\n\n(b) You must cause any modified files to carry prominent notices stating that You changed the files; and\n\n(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and\n\n(d) If the Work includes a \"NOTICE\" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.\n\nYou may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS\n\nEtiuda jest znakiem towarowym Maxima Gwiazdy.\n" };
   var ABOUT_NEW = [
     { title: "The team's catalog in revisions.", body: "When the team leader publishes a new revision, it loads between conversations, never during one, and the desk then shows what changed." },
     { title: "Signed by the team leader.", body: "Etiuda Desk checks the team leader's signature on every revision and marks a file changed after signing." },
@@ -36507,8 +36542,9 @@ What is typed here stays in this browser.`;
       computers: signedIn && o.computers && Number.isSafeInteger(o.computers.held) && Number.isSafeInteger(o.computers.of) && o.computers.of >= 1 && o.computers.of <= 16 && o.computers.held >= 0 && o.computers.held <= o.computers.of ? { held: o.computers.held, of: o.computers.of } : null,
       /* plant:read-computers */
       trials: signedIn ? signinTrialsRead(o.trials) : null,
-      registered: o.registered === true
+      registered: o.registered === true,
       /* plant:read-registered */
+      others: o.others === true
     };
   }
   function signinInvitedRead(v) {
@@ -37325,8 +37361,10 @@ What is typed here stays in this browser.`;
     const freed = ds.state === "freed";
     const replaced = ds.state === "replaced";
     const unchecked = ds.state === "unchecked";
+    const asks = !!v.ask && !freed && !replaced;
     let acts = "";
-    if (managedFull) acts = doorPress(t("Check now"), true, "check");
+    if (asks) acts = doorPress(t("Sign in again"), true, "another") + (!managedFull && buyOffered() ? doorPress(t("Buy a licence"), false, "buy") : "");
+    else if (managedFull) acts = doorPress(t("Check now"), true, "check");
     else if (replaced) acts = doorPress(t("Sign in again"), true, "another");
     else if (unchecked) acts = doorPress(t("Sign in again"), true, "another") + doorPress(t("Check now"), false, "check");
     else {
@@ -37334,14 +37372,14 @@ What is typed here stays in this browser.`;
       if (buyOffered()) acts += doorPress(t("Buy a licence"), !checkFilled, "buy");
       if (!checkFilled && !freed) acts += doorPress(t("Check now"), !buyOffered(), "check");
     }
-    const note = buyOffered() || managedFull || freed || replaced || unchecked ? "" : '<p class="sgn-cap door-nobuy">' + esc(t("A team leader's invitation gives a seat and appears here.")) + "</p>";
+    const note = asks || buyOffered() || managedFull || freed || replaced || unchecked ? "" : '<p class="sgn-cap door-nobuy">' + esc(t("A team leader's invitation gives a seat and appears here.")) + "</p>";
     const leave = signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out", true)];
-    const quiet = managedFull ? [] : replaced || unchecked ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave);
-    const out = ds.state !== "waiting" && !managedFull;
-    const wayOut = out ? '<div class="door-out"><button type="button" class="btn" data-door-save>' + esc(t("Save your own work as files…")) + '</button><p class="sgn-cap">' + esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved.")) + "</p></div>" : "";
+    const quiet = managedFull ? [] : replaced || unchecked || asks ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave);
+    const out = ds.state !== "waiting" && !managedFull && !v.others;
+    const wayOut = out ? '<div class="door-out"><button type="button" class="btn" data-door-save data-signin-act="save-own">' + esc(t("Save your own work as files…")) + '</button><p class="sgn-cap">' + esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved.")) + "</p></div>" : "";
     const p = signinParts(v), address = accountAddress();
     const right = signinIdentHtml({ initial: p.initial, picture: p.picture, name: p.name, sub: address || p.sub, off: p.off }) + (v.invited && v.invited.length ? signinInvitedHtml(v.invited, signinJoinRefused) : signinJoinRefused ? signinJoinRefusedHtml() : "") + '<div class="sgn-acts door-acts">' + acts + quiet.join("") + "</div>" + note + wayOut;
-    return doorScreen(doorLeftLater(doorLaterLine(v, ds)), right, "");
+    return doorScreen(doorLeftLater(asks ? signinSay("ask", v).join(" ") : doorLaterLine(v, ds)), right, "");
   }
   function firstSigninHtml(v, opts) {
     const o = opts && typeof opts === "object" ? opts : {};
@@ -38720,8 +38758,7 @@ What is typed here stays in this browser.`;
     const railBtn = $("#menuRail");
     if (pillsBtn) {
       menuLabel(pillsBtn, pillsWanted() ? t("Hide categories") : t("Show categories"));
-      const hold = scReady ? formatActionChord("expandPills") : t("Hold Ctrl");
-      pillsBtn.title = pillsWanted() ? t("Hide the category bar ({KEY} to show it)").replace("{KEY}", hold) : t("Show the category bar under the header.");
+      pillsBtn.title = pillsWanted() ? t("Hide the category bar ({KEY} to show it)").replace("{KEY}", chordInSentence("expandPills")) : t("Show the category bar under the header.");
     }
     if (railBtn) {
       menuLabel(railBtn, railWanted() ? t("Hide scenario panel") : t("Show scenario panel"));
@@ -40600,8 +40637,13 @@ What is typed here stays in this browser.`;
   }
   function herCat(hers, c) {
     const prim = catalogLangs(hers)[0], first = String((hers && hers.categories || {})[c] || c);
-    const pl = prim === "pl" ? first : String((hers && hers[v2CatKey("pl", prim)] || {})[c] || "");
-    return { key: c, first, pl, name: uiLang() === "pl" && pl || first };
+    const more = {};
+    catalogLangs(hers).slice(1).forEach((l) => {
+      const name = String((hers && hers[v2CatKey(l, prim)] || {})[c] || "");
+      if (name) more[l] = name;
+    });
+    const pl = prim === "pl" ? first : more.pl || "";
+    return { key: c, first, pl, more, name: uiLang() === "pl" && pl || first };
   }
   function herCatHere(hc) {
     if (CATS[hc.key]) return hc.key;
@@ -40620,7 +40662,10 @@ What is typed here stays in this browser.`;
         key = hooks.ensureCustomCat(hc.first);
         lookCats.add(key);
         const icon = (hers.icons || {})[h.c], hue = (hers.colors || {})[h.c];
-        if (hc.pl && hc.pl !== hc.first) pack.catLabelsPl[key] = hc.pl;
+        Object.keys(hc.more).forEach((l) => {
+          const bag = catPackKey(l, catalogLangs(hers)[0]);
+          if (hc.more[l] !== hc.first) (pack[bag] || (pack[bag] = {}))[key] = hc.more[l];
+        });
         if (icon) pack.catIcons[key] = icon;
         if (hue != null) pack.catColors[key] = hue;
       }
@@ -40647,7 +40692,7 @@ What is typed here stays in this browser.`;
     pack.custom = (pack.custom || []).filter((m) => !(m && m.id === h.own));
     const k = h.cat;
     if (lookCats.has(k) && !pack.custom.some((m) => m && m.c === k) && !BASE_M.some((m) => m.c === k) && pack.customCats[k] != null) {
-      ["customCats", "catLabels", "catLabelsPl", "catRoles", "catIcons", "catColors"].forEach((f) => {
+      Object.keys(pack).filter((f) => f.startsWith("catLabels")).concat("customCats", "catRoles", "catIcons", "catColors").forEach((f) => {
         if (pack[f]) delete pack[f][k];
       });
       lookCats.delete(k);
@@ -42071,7 +42116,7 @@ What is typed here stays in this browser.`;
   var ownLayers = () => [E_NS].concat(eLayers().filter((ns) => ns !== E_NS));
   var bagHolds = (v) => !!v && typeof v === "object" && Object.keys(v).length > 0;
   var CAT_BAGS = ["customCats", "catLabels", "catLabelsPl", "catIcons", "catColors", "catRoles"];
-  var unfiledCat = (p, filed) => bagHolds(p.removedCats) || CAT_BAGS.some((b) => Object.keys(p[b] || {}).some((k) => !filed.has(k)));
+  var unfiledCat = (p, filed) => bagHolds(p.removedCats) || CAT_BAGS.concat(Object.keys(p).filter((f) => f.startsWith("catLabels:"))).some((b) => Object.keys(p[b] || {}).some((k) => !filed.has(k)));
   var orderMoved = (ns) => ns === eLayer() && (!cardOrderIsBase() || intentOrder.some((v, i) => i > 0 && v < intentOrder[i - 1]));
   var OWN_STAYS = [
     ["scenarios", (x) => !x.whole && [x.p.intentCustom, x.p.intentOverrides, x.p.intentRemoved].some(bagHolds)],
@@ -42145,7 +42190,7 @@ What is typed here stays in this browser.`;
     const res = await eSaveOwnFiles(t("Save your own work as files…"), files);
     if (!res || res.canceled) return { ok: false, canceled: true };
     if (!res.ok) {
-      toastRefusal(t("{FILE} could not be saved.").split("{FILE}").join(res.name || ""));
+      toastRefusal(res.refused ? t("Nothing was saved.") : t("{FILE} could not be saved.").split("{FILE}").join(res.name || ""));
       return { ok: false, name: res.name || "", saved: res.saved || [] };
     }
     const count = (res.saved || []).length;
@@ -43120,6 +43165,69 @@ What is typed here stays in this browser.`;
     openIntentEditor: () => openIntentEditor
   });
 
+  // src/modules/lang-tabs.js
+  var lang_tabs_exports = {};
+  __export(lang_tabs_exports, {
+    langFieldId: () => langFieldId,
+    langFocus: () => langFocus,
+    langPane: () => langPane,
+    langTabs: () => langTabs,
+    markMissing: () => markMissing,
+    wireLangTabs: () => wireLangTabs
+  });
+  function langTabs() {
+    return '<div class="lang-tabs" role="tablist" title="' + esc(t("Switch the language being edited") + " · " + formatActionChord("edPrevLang") + " / " + formatActionChord("edNextLang")) + '"><span class="lang-tabs-lab">' + esc(t("Editing")) + "</span>" + CONTENT_LANGS.map((l, i) => '<button type="button" role="tab" data-i18n-skip data-l="' + esc(l) + '"' + (i ? ' data-alt="1"' : ' class="on"') + ">" + esc(langName(l)) + "</button>").join("") + "</div>";
+  }
+  function langPane(l, i, body) {
+    return '<div class="lang-pane' + (i ? "" : " on") + '" data-l="' + esc(l) + '">' + body + "</div>";
+  }
+  function langFieldId(prefix, field, l) {
+    return prefix + "_" + field + "_" + l;
+  }
+  function markMissing(el, ev) {
+    if (!el || el.classList.contains("is-missing")) return;
+    const kind2 = ev || "input";
+    el.classList.add("is-missing");
+    const fold2 = el.closest ? el.closest("details.mf-fold") : null;
+    if (fold2) fold2.classList.add("mf-missing");
+    const clear = () => {
+      el.classList.remove("is-missing");
+      el.removeEventListener(kind2, clear);
+      if (fold2 && !fold2.querySelector(".is-missing")) fold2.classList.remove("mf-missing");
+    };
+    el.addEventListener(kind2, clear);
+  }
+  function langFocus(id, l) {
+    const el = document.getElementById(id);
+    const pane = el && el.closest ? el.closest(".lang-pane") : null;
+    const strip = pane && pane.parentNode ? pane.parentNode.querySelector(".lang-tabs") : null;
+    const b = strip ? strip.querySelector('button[data-l="' + cssEsc(l) + '"]') : null;
+    if (b) b.click();
+    if (!el) return;
+    el.focus();
+    markMissing(el);
+  }
+  function wireLangTabs() {
+    document.addEventListener("click", (e) => {
+      const b = e.target && e.target.closest && e.target.closest(".lang-tabs button[data-l]");
+      if (!b) return;
+      const strip = b.closest(".lang-tabs"), l = b.getAttribute("data-l");
+      const tabs2 = Array.prototype.slice.call(strip.querySelectorAll("button[data-l]"));
+      const was = tabs2.findIndex((x) => x.classList.contains("on")), now = tabs2.indexOf(b);
+      const still = mgReduceMotion();
+      const dir = still || was < 0 || now === was ? "" : now > was ? "lang-in-next" : "lang-in-prev";
+      tabs2.forEach((x) => x.classList.toggle("on", x === b));
+      const scope = strip.parentNode;
+      if (scope) scope.querySelectorAll(".lang-pane[data-l]").forEach((p) => {
+        if (p.parentNode !== scope) return;
+        const on = p.dataset.l === l;
+        p.classList.remove("lang-in-next", "lang-in-prev");
+        p.classList.toggle("on", on);
+        if (on && dir) p.classList.add(dir);
+      });
+    }, true);
+  }
+
   // src/modules/ed-words.js
   function edLangName(l) {
     try {
@@ -43212,7 +43320,7 @@ What is typed here stays in this browser.`;
     const ib = (cls, icon, say, off) => '<button type="button" class="edp-i ' + cls + '" title="' + esc(say) + '" aria-label="' + esc(say) + '"' + (off ? " disabled" : "") + ">" + edpIcon(icon) + "</button>";
     function rowHtml2(l, b, k, n, sh) {
       const name = sh === "alts" ? '<input type="text" class="me-bl-name" data-ed-skip data-l="' + l + '" value="' + esc(b.label || "") + '" autocomplete="off" aria-label="' + esc(t("Its name")) + '" placeholder="' + esc(t("What this one is for")) + '">' : '<span class="me-bl-gap"></span>';
-      return '<div class="me-bl' + (k === hand ? " on" : "") + '" data-head="' + esc(b.head || "") + '"><div class="me-bh"><b>' + (k + 1) + "</b>" + name + ib("me-bl-up", "up", t("Move up"), !k) + ib("me-bl-down", "down", t("Move down"), k === n - 1) + ib("me-bl-x", "x", t("Remove")) + '</div><div class="me-macro"><textarea id="me_body' + (k + 1) + "_" + l + '" class="me-bl-text" data-ed-skip data-l="' + l + '" data-margin spellcheck="true" aria-label="' + esc((sh === "steps" ? t("Step {N}") : t("Alternative {N}")).replace("{N}", k + 1) + ", " + langEndonym(l)) + '">' + esc(b.text || "") + '</textarea><div class="me-mirror" aria-hidden="true" data-i18n-skip></div></div></div>';
+      return '<div class="me-bl' + (k === hand ? " on" : "") + '" data-head="' + esc(b.head || "") + '"><div class="me-bh"><b>' + (k + 1) + "</b>" + name + ib("me-bl-up", "up", t("Move up"), !k) + ib("me-bl-down", "down", t("Move down"), k === n - 1) + ib("me-bl-x", "x", t("Remove")) + '</div><div class="me-macro"><textarea id="me_body' + (k + 1) + "_" + l + '" class="me-bl-text" data-ed-skip data-l="' + l + '" data-margin spellcheck="true" aria-label="' + esc((sh === "steps" ? t("Step {N}") : t("Alternative {N}")).replace("{N}", k + 1) + ", " + langName(l)) + '">' + esc(b.text || "") + '</textarea><div class="me-mirror" aria-hidden="true" data-i18n-skip></div></div></div>';
     }
     function draw(by) {
       const sh = shape();
@@ -43589,7 +43697,7 @@ What is typed here stays in this browser.`;
   }
   function meLangPanel(m, l, i) {
     const id = (f) => meFieldId(f, l), v = (f) => esc(cardText(m, f, l));
-    return langPane(l, i, '<div class="mf mf-titled"><label>Title</label>' + stampToggleHtml(cardCommits(m)) + '<input id="' + id("t") + '" value="' + v("t") + '" autocomplete="off" placeholder="' + esc(t("What the team will look for")) + '"><p class="me-stamp-note" data-i18n-skip hidden></p></div>' + meTextHtml(l, cardText(m, "body", l), langEndonym(l)) + '<div class="mf"><label>Note for the team</label><input id="' + id("note") + '" value="' + v("note") + '" autocomplete="off" placeholder="' + esc(t("Never sent to the customer")) + '"></div>');
+    return langPane(l, i, '<div class="mf mf-titled"><label>Title</label>' + stampToggleHtml(cardCommits(m)) + '<input id="' + id("t") + '" value="' + v("t") + '" autocomplete="off" placeholder="' + esc(t("What the team will look for")) + '"><p class="me-stamp-note" data-i18n-skip hidden></p></div>' + meTextHtml(l, cardText(m, "body", l), langName(l)) + '<div class="mf"><label>Note for the team</label><input id="' + id("note") + '" value="' + v("note") + '" autocomplete="off" placeholder="' + esc(t("Never sent to the customer")) + '"></div>');
   }
   function meHead(title, says, side) {
     return '<div class="edp-head"><div><h3>' + esc(title) + "</h3>" + (says ? "<p>" + esc(says) + "</p>" : "") + "</div>" + (side || "") + "</div>";
@@ -44200,7 +44308,7 @@ What is typed here stays in this browser.`;
     const iconGrid = () => '<button type="button" class="ic-opt ic-auto' + (iconKey ? "" : " on") + '" data-ic="" aria-pressed="' + (iconKey ? "false" : "true") + '">' + esc(t("Automatic")) + "</button>" + iconGridKeys().map((key) => '<button type="button" class="ic-opt' + (key === iconKey ? " on" : "") + '" data-ic="' + esc(key) + '" title="' + esc(catIconName(key)) + '" aria-label="' + esc(catIconName(key)) + '" aria-pressed="' + (key === iconKey ? "true" : "false") + '"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(key) + "</svg></button>").join("");
     const colGrid = () => '<button type="button" class="col-opt col-auto' + (slot == null ? " on" : "") + '" data-col="" aria-pressed="' + (slot == null ? "true" : "false") + '">' + esc(t("Automatic")) + "</button>" + E_HUE_CYCLE.map((i) => '<button type="button" class="col-opt' + (i === slot ? " on" : "") + '" data-col="' + i + '" style="--sw:var(--e-c' + i + ')" title="' + esc(hueName(i)) + '" aria-label="' + esc(hueName(i)) + '" aria-pressed="' + (i === slot ? "true" : "false") + '"><i></i></button>').join("");
     const head = (title, says2) => '<div class="edp-head"><div><h3>' + esc(title) + "</h3>" + (says2 ? "<p>" + esc(says2) + "</p>" : "") + "</div></div>";
-    const namesHtml = head(t("Name"), CONTENT_LANGS.length > 1 ? t("Left empty, a language shows the first one's name.") : "") + CONTENT_LANGS.map((l, i) => '<div class="mf"><label data-i18n-skip>' + esc(CONTENT_LANGS.length > 1 ? edLangName(l).replace(/^./, (c) => c.toUpperCase()) : t("Name")) + '</label><input id="' + langFieldId("ce", "name", l) + '" data-l="' + l + '" value="' + esc(origFor(l)) + '" autocomplete="off" spellcheck="false" placeholder="' + esc(i ? orig : "") + '" aria-label="' + esc(t("Category name")) + " (" + esc(langEndonym(l)) + ')"></div>').join("") + '<label class="ce-sup" title="' + esc(t("Make this a supporting category, relevant regardless of the scenario")) + '"><input type="checkbox" id="ceAlways"' + (always ? " checked" : "") + "><span><b>" + esc(t("Supporting category")) + "</b><small>" + esc(t("Its replies suit every scenario: a greeting, a goodbye.")) + "</small></span></label>";
+    const namesHtml = head(t("Name"), CONTENT_LANGS.length > 1 ? t("Left empty, a language shows the first one's name.") : "") + CONTENT_LANGS.map((l, i) => '<div class="mf"><label data-i18n-skip>' + esc(CONTENT_LANGS.length > 1 ? langName(l) : t("Name")) + '</label><input id="' + langFieldId("ce", "name", l) + '" data-l="' + l + '" value="' + esc(origFor(l)) + '" autocomplete="off" spellcheck="false" placeholder="' + esc(i ? orig : "") + '" aria-label="' + esc(t("Category name")) + " (" + esc(langName(l)) + ')"></div>').join("") + '<label class="ce-sup" title="' + esc(t("Make this a supporting category, relevant regardless of the scenario")) + '"><input type="checkbox" id="ceAlways"' + (always ? " checked" : "") + "><span><b>" + esc(t("Supporting category")) + "</b><small>" + esc(t("Its replies suit every scenario: a greeting, a goodbye.")) + "</small></span></label>";
     const lookHtml = head(t("Appearance")) + '<div class="ce-preview" id="cePrev"></div><div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">' + iconGrid() + '</div><input type="hidden" id="ceIcon" value="' + esc(iconKey) + '"></div><div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">' + colGrid() + '</div><input type="hidden" id="ceColour" value="' + (slot == null ? "" : slot) + '"></div>';
     openDialog({
       back: fromPill ? null : () => hooks.closeToLibrary(),
@@ -52432,9 +52540,7 @@ What is typed here stays in this browser.`;
     applyLangState(lang);
   }
   function segPress() {
-    const b = this;
-    const other = [...seg.querySelectorAll("button")].find((x) => x !== b);
-    setLang(segFolded() && other ? other.dataset.l : b.dataset.l);
+    setLang(segFolded() ? nextContentLang(lang) : this.dataset.l);
   }
   function wireLangSeg() {
     if (CONTENT_LANGS.length < 2) return;
@@ -52909,9 +53015,9 @@ What is typed here stays in this browser.`;
       return;
     }
     const layer = eLayer(), mine = (n) => keys.indexOf(layer + n) > -1;
-    const packed = mine("Pack"), ordered = mine("CatOrder"), intents = mine("IntentOrder");
+    const packed = mine("Pack"), counted2 = mine("Stats") || mine("Days"), ordered = mine("CatOrder"), intents = mine("IntentOrder");
     const heldAgain = packed ? intentsHeldById() : null;
-    if (packed) takePack();
+    if (packed || counted2) takePack(counted2);
     if (heldAgain) heldAgain();
     if (intents) setIntentOrderLoaded(false);
     if (packed || ordered) loadCatOrder();
@@ -52970,6 +53076,14 @@ What is typed here stays in this browser.`;
   });
 
   // src/modules/clip-suggest.js
+  var BUILT_IN_WORD_LANGS = ["en", "pl"];
+  function ownPhrases(map) {
+    const out = [];
+    for (const [code, list2] of Object.entries(map && typeof map === "object" ? map : {})) {
+      if (BUILT_IN_WORD_LANGS.indexOf(code) < 0 && Array.isArray(list2)) out.push(...list2.map((x) => String(x || "").trim()).filter(Boolean));
+    }
+    return out;
+  }
   function cardTexts(m) {
     const out = [];
     if (m) {
@@ -53037,7 +53151,7 @@ What is typed here stays in this browser.`;
     if (!tag) return "";
     if (typeof tag.name === "string") return tag.name;
     const n = tag.name || {};
-    return String(n.en || n.pl || Object.values(n)[0] || "");
+    return String(Object.values(n).find(Boolean) || "");
   }
   function buildProfiles(catalog) {
     const cards2 = Array.isArray(catalog && catalog.cards) ? catalog.cards : [];
@@ -53167,6 +53281,8 @@ What is typed here stays in this browser.`;
         clause: p.clauseWords
       })),
       passages: intentPassages(catalog || {}),
+      stop: ownPhrases(catalog && catalog.stop).flatMap(splitWords),
+      greet: ownPhrases(catalog && catalog.greet),
       labels: {
         suggest: String(labels && labels.suggest || ""),
         suggestTip: String(labels && labels.suggestTip || "")
@@ -53570,7 +53686,12 @@ What is typed here stays in this browser.`;
       if (Object.keys(body).length) card.body = body;
       outCards.push(card);
     }
-    return { cards: outCards, tags };
+    const stop = {}, greet = {}, greets = greetTable();
+    for (const code of CONTENT_LANGS) {
+      stop[code] = catalogStopWords(code);
+      greet[code] = greets[code] || [];
+    }
+    return { cards: outCards, tags, stop, greet };
   }
   var eSuggestStandIn = null;
   var eSuggestEpoch = 0;

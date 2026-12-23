@@ -8,7 +8,8 @@ import { bumpSuggest, bumpSuggestOpen, statsRecentUse, statsLift } from "./desk-
 import { cardSearchIndex } from "./card-search.js";
 import { ensureCardOrder, cmpCardDisplay } from "./card-order.js";
 import { FAV_BONUS } from "./scoring.js";
-import { intentAffinityGroups, cardIntentAffinity, AFFINITY_W } from "./affinity.js";
+import { intentAffinityGroups, cardIntentAffinity, catalogStopWords, AFFINITY_W } from "./affinity.js";
+import { greetTable } from "./greeting.js";
 import { cardInActiveCats } from "./card-counts.js";
 import { catHash } from "./cat-identity.js";
 import { cardHitsSelectedIntent, cardIntentLinks, relevanceRank } from "./card-intent.js";
@@ -398,7 +399,9 @@ function suggestCatalog(){
     if(Object.keys(body).length) card.body=body;
     outCards.push(card);
   }
-  return {cards:outCards, tags:tags};
+  const stop={}, greet={}, greets=greetTable();
+  for(const code of CONTENT_LANGS){ stop[code]=catalogStopWords(code); greet[code]=greets[code]||[]; }
+  return {cards:outCards, tags:tags, stop:stop, greet:greet};
 }
 let eSuggestStandIn = null, eSuggestEpoch = 0;
 function setSuggestModelStandIn(fn){

@@ -10,11 +10,11 @@ import { meSplit, meTextHtml, wireMeText } from "./me-text.js";
 import { edLangName, edLangTab, edOpenLang, edMarkTabs } from "./ed-words.js";
 import { afterPaint } from "./motion.js";
 import { intentNavName } from "./intent-text.js";
-import { langTabs, langPane, langFieldId, langFocus, langEndonym } from "./lang-tabs.js";
+import { langTabs, langPane, langFieldId, langFocus } from "./lang-tabs.js";
 import { lySet, eWhenStored } from "./storage.js";
 import { drawPills } from "./tabs.js";
 import { screenOn } from "./screen-tabs.js";
-import { t, counted, toast, toastRefusal, offerUndo } from "./ui-lang.js";
+import { t, counted, toast, toastRefusal, offerUndo, langName } from "./ui-lang.js";
 import { markCutText } from "./cut-text.js";
 import { BASE_CATS, pack, savePack, ePackEpoch, packSnapshot, packUndoFor } from "./pack.js";
 import { removeCard, syncFavouritesMeta } from "./favourites.js";
@@ -203,7 +203,7 @@ function meLangPanel(m,l,i){
       +'<input id="'+id("t")+'" value="'+v("t")+'"'
       +' autocomplete="off" placeholder="'+esc(t("What the team will look for"))+'">'
       +'<p class="me-stamp-note" data-i18n-skip hidden></p></div>'
-    +meTextHtml(l, cardText(m,"body",l), langEndonym(l))
+    +meTextHtml(l, cardText(m,"body",l), langName(l))
     +'<div class="mf"><label>Note for the team</label>'
       +'<input id="'+id("note")+'" value="'+v("note")+'"'
       +' autocomplete="off" placeholder="'+esc(t("Never sent to the customer"))+'"></div>');

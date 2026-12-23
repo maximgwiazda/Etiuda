@@ -82,7 +82,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 105;
+const EXPECTED = 107;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -611,6 +611,58 @@ try {
   check(JSON.stringify(couples) === JSON.stringify(["Pan i Pani Kowalscy; Pan i Pani Kowalscy; Państwo. Pan i Pani Kowalscy.",
     "Państwo Kowalscy; Państwo Kowalscy; Państwo. Państwo Kowalscy."]) && byHand === "f",
     "18f a couple stays as typed in the Polish vocative and genitive, and a gender set by hand still stands: " + JSON.stringify([couples, byHand]));
+
+  /* ---- 19. a third language reads no other language's words ------------------------------------- */
+  const CM = await import(MOD("content-model.js")), GR = await import(MOD("greeting.js"));
+  CM.setContentLangs(["en", "pl", "de", "uk"]);
+  GR.setCatalogGreet(null);
+  const TEAM = { list: [{ name: "NAME_VOCATIVE", rules: V.varAddressRules("titleSurname", "titleSurname") }] };
+  const reply = (text, L, name, vars) => { V.setCatalogVariables(vars || null); world({ name }); return I.fillForCopy(text, card(text), L).text; };
+  const hello = "{GREET}, {NAME_VOCATIVE},\n\nich habe es gesehen.";
+  const third = ["Frau Sabine Groß", "Herr Müller", "Hr. Jan Vogel", "Sam Weber"].map(n => reply("{NAME_VOCATIVE}|{GENDER:er|sie|sie}", "de", n, TEAM))
+    .concat([reply("{NAME_VOCATIVE}", "uk", "Frau Sabine Groß", TEAM), reply("{NAME_VOCATIVE}", "de", "пані Олена Коваль", TEAM)]);
+  const noHello = [reply(hello, "de", "Anna Kowalska"), reply(hello, "de", ""), reply("{GREET}!\nbis bald.", "de", "Anna"),
+    reply("{GREET}, {NAME}.\nDanke.", "de", ""), reply("Danke. {GREET}.", "de", ""), reply(hello, "de", "Frau Sabine Groß", TEAM),
+    reply("{GREET}, ich komme.", "de", "", { list: [{ name: "GREET", rules: [{ when: [], write: { en: "Good day" } }] }] })];
+  V.setCatalogVariables(TEAM);
+  const founding = [reply("{GREET}, {NAME_VOCATIVE}.", "en", "Anna Kowalska", TEAM), reply("{GREET}, {NAME_VOCATIVE}.", "pl", "Anna Kowalska", TEAM)];
+  check(JSON.stringify(third) === JSON.stringify(["Frau Groß|sie", "Herr Müller|er", "Herr Vogel|er", "Sam Weber|sie", "Sabine Groß", "Frau Коваль"])
+    && JSON.stringify(noHello) === JSON.stringify(["Anna,\n\nich habe es gesehen.", "Ich habe es gesehen.", "Bis bald.", "Danke.", "Danke.",
+      "Frau Groß,\n\nich habe es gesehen.", "Ich komme."])
+    && JSON.stringify(founding) === JSON.stringify(["Good morning, Ms Kowalska.", "Dzień dobry, Pani Kowalska."]),
+    "19a a German title says the gender and is no name, a German address takes its own title or the full name, and a language with no greeting opens with none, leaving no mark or empty line: "
+    + JSON.stringify([third, noHello, founding]));
+  /* What is left where a greeting or an action goes: the ordinary openings come out whole, anything else is a gap. */
+  const out = (text, L, name, vars, role) => { V.setCatalogVariables(vars || null); world({ name, role }); const r = I.fillForCopy(text, card(text), L); return r.gap ? "!" + r.gap : r.text; };
+  const rows = (list) => list.filter(([want, ...args]) => out(...args) !== want).map(([want, ...args]) => [args[0], want, out(...args)]);
+  const mr = { en: "Mr {@surname}" };
+  const lent = { list: ["NAME_VOCATIVE", "NAME", "NAME_GENITIVE"].map(n => ({ name: n, rules: [{ when: [], write: mr }] })) };
+  const vips = { list: [{ name: "NAME_VOCATIVE", rules: [{ when: [{ fact: "role", op: "is", value: "VIP" }], write: mr }, { when: [], write: { en: "{@first}" } }] }] };
+  const titles = rows([
+    ["Hallo Thomas,", "Hallo {NAME_VOCATIVE},", "de", "Thomas Weber", vips, "Ops"],
+    ["Hallo Herr Weber,", "Hallo {NAME_VOCATIVE},", "de", "Thomas Weber", vips, "VIP"],
+    ["Panie Kowalski | Jan Kowalski | paczka dla Jan Kowalski.", "{NAME_VOCATIVE} | {NAME} | paczka dla {NAME_GENITIVE}.", "pl", "Jan Kowalski", lent],
+    ["Guten Tag Frau Herr,", "Guten Tag {NAME_VOCATIVE},", "de", "Herr, Anna", lent],
+    ["Guten Tag Herr Frau,", "Guten Tag {NAME_VOCATIVE},", "de", "FRAU/PETER", lent]]);
+  const remains = rows([
+    ["Wir sind da.", "{GREET}! \u{1F44B}\nwir sind da.", "de", "Anna"], ["- zweitens", "- {GREET}\n- zweitens", "de", "Anna"],
+    ["Anna, ok.", "{GREET} {NAME_VOCATIVE}, ok.", "de", "Anna"], ["Erledigt.", "Erledigt. {ACTION}.", "de", "Anna"]]
+    .concat(["{GREET}?", "{GREET} :) alles gut.", "{GREET} \u2013 vielen Dank.", "Er sagt \u201E{GREET}\u201C.", "**{GREET}**, ihr Paket.", "Und {GREET}, liebe Leute.",
+      "{GREET} und willkommen.", "({GREET}) hier.", "Wir sagen:\n{GREET}"].map(t => ["!greeting", t, "de", "Anna"]))
+    .concat(["Status ({ACTION}) notiert.", "Aktion: {ACTION}, danke.", "{ACTION} f\u00FCr {NAME}."].map(t => ["!actionNone", t, "de", "Anna"])));
+  const chosen = Object.create(I.deskContext(), { intents: { value: [{ id: "t:x", clause: {}, topic: {}, cmt: { en: "done" } }] } });
+  const unacted = I.fillForCopy("Status ({ACTION}).", card("x"), "de", chosen).gap;
+  const capitals = rows(["iPhone ist da.", "eBay hilft.", "www.example.com zeigt es.", "https://example.com/a"].map(t => [t, "{GREET},\n" + t, "de", "Anna"]));
+  const emptied = rows([["!empty", "{GREET}!", "de", "Anna"], ["!empty", "{ACTION}", "de", "Anna"], ["!empty", "{GREET}, {GREET}!", "de", "Anna"]]);
+  V.setCatalogVariables(null); world({ name: "Anna" });
+  const shown = I.fill("Er sagt \u201E{GREET}\u201C.", card("x"), true, "de");
+  CM.setCommentLang("en"); CM.SW_STORE.cmt[0] = "refunded";
+  const acted = ["de", "pl", "en"].map(l => I.intentFieldAt(0, "cmt", l));
+  CM.SW_STORE.cmt.length = 0; CM.setCommentLang("");
+  check(!titles.length && !remains.length && !capitals.length && !emptied.length && unacted === "action" && shown.includes("\u0003greeting\u0004") && JSON.stringify(acted) === '["","refunded","refunded"]',
+    "19b only the rule that holds gives a title and only to an address, a surname before a comma is no title, a word that cannot leave its sentence whole is a gap, an emptied text is not copied, and no action word is borrowed into a third language: "
+    + JSON.stringify({ titles, remains, capitals, emptied, unacted, shown, acted }));
+  GR.setCatalogGreet(null); V.setCatalogVariables(null); CM.setContentLangs(["en", "pl"]);
   world({ name: "" });
 } catch (e) {
   failed++;

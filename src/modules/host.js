@@ -394,6 +394,7 @@ async function eSaveOwnFiles(title, files){
   const h=eHost();
   if(!h || typeof h.chooseOwnSave!=="function" || typeof h.writeOwnSave!=="function") return null;
   const chosen=await Promise.resolve(h.chooseOwnSave(String(title||"")));
+  if(chosen && chosen.refused) return { canceled: false, ok: false, refused: true, saved: [] };
   if(!chosen || !chosen.dir) return { canceled: true };
   const saved=[];
   try{

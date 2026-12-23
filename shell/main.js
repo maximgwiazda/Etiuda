@@ -9133,6 +9133,12 @@ function resetOthersHere() {
   const s = storeState(), owner = s.who || s.last;
   return storeHeld() && !!owner && owner !== storeSeatedWho();
 }
+/* Whose work Save would hand over: also another's where desk.json's owner is not the seated account, which holds where store.json names
+   nobody. An own id that cannot be read makes nobody another's, so a person alone keeps their way out. */
+function saveOthersHere() {
+  const who = storeSeatedWho();
+  return resetOthersHere() || (!!deskOwner && !!who && deskOwner !== who);
+}
 let resetRead = "";
 function resetSyncOn() {
   const v = storeView();
@@ -9773,6 +9779,8 @@ ipcMain.handle("etiuda:write-catalog-save", async (e, text, from) => {
 const ownSavePending = new Map();
 ipcMain.handle("etiuda:choose-own-save", async (e, title) => {
   if (!fromEngine(e)) return null; /* plant:way-out-from-engine */
+  /* Another account's work still in place is never this one's to save. */
+  if (saveOthersHere()) return { refused: true };
   const kept = new Map();
   for (const [id, slot] of ownSavePending) if (id !== e.sender.id) kept.set(id, slot); /* plant:way-out-per-window */
   ownSavePending.clear();
@@ -11139,11 +11147,12 @@ function signinJoinBody(inv, desk, t, sign) {
   if (!/^[0-9a-f]{128}$/.test(sig)) return null;
   return Object.assign({ kind: "desk", key: String(desk), licence: inv.licence, lead: inv.lead.person }, inv.team ? { team: inv.team } : {}, { t: t, sig: sig }); /* plant:join-body */
 }
-/* The answer read: "accepted" (the seat taken), "waiting" (a request the lead confirms), "full" (no free desk seat), "signin" (the desk's seat was freed: it signs in again first), "stale" (clock out), "unreached" where nothing came back, else "refused". */
+/* The answer read: "accepted" (the seat taken), "waiting" (a request the lead confirms), "full" (no free desk seat), "signin" (the desk's seat was freed: it signs in again first), "stale" (clock out), "unreached" where nothing came back, the service is busy or failing, or its answer cannot be read, else "refused". */
 function signinJoinOf(res) {
-  if (!res) return "unreached";
+  if (!res || res.status === 429 || res.status >= 500) return "unreached";
   let j = null;
   try { j = JSON.parse(Buffer.from(res.bytes || []).toString("utf8")); } catch { j = null; }
+  if (!j || typeof j !== "object") return "unreached";
   if (res.status === 200 && j && j.ok === true && (j.state === "accepted" || j.state === "waiting")) return j.state; /* plant:join-answer */
   if (res.status === 403 && j && j.reason === "stale") return "stale"; /* plant:join-stale */
   if (res.status === 403 && j && j.reason === "signin") return "signin"; /* plant:join-signin */
@@ -12925,6 +12934,7 @@ function signinView() {
     deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true }), picture ? { picture: picture } : {}, /* plant:view-clock */ /* plant:view-picture */
     /* Who the account is as the shell tells people apart (storeWho), so the page compares the same thing; never its sub. */
     signed && typeof storeWho === "function" && storeWho(held) ? { who: storeWho(held) } : {},
+    typeof saveOthersHere === "function" && saveOthersHere() ? { others: true } : {},
     own.length ? { own: own.map(x => Object.assign({ n: x.n, team: x.team }, x.leaves ? { leaves: x.leaves } : {}, x.noteam ? { noteam: true } : {})) } : {},
     signed && typeof signinAgainShown === "function" && signinAgainShown(held).length ? { again: signinAgainShown(held) } : {},
     typeof teamMove !== "undefined" && teamMove && teamMove.held === "policy" ? { moveHeld: "policy" } : {}, /* plant:move-held-view */
@@ -14563,6 +14573,13 @@ const CATALOG_USE_KEYS = ["eCatalogOk", "eCatalogNo", "eCatalogFile", "eCatalogF
 /* The page's flags to the lead and their answers, over each catalog and loose: the person's own words, sent in a file that names who is
    seated, so they are whoever wrote them's and follow no sync. So is which of the lead's notes a person has closed: another is still shown them. */
 function storeFlagKeys(keys) { return Object.keys(keys || {}).filter(k => /^e(?:[0-9a-z]+~)?(?:Flags|FlagEnds|LeadNotes)$/.test(k)); }
+/* The counts of use, over each catalog and loose, follow no sync and are still a person's: a lead's statistics are built from them. */
+const STORE_COUNT_RE = /^e(?:[0-9a-z]+~)?(?:Stats|Days)$/;
+/* Whether counts hold any: the page writes empty ones as it loads, which a return takes the place of. */
+function storeCounted(text) {
+  const any = v => (typeof v === "number" ? v > 0 : !!v && typeof v === "object" && Object.values(v).some(any));
+  try { return any(JSON.parse(text)); } catch { return true; }
+}
 /* desk.json's copy without the owner's set; one that does not parse is copied as it is. */
 function storeAsideWork(from, to) {
   const text = fs.readFileSync(from, "utf8");
@@ -14620,6 +14637,7 @@ function storeSetAside(begun, owner) {
     if (hasKey("eKeptCatalogs")) clear.eKeptCatalogs = null; /* plant:aside-kept-catalogs */
     for (const k of CATALOG_USE_KEYS) if (hasKey(k)) clear[k] = null; /* plant:aside-catalog-taken */
     for (const k of storeFlagKeys(deskKeys)) clear[k] = null; /* plant:aside-flags */
+    for (const k of Object.keys(deskKeys || {})) if (STORE_COUNT_RE.test(k)) clear[k] = null;
     /* Marked before the keys go, so a stop between the two leaves a copy that brings back nothing the desk does not already hold. */
     storeOwnerKeep(aside, { who: owner, at: at, keys: true }); /* plant:aside-keys-mark */
     if (Object.keys(clear).length && !patchDesk(JSON.stringify(clear))) throw new Error("desk.json could not be updated"); /* plant:answer-aside-clear */
@@ -14634,7 +14652,7 @@ function storeSetAside(begun, owner) {
       if (!Object.keys(catalogRevs[id] || {}).length) delete catalogRevs[id];
     }
     if (floors) { persistDeskEnvelope(); syncJumpList(); }
-    deskSyncedTell(clear, null, k => L.follows("k:" + k));
+    deskSyncedTell(clear, null, k => L.follows("k:" + k) || STORE_COUNT_RE.test(k));
     storeTabsTaken(aside);
     return { folder: aside, kept: false };
   } catch (e) {
@@ -14749,6 +14767,12 @@ function storeBackKeys(desk, gone, legacy, at) {
     if (typeof keys[key] !== "string") continue;
     if (!has(deskKeys, key)) patch[key] = keys[key]; /* plant:back-catalog */
     else if (deskKeys[key] !== keys[key]) whole = false;
+  }
+  /* Days names its ids by their place in Stats (desk-stats.js), so a layer's two come back together or not at all. */
+  for (const ns of new Set(Object.keys(keys).filter(k => STORE_COUNT_RE.test(k)).map(k => k.replace(/(?:Stats|Days)$/, "")))) {
+    const two = [ns + "Stats", ns + "Days"], theirs = two.filter(k => typeof keys[k] === "string");
+    if (!two.some(k => has(deskKeys, k) && storeCounted(deskKeys[k]))) for (const k of theirs) patch[k] = keys[k];
+    else if (theirs.some(k => deskKeys[k] !== keys[k])) whole = false;
   }
   if (has(patch, "eCatalog")) for (const key of CATALOG_USE_KEYS) if (typeof keys[key] === "string" && !has(deskKeys, key)) patch[key] = keys[key];
   /* A name filled from a sign-in is whoever signed in last before the set-aside, so only a typed one, or one cleared, is this person's. */

@@ -30,10 +30,10 @@ function foldDiacritics(s){
   for(let i=0;i<t.length;i++){ if(t.charCodeAt(i)>127) return t.replace(FOLD_RE,ch=>FOLD[ch]||ch); }
   return t;
 }
-/* Case-insensitive NFD accent fold for UI search (Settings, Shortcuts, Library):
-   NFD strips combining marks, and Polish "ł"/"Ł" (which has no combining form) folds to "l". */
+/* Case-insensitive NFD accent fold for UI search (Settings, Shortcuts, Library): NFD strips combining marks, and the
+   two letters with no combining form are spelled out, "ł" as "l" and "ß" as "ss". */
 function foldAccents(s){
-  return String(s||"").toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+  return String(s||"").toLocaleLowerCase().replace(/ß/g,"ss").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
     .replace(/[łŁ]/g,"l"); /* plant:l-stroke-fold */
 }
 /** Words of a haystack, for both the combo filters and macro search. */
