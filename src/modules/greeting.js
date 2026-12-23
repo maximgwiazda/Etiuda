@@ -48,7 +48,7 @@ function greeting(l,X){
   const tab=X?X.greet:greetTable(), langs=X?X.langs:CONTENT_LANGS; /* plant:fc-greet */
   // The languages are the catalog's now, so the pair is asked for rather than spelled out.
   const L=(langs.indexOf(l)>-1)?l:(X?X.lang:lang);
-  return (tab[L]||tab[langs[0]]||GREETINGS.en)[dayPart(X)];
+  return tab[L] ? tab[L][dayPart(X)] : ""; /* a language with no greeting never takes another's */
 }
 
 /* A CARD'S OWN SENTENCE, for the one screen that has to SHOW what the name will do rather than

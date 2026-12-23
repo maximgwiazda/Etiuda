@@ -82,7 +82,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 105;
+const EXPECTED = 106;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -611,6 +611,28 @@ try {
   check(JSON.stringify(couples) === JSON.stringify(["Pan i Pani Kowalscy; Pan i Pani Kowalscy; Państwo. Pan i Pani Kowalscy.",
     "Państwo Kowalscy; Państwo Kowalscy; Państwo. Państwo Kowalscy."]) && byHand === "f",
     "18f a couple stays as typed in the Polish vocative and genitive, and a gender set by hand still stands: " + JSON.stringify([couples, byHand]));
+
+  /* ---- 19. a third language reads no other language's words ------------------------------------- */
+  const CM = await import(MOD("content-model.js")), GR = await import(MOD("greeting.js"));
+  CM.setContentLangs(["en", "pl", "de", "uk"]);
+  GR.setCatalogGreet(null);
+  const TEAM = { list: [{ name: "NAME_VOCATIVE", rules: V.varAddressRules("titleSurname", "titleSurname") }] };
+  const reply = (text, L, name, vars) => { V.setCatalogVariables(vars || null); world({ name }); return I.fillForCopy(text, card(text), L).text; };
+  const hello = "{GREET}, {NAME_VOCATIVE},\n\nich habe es gesehen.";
+  const third = ["Frau Sabine Groß", "Herr Müller", "Hr. Jan Vogel", "Sam Weber"].map(n => reply("{NAME_VOCATIVE}|{GENDER:er|sie|sie}", "de", n, TEAM))
+    .concat([reply("{NAME_VOCATIVE}", "uk", "Frau Sabine Groß", TEAM), reply("{NAME_VOCATIVE}", "de", "пані Олена Коваль", TEAM)]);
+  const noHello = [reply(hello, "de", "Anna Kowalska"), reply(hello, "de", ""), reply("{GREET}!\nbis bald.", "de", "Anna"),
+    reply("{GREET}, {NAME}.\nDanke.", "de", ""), reply("Danke. {GREET}.", "de", ""), reply(hello, "de", "Frau Sabine Groß", TEAM),
+    reply("{GREET}, ich komme.", "de", "", { list: [{ name: "GREET", rules: [{ when: [], write: { en: "Good day" } }] }] })];
+  V.setCatalogVariables(TEAM);
+  const founding = [reply("{GREET}, {NAME_VOCATIVE}.", "en", "Anna Kowalska", TEAM), reply("{GREET}, {NAME_VOCATIVE}.", "pl", "Anna Kowalska", TEAM)];
+  check(JSON.stringify(third) === JSON.stringify(["Frau Groß|sie", "Herr Müller|er", "Herr Vogel|er", "Sam Weber|sie", "Sabine Groß", "Frau Коваль"])
+    && JSON.stringify(noHello) === JSON.stringify(["Anna,\n\nich habe es gesehen.", "Ich habe es gesehen.", "Bis bald.", "Danke.", "Danke.",
+      "Frau Groß,\n\nich habe es gesehen.", "Ich komme."])
+    && JSON.stringify(founding) === JSON.stringify(["Good morning, Ms Kowalska.", "Dzień dobry, Pani Kowalska."]),
+    "19a a German title says the gender and is no name, a German address takes its own title or the full name, and a language with no greeting opens with none, leaving no mark or empty line: "
+    + JSON.stringify([third, noHello, founding]));
+  GR.setCatalogGreet(null); V.setCatalogVariables(null); CM.setContentLangs(["en", "pl"]);
   world({ name: "" });
 } catch (e) {
   failed++;
