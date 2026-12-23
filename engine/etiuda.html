@@ -12844,8 +12844,8 @@ What is typed here stays in this browser.`;
     }
     return ok;
   }
-  function takePack() {
-    if (lyGet("Pack") == null) dropStats();
+  function takePack(counted2) {
+    if (counted2 || lyGet("Pack") == null) dropStats();
     else flushStats();
     loadPack();
     ePackEpoch++;
@@ -52911,9 +52911,9 @@ What is typed here stays in this browser.`;
       return;
     }
     const layer = eLayer(), mine = (n) => keys.indexOf(layer + n) > -1;
-    const packed = mine("Pack"), ordered = mine("CatOrder"), intents = mine("IntentOrder");
+    const packed = mine("Pack"), counted2 = mine("Stats") || mine("Days"), ordered = mine("CatOrder"), intents = mine("IntentOrder");
     const heldAgain = packed ? intentsHeldById() : null;
-    if (packed) takePack();
+    if (packed || counted2) takePack(counted2);
     if (heldAgain) heldAgain();
     if (intents) setIntentOrderLoaded(false);
     if (packed || ordered) loadCatOrder();

@@ -14762,9 +14762,11 @@ function storeBackKeys(desk, gone, legacy, at) {
     if (!has(deskKeys, key)) patch[key] = keys[key]; /* plant:back-catalog */
     else if (deskKeys[key] !== keys[key]) whole = false;
   }
-  for (const key of Object.keys(keys).filter(k => STORE_COUNT_RE.test(k) && typeof keys[k] === "string")) {
-    if (!has(deskKeys, key) || !storeCounted(deskKeys[key])) patch[key] = keys[key];
-    else if (deskKeys[key] !== keys[key]) whole = false;
+  /* Days names its ids by their place in Stats (desk-stats.js), so a layer's two come back together or not at all. */
+  for (const ns of new Set(Object.keys(keys).filter(k => STORE_COUNT_RE.test(k)).map(k => k.replace(/(?:Stats|Days)$/, "")))) {
+    const two = [ns + "Stats", ns + "Days"], theirs = two.filter(k => typeof keys[k] === "string");
+    if (!two.some(k => has(deskKeys, k) && storeCounted(deskKeys[k]))) for (const k of theirs) patch[k] = keys[k];
+    else if (theirs.some(k => deskKeys[k] !== keys[k])) whole = false;
   }
   if (has(patch, "eCatalog")) for (const key of CATALOG_USE_KEYS) if (typeof keys[key] === "string" && !has(deskKeys, key)) patch[key] = keys[key];
   /* A name filled from a sign-in is whoever signed in last before the set-aside, so only a typed one, or one cleared, is this person's. */

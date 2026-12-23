@@ -51,7 +51,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 30;
+const EXPECTED = 31;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const MAIN = path.join(E.ROOT, "shell", "main.js");
 /* MAIN is hashed as the shell's code, main.js and the parts it requires (tests/shell-code.cjs). */
@@ -361,6 +361,19 @@ function flushedFirst(text) {
   return order.join() === "flushed,press" ? "" : JSON.stringify(order);
 }
 
+/* ds18: counts put back on the desk with no pack beside them, as a return puts them: the layer is read again, a count still owed let
+   go, so the next count stands on top of them. "" where it does. */
+async function countsTaken(name = "etiuda.html") {
+  const page = await boot(name);
+  try {
+    const keys = await page.evaluate(() => ({ stats: window.eLayer() + "Stats", days: window.eLayer() + "Days" }));
+    await page.evaluate(() => { window.saveStats(); });
+    await arrive(page, { [keys.stats]: JSON.stringify({ useCounts: { "c-restored": 7 } }), [keys.days]: "{}" });
+    const after = await page.evaluate(k => { window.saveStats(); window.flushStats(); return (JSON.parse(window.lsGet(k) || "{}") || {}).useCounts || null; }, keys.stats);
+    return after && after["c-restored"] === 7 ? "" : JSON.stringify(after);
+  } finally { await page.close(); }
+}
+
 async function main() {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
 
@@ -438,6 +451,9 @@ async function main() {
   const ds14c = await intentKept(true);
   check(!ds14c, "ds14c the control: the same deletion made on this desk keeps the same intent selected", ds14c || undefined);
 
+
+  const ds18 = await countsTaken();
+  check(!ds18, "ds18 counts put back without their pack are read again, and the next count stands on them", ds18 || undefined);
 
   const ds16 = await unopenedReached(false);
   check(!ds16, "ds16 a layer taken for a catalog never opened here: the export of own work carries it and Clear local changes takes it", ds16 || undefined);

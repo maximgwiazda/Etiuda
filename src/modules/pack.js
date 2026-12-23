@@ -295,9 +295,10 @@ function savePack(dirtyIds){
   return ok;
 }
 /* The layer as the desk now holds it, read again in place: counts not yet written go first, since loadPack reads them back from
-   their own keys, and every card's pool signature moves. A layer taken away whole goes with the counts made over it. */
-function takePack(){
-  if(lyGet("Pack")==null) dropStats(); else flushStats();
+   their own keys, and every card's pool signature moves. A layer taken away whole goes with the counts made over it, as counts not
+   yet written go where the desk's own have been put there (`counted`), which they would otherwise write over. */
+function takePack(counted){
+  if(counted || lyGet("Pack")==null) dropStats(); else flushStats();
   loadPack(); ePackEpoch++;
 }
 /* A COUNT CHANGES NO CARD'S MARKUP, and ePackEpoch heads every card's pool signature, so a count

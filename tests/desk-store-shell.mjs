@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 351;
+const EXPECTED = 352;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -272,7 +272,7 @@ const pictureMade = buf => {
 };
 /* ---- the shell, evaluated whole: `src` is shell/main.js's text or a planted copy of it ---- */
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
-const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
+const TAIL_NAMES = ["storeBringBack", "storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "storeHeld", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
   "signinOutNow", "tellSignin", "startReads", "closeAnswered", "deskSetOwn", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinPictureShared", "signinSave", "listingRows", "catalogFolder", "ensureCatalogFolder", "recordRecentCatalog", "writeSavedTabs", "closeHeld",
   "deskSetSettle", "deskApart", "relayHere", "joinView", "sealCatalog", "signedBytesOf", "relayMirrorOf", "readCatalog", "teamReadsOn", "deskRoster", "rawCatalogFolder"];
 const TAIL_STATE = ["relayChannel", "storeNow", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeSyncHeld", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter", "recentCatalogs", "teamKeys", "teamJoin", "teamLeft", "answerKept", "branchRevs"];
@@ -1421,6 +1421,26 @@ async function countsScene(src) {
   const atA = read(deskText(UD)), f = back.folder, bAside = f && fs.existsSync(path.join(f, "desk.json")) ? read(fs.readFileSync(path.join(f, "desk.json"), "utf8")) : "";
   const got = { bStarted: b.ok, backStarted: back.ok, bSaw: atB === none ? "none" : atB === mine(1) ? "A's" : "other", aSees: atA === mine(1) ? "own" : atA === mine(2) ? "B's" : "other", bKept: bAside === mine(2) };
   return { ok: b.ok && back.ok && got.bSaw === "none" && got.aSees === "own" && got.bKept, detail: brief(got) };
+}
+
+/* (x3d) DAYS NAMES ITS IDS BY THEIR PLACE IN STATS, so a return takes both of a layer or neither: a return tried again on a desk whose
+   Stats have counted anew leaves A's Days in the folder beside A's Stats. */
+async function countsPairScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
+  const sync = T.get().storeSyncing, ch = sync && sync.channel();
+  if (ch) await ch.idle();
+  const whoA = (storeJson(UD) || {}).who, heldA = T.signinState().held;
+  T.patchDesk(JSON.stringify({ eStats: JSON.stringify({ useCounts: { one: 1 }, dayIds: ["one"] }), eDays: JSON.stringify({ "2026-01-01": { c: { 0: 1 } } }) }));
+  T.signinOutNow();
+  seatAnother(T, w, heldA);
+  const b = await startOf(T, UD);
+  const anew = JSON.stringify({ useCounts: { two: 1 }, dayIds: ["two"] });
+  T.patchDesk(JSON.stringify({ eStats: anew }));
+  T.storeBringBack(whoA);
+  const keys = JSON.parse(deskText(UD) || "{}").keys || {};
+  const got = { bStarted: b.ok, stats: keys.eStats === anew ? "new" : "other", days: keys.eDays === undefined ? "none" : "put back",
+    kept: !!b.folder && fs.existsSync(path.join(b.folder, "desk.json")) };
+  return { ok: b.ok && got.stats === "new" && got.days === "none" && got.kept, detail: brief(got) };
 }
 
 /* (x6j) The earlier account's ledger and kept list never reach the new account's store: A synced on this desk, then removed a catalog B's
@@ -4866,6 +4886,7 @@ const LEGS = [
   ["x2", sameBackScene, "the ordinary case: the same account signed out and back finds its store on, the same store, its sync running, nothing asked"],
   ["x3", backScene, "A turned sync off here, signed out; B came and went; A back finds its switch off as it left it, nothing looked at; left on, A's own store is on and syncing; B's content set aside both times"],
   ["x3c", countsScene, "A's counts of use go aside with A, over each catalog and loose: B sees none of them, A back finds A's own and no mixture, and B's are in the folder set aside as B left"],
+  ["x3d", countsPairScene, "counts tried again on a desk whose Stats have counted anew: neither Stats nor Days of that layer is put back, so no day is read against another's ids, and A's folder stays"],
   ["x6j", answerMineJoinsScene, "the earlier account's ledger and kept list never reach the new account's store: a catalog A removed that B's other computer holds stays there through every merge, reaches this desk, and no kept version of A's is here"],
   ["x6b", answerMineOwnScene, "the account whose state it is keeps its own switch and owed store/end when another account's set-aside did not finish: A's return finds its content where it was and sets none of it aside, its switch stays off, the row says ending, nothing is looked at, and the next renewal posts the store/end"],
   ["x6s", answerStartScene, "a second account's first look sets aside desk.json, store.json, userData/store and own .ec files byte for byte (team folders untouched), clears synced desk keys, uploads none of it, loads this account's own store, and A's return sets B's content aside in its turn and brings A's back, its folder gone (before what was set aside came back, the second lay beside the first)"],
