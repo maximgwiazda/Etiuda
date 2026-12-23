@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 222 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 224 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -274,8 +274,8 @@ try {
   AS.setCards(CARDS.map(c => Object.assign({}, c)));
   check(oathRow.commits === 1 && oathRows.words.stamp === "Commits the firm",
     "1r a reply that commits the firm is offered marked, and the page is given the desk's words for the mark: " + JSON.stringify([oathRow.commits, oathRows.words.stamp]));
-  check(Object.keys(lampRow).join(",") === "id,vi,t,x,tag",
-    "1s control: the row of a reply that does not commit carries no mark and no key it did not: " + Object.keys(lampRow).join(","));
+  check(Object.keys(lampRow).join(",") === "id,vi,t,x,tag,mark",
+    "1s control: the row of a reply that does not commit carries no stamp and no key of its own: " + Object.keys(lampRow).join(","));
   const whoRes = pickAnswer("who", { name: "Jan Kowalski" });
   const lampAfterWho = pickAnswer("copy", { id: "c-lamp", vi: 0 });
   const deskPax = document.getElementById("pax");
@@ -1301,6 +1301,21 @@ try {
         + J({ waits, before: before15, put: got15, copy: next15, after: after15 }));
       caret.sel = null;
     } else { check(true, "cr14 not Windows: no helper, so no paste to wait for"); check(true, "cr15 not Windows: a put there has no wait of its own"); }
+
+    /* cr28: the shell hands on what the row pressed was, and its refusal comes back to the page with nothing written and the picker standing. */
+    {
+      const cardsWas = AS.cards.slice();
+      await shut(); await over("4242");
+      const seen = (opened[opened.length - 1].rows || []).find(r => r.id === "c-lamp") || {};
+      AS.setCards(cardsWas.map(c => c.id === "c-lamp" ? Object.assign({}, c, { en: "Another text altogether." }) : c));
+      s0 = since();
+      const no28 = await pickerPage.E_PICK.copy(J({ id: "c-lamp", vi: 0, mark: seen.mark })), did28 = did(s0), up28 = pw.visible;
+      AS.setCards(cardsWas);
+      const yes28 = await pickerPage.E_PICK.copy(J({ id: "c-lamp", vi: 0, mark: seen.mark }));
+      check(!!seen.mark && no28 && no28.changed === true && typeof no28.say === "string" && did28.written === 0 && did28.pasted.length === 0 && up28 && yes28 === true,
+        "cr28 a copy of a row whose reply has changed since writes and pastes nothing and leaves the picker standing with the reason; unchanged, it is copied: "
+        + J({ mark: !!seen.mark, no: no28, did: did28, up: up28, yes: yes28 }));
+    }
 
     const PASTE_SRC = fileOf(SRC, "function caretPaste("), pAt = PASTE_SRC.search(/function (holdPasted|caretPaste)\(/), pEnd = PASTE_SRC.indexOf("\n}\n", PASTE_SRC.indexOf("function caretPaste("));
     const freed = await new Function("caretTool", "execFile", "CARET_PASTE_MS", "CARET_FREE_MS", "let pickPasted = null;\n" + PASTE_SRC.slice(pAt, pEnd + 2)
@@ -3606,6 +3621,40 @@ try {
   pickAnswer("who", { name: "Anna Nowak" });
   check(JSON.stringify(again21) === JSON.stringify(["Parcel for Anna Nowak leaves today.", "Parcel for Marek Lis leaves today.", "Parcel for Ewa Lis leaves today.", "Dla Ewa Lis paczka rusza dzisiaj."]),
     "cr21 the repeat row takes a name sent, typed over since or not, and is still there in the new language after a change of language: " + JSON.stringify(again21));
+
+  /* cr27: A COPY IS OF WHAT THE ROW SHOWED. The desk changes under an open list, as another computer's changes arriving do: the press copies
+     nothing and counts nothing, the foot says why, and the list is drawn as the desk now stands, where the next press copies. A name typed in the
+     window is the person's own change and is no reason to refuse. */
+  {
+    const lamp = en => ({ id: "c-lamp27", c: "orders", t: "Lamp", en }), role = { id: "c-role27", c: "orders", t: "Role", en: "{ROLE} answers {NAME}." };
+    const got = [], copyWas = pick7.copy, STALE = "The replies have changed, so nothing was copied. The list is now up to date.";
+    pick7.copy = s => { const a = pickAnswer("copy", JSON.parse(s)); got.push(a && a.text ? a.text : a && a.changed ? "changed" : JSON.stringify(a)); return Promise.resolve(a); };
+    const showAll = () => { els7.q.value = ""; open7(JSON.stringify(pickAnswer("open"))); };
+    const press27 = async id => { const i = els7.rows.innerHTML.split("</li>").findIndex(li => li.indexOf(id) > -1);
+      pg["box:click"]({ target: { closest: () => ({ dataset: { i: String(i) } }) } }); await tick(5); return els7.count.textContent; };
+    const drawn = text => els7.rows.innerHTML.indexOf(text) > -1;
+    els["#roleSel"].value = "The night team";
+    AS.setCards([lamp("The lamp leaves on Monday."), role]);
+    showAll();
+    const n0 = uses("c-lamp27");
+    AS.setCards([lamp("The lamp leaves on Friday."), role]);
+    const said1 = await press27("Monday"), after1 = [drawn("Friday"), drawn("Monday"), uses("c-lamp27") - n0];
+    await press27("Friday");
+    els["#roleSel"].value = "The day team";
+    const said2 = await press27("night team");
+    els7.who.value = "Marek Lis";
+    await press27("day team");
+    showAll();
+    AS.setCards([lamp("The lamp leaves on Friday.")]);
+    const said3 = await press27("day team"), after3 = drawn("day team");
+    els["#roleSel"].value = "";
+    pick7.copy = copyWas;
+    pickAnswer("who", { name: "Anna Nowak" });
+    check(said1 === STALE && JSON.stringify(after1) === "[true,false,0]" && said2 === STALE && said3 === STALE && after3 === false
+      && JSON.stringify(got) === JSON.stringify(["changed", "The lamp leaves on Friday.", "changed", "The day team answers Marek Lis.", "changed"]),
+      "cr27 a row whose reply has changed, is filled from other facts or has gone since it was drawn copies nothing, says so in the foot and is drawn again as it is, and the next press copies that; a name typed since is copied at once: "
+      + JSON.stringify({ got, said1, after1, said2, said3, after3 }));
+  }
 
   /* cr22: the line of keys names the language Shift+Enter would copy in the conversation in front. */
   TB.tabs.splice(0, TB.tabs.length);

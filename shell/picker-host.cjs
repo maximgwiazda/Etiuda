@@ -451,9 +451,10 @@ function pickPage() {
      rows after the reply copied last carry Ctrl and their digit, and that one Ctrl+0. */
   const same = (a, b) => !!a && !!b && !a.again && !b.again && a.id === b.id;
   /* A NAME TYPED AND NOT YET SENT reaches the desk before anything the desk fills by it: a press on a row or a suggestion
-     leaves the focus in the field, so no blur has sent it. The desk answers in the order it is asked, so nothing waits here. */
-  function sendName() {
-    if (!who || who.hidden || closing || who.value === sent || typeof P.who !== "function") return;
+     leaves the focus in the field, so no blur has sent it. The desk answers in the order it is asked, so nothing waits here.
+     `again`: sent whatever it is, for the rows its answer brings. */
+  function sendName(again) {
+    if (!who || closing || typeof P.who !== "function" || (again !== true && (who.hidden || who.value === sent))) return;
     sent = who.value;
     const name = sent, was = q.value, mine = ++asked, turn = turns;
     P.who(name, was).then(text => {
@@ -846,12 +847,13 @@ function pickPage() {
     if (!r || waiting) return;
     note = "";
     const what = r.again ? { last: true } : r.of ? { id: r.id, vi: r.vi, of: r.of } : { id: r.id, vi: r.vi };
+    if (r.mark) what.mark = r.mark; /* what the row showed, for the desk to copy that or nothing */
     sendName();
     const done = waitFor();
     /* A copy the desk will not make says why in the foot's count line, which the next opening or keystroke in the box takes back. */
     Promise.resolve(P.copy(JSON.stringify(other ? Object.assign(what, { other: 1 }) : what))).then(a => {
       done();
-      if (a && typeof a.say === "string") { note = a.say; paint(); }
+      if (a && typeof a.say === "string") { note = a.say; paint(); if (a.changed) sendName(true); }
     }, done);
   };
   /* The keys as they work, under the list: each line holds {KEY} where its key is drawn. */
@@ -1104,7 +1106,7 @@ function pickPage() {
     const d = digitOf(e);
     if (d && e.ctrlKey && !e.altKey && !e.metaKey) {
       e.preventDefault();
-      if (d === "0") { take({ again: true }, e.shiftKey); return; }
+      if (d === "0") { take(Object.assign({ again: true }, last), e.shiftKey); return; }
       take(all.filter(r => !r.again)[+d - 1], e.shiftKey);
     }
   });

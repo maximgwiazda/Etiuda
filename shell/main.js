@@ -16428,6 +16428,7 @@ ipcMain.handle("etiuda:pick-copy", (e, what) => {
   try { pick = JSON.parse(String(what || "")) || {}; } catch { pick = {}; }
   const arg = pick.last ? { last: true } : { id: String(pick.id || ""), vi: pick.vi | 0 };
   if (!pick.last && pick.of) arg.of = String(pick.of).slice(0, 80);
+  if (pick.mark) arg.mark = String(pick.mark).slice(0, 40);
   const press = pickPress;
   if (!pickStands(press) || pickCopyOut === press) return false;
   pickCopyOut = press;
@@ -16441,8 +16442,8 @@ ipcMain.handle("etiuda:pick-copy", (e, what) => {
       return true;
     }
     if (v && v.ask) { hidePicker(false); focusDesk(); askDesk("ask", v.ask); }
-    /* A copy the desk will not make is said in the picker, which stays open and pastes nothing. */
-    if (v && typeof v.say === "string") return { say: v.say.slice(0, 200) };
+    /* A copy the desk will not make is said in the picker, which stays open and pastes nothing; `changed`: its rows are to be asked for again. */
+    if (v && typeof v.say === "string") return { say: v.say.slice(0, 200), changed: v.changed === true };
     return false;
   }).finally(() => { if (pickCopyOut === press) pickCopyOut = 0; });
 });

@@ -821,6 +821,7 @@ UI_STRINGS.pl={
   "No {LANG} version for this reply":"Ta odpowiedź nie ma jeszcze wersji {LANG}",
   "Step {N} has no {LANG} text, so nothing was copied.":"Krok {N} nie ma tekstu {LANG}, więc niczego nie skopiowano.",
   "Alternative {N} has no {LANG} text, so nothing was copied.":"Wariant {N} nie ma tekstu {LANG}, więc niczego nie skopiowano.",
+  "The replies have changed, so nothing was copied. The list is now up to date.":"Odpowiedzi się zmieniły, więc niczego nie skopiowano. Lista jest już aktualna.",
   "switch to {LANG} to use it":"przełącz na {LANG}, aby jej użyć",
   "Scenario: {NAME}":"Sytuacja: {NAME}",
   "Scenarios: {NAMES}":"Sytuacje: {NAMES}",
