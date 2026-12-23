@@ -405,9 +405,8 @@ function lapseKept(v){
   return {step:v.step, until:v.until, readOnly:v.readOnly, swept:v.swept, seen:v.seen===true};
 }
 /* The one line a team member is told of a lapse, at every step but "ended" (lapseNote); the team leader's own notices are Studio's. */
-const LAPSE_LINE="The team is paused. The team leader has been notified.";
-/* The team's row in Settings says it, for as long as the lapse lasts. A team ended on its relay has no team leader to be notified,
-   so it says the first sentence alone. */
+const LAPSE_LINE="The team is paused.";
+/* The team's row in Settings says it, for as long as the lapse lasts. A team ended on its relay says that instead. */
 function lapseNote(lapse){
   if(lapse && lapse.step==="ended") return t("This team has ended. Its members were moved to another team leader."); /* plant:lapse-ended-words */
   return t(LAPSE_LINE);
@@ -430,7 +429,7 @@ const lapseKey=l=>l.team+"|"+l.lapse.until+(l.lapse.step==="ended" ? "|ended" : 
 /* A lapse stands as a word beside the catalog's name for as long as it lasts, its bubble once (revision.js). */
 function syncLapseNotice(){
   const l=((joinNow&&joinNow.leads)||[]).filter(x=>x.lapse)[0]||null;
-  revisionBlocked("paused", l ? {key:lapseKey(l), ended:l.lapse.step==="ended", read:l.lapse.seen,
+  revisionBlocked("paused", l ? {key:lapseKey(l), ended:l.lapse.step==="ended", unknown:l.lapse.step==="unknown", read:l.lapse.seen,
     seen:()=>joinAsk("lapse-seen", l.team, l.lapse.step)} : null); /* plant:lapse-once */
 }
 /* The team's lead key seen in two hands, as the shell keeps it: "two" where the desk follows neither successor, "later"

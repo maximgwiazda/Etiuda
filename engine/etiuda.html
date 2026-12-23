@@ -9414,7 +9414,7 @@ What is typed here stays in this browser.`;
     "Signed by its author. The team leader has accepted this catalog.": "Podpis autora. Lider zespołu przyjął ten katalog.",
     "Not signed": "Bez podpisu",
     "Teams": "Zespoły",
-    "The team is paused. The team leader has been notified.": "Zespół jest wstrzymany. Powiadomiono lidera zespołu.",
+    "The team is paused.": "Zespół jest wstrzymany.",
     "This team has ended. Its members were moved to another team leader.": "Ten zespół został rozwiązany. Jego członków przeniesiono do innego lidera zespołu.",
     "This team now has another team leader, but the organisation's IT policy keeps this computer with the previous one. The organisation's IT department can change that.": "Zespół ma teraz innego lidera zespołu, ale zasady IT organizacji zatrzymują ten komputer przy poprzednim. Zmienić to może dział IT organizacji.",
     "This team now has another team leader, who has not admitted this computer yet. Ask the new team leader to admit it.": "Zespół ma teraz innego lidera zespołu, a ten komputer nie został jeszcze przyjęty. Należy poprosić nowego lidera zespołu o przyjęcie.",
@@ -9463,6 +9463,7 @@ What is typed here stays in this browser.`;
     "Settings names a file where the catalog folder should be, so nothing was opened. The folder can be chosen again from the Library.": "W Ustawieniach wskazano plik tam, gdzie powinien być folder z plikami katalogów, więc niczego nie otwarto. Folder można wybrać ponownie w Bibliotece.",
     "This computer did not open the catalog folder just now. Clicking the link again tries again.": "Ten komputer nie otworzył teraz folderu z plikami katalogów. Można spróbować ponownie, klikając ten sam link.",
     "{FILE} could not be saved.": "Nie udało się zapisać pliku {FILE}.",
+    "Nothing was saved.": "Niczego nie zapisano.",
     'In the reply "{TITLE}", the line {LINE} is in square brackets but does not mark a step or an alternative, so it will be shown as text.': 'W odpowiedzi "{TITLE}" wiersz {LINE} jest w nawiasach kwadratowych, ale nie oznacza kroku ani wariantu, więc będzie widoczny jako tekst.',
     "The line {LINE} marks a step or an alternative, and this reply is a single text. Change or remove that line.": "Wiersz {LINE} oznacza krok albo wariant, a ta odpowiedź to jeden tekst. Należy zmienić albo usunąć ten wiersz.",
     "Other such lines: {N}.": "Inne takie wiersze: {N}.",
@@ -9904,7 +9905,6 @@ What is typed here stays in this browser.`;
     "The team's signature cannot be trusted.": "Podpis zespołu nie jest wiarygodny.",
     "Notify the team leader, {NAME}.": "Należy powiadomić lidera zespołu: {NAME}.",
     "The team leader, {NAME}, has been notified.": "Powiadomiono lidera zespołu: {NAME}.",
-    "The team leader has been notified.": "Powiadomiono lidera zespołu.",
     "update needed": "wymaga aktualizacji",
     "updates paused": "aktualizacje wstrzymane",
     "Rev {R} is waiting. Show what it changes": "Wersja {R} czeka. Pokaż, co zmienia",
@@ -12866,8 +12866,8 @@ What is typed here stays in this browser.`;
     }
     return ok;
   }
-  function takePack() {
-    if (lyGet("Pack") == null) dropStats();
+  function takePack(counted2) {
+    if (counted2 || lyGet("Pack") == null) dropStats();
     else flushStats();
     loadPack();
     ePackEpoch++;
@@ -19724,6 +19724,7 @@ What is typed here stays in this browser.`;
     const h = eHost();
     if (!h || typeof h.chooseOwnSave !== "function" || typeof h.writeOwnSave !== "function") return null;
     const chosen = await Promise.resolve(h.chooseOwnSave(String(title || "")));
+    if (chosen && chosen.refused) return { canceled: false, ok: false, refused: true, saved: [] };
     if (!chosen || !chosen.dir) return { canceled: true };
     const saved = [];
     try {
@@ -22153,7 +22154,7 @@ What is typed here stays in this browser.`;
       b.later ? t("The team's signature cannot be trusted.") : "",
       who ? put(t("Notify the team leader, {NAME}."), { NAME: who }) : t("Notify the team leader.")
     )];
-    return [t("Updates are paused"), join(stays, b.ended ? t("This team has ended. Its members were moved to another team leader.") : who ? put(t("The team leader, {NAME}, has been notified."), { NAME: who }) : t("The team leader has been notified."))];
+    return [t("Updates are paused"), join(stays, b.ended ? t("This team has ended. Its members were moved to another team leader.") : b.unknown && who ? put(t("The team leader, {NAME}, has been notified."), { NAME: who }) : "")];
   }
   function showBlock(byPress) {
     const b = blockNow();
@@ -22162,7 +22163,7 @@ What is typed here stays in this browser.`;
       b.read = true;
       if (b.seen) b.seen();
     };
-    open("block", "<h3>" + esc(w[0]) + '</h3><p class="e-rv-sub">' + esc(w[1]) + "</p>", [{ word: t("Close"), main: true, run: seen }], byPress, seen);
+    open("block", "<h3>" + esc(w[0]) + "</h3>" + (w[1] ? '<p class="e-rv-sub">' + esc(w[1]) + "</p>" : ""), [{ word: t("Close"), main: true, run: seen }], byPress, seen);
   }
   function revisionBlocked(of, state) {
     const was = blocks[of];
@@ -22904,7 +22905,7 @@ What is typed here stays in this browser.`;
     if (v.step === "grace" && (v.until === null || v.readOnly === null)) return null;
     return { step: v.step, until: v.until, readOnly: v.readOnly, swept: v.swept, seen: v.seen === true };
   }
-  var LAPSE_LINE = "The team is paused. The team leader has been notified.";
+  var LAPSE_LINE = "The team is paused.";
   function lapseNote(lapse) {
     if (lapse && lapse.step === "ended") return t("This team has ended. Its members were moved to another team leader.");
     return t(LAPSE_LINE);
@@ -22925,6 +22926,7 @@ What is typed here stays in this browser.`;
     revisionBlocked("paused", l ? {
       key: lapseKey(l),
       ended: l.lapse.step === "ended",
+      unknown: l.lapse.step === "unknown",
       read: l.lapse.seen,
       seen: () => joinAsk("lapse-seen", l.team, l.lapse.step)
     } : null);
@@ -36539,8 +36541,9 @@ What is typed here stays in this browser.`;
       computers: signedIn && o.computers && Number.isSafeInteger(o.computers.held) && Number.isSafeInteger(o.computers.of) && o.computers.of >= 1 && o.computers.of <= 16 && o.computers.held >= 0 && o.computers.held <= o.computers.of ? { held: o.computers.held, of: o.computers.of } : null,
       /* plant:read-computers */
       trials: signedIn ? signinTrialsRead(o.trials) : null,
-      registered: o.registered === true
+      registered: o.registered === true,
       /* plant:read-registered */
+      others: o.others === true
     };
   }
   function signinInvitedRead(v) {
@@ -37357,8 +37360,10 @@ What is typed here stays in this browser.`;
     const freed = ds.state === "freed";
     const replaced = ds.state === "replaced";
     const unchecked = ds.state === "unchecked";
+    const asks = !!v.ask && !freed && !replaced;
     let acts = "";
-    if (managedFull) acts = doorPress(t("Check now"), true, "check");
+    if (asks) acts = doorPress(t("Sign in again"), true, "another") + (!managedFull && buyOffered() ? doorPress(t("Buy a licence"), false, "buy") : "");
+    else if (managedFull) acts = doorPress(t("Check now"), true, "check");
     else if (replaced) acts = doorPress(t("Sign in again"), true, "another");
     else if (unchecked) acts = doorPress(t("Sign in again"), true, "another") + doorPress(t("Check now"), false, "check");
     else {
@@ -37366,14 +37371,14 @@ What is typed here stays in this browser.`;
       if (buyOffered()) acts += doorPress(t("Buy a licence"), !checkFilled, "buy");
       if (!checkFilled && !freed) acts += doorPress(t("Check now"), !buyOffered(), "check");
     }
-    const note = buyOffered() || managedFull || freed || replaced || unchecked ? "" : '<p class="sgn-cap door-nobuy">' + esc(t("A team leader's invitation gives a seat and appears here.")) + "</p>";
+    const note = asks || buyOffered() || managedFull || freed || replaced || unchecked ? "" : '<p class="sgn-cap door-nobuy">' + esc(t("A team leader's invitation gives a seat and appears here.")) + "</p>";
     const leave = signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out", true)];
-    const quiet = managedFull ? [] : replaced || unchecked ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave);
-    const out = ds.state !== "waiting" && !managedFull;
-    const wayOut = out ? '<div class="door-out"><button type="button" class="btn" data-door-save>' + esc(t("Save your own work as files…")) + '</button><p class="sgn-cap">' + esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved.")) + "</p></div>" : "";
+    const quiet = managedFull ? [] : replaced || unchecked || asks ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave);
+    const out = ds.state !== "waiting" && !managedFull && !v.others;
+    const wayOut = out ? '<div class="door-out"><button type="button" class="btn" data-door-save data-signin-act="save-own">' + esc(t("Save your own work as files…")) + '</button><p class="sgn-cap">' + esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved.")) + "</p></div>" : "";
     const p = signinParts(v), address = accountAddress();
     const right = signinIdentHtml({ initial: p.initial, picture: p.picture, name: p.name, sub: address || p.sub, off: p.off }) + (v.invited && v.invited.length ? signinInvitedHtml(v.invited, signinJoinRefused) : signinJoinRefused ? signinJoinRefusedHtml() : "") + '<div class="sgn-acts door-acts">' + acts + quiet.join("") + "</div>" + note + wayOut;
-    return doorScreen(doorLeftLater(doorLaterLine(v, ds)), right, "");
+    return doorScreen(doorLeftLater(asks ? signinSay("ask", v).join(" ") : doorLaterLine(v, ds)), right, "");
   }
   function firstSigninHtml(v, opts) {
     const o = opts && typeof opts === "object" ? opts : {};
@@ -42184,7 +42189,7 @@ What is typed here stays in this browser.`;
     const res = await eSaveOwnFiles(t("Save your own work as files…"), files);
     if (!res || res.canceled) return { ok: false, canceled: true };
     if (!res.ok) {
-      toastRefusal(t("{FILE} could not be saved.").split("{FILE}").join(res.name || ""));
+      toastRefusal(res.refused ? t("Nothing was saved.") : t("{FILE} could not be saved.").split("{FILE}").join(res.name || ""));
       return { ok: false, name: res.name || "", saved: res.saved || [] };
     }
     const count = (res.saved || []).length;
@@ -53009,9 +53014,9 @@ What is typed here stays in this browser.`;
       return;
     }
     const layer = eLayer(), mine = (n) => keys.indexOf(layer + n) > -1;
-    const packed = mine("Pack"), ordered = mine("CatOrder"), intents = mine("IntentOrder");
+    const packed = mine("Pack"), counted2 = mine("Stats") || mine("Days"), ordered = mine("CatOrder"), intents = mine("IntentOrder");
     const heldAgain = packed ? intentsHeldById() : null;
-    if (packed) takePack();
+    if (packed || counted2) takePack(counted2);
     if (heldAgain) heldAgain();
     if (intents) setIntentOrderLoaded(false);
     if (packed || ordered) loadCatOrder();

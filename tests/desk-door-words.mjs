@@ -18,7 +18,7 @@ const SETTINGS_PATH = path.join(ROOT, "src", "modules", "settings.js");
 const TEMPLATE_PATH = path.join(ROOT, "src", "template.html");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
-const CHECKS = 57, PLANTS = 69; /* - dd32 and ddp18 (the offline sentence has no glyph); - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
+const CHECKS = 58, PLANTS = 69; /* - dd32 and ddp18 (the offline sentence has no glyph); - ddp24n (the month is no door decision now); + dd78, dd79 and ddp70 to ddp76 (a trial's ended seat the licence bought after it had no room for); - dd39, dd40 and ddp31 (two trials' words struck); + ddp66 (one trial, either key); was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -1070,6 +1070,20 @@ CASES.doorNamed = (pg = P) => {
 };
 
 /* Run all checks. */
+/* Where the view says `ask` no check renews the sign-in: the door says so and offers the sign-in, filled, in place of Check now. A seat
+   replaced says its own. */
+CASES.askDoor = (pg = P) => [["en", "This computer could not renew its sign-in by itself. Signing in again renews it.", "Sign in again"],
+  ["pl", "Ten komputer nie zdołał sam odnowić logowania. Ponowne zalogowanie je odnowi.", "Zaloguj się ponownie"]].every(([lang, line, again]) => {
+  const managed = { offered: ["microsoft"], signedIn: "microsoft", code: CODE, works: false, refused: "waiting", managed: { on: true, provider: "microsoft" }, licenceManaged: true };
+  const stood = [VIEWS.waiting, VIEWS.trialOver, VIEWS.trialOverOrg, VIEWS.stopped("own"), VIEWS.unchecked("own"), managed].every(base => {
+    const html = doorHtml(pg, Object.assign({}, base, { ask: true }), lang, { noTeam: true });
+    return textOf(html).includes(line) && html.includes('class="btn primary" data-signin-act="another">' + again + "<")
+      && (html.match(/data-signin-act="another"/g) || []).length === 1 && (html.match(/btn primary/g) || []).length === 1
+      && !html.includes('data-signin-act="check"') && !html.includes("door-nobuy");
+  });
+  const replaced = { offered: ["microsoft"], signedIn: "microsoft", code: CODE, works: false, seat: "none", refused: "replaced", now: T_NOW };
+  return stood && !textOf(doorHtml(pg, Object.assign({}, replaced, { ask: true }), lang)).includes(line);
+});
 const RUN_LIST = [
   ["dd1", "seam", "deskDoorState(view) returns the closed state set and all word facts"],
   ["dd2", "state1_en", "State 1 (EN): the heading, the one line, the rule and the press with its five points, the providers and the account-kinds line, sentence (d) under the buttons, removed words absent (was: row 1 heading/line, steps, foot, short privacy, sentence (d), removed words absent)"],
@@ -1122,6 +1136,7 @@ const RUN_LIST = [
   ["dd81", "undated", "door (EN & PL): a seat refused with no request sent is said as no free seat, a company with no running licence as no seat for the account, and no sentence stands around a trial or a stop that has no date"],
   ["dd82", "doorNamed", "panel (EN & PL): a door to a team the desk knows says its name and its leader, with no host and no print; a team it never knew keeps both"],
   ["dd83", "noEnd", "licence line (EN & PL): an own licence with no end date is named alone, in the panel's foot and on Account's tile"],
+  ["dd84", "askDoor", "door (EN & PL): where the view asks for the person's sign-in again the door says so and offers Sign in again, filled, with no Check now; a seat replaced keeps its own words"],
   ["dd34", "doorNotNoneWhenDue", "review 51 B2: deskDoorState never answers none while signed in and due (waiting, full, no licence, team seat marked by another key), and paintFirstSignin never draws the retired fallback (its old left column and Signing in; was: the Sign in to Etiuda heading, which every door now carries)"],
 ];
 
@@ -1134,14 +1149,24 @@ for (const [id, name, desc] of RUN_LIST) {
 /* Five additional cross-checks to confirm no state leaks wrong controls or words. */
 check((() => { try { return doorHtml(P, VIEWS.trialOver, "en").includes("data-door-save") && doorHtml(P, VIEWS.first, "en").includes("sgn-provs") && !doorHtml(P, VIEWS.waiting, "en").includes("data-door-save") && !doorHtml(P, VIEWS.first, "en").includes("data-door-save"); } catch { return false; } })(),
   "dd22 way-out button appears only on states 3, 3b and 5");
-check((() => { try { return doorHtml(P, VIEWS.trialOver, "en").includes('data-door-save'); } catch { return false; } })(),
-  "dd23 way-out Save button carries data-door-save with no click handler in signin.js");
+check((() => { try { return doorHtml(P, VIEWS.trialOver, "en").includes('data-door-save') && !doorHtml(P, Object.assign({}, VIEWS.trialOver, { others: true }), "en").includes("data-door-save"); } catch { return false; } })(),
+  "dd23 way-out Save button stands on an ended trial's door, and not where another account's work is still in place");
 check((() => { try { return !fs.readFileSync(SIGNIN_PATH, "utf8").includes("The team's lead sees no name or address") && !fs.readFileSync(SETTINGS_PATH, "utf8").includes("Held by this account"); } catch { return false; } })(),
   "dd24 retired untrue privacy sentence and Held by this account absent from signin.js and settings.js");
 check((() => { try { const s = fs.readFileSync(SIGNIN_PATH, "utf8"); return (s.match(/B-3a feeds this/g) || []).length >= 2; } catch { return false; } })(),
   "dd25 deskDoorState marks closest-field fallbacks with B-3a feeds this");
-check((() => { try { const s = fs.readFileSync(SIGNIN_PATH, "utf8"); return s.includes("data-door-save") && !/data-door-save[^>]*onclick|dataset\.doorSave|getAttribute\(["']data-door-save/.test(s); } catch { return false; } })(),
-  "dd26 Save your own work as files button has no handler in B-3b");
+check((() => {
+  const was = hooks.saveOwnWork;
+  try {
+    const act = (/data-door-save data-signin-act="([^"]*)"/.exec(doorHtml(P, VIEWS.trialOver, "en")) || [])[1];
+    let saved = 0, click = null;
+    hooks.saveOwnWork = () => { saved++; };
+    P.signinClicks({ addEventListener: (k, fn) => { click = fn; } });
+    const b = { dataset: { signinAct: act }, hasAttribute: () => false };
+    click({ target: { closest: q => (q === "button" ? b : null) } });
+    return act === "save-own" && saved === 1;
+  } catch { return false; } finally { hooks.saveOwnWork = was; }
+})(), "dd26 a press on Save your own work as files saves the person's own work");
 
 /* ---- Plants: swapping each tagged line in memory turns its check red. ---- */
 async function plantedMod(filePath, swap) {
@@ -1210,7 +1235,7 @@ if (!PLANTS_OFF) {
     ["+(v.keeps===false ? '<p class=\"sgn-cap\" data-door-keeps>'", "+(true ? '<p class=\"sgn-cap\" data-door-keeps>'"],
     "state1_en");
   await plant("ddp6", SIGNIN_PATH,
-    ["const wayOut=out ? '<div class=\"door-out\"><button type=\"button\" class=\"btn\" data-door-save>'", "const wayOut=false ? '<div class=\"door-out\"><button type=\"button\" class=\"btn\" data-door-save>'"],
+    ["const wayOut=out ? '<div class=\"door-out\">", "const wayOut=false ? '<div class=\"door-out\">"],
     "state3_en");
   await plant("ddp7", SIGNIN_PATH,
     ["if(ds.state!==\"ended\") return {shown:false, dot:false, text:\"\", tip:\"\"}; /* plant:door-band-ended */", "return {shown:false, dot:false, text:\"\", tip:\"\"};"],
@@ -1241,7 +1266,7 @@ if (!PLANTS_OFF) {
     ["    if(buyOffered()) acts+=doorPress(t(\"Buy a licence\"), !checkFilled, \"buy\"); /* plant:door-buy-order */", "    if(true) acts+=doorPress(t(\"Buy a licence\"), !checkFilled, \"buy\");"],
     "noBuyDoor");
   await plant("ddp63", SIGNIN_PATH,
-    ["  const note=buyOffered() || managedFull || freed || replaced || unchecked ? \"\" : '<p class=\"sgn-cap door-nobuy\">'", "  const note=true ? \"\" : '<p class=\"sgn-cap door-nobuy\">'"],
+    ["  const note=asks || buyOffered() || managedFull || freed || replaced || unchecked ? \"\" : '<p class=\"sgn-cap door-nobuy\">'", "  const note=true ? \"\" : '<p class=\"sgn-cap door-nobuy\">'"],
     "noBuyDoor");
   await plant("ddp64", SIGNIN_PATH,
     ["const acts=[{act:\"check\", label:t(\"Check now\"), solid:true}].concat(buyOffered() ? [{act:\"buy\", label:t(\"Buy\")}] : [], [acct]); /* plant:panel-buy-order */", "const acts=[{act:\"check\", label:t(\"Check now\"), solid:true}, {act:\"buy\", label:t(\"Buy\")}, acct];"],
