@@ -437,6 +437,31 @@ async function bootAndDismiss(pg, url, label) {
 }
 
 
+/* A deck's front reply brought where the pointer meets it. The cards above take their real heights only once they are drawn, so a
+   block scrolled to the middle once can end under the header, by how the machine's fonts wrap: a press there reached the search
+   box and nothing was copied. So it is scrolled again until its own words are under the point, twice running. */
+const frontClear = async (p, id) => {
+  let at = null;
+  for (let i = 0, clear = 0; i < 30 && clear < 2; i++) {
+    at = await p.evaluate(i => {
+      const el = document.querySelector('#list .card[data-id="' + CSS.escape(i) + '"] .txt[data-v]'), r = el.getBoundingClientRect();
+      const x = Math.round(r.left + Math.min(40, r.width / 2)), y = Math.round(r.top + Math.min(12, r.height / 2)), clear = el.contains(document.elementFromPoint(x, y));
+      if (!clear) el.scrollIntoView({ block: "center" });
+      return { x, y, clear };
+    }, id);
+    clear = at.clear ? clear + 1 : 0;
+    await sleep(100);
+  }
+  return at;
+};
+/* The deck under the pointer stands dealt and at rest, its second reply where a press meets it. */
+const dealt = (p, id) => p.waitForFunction(i => {
+  const card = document.querySelector('#list .card[data-id="' + CSS.escape(i) + '"]'), el = card && card.querySelectorAll(".txt[data-v]")[1];
+  if (!el || !card.classList.contains("deck-open") || card.classList.contains("deck-moving")) return false;
+  const r = el.getBoundingClientRect();
+  return el.contains(document.elementFromPoint(r.left + Math.min(40, r.width / 2), r.top + r.height / 2));
+}, { timeout: 3000, polling: 50 }, id).then(() => true, () => false);
+
 let b; let fails = 0; let checks = 0; let reachedEnd = false;
 const errs = [];
 const check = (ok, what) => { checks++; console.log((ok ? "  ok   " : "  FAIL ") + what); if (!ok) fails++; };
@@ -3274,12 +3299,12 @@ const t0 = Date.now();
     card.querySelectorAll(".txt[data-v]")[1].scrollIntoView({ block: "center" });
     return card.dataset.id;
   });
-  let cpAt = null;
+  let cpAt = null, cpDealt = false;
   if (cpCard) {
     await settle(p, "s156 if (cpCard) {");
-    const front = await p.evaluate(i => { const r = document.querySelector('#list .card[data-id="' + CSS.escape(i) + '"] .txt[data-v]').getBoundingClientRect();
-      return { x: Math.round(r.left + Math.min(40, r.width / 2)), y: Math.round(r.top + Math.min(12, r.height / 2)) }; }, cpCard);
+    const front = await frontClear(p, cpCard);
     await p.mouse.move(front.x, front.y); await settle(p, "s157 mouse.move(front.x, front.y)");
+    cpDealt = front.clear && await dealt(p, cpCard);
     cpAt = await p.evaluate(i => {
       const card = document.querySelector('#list .card[data-id="' + CSS.escape(i) + '"]');
       const el = card.querySelectorAll(".txt[data-v]")[1];
@@ -3299,7 +3324,7 @@ const t0 = Date.now();
     await p.mouse.click(cpAt.x, cpAt.y); await settle(p, "s158 mouse.click(cpAt.x, cpAt.y)");
     const cpOver = await p.evaluate(() => { window.__cpObs.disconnect(); return window.__cpOver; });
     check(cpOver.length === 1 && cpOver[0] === "e-copy-wash",
-      "a copy washes the block green and lays nothing else over it (" + JSON.stringify(cpOver) + ")");
+      "a copy washes the block green and lays nothing else over it (" + JSON.stringify(cpOver) + (cpDealt ? "" : "; THE DECK WAS NEVER DEALT under the pointer, so nothing was copied") + ")");
     /* THE GREEN SPINE IS THE COPIED MACRO'S ALONE. Read as the eye reads it, the painted colour of
        each block's spine against --ok resolved on the page; and a drag of the copied block within
        its card carries the green with it, put back after. */
