@@ -3107,7 +3107,8 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp .btn{display:inline-flex;align-items:center;gap:6px}
 .edp .btn.edp-small,.edp .btn.me-small{padding:3px 10px;font-size:13px}
 .edp .btn .edp-ic{width:15px;height:15px}
-.edp-missing{color:var(--edp-rd);background:color-mix(in srgb,var(--edp-rd) 10%,var(--edp-card));border-radius:8px;padding:6px 11px;font-size:13.5px;justify-self:start;align-self:flex-start}
+/* A refused field's words: line height 1 and padding inside it, so the line they join keeps its height. */
+.edp-missing{display:inline;margin-left:9px;padding:1px 7px;border-radius:6px;font:500 12.5px/1 var(--sans);letter-spacing:0;text-transform:none;vertical-align:baseline;color:var(--edp-rd);background:color-mix(in srgb,var(--edp-rd) 10%,var(--edp-card));justify-self:start;align-self:center}
 .edp [aria-invalid=true]{border-color:var(--edp-rd)!important}
 /* A list of rows: ticks, linked entries, candidates. */
 .edp-rows{display:grid;gap:1px;list-style:none}

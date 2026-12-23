@@ -148,9 +148,18 @@ function edPanelDirty(root){
   return pagesOf(p).map(g=>[g.getAttribute("data-page"), g])
     .filter(x=>x[1].edpBase!=null && edPanelState(p, x[0])!==x[1].edpBase).map(x=>x[0]);
 }
-/* ---- A refused save. `list` [{sec, field, after, message, land}], in reading order: each field is marked and told why
-   (under `after`, else under itself), their sections say something is missing, and the first one's section opens with the field
-   in hand. */
+/* The words stand on a line already there, so nothing under it moves: the head of a text block, else the field's label, else its
+   page's heading. Only a field with none of these has them under `after`, else under itself. */
+function sayMissing(m, say){
+  const block=m.field.closest(".me-bl"), head=block && block.querySelector(".me-bh>button");
+  if(head){ head.before(say); return; }
+  const mf=m.field.closest(".mf"), page=m.field.closest("[data-page]");
+  const line=mf ? mf.querySelector(":scope > label") : page && page.querySelector(".edp-head h3");
+  if(line) line.append(say);
+  else (m.after||m.field).after(say);
+}
+/* ---- A refused save. `list` [{sec, field, after, message, land}], in reading order: each field is marked and told why,
+   their sections say something is missing, and the first one's section opens with the field in hand. */
 function edPanelMiss(root, list){
   const p=panelOf(root);
   if(!p || !list.length) return false;
@@ -162,11 +171,11 @@ function edPanelMiss(root, list){
     m.field.setAttribute("data-missing", m.sec);
     m.field.setAttribute("aria-invalid","true");
     if(!m.message) return;
-    const say=p.ownerDocument.createElement("div");
+    const say=p.ownerDocument.createElement("span");
     say.className="edp-missing";
     say.setAttribute("role","alert");
     say.textContent=m.message||"";
-    (m.after||m.field).after(say);
+    sayMissing(m, say);
     m.field.edpSays=say;
   });
   const first=list[0];

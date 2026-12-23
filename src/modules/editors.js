@@ -509,15 +509,15 @@ function openIntentEditor(idx, fromManage, onMade){
   /* The conversation's language where the scenario is written in it, else the first; a new one in the first. */
   const openLang=!isNew && ["topic","clause"].some(f=>val[intentFieldKey(f,lang)]) ? lang : CONTENT_LANGS[0];
   if(panel) edOpenLang(panel, openLang);
-  const focusClause=()=>{
-    const el=$("#"+langFieldId("ie","clause",openLang));
+  const focusName=()=>{
+    const el=$("#"+langFieldId("ie","topic",openLang));
     if(el && el.focus){
       el.focus();
       try{ el.select(); }catch(_){}
     }
   };
-  focusClause();
-  setTimeout(()=>edFocusUnless(focusClause),30);
+  focusName();
+  setTimeout(()=>edFocusUnless(focusName),30);
 }
 
 /* The scenario's and the category's kinds of editor, as dialog.js describes one. */

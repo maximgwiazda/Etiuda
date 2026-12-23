@@ -429,7 +429,7 @@ try {
   await l.evaluate(() => openCardEditor(null)); await sleep(300); opened.fresh = await inHand(); await shut();
   await l.evaluate(() => setLang("en")); await sleep(300);
   await pencil(); opened.english = await inHand(); await shut();
-  check(opened.reply === "pl me_t_pl" && opened.scenario === "pl ie_clause_pl"
+  check(opened.reply === "pl me_t_pl" && opened.scenario === "pl ie_topic_pl"
       && opened.category === "ce_name_pl" && opened.freshCategory === "ce_name_en"
       && opened.fresh === "en me_t_en" && opened.english === "en me_t_en",
     "es15 an editor opens on the conversation's language, its field in hand, and a new one on the first", opened);
@@ -438,12 +438,12 @@ try {
   await l.click("#ieSave"); await sleep(250);
   const missed = await l.evaluate(() => {
     const said = document.querySelector("#modalCard .edp-missing"), at = document.activeElement;
-    return { at: at.id, under: said && said.previousElementSibling && said.previousElementSibling.querySelector("input")
-      ? said.previousElementSibling.querySelector("input").id : "" };
+    const field = said && said.closest(".mf") && said.closest(".mf").querySelector("input");
+    return { at: at.id, under: field ? field.id : "" };
   });
   await shut();
   check(missed.under === "ie_topic_en" && missed.at === missed.under,
-    "es16 a refused new scenario has the caret in the field the message stands under", missed);
+    "es16 a refused new scenario has the caret in the field the message stands beside", missed);
 
   await l.evaluate(() => openIntentEditor(-1)); await sleep(250);
   const gone = await l.evaluate(() => ({ cls: document.getElementById("toast").className, said: document.getElementById("toast").textContent,
