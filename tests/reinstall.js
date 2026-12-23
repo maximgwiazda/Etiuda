@@ -615,6 +615,9 @@ async function launch(dir, env) {
   const b = await E.connectShell({ port, child, said, beforeExit: () => killPid(child.pid) });
   const p = (await b.pages())[0];
   await require("./launch-wait.js").waitLaunchGone(p, { who: "tests/reinstall.js launch", ready: "typeof window.E_VERSION === \"string\"" });
+  /* The system's own setting for motion is taken out of the question: a runner's Windows can have animations off, and
+     html.e-still then stands with no key. */
+  await p.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
   await sleep(3500);
   /* Asked once, of this file's own first launch, and asked of the machine rather than of the
      variable: what the environment carried is not evidence that a window stayed off the screen.
@@ -655,17 +658,15 @@ const SEEN = () => ({
   catalogThere: typeof window.E_CATALOG !== "undefined",
   offer: !!document.querySelector("#ecYes"),
   tour: !!document.querySelector("#tourRoot:not([hidden]) #tourCard"),
+  door: document.body.classList.contains("e-first-signin"),
+  handed: (window.E_CATALOG && window.E_CATALOG.id) || "",
+  /* The engine's own reader of the desk's catalog: -1 where it finds none. */
+  stored: (c => c ? c.cards.length : -1)(storedCatalog()),
 });
-/* A FIRST RUN'S TOUR holds the catalog offer back until it ends; skipping it is what a person who
-   wants the offer does. Waits the tour's own start first. */
-const SKIP_TOUR = async () => {
-  const wait = ms => new Promise(r => setTimeout(r, ms));
-  await wait(2200);
-  const k = document.getElementById("tourSkip");
-  if (k && k.offsetWidth) k.click();
-  await wait(800);
-  return !!k;
-};
+/* THE SIGN-IN DOOR STANDS ON EVERY LAUNCH HERE, since a packaged desk cannot be signed in by a test, and it holds the tour
+   and the catalog offer. So no offer is accepted in this file: the handed catalog is stored by the engine's own functions,
+   the ones an accepted offer ends in, and is read back by the engine's own reader. */
+const STORE_HANDED = () => storeCatalog(normaliseCatalog(catalogFromV2(window.E_CATALOG)));
 
 /* The same route through the interface that shell-smoke's check 3b drives: the menu, the fold
    and the segment, so the key is written by the app rather than by a call from outside it. */
@@ -905,10 +906,11 @@ let newKey = "", lnkSm = "", lnkDt = "";
     "1e a first run gives Documents\\Etiuda the sample the installer carries, byte for byte ("
     + JSON.stringify(listing(DOCS_ETIUDA)) + ", same bytes " + givenCopy + "), and reads that copy: the shell read "
     + JSON.stringify(seedRead) + ", the asar holding " + sampleInAsar.length + " bytes of it");
-  check(seeded.offer === false && seeded.tour === true && seeded.catalogThere === true && seeded.cards === 0,
-    "1f and a first run opens on the empty desk with the tour, the sample neither loaded nor offered:"
-    + " the offer is not up (" + seeded.offer + "), the tour is (" + seeded.tour + "), window.E_CATALOG"
-    + " is there (" + seeded.catalogThere + ") and " + seeded.cards + " cards are on screen");
+  check(seeded.door === true && seeded.offer === false && seeded.tour === false && seeded.catalogThere === true
+        && seeded.cards === 0 && seeded.stored === -1,
+    "1f and a first run opens at the sign-in door, the sample handed over but neither loaded nor offered: the door is up ("
+    + seeded.door + "), the offer is not (" + seeded.offer + "), nor the tour (" + seeded.tour + "), window.E_CATALOG"
+    + " is there (" + seeded.catalogThere + "), " + seeded.cards + " cards are on screen and the desk stores " + seeded.stored);
   await s0.stop();
   const keys1 = deskKeys();
   E.pinCatalogFolder(USERDATA, LABCAT);
@@ -934,6 +936,12 @@ let newKey = "", lnkSm = "", lnkDt = "";
   const deskDoc = JSON.parse(sampleInAsar.toString("utf8"));
   deskDoc.id = "desk-notes"; deskDoc.name = "Desk notes"; delete deskDoc.sample;
   deskDoc.cards = deskDoc.cards.slice(0, 12);
+  /* A link to a card outside the twelve goes, since the engine refuses a catalog that names a card it does not hold. */
+  const kept12 = new Set(deskDoc.cards.map(c => c.id));
+  for (const c of deskDoc.cards) if (Array.isArray(c.next)) {
+    c.next = c.next.filter(n => kept12.has(n.to));
+    if (!c.next.length) delete c.next;
+  }
   E.realProfileGuard(deskEc);
   fs.writeFileSync(deskEc, JSON.stringify(deskDoc), "utf8");
   const sixHoursBack = (Date.now() - 6 * 3600 * 1000) / 1000;
@@ -949,13 +957,7 @@ let newKey = "", lnkSm = "", lnkDt = "";
       + " than " + DOCS_ETIUDA + ", so nothing below would measure the sample");
   }
   const takenRead = namedReadOf(s2.said);
-  /* Escape rather than the accept: it closes the offer without recording a refusal and without
-     the reload an accept ends in, so the Library below is read on this same document. */
-  await s2.p.evaluate(SKIP_TOUR);
-  const takenOffer = await s2.p.evaluate(() => {
-    const b = document.querySelector("#eCatalogOffer .ec-what b");
-    return b ? b.textContent : null;
-  });
+  const takenHanded = (await s2.p.evaluate(SEEN)).handed;
   const LIB_ROWS = async pg => pg.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -972,13 +974,12 @@ let newKey = "", lnkSm = "", lnkDt = "";
   const takenRows = await LIB_ROWS(s2.p);
   await s2.stop();
   check(listing(DOCS_ETIUDA).join(",") === "desk-notes.ec," + SAMPLE
-        && samePath(takenRead, deskEc) && takenOffer === "desk-notes.ec" /* was "desk-notes": the file named whole */,
+        && samePath(takenRead, deskEc) && takenHanded === "desk-notes",
     "1h a first run whose Documents\\Etiuda ALREADY holds a catalog gives the sample beside it and does"
     + " not open it: the folder holds " + JSON.stringify(listing(DOCS_ETIUDA))
-    + ", the file the shell read is " + JSON.stringify(takenRead) + " and the catalog offered is "
-    + JSON.stringify(takenOffer) + ", which is the folder's own " + deskDoc.cards.length
-    + "-card file dated six hours back, named by its file and not by the name inside it (a243fe12, 2026-09-29: a catalog"
-    + " is named by its file) - the shipped sample is newer and is still not the one that loads");
+    + ", the file the shell read last is " + JSON.stringify(takenRead) + ", so the engine did not refuse it, and the page was handed "
+    + JSON.stringify(takenHanded) + ", the folder's own " + deskDoc.cards.length
+    + "-card file dated six hours back - the shipped sample is newer and is still not the one that loads");
   check(takenRows.length === 2 && takenRows[0].name === "desk-notes.ec"
         && takenRows[1].name === "sample-catalog.ec" && takenRows[1].copy === ""
         && takenRows[1].tags.indexOf("Newer") < 0 && takenRows[1].load === true,
@@ -1050,20 +1051,20 @@ let newKey = "", lnkSm = "", lnkDt = "";
       + " anything; it named " + JSON.stringify(namedPath));
   }
 
-  await s.p.evaluate(SKIP_TOUR);
-  const up = await s.p.evaluate(() => !!document.querySelector("#ecYes"));
-  const clicked = await s.p.evaluate(() => { const y = document.querySelector("#ecYes"); if (!y) return false; y.click(); return true; });
-  await sleep(6000);
-  const land = await (await s.page()).evaluate(SEEN);
-  check(up && clicked && land.cards === FIXTURE_CARDS,
-    "2b the offer was accepted and the catalog is on screen: " + land.cards + " cards against the"
-    + " fixture's " + FIXTURE_CARDS + " (offer up " + up + ", clicked " + clicked + ")");
+  const stood = await s.p.evaluate(SEEN);
+  const took = await s.p.evaluate(STORE_HANDED);
+  await sleep(900);
+  const land = await s.p.evaluate(SEEN);
+  check(stood.door === true && stood.offer === false && stood.stored === -1 && took === true && land.stored === FIXTURE_CARDS,
+    "2b the door holds the offer (door " + stood.door + ", offer " + stood.offer + ", " + stood.stored + " stored), and the handed"
+    + " catalog, stored by the engine's own functions (" + took + "), is read back by its own reader: " + land.stored
+    + " cards against the fixture's " + FIXTURE_CARDS);
 
   const drive = await (await s.page()).evaluate(DRIVE_BLUR_OFF);
   await sleep(900);
-  check(drive.step === "clicked" && drive.still === true,
+  check(drive.step === "clicked" && land.still === false && drive.still === true,
     "2c and a key was written the way a person writes one, through the menu, the fold and the"
-    + " blur segment: " + JSON.stringify(drive));
+    + " blur segment: " + JSON.stringify(drive) + ", html.e-still " + land.still + " before it");
   await s.stop();
 
   const keys2 = deskKeys();
@@ -1131,8 +1132,8 @@ let newKey = "", lnkSm = "", lnkDt = "";
   check(!back.catalogThere && s.said.some(l => /no catalog found/.test(l)),
     "4b the app comes up with no catalog file anywhere: window.E_CATALOG is "
     + (back.catalogThere ? "present" : "undefined") + " and the shell says so on its own output");
-  check(back.cards === FIXTURE_CARDS,
-    "4c and the cards are on screen anyway, out of the desk: " + back.cards + " against the "
+  check(back.stored === FIXTURE_CARDS,
+    "4c and the engine reads the cards out of the desk anyway: " + back.stored + " against the "
     + FIXTURE_CARDS + " that were stored");
   const keys4 = deskKeys();
   check(back.still === true && keys4.eMotionOff === "1",
@@ -1202,10 +1203,10 @@ let newKey = "", lnkSm = "", lnkDt = "";
   E.pinCatalogFolder(USERDATA, LABCAT);
   s = await launch(PROG2);
   const bare = await s.p.evaluate(SEEN);
-  check(bare.booted && bare.cards === 0 && !bare.catalogThere && bare.still === false
+  check(bare.booted && bare.cards === 0 && bare.stored === -1 && !bare.catalogThere && bare.still === false
         && Object.keys(deskKeys()).indexOf("eCatalog") < 0,
     "5b the same installed app, with the desk gone but for the pin, shows " + bare.cards
-    + " cards and html.e-still " + bare.still + " (it did boot: " + bare.booted
+    + " cards, " + bare.stored + " stored, and html.e-still " + bare.still + " (it did boot: " + bare.booted
     + "), and no stored catalog came back into the desk (" + Object.keys(deskKeys()).join(", ")
     + "). So 4c and 4d were reading the desk and not an app that looks like that whatever it is"
     + " given, and not a catalog found in some folder of this machine's own");
