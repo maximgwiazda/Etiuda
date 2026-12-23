@@ -52,8 +52,9 @@ function signinRead(v){
     invited: signedIn ? signinInvitedRead(o.invited) : [], /* plant:read-invited */
     /* The teams this account leads that this desk may join, by place; `leaves` where that takes it off another. */
     own: signedIn ? signinOwnRead(o.own) : [],
-    /* The teams this account left and may ask to join again, by place; `asked` while a request waits for the team's leader. */
-    again: signedIn ? signinInvitedRead(o.again).map(x=>({n:x.n, team:x.team, lead:x.lead, asked:o.again.some(a=>a && a.n===x.n && a.asked===true)})) : [],
+    /* The teams this account left and may ask to join again, by place; `asked` while a request waits for the team's leader,
+       `declined` where they refused the last. */
+    again: signedIn ? signinInvitedRead(o.again).map(x=>({n:x.n, team:x.team, lead:x.lead, asked:o.again.some(a=>a && a.n===x.n && a.asked===true), declined:o.again.some(a=>a && a.n===x.n && a.declined===true)})) : [],
     joinWait: signedIn && typeof o.joinWait==="string" && o.joinWait.length<=120 ? o.joinWait : "",
     /* The service said this account's organisation holds its licence (a managed tenant), and why where it also owns one. */
     licenceManaged: o.licenceManaged===true,
@@ -1040,10 +1041,10 @@ function signinOwnJoinHtml(x){
 function signinOwnHtml(own){
   return own.map(x=>'<div class="sgn-code sgn-invite" data-signin-own-row><span>'+esc(signinOwnLine(x))+'</span>'+signinOwnJoinHtml(x)+'</div>').join("");
 }
-/* A TEAM THIS ACCOUNT LEFT, in Account: asked for again by one press, or that the request waits. */
+/* A TEAM THIS ACCOUNT LEFT, in Account: asked for again by one press, or that the request waits; declined, the press stands. */
 function signinAgainLine(x){
   const left=x.team ? named(t("This account left {TEAM}."),"{TEAM}",x.team) : x.lead ? named(t("This account left a team led by {LEAD}."),"{LEAD}",x.lead) : t("This account left a team.");
-  return left+" "+(x.asked ? t("The request to join it again is waiting for the team leader.") : t("The team leader decides on a request to join it again."));
+  return left+" "+(x.asked ? t("The request to join again is waiting for the team leader.") : x.declined ? t("The team leader declined the request to join again.") : t("The team leader decides on a request to join again."));
 }
 function signinAgainHtml(x){
   return x.asked ? "" : '<button type="button" class="btn primary" data-signin-act="rejoin" data-signin-again="'+esc(String(x.n))+'">'+esc(t("Ask to join"))+'</button>';

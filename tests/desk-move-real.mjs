@@ -977,14 +977,28 @@ async function leftElsewhereRun(src) {
     rows.since = { gone, joined, on: off1 === false, later: !pinned(x.D, x.T) };
   }
   {
+    /* Left here and told, joined again, then left elsewhere: this computer's own word is remembered no longer than the next answer. */
+    const x = desk("mr22e-" + hex(3)), issued = "globalThis.__st.held.cert.issued";
+    hold(x.D, {});
+    x.D.peek("leaveSaid.set(" + JSON.stringify(x.T.id) + ", " + issued + "); 0");
+    hold(x.D, off(x.T));
+    const own = pinned(x.D, x.T);
+    x.D.peek("leaveSaid.set(" + JSON.stringify(x.T.id) + ", " + issued + " - 1); 0");
+    hold(x.D, {});
+    hold(x.D, off(x.T, NOW - 1000));
+    rows.marked = { own, later: !pinned(x.D, x.T) };
+  }
+  {
     /* Asked for again: one press, the service's ask with the team and its leader, and it waits; nothing here changes. */
     const x = desk("mr22d-" + hex(3)), word = { licence: hex(16), lead: { person: hex(32), name: "Marta Lis" }, team: "t-" + hex(8), label: "Claims Porto" };
-    const parsed = x.D.peek("JSON.stringify(signinAgainOf(" + JSON.stringify([word, Object.assign({}, word, { team: "x" }), Object.assign({}, word, { asked: true })]) + "))");
+    const parsed = x.D.peek("JSON.stringify(signinAgainOf(" + JSON.stringify([word, Object.assign({}, word, { team: "x" }), Object.assign({}, word, { asked: true }), Object.assign({}, word, { declined: true })]) + "))");
+    hold(x.D, { again: [Object.assign({}, word, { declined: true })] });
+    const no = x.D.peek("JSON.stringify(signinView().again)") === JSON.stringify([{ n: 0, team: "Claims Porto", lead: "Marta Lis", declined: true }]);
     hold(x.D, { again: [word] });
     const v = x.D.peek("JSON.stringify(signinView().again)"), pins = x.D.peek("JSON.stringify([teamPins, teamJoin])");
     const r = await x.D.ask("etiuda:signin-rejoin", 0), b = x.D.peek("JSON.parse(JSON.stringify(globalThis.__posts))"), v2 = x.D.peek("JSON.stringify(signinView().again)");
     const r2 = await x.D.ask("etiuda:signin-rejoin", 0);
-    rows.again = { parsed: parsed === JSON.stringify([word, Object.assign({}, word, { asked: true })]), view: v === JSON.stringify([{ n: 0, team: "Claims Porto", lead: "Marta Lis" }]), said: !!r && r.joined === "waiting", body: b.length === 1 && /\/ask$/.test(b[0].url) && Object.keys(b[0].body).join() === "kind,key,licence,lead,team,t,sig" && b[0].body.team === word.team && b[0].body.lead === word.lead.person,
+    rows.again = { no, parsed: parsed === JSON.stringify([word, Object.assign({}, word, { asked: true }), Object.assign({}, word, { declined: true })]), view: v === JSON.stringify([{ n: 0, team: "Claims Porto", lead: "Marta Lis" }]), said: !!r && r.joined === "waiting", body: b.length === 1 && /\/ask$/.test(b[0].url) && Object.keys(b[0].body).join() === "kind,key,licence,lead,team,t,sig" && b[0].body.team === word.team && b[0].body.lead === word.lead.person,
       waits: v2 === JSON.stringify([{ n: 0, team: "Claims Porto", lead: "Marta Lis", asked: true }]), once: !!r2 && r2.refused === "join" && x.D.peek("globalThis.__posts.length") === 1, still: pins === x.D.peek("JSON.stringify([teamPins, teamJoin])") && x.D.peek("!globalThis.__st.held.joinWait") };
   }
   const ok = Object.values(rows).every(r => Object.values(r).every(v => v === true));
