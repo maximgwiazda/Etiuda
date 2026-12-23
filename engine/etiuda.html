@@ -18267,6 +18267,8 @@ What is typed here stays in this browser.`;
   var MOOD = "(?:\\p{Extended_Pictographic}|(?:[:;=]-?[()DPp]|<3)(?![\\p{L}\\p{N}]))";
   var GREETED_END = new RegExp("^\\s*(?:[,.!?…:;)]|" + MOOD + "|$)", "u");
   var CLOSING_END = new RegExp("^\\s*(?:[.!?…]|,\\s*$|" + MOOD + "|$)", "u");
+  var AS_WRITTEN = /^(?:\p{Ll}[\p{Ll}\p{N}]*\p{Lu}|https?:|mailto:|www\.|[\p{L}\p{N}._+-]+@|[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{Ll}{2,}(?![\p{L}\p{N}]))/u;
+  var raised = (all, lead, c, at, text) => AS_WRITTEN.test(text.slice(at + lead.length)) ? all : lead + c.toLocaleUpperCase();
   var NO_GREET = "";
   var NO_ACTION = "";
   var LEAVES_BEFORE = /(?:(?:^|\n)[ \t]*(?:(?:[-*\u2013\u2022\u00B7\u25AA\u25E6\u2023]|\d{1,3}[.)])[ \t]+)?|[.!?…][ \t]+)[\u0001\u0002]*$/;
@@ -18292,7 +18294,7 @@ What is typed here stays in this browser.`;
         tail = tail.slice(rest.length).replace(/^\s*\n/, "");
         if (!tail) head = head.replace(/\s+$/, "");
       } else if (!rest) head = head.replace(/[^\S\n]+$/, "");
-      s = head + tail.replace(/^([\u0001"'“„«(\[]*)(\p{Ll})/u, (_, lead, c) => lead + c.toLocaleUpperCase());
+      s = head + tail.replace(/^([\u0001"'“„«(\[]*)(\p{Ll})/u, raised);
     }
     return s;
   }
@@ -18313,7 +18315,7 @@ What is typed here stays in this browser.`;
       const closing = address && /[^\s,]\s*,\s*$/.test(before) && CLOSING_END.test(after);
       const opening = address && !ABBREVIATED.test(before) && OPENS_SENTENCE.test(before) && /^\s*[,!]/.test(after);
       if (opening && !greeted) {
-        tail = tail.replace(/^((?:<[^<>]*>)*)\s*[,!]\s*/, "$1").replace(/^((?:<[^<>]*>|["'“„(])*)(\p{Ll})/u, (_, lead, c) => lead + c.toLocaleUpperCase());
+        tail = tail.replace(/^((?:<[^<>]*>)*)\s*[,!]\s*/, "$1").replace(/^((?:<[^<>]*>|["'“„(])*)(\p{Ll})/u, raised);
       } else {
         if (!greeted && !closing) hole = true;
         if (token !== "NAME" || greeted) head = head.replace(/,?[ \t]*((?:<[^<>]*>)*)$/, "$1");

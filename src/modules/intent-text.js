@@ -281,6 +281,9 @@ const ABBREVIATED=/(?:^|[^\p{L}])(?:mr|mrs|ms|mx|dr|prof|st|p|pp|inż|mgr|hab|do
 const MOOD="(?:\\p{Extended_Pictographic}|(?:[:;=]-?[()DPp]|<3)(?![\\p{L}\\p{N}]))";
 const GREETED_END=new RegExp("^\\s*(?:[,.!?…:;)]|"+MOOD+"|$)","u");
 const CLOSING_END=new RegExp("^\\s*(?:[.!?…]|,\\s*$|"+MOOD+"|$)","u");
+/* A web or mail address, and a word with a capital further in, keep their first letter as written. */
+const AS_WRITTEN=/^(?:\p{Ll}[\p{Ll}\p{N}]*\p{Lu}|https?:|mailto:|www\.|[\p{L}\p{N}._+-]+@|[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{Ll}{2,}(?![\p{L}\p{N}]))/u;
+const raised=(all,lead,c,at,text)=>AS_WRITTEN.test(text.slice(at+lead.length)) ? all : lead+c.toLocaleUpperCase();
 /* A built-in word this reply's language has none of: its place is marked, then dealt with once the rest is written. */
 const NO_GREET="\u0005", NO_ACTION="\u0006";
 /* It leaves cleanly where it opens its line, past a list's mark, or a sentence, and where its own punctuation is followed by
@@ -309,7 +312,7 @@ function dropUnsaid(s,mark){
       tail=tail.slice(rest.length).replace(/^\s*\n/,"");
       if(!tail) head=head.replace(/\s+$/,"");
     } else if(!rest) head=head.replace(/[^\S\n]+$/,"");
-    s=head+tail.replace(/^([\u0001"'“„«(\[]*)(\p{Ll})/u, (_,lead,c)=>lead+c.toLocaleUpperCase());
+    s=head+tail.replace(/^([\u0001"'“„«(\[]*)(\p{Ll})/u, raised);
   }
   return s;
 }
@@ -331,7 +334,7 @@ function dropName(s,token,X){
     const closing=address && /[^\s,]\s*,\s*$/.test(before) && CLOSING_END.test(after);
     const opening=address && !ABBREVIATED.test(before) && OPENS_SENTENCE.test(before) && /^\s*[,!]/.test(after);
     if(opening && !greeted){
-      tail=tail.replace(/^((?:<[^<>]*>)*)\s*[,!]\s*/,"$1").replace(/^((?:<[^<>]*>|["'“„(])*)(\p{Ll})/u, (_,lead,c)=>lead+c.toLocaleUpperCase());
+      tail=tail.replace(/^((?:<[^<>]*>)*)\s*[,!]\s*/,"$1").replace(/^((?:<[^<>]*>|["'“„(])*)(\p{Ll})/u, raised);
     } else {
       if(!greeted && !closing) hole=true;
       /* A full name's hole keeps its comma, the name being what the sentence is about. */
