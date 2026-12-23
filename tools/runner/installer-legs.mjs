@@ -74,10 +74,10 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const NO_VERDICT = 78;
 const LEG_NAMES = ["all-upgrade", "running-1618", "system-bare", "locked-1618", "all-move", "all-space-d", "system-push", "ext-claimed", "ts-cycle", "ts-uninstall", "shipped-detect", "nonpersistent", "net-hosts",
-  "short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build",
+  "short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "uninstall-data-machine", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build",
   "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "elevated-loose-account", "named-account-folder", "own-folder-update", "swap-power-loss"];
 /* Run only where named: the installer mends' legs (below), kept out of a run that names no leg. */
-const NAMED_ONLY = ["short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build",
+const NAMED_ONLY = ["short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "uninstall-data-machine", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build",
   "uninstall-data-catalogs", "uninstall-asides", "other-account-per-user", "listless-aside", "elevated-writable", "elevated-loose-existing", "elevated-loose-account", "named-account-folder", "own-folder-update", "swap-power-loss"];
 /* The uninstaller's own processes by name, read case-insensitively: its temporary copy (Un.exe, Un_A.exe and the like, Au_.exe) and an
    older build's old-uninstaller. The watcher, the stop after a phase and the temporary copy's helper all read this one pattern. */
@@ -1888,7 +1888,7 @@ async function udPass(rec, lab, final, extra) {
   const spawnedAt = Date.now();
   const child = spawn(un, ["/currentuser"], { windowsHide: false, stdio: "ignore" });
   const drove = spawnSync("powershell.exe", PS_HEAD.concat([path.join(ROOT, "tools", "runner", "uninstaller-drive.ps1"),
-    "-Product", PRODUCT, "-Final", final, "-Out", jsonOut, "-AfterNext"]), { encoding: "utf8", windowsHide: true, timeout: 330000 });
+    "-Product", PRODUCT, "-Final", final, "-Out", jsonOut, "-AfterNext"], final === "unticked" ? ["-ViaBack"] : []), { encoding: "utf8", windowsHide: true, timeout: 330000 });
   const gone = await goneWithin(inst.dir, 90);
   let d = null;
   try { d = JSON.parse(fs.readFileSync(jsonOut, "utf8").replace(/^﻿/, "")); } catch (e) { d = null; }
@@ -1917,6 +1917,12 @@ async function udPass(rec, lab, final, extra) {
     if (d.stateAtNext !== (final === "ticked" ? 1 : 0)) bad.push("the box stood at " + d.stateAtNext + " at Next, not " + (final === "ticked" ? 1 : 0));
   }
   if (!(gone > 0)) bad.push("the install folder was still there 90 s after Next");
+  if (final === "unticked") {
+    /* Ticked and left by Back, then cleared and left by Back: each time the page comes back as it was left. */
+    const seen = [].concat(d.viaBack === undefined || d.viaBack === null ? [] : d.viaBack).join(",");
+    rec.f(tag + "-via-back", seen || "none");
+    if (d.backError || seen !== "1,0") bad.push("the box after Back read " + (seen || "nothing") + ", not 1,0" + (d.backError ? " (" + d.backError + ")" : ""));
+  }
   const after = manifest(data), diff = manifestDiff(before, after);
   if (final === "ticked") {
     const stillThere = UD_PLANTED.filter((r) => fs.existsSync(path.join(data, r)));
@@ -1944,6 +1950,72 @@ async function uninstallData(rec) {
     !ticked.length && !unticked.length
       ? "the desk's uninstaller page: the Remove my data box takes a mouse click and Tab with Space; ticked, the planted data and the licence are gone; cleared, nothing in the folder changed; a catalog outside is untouched"
       : ["ticked: " + ticked.join("; "), "unticked: " + unticked.join("; ")].join(" | "));
+}
+
+/* uninstall-data-machine: an all-users uninstall started already elevated, silent with --delete-app-data, twice. As this account: its data goes
+   only where Windows names it as the one logged on in this session, which the leg asks for itself by the same two calls. As SYSTEM, which no
+   session is logged on as: the uninstall runs whole, nothing planted in SYSTEM's own profile goes, and the failure log names it. A runner whose
+   session names nobody shows the first half's refusal only, and the leg then has no verdict. */
+const UD_KEPT = "the data of the account running this uninstall, which may not be the one signed in here";
+function sessionNames() {
+  const ps = [
+    "$ErrorActionPreference='Stop'",
+    "Add-Type -TypeDefinition @'",
+    "using System;using System.Text;using System.Runtime.InteropServices;",
+    "public static class Sn{",
+    "[DllImport(\"secur32.dll\",CharSet=CharSet.Unicode)]static extern byte GetUserNameExW(int f,StringBuilder b,ref int n);",
+    "[DllImport(\"wtsapi32.dll\",CharSet=CharSet.Unicode)]static extern bool WTSQuerySessionInformationW(IntPtr h,int s,int c,out IntPtr p,out int n);",
+    "static string Q(int c){IntPtr p;int n;return WTSQuerySessionInformationW(IntPtr.Zero,-1,c,out p,out n)?Marshal.PtrToStringUni(p):\"\";}",
+    "public static string Own(){var b=new StringBuilder(8192);int n=8192;GetUserNameExW(2,b,ref n);return b.ToString();}",
+    "public static string Here(){return Q(5)==\"\"?\"\":Q(7)+\"\\\\\"+Q(5);}}",
+    "'@",
+    "[Sn]::Own(); '|' + [Sn]::Here()"].join("\r\n");
+  const f = path.join(LAB, "session-names.ps1");
+  fs.writeFileSync(f, ps + "\r\n");
+  const r = spawnSync("powershell.exe", PS_HEAD.concat([f]), { encoding: "utf8", windowsHide: true, timeout: 60000 });
+  const said = String(r.stdout || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (r.status !== 0 || said.length !== 2 || said[1][0] !== "|") throw new NoVerdict("the two account names could not be read (" + oneLine(r.stderr || r.stdout) + ")");
+  return { own: said[0], here: said[1].slice(1) };
+}
+async function uninstallDataMachine(rec) {
+  const { data, plant } = udLab(rec);
+  const names = sessionNames(), same = !!names.here && names.own.toLowerCase() === names.here.toLowerCase();
+  rec.f("session-logged-on", yes(!!names.here)); rec.f("same-account", yes(same));
+  const args = P.uninstallArgs("machine").concat(["--delete-app-data"]), bad = [];
+  const uninstallerOf = (dir) => { const e = exeOf(valueOf(regKey(KM.uninstall), "UninstallString")); return e && fs.existsSync(e) ? e : path.join(dir, UNINSTALLER); };
+  /* As this account. */
+  let dir = await installMachine(rec, NEWER, "own");
+  fs.rmSync(data, { recursive: true, force: true });
+  for (const r of UD_PLANTED) plant(r);
+  const log = path.join(tempOfAccount(), FAIL_LOG), from = failLogText(log).length;
+  const r1 = await runExe(uninstallerOf(dir), args, 300000);
+  rec.f("own-exit", r1.timedOut ? "timeout" : r1.code);
+  if (!(await goneWithin(dir, 120) > 0)) bad.push("as this account the install folder stayed");
+  for (let i = 0; i < 30 && UD_PLANTED.some((r) => fs.existsSync(path.join(data, r))); i++) await sleep(1000);
+  const left = UD_PLANTED.filter((r) => fs.existsSync(path.join(data, r))), named = failLogText(log).slice(from).includes(UD_KEPT);
+  rec.f("own-planted-left", left.length); rec.f("own-named", yes(named));
+  if (same && (left.length || named)) bad.push("the account logged on here asked and its data stayed: " + few(left) + (named ? ", named as another's" : ""));
+  if (!same && (left.length !== UD_PLANTED.length || !named)) bad.push("nobody of this account's name is logged on here, yet " + (UD_PLANTED.length - left.length) + " planted files went, named " + yes(named));
+  /* As SYSTEM: its profile is read by a 32-bit program under SysWOW64, so both places are planted. */
+  dir = await installMachine(rec, NEWER, "system");
+  const win = process.env.SystemRoot || "C:\\Windows", temp = path.join(LAB, "system-temp");
+  fs.mkdirSync(temp, { recursive: true });
+  const homes = ["System32", "SysWOW64"].map((s) => path.join(win, s, "config", "systemprofile", "AppData", "Roaming", T.packageName));
+  for (const h of homes) if (fs.existsSync(h)) throw new NoVerdict(h + " already stands on this machine");
+  rec.after("system data", () => { for (const h of homes) if (fs.existsSync(h)) fs.rmSync(h, { recursive: true, force: true }); return "removed what the leg planted"; });
+  for (const h of homes) for (const r of UD_PLANTED) plant(r, h);
+  const before = homes.map((h) => manifest(h));
+  const r2 = await systemTask(rec, "undata", ['set "TEMP=' + temp + '"', 'set "TMP=' + temp + '"', '"' + uninstallerOf(dir) + '" ' + args.join(" ")], 600000);
+  rec.f("system-exit", r2.timedOut ? "timeout" : r2.code);
+  if (!(await goneWithin(dir, 120) > 0)) bad.push("as SYSTEM the install folder stayed");
+  const sysLog = path.join(temp, FAIL_LOG);
+  for (let i = 0; i < 30 && !failLogText(sysLog).includes(UD_KEPT); i++) await sleep(1000);
+  await sleep(5000);
+  const sysNamed = failLogText(sysLog).includes(UD_KEPT), moved = homes.map((h, i) => manifestDiff(before[i], manifest(h))).reduce((n, d) => n + d.gone.length + d.changed.length, 0);
+  rec.f("system-named", yes(sysNamed)); rec.f("system-planted-gone", moved);
+  if (!sysNamed || moved) bad.push("as SYSTEM " + moved + " planted files went, the kept data named " + yes(sysNamed));
+  if (!bad.length && !same) throw new NoVerdict("both halves kept the data as they should, but this session is not logged on as this account, so a removal that must happen was not seen");
+  rec.end(!bad.length, bad.length ? bad.join("; ") : "an elevated all-users uninstall asked to remove the data clears it as the account logged on here, and as SYSTEM keeps it and names it in the failure log");
 }
 
 /* uninstall-data-catalogs: uninstall-data's ticked pass with catalog files planted in the data folder, where the desk keeps them: a relay
@@ -2879,7 +2951,7 @@ function record(name) {
 const LEGS = { "all-upgrade": allUpgrade, "running-1618": running1618, "system-bare": systemBare, "locked-1618": locked1618, "all-move": allMove, "all-space-d": allSpaceD,
   "system-push": systemPush, "ext-claimed": extClaimed, "ts-cycle": tsCycle, "ts-uninstall": tsUninstall, "shipped-detect": shippedDetect, "nonpersistent": nonPersistent, "net-hosts": netHosts,
   "short-stage": shortStage, "old-copy-kept": oldCopyKept, "pre-own-survives": preOwnSurvives, "foreign-folder-refused": foreignFolderRefused,
-  "per-user-at-sign-in": perUserAtSignIn, "pf-dotdot": pfDotdot, "uninstall-data": uninstallData,
+  "per-user-at-sign-in": perUserAtSignIn, "pf-dotdot": pfDotdot, "uninstall-data": uninstallData, "uninstall-data-machine": uninstallDataMachine,
   "reinstall-no-reboot": (rec) => reinstallNoReboot(rec, false), "reinstall-no-reboot-ask": (rec) => reinstallNoReboot(rec, true),
   "reinstall-other-build": (rec) => reinstallNoReboot(rec, false, true),
   "uninstall-data-catalogs": uninstallDataCatalogs, "uninstall-asides": uninstallAsides, "other-account-per-user": otherAccountPerUser, "listless-aside": listlessAside,

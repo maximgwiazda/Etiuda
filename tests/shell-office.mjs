@@ -26,7 +26,7 @@ const nodeRequire = createRequire(import.meta.url);
 const TIMED = process.env.ETIUDA_PROFILE === "release";
 const under50 = (ms) => !TIMED || ms < 50;
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 145; /* 139 and 14i, 14j and 14K, the tray host's question; 149 less 17d, retired with the folder invitation (P2), and less 20a to 20c, retired with the move to a folder (P1), and less 17a to 17c and 18a to 18c, retired with the invitation link; and 15f to 15h */
+const EXPECTED = 149; /* 19d to 19g, the folders an uninstall takes; 139 and 14i, 14j and 14K, the tray host's question; 149 less 17d, retired with the folder invitation (P2), and less 20a to 20c, retired with the move to a folder (P1), and less 17a to 17c and 18a to 18c, retired with the invitation link; and 15f to 15h */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -2055,6 +2055,47 @@ try {
         "19c lifting plant:catalog-folder-wall stores and states the page's path: "
         + (again ? "folder " + JSON.stringify(again.after) + ", remote " + again.remote : "plant line absent"));
     }
+  }
+  /* 19d to 19g: NO CATALOG FOLDER STANDS WHERE AN UNINSTALL TAKES IT. The program's folder is this process's executable's; the data
+     folder is the stand-in's userData. Nothing is written in either. */
+  {
+    let pick = "";
+    const S = loadShell({ openDialog: async () => ({ canceled: false, filePaths: [pick] }) });
+    const UD = path.dirname(S.deskFile);
+    const choose = async folder => {
+      pick = folder;
+      const got = await S.ask("etiuda:pick-catalog-folder", "Library");
+      S.ipc("etiuda:desk-patch-save", JSON.stringify({ eCatalogFolder: folder }));
+      const k = keysOn(S.deskFile);
+      return { got: got, stored: !!k && k.eCatalogFolder === folder };
+    };
+    const refused = (r, why) => !!r.got && r.got.refused === why && !r.stored;
+    const program = await choose(path.join(path.dirname(process.execPath), "stand-in catalogs"));
+    check(refused(program, "program"), "19d a folder inside the program's own, which every uninstall deletes, is refused and not stored: "
+      + JSON.stringify(program));
+    const inData = path.join(UD, "chosen"), way = path.join(LAB, "way-into-data");
+    realFs.mkdirSync(inData, { recursive: true });
+    realFs.symlinkSync(inData, way, "junction");
+    const data = await choose(inData), itself = await choose(UD), linked = await choose(way);
+    check(refused(data, "data") && refused(itself, "data") && refused(linked, "data"),
+      "19e the desk's data folder, a folder inside it and a link leading into it, which Remove my data deletes, are refused and not stored: "
+      + JSON.stringify([data, itself, linked]));
+    const beside = UD + "-mine";
+    realFs.mkdirSync(beside, { recursive: true });
+    const other = await choose(beside);
+    check(other.got === beside && other.stored, "19f a folder beside it whose name only begins alike is taken: " + JSON.stringify(other));
+    const host = realFs.readFileSync(path.join(ROOT, "src", "modules", "host.js"), "utf8");
+    const fnText = name => (new RegExp("\\nfunction " + name + "\\([\\s\\S]*?\\n}\\r?\\n").exec(host) || [""])[0];
+    const said = [], stored = [];
+    const page = answer => new Function("eHost", "eCatalogFolderPinned", "eCatalogFolder", "lsSet", "E_CATALOG_FOLDER_KEY", "toastRefusal", "t",
+      fnText("ePickCatalogFolder") + fnText("eChooseCatalogFolder") + "return eChooseCatalogFolder;")(
+      () => ({ pickCatalogFolder: () => answer }), () => false, () => "old", (k, v) => { stored.push(v); return true; }, "eCatalogFolder",
+      m => said.push(m), x => x)("Choose");
+    const a = await page({ refused: "program" }), b = await page({ refused: "data" }), c = await page("new");
+    check(a === "" && b === "" && c === "new" && JSON.stringify(stored) === "[\"new\"]" && said.length === 2
+      && said[0] === "That folder is inside Etiuda Desk's program folder, which an uninstall deletes, so nothing was changed."
+      && said[1] === "That folder is inside Etiuda Desk's data folder, which an uninstall can delete, so nothing was changed.",
+      "19g the page says why a folder was refused and stores nothing: " + JSON.stringify([a, b, c, stored, said]));
   }
   /* RETIRED, P1 (a team's move from the relay to a shared folder is removed): section 20, which held that the page may name only the path this shell's picker returned for a moved team's folder.
      20a "a moved-folder path the page names, with no picker behind it, is not read", 20b "the folder the picker returned is read when the page names that same path" and 20c "lifting plant:moved-folder-offered reads the page's path" guarded only pick-moved-folder, which is no operation now (tests/folder-removed-sweep.mjs holds that the shell names no move to a folder). The picker's own path rule, offeredFolder, is held by 19. */
