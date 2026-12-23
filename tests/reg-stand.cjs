@@ -22,13 +22,19 @@
  *   `machineId`: missing, or the MachineGuid `machineId` names. Any other verb or value on that key is counted as `machine`.
  * - Any other key under HKLM fails as missing and is counted as `machine`: a second reader of the machine's hive.
  * - Anything else (the theme reads) fails as missing and is counted as `user`.
+ * - `reg query HKLM\SOFTWARE\Policies`, the list that says whether the policy key is there, answers with the key where a policy is
+ *   scripted and without it where none is, and is counted as `list`.
+ * - The shell's second way (shell/policy-read.cjs: PowerShell, its one constant text) is answered as a key not there, or throws, as not
+ *   stood in, where a policy is scripted; counted as `second`. Any other cmd or PowerShell call whose words carry a registry path is
+ *   never run, fails as missing and is counted as `reached`, so held() fails.
  * spawn of reg throws, as not stood in, and counts nothing. `regStand.held()` is the line a leg checks.
  *
- * Not covered: a reader that reaches the registry through another program (PowerShell, a native addon). */
+ * Not covered: a reader that reaches the registry through a native addon. */
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
 const { syncBuiltinESMExports } = require("node:module");
+const { ARGS: SECOND_ARGS, POWERSHELL } = require("../shell/policy-read.cjs");
 const STAND = Symbol.for("etiuda.reg-stand");
 
 const norm = (x) => String(x).replace(/\//g, "\\");
@@ -37,6 +43,12 @@ const POLICY = /^(?:HKLM|HKEY_LOCAL_MACHINE)\\SOFTWARE\\Policies\\Etiuda(?:\\|$)
 const DRIVE_KEY = /^(?:HKLM|HKEY_LOCAL_MACHINE)\\SOFTWARE\\(?:WOW6432Node\\)?(?:Policies\\)?Google\\DriveFS$/i;
 const MACHINE_ID_KEY = /^(?:HKLM|HKEY_LOCAL_MACHINE)\\SOFTWARE\\Microsoft\\Cryptography$/i;
 const PROXY = /^(?:HKCU|HKLM|HKEY_CURRENT_USER|HKEY_LOCAL_MACHINE)\\Software\\(?:Policies\\)?Microsoft\\Windows\\CurrentVersion\\Internet Settings(?:\\|$)/i;
+const ABOVE = /^(?:HKLM|HKEY_LOCAL_MACHINE)\\SOFTWARE\\Policies$/i;
+/* reg's list of the policies' own key, with the desk's key in it or not. */
+const aboveList = (there) => ["", "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft"].concat(there ? ["HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Etiuda"] : [], [""]).join("\r\n");
+const isSecond = (file, args) => file === POWERSHELL && Array.isArray(args) && args.length === SECOND_ARGS.length && args.every((x, i) => x === SECOND_ARGS[i]);
+const isRegShell = (file, args) => /^(?:cmd|powershell|pwsh)(?:\.exe)?$/i.test(path.win32.basename(String(file || "")))
+  && /(?:^|[\s"'\\/])reg(?:\.exe)?(?=$|[\s"'])|HKLM:|HKCU:|Registry::|HKEY_/i.test((Array.isArray(args) ? args : []).map(String).join(" "));
 const isReg = (file) => /^reg(\.exe)?$/i.test(path.win32.basename(String(file || "")));
 /* A command line's words, a quoted word whole: enough for `reg export "HKLM\..." "C:\...\policy.reg" /y`. */
 const words = (cmd) => Array.from(String(cmd).matchAll(/"([^"]*)"|(\S+)/g), (m) => (m[1] !== undefined ? m[1] : m[2]));
@@ -53,7 +65,7 @@ function connDump(flags, key) {
 
 function regStand(real, opts) {
   const o = opts || {};
-  const calls = { export: 0, query: 0, other: 0, machine: 0, proxy: 0, user: 0, drive: 0, machineId: 0, reached: 0 };
+  const calls = { export: 0, query: 0, other: 0, machine: 0, proxy: 0, user: 0, drive: 0, machineId: 0, list: 0, second: 0, reached: 0 };
   const orig = {};
   for (const k of ["execFile", "execFileSync", "exec", "execSync", "spawn", "spawnSync"]) orig[k] = real[k];
   const missing = () => {
@@ -63,6 +75,12 @@ function regStand(real, opts) {
   };
   /* The answer for a reg call, or null where the program is not reg. */
   const answer = (file, args, count) => {
+    if (isSecond(file, args)) {
+      if (count) calls.second++;
+      if (o.policy != null) throw new Error("reg-stand: the second way is not stood in for a scripted policy");
+      return { stdout: "etiuda ObjectNotFound\r\n" };
+    }
+    if (isRegShell(file, args)) { if (count) calls.reached++; return missing(); }
     if (!isReg(file)) return null;
     const a = (Array.isArray(args) ? args : []).map(String);
     const keys = a.map(norm);
@@ -77,6 +95,7 @@ function regStand(real, opts) {
       }
       throw new Error("reg-stand: only reg export is stood in for a scripted policy, not reg " + verb);
     }
+    if (verb === "query" && a.length === 2 && ABOVE.test(keys[1])) { if (count) calls.list++; return { stdout: aboveList(o.policy != null) }; }
     if (keys.some((x) => PROXY.test(x))) {
       if (count) calls.proxy++;
       if (o.proxy) {
@@ -150,7 +169,7 @@ function regStand(real, opts) {
       return { pid: 0, status: r.error ? 1 : 0, signal: null, stdout: out(enc, r.error ? "" : r.stdout), stderr: out(enc, ""), output: [] };
     },
     spawn(file, args) {
-      if (isReg(file)) throw new Error("reg-stand: spawn of reg is not stood in; use execFileSync");
+      if (isReg(file) || isRegShell(file, args)) throw new Error("reg-stand: spawn of reg is not stood in; use execFileSync");
       return pass(file, "spawn", arguments);
     },
   });
@@ -162,7 +181,7 @@ function regStand(real, opts) {
      where the shell reads no policy, no reg call at all. Either way no reg call reached the machine. */
   const held = () => (process.platform === "win32"
     ? policyReads() >= 1 && calls.machine === 0 && calls.reached === 0
-    : policyReads() + calls.machine + calls.proxy + calls.user + calls.drive + calls.machineId + calls.reached === 0);
+    : policyReads() + calls.machine + calls.proxy + calls.user + calls.drive + calls.machineId + calls.list + calls.second + calls.reached === 0);
   const said = () => calls.export + " export, " + calls.query + " query, " + calls.other + " other of the policy key, "
     + calls.drive + " DriveFS query, " + calls.machineId + " MachineGuid query, " + calls.machine + " elsewhere in HKLM, " + calls.proxy + " proxy, " + calls.user + " outside it, "
     + calls.reached + " past the stand-in";
@@ -182,4 +201,4 @@ function markStand(...fns) {
   return fns[0];
 }
 
-module.exports = { regStand, markStand, connectionsBlob, connDump };
+module.exports = { regStand, markStand, connectionsBlob, connDump, aboveList, isSecond };

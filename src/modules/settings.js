@@ -32,8 +32,8 @@ import { orgModel, orgRanks, orgWhy, syncOrgMark } from "./org-model.js";
 import { rewordState, rewordSwitchSet } from "./card-reword.js";
 import { SIGNIN_NAMES, signinCheckWords, signinNow, signinShown, signinParts, signinSay, signinNoSeat, signinTold, signinActsHtml, signinWhen, signinProvidersHtml, signinIdentHtml, signinInvitedLine, signinLeavesSaid, signinInviteJoinHtml, signinOwnHeading, signinOwnLine, signinOwnJoinHtml, signinAgainLine, signinAgainHtml, signinOwnHtml, signinInviteHeading, signinJoinRefusedNow, signinJoinRefusedHtml, signinJoinWaitWords, signinChoosingNow, signinDoorsHtml, signinDoorRefusedNow,
   signinAct, signinStart, signinOnChange, signinPreviewHtml, signinLinkHtml, signinLinkSelect, signinManaged, signinKeepsAccount, signoutTabsWords,
-  signinCapHolds, signinStranded, signinStrandedWords, signinWaiting, signinWaitingWords, syncNow, syncLine, syncState, syncStateWords, syncSet, syncOnChange, syncOpened, syncWantsSignin,
-  firstSigninOpenNow, deskDoorState, deskDoorLines, deskSeatShort, buyOffered, doorDay, signinCopy, signinCopied } from "./signin.js";
+  signinCapHolds, signinStranded, signinStrandedWords, signinWaiting, signinWaitingWords, signinUnread, syncNow, syncLine, syncState, syncStateWords, syncSet, syncOnChange, syncOpened, syncWantsSignin,
+  firstSigninOpenNow, deskDoorState, deskDoorLines, deskSeatShort, buyOffered, doorDay, signinPaid, paidOverWords, signinCopy, signinCopied } from "./signin.js";
 import { hangBubble } from "./bubble.js";
 
 /* THE SETTINGS SCREEN, a screen tab. Opening it shows every section on one page, under its name,
@@ -274,7 +274,7 @@ function closeHost(){
    after it are Settings' own, so search finds them by their labels. With no provider offered and nobody signed in, the name alone. */
 /* A MANAGED COMPUTER'S LINE (decision 49): who decides, the seat it gave where one is held, and on a shared computer that another may sign in. */
 function accountManagedHtml(v, inCard){
-  if(!signinManaged(v) || signinWaiting(v)) return "";
+  if(!signinManaged(v) || signinUnread(v)) return "";
   /* Signed in, who gave the seat is said on the first tile, so the card keeps only what a shared computer adds. */
   const held=v.signedIn && v.seat==="held" && !inCard, shared=v.managed.shared, c=v.managed.contact;
   if(inCard && !shared) return "";
@@ -298,7 +298,7 @@ function lockedHtml(value){
 }
 function accountCardHtml(v, you){
   /* Machine policy has not answered: the card says the desk waits for it, and offers nothing to sign in with. */
-  if(signinWaiting(v)){ const s=signinWaitingWords(); return '<div class="sgn-top col"><p class="sgn-say" data-signin-waiting><b>'+esc(s[0])+'</b><span>'+esc(s[1])+'</span></p></div>'; } /* plant:card-waiting */
+  if(signinWaiting(v)){ const s=signinWaitingWords(v); return '<div class="sgn-top col"><p class="sgn-say" data-signin-waiting><b>'+esc(s[0])+'</b><span>'+esc(s[1])+'</span></p></div>'; } /* plant:card-waiting */
   /* The desk's key not kept by a non-persistent profile (section 12): the card says so and offers nothing that would make a new desk. */
   if(signinStranded(v)){ const s=signinStrandedWords(v); return '<div class="sgn-top col"><p class="sgn-say" data-signin-stranded><b>'+esc(s[0])+'</b><span>'+esc(s[1])+'</span></p></div>'; }
   const p=signinParts(v), choosing=signinChoosingNow();
@@ -351,7 +351,12 @@ const PAY_NAMES={stripe:"Stripe", paddle:"Paddle"};
 function payName(p){ return PAY_NAMES[p] || ""; }
 function buyPaysRow(v){
   const p=v.buy.pays, who=payName(p.provider);
-  if(p.previousOwner) return row("buy","forward",t("This account's licence"),t("The licence is paid until {DATE}, on the previous owner's account.").split("{DATE}").join(dateWords(p.until)),""); /* words: the designer's */
+  if(p.previousOwner){
+    const now=v.now||Date.now(), d=signinPaid(p, p.until, now), ds=deskDoorState(v);
+    if(d.grace && ds.state==="working" && ds.seatOn==="own" && ds.grace) return null; /* the seat's own tile says it */
+    return row("buy","forward",t("This account's licence"),d.grace ? paidOverWords(p.until, now)
+      : t("The licence is paid until {DATE}, on the previous owner's account.").split("{DATE}").join(doorDay(d.paid, now)),""); /* words: the designer's */
+  }
   return p.portal
     ? row("buy","forward",t("This account's licence"),t("This account already pays for a licence, so this opens its subscription at {PROVIDER}, where seats for team members are added.").split("{PROVIDER}").join(who), /* words: the copywriter's */
       '<button type="button" class="btn" data-e-open="buy">'+esc(t("Add seats…"))+'</button>')
@@ -381,19 +386,21 @@ const acctFill=(s,k,v)=>String(s).split(k).join(v);
 function accountGivesTile(v, ds){
   const val=x=>'<span class="sgn-val">'+esc(x)+'</span>', day=at=>at ? doorDay(at, ds.now) : "", join=pair=>pair.filter(Boolean).join(" ");
   const label=t("Etiuda Desk on this computer");
-  const managed=signinManaged(v) || v.licenceManaged;
+  const managed=(signinManaged(v) && !signinUnread(v)) || v.licenceManaged;
   if(v.refused==="trial-full") return row("seat","app",label,join(signinSay("trial-full", v)),""); /* plant:gives-trial-full */
   if(signinNoSeat(v)) return row("seat","app",label,managed
     ? t("Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.")
     : t("Signed in. Access begins automatically when a seat on the licence is free."),"");
   if(ds.state==="ended"){ const r=row("seat","app",label,join(deskDoorLines(ds)),""); r.dot=true; return r; } /* plant:account-seat-dot */
   if(ds.state==="working"){ /* plant:account-seat-state */
+    if(ds.grace) return row("seat","app",label,join(managed ? [t("Your organisation gave this account its licence and decides who uses Etiuda on this computer."),deskDoorLines(ds)[1]] : deskDoorLines(ds)),
+      !managed && deskSeatShort(ds) ? val(deskSeatShort(ds)) : ""); /* the paid time over, the licence's end still ahead */
     if(managed) return row("seat","app",label,t("Your organisation gave this account its licence and decides who uses Etiuda on this computer."),""); /* plant:gives-managed */
     const lines=deskDoorLines(ds), asks=ds.waitingOnLead ? lines[1] : "";
     if(ds.seatOn==="trial") return row("seat","app",label,asks,val(acctFill(t("Trial, until {DATE}"),"{DATE}",day(ds.deskEnd)))); /* plant:gives-trial */
-    if(ds.seatOn==="team") return row("seat","app",label,asks,val(acctFill(t("Team's licence, until {ENDS}"),"{ENDS}",day(ds.ends)))); /* plant:gives-team */
+    if(ds.seatOn==="team") return row("seat","app",label,asks,val(acctFill(t("Team's licence, until {ENDS}"),"{ENDS}",day(ds.paid)))); /* plant:gives-team */
     if(ds.seatOn==="own" && !ds.ends) return row("seat","app",label,asks,val(t("Licence")));
-    if(ds.seatOn==="own") return row("seat","app",label,asks,val(acctFill(t("Licence paid until {ENDS}"),"{ENDS}",day(ds.ends)))); /* plant:gives-own */
+    if(ds.seatOn==="own") return row("seat","app",label,asks,val(acctFill(t("Licence paid until {ENDS}"),"{ENDS}",day(ds.paid)))); /* plant:gives-own */
     const short=deskSeatShort(ds);
     return row("seat","app",label,short ? lines[1] : join(lines),short ? val(short) : "");
   }
@@ -417,7 +424,7 @@ function accountTeamTile(v, p){
   if(v.doors.length && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This licence has a team. If the team leader has accepted this account before, a request to join adds this computer as soon as the team leader's Studio receives it. Otherwise the team leader can send an invitation."),signinDoorsHtml(v.doors));
   if(v.joinWait) return row("team","people",t("Team"),signinJoinWaitWords(v).join(" "),"");
   /* A managed computer is told how its organisation admits it, whether or not it holds a seat. */
-  if(signinManaged(v)) return row("team","people",t("Team"),doorSaid||t("No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.") /* plant:no-team-managed */,"");
+  if(signinManaged(v) && !signinUnread(v)) return row("team","people",t("Team"),doorSaid||t("No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.") /* plant:no-team-managed */,"");
   if(v.seat==="held") return row("team","people",t("Team"),doorSaid||t("No team yet. Etiuda Desk works with the catalogs on this computer."),""); /* plant:account-desk-only */
   return row("team","people",t("Team"),doorSaid||t("A team leader can invite this account by its email address. The invitation appears here."),"");
 }
@@ -454,8 +461,9 @@ function accountGroups(){
     else if(v.own.length) status.push(row("own","people",signinOwnHeading(v.own),"",signinOwnHtml(v.own)));
     if(signinJoinRefusedNow()) status.push({key:"joinno", html:signinJoinRefusedHtml()});
     if(cause) status.push(row("cause","check",t("Licence"),cause,""));
-    if(buy) buying.push(buyRow(v));
-    else if(held) buying.push(held);
+    const buyR=buy ? buyRow(v) : null;
+    if(buyR) buying.push(buyR);
+    else if(held && !buy) buying.push(held);
     const payHeld=v.buy && v.buy.held ? payHeldRow(v.buy.held) : null;
     if(payHeld) buying.push(payHeld);
     checked=row("checked","clock",t("Last checked"),v.reached ? "" : t("Cannot reach the sign-in service."),

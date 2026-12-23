@@ -397,15 +397,17 @@ async function eSaveOwnFiles(title, files){
   if(chosen && chosen.refused) return { canceled: false, ok: false, refused: true, saved: [] };
   if(!chosen || !chosen.dir) return { canceled: true };
   const saved=[];
+  let writing="";
   try{
     for(const f of (files||[])){
+      writing=String((f&&f.name)||"");
       const w=await Promise.resolve(h.writeOwnSave(String((f&&f.name)||""), String((f&&f.text)||"")));
       if(!w || w.ok!==true) return { canceled: false, ok: false, name: String((w&&w.name)||(f&&f.name)||""), saved };
       saved.push(String(w.name||(f&&f.name)||""));
     }
     return { canceled: false, ok: true, dir: String(chosen.dir||""), saved };
   }catch(e){
-    return { canceled: false, ok: false, name: "", saved };
+    return { canceled: false, ok: false, name: writing, saved }; /* a write that throws names its file, as one refused does */
   }finally{
     if(typeof h.endOwnSave==="function"){ try{ await Promise.resolve(h.endOwnSave()); }catch(e){} }
   }

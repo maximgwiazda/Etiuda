@@ -5,7 +5,8 @@
  *
  * Nothing here packages anything or opens a window; tests/linux-desk.js launches what was built.
  * What each leg holds:
- *   1  the Linux block asks a .deb and an AppImage for x64, and the Windows target, its icon and the shared association are as they were
+ *   1  the Linux block asks a .deb and an AppImage for x64, and the Windows target, its icon and the shared association are as they were;
+ *      the .deb's Depends is the packager's own list and the two libraries it leaves out
  *   2  before packing for Linux every entry of shell/etiuda.ico is written out byte for byte under its
  *      size, and before packing for Windows nothing is written
  *   3  a planted tree carrying everything passes, and each thing taken out of it alone is named: the
@@ -31,7 +32,7 @@ import { shellText } from './shell-code.cjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 32;
+const EXPECTED = 33;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -51,6 +52,11 @@ try {
   check(J(cfg.win.target) === J([{ target: 'nsis', arch: ['x64'] }]) && cfg.win.icon === 'shell/etiuda.ico'
       && J(cfg.fileAssociations) === J([{ ext: 'ec', name: 'Etiuda catalog', description: 'Etiuda catalog file', icon: 'shell/etiuda.ico', role: 'Editor' }]),
     '1b the Windows target, its icon and the association it registers are as they were, with no MIME type in it');
+
+  /* A list of our own replaces the packager's, so its own is read here and held whole; an alternative is one entry, "a | b". */
+  const fpmDeps = require('app-builder-lib/out/targets/FpmTarget').default.prototype.getDefaultDepends('deb');
+  check(fpmDeps.length > 0 && J(cfg.deb.depends) === J(fpmDeps.concat(['libasound2 | libasound2t64', 'libgbm1'])),
+    '1c the .deb depends on all the packager names itself, and on libasound2 under either of its names and libgbm1: ' + J(cfg.deb.depends));
 
   /* ---- 2. the icons, from a fresh read of the config with its output in the lab ---- */
   const was = process.env.ETIUDA_DIST;

@@ -56,7 +56,7 @@ function judgeSource(files) {
   const calls = [], bare = [], spellings = [];
   for (const [rel, raw] of files) {
     const src = code(raw);
-    for (const m of src.matchAll(/\b(execFileSync|execFile|spawnSync|spawn)\s*\(\s*REG_TOOL\s*,/g)) {
+    for (const m of src.matchAll(/\b(execFileSync|execFile|spawnSync|spawn)\s*\(\s*(?:REG_TOOL|POWERSHELL)\s*,/g)) {
       const args = callArgs(src, m.index + m[0].indexOf("("));
       const third = args && args[2] ? args[2] : "";
       const guarded = new RegExp("^regOpts\\(\\s*" + m[1] + "\\s*,").test(third);
@@ -65,6 +65,7 @@ function judgeSource(files) {
     }
     /* Any other way to name the program: a string ending reg or reg.exe outside the one constant, or a shell command naming it. */
     for (const m of src.matchAll(/(["'`])((?:[^"'`\n\\]|\\.)*)\1/g)) {
+      if (/(?:powershell|pwsh)(?:\.exe)?$/i.test(m[2]) && !(rel === "shell/policy-read.cjs" && m[2] === String.raw`C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`)) spellings.push(rel + ": " + m[2]);
       if (!/(?:^|[\\/ ])reg(?:\.exe)?$/i.test(m[2]) && !/^reg(?:\.exe)?(?:\s|$)/i.test(m[2])) continue;
       const line = src.slice(src.lastIndexOf("\n", m.index) + 1, src.indexOf("\n", m.index));
       if (/^\s*const REG_TOOL = "C:\\\\Windows\\\\System32\\\\reg\.exe";\s*$/.test(line)) continue;
@@ -78,7 +79,7 @@ const live = judgeSource(files);
 check(live.calls.length >= 4 && live.bare.length === 0,
   "g1 every reg call in the shell passes its options through regOpts naming its own callee: " + live.calls.length + " call(s)"
   + (live.bare.length ? ", bare: " + live.bare.join("; ") : ""));
-check(live.spellings.length === 0, "g2 the shell names reg.exe only as REG_TOOL at its fixed path"
+check(live.spellings.length === 0, "g2 the shell names reg.exe only as REG_TOOL at its fixed path, and PowerShell only in shell/policy-read.cjs"
   + (live.spellings.length ? ": " + live.spellings.join(" | ") : ""));
 /* The same reading, shown red: a call written without the guard, and the program named another way. */
 /* Built from parts, so no string in this file reads as a call to the child-process cap (tools/child-cap.mjs). */
@@ -86,8 +87,9 @@ const RUN = "execFile" + "Sync", OPEN = "(";
 const planted = judgeSource([["planted.js", 'const REG_TOOL = "C:\\\\Windows\\\\System32\\\\reg.exe";\n'
   + RUN + OPEN + 'REG_TOOL, ["query", "HKCU\\\\X"], { encoding: "utf8" });\n'
   + RUN + OPEN + 'REG_TOOL, ["query", "HKCU\\\\Y"], regOpts(execFile, {}));\n'
+  + RUN + OPEN + 'POWERSHELL, [], {});\n' + RUN + OPEN + '"powershell.exe", []);\n'
   + RUN + OPEN + '"C:\\\\Windows\\\\reg.exe", ["query", "HKCU\\\\Z"]);\n']]);
-check(planted.bare.length === 2 && planted.spellings.length === 1,
+check(planted.bare.length === 3 && planted.spellings.length === 2,
   "g3 the reading goes red on an unguarded call, a guard naming another callee, and reg.exe named in place: "
   + JSON.stringify({ bare: planted.bare.length, spellings: planted.spellings.length }));
 const mainSrc = code(fs.readFileSync(path.join(SHELL, "main.js"), "utf8"));

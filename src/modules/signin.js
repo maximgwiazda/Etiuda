@@ -27,7 +27,7 @@ function signinPayRead(b){
   if(!b || typeof b!=="object") return null;
   const prov=p=>p==="stripe" || p==="paddle";
   const p=b.pays && typeof b.pays==="object" && prov(b.pays.provider)
-    ? Object.assign({provider:b.pays.provider, portal:b.pays.portal===true}, b.pays.previousOwner===true && Number.isSafeInteger(b.pays.until) && b.pays.until>0 ? {previousOwner:true, until:b.pays.until} : {}) : null;
+    ? Object.assign({provider:b.pays.provider, portal:b.pays.portal===true}, b.pays.previousOwner===true && Number.isSafeInteger(b.pays.until) && b.pays.until>0 ? Object.assign({previousOwner:true, until:b.pays.until}, signinDayRead(b.pays.paidDay)) : {}) : null;
   const h=b.held && typeof b.held==="object" && prov(b.held.provider) && Number.isSafeInteger(b.held.at) && b.held.at>0
     && (b.held.kind==="already-pays" || b.held.kind==="managed" || b.held.kind==="review" || b.held.kind==="pending") ? {kind:b.held.kind, provider:b.held.provider, at:b.held.at} : null;
   return p || h ? Object.assign({}, p ? {pays:p} : {}, h ? {held:h} : {}) : null;
@@ -125,12 +125,22 @@ function signinOwnRead(v){
   return signinInvitedRead(v).map(x=>Object.assign({n:x.n, team:x.team}, x.leaves ? {leaves:x.leaves} : {}, v.some(o=>o && o.n===x.n && o.noteam===true) ? {noteam:true} : {}));
 }
 function signinTimeRead(v){ return Number.isSafeInteger(v) && v>0 && v<=8.64e15 ? v : 0; } /* plant:read-time */
+/* The day a licence is paid to, as the service writes it beside the end: {paidDay}, or nothing. */
+function signinDayRead(v){ return typeof v==="string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? {paidDay:v} : {}; }
+/* THE DAY THE WORDS NAME: `paid`, the day `h` is paid to, at noon of this computer's calendar, or its end `end` where the service named no such day
+   (a trial, a licence with no grace). `grace`: that day is over and the end still ahead, the one time the end itself is said (paidOverWords). */
+function signinPaid(h, end, now){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(h && h.paidDay || ""));
+  if(!m || !end) return {paid:end, grace:false};
+  return {paid:new Date(+m[1], m[2]-1, +m[3], 12).getTime(), grace:now>=new Date(+m[1], m[2]-1, +m[3]+1).getTime() && now<end};
+}
+function paidOverWords(end, now){ return named(t("The paid time has ended. Without a renewal, Etiuda Desk works until {DATE}."),"{DATE}",doorDay(end, now)); }
 const SIGNIN_HOLDING_ON=["trial", "studio-trial", "own", "team", "org"];
 function signinHoldingRead(h){
   if(!h || typeof h!=="object" || SIGNIN_HOLDING_ON.indexOf(h.on)<0) return null; /* plant:read-holding */
   const out={on:h.on, ends:signinTimeRead(h.ends)};
   if(h.on==="team" && typeof h.lead==="string" && h.lead.length<=120 && h.lead.trim() && !/[<>]/.test(h.lead) && !/[\x00-\x1f\x7f-\x9f]/.test(h.lead)) out.lead=h.lead; /* plant:read-lead */
-  return out;
+  return Object.assign(out, signinDayRead(h.paidDay));
 }
 function signinTrialsRead(v){
   if(!v || typeof v!=="object") return null;
@@ -143,7 +153,8 @@ function signinManagedRead(m){
   if(!m || typeof m!=="object") return null;
   return {on:m.on===true, shared:m.shared===true, personal:m.personal!==false,
     provider:m.provider==="microsoft" || m.provider==="google" ? m.provider : "", tenant:m.tenant===true, closed:m.closed===true,
-    contact:typeof m.contact==="string" && m.contact.length<=200 ? m.contact : "", stranded:m.stranded===true, keeps:m.keeps!==false, waiting:m.waiting===true};
+    contact:typeof m.contact==="string" && m.contact.length<=200 ? m.contact : "", stranded:m.stranded===true, keeps:m.keeps!==false, waiting:m.waiting===true,
+    why:m.why==="refused" || m.why==="there" ? m.why : ""};
 }
 /* A MANAGED COMPUTER (decision 49): nothing to buy, try or switch, and the account it has kept unless the computer is shared or the shell
    says it keeps none (an account that never held a seat here). */
@@ -177,12 +188,16 @@ function signinStrandedWords(v){
       + " " + (offered ? t("Only signing in waits.")
         : t("The rest of Etiuda Desk is available."))];
 }
-/* MACHINE POLICY HAS NOT ANSWERED (the shell's policyWaits): signing in waits for it, said in its own words and never as a managed
-   computer. */
-function signinWaiting(v){ return !!(v && v.managed && v.managed.waiting); } /* plant:waiting-page */
-function signinWaitingWords(){ /* plant:waiting-words */
+/* MACHINE POLICY HAS NOT ANSWERED (the shell's policyWaits): never said as a managed computer. A desk that works goes on; on any other
+   signing in waits for it, said in its own words, and where Windows keeps the settings from this account, in the words for that. */
+function signinUnread(v){ return !!(v && v.managed && v.managed.waiting); }
+function signinWaiting(v){ return signinUnread(v) && !deskWorks(v); } /* plant:waiting-page */
+function signinWaitingWords(v){ /* plant:waiting-words */
+  const why=v && v.managed ? v.managed.why : "";
   return [t("Waiting for the organisation's settings"),
-    t("Etiuda Desk could not yet read what the organisation's IT set for this computer, so signing in waits. It keeps trying automatically.")];
+    why==="refused" ? t("Signing in is not possible yet: this Windows account is not allowed to read the organisation's settings for Etiuda. The computer's administrator can allow it.") /* plant:waiting-refused */
+    : why==="there" ? t("The organisation's settings for Etiuda could not be read on this computer.")
+    : t("Etiuda Desk could not yet read what the organisation's IT set for this computer, so signing in waits. It keeps trying automatically.")];
 }
 /* The reasons that sentence answers: a sign-in outside the pinned tenant always, and the organisation's refusals on a managed computer. */
 function signinRefusedHere(reason, v){
@@ -540,7 +555,7 @@ function deskDoorState(v){
   const studioEnd=(v.trials&&v.trials.studio)||0;
   /* A person has one trial: the answer names it by where it began, so either key is its end. */
   const trialEnd=deskEnd||studioEnd; /* plant:door-one-trial */
-  const ends=seat&&seat.ends?seat.ends:0;
+  const ends=seat&&seat.ends?seat.ends:0, paid=signinPaid(seat, ends, v.now||Date.now());
   const team=signinTeam();
   const asked=Array.isArray(v.asked) ? v.asked : [];
   const lead=(seat&&seat.lead)||(team&&team.lead)||(asked.length===1 ? asked[0] : ""); /* plant:door-asked-lead */
@@ -572,7 +587,7 @@ function deskDoorState(v){
   else if(!works && !v.signedIn && !v.busy && FAIL_FIRST.indexOf(v.said)<0 && v.offered.length && v.registered && !v.online && !signinWaiting(v) && !signinStranded(v)) state="first-offline"; /* plant:door-first-offline */
   else if(!works && !v.signedIn && !v.busy && FAIL_FIRST.indexOf(v.said)<0 && v.offered.length && v.registered && v.online && !signinWaiting(v) && !signinStranded(v)) state="first";
   return {state:state, at:v.at||0, lead:lead, deskEnd:deskEnd, studioEnd:studioEnd, trialEnd:trialEnd, ended:v.ended||0, until:v.until||0,
-    stoppedAt:v.stoppedAt||0, why:seatOn, seatOn:seatOn, ends:ends, day:day, waitingOnLead:waitingOnLead, askedMany:askedMany, trialFull:v.refused==="trial-full", /* plant:door-state-trial-full */
+    stoppedAt:v.stoppedAt||0, why:seatOn, seatOn:seatOn, ends:ends, paid:paid.paid, grace:paid.grace, day:day, waitingOnLead:waitingOnLead, askedMany:askedMany, trialFull:v.refused==="trial-full", /* plant:door-state-trial-full */
     orgLicence:orgLicence, online:v.online!==false, now:v.now||0, out:state==="freed" && v.freedWhy==="signed-out", /* plant:door-state-out */
     removed:state==="freed" && v.freedWhy==="removed"}; /* plant:door-state-removed */
 }
@@ -590,16 +605,17 @@ function deskSeatShort(ds){
   const day=at=>at?doorDay(at, ds.now):"";
   if(ds.seatOn==="trial") return named(t("Trial · until {DATE}"),"{DATE}",day(ds.deskEnd)); /* plant:seat-short-trial */
   if(ds.seatOn==="studio-trial") return named(t("Trial · until {DATE}"),"{DATE}",day(ds.studioEnd||ds.ends)); /* plant:seat-short-studio */
-  if(ds.seatOn==="own" && !ds.ends) return t("Licence");
-  if(ds.seatOn==="own") return named(t("Licence · paid until {ENDS}"),"{ENDS}",day(ds.ends)); /* plant:seat-short-own */
-  if(ds.seatOn==="team") return named(t("Team's licence · until {ENDS}"),"{ENDS}",day(ds.ends)); /* plant:seat-short-team */
+  if(ds.seatOn==="own" && (!ds.ends || ds.grace)) return t("Licence");
+  if(ds.seatOn==="own") return named(t("Licence · paid until {ENDS}"),"{ENDS}",day(ds.paid)); /* plant:seat-short-own */
+  if(ds.seatOn==="team" && ds.grace) return t("Team's licence");
+  if(ds.seatOn==="team") return named(t("Team's licence · until {ENDS}"),"{ENDS}",day(ds.paid)); /* plant:seat-short-team */
   return "";
 }
 /* Heading and line for the state the door, the panel and the Seat row all read. */
 function deskDoorLines(ds){
   const lead=ds.lead||"", n=String(ds.day||0), dayAt=(at)=>at?doorDay(at, ds.now):"";
   const trial=dayAt(ds.trialEnd);
-  const ends=dayAt(ds.ends), ended=dayAt(ds.ended), until=dayAt(ds.until);
+  const ends=dayAt(ds.paid), ended=dayAt(ds.ended), until=dayAt(ds.until);
   const stopped=dayAt(ds.stoppedAt);
   const fill=(s, map)=>Object.keys(map).reduce((a,k)=>a.split(k).join(map[k]), s);
   if(ds.state==="first" || ds.state==="first-offline") return [t("Etiuda Desk starts with a sign-in."),
@@ -637,6 +653,7 @@ function deskDoorLines(ds){
   if(ds.state==="working" && ds.seatOn==="studio-trial"){
     return ["", t("This account's one trial covers both Etiuda Desk and Etiuda Studio.")];
   }
+  if(ds.state==="working" && ds.grace) return [ds.seatOn==="org" ? t("This account has a seat on its organisation's licence.") : "", paidOverWords(ds.ends, ds.now)];
   if(ds.state==="working" && ds.seatOn==="own") return ["", ""]; // the dated short form alone says whose seat
   if(ds.state==="working" && ds.seatOn==="team"){
     const team=signinTeam(), teamName=team ? team.name : ""; /* plant:seat-team-name */
@@ -785,7 +802,7 @@ function doorRefusedLine(v){
    read and a profile that kept no key. The left column stands the same through all but the last two, which say their moment in its line. */
 function doorFirstHtml(v, ds){
   const offline=ds.state==="first-offline" || !ds.online;
-  if(signinWaiting(v)){ const s=signinWaitingWords(); return doorScreen(doorLeftLater(s[1]), doorNoteHtml(s[0]), ""); }
+  if(signinWaiting(v)){ const s=signinWaitingWords(v); return doorScreen(doorLeftLater(s[1]), doorNoteHtml(s[0]), ""); }
   if(signinStranded(v)){ const s=signinStrandedWords(v); return doorScreen(doorLeftLater(s[1]), doorNoteHtml(s[0]), ""); }
   let right="";
   if(v.busy){
@@ -837,8 +854,11 @@ function doorLaterHtml(v, ds){
   const unchecked=ds.state==="unchecked";
   /* Where this computer's own sign-in is wanted again (`ask`) no check renews it: only a sign-in, said as the panel says it. */
   const asks=!!v.ask && !freed && !replaced;
+  /* Signing in waits for machine policy, so nothing here asks for one: the line says why, and the way out stays. */
+  const waits=signinWaiting(v);
   let acts="";
-  if(asks) acts=doorPress(t("Sign in again"), true, "another")+(!managedFull && buyOffered() ? doorPress(t("Buy a licence"), false, "buy") : "");
+  if(waits) acts=""; /* plant:door-later-waits */
+  else if(asks) acts=doorPress(t("Sign in again"), true, "another")+(!managedFull && buyOffered() ? doorPress(t("Buy a licence"), false, "buy") : "");
   else if(managedFull) acts=doorPress(t("Check now"), true, "check");
   else if(replaced) acts=doorPress(t("Sign in again"), true, "another"); /* plant:door-replaced-again */
   else if(unchecked) acts=doorPress(t("Sign in again"), true, "another")+doorPress(t("Check now"), false, "check");
@@ -848,19 +868,19 @@ function doorLaterHtml(v, ds){
     if(!checkFilled && !freed) acts+=doorPress(t("Check now"), !buyOffered(), "check"); /* plant:door-freed-nocheck */
   }
   /* Where no order page is set the person with no seat is told what brings one. */
-  const note=asks || buyOffered() || managedFull || freed || replaced || unchecked ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
+  const note=waits || asks || buyOffered() || managedFull || freed || replaced || unchecked ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
   /* A computer that keeps its account refuses a Sign out, so none is offered. */
   const leave=signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out", true)];
-  const quiet=managedFull ? [] : replaced || unchecked || asks ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave); /* plant:door-freed-again */
+  const quiet=waits || managedFull ? [] : replaced || unchecked || asks ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave); /* plant:door-freed-again */
   /* Where another account's work is still in place (the shell's resetOthersHere), nothing on the desk is this one's to save. */
-  const out=ds.state!=="waiting" && !managedFull && !v.others;
+  const out=(waits || (ds.state!=="waiting" && !managedFull)) && !v.others; /* plant:door-waits-out */
   const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save data-signin-act="save-own">'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
   const p=signinParts(v), address=accountAddress();
   /* Who is signed in: the name, and under it the address where the sign-in brought one. */
   const right=signinIdentHtml({initial:p.initial, picture:p.picture, name:p.name, sub:address||p.sub, off:p.off})
     +(v.invited && v.invited.length ? signinInvitedHtml(v.invited, signinJoinRefused) : signinJoinRefused ? signinJoinRefusedHtml() : "")
     +'<div class="sgn-acts door-acts">'+acts+quiet.join("")+'</div>'+note+wayOut;
-  return doorScreen(doorLeftLater(asks ? signinSay("ask", v).join(" ") : doorLaterLine(v, ds)), right, "");
+  return doorScreen(doorLeftLater(waits ? signinWaitingWords(v)[1] : asks ? signinSay("ask", v).join(" ") : doorLaterLine(v, ds)), right, "");
 }
 /* The full screen for the state `v` is told, or for sentences (b) and (c) when opts.doorKind says so. "" when nothing stands. A signed-in
    moment the door's own states do not draw (a renewal's refusal, an ask, a seat taken back) is the panel's content, its sentence the line. */
@@ -921,7 +941,7 @@ function signinDoorOf(v){
   if(!signinShown(v)) return null;
   const p=signinParts(v), acct={act:"account", label:t("Account settings")};
   const ident={initial:p.initial, picture:p.picture, name:p.name, sub:p.sub, off:p.off};
-  if(signinWaiting(v)) return {moment:"policy-waiting", say:signinWaitingWords()}; /* plant:door-waiting */
+  if(signinWaiting(v)) return {moment:"policy-waiting", say:signinWaitingWords(v)}; /* plant:door-waiting */
   if(signinStranded(v)) return {moment:"stranded", say:signinStrandedWords(v)};
   if(v.busy) return {moment:"waiting", heading:t("Finish signing in in the browser"),
     line:named(t("The {PROVIDER} sign-in page is open in the browser. Etiuda Desk completes the sign-in once the account is chosen there."),"{PROVIDER}",SIGNIN_NAMES[v.busy]),
@@ -981,7 +1001,7 @@ function signinDoorOf(v){
   if(v.seat==="none" || !v.seat) return {moment:"nolicence", ident, say:signinSay("nolicence", v),
     acts:[{act:"check", label:t("Check now"), solid:true}, acct]};
   /* A managed computer's seat, as the product designer drew it: who decides, and the seat with when it was last checked; no code and no button. */
-  if(signinManaged(v) && v.reached && v.seat==="held" && !(!p.team && v.doors.length)) return {moment:"managed", ident, /* plant:door-managed */
+  if(signinManaged(v) && !signinUnread(v) && v.reached && v.seat==="held" && !(!p.team && v.doors.length)) return {moment:"managed", ident, /* plant:door-managed */
     say:[t("Managed by your organisation."), t("Your organisation gave this account its seat on this desk. Its IT department decides who uses Etiuda here, and with which account.")],
     foot:named(t("Seat held · checked {WHEN}"),"{WHEN}",signinWhen(v.at))};
   /* A team on the relay under this licence: one press asks to join it, and its lead's Studio lets a person it knows in. */
@@ -1693,6 +1713,8 @@ export {
   closeFirstSignin,
   deskWorks,
   doorDay,
+  signinPaid,
+  paidOverWords,
   doorAsk,
   doorHolds,
   signinLeftLines,
@@ -1745,6 +1767,7 @@ export {
   signinStrandedWords,
   signinWaiting,
   signinWaitingWords,
+  signinUnread,
   signinKeepsAccount,
   signoutTabsWords,
   signinCapHolds,

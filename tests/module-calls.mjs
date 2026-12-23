@@ -4719,7 +4719,9 @@ const CARD_B = {
       fieldsOf(one("Edited.", null, { others: [pl("Katalog.", "Katalog.")] })),
       fieldsOf(one("Catalog.", "Catalog.", { others: [pl("Zmienione.", "Katalog.")] })),
       fieldsOf(one("Cata\nlog.", "Cata\r\nlog.", { others: [pl("Katalog.", "Katalog.")] })),
-    ].join(" / "), "lang:pl" + " / ".repeat(5)));
+      /* A box that held no words has no earlier text the other language could still have. */
+      ...["", " \n"].map(base => fieldsOf(one("Written.", base, { others: [pl("Katalog.", "Katalog.")] }))),
+    ].join(" / "), "lang:pl" + " / ".repeat(7)));
   check("card-margin.js", "1007mg6 Leave it as it is silences a finding while what it is about stays as it was",
     () => {
       const silenced = { fields: { "{AGENTT}": 1 }, langs: { pl: "Katalog." } };

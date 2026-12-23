@@ -83,7 +83,7 @@ function marginMarks(text){
 function marginMarkWords(line){ return t("The line {LINE} marks a step or an alternative, and this reply is a single text. Change or remove that line.").replace("{LINE}",()=>line); }
 /* The findings of one Macro box, in reading order and then the other languages. A field the catalog's own
    card already carries is the lead's and not this desk's. A language finding needs the catalog's card:
-   this box changed against it, and another box still holds its words, which are not empty.
+   this box held words and changed, and another box still holds its words, which are not empty.
    `silenced` is what Leave it as it is answered: a field by how many times it stood, a language by the
    words that tab held. */
 function marginFindings(o){
@@ -97,7 +97,7 @@ function marginFindings(o){
     out.push({kind:"field", at:x.at, end:x.end, raw:x.raw, nth:nth[x.raw], sug:marginNear(x.inner,known)});
   });
   // `whole`: this language's words entire, where the box holds one block of them.
-  if(o.base!=null && marginNorm(o.whole!=null ? o.whole : text)!==marginNorm(o.base)) (o.others||[]).forEach(x=>{
+  if(marginNorm(o.base) && marginNorm(o.whole!=null ? o.whole : text)!==marginNorm(o.base)) (o.others||[]).forEach(x=>{
     const now=marginNorm(x.text);
     if(!marginNorm(x.base) || now!==marginNorm(x.base)) return;
     if(sil.langs && Object.prototype.hasOwnProperty.call(sil.langs,x.l) && sil.langs[x.l]===now) return;

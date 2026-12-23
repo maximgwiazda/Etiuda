@@ -37,7 +37,7 @@ const CHOST = nodeRequire("./catalog-host.js");
    open now asks machine policy whether to keep the desk (section 12), and 77z drives exactly that. Before the shell loads. */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 179;
+const EXPECTED = 180;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ASIDE_D6_LOGIN = nodeRequire("./off-windows.cjs").offWindows("D6-login",
   "the shell sets no login item off Windows, so Reset's turn-off has nothing to reach");
@@ -3000,6 +3000,11 @@ try {
     window.E_HOST = Object.assign({}, hostWas83, { chooseOwnSave: async () => ({ refused: true }) });
     const resRefused83j = saveFn ? await saveFn() : null;
     const saidRefused83j = said83j[said83j.length - 1] || "";
+    /* A write that throws, as where the window's channel fails, is said of the file it was writing. */
+    window.E_HOST = Object.assign({}, hostWas83, { chooseOwnSave: async () => ({ dir: out83j }), writeOwnSave: async () => { throw new Error("no answer"); } });
+    const names83l = ownFn ? ownFn().map(f => f.name) : [];
+    const resThrown83l = saveFn ? await saveFn() : null;
+    const saidThrown83l = said83j[said83j.length - 1] || "";
     window.E_HOST = hostWas83;
     ST.lsDel("e2aa~Pack"); ST.lsDel("eLayers"); ST.lsSet(layer83j, meta83j);
     globalThis.document = docWas83j;
@@ -3011,8 +3016,10 @@ try {
         && saidMixed83j.endsWith(list83j + stays83j) && saidNothingKept83j.endsWith(list83j),
       "83j what no file can carry is named, never called nothing, and said to stay only where the desk keeps it ("
       + JSON.stringify([saidOnly83j, saidMixed83j, saidNothingKept83j]) + ")");
-    check(!!resRefused83j && resRefused83j.ok === false && saidRefused83j === "Nothing was saved.",
-      "83k a save the shell refuses says that nothing was saved, and names no file (" + JSON.stringify(saidRefused83j) + ")");
+    check(!!resRefused83j && resRefused83j.ok === false && saidRefused83j === "Nothing was saved: the work on this computer belongs to another account.",
+      "83k a save the shell refuses, the work being another account's, says so and names nobody (" + JSON.stringify(saidRefused83j) + ")");
+    check(!!resThrown83l && resThrown83l.ok === false && !!names83l[0] && saidThrown83l === names83l[0] + " could not be saved.",
+      "83l a write that throws names the file that could not be saved (" + JSON.stringify([names83l[0], saidThrown83l]) + ")");
 
     // Build all three layers:
     // (1) Inactive empty layer (meta-only) + inactive catalog layer with editBases, override, custom card & flag

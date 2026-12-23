@@ -115,7 +115,7 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
   copyright: "Copyright (c) 2026 Maxim Gwiazda",
   extraMetadata: { version, ...(LINUX_BUILD ? LINUX_METADATA : {}) },
   directories: { output, buildResources: "shell" },
-  // An allowlist, the same discipline as .gitignore's blocklist in reverse: twenty-three files go in
+  // An allowlist, the same discipline as .gitignore's blocklist in reverse: twenty-four files go in
   // and the src tree, the harness and the tools stay out of a customer's machine. The pin
   // travels with the artefact it describes, or the shell serves script-src 'none' and the
   // packaged app opens on a blank window. The last is the sample catalog the shell puts in the
@@ -124,7 +124,7 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
   // for a team on the relay (board 900).
   // The three under shell/embed/ run the embedded model, whose files sit beside the asar, not in it.
   // The two under shell/sync/ are a person's store's key life and its sync, which the shell requires only after a seated sign-in.
-  files: ["package.json", "shell/main.js", "shell/preload.js", "shell/win-proxy.cjs", "shell/page-watch.cjs", "shell/proxy-net.cjs", "shell/clip-suggest.cjs", "shell/desk-ai.cjs", "shell/desk-reset.cjs", "shell/picker-host.cjs", "shell/tray.cjs",
+  files: ["package.json", "shell/main.js", "shell/preload.js", "shell/win-proxy.cjs", "shell/policy-read.cjs", "shell/page-watch.cjs", "shell/proxy-net.cjs", "shell/clip-suggest.cjs", "shell/desk-ai.cjs", "shell/desk-reset.cjs", "shell/picker-host.cjs", "shell/tray.cjs",
           "shell/relay/channel.cjs", "shell/relay/blob.cjs", "shell/sync/store.cjs", "shell/sync/sync.cjs",
           "shell/embed/suggest.cjs", "shell/embed/core.cjs", "shell/embed/worker.cjs",
           "engine/etiuda.html", "engine/etiuda.csp.json", "shell/sample-catalog.ec",
@@ -237,7 +237,11 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
   // release with all three fixed, its makensis, plug-ins and stubs in one archive pinned by SHA-256 in app-builder-lib.
   // tests/install-plan-selftest.js 15a reads the pin, tests/nsis-compile.mjs the version the compiler prints.
   toolsets: { nsis: "1.2.1" },
-  deb: { artifactName: "etiuda-desk_${version}_amd64.${ext}" },
+  // DEPENDS replaces electron-builder's own list, so that list stands here whole, then the two libraries the program loads and
+  // it leaves out: a bare Ubuntu has neither, and without the sound library the program does not start. "a | b" is either name.
+  deb: { artifactName: "etiuda-desk_${version}_amd64.${ext}",
+    depends: ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libuuid1", "libsecret-1-0",
+      "libasound2 | libasound2t64", "libgbm1"] },
   appImage: { artifactName: "etiuda-desk-${version}-x86_64.${ext}" },
   nsis: {
     oneClick: false,
