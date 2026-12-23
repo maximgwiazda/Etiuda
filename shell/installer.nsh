@@ -2273,6 +2273,7 @@ FunctionEnd
   # it over (_?=), and initMultiUser has since put the running account's own folder in $INSTDIR. Before any SetOutPath here.
   StrCpy $UninstallerFrom $OUTDIR
   StrCpy $RemoveMyData "0"
+  StrCpy $RemoveDataAsked "0"
   # --delete-app-data asks for what the box asks: the data step clears as if it were ticked (customUnInstall), and the page is not shown.
   # Only the switch whole, between spaces and outside quotes: GetOptions would take "--delete-app-data=false" and any longer name for it.
   Push $R0
@@ -2309,6 +2310,7 @@ FunctionEnd
     Goto unFlagScan
   unFlagSet:
     StrCpy $RemoveMyData "1"
+    StrCpy $RemoveDataAsked "1"
     Goto unFlagDone
   unFlagDone:
   ClearErrors
@@ -2358,6 +2360,8 @@ Var RemoveMyData
 Var RemoveDataBox
 !define ETIUDA_OWN_DELETE_APP_DATA
 Var UninstallerFrom
+# "1" where the command line asked for the removal: the page is then not shown. The box's own answer never skips it.
+Var RemoveDataAsked
 !ifndef ETIUDA_FAIL_LOG
   !define ETIUDA_FAIL_LOG "etiuda-setup-failure.log"
 !endif
@@ -3059,7 +3063,7 @@ Var UninstallerFrom
     ${If} ${Silent}
       Abort
     ${EndIf}
-    ${If} $RemoveMyData == "1"
+    ${If} $RemoveDataAsked == "1"
       Abort
     ${EndIf}
     !insertmacro MUI_HEADER_TEXT "$(TurnUnWelcomeTitle)" "$(RemoveDataBox)"
@@ -3067,11 +3071,16 @@ Var UninstallerFrom
     Pop $0
     ${NSD_CreateCheckbox} 0 0 100% 12u "$(RemoveDataBox)"
     Pop $RemoveDataBox
+    # Shown again after Back, the box stands as it was last left.
+    ${If} $RemoveMyData == "1"
+      ${NSD_Check} $RemoveDataBox
+    ${EndIf}
     ${NSD_CreateLabel} 0 18u 100% 60u "$(RemoveDataLine)"
     Pop $0
+    ${NSD_OnBack} un.RemoveDataRead
     nsDialogs::Show
   FunctionEnd
-  Function un.RemoveDataLeave
+  Function un.RemoveDataRead
     Push $0
     ${NSD_GetState} $RemoveDataBox $0
     ${If} $0 == ${BST_CHECKED}
@@ -3080,6 +3089,9 @@ Var UninstallerFrom
       StrCpy $RemoveMyData "0"
     ${EndIf}
     Pop $0
+  FunctionEnd
+  Function un.RemoveDataLeave
+    Call un.RemoveDataRead
     # The last page before the uninstall's files page, which the template's install-mode page (a custom page, no section) alone
     # stands between: the turning stops here, as the installer's does on its files page.
     Call un.TurnStill # plant:turn-unfiles-still

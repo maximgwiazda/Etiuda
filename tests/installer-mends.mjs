@@ -1908,7 +1908,7 @@ check(!chosenHolds(NSH.replace("    Goto unChosenRead\n", "")).ok, "im15g contro
    and outside quotes alone, never on "=false", any other value or a longer name; the page then is not shown. */
 const flagHolds = nsh => {
   const create = code(fnIn(nsh, "un.RemoveDataCreate")).join("\n");
-  const skips = create.includes("${If} $RemoveMyData == \"1\"\nAbort\n${EndIf}");
+  const skips = create.includes("${If} $RemoveDataAsked == \"1\"\nAbort\n${EndIf}");
   const init = code(macro(nsh, "customUnInit")), end = init.indexOf("${IfNot} ${Silent}");
   const body = init.slice(0, end < 0 ? 0 : end).join("\n").replace("${GetParameters} $R0", "StrCpy $R0 $etiudaCmd").replace(/\$\\t/g, "\t")
     .replace(/^\$\{IfNot\} \$\{Errors\}$/m, "IfErrors unLogicEnd").replace(/^\$\{EndIf\}$/m, "unLogicEnd:")
@@ -1916,6 +1916,7 @@ const flagHolds = nsh => {
   const asks = params => { const R = { $R0: "r0", $R1: "r1", $R2: "r2", $R3: "r3", $R4: "r4" };
     const r = tryOr(() => replay("Function un.Flag\n" + body + "\nFunctionEnd\n", "un.Flag", { dirs: new Set(), files: new Map(), links: new Map() },
       Object.assign({}, R, { $etiudaCmd: params, $etiudaRemove: "was", $etiudaFrom: "", $etiudaOut: "I" }), [], { fns: ["un.Flag"] }), null);
+    if (r && (r.V.$RemoveDataAsked === "1") !== (r.V.$etiudaRemove === "1")) return "the page's skip and the data step disagree";
     return r && r.stack.length === 0 && Object.keys(R).every(k => r.V[k] === R[k]) ? r.V.$etiudaRemove : "no run"; };
   const F = "--delete-app-data", wrong = [];
   for (const p of [F, "/S " + F, F + " /S", "/S " + F + " /currentuser", "/S\t" + F + "\t/currentuser", "/S  " + F + "  ", "\"/X=a b\" " + F, F + "=false " + F])
@@ -1927,10 +1928,64 @@ const flagHolds = nsh => {
 check(flagHolds(NSH).ok, "im15e an uninstall given --delete-app-data, whole and wherever it stands, clears as a ticked Remove my data does (the same step, its"
   + " profile and its default folder), and does not ask; =false, =true, any other value, a longer name or the name inside quotes asks for nothing"
   + " (the template's own reading of the flag is held off by tools/patch-nsis.cjs, install-plan-selftest 14e)", JSON.stringify(flagHolds(NSH)));
-check(!flagHolds(NSH.replace("    StrCpy $RemoveMyData \"1\"\n    Goto unFlagDone\n", "    Goto unFlagDone\n")).ok,
+check(!flagHolds(NSH.replace("    StrCpy $RemoveMyData \"1\"\n    StrCpy $RemoveDataAsked \"1\"\n    Goto unFlagDone\n", "    Goto unFlagDone\n")).ok,
   "im15e control: the flag read and not acted on reads red");
 check(!flagHolds(NSH.replace("    StrCpy $R4 $R0 1 17\n", "    StrCpy $R4 \"\"\n")).ok, "im15e control: the name alone looked at, so =false asks, reads red");
 check(!flagHolds(NSH.replace("    StrCmp $R3 \"in\" unFlagNext\n", "")).ok, "im15e control: the name inside quotes taken reads red");
+/* im15j the page's own functions run as a person drives them: shown, ticked or unticked, left by Next or by Back, and shown again.
+   Silent is false; the box is the one control. */
+const pageDrive = nsh => {
+  const V = {}, box = { state: 0 };
+  let back = "";
+  const val = s => String(s).replace(/^"(.*)"$/, "$1").replace(/\$\{BST_CHECKED\}/g, "1").replace(/\$[A-Za-z0-9]+/g, m => (V[m] !== undefined ? V[m] : m));
+  const run = name => {
+    const lines = code(fnIn(nsh, name)).map(l => l.replace(/\s+#.*$/, "")), open = [];
+    if (!lines.length) throw new Error("no function " + name);
+    for (const l of lines) {
+      let m;
+      if ((m = /^\$\{If\} (\S+) == (\S+)$/.exec(l))) { open.push(val(m[1]) === val(m[2])); continue; }
+      if (l === "${If} ${Silent}") { open.push(false); continue; }
+      if (l === "${Else}") { open.push(!open.pop()); continue; }
+      if (l === "${EndIf}") { open.pop(); continue; }
+      if (!open.every(Boolean)) continue;
+      if (l === "Abort") return "skipped";
+      if (/^\$\{NSD_CreateCheckbox\}/.test(l)) box.state = 0;
+      else if (l === "${NSD_Check} $RemoveDataBox") box.state = 1;
+      else if ((m = /^\$\{NSD_OnBack\} (\S+)$/.exec(l))) back = m[1];
+      else if (l === "${NSD_GetState} $RemoveDataBox $0" || l === "SendMessage $RemoveDataBox 0x00F0 0 0 $0") V.$0 = String(box.state);
+      else if ((m = /^StrCpy (\$\w+) (\S+)$/.exec(l))) V[m[1]] = val(m[2]);
+      else if ((m = /^Call (un\.RemoveData\w*)$/.exec(l))) run(m[1]);
+    }
+    return "shown";
+  };
+  const walk = (asked, steps) => {
+    V.$RemoveMyData = asked ? "1" : "0"; V.$RemoveDataAsked = asked ? "1" : "0"; box.state = 0;
+    const seen = [];
+    for (const step of steps) {
+      back = "";
+      if (run("un.RemoveDataCreate") === "skipped") { seen.push("skipped"); continue; }
+      const was = box.state;
+      if (step.tick !== undefined) box.state = step.tick;
+      if (step.by === "next") run("un.RemoveDataLeave"); else if (back) run(back);
+      seen.push(was + ">" + V.$RemoveMyData);
+    }
+    return seen.join(" ");
+  };
+  try {
+    const out = {
+      /* Next, then Back from the page after: shown again ticked, and unticked holds. */
+      unticked: walk(false, [{ tick: 1, by: "next" }, { tick: 0, by: "next" }]),
+      kept: walk(false, [{ tick: 1, by: "next" }, { by: "next" }]),
+      /* Left by Back, to Welcome: what was shown last is what comes back. */
+      back: walk(false, [{ tick: 1, by: "next" }, { tick: 0, by: "back" }, { by: "next" }]),
+      tickedThenBack: walk(false, [{ tick: 1, by: "back" }, { by: "next" }]),
+      asked: walk(true, [{ by: "next" }]) };
+    const ok = out.unticked === "0>1 1>0" && out.kept === "0>1 1>1" && out.back === "0>1 1>0 0>0" && out.tickedThenBack === "0>1 1>1" && out.asked === "skipped";
+    return { ok, out };
+  } catch (e) { return { ok: false, out: e.message }; }
+};
+check(pageDrive(NSH).ok, "im15j the Remove my data box is shown again after Back as it was last left, ticked or not, and unticked there it holds; only the"
+  + " --delete-app-data switch skips the page", JSON.stringify(pageDrive(NSH).out));
 /* The pair a reinstall passes: the template runs the old uninstaller with /KEEP_APP_DATA and, where the installer was given it,
    --delete-app-data. customUnInit sets the step on the flag; customUnInstall's $CMDLINE scan, before the step, keeps everything. */
 /* The folder the uninstaller was started from is $OUTDIR as the template's un.onInit first set it, from the $INSTDIR that the uninstaller's
