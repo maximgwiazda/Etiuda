@@ -520,7 +520,8 @@ function paintCatalogList(){
        IS this catalog by the identity rule of board 431 takes the mark instead. One catalog is
        one row whichever way it was loaded; before this, the imported copy took a row of its own
        at the head and the folder listed the very same file again beneath it. */
-    let onAt=mine?files.findIndex(f=>f.name===mine):-1;
+    /* A file of that name holding another catalog, as a team's next leader may send one, is not the one in use and has a row of its own. */
+    let onAt=mine?files.findIndex(f=>f.name===mine && !(heldId && f.id && String(f.id)!==heldId)):-1; /* plant:in-use-by-id */
     if(onAt<0 && held) onAt=files.findIndex(f=>isCatalogUpdate(f,held));
     const deskOn=heldId?desks.findIndex(f=>f.id===heldId):-1;
     /* WHAT "NEWER" IS MEASURED AGAINST: the file's own date at the moment it was loaded, so the

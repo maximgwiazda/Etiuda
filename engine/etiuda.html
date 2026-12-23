@@ -22345,10 +22345,15 @@ What is typed here stays in this browser.`;
     return Object.assign({ team: o.team, name: o.name, leader: o.leader, at: o.at }, v.in === true ? { in: true } : { file: v.file });
   }
   var arrivedHeard = null;
+  var joinComes = null;
   function onTeamArrived(fn) {
     arrivedHeard = fn;
   }
+  function joinComesNow() {
+    return joinComes && heldOffTeam() && teamLeads().some((l) => l.team === joinComes.team && !l.removed && !l.off) ? joinComes : null;
+  }
   function teamArrivedTold(step) {
+    joinComes = null;
     return joinAsk("arrived", step);
   }
   function orderNamed(o) {
@@ -22742,6 +22747,8 @@ What is typed here stays in this browser.`;
     const order = orderTook(s.order), arrived = arrivedTook(s.arrived);
     if (order) joinNow.order = order;
     if (arrived) joinNow.arrived = arrived;
+    const comes = [s.joined, s.opens].find((x) => x && typeof x.file === "string" && x.file);
+    if (comes) joinComes = { team: String(comes.team), file: comes.file };
     if (s.joined && s.joined.file) {
       closeJoinBubble();
       if (wholeThingEmpty() || nsGet("Sample") === "1") {
@@ -22787,7 +22794,7 @@ What is typed here stays in this browser.`;
     }
     if (changed === true || JSON.stringify(joinNow) !== was) paintJoin();
     syncOrderKnown();
-    if (arrivedHeard) arrivedHeard(arrived);
+    if (arrivedHeard) arrivedHeard(arrived || joinComesNow());
     if (JSON.stringify(joinNow) !== was || s.joined && s.joined.file) teamContent();
     return joinNow;
   }
@@ -45011,7 +45018,7 @@ What is typed here stays in this browser.`;
       const shaped = (f) => !!f.desk && f.id.indexOf(f.desk.id + "-") === 0;
       const desks = all.filter((f) => shaped(f) && !(me && f.desk.id === me.id)), own = me ? all.filter((f) => shaped(f) && f.desk.id === me.id) : [];
       const heldId = held2 ? String(held2.id || "") : "";
-      let onAt = mine ? files.findIndex((f) => f.name === mine) : -1;
+      let onAt = mine ? files.findIndex((f) => f.name === mine && !(heldId && f.id && String(f.id) !== heldId)) : -1;
       if (onAt < 0 && held2) onAt = files.findIndex((f) => isCatalogUpdate(f, held2));
       const deskOn = heldId ? desks.findIndex((f) => f.id === heldId) : -1;
       const at = +(nsGet("CatalogFileAt") || 0) || ((files[onAt] || {}).mtime || 0);
