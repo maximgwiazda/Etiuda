@@ -1895,6 +1895,8 @@ UI_STRINGS.pl={
   "Etiuda Desk keeps working with the catalog it has.":"Etiuda Desk działa dalej na katalogu, który już ma.",
   /* The desk waits for machine policy to be read, or machine policy names another lead. */
   "Waiting for the organisation's settings":"Oczekiwanie na ustawienia organizacji",
+  "Signing in is not possible yet: this Windows account is not allowed to read the organisation's settings for Etiuda. The computer's administrator can allow it.":"Logowanie nie jest jeszcze możliwe: to konto Windows nie ma prawa odczytu ustawień organizacji dla Etiudy. Może je nadać administrator komputera.",
+  "The organisation's settings for Etiuda could not be read on this computer.":"Na tym komputerze nie udało się odczytać ustawień organizacji dla Etiudy.",
   "Etiuda Desk could not yet read what the organisation's IT set for this computer, so signing in waits. It keeps trying automatically.":"Etiuda Desk nie mogła jeszcze odczytać tego, co dział IT organizacji ustawił dla tego komputera, więc logowanie czeka. Próby są ponawiane automatycznie.",
   "Your organisation has assigned this computer to a different team leader. Contact: {CONTACT}.":"Organizacja przypisała ten komputer do innego lidera zespołu. Kontakt: {CONTACT}.",
   "Your organisation has assigned this computer to a different team leader. Contact your IT department.":"Organizacja przypisała ten komputer do innego lidera zespołu. Należy skontaktować się z działem IT.",

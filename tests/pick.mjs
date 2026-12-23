@@ -2615,14 +2615,14 @@ try {
     "./sync/store.cjs",
     /* Its sync: node:crypto, node:fs and node:path over the store's own mirror; no window, screen, clipboard or key. */
     "./sync/sync.cjs",
-    "./win-proxy.cjs", "./proxy-net.cjs", "./page-watch.cjs", "./clip-suggest.cjs", "./desk-ai.cjs", "./desk-reset.cjs", "./picker-host.cjs", "./tray.cjs", "./embed/suggest.cjs", "./core.cjs", "./relay/channel.cjs", "./blob.cjs"];
+    "./win-proxy.cjs", "./policy-read.cjs", "./proxy-net.cjs", "./page-watch.cjs", "./clip-suggest.cjs", "./desk-ai.cjs", "./desk-reset.cjs", "./picker-host.cjs", "./tray.cjs", "./embed/suggest.cjs", "./core.cjs", "./relay/channel.cjs", "./blob.cjs"];
   /* 5c AS A JUDGEMENT OF A TEXT, so a planted copy can be judged the same way. WIDENED:
  win-proxy.cjs reads Windows' proxy again without waiting (execFile), so two
      files now take execFile beside execFileSync and there are three asynchronous calls (the caret's two and win-proxy's one).
      The program set is unchanged: win-proxy's one execFile call is pinned to REG_TOOL by its own text. WIDENED again the same
      day by the lead engineer on the test architect's edit to review 28: the desk AI's minute look at machine
      policy runs without waiting, so four asynchronous calls, main.js's one beside the caret's pinned to REG_TOOL exporting
-     POLICY_KEY by its own text. */
+     POLICY_KEY by its own text. WIDENED for a computer that blocks reg: the list of the key above and PowerShell's constant text, so six. */
   const judge5c = (shellCode, shellBare, winSrc) => {
     const reqs = (shellCode.match(/\brequire\s*\(\s*[^)]*\)/g) || []).map(r => r.replace(/^require\s*\(\s*|\s*\)$/g, "").replace(/^["']|["']$/g, ""))
       .map(r => { const m = /^path\.join\(__dirname,((?:"[\w.-]+",)*"[\w.-]+)$/.exec(r); return m ? "./" + m[1].replace(/"/g, "").split(",").join("/") : r; });
@@ -2669,8 +2669,11 @@ try {
     const winCalls = (winSrc.match(/\bexecFile\s*\(/g) || []).length, winPinned = winCalls === 1 && /\bexecFile\s*\(\s*REG_TOOL\b/.test(winSrc);
     const outside = shellCode.split(winSrc).join("");
     const mainRegLater = (outside.match(/\bexecFile\s*\(\s*REG_TOOL\b/g) || []).length;
-    const policyPinned = mainRegLater === 1 && /\bexecFile\s*\(\s*REG_TOOL\s*,\s*\[\s*"export"\s*,\s*POLICY_KEY\s*,/.test(outside);
-    return { ok: reqs.length > 0 && strange.length === 0 && cps.length === cpRequires && cpNames.every(n => n === "execFileSync" || n === "execFile,execFileSync") && cpNames.filter(n => n !== "execFileSync").length === 2 && asyncCalls === 4 && asyncMentions === asyncCalls + 2 && toolBinds.length === 2 && caretPlaces && caretToolNames === 3 && toolNames === toolBinds.length * 3 && programs.length > 0 && programs.every(p => (p === "REG_TOOL" && regTool) || p === "tool" /* Linux alone: the four ruled questions to the session bus (BUS_ASKED), none about a window's contents, the screen, the clipboard or a key */ || (p === "BUS_TOOL" && busTool && busRuled)) && cpRequires === 2 && runMentions === runCalls + cpRequires && loaders.length === 0 && winPinned && policyPinned,
+    /* The policy key's second way: PowerShell at its fixed path, its arguments the one constant list of shell/policy-read.cjs, waited for and not. */
+    const psTool = (shellCode.match(/\b(?:execFileSync|execFile)\(POWERSHELL,policyRead\.ARGS,regOpts\(/g) || []).length === 2 && (shellCode.match(/\b(?:execFileSync|execFile)\(POWERSHELL\b/g) || []).length === 2
+      && /\bconst POWERSHELL="C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1\.0\\\\powershell\.exe"/.test(shellCode) && shellCode.includes("const{POWERSHELL}=policyRead;");
+    const policyPinned = mainRegLater === 2 && /\bexecFile\s*\(\s*REG_TOOL\s*,\s*\[\s*"query"\s*,\s*policyRead\.ABOVE\s*\]/.test(outside) && /\bexecFile\s*\(\s*REG_TOOL\s*,\s*\[\s*"export"\s*,\s*POLICY_KEY\s*,/.test(outside);
+    return { ok: reqs.length > 0 && strange.length === 0 && cps.length === cpRequires && cpNames.every(n => n === "execFileSync" || n === "execFile,execFileSync") && cpNames.filter(n => n !== "execFileSync").length === 2 && asyncCalls === 6 && asyncMentions === asyncCalls + 2 && toolBinds.length === 2 && caretPlaces && caretToolNames === 3 && toolNames === toolBinds.length * 3 && programs.length > 0 && programs.every(p => (p === "REG_TOOL" && regTool) || (p === "POWERSHELL" && psTool) || p === "tool" /* Linux alone: the four ruled questions to the session bus (BUS_ASKED), none about a window's contents, the screen, the clipboard or a key */ || (p === "BUS_TOOL" && busTool && busRuled)) && cpRequires === 2 && runMentions === runCalls + cpRequires && loaders.length === 0 && winPinned && policyPinned,
       say: "5c the shell loads no module and runs no program it did not have (every one is read against the must-hold before it joins): " + (strange.join(", ") || reqs.length + " requires known") + "; " + (cp ? cp[1].trim() : "no child_process") + " runs " + (programs.join(", ") || "nothing") + "; the session bus asked " + busAsked.length + " question(s)" + (busRuled ? ", the four ruled" : ", NOT the four ruled") + "; child_process required " + cpRequires + " time(s), its name mentioned " + runMentions + " time(s) for " + runCalls + " call(s)" + (loaders.length ? "; other loaders " + loaders.join(", ") : "") + "; win-proxy's execFile call(s) " + winCalls + (winPinned ? " to REG_TOOL" : " NOT PINNED to REG_TOOL")
         + "; main.js's REG_TOOL execFile call(s) " + mainRegLater + (policyPinned ? " exporting POLICY_KEY" : " NOT PINNED to exporting POLICY_KEY") };
   };

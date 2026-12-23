@@ -34,7 +34,7 @@ import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
-const EXPECTED = 45; /* 41, 19x with its plants (one team at a time), and 19y with its plant */
+const EXPECTED = 51; /* 41, 19x with its plants (one team at a time), 19y with its plant, 19zd to 19zf with a plant, and 19zg with its plants */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -83,14 +83,14 @@ function load(src, markers, names, params, args) {
   const body = markers.map(m => sliceDecl(src, m)).join("\n");
   const given = params.map((p, i) => args[i]);
   params.forEach((p, i) => { if (p === "execFileSync" || p === "execFile") nodeRequire("./reg-stand.cjs").markStand(given[i]); });
-  return new Function(...params, "regOpts", body + "\nreturn { " + names.join(", ") + " };")(...given, REG_OPTS);
+  return new Function(...params, "regOpts", "policyRead", body + "\nreturn { " + names.join(", ") + " };")(...given, REG_OPTS, nodeRequire("../shell/policy-read.cjs"));
 }
 
-const POLICY_DECLS = ["const REG_TOOL =", "const POLICY_KEY =", "const POLICY_REREAD_MS =", "const POLICY_LOOK_MS =", "const POLICY_LOOK_GRACE_MS =", "const POLICY_LEAD_RE =", "const POLICY_WORDS =",
+const POLICY_DECLS = ["const REG_TOOL =", "const POLICY_KEY =", "const POLICY_REREAD_MS =", "const POLICY_LOOK_MS =", "const POLICY_LOOK_GRACE_MS =", "const POLICY_LOOK_SECOND_MS =", "const POLICY_LEAD_RE =", "const POLICY_WORDS =",
   "const POLICY_HEAD =", "const POLICY_EXPORT_LINE =", "function policyValues(",
   "function policyRegSz(", "function policyLeadOk(", "function policyNoUpdate(", "function joinPolicyFacts(",
   "function policyWords(", "function joinPolicyFrom(", "const POLICY_AGAIN_FIRST_MS =",
-  "let joinPolicyRead =", "function policyScratch(", "function policyScratchGone(", "function policyExported(", "function policyTake(",
+  "let joinPolicyRead =", "function policyScratch(", "function policyScratchGone(", "function policyExported(", "function policyTake(", "const { POWERSHELL } =", "const POLICY_LATE_MAX =", "function policySecondOpts(", "function policyStepNow(", "function policyStepLater(", "function policyMissed(",
   "function policyStamp(", "function policyAgainArm(", "function policyLookLater(", "function readJoinPolicy(", "function policyWaits(",
   /* The kept copy's reader, gone since review 09's finding 4, named so this leg also runs on a tree from before; each load drops a name it lacks. */
   "const POLICY_GOOD_FILE =", "function policyGoodLoad(", "function policyGoodSave("];
@@ -114,10 +114,14 @@ const policyLead = () => { const s = shellText(ROOT), at = s.indexOf("const POLI
 const EN = {
   lead: policyLead()[0],
   unread: "The organisation's settings could not be read just now. Etiuda Desk will try again.",
+  missed: "The organisation's settings for Etiuda could not be read on this computer, so they are not applied.",
+  held: "The organisation's settings for Etiuda could not be read on this computer.",
 };
 const PL = {
   lead: policyLead()[1],
   unread: "Nie udało się teraz odczytać ustawień organizacji. Etiuda Desk spróbuje ponownie.",
+  missed: "Na tym komputerze nie udało się odczytać ustawień organizacji dla Etiudy, więc nie są stosowane.",
+  held: "Na tym komputerze nie udało się odczytać ustawień organizacji dla Etiudy.",
 };
 const FILE = "quay/etiuda-team.json";
 const LONG = "D:\\" + "a".repeat(1021);
@@ -482,12 +486,14 @@ function shape(r) {
       keyLine = sliceDecl(SRC, "const POLICY_KEY =");
     } catch (e) { problems.push(e.message); }
     if (reader) {
-      if (reader.split("execFileSync(").length !== 2) problems.push("exec count " + reader.split("execFileSync(").length);
-      if (!reader.includes('execFileSync(REG_TOOL, ["export", POLICY_KEY, at.file, "/y"]')) problems.push("not REG_TOOL exporting the key");
-      /* The minute's look, which does not wait, runs the same one program on the same one key. */
-      if (look.split("execFile(").length !== 2 || !look.includes('execFile(REG_TOOL, ["export", POLICY_KEY, at.file, "/y"]')) problems.push("the look is not REG_TOOL exporting the key once");
-      if (/execFileSync|powershell|cmd\.exe|spawn\s*\(|\bfork\s*\(|child_process|console\.|teamSay/i.test(look)) problems.push("the look runs or says something else");
-      if (/execFileSync\(\s*["'`]/.test(reader)) problems.push("a program named in place of REG_TOOL");
+      /* Three programs' calls, waited for and not: reg exporting the key, reg listing the key above, and PowerShell with its one constant text. */
+      const steps = { execFileSync: sliceDecl(SRC, "function policyStepNow("), execFile: sliceDecl(SRC, "function policyStepLater(") };
+      for (const [run, text] of Object.entries(steps)) {
+        const want = ['(REG_TOOL, ["export", POLICY_KEY, at.file, "/y"], ', '(REG_TOOL, ["query", policyRead.ABOVE], ', "(POWERSHELL, policyRead.ARGS, "].map(x => run + x + "regOpts(" + run + ", ");
+        if (text.split(new RegExp("\\b" + run + "\\(")).length !== 4 || !want.every(w => text.split(w).length === 2)) problems.push(run + " is not the three calls");
+        if (/cmd\.exe|spawn\s*\(|\bfork\s*\(|child_process|console\.|teamSay/i.test(text)) problems.push(run + "'s step runs or says something else");
+      }
+      if (/execFile|console\.|teamSay/.test(look) || /execFile/.test(reader)) problems.push("a program run outside the steps");
       if (/powershell|cmd\.exe|spawn\s*\(|\bfork\s*\(|child_process|dbus-send/i.test(reader + facts + values)) problems.push("another program");
       if (/console\.|teamSay|\.said\b/.test(reader + facts + values)) problems.push("the reader says something itself");
       if (/TeamAboveFolder|LeadKeyAbove|EtiudaStudio/.test(reader + facts + keyLine)) problems.push("studio value");
@@ -496,7 +502,10 @@ function shape(r) {
     const quiet = s => s === "ignore" || (Array.isArray(s) && s.length === 3 && s.every(x => x === "ignore"));
     const tmp = path.resolve(os.tmpdir());
     const reader2 = (answer, platform, fsUsed) =>
-      load(SRC, POLICY_DECLS.filter(m => SRC.indexOf(m) >= 0), ["readJoinPolicy", "REG_TOOL", "POLICY_KEY"], POLICY_NAMES, [answer, { platform: platform || "win32" }, fsUsed || fs, os, path]);
+      load(SRC, POLICY_DECLS.filter(m => SRC.indexOf(m) >= 0), ["readJoinPolicy", "REG_TOOL", "POLICY_KEY"], POLICY_NAMES, [(file, args, opt) => {
+        if (args[0] !== "export") throw new Error("blocked");
+        return answer(file, args, opt);
+      }, { platform: platform || "win32" }, fsUsed || fs, os, path]);
     /* A stand-in that writes the export where it is asked, a different folder at every call. */
     const calls = [];
     const win = reader2((file, args, opt) => {
@@ -528,7 +537,7 @@ function shape(r) {
     const broken = reader2((file, args) => { threw++; thrownAt = String(args[2]); throw new Error("missing"); });
     const none = broken.readJoinPolicy("en");
     broken.readJoinPolicy("pl");
-    if (threw !== 1 || !!none.folder || none.lead !== "" || saidOf(none) !== EN.unread || !thrownAt || fs.existsSync(path.dirname(thrownAt)))
+    if (threw !== 1 || !!none.folder || none.lead !== "" || saidOf(none) !== EN.missed || !thrownAt || fs.existsSync(path.dirname(thrownAt)))
       problems.push("throw " + threw + " " + JSON.stringify(none));
     const unmarked = reader2((file, args) => {
       fs.writeFileSync(args[2], exportText([["TeamFolder", "REG_SZ", "D:\\Quay\\team"], ["LeadKey", "REG_SZ", HEX]]), "utf8");
@@ -546,7 +555,7 @@ function shape(r) {
   }
   check(problems.length === 0,
     "19e the reader starts reg.exe at its fixed path, exporting this one key to a scratch file in a folder of the temp folder"
-    + " made afresh at each read and gone after, once whatever the language, and no other program; another key's print is"
+    + " made afresh at each read and gone after, once whatever the language, and beside it only the list of the key above and PowerShell's constant text; another key's print is"
     + " no policy: " + (problems.join("; ") || "one call"));
 }
 
@@ -820,6 +829,20 @@ function consoleBytes(text, page) {
   if (!PAGES[page]) return Buffer.from(text, "utf8");
   return Buffer.from(Array.from(text).flatMap(ch => (ch.charCodeAt(0) < 128 ? [ch.charCodeAt(0)] : PAGES[page][ch] || [0x3f])));
 }
+/* What PowerShell's constant text prints for `rows` (shell/policy-read.cjs): each string as its UTF-16 numbers. */
+const units = s => Array.from({ length: s.length }, (_, i) => s.charCodeAt(i)).join(",");
+const secondText = rows => ["etiuda begin"].concat(rows.map(([n, t, v]) => (t === "REG_DWORD" ? "d " + units(n) + " " + (v | 0)
+  : "s " + units(n) + " " + units(v))), ["etiuda end", ""]).join("\r\n");
+const NOT_RUN = () => Object.assign(new Error("spawn UNKNOWN"), { code: "UNKNOWN" });
+/* The list of the key above and the second way, for the key as `registry` says it: {err} or {out}. A `how` beside the rows says which way
+   fails: "off" reg answers 1 to everything (registry tools switched off), "blocked" reg cannot be started, "deaf" neither can be,
+   "refused" the key is listed and Windows keeps it, "there" it is listed and PowerShell fails for another reason. */
+function besideExport(file, args, key) {
+  const how = key && key.how, status = n => Object.assign(new Error("exited " + n), { status: n, code: n });
+  if (key === "late") return { err: Object.assign(new Error("ETIMEDOUT"), { code: "ETIMEDOUT", killed: true }) };
+  if (file === REG_EXE) return how === "off" ? { err: status(1) } : how === "blocked" || how === "deaf" ? { err: NOT_RUN() } : { out: nodeRequire("./reg-stand.cjs").aboveList(!!key) };
+  return how === "deaf" ? { err: NOT_RUN() } : { out: how === "refused" ? "etiuda PermissionDenied\r\n" : how === "there" ? "etiuda InvalidOperation\r\n" : key ? secondText(key.rows) : "etiuda ObjectNotFound\r\n" };
+}
 /* reg.exe as a shell meets it. `registry` is the key as {rows, subkeys}, null where there is none, or a function of
    how many times the key has been asked for. Any other key is not there. With `later`, the look without waiting (execFile)
    is held until flush() answers it, as reg would: "late" its timeout, no key its exit 1, a key its export. */
@@ -831,6 +854,12 @@ function standInReg(registry, page, later) {
     calls.push({ file: String(file), args: args, opt: opt });
     const key = file === REG_EXE && args[1] === ASKED ? (typeof registry === "function" ? registry(asked().length) : registry) : null;
     const fail = () => { const e = new Error("reg.exe exited 1"); e.status = 1; throw e; };
+    if (nodeRequire("./reg-stand.cjs").isSecond(file, args) || (file === REG_EXE && args[1] === "HKLM\\SOFTWARE\\Policies")) {
+      const b = besideExport(file, args, typeof registry === "function" ? registry(asked().length) : registry);
+      if (b.err) throw b.err;
+      return b.out;
+    }
+    if (key && key.how) { if (key.how === "off" || key.how === "refused" || key.how === "there") fail(); throw NOT_RUN(); }
     /* "late" is reg stopped at the reader's timeout, as execFileSync reports one: no exit status, a signal. */
     if (key === "late") { const e = new Error("spawnSync reg.exe ETIMEDOUT"); e.code = "ETIMEDOUT"; e.status = null; e.signal = "SIGTERM"; throw e; }
     if (!key) fail();
@@ -850,9 +879,15 @@ function standInReg(registry, page, later) {
     calls.push({ file: String(file), args: args, opt: opt, later: true });
     const n = asked().length;
     pending.push(() => {
+      if (nodeRequire("./reg-stand.cjs").isSecond(file, args) || (file === REG_EXE && args[1] === "HKLM\\SOFTWARE\\Policies")) {
+        const b = besideExport(file, args, typeof registry === "function" ? registry(n) : registry);
+        cb(b.err || null, b.out || "");
+        return;
+      }
       const key = file === REG_EXE && args[1] === ASKED ? (typeof registry === "function" ? registry(n) : registry) : null;
       if (key === "late") { const e = new Error("reg.exe ETIMEDOUT"); e.killed = true; e.code = null; e.signal = "SIGTERM"; cb(e); return; }
-      if (!key) { const e = new Error("Command failed: reg.exe"); e.code = 1; cb(e); return; }
+      if (!key || (key.how && key.how !== "blocked" && key.how !== "deaf")) { const e = new Error("Command failed: reg.exe"); e.code = 1; cb(e); return; }
+      if (key.how) { cb(NOT_RUN()); return; }
       fs.writeFileSync(args[2], exportBytes(key.rows, key.subkeys));
       cb(null);
     });
@@ -1324,7 +1359,7 @@ function policyToPage(shell) {
     + " reg did not finish is said once as unread where a key that is not there is not: " + (problems.join("; ") || "one sentence in Polish, one unread line"));
   if (PLANTS_OFF) skip("19m lifting plant:policy-said-view and plant:policy-unread each turns 19m red (ETIUDA_PLANTS=off)");
   else {
-    const lifts = [["policy-said-view", "  /* plant lifted */"], ["policy-unread", "      } catch { text = \"\"; }"]].map(([name, line]) => {
+    const lifts = [["policy-said-view", "  /* plant lifted */"], ["policy-unread", "      got = s.value.how === \"text\" ? s.value : { how: \"none\" };"]].map(([name, line]) => {
       const src = liftPlant(SHELL, name, line);
       if (!src) return name + " not on exactly one line";
       let p = [];
@@ -1420,7 +1455,7 @@ function holdsRunGood(src, dir) {
     shift = 61 * 1000;
     R.readJoinPolicy("en");
     if (queue.length !== 1) problems.push(queue.length + " look(s) asked a minute on, not 1");
-    else answer(queue.shift(), "late");
+    else while (queue.length) answer(queue.shift(), "late");
     const held = R.readJoinPolicy("pl"), lookOff = R.updateLookOff();
     if (held.lead !== HEX || held.noUpdate !== true || held.unread !== true || held.held !== true
         || held.said.indexOf(PL.unread) < 0 || lookOff !== true)
@@ -1765,6 +1800,7 @@ function leadReads(shell) {
   /* Whatever pin was kept includes none: policy naming B trusts B alone, the ring's word for A not read in its place. */
   same(one(ringed, policy(leadB)), { catA: "", catB: leadB.public }, "no pin, policy names B, a ring names A");
   same(one(ringed, null), { catA: leadA.public, catB: "" }, "the control, no pin and no policy: the ring decides");
+  same(one(ringed, "late"), { catA: "", catB: "" }, "a read that failed, no pin, a ring names A");
   /* A pin of A and no team file in the folder: trusted with no policy, never while policy has not answered. */
   same(one(bare, null), { catA: leadA.public }, "the control, a pin of A and no team file");
   same(one(bare, "late"), { catA: "" }, "a read that failed, a pin of A and no team file");
@@ -2112,6 +2148,257 @@ async function staysOnPolicyTeam(shell) {
     let p = [];
     try { p = src ? await staysOnPolicyTeam(src) : ["the plant is not on exactly one line"]; } catch (e) { p = ["harness: " + e.message]; }
     check(!!src && p.length > 0, "19x lifting plant:one-team-policy turns 19x red: " + (p.join("; ") || "still green"));
+  }
+}
+
+/* 19zd: WHERE REG CANNOT READ THE KEY IT IS READ A SECOND WAY, and where neither can a person still signs in, what policy could forbid beside
+   the sign-in stays held, and Settings says so. A key that is there and refused is never taken for one not there while a good read
+   stands. Each row a whole shell beside its stand-ins; nothing here starts reg.exe or PowerShell. */
+async function secondWay(shell) {
+  const problems = [];
+  const LETTERS = "Dział IT, \u0142\u0119 \u4e2d \ud83d\ude00 \"a\\b\"";
+  const ROWS = IT_ROWS.concat([["SupportContact", "REG_SZ", LETTERS]]);
+  const state = { key: null };
+  const seen = D => asWindows(() => ({ m: D.peek("managedPolicy()"), table: D.peek("Object.keys((signinState(), SIGNIN_PROVIDERS)).join()"),
+    lead: D.peek("leadPolicyNow().waits"), door: D.peek("inviteDoor(null)"), store: D.peek("storePolicyNow().on"), look: D.peek("updateLookOff()"),
+    said: D.joinView().policySaid || [] }));
+  const desk = key => { state.key = key; const reg = standInReg(() => state.key, 65001, true); return { reg, D: waitDesk(reg, shell) }; };
+  const look = (d, key) => { state.key = key; asWindows(() => { d.D.peek("policyLookLater()"); d.reg.flush(); }); };
+  const want = (what, got, ok) => { if (!ok) problems.push(what + ": " + JSON.stringify(got)); };
+  const stop = d => d.D.peek("joinPolicyAgain && clearTimeout(joinPolicyAgain)");
+  for (const how of ["off", "blocked"]) {
+    const d = desk({ how, rows: ROWS }), s = seen(d.D);
+    want("reg " + how + ", read by the second way", s, s.m.managed === true && s.m.contact === LETTERS && s.table === "microsoft" && s.said.length === 0);
+    look(d, { how, rows: [] });
+    want("reg " + how + ", an empty key at a look", seen(d.D), seen(d.D).m.any === false);
+    stop(d);
+  }
+  const deaf = desk({ how: "deaf" }), open = seen(deaf.D);
+  want("neither way runs", open, open.m.waiting !== true && open.m.any === false && open.m.nonPersistent === true && open.table === "microsoft,google"
+    && open.lead === false && open.door === "" && open.store === false && open.look === true && JSON.stringify(open.said) === JSON.stringify([EN.missed]));
+  look(deaf, { rows: ROWS });
+  const shut = seen(deaf.D);
+  want("an answer after neither way ran", shut, shut.m.managed === true && shut.table === "microsoft" && shut.said.length === 0);
+  look(deaf, { how: "refused" });
+  const kept = seen(deaf.D);
+  want("refused after a good read", kept, kept.m.managed === true && kept.table === "microsoft" && JSON.stringify(kept.said) === JSON.stringify([EN.held]));
+  stop(deaf);
+  /* Read by PowerShell alone, the key is looked at every quarter of an hour, and a send that finds the facts old starts the look itself. */
+  for (const [how, wanted] of [["blocked", "0,0,1,1"], ["", "1,0,1,1"]]) {
+    const d = desk(how ? { how, rows: ROWS } : { rows: ROWS }), looks = [], ago = ms => asWindows(() => d.D.peek("joinPolicyAskedAt = joinPolicyReadAt = Date.now() - " + ms + "; 0"));
+    const took = expr => { const was = d.reg.pending.length; asWindows(() => d.D.peek(expr + "; 0")); looks.push(d.reg.pending.length - was); d.reg.pending.length = 0; d.D.peek("joinPolicyAsking = false; 0"); };
+    seen(d.D);
+    ago(61000); took("readJoinPolicy('en')");
+    ago(1000); took("policyFresh()");
+    ago(80000); took("policyFresh()");
+    ago(15 * 60000); took("readJoinPolicy('en')");
+    want("looks where reg is " + (how || "there"), looks.join(), looks.join() === wanted);
+    stop(d);
+  }
+  /* THERE AND NOT READ is never no policy and never kept as a good read, whichever way PowerShell ends and whatever a later look meets; a good read
+     after it governs. A person without rights can bring each about. */
+  const shutAll = s => s.m.waiting === true && s.table === "" && s.lead === true && s.door === "waiting" && s.store === false && s.look === true;
+  for (const how of ["refused", "there"]) {
+    const no = desk({ how }), first = seen(no.D);
+    want(how + " at the first read waits and is said", first, shutAll(first) && first.m.unread === how && JSON.stringify(first.said) === JSON.stringify([EN.held]));
+    for (const then of ["late", { how: "deaf" }, { how }, { how: "deaf" }, "late", "late", "late"]) {
+      look(no, then);
+      want(how + ", then " + JSON.stringify(then), seen(no.D), shutAll(seen(no.D)));
+    }
+    look(no, { rows: ROWS });
+    const good = seen(no.D);
+    want("a good read after " + how, good, good.m.managed === true && good.m.waiting !== true && good.table === "microsoft" && good.said.length === 0);
+    look(no, { how });
+    want(how + " after a good read", seen(no.D), seen(no.D).m.managed === true && seen(no.D).m.waiting !== true && JSON.stringify(seen(no.D).said) === JSON.stringify([EN.held]));
+    stop(no);
+  }
+  const slow = desk("late"), waits = [seen(slow.D).m.waiting === true];
+  for (let i = 0; i < 2; i++) { look(slow, "late"); waits.push(seen(slow.D).m.waiting === true); }
+  want("a computer too slow to answer", waits, waits.join() === "true,true,false");
+  stop(slow);
+  return problems;
+}
+/* The rule itself, and PowerShell's answer turned to reg's form: what is not whole is a failure, never a key with less in it. */
+function secondRule() {
+  const problems = [], R = nodeRequire("../shell/policy-read.cjs");
+  const end = (runs, waits) => { const s = R.readSteps(() => runs.text || null, waits === true), asked = []; let n = s.next(); while (!n.done) { asked.push(n.value); n = s.next(runs[n.value] || { err: NOT_RUN() }); } return n.value.how + (n.value.there ? "+there" : "") + " " + asked.join(); };
+  const one = { err: { status: 1 } }, late = { err: { code: "ETIMEDOUT", status: null } }, list = t => ({ out: nodeRequire("./reg-stand.cjs").aboveList(t) }), denied = { out: "etiuda PermissionDenied" };
+  const rows = [["not there", { export: one, list: list(false) }, "none export,list"], ["there and refused", { export: one, list: list(true), second: denied }, "refused export,list,second"],
+    ["there, PowerShell blocked", { export: one, list: list(true) }, "there export,list,second"],
+    ["there, PowerShell stopped by the language mode", { export: one, list: list(true), second: { out: "etiuda InvalidOperation" } }, "there export,list,second"], ["the language mode alone", { second: { out: "etiuda InvalidOperation" } }, "failed export,second"],
+    ["reg blocked, refused", { second: denied }, "refused export,second"], ["there, PowerShell slow", { export: one, list: list(true), second: late }, "late+there export,list,second"],
+    ["exit 1 alone is no answer", { export: one, list: one }, "failed export,list,second"], ["a list that names nothing", { export: one, list: { out: "" } }, "failed export,list,second"],
+    ["blocked", {}, "failed export,second"], ["slow, waited for", { export: late }, "late export", true], ["slow, then not there", { export: late, second: { out: "etiuda ObjectNotFound" } }, "none export,second"]];
+  for (const [what, runs, wanted, waits] of rows) { const got = end(runs, waits); if (got !== wanted) problems.push(what + ": " + got); }
+  const V = load(SRC, ["const POLICY_KEY =", "const POLICY_HEAD =", "const POLICY_EXPORT_LINE =", "function policyValues("], ["policyValues"], ["Buffer"], [Buffer]).policyValues;
+  const odd = "a\"b\\c\r\nd\u0142\ud83d\ude00", back = R.secondAnswer(["etiuda begin", "s 65 " + units(odd), "d 66 -1", "m 67 97,0,98", "x 68 ", "s 69 ", "s " + units("(default)") + " 49", "etiuda end"].join("\r\n"));
+  const got = V(back.text || "");
+  if (!got || got.a.value !== odd || got.b.value !== "4294967295" || got.c.type !== "REG_MULTI_SZ" || got.c.value !== "a\u0000b" || got.d.value !== "" || got.d.type === "REG_SZ" || got.e.value !== "" || Object.keys(got).length !== 5)
+    problems.push("the values came back as " + JSON.stringify(got));
+  for (const bad of ["", "etiuda begin", "etiuda begin\r\ns 65 66", "etiuda begin\r\nwhat\r\netiuda end", "etiuda OpenError", "etiuda InvalidOperation"]) if (R.secondAnswer(bad).how !== "failed") problems.push("taken whole: " + JSON.stringify(bad));
+  const env = R.secondEnv("C:\\T"), rel = R.secondEnv("ab".repeat(32));
+  if (env.USERNAME !== "%USERNAME%" || env.PATH !== "%PATH%" || env.TEMP !== "C:\\T" || rel.TEMP !== "%TEMP%" || Object.keys(env).some(k => /^PSModulePath$/i.test(k))) problems.push("a name a person sets reaches the reading");
+  return problems;
+}
+{
+  let problems = [];
+  try { problems = await secondWay(null); } catch (e) { problems.push("harness: " + ((e && e.stack) || e)); }
+  check(problems.length === 0, "19zd where reg is blocked or switched off the key is read by the second way, every letter whole; where neither can run a person signs in,"
+    + " what else policy could forbid stays held and Settings says so; a later answer governs, and a refusal after it holds it: " + (problems.join("; ") || "all"));
+  if (PLANTS_OFF) skip("19zd lifting plant:policy-missed or plant:policy-seen-there turns 19zd red (ETIUDA_PLANTS=off)");
+  else {
+    const still = [];
+    for (const name of ["policy-missed", "policy-seen-there"]) {
+      const src = liftPlant(SHELL, name, "");
+      let p = [];
+      try { p = src ? await secondWay(src) : []; } catch (e) { p = ["harness: " + e.message]; }
+      if (!src || !p.length) still.push(name);
+    }
+    check(still.length === 0, "19zd lifting each of plant:policy-missed and plant:policy-seen-there turns 19zd red: " + (still.join(", ") || "each red"));
+  }
+  let rule = [];
+  try { rule = secondRule(); } catch (e) { rule.push("harness: " + ((e && e.stack) || e)); }
+  check(rule.length === 0, "19ze a key is not there only by a list without it or PowerShell's word, reg's exit 1 alone never saying so, and an answer not whole is a failure: " + (rule.join("; ") || "each"));
+}
+/* 19zf: THE ONE MEASURED PROBE, Windows alone: PowerShell itself on the shell's own text, in the mode a restricted computer runs it in,
+   its key swapped for one that cannot exist, so nothing of this computer's policy is read; then the same with a .NET call the mode refuses. */
+if (process.platform !== "win32") skip("19zf PowerShell runs on Windows alone");
+else {
+  const R = nodeRequire("../shell/policy-read.cjs"), none = R.HEAD + "-no-such-key-7f3a", outs = [];
+  const script = "$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'; " + R.ARGS[3].split(R.HEAD).join(none), refusedCall = script.replace("try { ", "try { $z = [System.IO.File]::Exists('x'); ");
+  for (const text of [script, refusedCall]) {
+    let out = "";
+    try { out = nodeRequire("node:child_process").execFileSync(R.POWERSHELL, R.ARGS.slice(0, 3).concat([text]), { encoding: "latin1", windowsHide: true, timeout: 30000, stdio: ["ignore", "pipe", "ignore"], env: R.secondEnv(os.tmpdir()), cwd: "C:\\Windows\\System32" }); } catch (e) { out = String(e.message); }
+    outs.push(out.trim());
+  }
+  check(script.includes(none) && !script.includes(R.HEAD + "'") && refusedCall !== script && R.secondAnswer(outs[0]).how === "none" && outs[1] === "etiuda InvalidOperation" && R.secondAnswer(outs[1]).how === "failed",
+    "19zf PowerShell, in its constrained language, answers a key that cannot exist as not there, and a call the language refuses as a failure, never a refusal: " + JSON.stringify(outs).slice(0, 160));
+}
+
+/* 19zg: A PERSON WHOSE CERTIFICATE STILL HOLDS KEEPS WORKING WHILE THE KEY IS THERE AND NOT READ, with the team this desk already kept, a restart
+   included; nobody new signs in, nothing is renewed, joined, left or synced; and past the certificate's end the desk stops as at any other end, the
+   account still named, so its own work can be saved. A certificate signed under a root of this leg's own, on a desk started anew for each row. */
+async function certified(shell) {
+  const problems = [], want = (what, got, ok) => { if (!ok) problems.push(what + ": " + JSON.stringify(got)); };
+  const DAY = 86400000, root = crypto.generateKeyPairSync("ed25519"), svc = crypto.generateKeyPairSync("ed25519"), from = Date.now() - 60000;
+  const canon = v => v === null || typeof v !== "object" ? JSON.stringify(v) : Array.isArray(v) ? "[" + v.map(canon).join(",") + "]" : "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}";
+  const sign = (text, k) => crypto.sign(null, Buffer.from(text, "utf8"), k.privateKey).toString("hex");
+  const via = { kind: "etiuda-delegation", format: 1, key: { id: "svc-1", pub: pubHex(svc.publicKey) }, may: ["licence"], from: from - 30 * DAY, until: from + 300 * DAY, sig: { alg: "ed25519", keyId: "root-1" } };
+  via.sig.value = sign("etiuda-delegation\n" + canon(via), root);
+  const certFor = key => {
+    const c = { kind: "etiuda-seat-certificate", format: 1, licence: "a".repeat(32), desk: key, person: "b".repeat(64), mark: "9e".repeat(32), issued: from, until: from + 30 * DAY, via, sig: { alg: "Ed25519", keyId: "svc-1" } };
+    c.sig.value = sign("etiuda-seat-certificate\n" + [1, c.licence, c.desk, c.person, c.mark, c.issued, c.until, "svc-1"].join("\n"), svc);
+    return c;
+  };
+  const src = (shell || SHELL).replace(/const NOTE_ROOT = "[0-9a-f]{64}"/, () => "const NOTE_ROOT = " + JSON.stringify(pubHex(root.publicKey)))
+    .replace('microsoft: Object.freeze({ clientId: ""', () => 'microsoft: Object.freeze({ clientId: "11111111-2222-3333-4444-555555555555"');
+  const signedBytes = load(SRC, ["function canonJson(", "function signedBytesOf("], ["signedBytesOf"], ["crypto", "Buffer"], [crypto, Buffer]).signedBytesOf;
+  const lead = crypto.generateKeyPairSync("ed25519"), pin = { keyId: "quay", public: pubHex(lead.publicKey) }, T = "t-" + hex(8), N = "t-" + hex(8), rt = hex(16), mine = path.join(LAB, "certified-own");
+  const cat = signedBy(signedBytes, { kind: "etiuda-catalog", format: 2, id: "lamp-shop", rev: 3 }, pin, lead.privateKey);
+  fs.mkdirSync(mine, { recursive: true });
+  const relayTo = id => ({ kind: "relay", rt: id, url: "https://etiuda.dev/relay/v1" });
+  const doc = { keys: { eCatalogFolder: mine, eUiLang: "en" }, teamPins: { [T]: pin }, teamPinFrom: { [T]: "invite" }, teamChannel: { [T]: relayTo(rt) } };
+  /* How often a renewal and an invitation's Join reach the service, each stood in at its last step. */
+  const reaches = async D => {
+    D.peek("harnessLaunch = () => false; leavesFirst = async () => true; deskKeyHeld = () => true; storeEndAgain = async () => false; globalThis.reachedHere = []; signinRenewHeld = () => { globalThis.reachedHere.push('renew'); return Promise.reject(new Error('stand-in')); };"
+      + " signinJoinBody = () => { globalThis.reachedHere.push('join'); throw new Error('stand-in'); }; 0");
+    const was = process.platform;
+    Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+    try {
+      await D.peek("signinRenewNow().catch(() => '')");
+      const join = await D.peek("signinJoinNow(0).catch(() => null)");
+      return { asked: D.peek("globalThis.reachedHere.join()"), join };
+    } finally { Object.defineProperty(process, "platform", { value: was, configurable: true }); }
+  };
+  let runs = 0;
+  const start = (reg, env, file) => {
+    const name = "certified-" + (runs++);
+    fs.mkdirSync(path.join(LAB, name), { recursive: true });
+    if (file) fs.writeFileSync(path.join(LAB, name, "signin.json"), file, "utf8");
+    const L = loadDesk(name, env, reg, src);
+    return Object.assign({}, L, L.api);
+  };
+  const seated = asWindows(() => {
+    const D = start(standInReg(null, 65001), doc), me = D.peek("branchIdentity(true)");
+    D.peek("signinState(); signinStore.held = Object.assign({}, signinStore.held, { provider: 'microsoft', seed: '5'.repeat(64), refresh: 'sealed', sub: signinKeep(safeStorage, 'win32', 'stand-in-person'), seated: true, invited: [{ licence: 'a'.repeat(32), lead: { person: 'b'.repeat(64), name: 'Quay' }, team: "
+      + JSON.stringify(N) + ", until: Date.now() + 9e8 }], cert: " + JSON.stringify(certFor(me.key)) + " }); signinClock = null; signinSave(); 0");
+    return { env: D.envelope(), file: fs.readFileSync(path.join(D.ud, "signin.json"), "utf8") };
+  });
+  const seen = D => asWindows(() => ({ works: D.peek("signinWorksNow()"), v: D.peek("signinView()"), m: D.peek("managedPolicy()"), table: D.peek("Object.keys(SIGNIN_PROVIDERS).join()"), cat: D.peek("catalogLeadOk(" + JSON.stringify(cat) + ")"),
+    page: D.peek("leadsForPage()"), follows: D.peek("relayFollowed(" + JSON.stringify(T) + ")"), door: D.peek("inviteDoor(null)"), store: D.peek("storePolicyNow().on"), ai: D.peek("deskAiConfig()"), said: D.joinView().policySaid || [],
+    row: (D.joinView().leads || [])[0] || {} }));
+  const stop = D => D.peek("joinPolicyAgain && clearTimeout(joinPolicyAgain); signinStopTimer && clearTimeout(signinStopTimer); 0");
+  const plain = asWindows(() => start(standInReg(null, 65001), seated.env, seated.file)), was = seen(plain);
+  want("the control, no policy", was, was.works && was.cat === pin.public && was.follows && was.v.signedIn === "microsoft");
+  const free = await reaches(plain);
+  want("the control, a renewal and a Join", free, free.asked === "renew,join");
+  stop(plain);
+  for (const how of ["refused", "there", "late"]) {
+    const state = { key: how === "late" ? how : { how } }, reg = standInReg(() => state.key, 65001, true);
+    const D = asWindows(() => start(reg, seated.env, seated.file)), s = seen(D);
+    want(how + ": works on, its team's catalog and relay as they were", s, s.works === true && s.v.works === true && s.v.signedIn === "microsoft" && s.cat === pin.public && s.page.some(k => k.public === pin.public) && s.follows === true);
+    want(how + ": nothing else is open", s, s.m.waiting === true && s.table === "" && s.v.offered.length === 0 && s.v.managed.waiting === true && s.v.managed.why === (how === "late" ? "" : how) && s.door === "waiting" && s.store === false && s.ai === null
+      && !s.v.invited && !s.v.own && !s.v.again && s.v.doors.length === 0 && s.row.waiting === true && JSON.stringify(s.said) === JSON.stringify([how === "late" ? EN.unread : EN.held]));
+    const held = await reaches(D);
+    want(how + ": a renewal and a Join", held, held.asked === "" && !!held.join && held.join.refused === "join");
+    /* A join not yet answered is no team kept: neither its lead nor its relay is taken up. */
+    asWindows(() => D.peek("teamPins[" + JSON.stringify(N) + "] = { keyId: 'pier', public: " + JSON.stringify(HEX) + " }; teamPinFrom[" + JSON.stringify(N) + "] = 'invite'; teamChannel[" + JSON.stringify(N) + "] = " + JSON.stringify(relayTo(hex(16)))
+      + "; teamJoin = { team: " + JSON.stringify(N) + ", held: 0, invite: { lead: { keyId: 'pier', public: " + JSON.stringify(HEX) + " }, relay: { rt: " + JSON.stringify(hex(16)) + ", url: 'https://etiuda.dev/relay/v1' } } }; 0"));
+    const joining = asWindows(() => ({ pin: D.peek("pinTrusted(" + JSON.stringify(N) + ")"), here: D.peek("(relayHere() || {}).team"), leads: D.peek("pinnedLeadKeys().map(k => k.public).join()") }));
+    want(how + ": a join not yet answered", joining, joining.pin === null && joining.here === T && joining.leads === pin.public);
+    asWindows(() => D.peek("delete teamPins[" + JSON.stringify(N) + "]; delete teamPinFrom[" + JSON.stringify(N) + "]; delete teamChannel[" + JSON.stringify(N) + "]; teamJoin = null; 0"));
+    /* The team file of the team kept is heeded under the very lead kept, and one naming another lead changes no pin while it waits. */
+    const mirror = asWindows(() => D.peek("relayMirrorOf(" + JSON.stringify(rt) + ")")), other = crypto.generateKeyPairSync("ed25519"), otherLead = { keyId: "mole", public: pubHex(other.publicKey) };
+    const teamOf = (who, key, rev) => signedBy(signedBytes, { format: 1, kind: "etiuda-team", id: T, rev, catalogs: ["lamp-shop"], lead: who, channel: relayTo(rt), sealed: true, exportsSealed: false, epoch: 1, roster: [] }, who, key.privateKey);
+    fs.mkdirSync(mirror, { recursive: true });
+    const heed = file => asWindows(() => { fs.writeFileSync(path.join(mirror, "etiuda-team.json"), JSON.stringify(file), "utf8"); D.peek("teamStamp = ''; 0"); D.heedTeam(); return { pin: D.peek("teamPins[" + JSON.stringify(T) + "].public"), roster: !!D.peek("teamRoster[" + JSON.stringify(T) + "]"), stamp: D.peek("teamStamp") !== "" }; });
+    const theirs = heed(teamOf(otherLead, other, 2)), ours = heed(teamOf(pin, lead, 3));
+    want(how + ": another lead's team file", theirs, theirs.pin === pin.public && !theirs.roster && !theirs.stamp);
+    want(how + ": the kept lead's own team file", ours, ours.pin === pin.public && ours.roster && ours.stamp);
+    /* Past the certificate's end: stopped, the account still named and nothing dropped, and no way in but the settings' answer. */
+    const real = Date.now;
+    /* What the open conversations and editors hold is sealed for that account as the sign-in ends, never while it works, and the renewal asked
+       at the end waits unspent for the settings. */
+    asWindows(() => D.peek("tabsWho = storeWho(signinState().held); storeKept = Object.assign({}, storeState(), { who: tabsWho, last: tabsWho, ask: false }); storeTabsOpen = () => true; globalThis.sealedHere = 0; writeSavedTabs = () => { globalThis.sealedHere++; return true; }; signinEndAsked = ''; globalThis.reachedHere = []; storeTabsTurn(); 0"));
+    const before = D.peek("globalThis.sealedHere");
+    Date.now = () => real() + 31 * DAY;
+    try {
+      asWindows(() => D.peek("signinStopArm(); storeTabsTurn(); 0"));
+      await new Promise(r => setImmediate(r));
+      const texts = { before, after: D.peek("globalThis.sealedHere"), whose: D.peek("storeTabsNote(app.getPath('userData')).who === storeWho(signinState().held)"), asked: D.peek("globalThis.reachedHere.join()"), spent: D.peek("signinEndAsked") !== "" };
+      want(how + ": the open texts at the end", texts, texts.before === 0 && texts.after === 1 && texts.whose === true && texts.asked === "" && texts.spent === false);
+      const e = seen(D);
+      want(how + ": past the certificate's end", e, e.works === false && e.v.works === false && e.v.signedIn === "microsoft" && e.v.offered.length === 0 && e.v.stoppedAt > 0 && e.cat === "" && e.follows === false && asWindows(() => !!D.peek("signinState().held.cert")));
+      state.key = { rows: [["Managed", "REG_DWORD", 1], ["SigninProvider", "REG_SZ", "microsoft"]] };
+      asWindows(() => { D.peek("policyLookLater()"); reg.flush(); });
+      const back = seen(D);
+      want(how + ": the settings read at last", back, back.m.waiting !== true && back.table === "microsoft" && back.v.offered.join() === "microsoft" && back.said.length === 0);
+      asWindows(() => D.peek("signinStopArm(); 0"));
+      await new Promise(r => setTimeout(r, 20));
+      const again = D.peek("globalThis.reachedHere.join()");
+      want(how + ": renewed once the settings are read", again, again.split(",")[0] === "renew");
+    } finally { Date.now = real; }
+    stop(D);
+  }
+  return problems;
+}
+{
+  let problems = [];
+  try { problems = await certified(null); } catch (e) { problems.push("harness: " + ((e && e.stack) || e)); }
+  check(problems.length === 0, "19zg while the settings are there and not read, a person whose certificate holds works on with the team kept, through a restart; no sign-in, join, leave, sync or AI is open, and"
+    + " past the certificate's end the desk stops with the account named: " + (problems.join("; ").slice(0, 1800) || "each"));
+  if (PLANTS_OFF) skip("19zg lifting each of its guards turns it red (ETIUDA_PLANTS=off)");
+  else {
+    const lifts = [];
+    for (const [name, line] of [["policy-refused", "  const kept = false, answered = got.how !== \"late\";"], ["pin-waits", "  if (p.waits) return null;"], ["pin-waits-join", "  void 0;"], ["heed-waits", "  void 0;"], ["works-waiting", "  return signinOffered();"],
+      ["view-waiting-joins", "  void 0;"], ["join-waits", "  void 0;"], ["renew-offered", "  void 0;"]]) {
+      const src = liftPlant(SHELL, name, line);
+      if (!src) { lifts.push(name + " not on exactly one line"); continue; }
+      let p = [];
+      try { p = await certified(src); } catch (e) { p = ["harness: " + e.message]; }
+      if (!p.length) lifts.push(name + " lifted and 19zg still green");
+    }
+    check(lifts.length === 0, "19zg lifting each of its guards turns it red: " + (lifts.join("; ") || "each red"));
   }
 }
 

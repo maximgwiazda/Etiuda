@@ -216,8 +216,10 @@ async function launch(plan) {
      no read reaches this machine's registry (it passed them through earlier).
      Marked as a stand-in, so the shell's guard lets these calls through (tests/reg-stand.cjs). Any other program runs. */
   const realCp = nodeRequire("node:child_process");
-  const isReg = (file) => /^reg(\.exe)?$/i.test(path.win32.basename(String(file || "")));
+  const isReg = (file) => /^(?:reg|powershell)(\.exe)?$/i.test(path.win32.basename(String(file || "")));
+  const isList = (args) => String(args && args[1]) === "HKLM\\SOFTWARE\\Policies", LIST = nodeRequire("./reg-stand.cjs").aboveList(false);
   const regAnswer = (args) => {
+    if (isList(args)) return null;
     const e = new Error("ERROR: The system was unable to find the specified registry key or value.");
     e.status = 1; e.code = 1;
     return e;
@@ -227,14 +229,14 @@ async function launch(plan) {
       if (!isReg(file)) return realCp.execFile(file, args, opts, cb);
       const done = [args, opts, cb].find((f) => typeof f === "function");
       const err = regAnswer(args);
-      setImmediate(() => done && done(err, "", ""));
+      setImmediate(() => done && done(err, err ? "" : LIST, ""));
       return { pid: 0, on() { return this; }, once() { return this; }, kill() { return true; } };
     },
     execFileSync: (file, args, opts) => {
       if (!isReg(file)) return realCp.execFileSync(file, args, opts);
       const err = regAnswer(args);
       if (err) throw err;
-      return Buffer.alloc(0);
+      return LIST;
     },
   };
   nodeRequire("./reg-stand.cjs").markStand(mockCp.execFileSync, mockCp.execFile);

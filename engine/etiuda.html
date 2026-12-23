@@ -11061,6 +11061,8 @@ What is typed here stays in this browser.`;
     "Etiuda Desk keeps working with the catalog it has.": "Etiuda Desk działa dalej na katalogu, który już ma.",
     /* The desk waits for machine policy to be read, or machine policy names another lead. */
     "Waiting for the organisation's settings": "Oczekiwanie na ustawienia organizacji",
+    "Signing in is not possible yet: this Windows account is not allowed to read the organisation's settings for Etiuda. The computer's administrator can allow it.": "Logowanie nie jest jeszcze możliwe: to konto Windows nie ma prawa odczytu ustawień organizacji dla Etiudy. Może je nadać administrator komputera.",
+    "The organisation's settings for Etiuda could not be read on this computer.": "Na tym komputerze nie udało się odczytać ustawień organizacji dla Etiudy.",
     "Etiuda Desk could not yet read what the organisation's IT set for this computer, so signing in waits. It keeps trying automatically.": "Etiuda Desk nie mogła jeszcze odczytać tego, co dział IT organizacji ustawił dla tego komputera, więc logowanie czeka. Próby są ponawiane automatycznie.",
     "Your organisation has assigned this computer to a different team leader. Contact: {CONTACT}.": "Organizacja przypisała ten komputer do innego lidera zespołu. Kontakt: {CONTACT}.",
     "Your organisation has assigned this computer to a different team leader. Contact your IT department.": "Organizacja przypisała ten komputer do innego lidera zespołu. Należy skontaktować się z działem IT.",
@@ -36600,7 +36602,8 @@ What is typed here stays in this browser.`;
       contact: typeof m.contact === "string" && m.contact.length <= 200 ? m.contact : "",
       stranded: m.stranded === true,
       keeps: m.keeps !== false,
-      waiting: m.waiting === true
+      waiting: m.waiting === true,
+      why: m.why === "refused" || m.why === "there" ? m.why : ""
     };
   }
   function signinManaged(v) {
@@ -36637,13 +36640,17 @@ What is typed here stays in this browser.`;
       (c ? named(t("To ask for access: {CONTACT}."), "{CONTACT}", c) : t("The organisation's IT department can have the profile keep it.")) + " " + (offered2 ? t("Only signing in waits.") : t("The rest of Etiuda Desk is available."))
     ];
   }
-  function signinWaiting(v) {
+  function signinUnread(v) {
     return !!(v && v.managed && v.managed.waiting);
   }
-  function signinWaitingWords() {
+  function signinWaiting(v) {
+    return signinUnread(v) && !deskWorks(v);
+  }
+  function signinWaitingWords(v) {
+    const why = v && v.managed ? v.managed.why : "";
     return [
       t("Waiting for the organisation's settings"),
-      t("Etiuda Desk could not yet read what the organisation's IT set for this computer, so signing in waits. It keeps trying automatically.")
+      why === "refused" ? t("Signing in is not possible yet: this Windows account is not allowed to read the organisation's settings for Etiuda. The computer's administrator can allow it.") : why === "there" ? t("The organisation's settings for Etiuda could not be read on this computer.") : t("Etiuda Desk could not yet read what the organisation's IT set for this computer, so signing in waits. It keeps trying automatically.")
     ];
   }
   function signinRefusedHere(reason, v) {
@@ -37331,7 +37338,7 @@ What is typed here stays in this browser.`;
   function doorFirstHtml(v, ds) {
     const offline = ds.state === "first-offline" || !ds.online;
     if (signinWaiting(v)) {
-      const s = signinWaitingWords();
+      const s = signinWaitingWords(v);
       return doorScreen(doorLeftLater(s[1]), doorNoteHtml(s[0]), "");
     }
     if (signinStranded(v)) {
@@ -37381,8 +37388,10 @@ What is typed here stays in this browser.`;
     const replaced = ds.state === "replaced";
     const unchecked = ds.state === "unchecked";
     const asks = !!v.ask && !freed && !replaced;
+    const waits = signinWaiting(v);
     let acts = "";
-    if (asks) acts = doorPress(t("Sign in again"), true, "another") + (!managedFull && buyOffered() ? doorPress(t("Buy a licence"), false, "buy") : "");
+    if (waits) acts = "";
+    else if (asks) acts = doorPress(t("Sign in again"), true, "another") + (!managedFull && buyOffered() ? doorPress(t("Buy a licence"), false, "buy") : "");
     else if (managedFull) acts = doorPress(t("Check now"), true, "check");
     else if (replaced) acts = doorPress(t("Sign in again"), true, "another");
     else if (unchecked) acts = doorPress(t("Sign in again"), true, "another") + doorPress(t("Check now"), false, "check");
@@ -37391,14 +37400,14 @@ What is typed here stays in this browser.`;
       if (buyOffered()) acts += doorPress(t("Buy a licence"), !checkFilled, "buy");
       if (!checkFilled && !freed) acts += doorPress(t("Check now"), !buyOffered(), "check");
     }
-    const note = asks || buyOffered() || managedFull || freed || replaced || unchecked ? "" : '<p class="sgn-cap door-nobuy">' + esc(t("A team leader's invitation gives a seat and appears here.")) + "</p>";
+    const note = waits || asks || buyOffered() || managedFull || freed || replaced || unchecked ? "" : '<p class="sgn-cap door-nobuy">' + esc(t("A team leader's invitation gives a seat and appears here.")) + "</p>";
     const leave = signinKeepsAccount(v) ? [] : [doorTextPress(t("Sign out"), "out", true)];
-    const quiet = managedFull ? [] : replaced || unchecked || asks ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave);
-    const out = ds.state !== "waiting" && !managedFull && !v.others;
+    const quiet = waits || managedFull ? [] : replaced || unchecked || asks ? leave : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")].concat(leave);
+    const out = (waits || ds.state !== "waiting" && !managedFull) && !v.others;
     const wayOut = out ? '<div class="door-out"><button type="button" class="btn" data-door-save data-signin-act="save-own">' + esc(t("Save your own work as files…")) + '</button><p class="sgn-cap">' + esc(t("What this account made here can still be saved as files, in a folder of your choice: its own replies, its edits to a catalog's replies, and the flags it raised. Catalogs themselves are not saved.")) + "</p></div>" : "";
     const p = signinParts(v), address = accountAddress();
     const right = signinIdentHtml({ initial: p.initial, picture: p.picture, name: p.name, sub: address || p.sub, off: p.off }) + (v.invited && v.invited.length ? signinInvitedHtml(v.invited, signinJoinRefused) : signinJoinRefused ? signinJoinRefusedHtml() : "") + '<div class="sgn-acts door-acts">' + acts + quiet.join("") + "</div>" + note + wayOut;
-    return doorScreen(doorLeftLater(asks ? signinSay("ask", v).join(" ") : doorLaterLine(v, ds)), right, "");
+    return doorScreen(doorLeftLater(waits ? signinWaitingWords(v)[1] : asks ? signinSay("ask", v).join(" ") : doorLaterLine(v, ds)), right, "");
   }
   function firstSigninHtml(v, opts) {
     const o = opts && typeof opts === "object" ? opts : {};
@@ -37458,7 +37467,7 @@ What is typed here stays in this browser.`;
     if (!signinShown(v)) return null;
     const p = signinParts(v), acct = { act: "account", label: t("Account settings") };
     const ident = { initial: p.initial, picture: p.picture, name: p.name, sub: p.sub, off: p.off };
-    if (signinWaiting(v)) return { moment: "policy-waiting", say: signinWaitingWords() };
+    if (signinWaiting(v)) return { moment: "policy-waiting", say: signinWaitingWords(v) };
     if (signinStranded(v)) return { moment: "stranded", say: signinStrandedWords(v) };
     if (v.busy) return {
       moment: "waiting",
@@ -37547,7 +37556,7 @@ What is typed here stays in this browser.`;
       say: signinSay("nolicence", v),
       acts: [{ act: "check", label: t("Check now"), solid: true }, acct]
     };
-    if (signinManaged(v) && v.reached && v.seat === "held" && !(!p.team && v.doors.length)) return {
+    if (signinManaged(v) && !signinUnread(v) && v.reached && v.seat === "held" && !(!p.team && v.doors.length)) return {
       moment: "managed",
       ident,
       /* plant:door-managed */
@@ -49265,7 +49274,7 @@ What is typed here stays in this browser.`;
     return h && typeof h.setClosePolicy === "function" && typeof h.setLoginItem === "function" && typeof h.loginItemState === "function" ? h : null;
   }
   function accountManagedHtml(v, inCard) {
-    if (!signinManaged(v) || signinWaiting(v)) return "";
+    if (!signinManaged(v) || signinUnread(v)) return "";
     const held2 = v.signedIn && v.seat === "held" && !inCard, shared = v.managed.shared, c = v.managed.contact;
     if (inCard && !shared) return "";
     const closed = !v.signedIn && !v.offered.length;
@@ -49286,7 +49295,7 @@ What is typed here stays in this browser.`;
   }
   function accountCardHtml(v, you) {
     if (signinWaiting(v)) {
-      const s = signinWaitingWords();
+      const s = signinWaitingWords(v);
       return '<div class="sgn-top col"><p class="sgn-say" data-signin-waiting><b>' + esc(s[0]) + "</b><span>" + esc(s[1]) + "</span></p></div>";
     }
     if (signinStranded(v)) {
@@ -49377,7 +49386,7 @@ What is typed here stays in this browser.`;
   function accountGivesTile(v, ds) {
     const val = (x) => '<span class="sgn-val">' + esc(x) + "</span>", day = (at) => at ? doorDay(at, ds.now) : "", join = (pair) => pair.filter(Boolean).join(" ");
     const label2 = t("Etiuda Desk on this computer");
-    const managed = signinManaged(v) || v.licenceManaged;
+    const managed = signinManaged(v) && !signinUnread(v) || v.licenceManaged;
     if (v.refused === "trial-full") return row("seat", "app", label2, join(signinSay("trial-full", v)), "");
     if (signinNoSeat(v)) return row("seat", "app", label2, managed ? t("Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.") : t("Signed in. Access begins automatically when a seat on the licence is free."), "");
     if (ds.state === "ended") {
@@ -49422,7 +49431,7 @@ What is typed here stays in this browser.`;
     );
     if (v.doors.length && v.seat === "held") return row("team", "people", t("Team"), doorSaid || t("This licence has a team. If the team leader has accepted this account before, a request to join adds this computer as soon as the team leader's Studio receives it. Otherwise the team leader can send an invitation."), signinDoorsHtml(v.doors));
     if (v.joinWait) return row("team", "people", t("Team"), signinJoinWaitWords(v).join(" "), "");
-    if (signinManaged(v)) return row("team", "people", t("Team"), doorSaid || t("No team has accepted this account yet. The catalog opens automatically once a team leader accepts it."), "");
+    if (signinManaged(v) && !signinUnread(v)) return row("team", "people", t("Team"), doorSaid || t("No team has accepted this account yet. The catalog opens automatically once a team leader accepts it."), "");
     if (v.seat === "held") return row("team", "people", t("Team"), doorSaid || t("No team yet. Etiuda Desk works with the catalogs on this computer."), "");
     return row("team", "people", t("Team"), doorSaid || t("A team leader can invite this account by its email address. The invitation appears here."), "");
   }
