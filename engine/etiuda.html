@@ -52485,9 +52485,7 @@ What is typed here stays in this browser.`;
     applyLangState(lang);
   }
   function segPress() {
-    const b = this;
-    const other = [...seg.querySelectorAll("button")].find((x) => x !== b);
-    setLang(segFolded() && other ? other.dataset.l : b.dataset.l);
+    setLang(segFolded() ? nextContentLang(lang) : this.dataset.l);
   }
   function wireLangSeg() {
     if (CONTENT_LANGS.length < 2) return;

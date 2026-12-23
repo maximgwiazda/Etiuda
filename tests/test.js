@@ -3139,21 +3139,25 @@ function langSegWiringTests() {
   const src = fs.readFileSync(path.join(E.ROOT, "src", "modules", "lang-seg.js"), "utf8");
   const names = ["function syncLangSeg(", "function wireLangSeg("].concat(src.indexOf("function segPress(") > -1 ? ["function segPress("] : []);
   const button = l => ({ dataset: { l: l }, removeAttribute() {}, onclick: null, disabled: false });
-  const desk = (bootLangs, laterLangs) => {
+  const next = extractDecl(fs.readFileSync(path.join(E.ROOT, "src", "modules", "content-model.js"), "utf8"), "function nextContentLang(");
+  const desk = (bootLangs, laterLangs, folded) => {
     const LANGS = bootLangs.slice(), picked = [];
     let kids = [button("en"), button("pl")];
     const seg = { setAttribute() {}, querySelectorAll: () => kids.slice(), replaceChildren: (...k) => { kids = k; } };
     const doc = { createElement: () => button("") };
     const F = new Function("seg", "CONTENT_LANGS", "lang", "applyLangState", "setLang", "segFolded", "document",
-      names.map(m => extractDecl(src, m)).join("\n") + "\nreturn {syncLangSeg, wireLangSeg};")(
-      seg, LANGS, "en", () => {}, l => picked.push(l), () => false, doc);
+      [next].concat(names.map(m => extractDecl(src, m))).join("\n") + "\nreturn {syncLangSeg, wireLangSeg};")(
+      seg, LANGS, folded || "en", () => {}, l => picked.push(l), () => !!folded, doc);
     F.syncLangSeg(); F.wireLangSeg();
     LANGS.length = 0; laterLangs.forEach(l => LANGS.push(l));
     F.syncLangSeg();
-    kids.forEach(b => { if (typeof b.onclick === "function") b.onclick.call(b, { currentTarget: b }); });
+    /* Folded, the one button on screen is the language being read. */
+    kids.filter(b => !folded || b.dataset.l === folded).forEach(b => { if (typeof b.onclick === "function") b.onclick.call(b, { currentTarget: b }); });
     return picked;
   };
-  const run = (a, b) => { try { return desk(a, b); } catch (e) { return "lang-seg did not run: " + e.message; } };
+  const run = (a, b, f) => { try { return desk(a, b, f); } catch (e) { return "lang-seg did not run: " + e.message; } };
+  eq("folded, a press takes the next declared language, round to the first",
+     ["en", "pl", "de"].map(l => run(["en", "pl"], ["en", "pl", "de"], l)), [["pl"], ["de"], ["en"]]);
   eq("a language a start in place brings to the header answers a press, as the ones boot saw do",
      run(["en", "pl"], ["en", "de"]), ["en", "de"]);
   eq("and a desk that booted speaking one language answers both presses once a second language arrives",

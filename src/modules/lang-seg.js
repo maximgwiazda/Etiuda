@@ -12,7 +12,7 @@ import { render } from "./render.js";
 import { cancelLangChunks, rebuildCardsInPlace, runLangChunks } from "./card-pool.js";
 import { catIconSvg } from "./cat-identity.js";
 import { esc } from "./esc.js";
-import { CATS, CONTENT_LANGS } from "./content-model.js";
+import { CATS, CONTENT_LANGS, nextContentLang } from "./content-model.js";
 import { putLang, lang, catOrder } from "./app-state.js";
 // The language on screen: the segmented control, the state it writes, and the heavy half of a
 // switch, which is deferred so the thumb's glide is not eaten by the rebuild under it.
@@ -108,7 +108,7 @@ function setLang(l){
      but even a quick tail landing mid-glide costs the one animation this delay buys. */
   eLangTailT=setTimeout(()=>{ eLangTailT=0; tail(); },200);
 }
-/* Folded, only the active button is on screen, so a click there has to TOGGLE -
+/* Folded, only the active button is on screen, so a click there takes the next language -
    clicking the language you are already in would read as broken. The fold is read back
    from the DOM, not the media query: the stylesheet owns the breakpoint, and asking the
    element whether its sibling is displayed cannot drift from it. */
@@ -151,9 +151,7 @@ function syncLangSeg(){
   applyLangState(lang);
 }
 function segPress(){
-  const b=this;
-  const other=[...seg.querySelectorAll("button")].find(x=>x!==b);
-  setLang(segFolded()&&other?other.dataset.l:b.dataset.l);
+  setLang(segFolded()?nextContentLang(lang):this.dataset.l);
 }
 function wireLangSeg(){
   if(CONTENT_LANGS.length<2) return;
