@@ -1566,6 +1566,8 @@ UI_STRINGS.pl={
   "Password":"Hasło",
   "Beside the customer's name there is now a wheel: it sets the role of the person on the chat, for internal comments.":"Obok imienia klienta jest teraz pokrętło: ustawia się nim rolę osoby na czacie, do komentarzy wewnętrznych.",
   "Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.":"Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje roli, a żadna nie jest wybrana. Należy wybrać ją obok imienia klienta i skopiować ponownie.",
+  "Not ready: {TITLE} needs a greeting in {LANG}, and there is none. Edit the reply, then copy again.":"Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje powitania w wersji {LANG}, a żadnego nie ma. Należy poprawić odpowiedź i skopiować ponownie.",
+  "Not ready: {TITLE} needs an action in {LANG}, and there is none. Edit the reply, then copy again.":"Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje czynności w wersji {LANG}, a żadnej nie ma. Należy poprawić odpowiedź i skopiować ponownie.",
   "Not ready: {TITLE} needs a scenario, and none is chosen yet. Choose one, then copy again.":"Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje sytuacji, a żadna nie jest wybrana. Należy ją wybrać i skopiować ponownie.",
   "Not ready: {TITLE} needs a scenario in {LANG}, and the chosen one has no {LANG} words. Choose another, then copy again.":"Jeszcze nie gotowe: odpowiedź {TITLE} potrzebuje nazwy sytuacji w wersji {LANG}, a wybrana sytuacja jej nie ma. Należy wybrać inną i skopiować ponownie.",
   // placeholder: the three lines below, which the copywriter's words do not cover

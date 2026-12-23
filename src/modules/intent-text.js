@@ -241,7 +241,7 @@ function varMark(name){
 /* THE EMPTY PLACE A COPY REFUSES, one rule for every route: a fact the reply asks for and the desk does not hold.
    Words a team leaves blank on purpose are none. GAPS collects them while fillForCopy() runs, inner fills included. */
 let GAPS=null;
-const GAP_ORDER=["role","scenario","scenarioWords","name","gender","agent"];
+const GAP_ORDER=["role","scenario","scenarioWords","name","gender","agent","greeting","action"];
 function gap(kind){ if(GAPS) GAPS.add(kind); }
 function scenarioChosen(X){ return X.intents.length>0 || !!String(X.intentText||"").trim(); }
 /* A token wrote nothing: which fact was missing, if one was. `ruled`: a team's own rules wrote the blank. */
@@ -281,32 +281,42 @@ const ABBREVIATED=/(?:^|[^\p{L}])(?:mr|mrs|ms|mx|dr|prof|st|p|pp|inż|mgr|hab|do
 const MOOD="(?:\\p{Extended_Pictographic}|(?:[:;=]-?[()DPp]|<3)(?![\\p{L}\\p{N}]))";
 const GREETED_END=new RegExp("^\\s*(?:[,.!?…:;)]|"+MOOD+"|$)","u");
 const CLOSING_END=new RegExp("^\\s*(?:[.!?…]|,\\s*$|"+MOOD+"|$)","u");
-/* A built-in word this reply's language has none of: its place is marked, then taken out once the rest is written. */
-const NO_WORD="\u0005";
-function dropUnsaid(s){
-  s=s.split(FILL_A+NO_WORD+FILL_B).join(NO_WORD);
+/* A built-in word this reply's language has none of: its place is marked, then dealt with once the rest is written. */
+const NO_GREET="\u0005", NO_ACTION="\u0006";
+/* It leaves cleanly where it opens its line, past a list's mark, or a sentence, and where its own punctuation is followed by
+   a new word, the name or nothing. Anywhere else the sentence would be left broken, so the place is a gap. */
+const LEAVES_BEFORE=/(?:(?:^|\n)[ \t]*(?:(?:[-*\u2013\u2022\u00B7\u25AA\u25E6\u2023]|\d{1,3}[.)])[ \t]+)?|[.!?…][ \t]+)[\u0001\u0002]*$/;
+const INTRODUCED=/:[ \t]*\n\s*$/;
+const LEAVES_AFTER=/^[ \t]*(?![:;=]-?[()DPp]|<3)(?:[,!.:;…]+[ \t]*(?=$|["'„“«(\[]*[\p{L}\p{N}\u0001\u0003\u0005\u0006]|\p{Extended_Pictographic})|(?=$|[\p{Lu}\u0001\u0003]|\p{Extended_Pictographic}))/u;
+/* A line holding nothing else goes whole. */
+const REMAINS=/^(?:[\s\u0001\u0002\-*\u2013\u2014\u2022\u00B7\u25AA\u25E6\u2023.,!?:;…()\[\]"'„“”«»\uFE0F]|\d{1,3}[.)]|\p{Extended_Pictographic})*$/u;
+function dropUnsaid(s,mark){
+  s=s.split(FILL_A+NO_GREET+FILL_B).join(NO_GREET);
   let at;
-  while((at=s.indexOf(NO_WORD))>-1){
-    let head=s.slice(0,at), tail=s.slice(at+1);
-    const before=plainLines(head).split("\n").pop().replace(FILL_STRIP,"");
-    if(!OPENS_SENTENCE.test(before)) head=head.replace(/[ \t]*[,:]?[ \t]*$/,"");
-    else {
-      tail=tail.replace(/^[ \t]*[,!.:;…]*[ \t]*/,"");
-      if(!tail || tail[0]==="\n"){
-        /* A line left empty goes, with the blank lines after it. */
-        if(!before.trim()) tail=tail.replace(/^\s*\n/,"");
-        head=head.replace(tail ? /[^\S\n]+$/ : /\s+$/,"");
-      }
-      tail=tail.replace(/^((?:[\u0001"'“„(]|<[^<>]*>)*)(\p{Ll})/u, (_,lead,c)=>lead+c.toLocaleUpperCase());
+  while((at=/[\u0005\u0006]/.exec(s))){
+    let head=s.slice(0,at.index), tail=s.slice(at.index+1);
+    const after=LEAVES_AFTER.exec(tail.split("\n")[0]);
+    if(!after || !LEAVES_BEFORE.test(head) || INTRODUCED.test(head)){
+      const kind=at[0]===NO_GREET ? "greeting" : "action";
+      gap(kind);
+      s=head+(mark ? FILL_M_A+t(kind)+FILL_M_B : "")+tail;
+      continue;
     }
-    s=head+tail;
+    tail=tail.slice(after[0].length);
+    const line=head.slice(head.lastIndexOf("\n")+1), rest=tail.split("\n")[0];
+    if(REMAINS.test(line+rest)){
+      head=head.slice(0,head.length-line.length);
+      tail=tail.slice(rest.length).replace(/^\s*\n/,"");
+      if(!tail) head=head.replace(/\s+$/,"");
+    } else if(!rest) head=head.replace(/[^\S\n]+$/,"");
+    s=head+tail.replace(/^([\u0001"'“„«(\[]*)(\p{Ll})/u, (_,lead,c)=>lead+c.toLocaleUpperCase());
   }
   return s;
 }
 function greetedBy(before,X){
   const team=catalogVariable("GREET",X.vars||null);
   const own=((team&&team.rules)||[]).flatMap(r=>Object.values((r&&r.write)||{})).map(w=>String(w).trim()).filter(w=>!w.includes("{"));
-  const words=HELLOS.concat(NO_WORD, own, ...Object.values(X.greet||{})).filter(Boolean)
+  const words=HELLOS.concat(NO_GREET, own, ...Object.values(X.greet||{})).filter(Boolean)
     .map(w=>String(w).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).sort((a,b)=>b.length-a.length);
   return new RegExp("(?:^\\s*"+BULLET+"|[.!?…]\\s\\s*)(?:[\"\\u201C\\u201E\\u2018\\u00AB(]|\\p{Extended_Pictographic}\\uFE0F?\\s*)*(?:"+words.join("|")+")\\s*,?\\s*$","iu").test(before);
 }
@@ -370,7 +380,7 @@ function fillVariables(s,m,L,M,facts,X){
     if(!def) return raw;
     const written=name==="GREET" ? greetWritten(def,m,L,facts(),X) : varWritten(def,m,L,facts(),X);
     if(!written){
-      if(name==="GREET") return NO_WORD;
+      if(name==="GREET") return NO_GREET;
       noteBlank(name,true,X);
     }
     return M(written,varMark(name));
@@ -384,7 +394,7 @@ function fill(s,m,mark,inL,X){
      other-language copy asks for it and hands the language in. */
   const L=(X.langs.indexOf(inL)>-1)?inL:cardLang(m,X.langs,X.lang); /* plant:fc-langs */
   s=s.replace(FILL_STRIP,"");
-  if(!VAR_DEPTH) s=s.split(NO_WORD).join("");
+  if(!VAR_DEPTH) s=s.replace(/[\u0005\u0006]/g,"");
   /* Every substitution passes a FUNCTION, not a bare string: String.replace treats $&
      and friends in a string replacement as patterns, so a typed name containing "$&"
      would re-insert the token instead of the text. A function's return is verbatim. */
@@ -417,7 +427,9 @@ function fill(s,m,mark,inL,X){
   }
   /* Marked before the names, so a name after a greeting that is not there falls out as after one that is. */
   const hello=greeting(L,X);
-  if(!hello) s=s.replace(/\{GREET\}/g, NO_WORD);
+  if(!hello) s=s.replace(/\{GREET\}/g, NO_GREET);
+  /* A name straight after it is read as after a comma, which leaves with the greeting. */
+  s=s.replace(/\u0005[ \t]+(?=\{(?:PAX|NAME(?:_[A-Z]+)?)\})/g, NO_GREET+", ");
   /* {NAME} names the customer in full, for a card that mentions them rather than addressing them. */
   const nameless=!formatPaxName(X.pax);
   /* A name token that wrote nothing: on screen its place is named, on the clipboard it falls out or is a hole.
@@ -511,7 +523,7 @@ function fill(s,m,mark,inL,X){
   }
   s=s.replace(/\{ACTION\}/g, ()=>{
     const done=commentPartCmt(L,noActionText(L),X);
-    return done ? M(done,varMark("ACTION")) : NO_WORD;
+    return done ? M(done,varMark("ACTION")) : NO_ACTION;
   });
   /* NO generic fallback for the nominative: it reaches customer-facing English, where a vague
      stand-in reads finished and says something nobody chose. Empty behaves like the instrumental:
@@ -532,7 +544,7 @@ function fill(s,m,mark,inL,X){
     if(it && L==="pl") s=s.replace(SCENARIO_PREPOSITION, (_,prep,sp)=>scenarioPreposition(prep,it)+sp); /* plant:fc-z */
     s=s.replace(/\{SCENARIO_INSTRUMENTAL\}/g, ()=>M(it,varMark("SCENARIO_INSTRUMENTAL")));
   }
-  return VAR_DEPTH ? s : dropUnsaid(s); /* a variable's words are cleared in the text that holds them */
+  return VAR_DEPTH ? s : dropUnsaid(s,mark); /* a variable's words are cleared in the text that holds them */
 }
 /* WHAT A COPY WRITES, and the first empty place in it, "" where there is none. */
 function fillForCopy(s,m,inL,X){
