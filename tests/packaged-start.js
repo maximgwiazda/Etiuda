@@ -8,7 +8,8 @@
  * then typed, so the path that runs only with the model present runs, and the result list paints.
  *
  * Reads ETIUDA_PACKAGED_DIR (default dist/win-unpacked). Refuses with exit 78 and "no verdict"
- * when resources/embed holds no model.
+ * when resources/embed holds no model. It drives a copy of that build with the test door's mark
+ * added (tools/test-door.cjs), since a release takes no test variable; the build is not written to.
  */
 "use strict";
 
@@ -152,7 +153,10 @@ async function main() {
     deskData.keys.eFirstSigninSeen = "1";
     fs.writeFileSync(deskFile, JSON.stringify(deskData), "utf8");
 
-    child = E.shellLaunch("tests/packaged-start.js", exePath,
+    const TD = require("../tools/test-door.cjs");
+    const driven = await TD.markedCopy(packagedDir, path.join(lab, "app"), "Etiuda Desk.exe");
+
+    child = E.shellLaunch("tests/packaged-start.js", driven,
       ["--user-data-dir=" + ud, "--remote-debugging-port=" + PORT],
       {
         stdio: ["ignore", "pipe", "pipe"],

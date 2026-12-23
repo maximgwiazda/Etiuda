@@ -274,26 +274,34 @@ function deskRefusal(who, args, options) {
   return null;
 }
 
+/* A PACKAGED DESK THE HARNESS DID NOT PACK drops the harness's variables: a package with neither mark (an older test build carries
+   its identity alone). No asar beside `exe`: not a packaged one. No reader of packages in this tree: every package counts. */
+function releaseProgram(exe) {
+  const asar = path.join(path.dirname(String(exe)), "resources", "app.asar");
+  if (!fs.existsSync(asar)) return false;
+  let read;
+  try { read = require("../tools/test-service.cjs").asarPackage; } catch (e) { return true; }
+  const pkg = read(asar);
+  return !pkg || (pkg.etiudaTestDoor !== true && pkg.etiudaTestBuild === undefined);
+}
+
 /* The chokepoint. Same shape as child_process.spawn with a name in front, plus one option of its
    own, ownsDesk. A launcher that calls spawn directly is caught by case 22 of engine-selftest. */
 function shellLaunch(who, exe, args, options) {
   const opts = Object.assign({}, options || {});
   delete opts.ownsDesk;
   delete opts.realCatalogFolder;
-  /* noDoor is the closure leg's alone (shell-smoke 6d): the launch meets an installed desk with a debugging switch and no door. */
-  const noDoor = opts.noDoor === true;
-  delete opts.noDoor;
   const bad = deskRefusal(who, args, options);
   if (bad) refuse(bad[0], ...bad.slice(1));
   windowWall(who);
-  /* An installed desk drops a debugging switch, and takes neither test variable, unless this rides beside them (shell/main.js). */
   const carried = opts.env || process.env;
+  if (carried.ETIUDA_TEST_DOCUMENTS && releaseProgram(exe))
+    refuse(who + " would launch a packaged desk that takes no ETIUDA_TEST_DOCUMENTS, so it would read this person's own Documents: " + exe,
+      "drive a build the harness packed (tools/electron-builder-door.cjs, or tools/test-door.cjs markedCopy).");
+  if (carried.ETIUDA_TEST_OFFSCREEN && (args || []).indexOf("--hidden") < 0 && releaseProgram(exe))
+    refuse(who + " would launch a packaged desk that takes no ETIUDA_TEST_OFFSCREEN, so its window would come up on the screen: " + exe,
+      "drive a build the harness packed, or put --hidden on the line.");
   opts.env = Object.assign({}, carried);
-  if (noDoor) {
-    delete opts.env.ETIUDA_TEST_DEVTOOLS;
-  } else if ((args || []).some(a => /^--remote-debugging-(port|pipe)\b/.test(String(a))) || carried.ETIUDA_TEST_DOCUMENTS || carried.ETIUDA_TEST_SAVE_AS) {
-    opts.env.ETIUDA_TEST_DEVTOOLS = "1";
-  }
   /* The main-process crash guard: loaded into Electron before the app so an uncaught exception prints to stderr rather than raising a native dialog. */
   const guard = path.join(__dirname, "no-crash-dialog.js").replace(/\\/g, "/");
   /* And reg.exe stood in, so the launched shell reads no part of this machine's registry (tests/reg-stand-preload.cjs). */
@@ -1865,7 +1873,7 @@ module.exports = { INVENTED_FILE, shellAppFiles, copyShellApp, envWithoutWindowW
                    shellDidNotStart, shellStartFailed, shellStartWhy, connectShell,
                    CATALOG_FOLDER_KEY, pinCatalogFolder, OFFSCREEN_KEY, offscreenEnv,
                    REAL_USER_DATA, REAL_DOCUMENTS, underOrEqual, userDataDirOf,
-                   catalogConfinement, shellLaunchRefusal, shellLaunch, unsignedEnv,
+                   catalogConfinement, releaseProgram, shellLaunchRefusal, shellLaunch, unsignedEnv,
                    WINDOWS_VAR, WINDOWS_DAY, dayOf, windowWallRefusal, windowWall,
                    DESK_LOCK, deskLockHolder, takeDeskLock, releaseDeskLock, pidAlive,
                    statIsZombie,

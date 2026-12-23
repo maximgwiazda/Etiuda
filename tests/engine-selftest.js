@@ -359,11 +359,10 @@ try {
       + 'if (o.ownsDesk) opts.ownsDesk = true;'
       + 'if (o.docs !== undefined) opts.env = Object.assign({}, process.env, { ETIUDA_TEST_DOCUMENTS: o.docs });'
       + 'if (o.saveAs !== undefined) opts.env = Object.assign({}, opts.env || process.env, { ETIUDA_TEST_SAVE_AS: o.saveAs });'
+      + 'if (o.off !== undefined) opts.env = Object.assign({}, opts.env || process.env, { ETIUDA_TEST_OFFSCREEN: o.off });'
       + 'if (o.declare !== undefined) opts.realCatalogFolder = o.declare;'
-      + 'if (o.door) opts.env = Object.assign({}, opts.env || process.env, { ETIUDA_TEST_DEVTOOLS: "1" });'
-      + 'if (o.noDoor) opts.noDoor = true;'
       + 'if (o.take) { const t = E.takeDeskLock(o.who); console.log("TOOK " + JSON.stringify(t.ok)); }'
-      + 'const c = E.shellLaunch(o.who, process.execPath, [' + JSON.stringify(probeFile)
+      + 'const c = E.shellLaunch(o.who, o.exe || process.execPath, [' + JSON.stringify(probeFile)
       + ', o.marker].concat(o.args || []), opts);'
       + 'c.on("exit", function (code) { console.log("SPAWNED, the stand-in exited " + code); });';
     let mark = 0;
@@ -441,39 +440,49 @@ try {
        + " its place is not a declaration and the launch is still refused (exit " + tooShort.code
        + "). 21c is the same launch without it");
 
-    /* 21h. An installed desk drops Chromium's debugging switches unless ETIUDA_TEST_DEVTOOLS=1
-       rides beside them (shell/main.js), so the one launcher sets it with the switch and not without. */
-    const port = fire({ who: "a-suite.js", args: ["--user-data-dir=" + ownUd, "--remote-debugging-port=0"] });
-    const pipe = fire({ who: "a-suite.js", args: ["--user-data-dir=" + ownUd, "--remote-debugging-pipe"] });
-    const plain = fire({ who: "a-suite.js", args: ["--user-data-dir=" + ownUd] });
-    /* The variable is added to the caller's environment, not put in place of it. */
-    const kept = fire({ who: "a-suite.js", args: ["--user-data-dir=" + ownUd, "--remote-debugging-port=0"], docs: labDocs });
-    ok(port.token === "1" && pipe.token === "1" && plain.token === "-" && kept.token === "1" && kept.docsSeen === labDocs,
-       "21h a launch carrying a debugging switch reaches the shell with ETIUDA_TEST_DEVTOOLS=1 (port "
-       + port.token + ", pipe " + pipe.token + "), and one without reaches it with nothing (" + plain.token
-       + "); and the caller's own environment survives beside it: ETIUDA_TEST_DOCUMENTS reaches the shell as "
-       + JSON.stringify(kept.docsSeen) + " with the variable set (" + kept.token + ")");
+    /* 21h. What opens a desk's test door is what was built (shell/main.js), so the launcher adds no variable of its own for it
+       and hands the caller's environment on as it was. */
+    const port = fire({ who: "a-suite.js", args: ["--user-data-dir=" + ownUd, "--remote-debugging-port=0"], docs: labDocs, saveAs: labDocs });
+    ok(port.launched === true && port.token === "-" && port.docsSeen === labDocs,
+       "21h a launch carrying a debugging switch and both file variables reaches the shell with no door variable added (" + port.token
+       + "), and ETIUDA_TEST_DOCUMENTS as the caller gave it: " + JSON.stringify(port.docsSeen));
 
-    /* 21i. An installed desk takes ETIUDA_TEST_DOCUMENTS and ETIUDA_TEST_SAVE_AS only behind the same
-       variable (shell/main.js), so the launcher opens the door for either one, with no switch on the
-       line. `plain` above is the launch with neither. */
-    const viaDocs = fire({ who: "a-suite.js", args: ["--user-data-dir=" + ownUd], docs: labDocs });
-    const viaSave = fire({ who: "a-suite.js", args: ["--user-data-dir=" + ownUd], saveAs: labDocs });
-    ok(viaDocs.token === "1" && viaSave.token === "1" && plain.token === "-",
-       "21i a launch carrying ETIUDA_TEST_DOCUMENTS reaches the shell with ETIUDA_TEST_DEVTOOLS=1 (" + viaDocs.token
-       + "), and so does one carrying ETIUDA_TEST_SAVE_AS (" + viaSave.token + "), neither with a debugging switch on"
-       + " the line, where one carrying neither reaches it with nothing (" + plain.token + ")");
+    /* 21i. A release drops ETIUDA_TEST_DOCUMENTS, so a launch relying on it against a package with no harness mark is refused
+       before the spawn; a marked one, an older test build's identity alone included, goes through. */
+    const packed = (name, pkg) => {
+      const dir = path.join(tmp, "packed-" + name), src = dir + "-src";
+      fs.mkdirSync(path.join(dir, "resources"), { recursive: true });
+      fs.mkdirSync(src, { recursive: true });
+      fs.writeFileSync(path.join(src, "package.json"), JSON.stringify(pkg));
+      execFileSync(process.execPath, ["-e", "require(process.argv[1]).createPackage(process.argv[2], process.argv[3])",
+        require.resolve("@electron/asar"), src, path.join(dir, "resources", "app.asar")]);
+      return path.join(dir, "Etiuda Desk.exe");
+    };
+    const release = packed("release", { name: "etiuda" }), marked = packed("door", { etiudaTestDoor: true });
+    const older = packed("identity", { etiudaTestBuild: "app.etiuda.desktop.qa" });
+    const refused = fire({ who: "a-suite.js", args: ["--user-data-dir=" + ownUd], docs: labDocs, exe: release });
+    ok(refused.code === E.NO_VERDICT && refused.launched === false && /takes no ETIUDA_TEST_DOCUMENTS/.test(refused.out)
+       && E.releaseProgram(release) === true && E.releaseProgram(marked) === false && E.releaseProgram(older) === false
+       && E.releaseProgram(process.execPath) === false,
+       "21i a launch with ETIUDA_TEST_DOCUMENTS into a release package is refused before the spawn (exit " + refused.code
+       + "), and a marked one, an identity one and a program with no asar are not: " + [release, marked, older, process.execPath].map(E.releaseProgram).join(","));
 
-    /* 21j. The closure leg (shell-smoke 6d) launches the packaged desk with a debugging switch and NO door, so
-       noDoor keeps the variable off the launch even where the switch is on the line and the caller's own
-       environment carries one; the same launch without it (21h) does get it. */
-    const closed = fire({ who: "a-suite.js", args: ["--user-data-dir=" + ownUd, "--remote-debugging-port=0"], noDoor: true });
-    const closedAmbient = fire({ who: "a-suite.js", args: ["--user-data-dir=" + ownUd, "--remote-debugging-port=0"], noDoor: true, door: true });
-    ok(closed.launched === true && closed.token === "-" && closedAmbient.launched === true && closedAmbient.token === "-"
-       && port.token === "1",
-       "21j a launch with noDoor reaches the shell with the switch on its line and ETIUDA_TEST_DEVTOOLS unset ("
-       + closed.token + "), even from a caller whose own environment carries it (" + closedAmbient.token
-       + "), where the same launch without noDoor reaches it set (" + port.token + ")");
+    /* 21i2. A tree that carries the harness without the package reader is refused in words, never for a missing module. */
+    const unread = run('const M = require("module"); const load = M._load; M._load = function (r) { if (/test-service/.test(r)) '
+      + 'throw new Error("Cannot find module " + r); return load.apply(this, arguments); }; const E = require("./engine.js"); '
+      + 'console.log("SAYS " + E.releaseProgram(' + JSON.stringify(marked) + ') + " " + E.releaseProgram(process.execPath));', WALL_OPEN);
+    ok(/^SAYS true false\r?$/m.test(unread.out), "21i2 with no reader for a package's manifest every packaged desk counts as a release, and a "
+      + "program with no asar still does not: " + JSON.stringify(unread.out.trim().split("\n").pop().slice(0, 80)));
+
+    /* 21j. A release drops ETIUDA_TEST_OFFSCREEN too, so a launch relying on it would put a window on the screen: refused unless
+       --hidden keeps it off. The stand-in is a copy of node under another name, so the marker says whether it was spawned. */
+    const standIn = path.join(path.dirname(release), "stand-in.exe");
+    fs.copyFileSync(process.execPath, standIn);
+    const shown = fire({ who: "a-suite.js", args: ["--user-data-dir=" + ownUd], off: "1", exe: standIn });
+    const hidden = fire({ who: "a-suite.js", args: ["--user-data-dir=" + ownUd, "--hidden"], off: "1", exe: standIn });
+    ok(shown.code === E.NO_VERDICT && shown.launched === false && /takes no ETIUDA_TEST_OFFSCREEN/.test(shown.out) && hidden.launched === true,
+       "21j a launch with ETIUDA_TEST_OFFSCREEN into a release package is refused before the spawn (exit " + shown.code + ", marker "
+       + shown.launched + "), and goes through with --hidden on the line: " + hidden.launched);
 
     /* 21k. THE WINDOW WALL. 21d's launch with the variable empty and with yesterday's date, each
        refused before the spawn; 21d itself, carrying today's, is the allow arm. The declared
@@ -2449,7 +2458,7 @@ Module.prototype._compile = function (content, filename) {
       return at < 0 ? "" : text.slice(at, text.indexOf("\n}\n", at) + 3); };
     const read = () => (fs.existsSync(rec) ? JSON.parse(fs.readFileSync(rec, "utf8")) : null);
     const reach = (run) => { fs.rmSync(rec, { force: true }); try { run(); } catch (e) { /* the stub builds no installer, so a caller may refuse after the call */ } return read(); };
-    const SITES = [["tests/shell-smoke.js", '[cli, "--win", "--dir"]', null],
+    const SITES = [["tests/shell-smoke.js", '[cli, "--win", "--dir", "--config", "tools/electron-builder-door.cjs"]', null],
                    ["tests/reinstall.js", '[cli, "--win"]', "function buildSetup() {"],
                    ["tests/update-install.js", '[cli, "--win"]', "function newSetup() {"]];
     const shape = { "tests/shell-smoke.js": text => new Function("execFileSync", "E", "cli", "out", "process", "return " + text)(exec, fakeE(), cli, out, process) };

@@ -745,7 +745,7 @@ await block(async () => {
 });
 
 /* ---- da12 the real reader on a harness launch ---------------------------------------------------------------------- */
-const HARNESS_VARS = ["ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_DEVTOOLS"];
+const HARNESS_VARS = ["ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_DOCUMENTS"];
 async function readerDrive(harness, mainSrc) {
   const kept = HARNESS_VARS.map(k => [k, process.env[k]]);
   HARNESS_VARS.forEach(k => { delete process.env[k]; });

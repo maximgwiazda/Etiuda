@@ -26,7 +26,7 @@ const nodeRequire = createRequire(import.meta.url);
 const TIMED = process.env.ETIUDA_PROFILE === "release";
 const under50 = (ms) => !TIMED || ms < 50;
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 151; /* 7h and 7i, what a stranger's refusal could hide; 19d to 19g, the folders an uninstall takes; 139 and 14i, 14j and 14K, the tray host's question; 149 less 17d, retired with the folder invitation (P2), and less 20a to 20c, retired with the move to a folder (P1), and less 17a to 17c and 18a to 18c, retired with the invitation link; and 15f to 15h */
+const EXPECTED = 154; /* 8c, 8c2, 8g and 8h, what a release takes from the environment; 7h and 7i, what a stranger's refusal could hide; 19d to 19g, the folders an uninstall takes; 139 and 14i, 14j and 14K, the tray host's question; 149 less 17d, retired with the folder invitation (P2), and less 20a to 20c, retired with the move to a folder (P1), and less 17a to 17c and 18a to 18c, retired with the invitation link; and 15f to 15h */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -56,7 +56,7 @@ const APP = path.join(LAB, "app");
 const EXPOSE = ["renamePatiently", "writeReplacing", "saveWindowPlace", "windowFile", "readCatalog", "channelHash",
   "SAMPLE_EDITIONS", "catalogChanged", "sendListing", "spellingFromPackage", "chromiumDesktop", "keyringSwitch",
   "RENAME_RETRIES", "RENAME_WAIT_MS", "uniqueTempPath", "drainWrites", "tabsFile", "handleUpdateClose",
-  "WRITE_DRAIN_BOUND_MS", "writeReplacingAsync", "proxyRecheck", "trayHostAnswers"];
+  "WRITE_DRAIN_BOUND_MS", "writeReplacingAsync", "proxyRecheck", "trayHostAnswers", "TEST_DOOR", "PLACED_ASIDE", "MENU_TO_LOG", "harnessLaunch", "SIGNIN_PREVIEW_ASKED"];
 
 /* node:fs with a hook per call: `ctl.renameSync = (real, ...args) => ...` decides that call,
    and a call without a hook goes to the real one. `ctl.any` sees every synchronous call first,
@@ -1393,37 +1393,49 @@ try {
     check(subframe.length === 0,
       "7g the engine's own page address, spoken from a frame that is not the top one, is refused by every channel too: " + JSON.stringify(subframe));
   }
-  /* ---- 8. an installed desk opens no debugging endpoint unless the harness's launcher asks ----- */
+  /* ---- 8. what was built opens the test door, and no variable of the environment does -------- */
   {
     const DEBUG = ["remote-debugging-port", "remote-debugging-pipe"];
-    const INSTALLED = path.join(LAB, "installed", "resources", "app.asar");
-    ["shell", "engine"].forEach(d => realFs.cpSync(path.join(ROOT, d), path.join(INSTALLED, d), { recursive: true }));
-    const was = process.env.ETIUDA_TEST_DEVTOOLS;
-    const load = (app, token) => {
-      if (token) process.env.ETIUDA_TEST_DEVTOOLS = "1"; else delete process.env.ETIUDA_TEST_DEVTOOLS;
-      try { return loadShell({ app, onLine: DEBUG }); }
-      finally { if (was === undefined) delete process.env.ETIUDA_TEST_DEVTOOLS; else process.env.ETIUDA_TEST_DEVTOOLS = was; }
+    const VARS = ["ETIUDA_TEST_DEVTOOLS", "ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_SAVE_AS", "ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_CONTEXT_MENU", "ETIUDA_SIGNIN_PREVIEW"];
+    const lay = (name, pkg) => {
+      const at = path.join(LAB, name, "resources", "app.asar");
+      ["shell", "engine"].forEach(d => realFs.cpSync(path.join(ROOT, d), path.join(at, d), { recursive: true }));
+      if (pkg !== undefined) realFs.writeFileSync(path.join(at, "package.json"), JSON.stringify(pkg), "utf8");
+      return at;
     };
-    const tree = load(null, false), inst = load(INSTALLED, false), harness = load(INSTALLED, true);
-    const told = inst.said.filter(l => /is not taken by an installed desk/.test(l)).length;
-    check(tree.removed.length === 0,
+    /* A release, the harness's own packing, and marks that are not the one word `true`. */
+    const RELEASE = lay("installed", { name: "etiuda" }), BUILT = lay("installed-door", { name: "etiuda", etiudaTestDoor: true });
+    const ODD = [lay("installed-odd", { etiudaTestDoor: "1" }), lay("installed-identity", { etiudaTestBuild: "app.etiuda.desktop.qa" }), lay("installed-bare")];
+    const withEnv = (put, fn) => {
+      const keep = {};
+      for (const k of VARS) { keep[k] = process.env[k]; delete process.env[k]; }
+      Object.assign(process.env, put);
+      try { return fn(); }
+      finally { for (const k of VARS) if (keep[k] === undefined) delete process.env[k]; else process.env[k] = keep[k]; }
+    };
+    const load = (app, put, more) => withEnv(put || {}, () => loadShell(Object.assign({ app, onLine: DEBUG.slice() }, more || {})));
+    const told = S => S.said.filter(l => /is not taken by an installed desk/.test(l)).length;
+    const tree = load(null), shut = load(RELEASE, { ETIUDA_TEST_DEVTOOLS: "1" }), built = load(BUILT), odd = ODD.map(a => load(a, { ETIUDA_TEST_DEVTOOLS: "1" }));
+    check(tree.removed.length === 0 && tree.api.TEST_DOOR === true,
       "8a THE CONTROL: the shell run from a checkout keeps both debugging switches, as every unpackaged"
       + " launch in tests/ needs: removed " + JSON.stringify(tree.removed));
-    check(JSON.stringify(inst.removed) === JSON.stringify(DEBUG) && told === 2,
-      "8b the same shell run from inside app.asar removes " + JSON.stringify(inst.removed)
-      + " before ready and says so in " + told + " line(s)");
-    check(harness.removed.length === 0,
-      "8c and with ETIUDA_TEST_DEVTOOLS=1, which tests/engine.js shellLaunch sets beside the switch,"
-      + " it keeps them for the harness: removed " + JSON.stringify(harness.removed));
+    check(JSON.stringify(shut.removed) === JSON.stringify(DEBUG) && told(shut) === 2 && shut.api.TEST_DOOR === false,
+      "8b a release inside app.asar removes " + JSON.stringify(shut.removed) + " before ready and says so in " + told(shut)
+      + " line(s), with ETIUDA_TEST_DEVTOOLS=1 set");
+    check(built.removed.length === 0 && built.api.TEST_DOOR === true && told(built) === 0,
+      "8c the harness's own packing, etiudaTestDoor true in the asar's package.json, keeps both with no variable set: removed " + JSON.stringify(built.removed));
+    check(odd.every(S => S.api.TEST_DOOR === false && JSON.stringify(S.removed) === JSON.stringify(DEBUG)),
+      "8c2 a mark that is not the word true, the installer legs' identity alone and no package.json at all each leave the door shut: "
+      + JSON.stringify(odd.map(S => S.api.TEST_DOOR)));
     /* THE TWO VARIABLES THAT MOVE THE DESK'S FILES stand behind the same door: ETIUDA_TEST_DOCUMENTS
        moves the catalog folder and ETIUDA_TEST_SAVE_AS answers the export dialog. Each arm sets both,
        loads the shell, and presses the save channel while they are still set. */
     const SAVEX = path.join(LAB, "planted-save");
-    const drive = async (app, door, arm) => {
+    const drive = async (app, arm) => {
       const DOCX = path.join(LAB, "planted-documents-" + arm);
-      const put = { ETIUDA_TEST_DOCUMENTS: DOCX, ETIUDA_TEST_SAVE_AS: SAVEX, ETIUDA_TEST_DEVTOOLS: door ? "1" : undefined };
+      const put = { ETIUDA_TEST_DOCUMENTS: DOCX, ETIUDA_TEST_SAVE_AS: SAVEX, ETIUDA_TEST_DEVTOOLS: "1" };
       const keep = {};
-      for (const k of Object.keys(put)) { keep[k] = process.env[k]; if (put[k] === undefined) delete process.env[k]; else process.env[k] = put[k]; }
+      for (const k of Object.keys(put)) { keep[k] = process.env[k]; process.env[k] = put[k]; }
       try {
         const paths = [], dialogs = [];
         const S = loadShell({ app, paths, dialogs });
@@ -1433,20 +1445,35 @@ try {
                  told: S.said.filter(l => /(ETIUDA_TEST_DOCUMENTS|ETIUDA_TEST_SAVE_AS) is not taken by an installed desk/.test(l)).length };
       } finally { for (const k of Object.keys(put)) if (keep[k] === undefined) delete process.env[k]; else process.env[k] = keep[k]; }
     };
-    const own = await drive(null, false, "own"), shut = await drive(INSTALLED, false, "shut"), open = await drive(INSTALLED, true, "open");
+    const own = await drive(null, "own"), closed = await drive(RELEASE, "shut"), open = await drive(BUILT, "open");
     const takes = r => r.docs === 1 && r.dialogs === 0 && !!r.answer && r.answer.name === "cat.ec";
     check(takes(own) && own.told === 0 && own.made,
       "8d THE CONTROL: the shell run from a checkout takes both variables, ETIUDA_TEST_DOCUMENTS as the documents folder ("
       + own.docs + ") and ETIUDA_TEST_SAVE_AS as the answer to the export dialog (dialogs opened " + own.dialogs + ", answer "
       + JSON.stringify(own.answer) + "), and says nothing of them (" + own.told + ")");
-    check(shut.docs === 0 && !shut.made && shut.dialogs === 1 && shut.answer === null && shut.told === 2,
-      "8e the same shell run from inside app.asar takes neither: the documents folder is not moved (" + shut.docs
-      + ") and no folder is made at that path (made " + shut.made + "; the checkout's own arm made one: " + own.made
-      + "), the export dialog opens (" + shut.dialogs + ") and gets no harness answer (" + JSON.stringify(shut.answer)
-      + "), and it says so in " + shut.told + " line(s)");
+    check(closed.docs === 0 && !closed.made && closed.dialogs === 1 && closed.answer === null && closed.told === 2,
+      "8e a release takes neither, ETIUDA_TEST_DEVTOOLS=1 beside them: the documents folder is not moved (" + closed.docs
+      + ") and no folder is made at that path (made " + closed.made + "; the checkout's own arm made one: " + own.made
+      + "), the export dialog opens (" + closed.dialogs + ") and gets no harness answer (" + JSON.stringify(closed.answer)
+      + "), and it says so in " + closed.told + " line(s)");
     check(takes(open) && open.told === 0,
-      "8f and with ETIUDA_TEST_DEVTOOLS=1, which tests/engine.js shellLaunch sets beside either variable, it takes both"
-      + " for the harness: documents moved " + open.docs + ", dialogs opened " + open.dialogs + ", told " + open.told);
+      "8f and the harness's packing takes both: documents moved " + open.docs + ", dialogs opened " + open.dialogs + ", told " + open.told);
+    /* THE WINDOW'S PLACE, THE CONTEXT MENU, THE HARNESS MARKER AND THE SIGN-IN PREVIEW. A release that reads any of them is a desk
+       a variable can hide, mute, make ask no provider and renew no sign-in, or draw buttons that lead nowhere. */
+    const read = app => {
+      const put = { ETIUDA_TEST_OFFSCREEN: "1", ETIUDA_TEST_CONTEXT_MENU: "1", ETIUDA_TEST_DOCUMENTS: path.join(LAB, "marker-documents"), ETIUDA_TEST_DEVTOOLS: "1",
+        ETIUDA_SIGNIN_PREVIEW: "1" };
+      return withEnv(put, () => {
+        const S = loadShell({ app });
+        return { aside: S.api.PLACED_ASIDE, menu: S.api.MENU_TO_LOG, harness: S.api.harnessLaunch(), preview: S.api.SIGNIN_PREVIEW_ASKED, told: told(S) };
+      });
+    };
+    const rel = read(RELEASE), lab = read(BUILT);
+    check(rel.aside === false && rel.menu === false && rel.harness === false && rel.preview === false && rel.told === 4,
+      "8g a release places its window as ever, pops its context menu, takes a start for a person's and draws no sign-in preview, whatever the variables say, and says so for each it dropped: "
+      + JSON.stringify(rel));
+    check(lab.aside === true && lab.menu === true && lab.harness === true && lab.preview === true && lab.told === 0,
+      "8h THE CONTROL: the harness's packing reads the same variables: " + JSON.stringify(lab));
   }
   /* ---- 9. a colleague's own file in the share: listed where it is genuine, and never the file the desk boots from ---- */
   {
@@ -2022,7 +2049,7 @@ try {
      from a copy of the source leaves the handover unsaid. ---- */
   {
     const SWITCHES = ["ETIUDA_SIGNIN_LAB", "ETIUDA_SIGNIN_PREVIEW", "ETIUDA_SIGNIN_TRACE", "ETIUDA_GOOGLE_CLIENT_SECRET", "ETIUDA_TEST_DOCUMENTS",
-      "ETIUDA_TEST_SAVE_AS", "ETIUDA_TEST_DEVTOOLS", "ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_CONTEXT_MENU", "ETIUDA_EMBED_MODEL", "ETIUDA_EMBED_RUNTIME"];
+      "ETIUDA_TEST_SAVE_AS", "ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_CONTEXT_MENU", "ETIUDA_EMBED_MODEL", "ETIUDA_EMBED_RUNTIME"];
     const clear = Object.fromEntries(SWITCHES.map(k => [k, null]));
     const labFile = path.join(LAB, "lab-start-file.json");
     const set = Object.assign({}, clear, { ETIUDA_SIGNIN_LAB: labFile, ETIUDA_SIGNIN_PREVIEW: "1", ETIUDA_SIGNIN_TRACE: "1" });

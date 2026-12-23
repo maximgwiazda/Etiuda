@@ -36,7 +36,7 @@ import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { beforeBuild, signatureVerdict, customerReleaseProfileVerdict, testServiceProblems, demoSigningProblems, ourPublisher } from './sellable.mjs';
+import { beforeBuild, signatureVerdict, customerReleaseProfileVerdict, testServiceProblems, testBuildProblems, demoSigningProblems, ourPublisher } from './sellable.mjs';
 import { writeSbom } from './sbom.mjs';
 import { releasePlan, planLines, onLinux, linuxArtifacts, linuxArtifactProblems } from './release-linux.mjs';
 
@@ -340,6 +340,8 @@ if (on('windows-package')) {
     if (exe.length !== 1) return DIST + ' holds ' + exe.length + ' installers; expected 1';
     const testService = testServiceProblems({ resources: join(DIST, 'win-unpacked', 'resources') }); /* plant:release-ts-file */
     if (testService.length) return testService.join('; ');
+    const testBuild = testBuildProblems({ resources: join(DIST, 'win-unpacked', 'resources') }); /* plant:release-mark */
+    if (testBuild.length) return testBuild.join('; ');
     const file = join(DIST, exe[0]);
     const bytes = statSync(file).size;
     console.log('  ' + exe[0] + '  ' + bytes + ' bytes, sha256 '
@@ -412,6 +414,8 @@ if (on('linux-package')) {
     if (bad.length) return bad.join('; ');
     const testService = testServiceProblems({ resources: join(DIST, 'linux-unpacked', 'resources') }); /* plant:release-ts-linux */
     if (testService.length) return testService.join('; ');
+    const testBuild = testBuildProblems({ resources: join(DIST, 'linux-unpacked', 'resources') }); /* plant:release-mark-linux */
+    if (testBuild.length) return testBuild.join('; ');
     for (const n of names) {
       const bytes = readFileSync(join(DIST, n));
       console.log('  ' + n + '  ' + bytes.length + ' bytes, sha256 ' + createHash('sha256').update(bytes).digest('hex'));

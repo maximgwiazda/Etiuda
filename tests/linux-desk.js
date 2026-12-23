@@ -59,6 +59,9 @@ const ELECTRON = (() => {
 if (process.platform !== "linux") E.refuse(WHO + " is the Linux desk's, and this is " + process.platform);
 if (!ELECTRON || !fs.existsSync(ELECTRON)) E.refuse(WHO + " needs the tree's own Electron for leg 9 (npm ci): " + (ELECTRON || "no node_modules/electron/path.txt"));
 if (!PROGRAM || !fs.existsSync(PROGRAM)) E.refuse(WHO + " needs the program to launch: " + (PROGRAM || "none named"));
+/* A release takes no debugging switch or test variable; an AppImage carries its asar inside, so only an unpacked program is asked. */
+if (require("../tools/test-door.cjs").doorIn(path.dirname(PROGRAM)) === false)
+  E.refuse(WHO + " needs a package with the test door, from node tools/package-linux.mjs --test-door: " + PROGRAM);
 if (!process.env.DISPLAY) E.refuse(WHO + " needs a display; run it under xvfb-run");
 if (typeof process.getuid === "function" && process.getuid() === 0) E.refuse(WHO + " runs as root, where Chromium refuses its sandbox; run it as an ordinary user");
 for (const tool of ["xwd", "xprop", "xdotool"])

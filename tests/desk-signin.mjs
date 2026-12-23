@@ -53,7 +53,7 @@ const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const PLANTS = 452; /* 450 + dsp41b, dsp41c (the service names the person at the door); 449 less dsnk6, the folder's; 430 + dsnk1 to dsnk19 (Linux with no keyring); 431 less dlp6 (a certificate names no code to show); 428 + dsp163b, dsfep32 and dsfep33 (the relay seat and the added-back case of a removal); 418 + dsfep22 to dsfep31 (removed from the licence);  409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
-const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
+const TRACE_CHECKS = 7, TRACE_PLANTS = 6;
 const EXPECTED = 261 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
@@ -134,9 +134,10 @@ function load(swap, where, invSwap, needs) {
     + ", machineIdFallbacks: () => machineIdFallbacks"
     + ", live: () => ({ providers: SIGNIN_PROVIDERS, signin: SIGNIN_SERVICE, signout: SIGNOUT_SERVICE, on: typeof signinLabOn === \"undefined\" ? undefined : signinLabOn,"
     + " packed: signinPacked }), setPacked: v => { signinPacked = v; } };";
+  /* TEST_DOOR true: the section is read as a checkout runs it; the release's side is tests/shell-office.mjs 8. */
   return new Function("crypto", "Buffer", "URLSearchParams", "AbortController", "setTimeout", "clearTimeout",
-    "inviteFolder", "placeKept", "answerSeen", body)(crypto, Buffer, URLSearchParams, AbortController, setTimeout, clearTimeout,
-    f => String(f || ""), () => null, answerSeen);
+    "inviteFolder", "placeKept", "answerSeen", "TEST_DOOR", body)(crypto, Buffer, URLSearchParams, AbortController, setTimeout, clearTimeout,
+    f => String(f || ""), () => null, answerSeen, true);
 }
 /* THE SERVICE'S OWN ANSWERS (ds23; the review of the sign-in, findings 1 and 11: these legs once mocked "full" as a 409 the
    service never gives). tests/signin-answers.json is every answer the licence service's signin/desk and signout/desk give, driven
@@ -1823,8 +1824,6 @@ CASES.previewPage = async () => {
     && !/data-signin-preview/.test(aOff) && /data-e-open="signin" data-e-provider="google"/.test(aOff)
     && pl.heading === PREVIEW_PRESSED_PL && pl.preview === undefined && words(plA).indexOf(PREVIEW_LINE_PL) >= 0;
 };
-/* Not shipped: tools/signin-preview.cmd is outside electron-builder's files; read, never run (run, it starts the installed desk):
-   per-user first, then all-users, the variable set once for that one start, no setx, no registry. */
 /* The line as the product designer placed it: "Preview only." in the ink at 600, the rest the caption's own; in the panel under its
    line (or its heading after a press) and before the providers' buttons, 12 px above and 10 px below; in Account before the buttons
    at the card's full measure, 10 px below. */
@@ -1864,6 +1863,9 @@ CASES.previewBack = () => {
     && !/class="(?:[^"]*\s)?row(?:\s[^"]*)?"/.test(rowHtml) && /class="sgn-provs sgn-row"/.test(rowHtml)
     && css.indexOf(".sgn-provs.sgn-row{flex-direction:row;flex-wrap:wrap;width:fit-content;max-width:100%}") >= 0 && css.indexOf(".sgn-provs.row") < 0;
 };
+/* Not shipped: tools/signin-preview.cmd is outside electron-builder's files; read, never run (run, it opens a window): this tree's
+   own Electron with a profile of its own, never the installed desk, which takes no such variable; the variable set once for that
+   one start, no setx, no registry. */
 CASES.previewCmd = () => {
   const { minimatch } = createRequire(import.meta.url)("minimatch");
   const cfgText = fs.readFileSync(path.join(ROOT, "electron-builder.js"), "utf8"), fa = cfgText.indexOf("files: [");
@@ -1871,13 +1873,14 @@ CASES.previewCmd = () => {
   const shipped = p => { let inc = false; for (const pat of files) { const neg = pat.startsWith("!"); if (minimatch(p, neg ? pat.slice(1) : pat, { dot: true })) inc = !neg; } return inc; };
   const at = path.join(ROOT, "tools", "signin-preview.cmd"), text = fs.existsSync(at) ? fs.readFileSync(at, "utf8") : "";
   const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^rem\b/i.test(l) && l !== "@echo off");
-  const ORDER = ["setlocal", 'set "EXE=%LOCALAPPDATA%\\Programs\\Etiuda Desk\\Etiuda Desk.exe"', 'if not exist "%EXE%" set "EXE=%ProgramFiles%\\Etiuda Desk\\Etiuda Desk.exe"',
-    'if not exist "%EXE%" exit /b 1', 'if /i "%~1"=="--where" exit /b 0', 'set "ETIUDA_SIGNIN_PREVIEW=1"', 'start "" "%EXE%"', "endlocal"];
+  const ORDER = ["setlocal", 'set "ROOT=%~dp0.."', 'set "EXE=%ROOT%\\node_modules\\electron\\dist\\electron.exe"',
+    'set "PROFILE=%LOCALAPPDATA%\\Etiuda-signin-preview"', 'if /i "%~1"=="--where" exit /b 0', 'if not exist "%EXE%" exit /b 1',
+    'set "ETIUDA_SIGNIN_PREVIEW=1"', 'start "" "%EXE%" "%ROOT%" "--user-data-dir=%PROFILE%"', "endlocal"];
   const idx = ORDER.map(s => lines.indexOf(s));
   return !!text && files.length > 5 && shipped("shell/main.js") && shipped("engine/etiuda.html") && !shipped("tools/release.mjs")
     && !shipped("tools/signin-preview.cmd") && idx.every((i, k) => i >= 0 && (k === 0 || i > idx[k - 1]))
     && lines.filter(l => /(^|[&|(]\s*)start\s/i.test(l)).length === 1 && lines.filter(l => /ETIUDA_SIGNIN_PREVIEW/.test(l)).length === 1
-    && !lines.some(l => /\b(setx|reg)\b/i.test(l));
+    && !lines.some(l => /\b(setx|reg)\b|ProgramFiles|\\Programs\\/i.test(l));
 };
 
 /* ---- Google's client secret (ds13) --------------------------------------------------------------------------------------- */
@@ -2210,9 +2213,9 @@ CASES.linkLook = async () => {
     && !/color|background|border|box-shadow/.test(own)
     && /closest\("\.sgn-link-f"\)[\s\S]{0,40}signinLinkSelect\(f\)/.test(PAGE) && /querySelectorAll\("\.sgn-link-f"\)\.forEach\(f=>\{ f\.onclick=\(\)=>signinLinkSelect\(f\); \}\)/.test(SETTINGS);
 };
-/* Not shipped: tools/signin-preview.sh is outside electron-builder's files; read, never run (run, it starts the installed desk): the
-   installed .deb's program unless an AppImage is named, --where printing it and leaving before anything starts, the refusal where
-   the program is missing or the desk is open, then one exec with the variable for that start alone; LF, as sh needs. */
+/* Not shipped: tools/signin-preview.sh is outside electron-builder's files; read, never run (run, it opens a window): this tree's own
+   Electron with a profile of its own, never the installed desk, --where printing it and leaving before anything starts, then one
+   exec with the variable for that start alone; LF, as sh needs. */
 CASES.previewSh = () => {
   const { minimatch } = createRequire(import.meta.url)("minimatch");
   const cfgText = fs.readFileSync(path.join(ROOT, "electron-builder.js"), "utf8"), fa = cfgText.indexOf("files: [");
@@ -2220,14 +2223,15 @@ CASES.previewSh = () => {
   const shipped = p => { let inc = false; for (const pat of files) { const neg = pat.startsWith("!"); if (minimatch(p, neg ? pat.slice(1) : pat, { dot: true })) inc = !neg; } return inc; };
   const at = path.join(ROOT, "tools", "signin-preview.sh"), text = fs.existsSync(at) ? fs.readFileSync(at, "utf8") : "";
   const lines = text.split("\n").map(l => l.trim()).filter(l => l && !/^#/.test(l));
-  const ORDER = ["set -u", 'if [ "${1:-}" = "--where" ]; then where=1; shift; fi', 'exe="${1:-/opt/Etiuda Desk/etiuda}"', 'if [ ! -x "$exe" ]; then', "exit 1",
-    'if [ "$where" = 1 ]; then echo "$exe"; exit 0; fi', "if pgrep -x etiuda >/dev/null 2>&1; then", "exit 1", 'ETIUDA_SIGNIN_PREVIEW=1 exec "$exe"'];
+  const ORDER = ["set -u", 'if [ "${1:-}" = "--where" ]; then where=1; shift; fi', 'exe="$root/node_modules/electron/dist/electron"',
+    'if [ "$where" = 1 ]; then echo "$exe $root --user-data-dir=$profile"; exit 0; fi', 'if [ ! -x "$exe" ]; then', "exit 1",
+    'ETIUDA_SIGNIN_PREVIEW=1 exec "$exe" "$root" "--user-data-dir=$profile"'];
   let from = -1;
   const inOrder = ORDER.every(s => { const i = lines.indexOf(s, from + 1); if (i < 0) return false; from = i; return true; });
   return !!text && text.indexOf("\r") < 0 && /^#!\/bin\/sh\n/.test(text) && files.length > 5 && shipped("shell/main.js") && !shipped("tools/release.mjs")
-    && !shipped("tools/signin-preview.sh") && inOrder && lines[lines.length - 1] === 'ETIUDA_SIGNIN_PREVIEW=1 exec "$exe"'
+    && !shipped("tools/signin-preview.sh") && inOrder && lines[lines.length - 1] === ORDER[ORDER.length - 1]
     && lines.filter(l => /\bexec\b/.test(l)).length === 1 && lines.filter(l => /ETIUDA_SIGNIN_PREVIEW/.test(l)).length === 1
-    && !lines.some(l => /\b(export|setx|reg|gsettings|xdg-open)\b/.test(l));
+    && !lines.some(l => /\b(export|setx|reg|gsettings|xdg-open)\b|\/opt\//.test(l));
 };
 /* No keyring: the view says whether the system seals for real (sealsForReal over safeStorage), and Account's retired unkept line is gone. */
 CASES.keyringLine = async (s, swap) => {
@@ -6836,7 +6840,7 @@ const LEGS = [
   ["ds12b", "previewInert", "the preview changes nothing where a provider has a client id: that one offered, no preview, another provider's press the ordinary not offered"],
   ["ds12c", "previewPress", "in the preview a trusted press of either provider is answered signin-preview with no identity, browser, loopback, provider, service, write or request"],
   ["ds12d", "previewPage", "the preview's line stands in the door's content and Account's card, the press's line as the heading, none without the preview; Polish too"],
-  ["ds12e", "previewCmd", "tools/signin-preview.cmd is outside the packaged files and starts the installed desk, per-user first, with the variable for that start alone"],
+  ["ds12e", "previewCmd", "tools/signin-preview.cmd is outside the packaged files and starts this tree's own Electron with its own profile, never an installed desk, with the variable for that start alone"],
   ["ds12f", "previewLook", "the preview's line as the designer placed it: \"Preview only.\" at 600, the rest the caption's; in the panel before the providers, in Account at the card's measure"],
   ["ds12g", "previewBack", "after a press the preview's heading stands alone with one ordinary Back to the door; the providers' row in Account is no header row"],
   ["ds13a", "secretTable", "the tree holds no client secret: every provider's clientSecret is \"\" and a configured table offers none"],
@@ -6850,7 +6854,7 @@ const LEGS = [
   ["ds14b", "linkPage", "the link block stands last in every waiting place, the panel after its acts and Account after Cancel, and nowhere outside a wait or in the preview's pressed state; Polish too; its Copy copies the link"],
   ["ds14e", "waitingAgain", "review 9: while a sign-in waits with no page opened yet, Open the browser again is not offered in the panel or Account"],
   ["ds14c", "linkLook", "the link block as the designer placed it: the line in the preview line's form, the field 6 px under it, never wrapping, 12 px and a hairline in the panel, 12 px and 560 px in Account, no box; a click selects all"],
-  ["ds14d", "previewSh", "tools/signin-preview.sh is outside the packaged files: the .deb's program unless an AppImage is named, --where starts nothing, one exec with the variable for that start alone"],
+  ["ds14d", "previewSh", "tools/signin-preview.sh is outside the packaged files and starts this tree's own Electron with its own profile, never an installed desk: --where starts nothing, one exec with the variable for that start alone"],
   ["ds14e", "keyringLine", "the view says whether the system seals for real, and Account's retired unkept line is gone"],
   ["ds14f", "accountPress", "a provider pressed in Settings, Account is answered there alone and the header's panel stays shut; pressed in the panel, the answer opens it as before"],
   ["ds17a", "doorsRead", "the doors beside a certificate are kept whole and in order; a door out of shape, its key id not the lead key's canonical one among them, makes no list; no certificate, no doors"],
@@ -7109,7 +7113,7 @@ CASES.traceAuthorize = async s => {
     && stray.got.reason === "signin-state" && /authorize: signin-state$/.test(l3);
 };
 /* The token door's refusal: error, error_description and error_codes, with the code, the verifier, the secret, every token in the
-   answer and any JWT read [hidden], even where the description repeats them; a refused ID token names its claims; a success says
+   answer and any JWT read [hidden], even where the description repeats them; a refused ID token names its claims, the issuer by its host; a success says
    whether a refresh token came, and nothing of it. */
 CASES.traceToken = async s => {
   const loose = jwt({ planted: "a JWT standing alone" });
@@ -7119,14 +7123,15 @@ CASES.traceToken = async s => {
   const bad = await traceFlow(s, okLoop, refuse, true);
   const good = await traceFlow(s, okLoop, seen => answer({ id_token: jwt(gClaims(seen.nonce)), refresh_token: T_RT, access_token: T_AT }), true);
   const none = await traceFlow(s, okLoop, seen => answer({ id_token: jwt(gClaims(seen.nonce)) }), true);
-  const aud = await traceFlow(s, okLoop, seen => answer({ id_token: jwt(Object.assign(gClaims(seen.nonce), { aud: "someone-else-0000" })), refresh_token: T_RT }), true);
+  const aud = await traceFlow(s, okLoop, seen => answer({ id_token: jwt(Object.assign(gClaims(seen.nonce), { aud: "someone-else-0000",
+    iss: "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0" })), refresh_token: T_RT }), true);
   const lb = bad.lines[0] || "", lg = good.lines[0] || "", ln = none.lines[0] || "", la = aud.lines[0] || "";
   return bad.got.reason === "signin-refused" && bad.lines.length === 1 && lb.indexOf("token: signin-refused") > 0 && lb.indexOf("status=401") > 0
     && lb.indexOf("error=invalid_client") > 0 && lb.indexOf("AADSTS7000218: The request body") > 0 && lb.indexOf("error_codes=7000218") > 0
     && hidesAll(lb, bad.seen, [loose]) && (lb.match(/\[hidden\]/g) || []).length >= 6
     && good.got.ok === true && /token: ok \| status=200 \| detail=refresh token given$/.test(lg) && hidesAll(lg, good.seen)
     && none.got.ok === true && /detail=refresh token none$/.test(ln)
-    && aud.got.reason === "signin-token" && la.indexOf("aud someone-else-0000") > 0 && la.indexOf("nonce this sign-in's") > 0 && hidesAll(la, aud.seen);
+    && aud.got.reason === "signin-token" && la.indexOf("detail=iss login.microsoftonline.com, aud someone-else-0000") > 0 && la.indexOf("nonce this sign-in's") > 0 && hidesAll(la, aud.seen);
 };
 /* The quiet refresh: the provider's refusal with the refresh token and the secret hidden; a success says whether the new ID token
    carries a nonce and whether the refresh token was replaced. */
@@ -7167,10 +7172,43 @@ CASES.declined = s => {
     && back("error=access_denied" + d("AADSTS65001")) === "signin-notallowed"
     && back("error=access_denied" + d("AADSTS90094")) === "signin-notallowed" && back("error=consent_required") === "signin-notallowed";
 };
+/* WHAT THE LINE CAN NEVER PRINT, whoever wrote the words it repeats: no token, code or address, planted here unknown to the hide
+   list in every field and at the line's head; and the two answers whose secrets only the list knows, a short access token echoed by the
+   licence service and the short code store/end was asked with. */
+CASES.traceNothing = async s => {
+  const run = n => "q7".repeat(n / 2);
+  const SECRETS = ["0.AXoAm-" + run(60), "ya29.a0Af" + run(60), "4/0Af" + run(50), "1//0g" + run(48), run(44), run(64),
+    "ada.lovelace@example.com", "ada%40example.org", "ada_example.org#EXT#@tenant.example.net", "o'brien@example.com",
+    "https://login.example.com/authorize?code=abc123&login_hint=ada", "http://127.0.0.1:50123/?code=zz9&state=s1", "msauth.app://auth?code=k1",
+    jwt({ planted: "x" })];
+  const said = SECRETS.join(" ");
+  const lines = [s.signinTraceLine(SECRETS[6], SECRETS[10], SECRETS[4], { error: said, error_description: "Account '" + SECRETS[6] + "' said (" + said + ").", reason: said, detail: said }, []),
+    ...SECRETS.map(v => s.signinTraceLine("google", "token", "signin-refused", { error_description: "Echo " + v + "." }, []))];
+  const clean = lines.every(l => SECRETS.every(v => l.indexOf(v) < 0) && !/q7q7q7|ada|brien|code=|login_hint|:\/\//.test(l));
+  /* What a company's IT reads stays: the provider's code and ids, a net error, Google's client id. */
+  const KEPT = "AADSTS50011 0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0 net::ERR_PROXY_CONNECTION_FAILED 123456789012-" + run(32) + ".apps.googleusercontent.com";
+  const kept = s.signinTraceLine("google", "token", "signin-refused", { error_description: KEPT }, []).indexOf(KEPT) > 0;
+  const seat = [], idTok = jwt(gClaims("n")), AT = "at-short-planted-77", SUB = "sub-planted-31";
+  await s.signinSeat({ serviceAsk: async () => answer({ ok: false, reason: "stale " + AT + " " + SUB }, 403), sign: signWith(signKey), machineId: () => null,
+    trace: l => seat.push(l) }, "google", DESK_KEY, idTok, "3".repeat(64), () => NOW, AT, SUB);
+  const end = [], RT = "ab12".repeat(8), SIG = "cd34".repeat(8);
+  const names = ["branchIdentity", "harnessLaunch", "signinLabHeld", "signinSign", "signinServiceAsk", "deskFetch", "storeServiceAt", "signinState",
+    "signinTraceLine", "signinTraceSaid", "SIGNIN_TRACE_ASKED", "console", "STORE_END_LINE"];
+  let endSays = "";
+  try {
+    const post = new Function(...names, decl(MAIN, "function signinTrace(") + "\n" + decl(MAIN, "async function storeEndPost(") + "\nreturn storeEndPost;")(
+      () => ({ key: DESK_KEY }), () => false, () => false, () => SIG.repeat(4), async () => answer({ ok: false, error: "no " + RT + " " + SIG.repeat(4) }, 400), null,
+      p => p, () => ({ held: { provider: "google" } }), s.signinTraceLine, s.signinTraceSaid, true, { error: l => end.push(String(l)) }, "etiuda-licence-store-end");
+    endSays = await post(RT);
+  } catch (e) { endSays = "threw " + e.message; }
+  return clean && kept && seat.length === 1 && seat[0].indexOf("service: ") > 0 && seat[0].indexOf(AT) < 0 && seat[0].indexOf(SUB) < 0
+    && endSays === "never" && end.length === 1 && end[0].indexOf("store/end: refused") > 0 && end[0].indexOf(RT) < 0 && end[0].indexOf("cd34") < 0;
+};
 const TRACE_LEGS = [
+  ["dt7", "traceNothing", "the line can print no token, code or address, whoever wrote what it repeats: opaque tokens and codes, e-mail addresses and web addresses read [hidden] though the hide list never had them, a provider's own code and ids and a net error stay; the licence service's and store/end's echoes of what they were sent are hidden"],
   ["dt1", "traceDefault", "the trace is off unless ETIUDA_SIGNIN_TRACE is \"1\": otherwise signinIo carries none and a refused sign-in writes nothing to the console or either stream; on, one line through console.error"],
   ["dt2", "traceAuthorize", "a refusal at the loopback traces its error and error_description with the reason shown; a stray state traces nothing of the reply"],
-  ["dt3", "traceToken", "the token door's refusal traces status, error, error_description and error_codes, never the code, verifier, secret, a token or a JWT, even echoed; a refused ID token names its claims; a success says whether a refresh token came"],
+  ["dt3", "traceToken", "the token door's refusal traces status, error, error_description and error_codes, never the code, verifier, secret, a token or a JWT, even echoed; a refused ID token names its claims, the issuer by its host; a success says whether a refresh token came"],
   ["dt4", "traceRenew", "the quiet refresh traces the provider's refusal with its token and the secret hidden, whether the new ID token carries a nonce, and a failed connection's message"],
   ["dt5", "traceService", "the licence service's refusal traces its status and its own reason, the ID token hidden; a failed connection and a success are named"],
   ["dt6", "declined", "AADSTS65004 at the loopback is signin-cancelled, whatever the error beside it, the person's own Cancel; AADSTS65001, 90094 and consent_required stay signin-notallowed"],
@@ -7559,7 +7597,7 @@ if (!PLANTS_OFF) {
   await plantWire("dsp42", ["return (asked === undefined ? SIGNIN_PREVIEW_ASKED : asked) === true && signinOffered(table).length === 0; /* plant:preview-inert */",
     "return (asked === undefined ? SIGNIN_PREVIEW_ASKED : asked) === true;"], "previewInert");
   await plantWire("dsp43", ["if (!p && signinPreviewing() && signinKnown(id)) { signinSaid = \"signin-preview\"; tellSignin(); return signinView(); } /* plant:preview-press */", ""], "previewPress");
-  await plantWire("dsp44", ["const SIGNIN_PREVIEW_ASKED = process.env.ETIUDA_SIGNIN_PREVIEW === \"1\"; /* plant:preview-asked */",
+  await plantWire("dsp44", ["const SIGNIN_PREVIEW_ASKED = TEST_DOOR && process.env.ETIUDA_SIGNIN_PREVIEW === \"1\"; /* plant:preview-asked */",
     "const SIGNIN_PREVIEW_ASKED = process.env.ETIUDA_SIGNIN_PREVIEW !== undefined;"], "previewOff");
   await plant("dsp45", ["function signinSecretPart(p) { return typeof p.clientSecret === \"string\" && p.clientSecret ? { client_secret: p.clientSecret } : {}; } /* plant:secret-present */",
     "function signinSecretPart(p) { return { client_secret: String(p.clientSecret || \"\") }; }"], "secretSent");

@@ -337,7 +337,8 @@ async function buildApp() {
   const cli = path.join(E.ROOT, "node_modules", "electron-builder", "out", "cli", "cli.js");
   if (!fs.existsSync(cli)) E.refuse("electron-builder is not installed", "npm install first");
   const t = Date.now();
-  execFileSync(process.execPath, [cli, "--win", "--dir"],
+  /* The harness's packing, which carries the test door's mark (tools/test-door.cjs); 6d strips it to meet a release. */
+  execFileSync(process.execPath, [cli, "--win", "--dir", "--config", "tools/electron-builder-door.cjs"],
     { cwd: E.ROOT, env: E.unsignedEnv({ ETIUDA_DIST: out }), stdio: "ignore" });
   APPDIR = path.join(out, "win-unpacked");
   ASAR = path.join(APPDIR, "resources", "app.asar");
@@ -3402,21 +3403,26 @@ const placeEc = (dir, from, as, minutesOld) => {
   });
   await step("[6b/7] the debugging port an installed desk refuses", async () => {
   phase("[6b/7] the debugging port an installed desk refuses");
-  /* THE CLOSURE, ON THE REAL EXE (board 822). Every launch above takes the door, because E.shellLaunch sets
-     ETIUDA_TEST_DEVTOOLS=1 beside any debugging switch, so none of them shows that an installed desk given
-     the switch and no door opens nothing. 6d launches the packaged app with --remote-debugging-port=0 and
-     noDoor, and wants no DevToolsActivePort in its own user-data folder after the shell has said it dropped
-     the switch. It has two controls of its own: the door, which must open the port (6e), and the same app
-     with the closure edited out of its shell, which must open it with no door (6f), so the empty folder is
-     the closure's doing and not a reading that could never find the file. */
+  /* THE CLOSURE, ON THE REAL EXE. The lab's build carries the test door's mark, so the release is that build with the mark taken
+     out of the asar's package.json. 6d launches it with --remote-debugging-port=0 and the old door variable set, and wants no
+     DevToolsActivePort in its own user-data folder after the shell has said it dropped the switch. It has two controls of its own:
+     the marked build, which must open the port (6e), and the release with its shell's door test edited out, which must open it
+     (6f), so the empty folder is the closure's doing and not a reading that could never find the file. Each starts --hidden: a
+     release takes no off-screen variable, and a window must not reach a screen. */
   const PORT_FILE = "DevToolsActivePort";
   const portOfUd = ud => { try { return parseInt(fs.readFileSync(path.join(ud, PORT_FILE), "utf8").split("\n")[0], 10) || 0; } catch (x) { return 0; } };
+  const unmark = w => {
+    const f = path.join(w, "package.json");
+    const pkg = JSON.parse(fs.readFileSync(f, "utf8"));
+    delete pkg.etiudaTestDoor;
+    fs.writeFileSync(f, JSON.stringify(pkg), "utf8");
+  };
   /* One launch with the switch and no page to drive: it waits for the port file or the shell's own line, then
      four seconds more, which is longer than the control takes to write the file. */
-  const withSwitch = async (ud, door) => {
+  const withSwitch = async ud => {
     const child = E.shellLaunch("tests/shell-smoke.js 6d", path.join(APPDIR, "Etiuda Desk.exe"),
-      ["--remote-debugging-port=0", "--user-data-dir=" + ud],
-      Object.assign({ stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv() }, door ? {} : { noDoor: true }));
+      ["--remote-debugging-port=0", "--user-data-dir=" + ud, "--hidden"],
+      { stdio: ["ignore", "pipe", "pipe"], env: E.offscreenEnv({ ETIUDA_TEST_DEVTOOLS: "1" }) });
     live.add(child.pid);
     const said = [];
     child.stdout.on("data", d => said.push(String(d).trim()));
@@ -3428,31 +3434,35 @@ const placeEc = (dir, from, as, minutesOld) => {
                    alive: child.exitCode === null };
     seen.line = line.test(seen.said);
     seen.listening = /DevTools listening on/.test(seen.said);
+    seen.variable = /ETIUDA_TEST_OFFSCREEN is not taken by an installed desk/.test(seen.said);
     killPid(child.pid);
     await sleep(1000);
     return seen;
   };
-  const closedRun = await withSwitch(newUserData("closed"), false);
-  check(closedRun.alive && closedRun.line && !closedRun.file && closedRun.port === 0 && !closedRun.listening,
-    "6d the PACKAGED desk handed --remote-debugging-port=0 and no ETIUDA_TEST_DEVTOOLS is running, says it does not take"
-    + " the switch (" + closedRun.line + "), never says it is listening (" + closedRun.listening + "), and has no "
-    + PORT_FILE + " in its user-data folder (file " + closedRun.file + ", port " + closedRun.port + ")");
-  const doorRun = await withSwitch(newUserData("closed-door"), true);
+  await variant(unmark);
+  const closedRun = await withSwitch(newUserData("closed"));
+  check(closedRun.alive && closedRun.line && closedRun.variable && !closedRun.file && closedRun.port === 0 && !closedRun.listening,
+    "6d the PACKAGED release handed --remote-debugging-port=0 and ETIUDA_TEST_DEVTOOLS=1 is running, says it does not take"
+    + " the switch (" + closedRun.line + ") or ETIUDA_TEST_OFFSCREEN (" + closedRun.variable + "), never says it is listening ("
+    + closedRun.listening + "), and has no " + PORT_FILE + " in its user-data folder (file " + closedRun.file + ", port " + closedRun.port + ")");
+  pristine();
+  const doorRun = await withSwitch(newUserData("closed-door"));
   check(doorRun.alive && doorRun.port > 0 && doorRun.listening && !doorRun.line,
-    "6e THE CONTROL: the same app handed the same switch WITH the door writes " + PORT_FILE + " (port " + doorRun.port
+    "6e THE CONTROL: the harness's build, marked, handed the same switch writes " + PORT_FILE + " (port " + doorRun.port
     + "), says it is listening (" + doorRun.listening + ") and says nothing of dropping it (" + doorRun.line + ")");
   let edited = 0;
   await variant(w => {
+    unmark(w);
     const f = path.join(w, "shell", "main.js");
     const text = shellText(f);
-    const from = 'const TEST_DOOR = !INSTALLED || process.env.ETIUDA_TEST_DEVTOOLS === "1";';
+    const from = "const TEST_DOOR = !INSTALLED || testDoorBuild();";
     edited = text.split(from).length - 1;
     if (edited === 1) shellWrite(f, text.replace(from, () => "const TEST_DOOR = true;"));
   });
-  const openRun = await withSwitch(newUserData("closed-open"), false);
+  const openRun = await withSwitch(newUserData("closed-open"));
   check(edited === 1 && openRun.alive && openRun.port > 0 && openRun.listening && !openRun.line,
-    "6f THE CONTROL: the same app with its shell's door test edited to always open (" + edited + " place edited), handed the switch"
-    + " and no door, DOES write " + PORT_FILE + " (port " + openRun.port + "), so 6d's empty folder is the closure and not a"
+    "6f THE CONTROL: the release with its shell's door test edited to always open (" + edited + " place edited), handed the switch,"
+    + " DOES write " + PORT_FILE + " (port " + openRun.port + "), so 6d's empty folder is the closure and not a"
     + " reading that could not see the file");
   pristine();
   });

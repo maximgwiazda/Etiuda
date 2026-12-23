@@ -3,23 +3,28 @@
 const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, net, protocol, session,
   safeStorage, screen, shell, systemPreferences, utilityProcess } = require("electron");
 
-/* AN INSTALLED DESK, loaded from inside app.asar, opens no debugging endpoint and takes neither
-   ETIUDA_TEST_DOCUMENTS nor ETIUDA_TEST_SAVE_AS unless ETIUDA_TEST_DEVTOOLS=1, which tests/engine.js
-   shellLaunch sets beside any of them. tests/shell-office.mjs 8 holds it. */
+const path = require("node:path");
+const fs = require("node:fs");
+
+/* WHAT WAS BUILT OPENS THE TEST DOOR, never the environment: a checkout, or a packing whose package.json inside app.asar says
+   etiudaTestDoor (tools/test-door.cjs, the harness's alone; tools/sellable.mjs refuses it). A release opens no debugging endpoint and
+   takes no test variable. tests/shell-office.mjs 8 holds it. */
 const INSTALLED = /[\\/]app\.asar([\\/]|$)/i.test(__dirname);
-const TEST_DOOR = !INSTALLED || process.env.ETIUDA_TEST_DEVTOOLS === "1";
+function testDoorBuild() {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8")).etiudaTestDoor === true; }
+  catch (e) { return false; }
+}
+const TEST_DOOR = !INSTALLED || testDoorBuild();
 if (!TEST_DOOR) {
   for (const s of ["remote-debugging-port", "remote-debugging-pipe"]) {
     if (!app.commandLine.hasSwitch(s)) continue;
     app.commandLine.removeSwitch(s);
     console.error("etiuda: --" + s + " is not taken by an installed desk");
   }
-  for (const v of ["ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_SAVE_AS"])
+  for (const v of ["ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_SAVE_AS", "ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_CONTEXT_MENU", "ETIUDA_SIGNIN_PREVIEW"])
     if (process.env[v]) console.error("etiuda: " + v + " is not taken by an installed desk");
 }
 const { execFile, execFileSync } = require("node:child_process");
-const path = require("node:path");
-const fs = require("node:fs");
 const os = require("node:os");
 const crypto = require("node:crypto");
 const zlib = require("node:zlib");
@@ -38,12 +43,12 @@ const { decideClose, showNotification: showNotificationOf, notifyFirstClose: not
 /* The test build is a harness build for everything but a toast: harnessLaunch(true) reads it as a person's start, so a Test Service
    desk shows the first-close note and the desk's toasts, under its own app id (deskAppId), never the shipped one. */
 /* A HARNESS LAUNCH WRITES NOTHING THE ACCOUNT KEEPS OUTSIDE ITS LAB: no login item, jump list or toast.
-   Every harness launch carries a user-data folder of its own (the door refuses one without) or a test variable, and the
-   installer legs' build is one by what it is, whoever starts it; a customer's start is none of these. */
+   Every harness launch carries a user-data folder of its own (the door refuses one without) or a test variable the door takes, and
+   the installer legs' build is one by what it is, whoever starts it; a customer's start is none of these. */
 function harnessLaunch(toast) {
   const argv = Array.isArray(process.argv) ? process.argv : [];
   return argv.some(a => /^--user-data-dir(=|$)/.test(String(a)))
-    || ["ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_DEVTOOLS"].some(k => process.env[k] !== undefined)
+    || (TEST_DOOR && ["ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_DOCUMENTS"].some(k => process.env[k] !== undefined))
     || (!toast && testIdentityBuild()); /* plant:harness-test-build */
 }
 /* The name earlier builds' Run value carries: Electron's default id, "electron.app." and the app's name. */
@@ -578,7 +583,7 @@ function isCatalogName(name) {
   const n = path.basename(String(name || ""));
   /* The head is named with the files the watch already hears, so a landing reaches Settings. */
   return /\.ec$/i.test(n) || n === SPAN_NAME || n === TEAM_NAME || n === JOINS_NAME
-    || n === PAUSE_NAME || n === "etiuda-head.json" || conflictSiblingName(TEAM_NAME, n);
+    || n === "etiuda-head.json" || conflictSiblingName(TEAM_NAME, n);
 }
 
 /* A catalog is read as data and never run: the text is a document and nothing else, the same one the engine's
@@ -1779,7 +1784,6 @@ function deskEnvelopeBody(keysText) {
     + (ejectOwed ? ',"ejectOwed":' + JSON.stringify(ejectOwed) : "")
     + (catalogAskIds.length ? ',"catalogAsks":' + JSON.stringify(catalogAskIds) : "")
     + (inUseN > 0 ? ',"inUseN":' + inUseN : "")
-    + (Object.keys(teamPauseSeen).length ? ',"teamPauseSeen":' + JSON.stringify(teamPauseSeen) : "")
     + (recentCatalogs.length ? ',"recentCatalogs":' + JSON.stringify(recentCatalogs) : "")
     + (deskRefused.length ? ',"refused":' + JSON.stringify(deskRefused) : "")
     + (Object.keys(deskSavedAt).length ? ',"savedAt":' + JSON.stringify(deskSavedAt) : "")
@@ -2665,7 +2669,6 @@ function statsAnswerGenuine(doc, folder, keyHex) {
    Studio's folder door). Studio slices these to read a request. */
 const JOIN_PREFIX = "etiuda-desk-join\n";
 const JOIN_KIND = "etiuda-join", JOINS_KIND = "etiuda-team-joins", JOINS_NAME = "etiuda-team-joins.json";
-const PAUSE_NAME = "etiuda-team-pause.json", PAUSE_KIND = "etiuda-team-pause";
 const WITHDRAWN_NAME = ".withdrawn.json", WITHDRAWN_KIND = "etiuda-catalog-ask-withdrawn";
 const JOIN_HEX_RE = /^[0-9a-f]{64}$/;
 function joinHash(parts) {
@@ -3028,7 +3031,7 @@ function deskSetForget() {
   deskBranch = null; deskBranchOld = []; deskStranded = false; deskStrandedFor = "";
   branchRevs = {}; readRevs = {}; catalogRevs = {}; heldBranch.clear();
   teamPins = {}; teamKeys = {}; teamEpochSeen = {}; teamRoster = {}; teamRevSeen = {}; teamChannel = {}; teamPinFrom = {}; teamShown = {};
-  teamLeft = {}; teamKnown = {}; teamLapseSeen = {}; teamContentLead = {}; teamContentSaid = {}; teamRelayGone = {}; teamGoneSeen = {}; teamWas = {}; teamForks = {}; teamPauseSeen = {};
+  teamLeft = {}; teamKnown = {}; teamLapseSeen = {}; teamContentLead = {}; teamContentSaid = {}; teamRelayGone = {}; teamGoneSeen = {}; teamWas = {}; teamForks = {};
   shareSent = {}; shareKept = {}; catalogLineage = {}; catalogRoots = {}; answerKept = null;
   for (const set of [teamOpened, teamBarred, teamElsewhere, teamDoorFull, teamHanded, teamSaid, catalogPrivate, editionTeam, editionTeams, leadPinsSeen, relayCatalogNamed, relaySaidFor]) set.clear();
   for (const map of [catalogLineageSha, teamListedLast]) for (const k of Object.keys(map)) delete map[k];
@@ -4460,7 +4463,6 @@ const teamHanded = new Set();                  // team ids whose key a sign-in o
 const teamDoorFull = new Set();                // team ids whose standing door was full for this desk's last knock; the channel asks again by itself
 let teamWas = {};                              // team id -> [{keyId, public}]: the leads this desk followed before its pin, oldest first
 let teamForks = {};                            // team id -> {said, last, seen}: the forks of its lead key this desk has said, the latest, and the one the agent dismissed
-let teamPauseSeen = {};                        // team id -> {t: number, paused: boolean}
 let inUseN = 0;                                // monotonic counter for in-use.ec
 const LAPSE_SEEN_RE = /^(grace|read-only|lapsed|gone|unknown|ended):(-?[0-9]+|null)$/;
 const editionTeam = new Map();                 // an opened edition's pin -> the first team whose envelope held it; this run only
@@ -6260,55 +6262,6 @@ function refusedWithdrawEnds(j) {
   endRefusedRelay(j); /* plant:refused-cancel-ends */
   return true;
 }
-function leadForPause(team, root) {
-  if (teamPins[team]) return teamPins[team];
-  if (teamJoin && teamJoin.team === team && teamJoin.invite && teamJoin.invite.lead
-      && typeof teamJoin.invite.lead.keyId === "string" && /^[0-9a-f]{64}$/.test(String(teamJoin.invite.lead.public || ""))) {
-    return { keyId: teamJoin.invite.lead.keyId, public: teamJoin.invite.lead.public };
-  }
-  if (root) {
-    try {
-      const doc = teamTextChosen(root).doc;
-      if (doc && doc.id === team && teamWhole(doc) && doc.lead && typeof doc.lead.keyId === "string" && /^[0-9a-f]{64}$/.test(String(doc.lead.public || ""))) {
-        return { keyId: doc.lead.keyId, public: doc.lead.public };
-      }
-    } catch { /* ignore */ }
-  }
-  return null;
-}
-function pauseJudge(team, root) {
-  if (!team || !root) return false;
-  const lead = leadForPause(team, root);
-  if (!lead) return teamPauseSeen[team] ? teamPauseSeen[team].paused === true : false;
-  let file = path.join(root, PAUSE_NAME);
-  let text = "";
-  try { text = fs.readFileSync(file, "utf8"); } catch {
-    return teamPauseSeen[team] ? teamPauseSeen[team].paused === true : false;
-  }
-  try {
-    const doc = JSON.parse(text.replace(/^\uFEFF/, ""));
-    if (doc && +doc.format === 1 && doc.kind === PAUSE_KIND && doc.team === team
-        && typeof doc.paused === "boolean" && Number.isInteger(doc.t) && doc.t >= 0) {
-      const highest = teamPauseSeen[team] ? teamPauseSeen[team].t : -1;
-      if (doc.t > highest) {
-        const sig = doc.sig;
-        if (sig && sig.alg === "Ed25519" && String(sig.keyId) === String(lead.keyId) && /^[0-9a-f]{128}$/.test(String(sig.value || ""))) {
-          const pub = crypto.createPublicKey({
-            key: Buffer.concat([SPKI_ED25519, Buffer.from(String(lead.public), "hex")]),
-            format: "der", type: "spki"
-          });
-          if (crypto.verify(null, askSignedBytes(doc), pub, Buffer.from(String(sig.value), "hex"))) {
-            if (true) { /* plant:f9-team-pause */
-              teamPauseSeen[team] = { t: doc.t, paused: doc.paused };
-              persistDeskEnvelope();
-            }
-          }
-        }
-      }
-    }
-  } catch { /* ignore bad pause */ }
-  return teamPauseSeen[team] ? teamPauseSeen[team].paused === true : false;
-}
 /* Moves the request on and says where it stands: admitted once this desk keeps a newer key for the team than when it
    asked, revealed once the lead's opening for its commitment is read and the reveal written, refused where the lead said so.
    `leads` is leadsView's. */
@@ -6339,7 +6292,6 @@ function joinView() {
     if (view.opens && view.opens.team === arrived.team) delete view.opens;
   }
   if (j && me) {
-    const paused = pauseJudge(j.team, root);
     if (!j.file) {
       const named = sealedOutside();
       if (named && named.team === j.team) { j.file = named.file; persistDeskEnvelope(); }
@@ -6348,7 +6300,6 @@ function joinView() {
     if (j.invite && j.invite.relay && j.invite.relay.end) relayEnd = j.invite.relay.end; /* plant:h35-relay-state */
     view.join = { team: j.team, file: j.file, asked: j.asked, name: j.name,
                   state: j.refused ? "refused" : relayEnd };
-    if (paused) view.join.paused = true;
     if (j.invite) view.join.invite = { lead: String(j.invite.lead && j.invite.lead.name || "") };
     /* A relay join names its relay's host, so the page words it as one; the state is "removed" where the relay refused the key,
        and "turned" where it or the lead turned a door request away. */
@@ -6811,7 +6762,6 @@ function forgetLead(team) {
   delete teamContentLead[team];
   delete shareSent[team];
   delete shareKept[team];
-  delete teamPauseSeen[team];
   delete teamRelayGone[team];
   if (typeof teamGoneSeen !== "undefined") delete teamGoneSeen[team];
   delete teamWas[team];
@@ -7907,12 +7857,6 @@ function deskFilesRead(written) {
       }
     }
     if (doc && Number.isInteger(doc.inUseN) && doc.inUseN >= 1 && doc.inUseN > inUseN) inUseN = doc.inUseN;
-    if (doc && table(doc.teamPauseSeen)) Object.keys(doc.teamPauseSeen).forEach(t => {
-      const v = doc.teamPauseSeen[t];
-      if (SEALED_TEAM_RE.test(t) && table(v) && Number.isInteger(v.t) && v.t >= 0 && typeof v.paused === "boolean") {
-        if (!teamPauseSeen[t] || v.t > teamPauseSeen[t].t) teamPauseSeen[t] = { t: v.t, paused: v.paused };
-      }
-    });
     if (doc && Array.isArray(doc.catalogAsks)) doc.catalogAsks.forEach(id => {
       const s = String(id || "");
       if (ASK_ID_RE.test(s) && catalogAskIds.indexOf(s) < 0) catalogAskIds.push(s);
@@ -10060,20 +10004,19 @@ function signinPinOk(pin, c) {
   if (pin.work === "microsoft") return SIGNIN_TENANT.test(tid) && tid !== SIGNIN_PERSONAL_TENANT; /* plant:pin-work-ms */
   return pin.work === "google" && hd !== ""; /* plant:pin-work-g */
 }
-/* THE SIGN-IN PREVIEW: ETIUDA_SIGNIN_PREVIEW=1, read once at the start and never from the page, an installed desk included, names
-   both providers on the door and in Account, drawn as a preview, while none has a client id; a press is answered "signin-preview"
-   and nothing is opened, sent or written. Where any provider has a client id it changes nothing. */
-const SIGNIN_PREVIEW_ASKED = process.env.ETIUDA_SIGNIN_PREVIEW === "1"; /* plant:preview-asked */
+/* THE SIGN-IN PREVIEW: ETIUDA_SIGNIN_PREVIEW=1, taken behind the test door alone (TEST_DOOR), read once at the start and never from
+   the page: both providers on the door and in Account, drawn as a preview, while none has a client id; a press is answered
+   "signin-preview" and nothing is opened, sent or written. Where any provider has a client id it changes nothing. */
+const SIGNIN_PREVIEW_ASKED = TEST_DOOR && process.env.ETIUDA_SIGNIN_PREVIEW === "1"; /* plant:preview-asked */
 function signinPreviewing(asked, table) {
   return (asked === undefined ? SIGNIN_PREVIEW_ASKED : asked) === true && signinOffered(table).length === 0; /* plant:preview-inert */
 }
-/* THE SIGN-IN TRACE: ETIUDA_SIGNIN_TRACE=1, read once at the start and never from the page, an installed desk included, has every
-   sign-in, renewal and service answer write one line to this process's console (signinTraceLine), and nowhere else: nothing of
-   it is kept or sent. Without it nothing is written. */
+/* THE SIGN-IN TRACE: ETIUDA_SIGNIN_TRACE=1 is no test variable: a support aid for a company's IT, taken by a release too. Every
+   sign-in, renewal and service answer writes one line to this process's console (stderr) and nowhere else, holding no token, code
+   or address (signinTraceLine). */
 const SIGNIN_TRACE_ASKED = process.env.ETIUDA_SIGNIN_TRACE === "1"; /* plant:trace-asked */
-/* One trace line: the provider, the step and the reason the desk shows, then of `said` only the fields SIGNIN_TRACE_FIELDS names,
-   each cut short. Every value in `hide` (this sign-in's code, verifier, secret and tokens) and anything of a JWT's shape reads
-   [hidden] wherever it stands, before any cut. */
+/* One trace line: the provider, the step and the reason, then `said`'s SIGNIN_TRACE_FIELDS alone. Every value in `hide`, a JWT, a web
+   or e-mail address and any unbroken run of 40 or more (Google's client id apart) reads [hidden] before any cut. */
 const SIGNIN_TRACE_FIELDS = Object.freeze(["status", "error", "error_description", "error_codes", "reason", "detail"]);
 function signinTraceLine(provider, step, shown, said, hide) {
   const s = said && typeof said === "object" ? said : {}, h = (Array.isArray(hide) ? hide : []).filter(v => typeof v === "string" && v.length >= 4);
@@ -10081,6 +10024,9 @@ function signinTraceLine(provider, step, shown, said, hide) {
     let t = String(text);
     for (const v of h) t = t.split(v).join("[hidden]"); /* plant:trace-hide */
     t = t.replace(/eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*(\.[A-Za-z0-9_-]*)?/g, "[hidden]"); /* plant:trace-jwt */
+    t = t.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi, "[hidden]"); /* a web address, its query and all */
+    t = t.replace(/[^\s"<>(),;:=[\]]+(?:@|%40)[^\s"<>(),;:=[\]]+/gi, "[hidden]"); /* an e-mail address */
+    t = t.replace(/[\w~+\/=!*$-]{40,}(?![\w~+\/=!*$-]|\.apps\.googleusercontent\.com)/g, "[hidden]"); /* an opaque token or code */
     return Array.from(t).map(ch => { const c = ch.charCodeAt(0); return c < 32 || c === 127 ? " " : ch; }).join("");
   };
   const parts = [];
@@ -10102,7 +10048,7 @@ function signinTraceSaid(res, hide) {
   return { status: res ? res.status : undefined, error: o.error, error_description: o.error_description, error_codes: o.error_codes, reason: o.reason,
     detail: j ? "" : "the answer is not JSON" };
 }
-/* The ID token's claims in a provider's answer `res`, as the trace names them when the desk refuses it: issuer, audience, tenant,
+/* The ID token's claims in a provider's answer `res`, as the trace names them when the desk refuses it: issuer (its host), audience, tenant,
    expiry against `now`, and whether its nonce is absent, this sign-in's (`nonce`), or another. */
 function signinTraceClaims(res, nonce, now) {
   let j = null;
@@ -10110,7 +10056,7 @@ function signinTraceClaims(res, nonce, now) {
   const c = j && typeof j.id_token === "string" ? signinClaims(j.id_token) : null;
   if (!c) return "no ID token that reads";
   const n = c.nonce === undefined ? "none" : nonce && signinSame(c.nonce, nonce) ? "this sign-in's" : "another";
-  return "iss " + String(c.iss) + ", aud " + [].concat(c.aud).join(" ") + ", tid " + String(c.tid === undefined ? "none" : c.tid)
+  return "iss " + String(c.iss).replace(/^https?:\/\//, "").split("/")[0] + ", aud " + [].concat(c.aud).join(" ") + ", tid " + String(c.tid === undefined ? "none" : c.tid)
     + ", expires in " + Math.round(Number(c.exp) - now / 1000) + " s, nonce " + n;
 }
 function signinTrace(io, provider, step, shown, said, hide) {
@@ -11456,7 +11402,7 @@ async function signinSeat(io, provider, deskKey, idToken, seed, now, accessToken
   const mark = io.pooled === true ? undefined : signinMark(sub, io); /* plant:pooled-no-mark */
   const body = signinDeskBody(provider, idToken, deskKey, seed, now(), io.sign, accessToken || undefined, io.pooled === true, mark);
   if (!body) { signinTrace(io, provider, "service", "unreached", { detail: "the request did not form" }); return { ok: false, reason: "unreached" }; }
-  const hide = [String(idToken)];
+  const hide = [String(idToken), accessToken, sub];
   let res = null;
   try { res = await io.serviceAsk(SIGNIN_SERVICE, body); }
   catch (e) { signinTrace(io, provider, "service", "unreached", { detail: e && e.message }, hide); return { ok: false, reason: "unreached" }; }
@@ -14247,8 +14193,8 @@ async function storeEndPost(rt) {
   catch { return "owed"; }
   if (res && res.status === 200) return "done"; /* plant:store-end-sent */
   if (!res || res.status !== 400) return "owed"; /* plant:store-end-never */
-  const held = signinState().held;
-  signinTrace({ trace: SIGNIN_TRACE_ASKED ? line => console.error(line) : null }, held ? held.provider : "", "store/end", "refused", signinTraceSaid(res, []));
+  const held = signinState().held, hide = [String(rt), sig];
+  signinTrace({ trace: SIGNIN_TRACE_ASKED ? line => console.error(line) : null }, held ? held.provider : "", "store/end", "refused", signinTraceSaid(res, hide), hide);
   return "never";
 }
 /* A STORE/END NOT ANSWERED IS OWED: kept sealed in store.json and posted again at each start and renewal (signinRenewNow) until the
@@ -15909,14 +15855,14 @@ ipcMain.handle("etiuda:update-open", (e) => {
   return ok;
 });
 
-/* THE HARNESS'S OWN WINDOW, a contract of three values. Nothing else here reads the variable.
+/* THE HARNESS'S OWN WINDOW, a contract of three values, taken behind the test door alone.
      1   placed beyond the far corner of every display, never shown, never focused.
      2   the same placement, shown without focus: a window with a frame and a rectangle to
          measure, on no display, which is what a check ABOUT the window needs and cannot get
          from 1, since EnumWindows passes over a window nobody showed.
      anything else, unset included, is an ordinary launch a customer gets. */
-const OFFSCREEN = process.env.ETIUDA_TEST_OFFSCREEN === "1";
-const OFFSCREEN_SHOWN = process.env.ETIUDA_TEST_OFFSCREEN === "2";
+const OFFSCREEN = TEST_DOOR && process.env.ETIUDA_TEST_OFFSCREEN === "1";
+const OFFSCREEN_SHOWN = TEST_DOOR && process.env.ETIUDA_TEST_OFFSCREEN === "2";
 /* Both values place the window and neither focuses it; they differ only in whether it is shown. */
 const PLACED_ASIDE = OFFSCREEN || OFFSCREEN_SHOWN;
 /* Past the far corner of the largest display, with a margin, and a fallback that is already off
@@ -16150,7 +16096,7 @@ function contextMenuFor(wc, p) {
 }
 /* ETIUDA_TEST_CONTEXT_MENU: the harness reads the menu from stdout instead of a popup, which would
    take the pointer and the keyboard of whoever is at the desk until dismissed. */
-const MENU_TO_LOG = !!process.env.ETIUDA_TEST_CONTEXT_MENU;
+const MENU_TO_LOG = TEST_DOOR && !!process.env.ETIUDA_TEST_CONTEXT_MENU;
 
 /* The one window, held so a folder change arriving through a desk save can re-arm the watch and
    offer what the new folder holds. There is exactly one; a second would need a list. */
@@ -17559,7 +17505,7 @@ function dispatchColdStartArgs(win, argv) {
 /* The variables the shell reads once at start. A development start handed to the running copy says which of them it carried, by
    name only: none of them reaches the copy that runs, and a copy closed to the tray is still running. */
 const START_SWITCHES = Object.freeze(["ETIUDA_SIGNIN_LAB", "ETIUDA_SIGNIN_PREVIEW", "ETIUDA_SIGNIN_TRACE", "ETIUDA_GOOGLE_CLIENT_SECRET",
-  "ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_SAVE_AS", "ETIUDA_TEST_DEVTOOLS", "ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_CONTEXT_MENU",
+  "ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_SAVE_AS", "ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_CONTEXT_MENU",
   "ETIUDA_EMBED_MODEL", "ETIUDA_EMBED_RUNTIME"]);
 function handedOverLine(env) {
   const set = START_SWITCHES.filter(k => typeof env[k] === "string" && env[k] !== "");

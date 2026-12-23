@@ -359,7 +359,6 @@ function joinShown(j){
   if(j.readonly===true) row.readonly=true;
   if(j.keeps===false) row.keeps=false;
   if(j.left===true) row.left=true;
-  if(j.paused===true) row.paused=true;
   return row;
 }
 /* The head the shell read, or nothing. A head that is not this shape is left off so the row stays as it was. */
@@ -644,7 +643,7 @@ function joinSeeLines(){
 function joinFullStatement(lead){
   const out=[t("{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.").split("{LEAD}").join(lead||t("The team leader")),
     t("The team leader's Studio can copy any of them at any time, without asking here. A team catalog's copy is encrypted for the team, a personal catalog's for the team leader alone."),
-    t("The team leader's Studio lists this desk by name, unless the organisation hides names, with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog.")];
+    t("The team leader's Studio lists this desk by name with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog.")];
   return out;
 }
 const SEALED_ID_RE=/^t-[0-9a-f]{16}$/;
@@ -752,8 +751,7 @@ function joinParts(){
     let relayWait=t("The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.");
     if(j.invite.open!==true) relayWait=t("Waiting for the team leader to accept this desk. The team's catalog then opens automatically."); /* plant:wait-not-open */
     return {title:joiningTitle,
-      line:j.paused?t("The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.")
-        :j.invite.relay?relayWait
+      line:j.invite.relay?relayWait
         :t("Waiting for the team leader to accept this desk."),
       body:meta, acts:[["cancel",t("Cancel the request")]]};
   }
@@ -765,8 +763,7 @@ function joinParts(){
     acts:[["cancel",t("Cancel the request")],["load",t("Load another catalog file")]]};
   if(j && j.state==="refused") return {title:t("Request declined by the team leader"), line:t("To join, a new invitation from the team leader is needed."), body:meta, acts:[["cancel",t("Cancel the request")],["load",t("Load another catalog file")]]}; /* plant:refused-card */
   if(j) return {title:t("Join a team"),
-    line:j.paused?t("The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.")
-      :t("Waiting for the team leader to accept this desk."), body:meta,
+    line:t("Waiting for the team leader to accept this desk."), body:meta,
     acts:[["cancel",t("Cancel the request")]]};
   const acts=[["load",t("Load another catalog file")]];
   /* A team whose roster no longer lists this desk says so in place of the ask a desk never on it gets. */

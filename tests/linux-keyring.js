@@ -44,6 +44,8 @@ const BUS = "/usr/bin/dbus-send";
 
 if (process.platform !== "linux") E.refuse(WHO + " is the Linux desk's, and this is " + process.platform);
 if (!process.argv[INSIDE ? 4 : 2] || !fs.existsSync(PROGRAM)) E.refuse(WHO + " needs the program to launch: " + (process.argv[INSIDE ? 4 : 2] || "none named"));
+if (require("../tools/test-door.cjs").doorIn(path.dirname(PROGRAM)) === false)
+  E.refuse(WHO + " needs a package with the test door, from node tools/package-linux.mjs --test-door: " + PROGRAM);
 if (!process.env.DISPLAY) E.refuse(WHO + " needs a display; run it under xvfb-run");
 if (typeof process.getuid === "function" && process.getuid() === 0) E.refuse(WHO + " runs as root, where Chromium refuses its sandbox; run it as an ordinary user");
 for (const tool of ["dbus-run-session", "gnome-keyring-daemon", "secret-tool", "dbus-send"])

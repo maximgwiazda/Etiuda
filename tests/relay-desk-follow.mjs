@@ -496,7 +496,7 @@ function makeScenario(kind, extra = {}) {
 /* A customer's start: none of the variables harnessLaunch() reads. */
 function customerEnv() {
   const env = Object.assign({}, process.env);
-  for (const k of ["ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_DEVTOOLS"]) delete env[k];
+  for (const k of ["ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_DOCUMENTS"]) delete env[k];
   return env;
 }
 
@@ -504,7 +504,7 @@ function runScenario(plan) {
   const res = spawnSync(process.execPath, [SELF, "--launch"], {
     input: JSON.stringify(plan),
     encoding: "utf8",
-    env: plan.customer ? customerEnv() : Object.assign({}, process.env, { ETIUDA_TEST_DEVTOOLS: "1" }),
+    env: plan.customer ? customerEnv() : Object.assign({}, process.env, { ETIUDA_TEST_OFFSCREEN: "" }),
     maxBuffer: 32 * 1024 * 1024,
   });
   if (res.status !== 0) {
