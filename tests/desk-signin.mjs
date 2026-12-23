@@ -4617,9 +4617,10 @@ const ORACLE_VIEW = `function signinView() {
     stranded: deskKeyStranded(m) };
   if (view.managed) view.managed.keeps = signinAccountKept(st);
   /* Policy has not answered: the page says the desk waits for it, and never that the computer is managed. */
-  if (m && m.waiting === true) view.managed.waiting = true;
+  if (m && m.waiting === true) Object.assign(view.managed, { waiting: true, why: "" });
   return view;
 }`;
+/* why the settings are not read beside the wait (was: waiting alone), and while it waits the account held is read against signinOfferedWaiting. */
 /* and the computers count beside the seat (was: the nine, B-2a's five and B-2b's four) */
 const VIEW_NEW = ["works", "now", "until", "stoppedAt", "online", "ended", "holding", "trials", "registered", "computers"];
 function viewPair(s, st, swap) {
@@ -4629,9 +4630,9 @@ function viewPair(s, st, swap) {
     text = text.replace(swap[0], swap[1]);
   }
   const store = Object.assign({ held: st.held }, st.store || {});
-  const names = ["signinOffered", "signinState", "signinPreviewing", "SIGNIN_PROVIDERS", "signinLapsed", "signinDoorsShown", "signinPageOk", "sealsForReal",
+  const names = ["signinOffered", "signinOfferedWaiting", "signinState", "signinPreviewing", "SIGNIN_PROVIDERS", "signinLapsed", "signinDoorsShown", "signinPageOk", "sealsForReal",
     "safeStorage", "process", "signinRelaySeat", "deskKeyStranded", "signinAccountKept", "signinViewOf", "signinClockNow"];
-  const vals = [() => st.offered.map(id => ({ id })), () => store, () => st.preview === true, { microsoft: {}, google: {} }, s.signinLapsed,
+  const vals = [() => st.offered.map(id => ({ id })), () => st.offered.map(id => ({ id })), () => store, () => st.preview === true, { microsoft: {}, google: {} }, s.signinLapsed,
     () => st.doors || [], s.signinPageOk, () => st.keeps !== false, {}, { platform: "win32" }, () => st.relaySeat || "", () => st.stranded === true,
     () => st.kept === true, s.signinViewOf, CLOCK_STAND];
   const head = "let signinBusy = " + JSON.stringify(st.busy || null) + ", signinSaid = " + JSON.stringify(st.said || "") + ", signinOutFlight = "
@@ -7225,8 +7226,9 @@ const outside = outsideNames(MAIN);
    do on a desk that does not work; a quit keeps what was typed in an editor only once the sign-in has ended (writeSavedTabs); and a request
    at a team's door taken back lets an administrator's order go on (signinOrderNow, endRefusedRelay).
    And the start reads the sign-in's file before anything acts on it, waiting while another program holds it (startReads); and a relay
-   channel not made, its record held, lets go of the seat's mark as any channel that ends does (relayRun). */
-const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorNamed", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow", "signinWorksNow",
+   channel not made, its record held, lets go of the seat's mark as any channel that ends does (relayRun).
+   And while machine policy is not read a team kept goes on only where the desk works (pinGoesOn, pinnedLeadKeys): policy's gate, lifted by it. */
+const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorNamed", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow",
   "signinApart", "signinApart", "signinOrderNow", "signinOrderNow",
   "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState", "signinState", "signinState",
   "signinState", "signinState", "signinState", "signinState", "signinWrote", "signinRelaySeatIo", "signinRelaySeatIo"];

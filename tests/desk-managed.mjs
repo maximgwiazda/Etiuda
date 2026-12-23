@@ -29,7 +29,7 @@ const MAIN = shellText(ROOT);
 const SIGNIN = fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8");
 const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const CHECKS = 38, PLANTS = 52;
+const CHECKS = 39, PLANTS = 55;
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -449,6 +449,27 @@ CASES.waiting = async (s, set, pg) => {
   const none = await drawn({ offered: [] }, "en", set, pg);
   return none.door === "" && none.acct.indexOf("data-signin-waiting") < 0;
 };
+/* mm-p8b: the settings there and not read. A desk that works on its certificate is drawn as any signed-in one, never as managed, with nothing to sign
+   in with, buy or join; past the certificate's end the full screen names the account, says why signing in waits, keeps the way out for the
+   person's own work and offers no press that would sign in; signed out, the same words. English and Polish. */
+const REFUSED_WORDS = { en: "Signing in is not possible yet: this Windows account is not allowed to read the organisation's settings for Etiuda. The computer's administrator can allow it.",
+  pl: "Logowanie nie jest jeszcze możliwe: to konto Windows nie ma prawa odczytu ustawień organizacji dla Etiudy. Może je nadać administrator komputera." };
+const THERE_WORDS = { en: "The organisation's settings for Etiuda could not be read on this computer.", pl: "Na tym komputerze nie udało się odczytać ustawień organizacji dla Etiudy." };
+CASES.unreadSigned = async (s, set, pg) => {
+  const P = pg || PG;
+  const screen = (v, lang) => { storage.lsSet("eUiLang", lang); hostOn(v, { buyState: () => ({ offer: true }) }); try { return P.firstSigninHtml(P.signinRead(v)); } finally { hostOff(); storage.lsSet("eUiLang", "en"); } };
+  for (const lang of ["en", "pl"]) for (const [why, W] of [["refused", REFUSED_WORDS], ["there", THERE_WORDS]]) {
+    const m = Object.assign({}, WAIT_ON, { why }), on = Object.assign({}, PROFILES.signed, { offered: [], managed: m, works: true, now: NOW, until: NOW + 9e8, holding: { on: "team", lead: "Quay", ends: NOW + 9e8 } });
+    const d = await drawn(on, lang, set, pg), all = d.acct + d.door;
+    if (d.moment === "policy-waiting" || d.moment === "managed" || all.indexOf("data-signin-waiting") >= 0 || /Managed by your organisation|Zarządzane przez organizację|Your organisation gave this account|Organizacja przyznała temu kontu/.test(words(all))
+        || /data-e-provider|data-signin-act="(?:out|another)"|data-e-open="buy"/.test(all) || d.acct.indexOf("data-signin-act=\"check\"") < 0) return false;
+    const over = Object.assign({}, on, { works: false, seat: "lapsed", until: NOW - 1, stoppedAt: NOW - 1 }), h = screen(over, lang);
+    if (words(h).indexOf(W[lang]) < 0 || h.indexOf('data-signin-act="save-own"') < 0 || /data-e-provider|data-signin-act="(?:out|another|check|buy)"|data-e-open="buy"/.test(h)) return false;
+    const out = screen({ offered: [], managed: m }, lang);
+    if (words(out).indexOf(W[lang]) < 0 || /data-e-provider/.test(out)) return false;
+  }
+  return true;
+};
 /* mm-p10: Account's Team tile tells a person waiting for a seat how a team leader can admit them. */
 const B3U = {
   en: "A team leader can invite this account by its email address. The invitation appears here.",
@@ -643,6 +664,7 @@ const LIST = [
   ["mm-p5", "catalogBothWays", "that the desk works on with its catalog is said only where it holds one, English and Polish, with or without SupportContact"],
   ["mm-p7", "noRoleWords", "no role: the copywriter's line, English and Polish, giving way to SupportContact where it is set"],
   ["mm-p6", "heldTo", "the Sign-in row in the one of three states that holds: the tenant's work accounts, any work account, or those the organisation allows"],
+  ["mm-p8b", "unreadSigned", "the settings there and not read: a working desk is drawn signed in and never as managed; past the certificate's end the full screen says why signing in waits and keeps the way out for the person's own work"],
   ["mm-p8", "waiting", "policy not read yet: the panel and Account say the desk waits for the organisation's settings, offer nothing to sign in with, buy or copy, and never say managed"],
   ["mm-p10", "noTeamManaged", "the Team row explains how to join a team while waiting for a seat, on managed and unmanaged computers in English and Polish"],
   ["mm-p11", "askLeadManaged", "finding 7: on a managed computer, askLead shows neither sign-in code nor trial line and names no hidden code; unmanaged shows the trial line and no code (board 1017)"],
@@ -730,11 +752,11 @@ if (!PLANTS_OFF && S) {
   await plantPage("mmp32", ["  const line=m.tenant ? t(\"{PROVIDER} · work accounts of the organisation\") : !m.personal ? t(\"{PROVIDER} · work accounts\") /* plant:held-to */",
     "  const line=m.tenant ? t(\"{PROVIDER} · work accounts of the organisation\") : true ? t(\"{PROVIDER} · work accounts\")"], "heldTo", "settings");
   await plantPage("mmp30", ["    case \"signin-notassigned\":\n", ""], "unmanagedRefused", "signin");
-  await plantPage("mmp34", ["function signinWaiting(v){ return !!(v && v.managed && v.managed.waiting); } /* plant:waiting-page */", "function signinWaiting(v){ return false; }"], "waiting", "signin");
+  await plantPage("mmp34", ["function signinWaiting(v){ return signinUnread(v) && !deskWorks(v); } /* plant:waiting-page */", "function signinWaiting(v){ return false; }"], "waiting", "signin");
   await plantPage("mmp35", ["function signinShown(v){ return !!(v && (v.offered.length || v.signedIn || signinWaiting(v) || signinStranded(v))); } /* plant:shown-waiting */",
     "function signinShown(v){ return !!(v && (v.offered.length || v.signedIn || signinStranded(v))); }"], "waiting", "signin");
-  await plantPage("mmp36", ["  if(signinWaiting(v)) return {moment:\"policy-waiting\", say:signinWaitingWords()}; /* plant:door-waiting */", ""], "waiting", "signin");
-  await plantPage("mmp37", ["  if(signinWaiting(v)){ const s=signinWaitingWords(); return '<div class=\"sgn-top col\"><p class=\"sgn-say\" data-signin-waiting><b>'+esc(s[0])+'</b><span>'+esc(s[1])+'</span></p></div>'; } /* plant:card-waiting */", ""], "waiting", "settings");
+  await plantPage("mmp36", ["  if(signinWaiting(v)) return {moment:\"policy-waiting\", say:signinWaitingWords(v)}; /* plant:door-waiting */", ""], "waiting", "signin");
+  await plantPage("mmp37", ["  if(signinWaiting(v)){ const s=signinWaitingWords(v); return '<div class=\"sgn-top col\"><p class=\"sgn-say\" data-signin-waiting><b>'+esc(s[0])+'</b><span>'+esc(s[1])+'</span></p></div>'; } /* plant:card-waiting */", ""], "waiting", "settings");
   {
     const swap = ["    c ? named(t(\"To ask for access: {CONTACT}.\"),\"{CONTACT}\",c) : t(\"Its IT department can assign one.\")]; /* plant:no-role-contact */",
       "    t(\"Its IT department can assign one.\")];"];
@@ -758,8 +780,11 @@ if (!PLANTS_OFF && S) {
     ""], "signinOtherWords", "signin");
   await plantPage("mmp51", ["    case \"signin-other\": /* plant:signin-other-words */\n      { const c=v && v.managed ? v.managed.contact : \"\";",
     "    case \"signin-other\":\n      { const c=\"\";"], "signinOtherWords", "signin");
-  await plantPage("mmp52", ["function signinWaitingWords(){ /* plant:waiting-words */",
-    "function signinWaitingWords(){ return [\"Waiting\", \"Wait\"]; }\nfunction signinWaitingWordsUnused(){"], "waiting", "signin");
+  await plantPage("mmp52", ["function signinWaitingWords(v){ /* plant:waiting-words */",
+    "function signinWaitingWords(){ return [\"Waiting\", \"Wait\"]; }\nfunction signinWaitingWordsUnused(v){"], "waiting", "signin");
+  await plantPage("mmp77", ["    why===\"refused\" ? t(\"" + REFUSED_WORDS.en + "\") /* plant:waiting-refused */\n    : ", "    "], "unreadSigned", "signin");
+  await plantPage("mmp78", ["  const out=(waits || (ds.state!==\"waiting\" && !managedFull)) && !v.others; /* plant:door-waits-out */", "  const out=!waits && ds.state!==\"waiting\" && !managedFull && !v.others;"], "unreadSigned", "signin");
+  await plantPage("mmp79", ["  if(waits) acts=\"\"; /* plant:door-later-waits */\n  else if(asks)", "  if(asks)"], "unreadSigned", "signin");
   await plantPage("mmp54", ["    l.otherLead?teamOtherLeadNote() /* plant:other-lead-words */",
     "    l.otherLead?\"other\""], "managedFloorWords", "settings");
   await plantPage("mmp55", ["        signinManaged(v) ? t(\"Signed in. No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.\") /* plant:asklead-line-managed */",

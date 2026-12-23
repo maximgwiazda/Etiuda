@@ -34,7 +34,7 @@ import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
-const EXPECTED = 49; /* 41, 19x with its plants (one team at a time), 19y with its plant, and 19zd to 19zf with a plant */
+const EXPECTED = 51; /* 41, 19x with its plants (one team at a time), 19y with its plant, 19zd to 19zf with a plant, and 19zg with its plants */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -836,12 +836,12 @@ const secondText = rows => ["etiuda begin"].concat(rows.map(([n, t, v]) => (t ==
 const NOT_RUN = () => Object.assign(new Error("spawn UNKNOWN"), { code: "UNKNOWN" });
 /* The list of the key above and the second way, for the key as `registry` says it: {err} or {out}. A `how` beside the rows says which way
    fails: "off" reg answers 1 to everything (registry tools switched off), "blocked" reg cannot be started, "deaf" neither can be,
-   "refused" the key is listed and neither may read it. */
+   "refused" the key is listed and Windows keeps it, "there" it is listed and PowerShell fails for another reason. */
 function besideExport(file, args, key) {
   const how = key && key.how, status = n => Object.assign(new Error("exited " + n), { status: n, code: n });
   if (key === "late") return { err: Object.assign(new Error("ETIMEDOUT"), { code: "ETIMEDOUT", killed: true }) };
   if (file === REG_EXE) return how === "off" ? { err: status(1) } : how === "blocked" || how === "deaf" ? { err: NOT_RUN() } : { out: nodeRequire("./reg-stand.cjs").aboveList(!!key) };
-  return how === "deaf" ? { err: NOT_RUN() } : { out: how === "refused" ? "etiuda PermissionDenied\r\n" : key ? secondText(key.rows) : "etiuda ObjectNotFound\r\n" };
+  return how === "deaf" ? { err: NOT_RUN() } : { out: how === "refused" ? "etiuda PermissionDenied\r\n" : how === "there" ? "etiuda InvalidOperation\r\n" : key ? secondText(key.rows) : "etiuda ObjectNotFound\r\n" };
 }
 /* reg.exe as a shell meets it. `registry` is the key as {rows, subkeys}, null where there is none, or a function of
    how many times the key has been asked for. Any other key is not there. With `later`, the look without waiting (execFile)
@@ -859,7 +859,7 @@ function standInReg(registry, page, later) {
       if (b.err) throw b.err;
       return b.out;
     }
-    if (key && key.how) { if (key.how === "off" || key.how === "refused") fail(); throw NOT_RUN(); }
+    if (key && key.how) { if (key.how === "off" || key.how === "refused" || key.how === "there") fail(); throw NOT_RUN(); }
     /* "late" is reg stopped at the reader's timeout, as execFileSync reports one: no exit status, a signal. */
     if (key === "late") { const e = new Error("spawnSync reg.exe ETIMEDOUT"); e.code = "ETIMEDOUT"; e.status = null; e.signal = "SIGTERM"; throw e; }
     if (!key) fail();
@@ -1800,6 +1800,7 @@ function leadReads(shell) {
   /* Whatever pin was kept includes none: policy naming B trusts B alone, the ring's word for A not read in its place. */
   same(one(ringed, policy(leadB)), { catA: "", catB: leadB.public }, "no pin, policy names B, a ring names A");
   same(one(ringed, null), { catA: leadA.public, catB: "" }, "the control, no pin and no policy: the ring decides");
+  same(one(ringed, "late"), { catA: "", catB: "" }, "a read that failed, no pin, a ring names A");
   /* A pin of A and no team file in the folder: trusted with no policy, never while policy has not answered. */
   same(one(bare, null), { catA: leadA.public }, "the control, a pin of A and no team file");
   same(one(bare, "late"), { catA: "" }, "a read that failed, a pin of A and no team file");
@@ -2194,12 +2195,23 @@ async function secondWay(shell) {
     want("looks where reg is " + (how || "there"), looks.join(), looks.join() === wanted);
     stop(d);
   }
-  const no = desk({ how: "refused" });
-  want("refused at the first read is said", seen(no.D), JSON.stringify(seen(no.D).said) === JSON.stringify([EN.missed]));
-  const before = JSON.stringify(seen(no.D).m);
-  look(no, "late");
-  want("a slow look after it changes nothing", seen(no.D).m, JSON.stringify(seen(no.D).m) === before);
-  stop(no);
+  /* THERE AND NOT READ is never no policy and never kept as a good read, whichever way PowerShell ends and whatever a later look meets; a good read
+     after it governs. A person without rights can bring each about. */
+  const shutAll = s => s.m.waiting === true && s.table === "" && s.lead === true && s.door === "waiting" && s.store === false && s.look === true;
+  for (const how of ["refused", "there"]) {
+    const no = desk({ how }), first = seen(no.D);
+    want(how + " at the first read waits and is said", first, shutAll(first) && first.m.unread === how && JSON.stringify(first.said) === JSON.stringify([EN.held]));
+    for (const then of ["late", { how: "deaf" }, { how }, { how: "deaf" }, "late", "late", "late"]) {
+      look(no, then);
+      want(how + ", then " + JSON.stringify(then), seen(no.D), shutAll(seen(no.D)));
+    }
+    look(no, { rows: ROWS });
+    const good = seen(no.D);
+    want("a good read after " + how, good, good.m.managed === true && good.m.waiting !== true && good.table === "microsoft" && good.said.length === 0);
+    look(no, { how });
+    want(how + " after a good read", seen(no.D), seen(no.D).m.managed === true && seen(no.D).m.waiting !== true && JSON.stringify(seen(no.D).said) === JSON.stringify([EN.held]));
+    stop(no);
+  }
   const slow = desk("late"), waits = [seen(slow.D).m.waiting === true];
   for (let i = 0; i < 2; i++) { look(slow, "late"); waits.push(seen(slow.D).m.waiting === true); }
   want("a computer too slow to answer", waits, waits.join() === "true,true,false");
@@ -2233,12 +2245,16 @@ function secondRule() {
   try { problems = await secondWay(null); } catch (e) { problems.push("harness: " + ((e && e.stack) || e)); }
   check(problems.length === 0, "19zd where reg is blocked or switched off the key is read by the second way, every letter whole; where neither can run a person signs in,"
     + " what else policy could forbid stays held and Settings says so; a later answer governs, and a refusal after it holds it: " + (problems.join("; ") || "all"));
-  if (PLANTS_OFF) skip("19zd lifting plant:policy-missed turns 19zd red (ETIUDA_PLANTS=off)");
+  if (PLANTS_OFF) skip("19zd lifting plant:policy-missed or plant:policy-seen-there turns 19zd red (ETIUDA_PLANTS=off)");
   else {
-    const src = liftPlant(SHELL, "policy-missed", "");
-    let p = [];
-    try { p = src ? await secondWay(src) : ["the plant is not on exactly one line"]; } catch (e) { p = ["harness: " + e.message]; }
-    check(!!src && p.length > 0, "19zd lifting plant:policy-missed turns 19zd red: " + p.length + " problem(s)");
+    const still = [];
+    for (const name of ["policy-missed", "policy-seen-there"]) {
+      const src = liftPlant(SHELL, name, "");
+      let p = [];
+      try { p = src ? await secondWay(src) : []; } catch (e) { p = ["harness: " + e.message]; }
+      if (!src || !p.length) still.push(name);
+    }
+    check(still.length === 0, "19zd lifting each of plant:policy-missed and plant:policy-seen-there turns 19zd red: " + (still.join(", ") || "each red"));
   }
   let rule = [];
   try { rule = secondRule(); } catch (e) { rule.push("harness: " + ((e && e.stack) || e)); }
@@ -2257,6 +2273,121 @@ else {
   }
   check(script.includes(none) && !script.includes(R.HEAD + "'") && refusedCall !== script && R.secondAnswer(outs[0]).how === "none" && outs[1] === "etiuda InvalidOperation" && R.secondAnswer(outs[1]).how === "failed",
     "19zf PowerShell, in its constrained language, answers a key that cannot exist as not there, and a call the language refuses as a failure, never a refusal: " + JSON.stringify(outs).slice(0, 160));
+}
+
+/* 19zg: A PERSON WHOSE CERTIFICATE STILL HOLDS KEEPS WORKING WHILE THE KEY IS THERE AND NOT READ, with the team this desk already kept, a restart
+   included; nobody new signs in, nothing is renewed, joined, left or synced; and past the certificate's end the desk stops as at any other end, the
+   account still named, so its own work can be saved. A certificate signed under a root of this leg's own, on a desk started anew for each row. */
+async function certified(shell) {
+  const problems = [], want = (what, got, ok) => { if (!ok) problems.push(what + ": " + JSON.stringify(got)); };
+  const DAY = 86400000, root = crypto.generateKeyPairSync("ed25519"), svc = crypto.generateKeyPairSync("ed25519"), from = Date.now() - 60000;
+  const canon = v => v === null || typeof v !== "object" ? JSON.stringify(v) : Array.isArray(v) ? "[" + v.map(canon).join(",") + "]" : "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}";
+  const sign = (text, k) => crypto.sign(null, Buffer.from(text, "utf8"), k.privateKey).toString("hex");
+  const via = { kind: "etiuda-delegation", format: 1, key: { id: "svc-1", pub: pubHex(svc.publicKey) }, may: ["licence"], from: from - 30 * DAY, until: from + 300 * DAY, sig: { alg: "ed25519", keyId: "root-1" } };
+  via.sig.value = sign("etiuda-delegation\n" + canon(via), root);
+  const certFor = key => {
+    const c = { kind: "etiuda-seat-certificate", format: 1, licence: "a".repeat(32), desk: key, person: "b".repeat(64), mark: "9e".repeat(32), issued: from, until: from + 30 * DAY, via, sig: { alg: "Ed25519", keyId: "svc-1" } };
+    c.sig.value = sign("etiuda-seat-certificate\n" + [1, c.licence, c.desk, c.person, c.mark, c.issued, c.until, "svc-1"].join("\n"), svc);
+    return c;
+  };
+  const src = (shell || SHELL).replace(/const NOTE_ROOT = "[0-9a-f]{64}"/, () => "const NOTE_ROOT = " + JSON.stringify(pubHex(root.publicKey)))
+    .replace('microsoft: Object.freeze({ clientId: ""', () => 'microsoft: Object.freeze({ clientId: "11111111-2222-3333-4444-555555555555"');
+  const signedBytes = load(SRC, ["function canonJson(", "function signedBytesOf("], ["signedBytesOf"], ["crypto", "Buffer"], [crypto, Buffer]).signedBytesOf;
+  const lead = crypto.generateKeyPairSync("ed25519"), pin = { keyId: "quay", public: pubHex(lead.publicKey) }, T = "t-" + hex(8), N = "t-" + hex(8), rt = hex(16), mine = path.join(LAB, "certified-own");
+  const cat = signedBy(signedBytes, { kind: "etiuda-catalog", format: 2, id: "lamp-shop", rev: 3 }, pin, lead.privateKey);
+  fs.mkdirSync(mine, { recursive: true });
+  const relayTo = id => ({ kind: "relay", rt: id, url: "https://etiuda.dev/relay/v1" });
+  const doc = { keys: { eCatalogFolder: mine, eUiLang: "en" }, teamPins: { [T]: pin }, teamPinFrom: { [T]: "invite" }, teamChannel: { [T]: relayTo(rt) } };
+  /* How often a renewal and an invitation's Join reach the service, each stood in at its last step. */
+  const reaches = async D => {
+    D.peek("harnessLaunch = () => false; leavesFirst = async () => true; deskKeyHeld = () => true; storeEndAgain = async () => false; globalThis.reachedHere = []; signinRenewHeld = () => { globalThis.reachedHere.push('renew'); return Promise.reject(new Error('stand-in')); };"
+      + " signinJoinBody = () => { globalThis.reachedHere.push('join'); throw new Error('stand-in'); }; 0");
+    const was = process.platform;
+    Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+    try {
+      await D.peek("signinRenewNow().catch(() => '')");
+      const join = await D.peek("signinJoinNow(0).catch(() => null)");
+      return { asked: D.peek("globalThis.reachedHere.join()"), join };
+    } finally { Object.defineProperty(process, "platform", { value: was, configurable: true }); }
+  };
+  let runs = 0;
+  const start = (reg, env, file) => {
+    const name = "certified-" + (runs++);
+    fs.mkdirSync(path.join(LAB, name), { recursive: true });
+    if (file) fs.writeFileSync(path.join(LAB, name, "signin.json"), file, "utf8");
+    const L = loadDesk(name, env, reg, src);
+    return Object.assign({}, L, L.api);
+  };
+  const seated = asWindows(() => {
+    const D = start(standInReg(null, 65001), doc), me = D.peek("branchIdentity(true)");
+    D.peek("signinState(); signinStore.held = Object.assign({}, signinStore.held, { provider: 'microsoft', seed: '5'.repeat(64), refresh: 'sealed', sub: 'x', seated: true, invited: [{ licence: 'a'.repeat(32), lead: { person: 'b'.repeat(64), name: 'Quay' }, team: "
+      + JSON.stringify(N) + ", until: Date.now() + 9e8 }], cert: " + JSON.stringify(certFor(me.key)) + " }); signinClock = null; signinSave(); 0");
+    return { env: D.envelope(), file: fs.readFileSync(path.join(D.ud, "signin.json"), "utf8") };
+  });
+  const seen = D => asWindows(() => ({ works: D.peek("signinWorksNow()"), v: D.peek("signinView()"), m: D.peek("managedPolicy()"), table: D.peek("Object.keys(SIGNIN_PROVIDERS).join()"), cat: D.peek("catalogLeadOk(" + JSON.stringify(cat) + ")"),
+    page: D.peek("leadsForPage()"), follows: D.peek("relayFollowed(" + JSON.stringify(T) + ")"), door: D.peek("inviteDoor(null)"), store: D.peek("storePolicyNow().on"), ai: D.peek("deskAiConfig()"), said: D.joinView().policySaid || [],
+    row: (D.joinView().leads || [])[0] || {} }));
+  const stop = D => D.peek("joinPolicyAgain && clearTimeout(joinPolicyAgain); signinStopTimer && clearTimeout(signinStopTimer); 0");
+  const plain = asWindows(() => start(standInReg(null, 65001), seated.env, seated.file)), was = seen(plain);
+  want("the control, no policy", was, was.works && was.cat === pin.public && was.follows && was.v.signedIn === "microsoft");
+  const free = await reaches(plain);
+  want("the control, a renewal and a Join", free, free.asked === "renew,join");
+  stop(plain);
+  for (const how of ["refused", "there", "late"]) {
+    const state = { key: how === "late" ? how : { how } }, reg = standInReg(() => state.key, 65001, true);
+    const D = asWindows(() => start(reg, seated.env, seated.file)), s = seen(D);
+    want(how + ": works on, its team's catalog and relay as they were", s, s.works === true && s.v.works === true && s.v.signedIn === "microsoft" && s.cat === pin.public && s.page.some(k => k.public === pin.public) && s.follows === true);
+    want(how + ": nothing else is open", s, s.m.waiting === true && s.table === "" && s.v.offered.length === 0 && s.v.managed.waiting === true && s.v.managed.why === (how === "late" ? "" : how) && s.door === "waiting" && s.store === false && s.ai === null
+      && !s.v.invited && !s.v.own && !s.v.again && s.v.doors.length === 0 && s.row.waiting === true && JSON.stringify(s.said) === JSON.stringify([how === "late" ? EN.unread : EN.held]));
+    const held = await reaches(D);
+    want(how + ": a renewal and a Join", held, held.asked === "" && !!held.join && held.join.refused === "join");
+    /* A join not yet answered is no team kept: neither its lead nor its relay is taken up. */
+    asWindows(() => D.peek("teamPins[" + JSON.stringify(N) + "] = { keyId: 'pier', public: " + JSON.stringify(HEX) + " }; teamPinFrom[" + JSON.stringify(N) + "] = 'invite'; teamChannel[" + JSON.stringify(N) + "] = " + JSON.stringify(relayTo(hex(16)))
+      + "; teamJoin = { team: " + JSON.stringify(N) + ", held: 0, invite: { lead: { keyId: 'pier', public: " + JSON.stringify(HEX) + " }, relay: { rt: " + JSON.stringify(hex(16)) + ", url: 'https://etiuda.dev/relay/v1' } } }; 0"));
+    const joining = asWindows(() => ({ pin: D.peek("pinTrusted(" + JSON.stringify(N) + ")"), here: D.peek("(relayHere() || {}).team"), leads: D.peek("pinnedLeadKeys().map(k => k.public).join()") }));
+    want(how + ": a join not yet answered", joining, joining.pin === null && joining.here === T && joining.leads === pin.public);
+    asWindows(() => D.peek("delete teamPins[" + JSON.stringify(N) + "]; delete teamPinFrom[" + JSON.stringify(N) + "]; delete teamChannel[" + JSON.stringify(N) + "]; teamJoin = null; 0"));
+    /* The team file of the team kept is heeded under the very lead kept, and one naming another lead changes no pin while it waits. */
+    const mirror = asWindows(() => D.peek("relayMirrorOf(" + JSON.stringify(rt) + ")")), other = crypto.generateKeyPairSync("ed25519"), otherLead = { keyId: "mole", public: pubHex(other.publicKey) };
+    const teamOf = (who, key, rev) => signedBy(signedBytes, { format: 1, kind: "etiuda-team", id: T, rev, catalogs: ["lamp-shop"], lead: who, channel: relayTo(rt), sealed: true, exportsSealed: false, epoch: 1, roster: [] }, who, key.privateKey);
+    fs.mkdirSync(mirror, { recursive: true });
+    const heed = file => asWindows(() => { fs.writeFileSync(path.join(mirror, "etiuda-team.json"), JSON.stringify(file), "utf8"); D.peek("teamStamp = ''; 0"); D.heedTeam(); return { pin: D.peek("teamPins[" + JSON.stringify(T) + "].public"), roster: !!D.peek("teamRoster[" + JSON.stringify(T) + "]"), stamp: D.peek("teamStamp") !== "" }; });
+    const theirs = heed(teamOf(otherLead, other, 2)), ours = heed(teamOf(pin, lead, 3));
+    want(how + ": another lead's team file", theirs, theirs.pin === pin.public && !theirs.roster && !theirs.stamp);
+    want(how + ": the kept lead's own team file", ours, ours.pin === pin.public && ours.roster && ours.stamp);
+    /* Past the certificate's end: stopped, the account still named and nothing dropped, and no way in but the settings' answer. */
+    const real = Date.now;
+    Date.now = () => real() + 31 * DAY;
+    try {
+      const e = seen(D);
+      want(how + ": past the certificate's end", e, e.works === false && e.v.works === false && e.v.signedIn === "microsoft" && e.v.offered.length === 0 && e.v.stoppedAt > 0 && e.cat === "" && e.follows === false && asWindows(() => !!D.peek("signinState().held.cert")));
+      state.key = { rows: [["Managed", "REG_DWORD", 1], ["SigninProvider", "REG_SZ", "microsoft"]] };
+      asWindows(() => { D.peek("policyLookLater()"); reg.flush(); });
+      const back = seen(D);
+      want(how + ": the settings read at last", back, back.m.waiting !== true && back.table === "microsoft" && back.v.offered.join() === "microsoft" && back.said.length === 0);
+    } finally { Date.now = real; }
+    stop(D);
+  }
+  return problems;
+}
+{
+  let problems = [];
+  try { problems = await certified(null); } catch (e) { problems.push("harness: " + ((e && e.stack) || e)); }
+  check(problems.length === 0, "19zg while the settings are there and not read, a person whose certificate holds works on with the team kept, through a restart; no sign-in, join, leave, sync or AI is open, and"
+    + " past the certificate's end the desk stops with the account named: " + (problems.join("; ").slice(0, 1800) || "each"));
+  if (PLANTS_OFF) skip("19zg lifting each of its guards turns it red (ETIUDA_PLANTS=off)");
+  else {
+    const lifts = [];
+    for (const [name, line] of [["policy-refused", "  const kept = false, answered = got.how !== \"late\";"], ["pin-waits", "  if (p.waits) return null;"], ["pin-waits-join", "  void 0;"], ["heed-waits", "  void 0;"], ["works-waiting", "  return signinOffered();"],
+      ["view-waiting-joins", "  void 0;"], ["join-waits", "  void 0;"], ["renew-offered", "  void 0;"]]) {
+      const src = liftPlant(SHELL, name, line);
+      if (!src) { lifts.push(name + " not on exactly one line"); continue; }
+      let p = [];
+      try { p = await certified(src); } catch (e) { p = ["harness: " + e.message]; }
+      if (!p.length) lifts.push(name + " lifted and 19zg still green");
+    }
+    check(lifts.length === 0, "19zg lifting each of its guards turns it red: " + (lifts.join("; ") || "each red"));
+  }
 }
 
 try { fs.rmSync(LAB, { recursive: true, force: true }); } catch { /* the temp folder's own to clear */ }
