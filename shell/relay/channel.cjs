@@ -10,7 +10,7 @@
    relay keeps one per chain. A file written again after its deletion names that deletion; where the relay has let the
    deletion go, its keep over, it refuses the name as superseded and says of the deletion's own id that it expired. No blob
    of that chain is served then, so the program forgets the deletion and the file goes at once as the first of a chain of
-   its own, a file of its own place and a desk's copy alike, with no step by anyone (S-readd-late and N3 of the reviews
+   its own, a file of its own place and an invitation's copy alike, with no step by anyone (S-readd-late and N3 of the reviews
    of F1). Where the relay says the deletion was superseded instead, a newer blob of the chain is live, and the file
    waits as any refusal that lifts.
 
@@ -29,7 +29,7 @@
    sequence survive a restart.
 
    ITS OWN BLOBS (board 932 (2)). A blob is passed over in the catch-up as this computer's own only when this computer's own
-   record shows it sent that blob id (the last upload of each path and of each copy), never because its writer is this key:
+   record shows it sent that blob id (the last upload of each path and of each invitation's copy), never because its writer is this key:
    a profile restored with no record fetches the team file and the rest back, and one key on two computers fetches the
    other's uploads. A blob of this key that the record does not show is judged and applied as anyone's is, and once more
    against the record: not later than what this computer last sent for the path, it is older and changes nothing; later,
@@ -39,26 +39,24 @@
    as it did.
 
    AN EPOCH MOVE (F1 of the slice 1 review). The team file of a new epoch carries each remaining desk's wrap of the new key,
-   and at the root it is sealed under that key, which a desk holding only the old one cannot open. So the lead also seals
-   the team file once for each desk its roster names, under a key only the lead and that desk can make: the X25519
-   agreement of the lead's box (the file's lead.box) and the desk's (its roster entry's box), through HKDF bound to this
-   relay, team, lead key, desk and both boxes. Each such copy sits in a place of its own named by that agreement too.
-   What the relay cannot tell: whose a copy is from its place or its bytes, the place being 128 bits of HKDF output only
-   that agreement makes; anything inside a copy; and anything from a fetch, since every desk fetches every blob listed.
-   What it can tell: that a place is a copy of the lead's and how many there are, which its own device list already
-   gives; that a copy pads to the size of the team file at the root; and, since a place stays the same for as long as
-   both boxes do, which place first took a copy just after an enrolment it was told of, or took the lead's deletion just
-   after a withdrawal, and so, by timing, whose that place is. A desk opens only its own, under the pinned lead's signature,
-   takes the team file from it and so its own wrap, and loads what waited for the new key, with no step by anyone. A desk
-   taken off the roster gets no copy of any later file, and its last one is superseded by the lead's signed deletion; and
-   nothing any program sends is sealed under an epoch older than the team file it holds, so the new team file never goes
-   out under the old key. Each shell keeps its box's private key and lends only the agreement (`agree`).
+   and it is sealed under that key, which a desk holding only the old one cannot open. So the lead's upload of the team file
+   carries, after the sealed bytes and under the same signature, one line for each desk it has let in: the key the file is
+   sealed under, sealed for that desk alone (blob.cjs KEY LINES). A line's key and its tag come from the X25519 agreement of the
+   lead's box (the file's lead.box) and the desk's (its roster entry's box), through HKDF bound to this relay, team, lead key,
+   desk, both boxes and the epoch. The lead's other computers have a line of their own, by the agreement of the lead's box with
+   itself, so they reach a newer epoch with no desk left on the roster.
+   What the relay can tell: how many lines the file has, which its own device list already gives. What it cannot: whose a line
+   is, or that two lines of two epochs are one desk's, a tag being HKDF output only that agreement makes; and anything inside one.
+   A desk opens only its own, under the pinned lead's signature. The line's key opens that one file and is kept nowhere: the file,
+   judged as any team file is, gives the desk its own wrap, and what waited for the new key loads, with no step by anyone. A desk
+   taken off the roster has no line in any later file; and nothing any program sends is sealed under an epoch older than the team
+   file it holds, so the new team file never goes out under the old key. Each shell keeps its box's private key and lends only the
+   agreement (`agree`).
 
-   A DESK ADMITTED WHILE OFFLINE (F6). A desk joining by invitation finds its own copy before it holds any team file: its
-   invitation names the lead's box beside the lead's key, so the place and key of its copy are known from the moment it
-   asks. The lead lets the invitation's copy go once the invitation is spent, and the desk, back however long after, opens
-   the newest team file from its own copy, under the pinned lead's signature, as any desk does after a move. The box the
-   signed team file names wins once the desk holds one; the invitation's serves only before that.
+   A DESK ADMITTED WHILE OFFLINE (F6). A desk joining by invitation finds its own line before it holds any team file: its
+   invitation names the lead's box beside the lead's key, so the tag and key of its line are known from the moment it asks. The
+   desk, back however long after, opens the newest team file by that line, under the pinned lead's signature, as any desk does
+   after a move. The box the signed team file names wins once the desk holds one; the invitation's serves only before that.
 
    THE LEAD'S ANSWER. After its one upload, an invitation's session fetches a single blob and nothing else of the team:
    answer:<invitation id>, which the lead writes on its own session, sealed to the desk's box. The desk opens that blob
@@ -90,10 +88,10 @@ const ECHO_MS = 60 * 60 * 1000;
 const BRANCH_PREFIX = "etiuda-desk-branch\n";
 const HEAD_PREFIX = "etiuda-relay-head\n";
 const HELLO_LABEL = "etiuda-relay-hello";
-/* The label of a desk's own copy of the team file: its key and its place from one agreement of two boxes (deskCopyOf). */
-const DESK_COPY_INFO = "etiuda-relay-desk-copy";
-/* The label of the lead's own copy of the team file: its key and its place from the agreement of the lead's box with itself (leadCopyOf). */
-const LEAD_COPY_INFO = "etiuda-relay-lead-copy";
+/* The label of a desk's own line in the team file's upload: its key and its tag from one agreement of two boxes (deskLineOf). */
+const DESK_LINE_INFO = "etiuda-relay-desk-line";
+/* The label of the lead's own line: its key and its tag from the agreement of the lead's box with itself (leadLineOf). */
+const LEAD_LINE_INFO = "etiuda-relay-lead-line";
 /* The label of the lead's answer to one invitation. One key, 32 bytes, and no place id: the blob's id is the invitation's. */
 const ANSWER_INFO = "etiuda-join-answer";
 const ANSWER_NAME = "join-answer.json";
@@ -109,8 +107,8 @@ const FORKS_MAX = 64, FORKS_TO_MAX = 16;
 /* A desk left behind by a handover to a key with a box of its own and the key change after it: what it says once, the
    copywriter's words. Its mirror keeps the last files it opened. */
 const STRANDED_SAID = "The team's keys were replaced while this computer was away, so it can no longer open the team's catalog. Sign in again in the browser to get the new ones. The team leader needs to do nothing. Until then it shows the last revision it received.";
-/* The most keys a batch's invitation places are tried under for a desk's own copy (copiesByWriter). */
-const COPY_WRITERS_MAX = 8;
+/* The most keys this desk does not follow that are kept in mind for having written in the lead's places (noteBehind). */
+const BEHIND_WRITERS_MAX = 8;
 /* The page shows this while a relay request waits. After the one upload the channel says the same line, once, where an
    enrolment fault would have been said. */
 const WAITING_SAID = "Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.";
@@ -264,34 +262,29 @@ function helloBytes(rt, nonce, keyId) {
   return Buffer.from([HELLO_LABEL, rt, nonce, keyId].join("\n") + "\n", "utf8");
 }
 
-/* A desk's own copy of the team file: {id, key}, the 32-hex id of its place (`invite:<id>`, the shape the relay takes
-   from a lead) and the 32-byte key it is sealed under, or null. `dh` is the X25519 agreement of the lead's box and the
-   desk's, which only the lead and that desk can make; an all-zero agreement, a low-order key's, makes nothing. The rest
-   binds it: the relay team, the team, the lead's key id, the lead's box, the desk's id and the desk's box, all public. */
-function deskCopyOf(dh, f) {
-  const d = toBytes(dh);
-  if (!d || d.length !== 32 || d.every(b => b === 0)) return null;
-  if (!table(f) || !HEX32.test(String(f.rt)) || !B.isId(f.teamId) || !B.isId(f.leadKeyId) || !HEX64.test(String(f.leadBox))
-    || !/^k-[0-9a-f]{16}$/.test(String(f.deskId)) || !HEX64.test(String(f.deskBox))) return null;
-  const info = Buffer.from([DESK_COPY_INFO, f.rt, f.teamId, f.leadKeyId, f.leadBox, f.deskId, f.deskBox].join("\n") + "\n", "utf8");
-  const okm = Buffer.from(crypto.hkdfSync("sha256", d, Buffer.alloc(0), info, 48));
-  return { id: okm.subarray(32).toString("hex"), key: okm.subarray(0, 32) };
+/* A desk's own line in the team file's upload: {tag, key}, the 16 bytes that find it among the others and the 32-byte key it is
+   sealed under, or null. `dh` is the X25519 agreement of the lead's box and the desk's, which only the lead and that desk can make;
+   an all-zero agreement, a low-order key's, makes nothing. The rest binds it: the relay team, the team, the lead's key id, the
+   lead's box, the desk's id and box, and the epoch, all public. */
+function deskLineOf(dh, f) {
+  if (!table(f) || !/^k-[0-9a-f]{16}$/.test(String(f.deskId)) || !HEX64.test(String(f.deskBox))) return null;
+  return lineOf(dh, f, DESK_LINE_INFO, [f.deskId, f.deskBox]);
 }
 
-/* THE LEAD'S OWN COPY of the team file (a new place on the wire): {id, key} as a desk's
-   copy is, from the agreement of the lead's box with itself, which only a holder of the lead box's private half can make: the lead's
-   other computers. So the lead's other computer reaches a newer epoch's team file with no desk left on the roster. `dh` is that
-   agreement; an all-zero one makes nothing. The rest binds it: the relay team, the team, the lead's key id and the lead's box. */
-function leadCopyOf(dh, f) {
+/* THE LEAD'S OWN LINE: {tag, key} as a desk's is, from the agreement of the lead's box with itself, which only a holder of the lead
+   box's private half can make: the lead's other computers. */
+function leadLineOf(dh, f) { return lineOf(dh, f, LEAD_LINE_INFO, []); }
+
+function lineOf(dh, f, label, whose) {
   const d = toBytes(dh);
   if (!d || d.length !== 32 || d.every(b => b === 0)) return null;
-  if (!table(f) || !HEX32.test(String(f.rt)) || !B.isId(f.teamId) || !B.isId(f.leadKeyId) || !HEX64.test(String(f.leadBox))) return null;
-  const info = Buffer.from([LEAD_COPY_INFO, f.rt, f.teamId, f.leadKeyId, f.leadBox].join("\n") + "\n", "utf8");
-  const okm = Buffer.from(crypto.hkdfSync("sha256", d, Buffer.alloc(0), info, 48));
-  return { id: okm.subarray(32).toString("hex"), key: okm.subarray(0, 32) };
+  if (!table(f) || !HEX32.test(String(f.rt)) || !B.isId(f.teamId) || !B.isId(f.leadKeyId) || !HEX64.test(String(f.leadBox)) || !isCount(f.epoch)) return null;
+  const info = Buffer.from([label, f.rt, f.teamId, f.leadKeyId, f.leadBox].concat(whose, [String(f.epoch)]).join("\n") + "\n", "utf8");
+  const okm = Buffer.from(crypto.hkdfSync("sha256", d, Buffer.alloc(0), info, B.KEY_BYTES + B.LINE_TAG_BYTES));
+  return { tag: okm.subarray(B.KEY_BYTES), key: okm.subarray(0, B.KEY_BYTES) };
 }
 
-/* The key the lead's answer is sealed under: 32 bytes of HKDF-SHA256 over the same agreement as a desk's copy, salt
+/* The key the lead's answer is sealed under: 32 bytes of HKDF-SHA256 over the same agreement as a desk's line, salt
    empty. `dh` is that agreement; an all-zero agreement makes nothing. The rest binds it to this invitation alone:
    the relay team, the invitation's id, the desk's id, the desk's box and the lead's box, all public. */
 function answerKey(dh, f) {
@@ -330,11 +323,12 @@ function peekBlob(blob, rt, key) {
   try {
     const ct = toBytes(blob.ciphertext), k = toBytes(key);
     const aad = B.aadOf({ relayTeamId: rt, epoch: blob.epoch, id: blob.id, supersedes: blob.supersedes, writerKeyId: blob.writerKeyId, counter: blob.counter });
-    if (!aad || !ct || !k || k.length !== B.KEY_BYTES || ct.length < B.TAG_BYTES || !/^[0-9a-f]{24}$/.test(String(blob.nonce))) return null;
+    const parts = B.linesOf(ct);
+    if (!aad || !parts || !k || k.length !== B.KEY_BYTES || !/^[0-9a-f]{24}$/.test(String(blob.nonce))) return null;
     const d = crypto.createDecipheriv("aes-256-gcm", k, Buffer.from(blob.nonce, "hex"), { authTagLength: B.TAG_BYTES });
     d.setAAD(aad);
-    d.setAuthTag(ct.subarray(ct.length - B.TAG_BYTES));
-    return B.unframe(Buffer.concat([d.update(ct.subarray(0, ct.length - B.TAG_BYTES)), d.final()]));
+    d.setAuthTag(parts.sealed.subarray(parts.sealed.length - B.TAG_BYTES));
+    return B.unframe(Buffer.concat([d.update(parts.sealed.subarray(0, parts.sealed.length - B.TAG_BYTES)), d.final()]));
   } catch { return null; }
 }
 
@@ -549,9 +543,9 @@ function stateOf(x, now) {
   if (table(x.fork) && (x.fork.kind === "later" || x.fork.kind === "two") && B.isId(x.fork.from) && Array.isArray(x.fork.to) && x.fork.to.length && x.fork.to.every(B.isId)) {
     s.fork = { kind: x.fork.kind, from: x.fork.from, to: x.fork.to.slice() };
   }
-  if (table(x.behind)) for (const k of Object.keys(x.behind).slice(-COPY_WRITERS_MAX)) {
+  if (table(x.behind)) for (const k of Object.keys(x.behind).slice(-BEHIND_WRITERS_MAX)) {
     const b = x.behind[k];
-    if (B.isId(k) && table(b) && typeof b.copy === "boolean" && count(b.above)) s.behind[k] = { copy: b.copy, above: b.above };
+    if (B.isId(k) && table(b) && typeof b.lines === "boolean" && count(b.above)) s.behind[k] = { lines: b.lines, above: b.above };
   }
   const sx = x.stranded;
   if (table(sx) && isCount(sx.epoch) && isCount(sx.above) && sx.above > sx.epoch && B.isId(sx.lead) && B.isId(sx.writer)) {
@@ -754,9 +748,9 @@ function createProgram(opts) {
     return pin ? { ok: true } : R("not-enrolled");
   }
 
-  /* LEFT BEHIND: one key this desk does not follow has written in the lead's places, copies among them none of which opened
-     here, and at an epoch it holds no key for. From then it sends nothing under the old epoch, keeps what it has and says
-     so once, until it lands a team file at that epoch or later, follows a handover, or is pinned to another lead. */
+  /* LEFT BEHIND: one key this desk does not follow has written the lead's team file at an epoch this desk holds no key for, with
+     lines in it none of which opens here. From then it sends nothing under the old epoch, keeps what it has and says
+     so once, until the lead it follows signs a team file at a later epoch than it held, it follows a handover, or is pinned to another lead. */
   function rosterNames(keyId) {
     return Object.keys(st.trust).some(e => (st.trust[e].desks || []).concat(st.trust[e].prior || []).some(d => d.keyId === keyId));
   }
@@ -767,18 +761,17 @@ function createProgram(opts) {
     for (const it of items || []) {
       const m = it && it.meta;
       if (!table(m) || !B.isId(m.writer) || isLeadKey(m.writer) || typeof m.pub === "string" || rosterNames(m.writer)) continue;
-      const copy = typeof m.place === "string" && m.place.startsWith("invite:");
-      if (!copy && !(m.place === undefined || m.place === null || m.place === "root")) continue;
-      if (!has(st.behind, m.writer) && Object.keys(st.behind).length >= COPY_WRITERS_MAX) continue;
-      const b = has(st.behind, m.writer) ? st.behind[m.writer] : (st.behind[m.writer] = { copy: false, above: 0 });
-      if (copy) b.copy = true;
+      if (!atRoot(m)) continue;
+      if (!has(st.behind, m.writer) && Object.keys(st.behind).length >= BEHIND_WRITERS_MAX) continue;
+      const b = has(st.behind, m.writer) ? st.behind[m.writer] : (st.behind[m.writer] = { lines: false, above: 0 });
+      if (hasLines(it) && !lineKey(it, ctx)) b.lines = true;
       if (isCount(m.epoch) && m.epoch > top && !(typeof ctx.keyFor === "function" && ctx.keyFor(m.epoch))) b.above = Math.max(b.above, m.epoch);
     }
   }
-  /* Judged once a catch-up has read the whole list, so a copy on a later page is found before this desk is said to be left.
-     A known limit: the desk cannot verify the handover itself, so "left behind" rests on writes only the relay's current lead
-     can make at those places; closing it would take a handover step readable under the old key, a protocol addition not
-     built. A desk taken off the roster at that key change is told the same, which is true for it too. */
+  /* Judged once a catch-up has read the whole list, so a team file on a later page is found before this desk is said to be left.
+     A known limit: the desk can verify neither the handover nor that writer, so the relay alone can bring this about with a file it
+     made up; the next team file of the lead the desk follows ends it. Closing it would take a handover step readable under the old
+     key, a protocol addition not built. A desk taken off the roster at that key change is told the same, which is true for it too. */
   function judgeBehind() {
     if (!pin || st.stranded) return false;
     const top = teamEpoch();
@@ -786,7 +779,7 @@ function createProgram(opts) {
       const b = st.behind[w];
       if (isLeadKey(w) || rosterNames(w) || !top) { delete st.behind[w]; continue; }
       let left = false;
-      left = b.copy && b.above > top; /* plant:stranded-judge */
+      left = b.lines && b.above > top; /* plant:stranded-judge */
       if (!left) continue;
       st.stranded = { epoch: top, above: b.above, lead: pin.lead.keyId, writer: w, seen: false };
       persist();
@@ -1101,7 +1094,7 @@ function createProgram(opts) {
     st.applied[key] = { writer: r.writerKeyId, epoch: r.epoch, counter: r.counter, id: r.id, at: clock(),
       sha: r.kind === "delete" ? null : sha256(Buffer.from(r.body, "utf8")), del: r.kind === "delete" };
     if (r.supersedes) st.applied[key].over = r.supersedes;
-    /* Through a desk's copy: the relay's file at the root is another blob, recorded as sent once it opens (landTeam). */
+    /* Through the lead's own line, its key not held here yet: recorded as sent once it opens under that key (landTeam). */
     if (r.copy === true) st.applied[key].copy = true;
     remember(r.id, r.role === "author" ? { path: r.path, writer: r.writerKeyId, author: true } : { path: r.path, writer: r.writerKeyId });
     if (r.path === TEAM_NAME && r.kind === "file") { st.leadEpoch = Math.max(st.leadEpoch, r.epoch); noteAuthors(r.body); }
@@ -1138,8 +1131,8 @@ function createProgram(opts) {
     const root = edit && !parallel ? rootHere(r, rootName === HEAD_NAME, now, base) : null;
     let here = !!root;
     here = !!root && root.here; /* plant:own-root-newer */
-    /* A desk's copy of a file older than the edit here changes nothing and says nothing: the relay's own blob of the same file, which
-       this computer opens at the root, settles it, said once there. */
+    /* Opened by the lead's own line and older than the edit here, it changes nothing and says nothing: the same blob, opened again once
+       its key is held, settles it, said once there. */
     if (here && r.copy === true) return { ok: true, path: r.path, stale: true, kept: true };
     if (root && root.orders) rootClash(rootName, root.orders, here, root.dropped, root.fork); /* plant:root-clash */
     if (here) { sentFrom(r, key); persist(); return { ok: true, path: r.path, stale: true, kept: true }; } /* plant:own-edit */
@@ -1259,7 +1252,7 @@ function createProgram(opts) {
     const was = has(st.sent, key) ? st.sent[key] : null;
     const rec = { id: r.id, epoch: r.epoch, counter: r.counter, sha: r.kind === "delete" ? null : sha256(Buffer.from(r.body, "utf8")),
       size: Number.isSafeInteger(r.size) && r.size >= 0 ? r.size : 0, del: r.kind === "delete" };
-    /* Taken from the relay, not sent from here: the desks' copies of it are the computer's that sent it (owed). */
+    /* Taken from the relay, not sent from here: the edit that replaces it names that blob. */
     rec.taken = true;
     if (key === pathKey(TEAM_NAME) && r.kind !== "delete") rec.ids = rosterIdsOf(r.body);
     st.sent[key] = rec;
@@ -1274,7 +1267,7 @@ function createProgram(opts) {
     return doc ? onlyIn(rosterOf(doc).map(d => d.deskId), []).slice(0, DROPPED_MAX) : [];
   }
 
-  /* The blob ids this program's record shows it sent: the last upload of each path and of each invitation's or desk's copy. */
+  /* The blob ids this program's record shows it sent: the last upload of each path and of each invitation's copy. */
   function wroteIds() {
     const ids = new Set();
     for (const k of Object.keys(st.sent)) ids.add(st.sent[k].id);
@@ -1344,9 +1337,8 @@ function createProgram(opts) {
       st.counters = B.raiseCounter(st.counters, r.writerKeyId, r.epoch, r.counter);
       /* After a start over, this key's own team file of the same bytes, newer than the one recorded, is the one the relay holds. */
       const mine = has(st.sent, TEAM_NAME) ? st.sent[TEAM_NAME] : null;
-      if (ownOf(ctx, r) && mine && mine.owe === true && later(r, mine)) sentFrom(r, TEAM_NAME);
-      /* The file a desk's copy brought, now opened at the root under its key: that blob is the one the relay serves, so the next
-         edit replaces it. */
+      if (ownOf(ctx, r) && r.copy !== true && prev.copy !== true && mine && mine.owe === true && later(r, mine)) sentFrom(r, TEAM_NAME);
+      /* The file the lead's own line brought, now opened under its key: this computer is in step, and the next edit replaces that blob. */
       else if (ownOf(ctx, r) && r.copy !== true && prev.copy === true && (!mine || later(r, mine))) { sentFrom(r, TEAM_NAME); delete prev.copy; }
       persist();
       return { ok: true, path: TEAM_NAME, same: true };
@@ -1365,7 +1357,7 @@ function createProgram(opts) {
     if (!landed.ok || landed.stale) return landed;
     st.revs = lr.revs;
     keepTrust(t);
-    if (st.stranded && t.epoch >= st.stranded.above) { st.stranded = null; st.behind = {}; } /* plant:stranded-out-recopy */
+    if (st.stranded && t.epoch > st.stranded.epoch) { st.stranded = null; st.behind = {}; } /* plant:stranded-out-recopy */
     persist();
     headAgain(); /* plant:head-again-team */
     if (ctx && typeof ctx.onTeam === "function") {
@@ -1395,94 +1387,70 @@ function createProgram(opts) {
     return t.ok ? t : null;
   }
 
-  /* ---- a desk's own copy of the team file (the header's EPOCH MOVE) ---- */
+  /* ---- a computer's own line in the team file's upload (the header's EPOCH MOVE) ---- */
 
-  function copyFor(ctx, peerBox, leadBox, deskId, deskBox, leadKeyId) {
-    let dh = null;
-    try { dh = ctx.agree(peerBox); } catch { dh = null; }
-    return deskCopyOf(dh, { rt: pin.rt, teamId: pin.teamId, leadKeyId: leadKeyId || pin.lead.keyId, leadBox, deskId, deskBox });
+  const atRoot = m => m.place === undefined || m.place === null || m.place === "root";
+  const boxOf = doc => (table(doc) && table(doc.lead) && HEX64.test(String(doc.lead.box)) ? doc.lead.box : null);
+  function agreed(ctx, box) {
+    try { return ctx.agree(box); } catch { return null; }
   }
 
-  /* On the lead's side: the place and key of its own copy of the team file `doc`, by the agreement of the lead's box with itself. */
-  function ownLeadCopy(doc, ctx) {
-    if (!ctx || typeof ctx.agree !== "function" || !table(doc) || !table(doc.lead) || !HEX64.test(String(doc.lead.box))) return null;
-    let dh = null;
-    try { dh = ctx.agree(doc.lead.box); } catch { dh = null; }
-    return leadCopyOf(dh, { rt: pin.rt, teamId: pin.teamId, leadKeyId: pin.lead.keyId, leadBox: doc.lead.box });
-  }
-
-  /* On the lead's side: one copy for each desk the roster of the team file being sent names, by that entry's own box, and
-     for nobody else, so a desk taken off the roster has none of this file or any later one. */
-  function deskCopies(doc, ctx) {
-    const out = [];
-    if (!ctx || typeof ctx.agree !== "function" || !table(doc.lead) || !HEX64.test(String(doc.lead.box))) return out;
-    for (const r of Array.isArray(doc.roster) ? doc.roster : []) {
+  /* On the lead's side: the lines the team file being sent carries, or null: one for each desk its roster names and has let in, by that
+     entry's own box, and the lead's own; so a desk taken off the roster has none in this file or any later one. None at all where the
+     file is sealed for another epoch than its own, whose key its roster need not be let into. False where the lead's own cannot be made:
+     its box is out of reach, so no desk's can be either. A desk whose own box agrees with nobody is left out alone. */
+  function keyLines(op, me, sealing, ctx) {
+    if (op.invite || op.kind !== "file" || pathKey(op.rel) !== pathKey(TEAM_NAME) || me.place !== "root" || !ctx || typeof ctx.agree !== "function") return null;
+    const t = judgedBytes(op.body), leadBox = t ? boxOf(t.doc) : null;
+    if (!leadBox) return null;
+    if (t.epoch !== sealing.epoch) return null; /* plant:line-epoch */
+    const bound = { rt: pin.rt, teamId: pin.teamId, leadKeyId: me.keyId, leadBox, epoch: sealing.epoch }, rows = [];
+    for (const r of Array.isArray(t.doc.roster) ? t.doc.roster : []) {
       if (!table(r) || !table(r.desk) || !HEX64.test(String(r.desk.box)) || !rosterOf({ roster: [r] }).length) continue;
-      const c = copyFor(ctx, r.desk.box, doc.lead.box, r.desk.id, r.desk.box);
-      if (c) out.push({ id: c.id, key: c.key, desk: r.desk.id }); /* plant:desk-copies */
+      /* Named and not let in: the file holds no key for that desk, so neither does a line. */
+      if (!table(r.wrap) || r.wrap.epoch !== t.epoch) continue; /* plant:line-let-in */
+      const row = deskLineOf(agreed(ctx, r.desk.box), Object.assign({ deskId: r.desk.id, deskBox: r.desk.box }, bound));
+      if (row) rows.push(row); /* plant:desk-lines */
     }
-    return out;
+    const own = leadLineOf(agreed(ctx, leadBox), bound);
+    let held = false;
+    held = !own; /* plant:line-held */
+    if (held) return false;
+    if (own) rows.push(own); /* plant:lead-line */
+    return B.sealLines(rows, sealing.key);
   }
 
-  /* On a desk's side: the place and key of its own copy, from the lead's box in the team file it holds and its own box;
-     before it holds a team file naming one, from the lead's box its invitation names (F6). */
-  function ownCopy(held, ctx) {
+  /* The tag and key of this computer's own line in a blob `m` describes: a desk's by the lead's box in the team file held as the batch
+     began or, before it holds one, the box its invitation names (F6); on the lead's side by the lead's own box. The key id is the
+     blob's writer, so a desk back after a handover finds its line under the key it does not follow yet, where the lead kept its box. */
+  function lineFinder(held, ctx) {
     const self = ctx && ctx.self;
-    if (!self || typeof ctx.agree !== "function" || typeof self.place !== "string" || !self.place.startsWith("desk:")) return null;
-    let box = held && table(held.doc.lead) && HEX64.test(String(held.doc.lead.box)) ? held.doc.lead.box : null;
-    if (!box && HEX64.test(String(ctx.inviteBox))) box = ctx.inviteBox; /* plant:invite-box */
-    return box ? copyFor(ctx, box, box, self.place.slice(5), self.box) : null;
+    if (!pin || !self || typeof ctx.agree !== "function" || typeof self.place !== "string") return () => null;
+    const desk = self.place.startsWith("desk:");
+    let box = held ? boxOf(held.doc) : null;
+    if (desk && !box && HEX64.test(String(ctx.inviteBox))) box = ctx.inviteBox; /* plant:invite-box */
+    /* A profile of the lead's key restored after a move holds no team file: the box it holds itself is the lead's. */
+    if (!desk && HEX64.test(String(self.box))) box = self.box; /* plant:lead-own-fresh */
+    if (!box || (!desk && self.place !== "root")) return () => null;
+    let dh;
+    return m => {
+      if (dh === undefined) dh = agreed(ctx, box);
+      const bound = { rt: pin.rt, teamId: pin.teamId, leadKeyId: m.writer, leadBox: box, epoch: m.epoch };
+      return desk ? deskLineOf(dh, Object.assign({ deskId: self.place.slice(5), deskBox: self.box }, bound)) : leadLineOf(dh, bound);
+    };
   }
-
-  /* On the lead's side: the place and key of each desk's copy the team file it holds names, by the lead's own box, so that the
-     lead's other computer, which cannot open a newer epoch's file at the root, opens the newest one a remaining desk was sent.
-     The file inside is judged as the lead's (openInvited) and lands as the relay's
-     (landTeam), never as this computer's upload. */
-  function leadCopies(held, ctx) {
-    const out = [];
-    const self = ctx && ctx.self;
-    if (!self || self.place !== "root" || typeof ctx.agree !== "function") return out;
-    /* A profile of the lead's key restored after a move holds no team file to read the lead's box from: its own copy is placed by the
-       box it holds itself, which is the lead's. */
-    if (!held || !table(held.doc.lead) || !HEX64.test(String(held.doc.lead.box))) {
-      let mine = null;
-      mine = HEX64.test(String(self.box)) ? ownLeadCopy({ lead: { box: self.box } }, ctx) : null; /* plant:lead-own-fresh */
-      if (mine) out.push({ id: mine.id, key: mine.key, lead: true });
-      return out;
-    }
-    for (const r of Array.isArray(held.doc.roster) ? held.doc.roster : []) {
-      if (!table(r) || !table(r.desk) || !HEX64.test(String(r.desk.box)) || !rosterOf({ roster: [r] }).length) continue;
-      const c = copyFor(ctx, r.desk.box, held.doc.lead.box, r.desk.id, r.desk.box);
-      if (c) out.push({ id: c.id, key: c.key, lead: true });
-    }
-    /* And the lead's own copy, which reaches it with no desk left on the roster. */
-    let own = null;
-    own = ownLeadCopy(held.doc, ctx); /* plant:lead-own-open */
-    if (own) out.push({ id: own.id, key: own.key, lead: true });
-    return out;
+  /* A root blob's lines, and the key of this computer's own among them or null. The key is for opening that one blob: it is kept nowhere. */
+  function linesIn(it) {
+    const parts = it && table(it.meta) && atRoot(it.meta) && it.meta.del !== true ? B.linesOf(toBytes(it.ct)) : null;
+    return parts && parts.count > 0 ? parts : null;
   }
-
-  /* A desk back after a handover and an epoch move: its copy is placed under the new lead's key id, which only the relay's
-     list tells it. So its own copy is looked up under each key the batch shows at an invitation's place that it does not
-     follow yet, with the box it holds; one opens only where the lead kept that box, and is judged as a handed team file. */
-  function copiesByWriter(items, held, ctx) {
-    const out = [];
-    const self = ctx && ctx.self;
-    if (!pin || !self || typeof ctx.agree !== "function" || typeof self.place !== "string" || !self.place.startsWith("desk:")) return out;
-    let box = held && table(held.doc.lead) && HEX64.test(String(held.doc.lead.box)) ? held.doc.lead.box : null;
-    if (!box && HEX64.test(String(ctx.inviteBox))) box = ctx.inviteBox;
-    if (!box) return out;
-    const seen = new Set();
-    for (const it of items || []) {
-      const m = it && it.meta;
-      if (!table(m) || typeof m.place !== "string" || !m.place.startsWith("invite:") || !B.isId(m.writer) || isLeadKey(m.writer) || seen.has(m.writer)) continue;
-      if (seen.size >= COPY_WRITERS_MAX) break;
-      seen.add(m.writer);
-      const c = copyFor(ctx, box, box, self.place.slice(5), self.box, m.writer);
-      if (c) out.push(c); /* plant:copy-by-writer */
-    }
-    return out;
+  const hasLines = it => !!linesIn(it);
+  function lineKey(it, ctx) {
+    const parts = ctx && typeof ctx.row === "function" ? linesIn(it) : null;
+    return parts ? B.openLine(parts, ctx.row(it.meta)) : null;
   }
+  const heldKey = (m, ctx) => (ctx && typeof ctx.keyFor === "function" ? ctx.keyFor(m.epoch) : null);
+  const sameKey = (a, b) => !!a && !!b && toBytes(a).equals(toBytes(b));
 
   /* `answer()`, or `held` while another program holds the mirror's file it reads. */
   function whileHeld(held, answer) {
@@ -1542,7 +1510,7 @@ function createProgram(opts) {
   }
 
   /* Whether this program is behind the relay's team file, and fetching what it needs: a lead blob at a newer epoch than the team file
-     it holds waits for its key, or the mirror's team file came through a desk's copy and its own blob at the root has not opened.
+     it holds waits for its key, or the mirror's team file was opened by the lead's own line and has not opened under its key.
      Behind as well while the file is held, so nothing of the lead's goes out on a guess. */
   function teamBehind() { return whileHeld(true, behindHere); }
   function behindHere() {
@@ -1615,10 +1583,10 @@ function createProgram(opts) {
   }
 
   /* The keys and trust one blob is tried under, in order: the team key of its own epoch under the roster of that epoch (a
-     desk's file needs that roster; the lead's needs only the pin); then, before this program holds that key, the
-     invitation's seal key under the pin alone; on the lead's side, a live invitation's key for a desk not on the roster,
+     desk's file needs that roster; the lead's needs only the pin); then the key of this computer's own line, for a team file of
+     the lead's alone; on the lead's side, a live invitation's key for a desk not on the roster,
      self-certified by the public key the upload carried. */
-  function triesFor(m, ctx) {
+  function triesFor(m, ctx, line) {
     const out = [];
     const key = ctx && typeof ctx.keyFor === "function" ? ctx.keyFor(m.epoch) : null;
     const known = has(st.trust, String(m.epoch));
@@ -1639,7 +1607,8 @@ function createProgram(opts) {
     if (key && grace) out.push({ key, trust: leadTrust(desks.some(d => d.keyId === m.writer) ? desks : desks.concat([grace])), grace: true });
     else if (key && (lead || known)) out.push({ key, trust: leadTrust(desks) });
     else if (key) out.push({ key, refuse: "epoch" });
-    return { tries: out, missing: !key };
+    if (lead && line && !sameKey(line, key)) out.push({ key: line, trust: leadTrust(desks), line: true }); /* plant:own-line */
+    return { tries: out, missing: !key, held: key };
   }
 
   function doorKeyFor(m, ctx) {
@@ -1739,7 +1708,7 @@ function createProgram(opts) {
        the lead's to open; any other program passes over it and says nothing, as it passes over an invitation's place. */
     if (typeof m.pub === "string" && !isLeadKey(m.writer) && !(ctx && Array.isArray(ctx.inviteKeys))
       && !(has(st.trust, String(m.epoch)) && st.trust[m.epoch].desks.some(d => d.keyId === m.writer))) { unpend(m.id); return null; } /* plant:request-pass */
-    const t = triesFor(m, ctx);
+    const t = triesFor(m, ctx, isLeadKey(m.writer) ? lineKey(it, ctx) : null);
     let last = null;
     for (const x of t.tries) {
       if (x.refuse) { last = R(x.refuse); break; }
@@ -1747,13 +1716,17 @@ function createProgram(opts) {
       /* The request, or its own deletion when the desk that asked withdraws it. */
       if (r.ok && x.asked && !((r.kind === "delete" || (r.kind === "file" && Buffer.byteLength(r.body, "utf8") <= INVITE_UPLOAD_MAX)) /* plant:e4-lead-withdraw */
         && r.path.toLowerCase() === ("desks/" + m.writer + "/join.json").toLowerCase())) { last = R("outside-place"); break; }
+      /* A line's key opens a team file and nothing else. */
+      if (r.ok && x.line && (r.kind !== "file" || r.path !== TEAM_NAME)) { last = R("outside-place"); break; } /* plant:line-team-only */
+      /* The lead's own computer still wants the key itself: that blob waits for it, and is opened again under it. */
+      if (r.ok && x.line && ctx.self.place === "root") { r.copy = true; if (t.held) triedUnder.set(m.id, sha256(toBytes(t.held))); }
       if (r.ok) { r.size = blob.ciphertext.length; return { it, r }; }
       last = r;
       if (r.reason !== "bad-signature") break;
     }
     let wrongKey = false;
     wrongKey = isLeadKey(m.writer) && !!last && last.reason === "bad-signature"; /* plant:lead-key-wrong */
-    if (wrongKey) triedUnder.set(m.id, sha256(toBytes(t.tries[t.tries.length - 1].key)));
+    if (wrongKey && t.held) triedUnder.set(m.id, sha256(toBytes(t.held)));
     if ((t.missing || wrongKey) && signedUpload(it) && (!last || last.reason === "bad-signature")) {
       if (!mayPark(it)) { unpend(m.id); dropSaid("a file from " + m.writer, R("epoch")); return null; } /* plant:pending-roster */
       pend(it, floors0); return null; /* plant:pending-sig */
@@ -1765,13 +1738,11 @@ function createProgram(opts) {
     return null;
   }
 
-  /* AN INVITATION'S OWN PLACE (the joining bootstrap, slice 3'wrap in small), AND A DESK'S OWN COPY: what the lead sealed
-     under one invitation's key alone, or under one desk's copy key alone, the team file for the desk that holds that key to
-     read before it holds the team key of the file's epoch. The relay can tell the two apart, an invitation's place being
-     an id on its own list of invitations, but not whose a desk's copy is (the header's EPOCH MOVE). A program that holds
-     neither key for that place passes over it and says nothing: it is not its file, and one it cannot open there is
-     expected. The desk that holds it opens it under that key and the pinned lead's signature alone, and takes from it the
-     team file and nothing else; a deletion there is the relay's keep for the copy, never applied to the mirror. */
+  /* AN INVITATION'S OWN PLACE (the joining bootstrap, slice 3'wrap in small): what the lead sealed under one invitation's key alone,
+     the team file for the desk that holds that key to read before it holds the team key of the file's epoch. A program that does not
+     hold that key passes over it and says nothing. The desk that holds it opens it under that key and the pinned lead's signature
+     alone, and takes from it the team file and nothing else; a deletion there is the relay's keep for the copy, never applied to the
+     mirror. */
   function openInvited(it, blob, floors, ctx) {
     const m = it.meta;
     const seal = sealOf(m.place.slice(7), ctx);
@@ -1780,12 +1751,11 @@ function createProgram(opts) {
     const r = judge(blob, leadTrust([]), m.epoch, seal.key, floors);
     if (!r.ok) { dropSaid(seal.what, r); return null; } /* plant:invite-judge */
     if (r.kind !== "file" || r.path !== TEAM_NAME) { dropSaid(seal.what, R("outside-place")); return null; }
-    if (seal.lead === true) r.copy = true;
     return { it, r };
   }
-  /* A team file from a key this program does not follow yet: the root file, or this desk's own copy, of a lead the pinned
-     key's genuine handovers lead to. The blob is opened under the team key, or the copy's, only to read whom the file names
-     as its lead; it counts only where that file passes teamJudged as handed on, names its writer as the lead, and the blob
+  /* A team file from a key this program does not follow yet: the root file, or an invitation's copy, of a lead the pinned
+     key's genuine handovers lead to. The blob is opened under the team key, the desk's own line's or the invitation's, only to read
+     whom the file names as its lead; it counts only where that file passes teamJudged as handed on, names its writer as the lead, and the blob
      then passes openBlob under that lead's key. Null for anything else. */
   function handedOne(it, floors0, ctx) {
     const m = it && it.meta;
@@ -1796,11 +1766,14 @@ function createProgram(opts) {
     }
     const blob = envelopeOf(it);
     if (!blob) return null;
-    let key = null;
-    if (typeof m.place === "string" && m.place.startsWith("invite:")) { const s = sealOf(m.place.slice(7), ctx); key = s ? s.key : null; }
-    else if (m.place === undefined || m.place === null || m.place === "root") key = ctx && typeof ctx.keyFor === "function" ? ctx.keyFor(m.epoch) : null;
-    if (!key) return null;
-    const peek = peekBlob(blob, pin.rt, key);
+    const keys = [];
+    if (typeof m.place === "string" && m.place.startsWith("invite:")) { const s = sealOf(m.place.slice(7), ctx); keys.push(s ? s.key : null); }
+    else if (atRoot(m)) {
+      keys.push(heldKey(m, ctx));
+      if (ctx && ctx.self && ctx.self.place !== "root") keys.push(lineKey(it, ctx)); /* plant:line-by-writer */
+    }
+    let key = null, peek = null;
+    for (const k of keys) if (k && !peek) { key = k; peek = peekBlob(blob, pin.rt, k); }
     if (!peek || peek.kind !== "file" || peek.path !== TEAM_NAME) return null;
     let doc = null;
     try { doc = JSON.parse(peek.body.replace(/^\uFEFF/, "")); } catch { return null; }
@@ -1816,10 +1789,6 @@ function createProgram(opts) {
   function sealOf(id, ctx) {
     if (!ctx) return null;
     if (ctx.inviteSeal && ctx.inviteId === id) return { key: ctx.inviteSeal, what: "a file in this desk's invitation" };
-    if (ctx.own && ctx.own.id === id) return { key: ctx.own.key, what: "this desk's own copy of the team file" }; /* plant:own-copy */
-    const found = Array.isArray(ctx.owned) ? ctx.owned.find(c => c.id === id) : null;
-    if (found && found.lead === true) return { key: found.key, what: "a desk's copy of the team file", lead: true };
-    if (found) return { key: found.key, what: "this desk's own copy of the team file" };
     return null;
   }
 
@@ -1857,10 +1826,8 @@ function createProgram(opts) {
     /* A catch-up page: `whole` false where more of the list follows, true on the short page that ends the catch-up. */
     const look = page && typeof page.whole === "boolean" ? page : null;
     const held = trustFromMirror();
-    /* A desk's own copy is named once a batch, from the team file it holds as the batch begins. */
-    let leadOwned = [];
-    leadOwned = leadCopies(held, ctx0); /* plant:lead-copies */
-    const ctx = ctx0 ? Object.assign({}, ctx0, { own: ownCopy(held, ctx0), owned: copiesByWriter(items, held, ctx0).concat(leadOwned) }) : ctx0;
+    /* A computer's own line is named by the team file it holds as the batch begins. */
+    const ctx = ctx0 ? Object.assign({}, ctx0, { row: lineFinder(held, ctx0) }) : ctx0;
     const floors0 = Object.assign({}, st.counters);
     const lead = [], rest = [];
     for (const it of items || []) {
@@ -1908,11 +1875,9 @@ function createProgram(opts) {
         const was = pinNow();
         const landed = landTeam(c.x.r, ctx); /* plant:team-first */
         unpend(c.x.r.id);
+        if (landed.ok && c.x.r.copy === true) pend(c.x.it, floors0); /* plant:lead-line-waits */
         if (landed.ok) {
           if (!landed.same && !landed.stale && !out.team) { out.team = true; out.applied.push(TEAM_NAME); }
-          /* A desk's copy settles nothing at the root: the relay's own blob of the file, later in the order by its counter, is still
-             landed, and recorded as sent. */
-          if (c.x.r.copy === true) continue;
           top = topTeam = c.x;
           break;
         }
@@ -1922,11 +1887,12 @@ function createProgram(opts) {
       /* A team file passed over for a newer one still used this key's counter. */
       for (const x of teams) if (x !== top && ownOf(ctx, x.r)) noteOwn(x.r);
     };
-    /* An invitation's place and a desk's own copy first: the team file either brings is landed, and its key heeded, before
-       the lead's other blobs are opened, so those sealed under that key open in this pass rather than wait to be fetched again. */
-    const placed = [];
+    /* An invitation's place, and a team file only this computer's own line opens, first: the team file either brings is landed, and its
+       key heeded, before the lead's other blobs are opened, so those sealed under that key open in this pass rather than wait to be
+       fetched again. */
+    const placed = [], byLine = new Set(lead.filter(it => { const k = lineKey(it, ctx); return !!k && !sameKey(k, heldKey(it.meta, ctx)); }));
     let first = () => false;
-    first = it => typeof it.meta.place === "string" && it.meta.place.startsWith("invite:"); /* plant:copy-first */
+    first = it => byLine.has(it) || (typeof it.meta.place === "string" && it.meta.place.startsWith("invite:")); /* plant:line-first */
     for (const it of lead) { if (first(it)) { const x = openOne(it, floors0, ctx); if (x) placed.push(x); } }
     landTop(placed);
     const opened = [];
@@ -2067,7 +2033,7 @@ function createProgram(opts) {
   /* What this program owes the relay from its own place: each whole file whose bytes differ from the last it sent, and a
      deletion for each it sent that is gone. Two paths that differ only in case are one file: the first listed is sent,
      and each other is said once as staying on this computer. On the lead's side, the team file once more under each live
-     invitation's key, and once more for each desk its roster names, under that desk's copy key. */
+     invitation's key. */
   function owed(me, ctx) {
     const ops = [];
     if (!pin || !me) return ops;
@@ -2122,32 +2088,17 @@ function createProgram(opts) {
       if (marked.has(rel)) continue;
       ops.push({ rel, kind: "delete", body: "", sha: null }); /* plant:out-delete */
     }
-    const agrees = !!ctx && typeof ctx.agree === "function";
-    if (me.place === "root" && ctx && (Array.isArray(ctx.inviteKeys) || agrees)) {
-      const bytes = here.has(TEAM_NAME) ? io.read(TEAM_NAME) : null;
-      const held = bytes ? judgedBytes(bytes) : null;
-      let self = [];
-      self = held && agrees && ownLeadCopy(held.doc, ctx) ? [ownLeadCopy(held.doc, ctx)] : []; /* plant:lead-own-copy */
-      /* A team file this computer took from the relay, sent by its other computer, has its desks' copies and the lead's own from
-         that computer: none go from here, and none of this computer's earlier copies are let go meanwhile. An invitation's copy
-         still goes, the invitation being this computer's. */
-      const tsent = has(st.sent, pathKey(TEAM_NAME)) ? st.sent[pathKey(TEAM_NAME)] : null;
-      let ours = true;
-      ours = !(bytes && tsent && tsent.taken === true && tsent.sha === sha256(bytes)); /* plant:copies-from-sender */
-      const copies = (Array.isArray(ctx.inviteKeys) ? ctx.inviteKeys : []).concat(held && ours ? deskCopies(held.doc, ctx) : [], ours ? self : []);
+    if (me.place === "root" && ctx && Array.isArray(ctx.inviteKeys)) {
+      const bytes = here.has(TEAM_NAME) ? io.read(TEAM_NAME) : null, sha = bytes ? sha256(bytes) : null;
       const live = new Set();
-      for (const k of copies) {
+      for (const k of ctx.inviteKeys) {
         live.add(k.id);
         const was = has(st.sentInv, k.id) ? st.sentInv[k.id][TEAM_NAME] : null;
-        if (!bytes) continue;
-        const sha = sha256(bytes);
-        if (!was || was.del || was.sha !== sha || was.owe === true)
+        if (bytes && (!was || was.del || was.sha !== sha || was.owe === true))
           ops.push({ rel: TEAM_NAME, kind: "file", body: bytes.toString("utf8"), sha, invite: k, place: "invite:" + k.id });
       }
-      /* An invitation no longer live, its desk enrolled or the invitation dropped, or a desk the roster no longer names: its
-         copy superseded by a deletion. Where desks have copies, never while the lead's own team file does not read, so no
-         desk's copy is let go for want of it. */
-      if ((!agrees || held) && ours) for (const id of Object.keys(st.sentInv)) {
+      /* An invitation no longer live, its desk enrolled or the invitation dropped: its copy superseded by a deletion. */
+      for (const id of Object.keys(st.sentInv)) {
         const was = st.sentInv[id][TEAM_NAME];
         if (!live.has(id) && was && !was.del)
           ops.push({ rel: TEAM_NAME, kind: "delete", body: "", sha: null, invite: { id, key: null }, place: "invite:" + id }); /* plant:invite-drop */
@@ -2212,15 +2163,18 @@ function createProgram(opts) {
   }
 
   /* A file owed, sealed and signed: the next counter, the blob it replaces named so the relay keeps one per chain.
-     An invitation upload retried after a lost reply is sealed under that upload's id. */
-  function sealOut(op, me, sealing) {
+     An invitation upload retried after a lost reply is sealed under that upload's id. The lead's team file carries its computers'
+     lines, made from `ctx0`'s agreement; null where they cannot be made now, and it must not go without them. */
+  function sealOut(op, me, sealing, ctx0) {
+    const lines = keyLines(op, me, sealing, ctx0);
+    if (lines === false) return null;
     const was = lastSent(op);
     let held = null;
     held = op.byInvite ? lostBlob(op.inviteId) : null; /* plant:lost-id */
     const blob = B.seal({ relayTeamId: pin.rt, epoch: sealing.epoch, teamKey: sealing.key, writer: { keyId: me.keyId, privateKey: me.privateKey },
       path: op.rel, body: op.body, counter: nextCounter(), place: op.place ? null : me.place, kind: op.kind,
       supersedes: op.supersedes !== undefined ? op.supersedes : (was ? was.id : null),
-      id: op.id || held || null });
+      id: op.id || held || null, lines });
     if (op.place) blob.place = op.place;
     if (op.rel === TEAM_NAME && typeof op.body === "string") {
       try {
@@ -2293,7 +2247,7 @@ function createProgram(opts) {
     if (waits) {
       if (waiting.get(key) !== r.reason) {
         waiting.set(key, r.reason);
-        say((op.invite ? "a copy of " + op.rel + " for one desk or invitation" : op.rel) + " waits, and goes once this lifts: " + saidOf(r.reason, r.said));
+        say((op.invite ? "a copy of " + op.rel + " for one invitation" : op.rel) + " waits, and goes once this lifts: " + saidOf(r.reason, r.said));
       }
       return true;
     }
@@ -2618,8 +2572,8 @@ function createProgram(opts) {
    X25519 public key as 64 hex; pin() as {teamId, rt, lead}; keyFor(epoch) a team key or null; sealEpoch() the epoch to seal
    under; invite() on a desk joining at the door as {door, box, inv}, box the lead's box as 64 hex; inviteKeys() on the lead's side, the live
    invitations as {id, key}; agree(box) the 32-byte X25519 agreement of this program's own box with another's, given as 64
-   hex, or null: the lead's with a desk's, a desk's with the lead's, for a desk's own copy of the team file and for the
-   lead's answer; sealEdition(text) a catalog's text as the mirror keeps the team's editions, or null while it cannot; reads() on a desk, true while it holds the team's key and its request still waits; onAnswer(answer) on a desk, "joined" or "refused", once the lead's answer opens; request(method,
+   hex, or null: the lead's with a desk's, a desk's with the lead's, for a desk's own line in the team file and for the
+   lead's answer; agreement(), where given, that same function for one whole upload or batch, or null while the box is out of reach; sealEdition(text) a catalog's text as the mirror keeps the team's editions, or null while it cannot; reads() on a desk, true while it holds the team's key and its request still waits; onAnswer(answer) on a desk, "joined" or "refused", once the lead's answer opens; request(method,
    url, headers, body) answering {status, header(name), bytes} and throwing where the relay does not answer; connect(url,
    headers, {message, close}) a socket or null; write(abs, text) the shell's atomic write; say(line); onTeam() after a team
    file lands; onRemoved() once, when the relay refuses this desk as removed and the shell is listening, after which
@@ -2683,8 +2637,11 @@ function createChannel(opts) {
   function ctx() {
     const inv = typeof o.invite === "function" ? o.invite() : null;
     const who = typeof o.agree === "function" ? me() : null;
+    let one;
     return {
-      agree: typeof o.agree === "function" ? peer => o.agree(peer) : null,
+      /* Asked for once a context, so all it is used for stands or falls together. */
+      agree: typeof o.agreement === "function" ? peer => { if (one === undefined) one = o.agreement() || null; return one ? one(peer) : null; } /* plant:agree-once */
+        : typeof o.agree === "function" ? peer => o.agree(peer) : null,
       self: who && typeof who.place === "string" ? { place: who.place, box: typeof who.box === "string" ? who.box : "" } : null,
       mine: mineId(),
       sealEdition: typeof o.sealEdition === "function" ? text => o.sealEdition(text) : null,
@@ -3300,7 +3257,7 @@ function createChannel(opts) {
   /* What a file owed is sealed under: the team key of the newest epoch held; before that, on a desk joining by invitation,
      its one request under the invitation's key at the lead's newest epoch the relay listed. Under a team key, never an
      epoch older than the team file this program holds (`floor`), so a desk taken off at that file's move, holding the old
-     key, opens nothing sent after it, the new team file above all. A copy in an invitation's or a desk's own place goes as
+     key, opens nothing sent after it, the new team file above all. A copy in an invitation's own place goes as
      it is: nobody else holds its key, and the deletion that lets one go names only the team file and carries no body.
      Null: it waits. */
   function sealingFor(op, who, floor) {
@@ -3327,7 +3284,8 @@ function createChannel(opts) {
   /* One file owed, sealed, held to the limits and put: {ok}; {lim} where a limit held it; {r, why, blob} where the relay
      did not take it. The blob stays, so a retry the relay already holds can be recorded as sent. `put` sends it, authed where not named. */
   async function upload(op, who, sealing, put) {
-    const blob = prog.sealOut(op, who, sealing);
+    const blob = prog.sealOut(op, who, sealing, ctx());
+    if (!blob) return { lines: false };
     const lim = prog.allowUpload(blob, who.keyId);
     if (!lim.ok) return { lim };
     const meta = { v: 1, id: blob.id, supersedes: blob.supersedes, epoch: blob.epoch, writer: blob.writerKeyId, counter: blob.counter,
@@ -3379,7 +3337,7 @@ function createChannel(opts) {
     behindNow = who.place === "root" && prog.teamBehind(); /* plant:behind-hold */
     for (const op of prog.owed(who, ctx())) {
       if (behindNow) continue;
-      /* A copy of the team file, a desk's or an invitation's, goes only once the team file at the root is the relay's, in this pass
+      /* An invitation's copy of the team file goes only once the team file at the root is the relay's, in this pass
          or before: never one the relay refused or has not taken (a fork, or behind), so a desk taken off on the lead's other computer
          is handed no key of it. */
       let held = false;
@@ -3399,6 +3357,8 @@ function createChannel(opts) {
       if (sealing.byInvite) op.inviteId = ctx().inviteId;
       let u = await upload(op, who, sealing);
       if (u.why && u.why.reason === "superseded" && await lapsed(op)) u = await upload(op, who, sealing); /* plant:unchain */
+      /* The team file waits for its lines, and all after it, sealed for a key only those lines hand out; both go at the next cycle. */
+      if (u.lines === false) { sayOnce("the team file waits: this computer's key could not be read for the lines it carries"); return { ok: false, reason: "lines" }; }
       if (u.ok) { floorlessFile = null; floorlessTries = 0; room(""); continue; }
       if (u.lim) { if (u.lim.reason === "rate") { if (sawReplay) scheduleCounterRetry(); return u.lim; } room(u.lim.reason); prog.refusedOut(op, u.lim); continue; }
       /* door-full here is a door request sent late while the door is full, asked again at the next cycle as a rate is. */
@@ -3954,11 +3914,11 @@ function createChannel(opts) {
 
 module.exports = {
   HEAD_AHEAD_MS, headEditions, SAID_HERE,
-  TEAM_NAME, ECHO_MS, BRANCH_PREFIX, HEAD_PREFIX, DESK_COPY_INFO, ANSWER_INFO, ANSWER_NAME, INVITE_UPLOAD_MAX,
+  TEAM_NAME, ECHO_MS, BRANCH_PREFIX, HEAD_PREFIX, DESK_LINE_INFO, LEAD_LINE_INFO, ANSWER_INFO, ANSWER_NAME, INVITE_UPLOAD_MAX,
   SESSION_KEEP_MS, REMOVED_KEEP_MS, REMOVED_CLOCK_AHEAD_MS, WAITING_SAID, FORK_SAID, STRANDED_SAID, LAPSE_STATES, RELAY_CHALLENGE_MS,
   lapseKept, lapseStep,
   DOOR_SEAL_INFO, DOOR_HELLO_LABEL, doorSealKey, doorHelloBytes,
-  pathKey, canon, signedBytes, helloBytes, deskCopyOf, leadCopyOf, answerKey, relayOf, rosterOf, branchIdOf, inPlace, diskIO, writeWhole, stateOf,
+  pathKey, canon, signedBytes, helloBytes, deskLineOf, leadLineOf, answerKey, relayOf, rosterOf, branchIdOf, inPlace, diskIO, writeWhole, stateOf,
   inviteRefusedSignedBytes: B.inviteRefusedSignedBytes, inviteRefusedGenuine: B.inviteRefusedGenuine,
   createProgram, createChannel, newestEdition, authorsOf: B.authorsOf,
   /* The two signature kinds, each under its own prefix, so neither verifies as the other (E5). */

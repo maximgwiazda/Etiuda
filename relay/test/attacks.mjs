@@ -246,7 +246,7 @@ function e2eDesk(id, fileName) {
   }, true];
 }
 
-/* M1's boxes, agreements, desk copies and wraps, in the contract's bytes (An epoch move). */
+/* M1's boxes, agreements, desk lines and wraps, in the contract's bytes (An epoch move). */
 const X25519_SPKI = Buffer.from("302a300506032b656e032100", "hex");
 function box() {
   const p = crypto.generateKeyPairSync("x25519");
@@ -263,11 +263,11 @@ function agree(privateHex, peerHex) {
     return null;
   }
 }
-function copyOf(agreement, f) {
+function lineOf(agreement, f) {
   if (!agreement || agreement.every(function (b) { return b === 0; })) return null;
-  const info = Buffer.from(["etiuda-relay-desk-copy", f.relayTeamId, f.teamId, f.leadKeyId, f.leadBox, f.deskId, f.deskBox].join("\n") + "\n", "utf8");
+  const info = Buffer.from(["etiuda-relay-desk-line", f.relayTeamId, f.teamId, f.leadKeyId, f.leadBox, f.deskId, f.deskBox, f.epoch].join("\n") + "\n", "utf8");
   const okm = Buffer.from(crypto.hkdfSync("sha256", agreement, Buffer.alloc(0), info, 48));
-  return { id: okm.subarray(32).toString("hex"), key: okm.subarray(0, 32) };
+  return { tag: okm.subarray(32), key: okm.subarray(0, 32) };
 }
 function wrapKey(key, boxPublic, teamId, epoch, deskId) {
   const e = box();
@@ -1409,18 +1409,24 @@ function attacks() {
       try { held = JSON.parse(t.readMirror("etiuda-team.json")); } catch (e) { held = null; }
       const reached = !!held && held.epoch === 2 && t.readMirror("lane.ec") === "edition two"
         && t.readMirror("after.ec") === "written after the move";
+      /* The old team key, and whatever a line gives by any agreement the desk taken off can make, bound to any desk of its old roster. */
       const tries = [k1];
-      doc1.roster.forEach(function (e) {
-        const f = { relayTeamId: rt, teamId: teamId, leadKeyId: lead.keyId, leadBox: lb.public, deskId: e.desk.id, deskBox: e.desk.box };
-        [agree(gb.private, lb.public), agree(gb.private, e.desk.box)].forEach(function (a) {
-          const c = copyOf(a, f);
-          if (c) tries.push(c.key);
+      let lines = 0, named = 0;
+      (after || []).forEach(function (b) {
+        lines += wire.splitLines(b.ciphertext).lines.length;
+        doc1.roster.forEach(function (e) {
+          const f = { relayTeamId: rt, teamId: teamId, leadKeyId: lead.keyId, leadBox: lb.public, deskId: e.desk.id, deskBox: e.desk.box, epoch: b.epoch };
+          [agree(gb.private, lb.public), agree(gb.private, e.desk.box)].forEach(function (a) {
+            const row = lineOf(a, f), key = row ? wire.lineKey(b.ciphertext, row) : null;
+            named += row ? 1 : 0;
+            if (key) tries.push(key);
+          });
         });
       });
       const opened = (after || []).filter(function (b) {
         return tries.some(function (k) { return opensUnder(Object.assign({ relayTeamId: rt }, b), k); });
       }).length;
-      return !!first && before && !!after && after.length >= 4 && reached && tries.length === 5 && opened === 0
+      return !!first && before && !!after && after.length === 3 && lines >= 1 && reached && named === 12 && tries.length === 1 && opened === 0
         && refused(helloAs(t, rt, gone), "removed");
     }, true],
     ["S2-place-relay", "an upload into a desk's place is kept only for that enrolled key, and a refused blob is not listed", function (create) {
