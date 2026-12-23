@@ -21507,7 +21507,7 @@ What is typed here stays in this browser.`;
     });
     return n;
   }
-  var CAT_MAPS = ["catLabels", "catLabelsPl", "catRoles", "catIcons", "catColors"];
+  var CAT_MAPS = ["catRoles", "catIcons", "catColors"];
   function rekeyOldShelves(cats2) {
     const to = (k) => k && !cats2[k] && cats2["t-" + k] ? "t-" + k : k;
     let n = 0;
@@ -21519,7 +21519,7 @@ What is typed here stays in this browser.`;
     };
     (pack.custom || []).forEach(move);
     Object.keys(pack.overrides || {}).forEach((id) => move(pack.overrides[id]));
-    CAT_MAPS.forEach((name) => {
+    CAT_MAPS.concat(Object.keys(pack).filter((f) => f.startsWith("catLabels"))).forEach((name) => {
       const o = pack[name] || {};
       Object.keys(o).forEach((k) => {
         const k2 = to(k);
@@ -42153,7 +42153,7 @@ What is typed here stays in this browser.`;
   var ownLayers = () => [E_NS].concat(eLayers().filter((ns) => ns !== E_NS));
   var bagHolds = (v) => !!v && typeof v === "object" && Object.keys(v).length > 0;
   var CAT_BAGS = ["customCats", "catLabels", "catLabelsPl", "catIcons", "catColors", "catRoles"];
-  var unfiledCat = (p, filed) => bagHolds(p.removedCats) || CAT_BAGS.some((b) => Object.keys(p[b] || {}).some((k) => !filed.has(k)));
+  var unfiledCat = (p, filed) => bagHolds(p.removedCats) || CAT_BAGS.concat(Object.keys(p).filter((f) => f.startsWith("catLabels:"))).some((b) => Object.keys(p[b] || {}).some((k) => !filed.has(k)));
   var orderMoved = (ns) => ns === eLayer() && (!cardOrderIsBase() || intentOrder.some((v, i) => i > 0 && v < intentOrder[i - 1]));
   var OWN_STAYS = [
     ["scenarios", (x) => !x.whole && [x.p.intentCustom, x.p.intentOverrides, x.p.intentRemoved].some(bagHolds)],

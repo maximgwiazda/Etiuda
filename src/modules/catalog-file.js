@@ -1095,7 +1095,7 @@ const ownLayers=()=>[E_NS].concat(eLayers().filter(ns=>ns!==E_NS));
    `filed` the categories its file names; `whole` a loose layer with replies of its own, whose words are all in its file. */
 const bagHolds=v=>!!v && typeof v==="object" && Object.keys(v).length>0;
 const CAT_BAGS=["customCats","catLabels","catLabelsPl","catIcons","catColors","catRoles"];
-const unfiledCat=(p,filed)=>bagHolds(p.removedCats) || CAT_BAGS.some(b=>Object.keys(p[b]||{}).some(k=>!filed.has(k)));
+const unfiledCat=(p,filed)=>bagHolds(p.removedCats) || CAT_BAGS.concat(Object.keys(p).filter(f=>f.startsWith("catLabels:"))).some(b=>Object.keys(p[b]||{}).some(k=>!filed.has(k)));
 // The desk fills both orders in by itself, so only the layer in use can tell that they were moved.
 const orderMoved=ns=>ns===eLayer() && (!cardOrderIsBase() || intentOrder.some((v,i)=>i>0 && v<intentOrder[i-1]));
 const OWN_STAYS=[

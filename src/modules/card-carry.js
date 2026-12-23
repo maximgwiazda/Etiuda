@@ -59,14 +59,14 @@ function rekeyOldCards(list,alive){
 }
 /* The same conversion makes each category key the shelf "t-" + key, so a layer naming the old
    key follows it wherever the new catalog has that shelf and not the key. */
-const CAT_MAPS=["catLabels","catLabelsPl","catRoles","catIcons","catColors"];
+const CAT_MAPS=["catRoles","catIcons","catColors"];
 function rekeyOldShelves(cats){
   const to=k=>(k && !cats[k] && cats["t-"+k]) ? "t-"+k : k;
   let n=0;
   const move=m=>{ if(m && m.c && to(m.c)!==m.c){ m.c=to(m.c); n++; } };
   (pack.custom||[]).forEach(move);
   Object.keys(pack.overrides||{}).forEach(id=>move(pack.overrides[id]));
-  CAT_MAPS.forEach(name=>{
+  CAT_MAPS.concat(Object.keys(pack).filter(f=>f.startsWith("catLabels"))).forEach(name=>{
     const o=pack[name]||{};
     Object.keys(o).forEach(k=>{
       const k2=to(k);
