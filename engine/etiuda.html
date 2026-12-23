@@ -5308,6 +5308,11 @@ html.e-still .rw-run{animation:none;width:100%}
 .note-pane.in{opacity:1;transform:none}
 .tour-card h3{margin:0 0 6px;font-size:15.5px;letter-spacing:-.2px;font-weight:700;
   font-family:var(--sans-display)}
+/* The count stands on the title's first line at the right, and a long title wraps before it. A greyer ink would not
+   read on the fill, so it takes the body's. */
+.tour-head{display:flex;align-items:baseline;gap:10px;margin:0 0 6px}
+.tour-card .tour-head h3{flex:1;min-width:0;margin:0}
+.tour-count{flex:none;font:12px var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--bub-dim)}
 /* balance, not pretty: measured over all nineteen steps, pretty left eight bodies ending on a
    stub in Chrome and did nothing at all in Firefox, while balance fixed every one of them there
    and half of them here - engines cap balancing by line count, so the long bodies keep the plain
@@ -5920,8 +5925,8 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
 
 <div id="tourRoot" hidden aria-hidden="true">
   <div class="tour-hole" id="tourHole" aria-hidden="true"></div>
-  <div class="tour-card bub" id="tourCard" role="dialog" aria-modal="false" aria-labelledby="tourTitle">
-    <h3 id="tourTitle">Welcome</h3>
+  <div class="tour-card bub" id="tourCard" role="dialog" aria-modal="false" aria-labelledby="tourTitle tourStepSaid">
+    <div class="tour-head"><h3 id="tourTitle">Welcome</h3><span class="tour-count" id="tourCount" aria-hidden="true" data-i18n-skip></span><span class="e-vh" id="tourStepSaid" data-i18n-skip></span></div>
     <p id="tourBody"></p>
     <div class="tour-field" id="tourField" hidden></div>
     <div class="tour-actions">
@@ -10495,6 +10500,8 @@ What is typed here stays in this browser.`;
     "Settings…": "Ustawienia…",
     "Show tour…": "Pokaż przewodnik…",
     "Continue the tour ({N} of {OF})": "Wróć do przewodnika (krok {N} z {OF})",
+    "tour␟{N} of {OF}": "{N} z {OF}",
+    "Step {N} of {OF}": "Krok {N} z {OF}",
     "About Etiuda Desk": "O Etiudzie Desk",
     "Hide scenario panel": "Ukryj panel sytuacji",
     "Show scenario panel": "Pokaż panel sytuacji",
@@ -38675,6 +38682,7 @@ What is typed here stays in this browser.`;
     lsSet(tourStorageKey(), "1");
     lsSet(tourInviteKey(), "1");
     lsDel(TOUR_AT);
+    lsDel(TOUR_TRAIL);
   }
   function markTourInviteDismissed() {
     lsSet(tourInviteKey(), "1");
@@ -38858,7 +38866,8 @@ What is typed here stays in this browser.`;
   function tourPickBubble() {
     const s = TOUR_STEPS[tourIdx], p = TOUR_STEPS.find((x) => x.id === "pickerIn");
     if (!tourRunning || !s || !p || s.id !== "picker" && s.id !== "pickerIn") return null;
-    return { title: t(p.title), body: t(p.body), skip: t("Skip tour"), back: t("Back"), next: t("Next") };
+    const i = TOUR_STEPS.indexOf(p), c = tourCountOf(tourTrailTo(tourTrail, i), i);
+    return { title: t(p.title), body: t(p.body), count: c.count, said: c.said, skip: t("Skip tour"), back: t("Back"), next: t("Next") };
   }
   function tourPickGo(go) {
     const s = TOUR_STEPS[tourIdx];
@@ -39170,6 +39179,38 @@ What is typed here stays in this browser.`;
     for (let j = i; j >= 0 && j < TOUR_STEPS.length; j += dir) if (stepOn(j)) return j;
     return -1;
   }
+  var tourTrail = [];
+  var tourStepNo = (id) => TOUR_STEPS.findIndex((x) => x.id === id);
+  function tourTrailTo(trail, i) {
+    return trail.filter((id) => {
+      const k = tourStepNo(id);
+      return k >= 0 && k < i;
+    }).concat(TOUR_STEPS[i].id);
+  }
+  function tourKeptTrail() {
+    return String(ssGet(TOUR_TRAIL) || lsGet(TOUR_TRAIL) || "").split(",");
+  }
+  function tourToCome(j, i) {
+    const s = TOUR_STEPS[j];
+    if (s.tab && s.tab !== "chat") return tabInFront(s.tab) || TOUR_STEPS.some((o, k) => k >= i && !!o.opens && TOUR_STEPS[tourStepNo(o.opens)].tab === s.tab);
+    return !!s.inside || !s.when || !!s.when();
+  }
+  function tourCountOf(trail, i) {
+    const n = trail.length, of = n + TOUR_STEPS.filter((s, j) => j > i && tourToCome(j, i)).length;
+    const fill2 = (words) => words.replace("{N}", n).replace("{OF}", of);
+    return { n, of, count: fill2(tc("tour", "{N} of {OF}")), said: fill2(t("Step {N} of {OF}")) };
+  }
+  function tourStandsFor() {
+    const r = tourReturnId && TOUR_STEPS[tourIdx] && TOUR_STEPS[tourIdx].id === "chatTab" ? tourStepNo(tourReturnId) : -1;
+    return r >= 0 ? r : tourIdx;
+  }
+  function syncTourCount() {
+    const els = tourEls(), i = tourStandsFor();
+    if (!els.count || !TOUR_STEPS[i]) return;
+    const c = tourCountOf(tourTrail, i);
+    els.count.textContent = c.count;
+    els.said.textContent = c.said;
+  }
   function nextHeld(s) {
     if (!s || !s.waits) return false;
     if (s.id === "load" && loadStepPick()) return false;
@@ -39228,6 +39269,8 @@ What is typed here stays in this browser.`;
       field: $("#tourField"),
       card: $("#tourCard"),
       title: $("#tourTitle"),
+      count: $("#tourCount"),
+      said: $("#tourStepSaid"),
       body: $("#tourBody"),
       next: $("#tourNext"),
       prev: $("#tourPrev"),
@@ -39365,9 +39408,10 @@ What is typed here stays in this browser.`;
     const step = TOUR_STEPS[tourIdx];
     if (!step) return;
     if (!stepOn(tourIdx)) {
-      showTourStep(onFrom(tourIdx + 1, 1));
+      tourOn();
       return;
     }
+    syncTourCount();
     const els = tourEls();
     if (!els.root || !els.card) return;
     const pad = step.pad != null ? step.pad : 8;
@@ -39430,8 +39474,12 @@ What is typed here stays in this browser.`;
     const step = TOUR_STEPS[i];
     if (step.id !== "pickerIn") tourPickerOpened = false;
     const els = tourEls();
-    ssSet(TOUR_AT, step.id);
-    if (i > onFrom(0, 1)) lsSet(TOUR_AT, step.id);
+    const at = tourStandsFor(), kept = TOUR_STEPS[at].id;
+    tourTrail = tourTrailTo(tourTrail, at);
+    ssSet(TOUR_AT, kept);
+    ssSet(TOUR_TRAIL, tourTrail.join());
+    lsSet(TOUR_TRAIL, tourTrail.join());
+    if (at > onFrom(0, 1)) lsSet(TOUR_AT, kept);
     else lsDel(TOUR_AT);
     if (typeof syncTourMenu === "function") syncTourMenu();
     if (!step.menu) closeSettingsMenu();
@@ -39450,6 +39498,7 @@ What is typed here stays in this browser.`;
     }
     if (els.prev) els.prev.hidden = onFrom(i - 1, -1) < 0;
     syncTourNext();
+    syncTourCount();
     if (step.id === "load" && !loadStepPick() && typeof eCatalogFiles === "function" && typeof noteCatalogFolderHold === "function") {
       Promise.resolve(eCatalogFiles()).then((rows) => noteCatalogFolderHold(rows)).catch(() => {
       });
@@ -39516,14 +39565,9 @@ What is typed here stays in this browser.`;
   }
   function tourMenuState() {
     const i = tourResumeAt();
-    if (i < 0) return null;
-    const step = TOUR_STEPS[i];
-    if (!step) return null;
-    const on = TOUR_STEPS.map((_, k) => k).filter((k) => stepOn(k) && !TOUR_STEPS[k].inside);
-    const at = step.inside ? TOUR_STEPS.findIndex((x) => x.opens === step.id) : i;
-    const n = on.indexOf(at) + 1;
-    if (n < 1 || !on.length) return null;
-    return { at, id: step.id, n, of: on.length };
+    if (i < 0 || !TOUR_STEPS[i]) return null;
+    const c = tourCountOf(tourTrailTo(tourKeptTrail(), i), i);
+    return { id: TOUR_STEPS[i].id, n: c.n, of: c.of };
   }
   function syncTourMenu() {
     if (typeof hooks !== "undefined" && typeof hooks.syncSettingsMenu === "function") hooks.syncSettingsMenu();
@@ -39542,12 +39586,14 @@ What is typed here stays in this browser.`;
     if (i > L && stepOn(L)) i = L;
     if (i < 0) {
       ssDel(TOUR_AT);
+      ssDel(TOUR_TRAIL);
       return;
     }
     if (!tourRunning) tourMarkWas = entrySel ? { id: entrySel.id, vi: entrySel.vi } : null;
     tourRunning = true;
     tourReturnId = "";
     tourIdx = i;
+    tourTrail = tourKeptTrail();
     tourNameWas = nameAnswered();
     cutLeaves();
     els.root.hidden = false;
@@ -39561,6 +39607,7 @@ What is typed here stays in this browser.`;
   var TOUR_BREATH_MS = 200;
   var TOUR_RESUME_MS = 300;
   var TOUR_AT = "eTourAt";
+  var TOUR_TRAIL = "eTourTrail";
   function tourDueAtBoot() {
     return !!ssGet(TOUR_AT) || !tourSeen() && !tourInviteDismissed();
   }
@@ -39676,6 +39723,7 @@ What is typed here stays in this browser.`;
     if (completed) markTourDone();
     else markTourInviteDismissed();
     ssDel(TOUR_AT);
+    ssDel(TOUR_TRAIL);
     if (typeof syncTourMenu === "function") syncTourMenu();
     if (els.root) {
       els.root.classList.remove("behind");

@@ -1381,6 +1381,8 @@ UI_STRINGS.pl={
   "Settings…":"Ustawienia…",
   "Show tour…":"Pokaż przewodnik…",
   "Continue the tour ({N} of {OF})":"Wróć do przewodnika (krok {N} z {OF})",
+  "tour␟{N} of {OF}":"{N}\u00a0z\u00a0{OF}",
+  "Step {N} of {OF}":"Krok\u00a0{N}\u00a0z\u00a0{OF}",
   "About Etiuda Desk":"O Etiudzie Desk",
   "Hide scenario panel":"Ukryj panel sytuacji",
   "Show scenario panel":"Pokaż panel sytuacji",

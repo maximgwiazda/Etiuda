@@ -680,7 +680,7 @@ const t0 = Date.now();
      read as the overlay's own geometry: #tourRoot is position:fixed, so display and width are what
      say. Where the tour stands is read from sessionStorage.eTourAt, which the tour writes so that a
      load's reload can resume it: a person-visible fact, since it is where the tour comes back.
-     The counter, which this file read as two numbers until 2026-09-27, is asserted gone.
+     Every step carries its count; tests/tour-count.mjs holds the numbers themselves.
 
      BOARD 344. Opened from the Menu's item, not by calling the global startTour(): that item is
      the only thing in src/ that reaches hooks.startTour. Finish ends the tour from inside tour.js,
@@ -729,9 +729,9 @@ const t0 = Date.now();
   const windowed = TW.PLAN.filter(r => r.inside).map(r => r.id);
   const walkedIds = walk.map(r => r.id);
   check(!!walkStart && walkStart.opened && walkStart.at === "name" && walk.length > 0 && walk[0].look.up
-        && walk.every(r => !r.look.counter),
-    "the tour opens from the Menu on its first step, and no step of it shows a counter: " + JSON.stringify({ start: walkStart,
-      late: walkLate, counted: walk.filter(r => r.look.counter).map(r => r.id) }));
+        && walk.every(r => /^\d+ of \d+$/.test(r.look.count) && r.look.mute && r.look.said === "Step " + r.look.count),
+    "the tour opens from the Menu on its first step, and every step of it carries its count: " + JSON.stringify({ start: walkStart,
+      late: walkLate, uncounted: walk.filter(r => !/^\d+ of \d+$/.test(r.look.count)).map(r => r.id) }));
   /* "Next" should be present on all tour steps, greyed out only for "load catalog",
      which a desk holding a catalog passes over. */
   const noNext = walk.filter(r => !r.look.next || r.look.held).map(r => r.id);
