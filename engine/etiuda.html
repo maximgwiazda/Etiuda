@@ -7023,7 +7023,7 @@ What is typed here stays in this browser.`;
     return t2;
   }
   function foldAccents(s) {
-    return String(s || "").toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[łŁ]/g, "l");
+    return String(s || "").toLocaleLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[łŁ]/g, "l");
   }
   function splitWords(s) {
     return foldDiacritics(String(s == null ? "" : s).toLowerCase()).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -7672,7 +7672,8 @@ What is typed here stays in this browser.`;
     cardFieldKeys: () => cardFieldKeys,
     cardRequiredKeys: () => cardRequiredKeys,
     cardStorageKeys: () => cardStorageKeys,
-    carryUnwritten: () => carryUnwritten
+    carryUnwritten: () => carryUnwritten,
+    searchLangs: () => searchLangs
   });
   var CARD_FIELD_KEY = {
     t: { en: "t", pl: "tPl" },
@@ -7711,6 +7712,10 @@ What is typed here stays in this browser.`;
       if (out.indexOf(k) < 0) out.push(k);
     });
     return out;
+  }
+  function searchLangs() {
+    const pair = Object.keys(CARD_FIELD_KEY.body);
+    return pair.filter((l) => CONTENT_LANGS.indexOf(l) > -1).concat(CONTENT_LANGS.filter((l) => pair.indexOf(l) < 0));
   }
   function cardRequiredKeys(codes) {
     const cs = codes || CONTENT_LANGS;
@@ -14461,6 +14466,7 @@ What is typed here stays in this browser.`;
     AFFINITY_W: () => AFFINITY_W,
     affinityWordWeight: () => affinityWordWeight,
     cardIntentAffinity: () => cardIntentAffinity,
+    catalogStopWords: () => catalogStopWords,
     dropLabelStats: () => dropLabelStats,
     intentAffinityGroups: () => intentAffinityGroups,
     setCatalogStop: () => setCatalogStop
@@ -18520,6 +18526,7 @@ What is typed here stays in this browser.`;
     const other = CONTENT_LANGS.filter((l) => l !== uiLang())[0] || CONTENT_LANGS[0];
     const altArr = intentArr("clause", other) || intentArr("clause", CONTENT_LANGS[0]) || [];
     const altTopic = intentArr("topic", other) || intentArr("topic", CONTENT_LANGS[0]) || [];
+    const rest = CONTENT_LANGS.filter((l) => l !== uiLang() && l !== other).flatMap((l) => [intentArr("clause", l) || [], intentArr("topic", l) || []]);
     const removed = new Set(pack.intentRemoved || []);
     const catOf = primaryCatKeys();
     const rows = intentOrder.filter((i) => !removed.has(intentIdAt(i))).filter((i) => includeHidden || !isIntentHiddenIdx(i)).map((i) => ({
@@ -18527,6 +18534,7 @@ What is typed here stays in this browser.`;
       clause: intentClauseUi(i) || "",
       alt: altArr[i] || "",
       also: String(altTopic[i] || "").trim(),
+      more: rest.map((a) => a[i] || "").join(" ").trim(),
       cat: catOf.get(intentIdAt(i)) || "",
       kw: kwByIntent[i] || null,
       idx: i,
@@ -18579,16 +18587,20 @@ What is typed here stays in this browser.`;
     return foldDiacritics(parts2.map((x) => String(x == null ? "" : x)).join(" ").toLowerCase()).replace(/\s+/g, " ").trim();
   }
   var cardStaticHayCache = /* @__PURE__ */ new WeakMap();
+  function cardBodies(m) {
+    return searchLangs().map((l) => m[cardFieldKey("body", l)]);
+  }
   function cardStaticHay(m) {
     const hit = cardStaticHayCache.get(m);
     if (hit) return hit;
+    const bodies = cardBodies(m);
     const st = {
       title: normHay(cardFieldKeys("t").map((k) => m[k])),
       keys: normHay(CARD_SHARED_FIELDS.map((k) => m[k])),
       /* bodyA and bodyB straddle the live copies so the assembled body keeps the ORIGINAL
          part order - raw, expanded, filled, note. Any other split reorders the text and
          changes which substrings span a boundary, and hay.indexOf reads across boundaries. */
-      bodyA: normHay([m.en, m.pl, expandSearchPlaceholders(m.en), expandSearchPlaceholders(m.pl)]),
+      bodyA: normHay(bodies.concat(bodies.map(expandSearchPlaceholders))),
       bodyB: normHay(cardFieldKeys("note").map((k) => m[k]))
     };
     cardStaticHayCache.set(m, st);
@@ -18603,8 +18615,9 @@ What is typed here stays in this browser.`;
     if (key != null && st.liveKey === key) return st.live;
     const live = [];
     try {
-      if (m.en) live.push(fill(m.en, m));
-      if (m.pl) live.push(fill(m.pl, m));
+      cardBodies(m).forEach((b) => {
+        if (b) live.push(fill(b, m));
+      });
     } catch (_) {
     }
     const hay = normHay(live);
@@ -18798,6 +18811,9 @@ What is typed here stays in this browser.`;
   }
   function affinityStop(l) {
     return CATALOG_STOP && CATALOG_STOP[l] || AFFINITY_STOP;
+  }
+  function catalogStopWords(l) {
+    return Object.keys(CATALOG_STOP && CATALOG_STOP[l] || {});
   }
   var AFFINITY_FULL_SHARE = 0.1;
   var AFFINITY_MAX_SHARE = 0.25;
@@ -30521,15 +30537,15 @@ What is typed here stays in this browser.`;
   function builtinNone() {
     return !meaningLive() || !meaning.cards.length && !meaning.intents.length;
   }
-  function catEnOf(key) {
+  function catMainOf(key) {
     const over = pack.catLabels && pack.catLabels[key];
     if (over) return String(over).trim();
     return String(BASE_CATS[key] || "").trim();
   }
-  function catPlOf(key) {
-    const over = pack.catLabelsPl && pack.catLabelsPl[key];
-    if (over) return String(over).trim();
-    return String(CAT_LABELS_PL[key] || "").trim();
+  function catNameOf(key, l) {
+    if (l === CONTENT_LANGS[0]) return "";
+    const own = pack[catPackKey(l, CONTENT_LANGS[0])];
+    return String(own && own[key] || catCatalogLabel(l, key) || "").trim();
   }
   function joinParts2(parts2) {
     const out = [];
@@ -30542,21 +30558,23 @@ What is typed here stays in this browser.`;
   function searchPassages() {
     const out = [];
     const list2 = cards || [];
+    const langs = searchLangs(), many = langs.length > 2;
     for (let i = 0; i < list2.length; i++) {
       const m = list2[i];
       if (!m || m.id == null) continue;
-      for (let pass = 0; pass < 2; pass++) {
-        const pl = pass === 1;
-        const title = String(pl ? m.tPl || "" : m.t || "").trim();
-        const body = expandSearchPlaceholders(pl ? m.pl : m.en);
-        const note = String(pl ? m.notePl || "" : m.note || "").trim();
-        const keys = String(m.k || "").trim();
-        const catEn = catEnOf(m.c);
-        const catPl = catPlOf(m.c);
-        const catOwn = pl && catPl && catPl !== catEn ? catPl : "";
-        const classText = joinParts2([title, keys, catEn, catOwn, body, note]);
+      const keys = String(m.k || "").trim();
+      const catMain = catMainOf(m.c);
+      for (let j = 0; j < langs.length; j++) {
+        const l = langs[j];
+        const title = String(m[cardFieldKey("t", l)] || "").trim();
+        const body = expandSearchPlaceholders(m[cardFieldKey("body", l)]);
+        const note = String(m[cardFieldKey("note", l)] || "").trim();
+        if (many && j && !title && !body.trim() && !note) continue;
+        const own = many || j ? catNameOf(m.c, l) : "";
+        const catOwn = own && own !== catMain ? own : "";
+        const classText = joinParts2([title, keys, catMain, catOwn, body, note]);
         if (!classText) continue;
-        const searchBody = joinParts2([keys, catEn, catOwn, body, note]);
+        const searchBody = joinParts2([keys, catMain, catOwn, body, note]);
         out.push({
           surface: "card",
           id: String(m.id),
@@ -30567,8 +30585,7 @@ What is typed here stays in this browser.`;
     const n = intentCount();
     for (let i = 0; i < n; i++) {
       const id = String(intentIdAt(i));
-      for (let pass = 0; pass < 2; pass++) {
-        const lang2 = pass === 0 ? "en" : "pl";
+      for (const lang2 of langs) {
         const topic = String(intentFieldAt(i, "topic", lang2) || "").trim();
         const clause = String(intentFieldAt(i, "clause", lang2) || "").trim();
         if (!topic && !clause) continue;
@@ -30589,11 +30606,12 @@ What is typed here stays in this browser.`;
   function cheapStamp() {
     let n = 0, chars = 0, labels = 5381;
     const list2 = cards || [];
+    const fields = cardStorageKeys();
     for (let i = 0; i < list2.length; i++) {
       const m = list2[i];
       if (!m) continue;
       n++;
-      chars += String(m.t || "").length + String(m.tPl || "").length + String(m.en || "").length + String(m.pl || "").length + String(m.k || "").length + String(m.note || "").length + String(m.notePl || "").length;
+      for (let f = 0; f < fields.length; f++) chars += String(m[fields[f]] || "").length;
     }
     const keys = Object.keys(BASE_CATS);
     for (let i = 0; i < keys.length; i++) {
@@ -30601,8 +30619,7 @@ What is typed here stays in this browser.`;
       labels = mixHash(k, labels);
       labels = mixHash(BASE_CATS[k], labels);
       labels = mixHash(pack.catLabels && pack.catLabels[k], labels);
-      labels = mixHash(pack.catLabelsPl && pack.catLabelsPl[k], labels);
-      labels = mixHash(CAT_LABELS_PL[k], labels);
+      for (let j = 1; j < CONTENT_LANGS.length; j++) labels = mixHash(catNameOf(k, CONTENT_LANGS[j]), labels);
     }
     return String(ePackEpoch) + "|" + n + "|" + chars + "|" + labels.toString(16) + "|" + intentCount();
   }
@@ -30851,7 +30868,7 @@ What is typed here stays in this browser.`;
     const count = intentCount();
     for (let i = 0; i < count; i++) {
       const words = [];
-      for (const lang2 of ["en", "pl"]) for (const f of ["topic", "clause"]) words.push(...splitWords(intentFieldAt(i, f, lang2)));
+      for (const lang2 of CONTENT_LANGS) for (const f of ["topic", "clause"]) words.push(...splitWords(intentFieldAt(i, f, lang2)));
       const n = reach(words);
       if (n) intents.push({ id: String(intentIdAt(i)), n, i });
     }
@@ -30963,7 +30980,7 @@ What is typed here stays in this browser.`;
     return 4;
   }
   function railScore(r, terms) {
-    const hay = foldDiacritics((String(r.t || "") + " " + String(r.clause || "") + " " + String(r.alt || "") + " " + String(r.also || "")).toLowerCase());
+    const hay = foldDiacritics((String(r.t || "") + " " + String(r.clause || "") + " " + String(r.alt || "") + " " + String(r.also || "") + " " + String(r.more || "")).toLowerCase());
     const words = splitWords(hay);
     let s = 0;
     for (const t2 of terms) {
@@ -53052,6 +53069,14 @@ What is typed here stays in this browser.`;
   });
 
   // src/modules/clip-suggest.js
+  var BUILT_IN_WORD_LANGS = ["en", "pl"];
+  function ownPhrases(map) {
+    const out = [];
+    for (const [code, list2] of Object.entries(map && typeof map === "object" ? map : {})) {
+      if (BUILT_IN_WORD_LANGS.indexOf(code) < 0 && Array.isArray(list2)) out.push(...list2.map((x) => String(x || "").trim()).filter(Boolean));
+    }
+    return out;
+  }
   function cardTexts(m) {
     const out = [];
     if (m) {
@@ -53119,7 +53144,7 @@ What is typed here stays in this browser.`;
     if (!tag) return "";
     if (typeof tag.name === "string") return tag.name;
     const n = tag.name || {};
-    return String(n.en || n.pl || Object.values(n)[0] || "");
+    return String(Object.values(n).find(Boolean) || "");
   }
   function buildProfiles(catalog) {
     const cards2 = Array.isArray(catalog && catalog.cards) ? catalog.cards : [];
@@ -53249,6 +53274,8 @@ What is typed here stays in this browser.`;
         clause: p.clauseWords
       })),
       passages: intentPassages(catalog || {}),
+      stop: ownPhrases(catalog && catalog.stop).flatMap(splitWords),
+      greet: ownPhrases(catalog && catalog.greet),
       labels: {
         suggest: String(labels && labels.suggest || ""),
         suggestTip: String(labels && labels.suggestTip || "")
@@ -53652,7 +53679,12 @@ What is typed here stays in this browser.`;
       if (Object.keys(body).length) card.body = body;
       outCards.push(card);
     }
-    return { cards: outCards, tags };
+    const stop = {}, greet = {}, greets = greetTable();
+    for (const code of CONTENT_LANGS) {
+      stop[code] = catalogStopWords(code);
+      greet[code] = greets[code] || [];
+    }
+    return { cards: outCards, tags, stop, greet };
   }
   var eSuggestStandIn = null;
   var eSuggestEpoch = 0;

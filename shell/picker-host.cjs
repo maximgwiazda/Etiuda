@@ -1479,16 +1479,22 @@ function searchCacheWrite(key, buf) {
   fs.writeFileSync(tmp, buf);
   renamePatiently(tmp, at);
 }
-function searchCachePrune(keep) {
+function searchCacheEntries() {
   let names = [];
-  try { names = fs.readdirSync(searchCacheDir()); } catch (e) { return; }
+  try { names = fs.readdirSync(searchCacheDir()); } catch (e) { return []; }
   const entries = [];
   for (const name of names) {
     if (!/^[0-9a-f]{64}\.bin$/.test(name)) continue;
     try { entries.push({ name, mtime: fs.statSync(path.join(searchCacheDir(), name)).mtimeMs }); } catch (e) { /* gone already */ }
   }
+  return entries;
+}
+function searchCacheKeys() {
+  return searchCacheEntries().sort((a, b) => b.mtime - a.mtime).map(e => e.name.slice(0, 64));
+}
+function searchCachePrune(keep) {
   if (!embedLib) return;
-  for (const name of embedLib.cacheKeep(entries, keep)) {
+  for (const name of embedLib.cacheKeep(searchCacheEntries(), keep)) {
     try { fs.unlinkSync(path.join(searchCacheDir(), name)); } catch (e) { /* already gone */ }
   }
 }
@@ -1504,7 +1510,8 @@ const embedSuggest = (() => {
     },
     cacheRead: searchCacheRead,
     cacheWrite: searchCacheWrite,
-    cachePrune: searchCachePrune
+    cachePrune: searchCachePrune,
+    cacheKeys: searchCacheKeys
   });
 })();
 /* The model is warmed for what it embeds, the intents' passages, so a save that leaves every intent's words alone

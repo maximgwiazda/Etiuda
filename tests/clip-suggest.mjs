@@ -157,6 +157,22 @@ const deCjs = cjs.scoreSuggestions("Guten tag schraube bitte", cjs.buildSuggestM
 check(deCjs.length === 1 && deCjs[0].id === "t:schraube",
   "the shell copy suggests the German-only intent as well");
 
+/* A CATALOG'S OWN WORDS past the built-in pair: the greeting it brings opens a message without counting, and a word it says to
+   ignore never scores. Invented words. */
+const thirdCat = {
+  cards: [{ title: { en: "Filler crate" }, body: { en: "A plain crate." }, requests: [] }],
+  tags: [
+    { kind: "request", id: "t:evening", name: "Evening round", topic: { de: "Abend" }, clause: { de: "Abendrunde" } },
+    { kind: "request", id: "t:please", name: "Please note", topic: { de: "bitte" }, clause: { de: "bitte" } }
+  ],
+  stop: { de: ["bitte"] }, greet: { de: ["Guten Abend"] }
+};
+const third = buildSuggestModel(thirdCat, labels), thirdCjs = cjs.buildSuggestModel(thirdCat, labels);
+const thirdIds = (t, m, f) => (f || scoreSuggestions)(t, m).map(r => r.id).join(",");
+const thirdGot = ["Guten Abend, bitte.", "Bitte, ich warte bis zum Abend."].map(t => thirdIds(t, third));
+check(thirdGot.join("|") === "|t:evening" && thirdIds("Guten Abend, bitte.", thirdCjs, cjs.scoreSuggestions) === "",
+  "a third language's greeting and ignored words are the catalog's own, in the module and the shell's copy: " + JSON.stringify(thirdGot));
+
 /* A huge selection is read on its first MESSAGE_MAX_CHARS only: the same rows as that slice, the words past it
    never seen, and the cost of a long message rather than of its megabytes. */
 const head = "please mend lantern today. ";

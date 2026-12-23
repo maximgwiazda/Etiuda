@@ -155,7 +155,10 @@ const eq = (got, want) => got === want ? true
     () => eq(W.foldAccents("Łóżko"), "lozko")
       && eq(W.foldAccents("zażółć gęślą"), "zazolc gesla")
       && eq(W.foldAccents("Settings"), "settings")
-      && eq(W.foldAccents("øßæ"), "øßæ"));
+      && eq(W.foldAccents("øæ"), "øæ"));
+  check("words.js", "both folds read ß as ss, capital or small, so Strasse finds Straße; ae, oe and ue stay as typed",
+    () => eq(["Straße", "STRAẞE"].map(s => W.foldAccents(s) + " " + W.splitWords(s).join()).join("|") + "|" + W.foldAccents("Rueckgabe"),
+      "strasse strasse|strasse strasse|rueckgabe"));
   check("words.js", "splitWords lowercases, folds and drops punctuation",
     () => eq(W.splitWords("Zmiana, bagaż!").join("|"), "zmiana|bagaz"));
   check("words.js", "sharedPrefixLen counts the shared head",
@@ -973,6 +976,29 @@ const CARD_B = {
       );
       return hits && misses ? true : "hits=" + hits + " misses=" + misses;
     });
+  /* The declared languages, not English and Polish alone. A card object is new for each set of languages, as a rebuild makes it. */
+  const CM = await import(MOD("content-model.js"));
+  const CF = await import(MOD("card-fields.js"));
+  const wasLangs = CM.CONTENT_LANGS.slice();
+  try {
+    check("card-search.js", "a word in the body of any declared language finds the card: a third language, and a catalog of one",
+      () => {
+        CM.setContentLangs(["en", "pl", "de"]);
+        const k = CF.cardFieldKey("body", "de");
+        const three = { id: "c-three", c: "gen", t: "Delivery", tPl: "Dostawa", en: "Three working days.", pl: "Trzy dni robocze.",
+          [k]: "{GREET}. Drei Werktage in der Baustraße.", k: "" };
+        const found = ["werktage", "baustrasse"].map(q => CS.cardMatchesSearch(three, [q]));
+        CM.setContentLangs(["de"]);
+        const own = CS.cardMatchesSearch({ id: "u:one", c: "gen", [k]: "Ihr Paket ist unterwegs." }, ["unterwegs"]);
+        return eq(found.join() + "|" + own, "true,true|true");
+      });
+    check("card-search.js", "two languages are read in one order, whichever of them is primary",
+      () => {
+        const card = () => ({ id: "c-pair", c: "gen", en: "alpha words {PAX}", pl: "beta words" });
+        const read = langs => { CM.setContentLangs(langs); return CS.cardSearchIndex(card()).fields.body; };
+        return eq(read(["pl", "en"]), read(["en", "pl"]));
+      });
+  } finally { CM.setContentLangs(wasLangs); }
 }
 
 /* ------------------------------------------------------------------ card-model.js */
@@ -2599,6 +2625,111 @@ const CARD_B = {
     CM.SW_STORE.en.length = 0; had.en.forEach(v => CM.SW_STORE.en.push(v));
     CM.SW_STORE.topic.length = 0; had.topic.forEach(v => CM.SW_STORE.topic.push(v));
     CM.setIntentIds(had.ids); II.snapshotBaseIntents(); II.setIntentOrder(had.order);
+  }
+}
+
+/* ------------------------------------------------------------------ intent-text.js and rail-list.js: the scenario search reads a
+   scenario's words in every declared language, the one other language the row shows and each further one. */
+{
+  const RL = await import(MOD("rail-list.js"));
+  const CM = await import(MOD("content-model.js"));
+  const II = await import(MOD("intent-id.js"));
+  const AS = await import(MOD("app-state.js"));
+  const DM = await import(MOD("dom.js"));
+  const ST = await import(MOD("storage.js"));
+  const had = { langs: CM.CONTENT_LANGS.slice(), en: CM.SW_STORE.en.slice(), pl: CM.SW_STORE.pl.slice(), ids: CM.SW_IDS.slice(),
+    order: II.intentOrder, ui: ST.lsGet("eUiLang"), doc: globalThis.document };
+  const grab = box => {
+    globalThis.document = { querySelector: s => (s === "#intent" ? box : null), createElement: () => ({ getContext: () => null }), createRange: () => null };
+    DM.grabDom();
+  };
+  const put = (key, list) => { CM.SW_STORE[key].length = 0; list.forEach(v => CM.SW_STORE[key].push(v)); };
+  try {
+    CM.setContentLangs(["en", "pl", "de"]);
+    put("en", ["your parcel", "a broken shade"]); put("pl", ["paczka", "klosz"]);
+    put("clause:de", ["dem Verbleib", "einem Riss"]); put("topic:de", ["Sendungsverfolgung", "Schirm"]);
+    CM.setIntentIds(["q-parcel", "q-shade"]); II.snapshotBaseIntents(); II.setIntentOrder([0, 1]);
+    const box = { value: "" };
+    grab(box);
+    const found = (ui, q) => { ST.lsSet("eUiLang", ui); box.value = q; RL.displayIntentRows(); return AS.railOrder.join(); };
+    check("rail-list.js", "a word of a third language finds its scenario, under either interface language",
+      () => eq([found("en", "sendungsverfolgung"), found("en", "riss"), found("pl", "verbleib"), found("pl", "shade")].join("|"), "0|1|0|1"));
+    box.value = "";
+  } finally {
+    grab(null);
+    if (had.doc === undefined) delete globalThis.document; else globalThis.document = had.doc;
+    if (had.ui == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", had.ui);
+    put("clause:de", []); put("topic:de", []);
+    CM.setContentLangs(had.langs);
+    put("en", had.en); put("pl", had.pl);
+    CM.setIntentIds(had.ids); II.snapshotBaseIntents(); II.setIntentOrder(had.order);
+  }
+}
+
+/* ------------------------------------------------------------------ search-meaning.js: what the model is given, and what the
+   organisation's model is asked about, in every declared language. */
+{
+  const SM = await import(MOD("search-meaning.js"));
+  const CM = await import(MOD("content-model.js"));
+  const II = await import(MOD("intent-id.js"));
+  const AS = await import(MOD("app-state.js"));
+  const DM = await import(MOD("dom.js"));
+  const P = await import(MOD("pack.js"));
+  const had = { langs: CM.CONTENT_LANGS.slice(), en: CM.SW_STORE.en.slice(), pl: CM.SW_STORE.pl.slice(), ids: CM.SW_IDS.slice(),
+    order: II.intentOrder, cards: AS.cards, shown: AS.shown, doc: globalThis.document };
+  const grab = box => {
+    globalThis.document = { querySelector: s => (s === "#intent" ? box : null), createElement: () => ({ getContext: () => null }), createRange: () => null };
+    DM.grabDom();
+  };
+  const put = (key, list) => { CM.SW_STORE[key].length = 0; list.forEach(v => CM.SW_STORE[key].push(v)); };
+  const texts = surface => SM.searchPassages().filter(r => r.surface === surface).map(r => r.text);
+  try {
+    CM.setContentLangs(["en", "pl", "de"]);
+    put("en", ["your parcel"]); put("pl", ["paczka"]); put("clause:de", ["dem Verbleib"]); put("topic:de", ["Sendung"]);
+    CM.setIntentIds(["q-parcel"]); II.snapshotBaseIntents(); II.setIntentOrder([0]);
+    P.BASE_CATS["e-lamps"] = "Lamps"; P.pack["catLabels:de"] = { "e-lamps": "Lampen" };
+    const three = { id: "c-three", c: "e-lamps", t: "Delivery", tPl: "Dostawa", "t:de": "Lieferung", en: "Days.", pl: "Dni.", "body:de": "Werktage." };
+    AS.setCards([three]);
+    check("search-meaning.js", "a third language is embedded: a passage of the reply with its category's name in it, and one of the scenario",
+      () => {
+        const c = texts("card"), i = texts("intent");
+        return eq([c.length, c[2], i.length, i[2]].join("~"),
+          [3, "title: Lieferung | text: Lamps\nLampen\nWerktage.", 3, "title: Sendung | text: dem Verbleib"].join("~"));
+      });
+    check("search-meaning.js", "a third language a reply has no words in gets no passage of its category alone",
+      () => { AS.setCards([{ id: "c-two", c: "e-lamps", t: "Delivery", tPl: "Dostawa", en: "Days.", pl: "Dni." }]); return eq(texts("card").length, 2); });
+    check("search-meaning.js", "a catalog of one language has one passage a reply, in that language",
+      () => {
+        CM.setContentLangs(["de"]);
+        AS.setCards([{ id: "u:one", c: "e-none", "t:de": "Eigene", "body:de": "Ihr Paket." }]);
+        return eq(JSON.stringify(texts("card")), JSON.stringify(["title: Eigene | text: Ihr Paket."]));
+      });
+    check("search-meaning.js", "a pair's passages are one a language, each scenario and reply, the second alone naming its category",
+      () => {
+        CM.setContentLangs(["en", "pl"]);
+        P.pack.catLabelsPl["e-lamps"] = "Lampy";
+        AS.setCards([three]);
+        return eq(JSON.stringify(SM.searchPassages().map(r => r.text)), JSON.stringify([
+          "title: Delivery | text: Lamps\nDays.", "title: Dostawa | text: Lamps\nLampy\nDni.",
+          "title: your parcel | text: your parcel", "title: paczka | text: paczka"]));
+      });
+    check("search-meaning.js", "the organisation's shortlist takes a scenario by a word of a third language",
+      () => {
+        CM.setContentLangs(["en", "pl", "de"]);
+        grab({ value: "verbleib" });
+        AS.setShown([]); AS.setRailOrder([]); AS.setCards([]);
+        const list = SM.searchShortlist("verbleib");
+        return eq(JSON.stringify(list && list.intents), JSON.stringify(["t:q-parcel"]));
+      });
+  } finally {
+    grab(null);
+    if (had.doc === undefined) delete globalThis.document; else globalThis.document = had.doc;
+    delete P.BASE_CATS["e-lamps"]; delete P.pack["catLabels:de"]; delete P.pack.catLabelsPl["e-lamps"];
+    CM.setContentLangs(["en", "pl", "de"]); put("clause:de", []); put("topic:de", []);
+    CM.setContentLangs(had.langs);
+    put("en", had.en); put("pl", had.pl);
+    CM.setIntentIds(had.ids); II.snapshotBaseIntents(); II.setIntentOrder(had.order);
+    AS.setCards(had.cards); AS.setShown(had.shown);
   }
 }
 
@@ -6138,6 +6269,17 @@ const CARD_B = {
       UILANG_STORE.lsDel("eUiLang");
       check("pick.js", "901p1 the picker is told which conversation fills the reply, by its tab's name: the first name typed in it now, else its number",
         () => eq([named, typed, nameless, plNameless].join("|"), "Anna|Celina|New chat|Nowa rozmowa"));
+      const CM901 = await import(MOD("content-model.js")), AF901 = await import(MOD("affinity.js")), GR901 = await import(MOD("greeting.js"));
+      const had901 = CM901.CONTENT_LANGS.slice();
+      CM901.setContentLangs(["en", "pl", "de"]);
+      AF901.setCatalogStop({ de: ["Bitte"] });
+      GR901.setCatalogGreet({ de: ["Guten Morgen", "Guten Tag", "Guten Abend"] });
+      check("pick.js", "the suggestion model carries the catalog's own ignored words and greetings for its declared languages",
+        () => {
+          const m = (PICKM.answerPick("suggest-profiles", "{}") || {}).profiles || {};
+          return eq(JSON.stringify([m.stop, m.greet]), JSON.stringify([["bitte"], ["Guten Morgen", "Guten Tag", "Guten Abend"]]));
+        });
+      AF901.setCatalogStop(null); GR901.setCatalogGreet(null); CM901.setContentLangs(had901);
       if (hadHost901 === undefined) delete globalThis.window.E_HOST; else globalThis.window.E_HOST = hadHost901;
       SGN901.signinNow();
     }
@@ -8590,7 +8732,7 @@ const CARD_B = {
       const hadLang = ST.lsGet("eUiLang");
       ST.lsSet("eUiLang", "pl");
       try {
-        const folded = SCL.scFold("Łóżko") === "lozko" && SCL.scFold("łódź") === "lodz" && SCL.scFold("øßæ") === "øßæ";
+        const folded = SCL.scFold("Łóżko") === "lozko" && SCL.scFold("łódź") === "lodz" && SCL.scFold("øßæ") === "øssæ";
         const queries = ["przelacz", "przełącz", "PRZEŁĄCZ"].map(q => SCL.scFold(q));
         const shownOk = queries.every(q => SCL.shortcutsShown(q) > 0);
         const htmlOk = queries.every(q => {
