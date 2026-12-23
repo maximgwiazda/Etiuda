@@ -5259,9 +5259,9 @@ CASES.pickRefused = (s, swap) => {
   }
   const run = (works, visible) => {
     const st = { focus: 0, hide: 0, asked: 0, caret: 0, works };
-    const names = ["pickWin", "hidePicker", "theWindow", "signinWorksNow", "signinApart", "focusDesk", "hidePickNote", "caretWhich", "caretSelection", "pickTrace", "pickWithClip", "console"];
+    const names = ["pickWin", "hidePicker", "theWindow", "signinWorksNow", "signinApart", "focusDesk", "hidePickNote", "caretSelection", "pickTrace", "pickWithClip", "console"];
     const vals = [{ isDestroyed: () => false, isVisible: () => visible === true }, () => { st.hide++; }, { isDestroyed: () => false }, () => { st.asked++; return st.works; }, () => false,
-      () => { st.focus++; }, () => {}, () => { st.caret++; return Promise.resolve(null); }, () => new Promise(() => {}), () => {}, () => {}, { error() {} }];
+      () => { st.focus++; }, () => {}, () => { st.caret++; return new Promise(() => {}); }, () => {}, () => {}, { error() {} }];
     const f = new Function(...names, "let pickOpening = false, pickPress = 0, pickTarget = null;\n" + text + "\npickToggle();\nreturn pickOpening;");
     st.opening = f(...vals);
     return st;

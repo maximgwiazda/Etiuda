@@ -10,9 +10,10 @@ import { ensureCardOrder, cmpCardDisplay } from "./card-order.js";
 import { FAV_BONUS } from "./scoring.js";
 import { intentAffinityGroups, cardIntentAffinity, AFFINITY_W } from "./affinity.js";
 import { cardInActiveCats } from "./card-counts.js";
+import { catHash } from "./cat-identity.js";
 import { cardHitsSelectedIntent, cardIntentLinks, relevanceRank } from "./card-intent.js";
 import { altLabelAt, cardCommits, cardLang, cardText, cardTitle, findCard, parts } from "./card-model.js";
-import { fill, fillForCopy, intentFieldAt, intentNavName } from "./intent-text.js";
+import { deskContext, fill, fillForCopy, intentFieldAt, intentNavName } from "./intent-text.js";
 import { bumpUseCount, copiedToastMsg, missingBlockMsg, notReadyMsg, readyText } from "./list-pointer.js";
 import { eLastRecent, eNoteRecent } from "./recency.js";
 import { wantsAgentName, wantsRole, withAgentName } from "./agent.js";
@@ -65,10 +66,19 @@ function pickWordsOf(m,l,raw){
   const r=fillForCopy(raw,m,l);
   return r.gap ? fill(raw,m,true,l).replace(/[\u0001\u0002]/g,"") : r.text;
 }
+/* WHAT A ROW SHOWED, as a short mark its copy names (pickCopy): the reply's own words in that language and, where they hold a token, the
+   facts tokens are filled from. Left out: the customer's name and gender, which are changed in the window itself, and the clock.
+   The facts are read once for each answer. */
+let pickFacts="";
+function pickMark(l,raw){
+  const s=String(raw||"");
+  if(/\x7b/.test(s) && !pickFacts){ const X=deskContext(); pickFacts=String(catHash(JSON.stringify([X.vars,X.greet,X.intents,X.role,X.agent]))); }
+  return catHash(l+"\n"+s).toString(36)+(/\x7b/.test(s) ? "."+pickFacts : "");
+}
 function pickRow(m,l,ps,vi){
   const n=ps.length;
   const tag=n<2 ? "" : m.seq ? t("step")+" "+(vi+1)+"/"+n : (altLabelAt(m,l,vi)||((vi+1)+"/"+n));
-  const row={id:String(m.id), vi:vi, t:cardTitle(m), x:pickExcerpt(ps[vi],pickWordsOf(m,l,ps[vi])), tag:tag};
+  const row={id:String(m.id), vi:vi, t:cardTitle(m), x:pickExcerpt(ps[vi],pickWordsOf(m,l,ps[vi])), tag:tag, mark:pickMark(l,ps[vi])};
   if(cardCommits(m)) row.commits=1;
   if(isFavourite(m.id)) row.fav=1;
   return row;
@@ -275,8 +285,9 @@ function underSuggestion(of,go){
   const id=String(of).slice(0,80), idx=intentIdxOfId(id);
   if(idx<0||intentIsAway(idx)) return null;
   const mine=intentIdxs.slice();
+  pickFacts="";
   try{ intentIdxs.length=0; intentIdxs.push(idx); return go(); }
-  finally{ intentIdxs.length=0; mine.forEach(i=>intentIdxs.push(i)); }
+  finally{ intentIdxs.length=0; mine.forEach(i=>intentIdxs.push(i)); pickFacts=""; }
 }
 /* What the picker is told to ask the desk for, as the copy was asked. */
 function pickAskFor(m,vi,other,of){
@@ -285,8 +296,15 @@ function pickAskFor(m,vi,other,of){
   if(of) ask.of=String(of).slice(0,80);
   return {ask:ask};
 }
-function pickCopy(id,vi,other,of){
+/* Whether the row pressed would be drawn now from the words and facts it was drawn from. */
+function pickAsShown(m,vi,of,mark){
+  if(!m) return false;
+  const l=cardLang(m), ps=parts(m,l);
+  return vi>=0 && vi<ps.length && underSuggestion(of,()=>pickMark(l,ps[vi]))===mark;
+}
+function pickCopy(id,vi,other,of,mark){
   const m=findCard(String(id||""));
+  if(mark && !pickAsShown(m,vi|0,of,mark)) return {say:t("The replies have changed, so nothing was copied. The list is now up to date."), changed:true};
   if(!m) return null;
   const {l,ps}=pickBlocks(m,other);
   vi=vi|0;
@@ -420,6 +438,7 @@ function answerPick(op,argText){
   if(!deskWorks()) return PICK_EMPTY_OPS.has(op) ? {rows:[], count:""} : null; /* plant:pick-ask-works */
   let a={};
   try{ a=JSON.parse(String(argText||"{}"))||{}; }catch(e){ a={}; }
+  pickFacts="";
   if(op==="tab"){
     if(a.id==="tabNew") runShortcut(a.id);
     else if(a.id==="tabNext" || a.id==="tabPrev") stepConversation(a.id==="tabNext" ? 1 : -1);
@@ -495,9 +514,9 @@ function pickOp(op,a){
   if(op==="search-shortlist") return searchShortlist(String(a.q==null?"":a.q));
   if(op==="search-reorder") return searchReorder(a);
   if(op==="copy"){
-    if(!a.last) return pickCopy(a.id,a.vi,a.other,a.of);
-    const r=eLastRecent();
-    return r ? pickCopy(r.id,r.vi,a.other) : null;
+    if(!a.last) return pickCopy(a.id,a.vi,a.other,a.of,a.mark);
+    const r=eLastRecent()||{};
+    return pickCopy(r.id,r.vi,a.other,"",a.mark);
   }
   if(op==="ask") return pickAsk(a.id,a.vi,a.other,a.of);
   return null;

@@ -5,11 +5,12 @@
  *
  *   node tests/caret-selection-desk.js     with the window word for that one command (tests/engine.js); exit code is the number of failed checks
  *
+ *   In every case the first line names the window in front and its process, the box's own.
  *   cw1  the words selected in a text box come back whole, as UTF-8, Polish letters included, exit 0
  *   cw2  a password box is refused (exit 6) and no text comes back
  *   cw3  a box with nothing selected answers exit 1 and no text
- *   cw4  a read-only text box with a selection answers read-only on the first line, and the words after it
- *   cw5  an editable text box with a selection answers editable on the first line, and the words after it
+ *   cw4  a read-only text box with a selection answers read-only on the second line, and the words after it
+ *   cw5  an editable text box with a selection answers editable on the second line, and the words after it
  *
  * Both programs are compiled into a lab in the temp folder with the C# compiler Windows carries, the helper as
  * electron-builder.js compiles it. The box is closed by the process id this file started it with. Windows only. */
@@ -69,13 +70,14 @@ function withBox(mode) {
       setTimeout(() => {
         const r = spawnSync(caret, ["selection"], { windowsHide: true, timeout: 5000 });
         clearTimeout(timer);
-        end({ status: r.status, text: r.stdout ? r.stdout.toString("utf8") : "" });
+        const out = r.stdout ? r.stdout.toString("utf8") : "", line = /^([1-9]\d*) (\d+)\n/.exec(out);
+        end({ status: r.status, text: line ? out.slice(line[0].length) : out, front: !!line && +line[2] === box.pid });
       }, 300);
     });
   });
 }
 
-/* The helper's first line is the fact and the rest are the words. A refusal or an empty selection prints nothing. */
+/* Past the window's line, the first is the fact and the rest are the words. A refusal or an empty selection prints nothing. */
 function factOf(raw) {
   const text = String(raw || "");
   const at = text.indexOf("\n");
@@ -86,18 +88,18 @@ function factOf(raw) {
   try {
     const sel = await withBox("text");
     const selFact = factOf(sel.text);
-    check(sel.status === 0 && selFact.words === "\u017C\u00F3\u0142ty knot", "cw1 the words selected in a text box come back whole, as UTF-8: " + JSON.stringify(sel));
+    check(sel.front && sel.status === 0 && selFact.words === "\u017C\u00F3\u0142ty knot", "cw1 the words selected in a text box come back whole, as UTF-8: " + JSON.stringify(sel));
     const pw = await withBox("password");
-    check(pw.status === 6 && pw.text === "", "cw2 a password box is refused and no text comes back: " + JSON.stringify(pw));
+    check(pw.front && pw.status === 6 && pw.text === "", "cw2 a password box is refused and no text comes back: " + JSON.stringify(pw));
     const none = await withBox("none");
-    check(none.status === 1 && none.text === "", "cw3 a box with nothing selected answers that and no text: " + JSON.stringify(none));
+    check(none.front && none.status === 1 && none.text === "", "cw3 a box with nothing selected answers that and no text: " + JSON.stringify(none));
     const ro = await withBox("readonly");
     const roFact = factOf(ro.text);
-    check(ro.status === 0 && roFact.fact === "ro" && roFact.words === "\u017C\u00F3\u0142ty knot",
+    check(ro.front && ro.status === 0 && roFact.fact === "ro" && roFact.words === "\u017C\u00F3\u0142ty knot",
       "cw4 a read-only text box with a selection answers read-only: " + JSON.stringify(ro));
     const ed = await withBox("text");
     const edFact = factOf(ed.text);
-    check(ed.status === 0 && edFact.fact === "ed" && edFact.words === "\u017C\u00F3\u0142ty knot",
+    check(ed.front && ed.status === 0 && edFact.fact === "ed" && edFact.words === "\u017C\u00F3\u0142ty knot",
       "cw5 an editable text box with a selection answers editable: " + JSON.stringify(ed));
   } finally { fs.rmSync(lab, { recursive: true, force: true }); }
   console.log("#counts checks=" + ran + " failed=" + failed);

@@ -3,8 +3,8 @@
 // UI Automation, read-only, from the focused control or the nearest ancestor holding its text, and presses
 // Ctrl+V in that same window; it reads no window's title or pixels, no password field, and never touches the
 // clipboard, which already holds the reply.
-//   caret.exe which           prints "<window> <process id>" for the window in front
-//   caret.exe selection       line 1 is ro, ed, or "u mixed|unsupported|contradicted"; then the selected text, UTF-8, at most MAX; exit 1 when none
+//   caret.exe selection       line 1, at once and whatever follows, is "<window> <process id>" for the window in front; line 2 is ro, ed, or
+//                             "u mixed|unsupported|contradicted"; then the text selected in that window, UTF-8, at most MAX; exit 1 when none
 //   caret.exe paste <window>  brings that window forward and presses Ctrl+V in it; exit 0 when pressed
 //   caret.exe check           prints the selection cap over a fixed text, then the editability rows, touching no window
 // Built by electron-builder.js with the C# compiler Windows carries.
@@ -39,14 +39,13 @@ static class Caret {
 
   static int Main(string[] args) {
     try {
-      if (args.Length == 1 && args[0] == "which") {
+      if (args.Length == 1 && args[0] == "selection") {
         IntPtr w = GetForegroundWindow();
         uint pid = 0;
         if (w != IntPtr.Zero) GetWindowThreadProcessId(w, out pid);
-        Console.Out.Write(w.ToInt64() + " " + pid);
-        return w == IntPtr.Zero ? 2 : 0;
+        Print(w.ToInt64() + " " + pid + "\n");
+        return Selection(w);
       }
-      if (args.Length == 1 && args[0] == "selection") return Selection();
       if (args.Length == 1 && args[0] == "check") {
         string p = "Za\u017C\u00F3\u0142\u0107 g\u0119\u015Bl\u0105 ja\u017A\u0144 ";
         Print(Capped(p + new string('x', MAX - 1 - p.Length) + "\uD83D\uDE00") + "\n" + RuleText());
@@ -59,9 +58,9 @@ static class Caret {
   }
 
   // 0 printed, a fact line then the text; 1 nothing selected; 2 no control has the focus; 3 no text pattern on the focused
-  // control or above it; 6 a password field. Every read is of the selection alone: nothing is set, selected, scrolled or
-  // invoked. The password refusal stays first.
-  static int Selection() {
+  // control or above it; 4 another window came forward meanwhile, so the text may be its own; 6 a password field.
+  // Every read is of the selection alone: nothing is set, selected, scrolled or invoked. The password refusal stays first.
+  static int Selection(IntPtr w) {
     AutomationElement e = AutomationElement.FocusedElement;
     if (e == null) return 2;
     if (e.Current.IsPassword) return 6;
@@ -83,7 +82,9 @@ static class Caret {
     }
     string got = Capped(text.ToString());
     if (got.Trim().Length == 0) return 1;
-    Print(FactLine(JoinFact(attrs, SecondLive(e))) + "\n" + got);
+    string fact = FactLine(JoinFact(attrs, SecondLive(e)));
+    if (GetForegroundWindow() != w) return 4;
+    Print(fact + "\n" + got);
     return 0;
   }
 
