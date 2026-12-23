@@ -402,7 +402,8 @@ function pickPage() {
     c.className = "tour-card bub";
     c.setAttribute("data-side", "above");
     c.setAttribute("role", "dialog");
-    c.innerHTML = '<h3>' + esc(tour.title) + '</h3><p>' + mark(tour.body) + '</p><div class="tour-actions">'
+    c.innerHTML = '<div class="tour-head"><h3>' + esc(tour.title) + '</h3><span class="tour-count" aria-hidden="true">' + esc(tour.count)
+      + '</span><span class="tour-said">' + esc(tour.said) + '</span></div><p>' + mark(tour.body) + '</p><div class="tour-actions">'
       + '<button type="button" class="tour-skip" data-go="skip">' + esc(tour.skip) + '</button>'
       + '<button type="button" data-go="back">' + esc(tour.back) + '</button>'
       + '<button type="button" class="primary" data-go="next">' + esc(tour.next) + '</button></div><i class="bub-tip" aria-hidden="true"></i>';
@@ -1341,6 +1342,9 @@ function pickerDoc() {
     + '.bub[data-side=above]>.bub-tip{bottom:-6px}\n'
     + '.tour-card{width:min(360px,calc(100vw - 24px));line-height:1.5}\n'
     + '.tour-card h3{margin:0 0 6px;font:700 15.5px/1.3 var(--sans-display);letter-spacing:-.2px}\n'
+    + '.tour-head{display:flex;align-items:baseline;gap:10px;margin:0 0 6px}\n.tour-card .tour-head h3{flex:1;min-width:0;margin:0}\n'
+    + '.tour-count{flex:none;font:12px var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--bub-dim)}\n'
+    + '.tour-said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}\n'
     + '.tour-card p{margin:0 0 10px;font-size:13.5px;line-height:1.5;color:var(--bub-dim);text-wrap:balance}\n'
     + '.tour-card p b{color:var(--bub-ink);font-weight:600}\n'
     + '.tour-card kbd{font:11px var(--mono);border:1px solid color-mix(in srgb,var(--bub-ink) 34%,transparent);border-radius:4px;'

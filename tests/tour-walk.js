@@ -141,7 +141,7 @@ function LOOK() {
   const shown = el => !!el && !el.hidden && el.offsetWidth > 0;
   const root = q("tourRoot"), card = q("tourCard"), menu = q("settingsMenu");
   const m = menu && !menu.hidden ? menu.getBoundingClientRect() : null, c = card ? card.getBoundingClientRect() : null;
-  const words = ["tourTitle", "tourNext", "tourPrev", "tourSkip"].map(id => (q(id) || {}).textContent || "").join(" ");
+  const title = q("tourTitle"), count = q("tourCount"), t = title && title.getBoundingClientRect(), n = count && count.getBoundingClientRect();
   return {
     up: !!root && !root.hidden && getComputedStyle(root).display !== "none" && root.getBoundingClientRect().width > 0,
     next: shown(q("tourNext")), held: !!q("tourNext") && q("tourNext").disabled, back: shown(q("tourPrev")),
@@ -151,8 +151,12 @@ function LOOK() {
     facts: shown(q("factsPanel")),
     menu: !!m,
     clear: !m || !c || c.right <= m.left || c.left >= m.right || c.bottom <= m.top || c.top >= m.bottom,
-    /* The counter read as two numbers anywhere but the body, whose own words may show a "1/2". */
-    counter: !!q("tourStepLabel") || /\d+\s*\/\s*\d+/.test(words)
+    /* The count on the bubble, what a screen reader is given for it, and whether it stands on the title's first line, clear of it. */
+    count: (count || {}).textContent || "",
+    said: (q("tourStepSaid") || {}).textContent || "",
+    mute: !!count && count.getAttribute("aria-hidden") === "true",
+    beside: !!t && !!n && n.width > 0 && t.right <= n.left + 0.5 && n.top >= t.top - 1
+      && n.bottom <= t.top + (parseFloat(getComputedStyle(title).lineHeight) || t.height) + 1
   };
 }
 

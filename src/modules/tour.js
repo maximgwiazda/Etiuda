@@ -6,7 +6,7 @@ import { drawIntentRail } from "./rail-list.js";
 import { chordChips } from "./shortcuts.js";
 import { lsGet, lsSet, lsDel, ssGet, ssSet, ssDel, nsGet } from "./storage.js";
 import { drawPills } from "./tabs.js";
-import { t, toast } from "./ui-lang.js";
+import { t, tc, toast } from "./ui-lang.js";
 import { railActive, railWanted, scheduleRailGeometry, syncRailLayout } from "./rail-panel.js";
 import { scrollPageTop } from "./page-scroll.js";
 import { list, $ } from "./dom.js";
@@ -36,7 +36,7 @@ function tourActive(){ return !!tourRunning; }
 function tourStorageKey(){ return "eTourDone_v"+TOUR_VER; }
 function tourInviteKey(){ return "eTourInvite_v"+TOUR_VER; }
 function markTourDone(){
-  lsSet(tourStorageKey(),"1"); lsSet(tourInviteKey(),"1"); lsDel(TOUR_AT);
+  lsSet(tourStorageKey(),"1"); lsSet(tourInviteKey(),"1"); lsDel(TOUR_AT); lsDel(TOUR_TRAIL);
 }
 function markTourInviteDismissed(){
   lsSet(tourInviteKey(),"1");
@@ -242,7 +242,8 @@ function tourHeardPick(){
 function tourPickBubble(){
   const s=TOUR_STEPS[tourIdx], p=TOUR_STEPS.find(x=>x.id==="pickerIn");
   if(!tourRunning || !s || !p || (s.id!=="picker" && s.id!=="pickerIn")) return null;
-  return {title:t(p.title), body:t(p.body), skip:t("Skip tour"), back:t("Back"), next:t("Next")};
+  const i=TOUR_STEPS.indexOf(p), c=tourCountOf(tourTrailTo(tourTrail,i),i);
+  return {title:t(p.title), body:t(p.body), count:c.count, said:c.said, skip:t("Skip tour"), back:t("Back"), next:t("Next")};
 }
 /* The window closed while it carried the step: by its Next, Esc or a click away (`next`), its Back, or Skip tour. It
    may close before the opening's act has moved the tour into the step, which is where it is then. */
@@ -560,6 +561,36 @@ const TOUR_STEPS=[
 // A step is on when its condition holds now, and a step of the Library or Settings while its tab is in front.
 function stepOn(i){ const s=TOUR_STEPS[i]; return !!s && (!s.when || s.when()) && (!s.tab || s.tab==="chat" || tabInFront(s.tab)); }
 function onFrom(i,dir){ for(let j=i; j>=0 && j<TOUR_STEPS.length; j+=dir) if(stepOn(j)) return j; return -1; }
+/* THE COUNT ON THE BUBBLE: the number is the steps shown on the way here, the total those and the steps still to come that
+   would be shown now. The shown ones are kept beside TOUR_AT, so a reload or a resume counts on. */
+let tourTrail=[];
+const tourStepNo=id=>TOUR_STEPS.findIndex(x=>x.id===id);
+// The way to step `i`: what was shown before it in the table, then itself, so only a step back takes a number off.
+function tourTrailTo(trail,i){ return trail.filter(id=>{ const k=tourStepNo(id); return k>=0 && k<i; }).concat(TOUR_STEPS[i].id); }
+function tourKeptTrail(){ return String(ssGet(TOUR_TRAIL)||lsGet(TOUR_TRAIL)||"").split(","); }
+// A step past `i` that will be shown as things stand: a window's step, and a tab's, follow the step that opens them.
+function tourToCome(j,i){
+  const s=TOUR_STEPS[j];
+  if(s.tab && s.tab!=="chat") return tabInFront(s.tab) || TOUR_STEPS.some((o,k)=>k>=i && !!o.opens && TOUR_STEPS[tourStepNo(o.opens)].tab===s.tab);
+  return !!s.inside || !s.when || !!s.when();
+}
+function tourCountOf(trail,i){
+  const n=trail.length, of=n+TOUR_STEPS.filter((s,j)=>j>i && tourToCome(j,i)).length;
+  const fill=words=>words.replace("{N}",n).replace("{OF}",of);
+  return {n, of, count:fill(tc("tour","{N} of {OF}")), said:fill(t("Step {N} of {OF}"))};
+}
+/* The detour to a conversation is not a step of its own: it wears the number of the step it gave way to. */
+function tourStandsFor(){
+  const r=tourReturnId && TOUR_STEPS[tourIdx] && TOUR_STEPS[tourIdx].id==="chatTab" ? tourStepNo(tourReturnId) : -1;
+  return r>=0 ? r : tourIdx;
+}
+function syncTourCount(){
+  const els=tourEls(), i=tourStandsFor();
+  if(!els.count || !TOUR_STEPS[i]) return;
+  const c=tourCountOf(tourTrail,i);
+  els.count.textContent=c.count;
+  els.said.textContent=c.said;
+}
 /* NEXT ON EVERY STEP, held back only where the steps after need the person's own act (`waits`) and
    its control is on screen. */
 function nextHeld(s){
@@ -609,6 +640,8 @@ function tourEls(){
     field:$("#tourField"),
     card:$("#tourCard"),
     title:$("#tourTitle"),
+    count:$("#tourCount"),
+    said:$("#tourStepSaid"),
     body:$("#tourBody"),
     next:$("#tourNext"),
     prev:$("#tourPrev"),
@@ -739,8 +772,9 @@ function placeTourUI(){
   if(!tourRunning) return;
   const step=TOUR_STEPS[tourIdx];
   if(!step) return;
-  // A step whose condition has lapsed while it stood (the desk is no longer empty) is done.
-  if(!stepOn(tourIdx)){ showTourStep(onFrom(tourIdx+1,1)); return; }
+  // A step whose condition has lapsed while it stood (the desk is no longer empty) is done, the detour by going back to its step.
+  if(!stepOn(tourIdx)){ tourOn(); return; }
+  syncTourCount();
   const els=tourEls();
   if(!els.root||!els.card) return;
   const pad=step.pad!=null?step.pad:8;
@@ -821,9 +855,13 @@ function showTourStep(i){
   const step=TOUR_STEPS[i];
   if(step.id!=="pickerIn") tourPickerOpened=false;
   const els=tourEls();
-  // Where the tour stands survives a reload, the shell's recovery of a stopped page included.
-  ssSet(TOUR_AT,step.id);
-  if(i>onFrom(0,1)) lsSet(TOUR_AT,step.id); else lsDel(TOUR_AT); /* plant:tour-save-step */
+  /* Where the tour stands survives a reload, the shell's recovery of a stopped page included; on the detour that is the
+     step it stands for. */
+  const at=tourStandsFor(), kept=TOUR_STEPS[at].id;
+  tourTrail=tourTrailTo(tourTrail,at);
+  ssSet(TOUR_AT,kept); ssSet(TOUR_TRAIL,tourTrail.join());
+  lsSet(TOUR_TRAIL,tourTrail.join());
+  if(at>onFrom(0,1)) lsSet(TOUR_AT,kept); else lsDel(TOUR_AT); /* plant:tour-save-step */
   if(typeof syncTourMenu==="function") syncTourMenu();
   // Only a step about the Menu's rows (`menu`) leaves it open.
   if(!step.menu) closeSettingsMenu();
@@ -844,6 +882,7 @@ function showTourStep(i){
   if(els.body){ els.body.innerHTML=t((typeof step.body==="function"?step.body():step.body)||""); fillProseIcons(els.body); }
   if(els.prev) els.prev.hidden=onFrom(i-1,-1)<0;
   syncTourNext();
+  syncTourCount();
   if(step.id==="load" && !loadStepPick() && typeof eCatalogFiles==="function" && typeof noteCatalogFolderHold==="function"){
     Promise.resolve(eCatalogFiles()).then(rows=>noteCatalogFolderHold(rows)).catch(()=>{});
   }
@@ -905,17 +944,12 @@ function tourResumeAt(){
   if(i>L && stepOn(L)) i=L;
   return i;
 }
-/** Position of the kept step on the Menu row, or null when no step is kept. */
+/** The two numbers the Menu row says, the bubble's own on the kept step, or null when no step is kept. */
 function tourMenuState(){
   const i=tourResumeAt();
-  if(i<0) return null;
-  const step=TOUR_STEPS[i];
-  if(!step) return null;
-  const on=TOUR_STEPS.map((_,k)=>k).filter(k=>stepOn(k) && !TOUR_STEPS[k].inside);
-  const at=step.inside ? TOUR_STEPS.findIndex(x=>x.opens===step.id) : i;
-  const n=on.indexOf(at)+1;
-  if(n<1 || !on.length) return null;
-  return {at, id:step.id, n, of:on.length};
+  if(i<0 || !TOUR_STEPS[i]) return null;
+  const c=tourCountOf(tourTrailTo(tourKeptTrail(),i),i);
+  return {id:TOUR_STEPS[i].id, n:c.n, of:c.of};
 }
 function syncTourMenu(){
   if(typeof hooks!=="undefined" && typeof hooks.syncSettingsMenu==="function") hooks.syncSettingsMenu();
@@ -933,11 +967,12 @@ function startTour(from,auto){
   // Back on an empty desk after the load step, the load step is where the tour stands.
   const L=TOUR_STEPS.findIndex(x=>x.id==="load");
   if(i>L && stepOn(L)) i=L;
-  if(i<0){ ssDel(TOUR_AT); return; }
+  if(i<0){ ssDel(TOUR_AT); ssDel(TOUR_TRAIL); return; }
   if(!tourRunning) tourMarkWas=entrySel ? {id:entrySel.id, vi:entrySel.vi} : null;
   tourRunning=true;
   tourReturnId="";
   tourIdx=i;
+  tourTrail=tourKeptTrail();
   tourNameWas=nameAnswered();
   cutLeaves();
   els.root.hidden=false;
@@ -952,7 +987,7 @@ function startTour(from,auto){
    nothing covers the mark while it forms: a first run never sooner than TOUR_AUTO_MS, a reload in
    the middle of one never sooner than TOUR_RESUME_MS. */
 const TOUR_AUTO_MS=1300, TOUR_BREATH_MS=200, TOUR_RESUME_MS=300;
-const TOUR_AT="eTourAt";
+const TOUR_AT="eTourAt", TOUR_TRAIL="eTourTrail";
 /** Whether this launch belongs to the tour: a first run, or a reload in the middle of one. */
 function tourDueAtBoot(){ return !!ssGet(TOUR_AT) || (!tourSeen() && !tourInviteDismissed()); }
 /* AN INVITATION HELD, OR THE TEAM'S JOIN ON SCREEN, COMES FIRST: the tour that would start by itself waits until it is gone,
@@ -1033,7 +1068,7 @@ function endTour(completed){
   if(typeof clearTourGlide==="function") clearTourGlide();
   if(completed) markTourDone();
   else markTourInviteDismissed();
-  ssDel(TOUR_AT);
+  ssDel(TOUR_AT); ssDel(TOUR_TRAIL);
   if(typeof syncTourMenu==="function") syncTourMenu();
   if(els.root){ els.root.classList.remove("behind"); els.root.classList.remove("away"); }
   if(!completed) toast("The tour waits in the Menu, under Show tour…");

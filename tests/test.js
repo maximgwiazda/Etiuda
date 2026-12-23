@@ -863,7 +863,7 @@ function tourActTests() {
     settings: control('[data-act="settings"]', () => { page.menu = false; page.win = "settings"; }) };
   const next = { hidden: false, disabled: false, textContent: "" };
   const own = {
-    t: s => s, chordChips: () => "K", tourEls: () => ({ next }), resolveTourTarget: () => page.target,
+    t: s => s, tc: (c, s) => s, chordChips: () => "K", tourEls: () => ({ next }), resolveTourTarget: () => page.target,
     eOpenPicker: () => { page.pickerOpens++; }, hotkeyHeld: () => page.hotkey, hotkeyChips: () => "K",
     setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; },
     clearTimeout: id => { if (id && timers[id - 1]) timers[id - 1].live = false; },
@@ -898,6 +898,7 @@ function tourActTests() {
     T = new Function("scope", "with(scope){\n" + ["function hasChatTab(", "function chatTabTarget(", "function openChatTab(", "function tourPress(", "function tourPressRow(", "function shutTourWindow(",
       "let tourPicks=", "function tourHeardPick(", "function tourPickBubble(", "function tourPickGo(",
       "function loadStepBody(", "function tabInFront(", "function chatDetour(", "function libraryFirstRow(", "const TOUR_STEPS=", "function stepOn(", "function onFrom(", "function nextHeld(", "function syncTourNext(",
+      "let tourTrail=", "const tourStepNo=", "function tourTrailTo(", "function tourToCome(", "function tourCountOf(",
       "const TOUR_ACT_MS=", "let tourActT=", "function tourActSoon(", "function tourActCheck(", "function tourFollowWindow(",
       "function tourNext(", "function tourOn(", "function tourPrev("]
       .map(m => extractDecl(src, m)).join("\n")
@@ -1060,7 +1061,7 @@ function tourActTests() {
     ["library [menu]", 0, "pickerIn [menu]", "library", "picker", "cards", false]);
 
   /* THE WINDOW CARRIES ITS OWN STEP: the opening on the picker's step hands it the step's words and the tour's three
-     buttons, and how the window was left comes back: Next or Esc on, Back to the Menu's row, Skip tour ends the tour;
+     buttons, with the count that step wears, and how the window was left comes back: Next or Esc on, Back to the Menu's row, Skip tour ends the tour;
      before the opening's act has moved the tour in as well. Nothing on any other step. */
   reset("picker", { hotkey: "Ctrl+Shift+Space", menu: true });
   const bub = T.tourPickBubble(), bubOff = (reset("cards"), T.tourPickBubble());
@@ -1068,9 +1069,9 @@ function tourActTests() {
     reset(id, { hotkey: "Ctrl+Shift+Space", tourPickerOpened: id !== "cards" }); T.tourPickGo(go); return go + ":" + where() + (page.ends.length ? " ended " + page.ends.join() : "");
   });
   const inStep = T.TOUR_STEPS.find(s => s.id === "pickerIn");
-  eq("the Quick replies window carries its step: its words and the tour's buttons at an opening on the picker's step, and its Next or Esc, Back and Skip tour move the desk's tour",
-    [bub && [bub.title, /<kbd>Esc<\/kbd>/.test(bub.body), bub.skip, bub.back, bub.next], bubOff, goes, !!inStep.elsewhere, inStep.sel || null],
-    [["Quick replies", true, "Skip tour", "Back", "Next"], null, ["next:library", "back:picker", "next:library", "skip:pickerIn ended false", "next:cards"], true, null]);
+  eq("the Quick replies window carries its step: its words, count and the tour's buttons at an opening on the picker's step, and its Next or Esc, Back and Skip tour move the desk's tour",
+    [bub && [bub.title, /<kbd>Esc<\/kbd>/.test(bub.body), /^1 of \d+$/.test(bub.count) && bub.said === "Step " + bub.count, bub.skip, bub.back, bub.next], bubOff, goes, !!inStep.elsewhere, inStep.sel || null],
+    [["Quick replies", true, true, "Skip tour", "Back", "Next"], null, ["next:library", "back:picker", "next:library", "skip:pickerIn ended false", "next:cards"], true, null]);
 
   /* The name "Quick replies" in Menu, Settings (hotkeyRowHtml), and tour steps, all through UI_STRINGS. */
   const menuSrc = fs.readFileSync(path.join(E.ROOT, "src", "modules", "header-menus.js"), "utf8");
@@ -5378,10 +5379,10 @@ function leavingCopyTests(H) {
     try {
       end = new Function("tourRunning", "tourIdx", "tourEls", "getComputedStyle", "dismissCopy", "document",
         "runTourStepUndo", "closeSettingsMenu", "clearTourFocus", "tourTargetRO", "markTourDone", "markTourInviteDismissed",
-        "ssDel", "TOUR_AT", "toast", "focusFirstEntryOnOpen", "tourAfter",
+        "ssDel", "TOUR_AT", "TOUR_TRAIL", "toast", "focusFirstEntryOnOpen", "tourAfter",
         extractDecl(src("tour.js"), "function endTour(") + "\nreturn endTour;")(
         true, 2, () => ({ root, card, hole, field: null, arrow: null }), () => ({ zIndex: "30" }), H.dismissCopy, { body: doc },
-        () => {}, () => {}, () => {}, null, () => {}, () => {}, () => {}, "t", () => {}, () => {}, []);
+        () => {}, () => {}, () => {}, null, () => {}, () => {}, () => {}, "t", "u", () => {}, () => {}, []);
     } catch (e) { end = null; }
     if (end) end(true);
     const lifted = doc.kids.filter(k => k.classList.contains("e-gone"));
