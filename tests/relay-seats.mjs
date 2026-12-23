@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 387; /* a lead removed, refused past the span: + 10 legs (s36f to s36o) + 10 plants; the member mark went: - 5 legs, - 4 plants; a desk holding a certificate naming the code, refused and renewed to the mark: + 1 leg (d4b); sign out everywhere, live: + 1 leg (d34a) + 4 plants; the press of Ask again went with its path: - 1 plant; a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
+const EXPECTED = 388; /* a lead removed, refused past the span: + 11 legs (s36f to s36p) + 10 plants; the member mark went: - 5 legs, - 4 plants; a desk holding a certificate naming the code, refused and renewed to the mark: + 1 leg (d4b); sign out everywhere, live: + 1 leg (d34a) + 4 plants; the press of Ask again went with its path: - 1 plant; a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -2765,6 +2765,23 @@ async function main() {
     return { ok: okOf.every(Boolean), detail: brief(out) };
   }
   await leg("s36n", roleBackElsewhereScene, "a role given back on the licence that replaced the team's, the same day and on day 31, ordinary and Entra: told so, the relay takes the lead's grant of the new licence and opens to them; not told, it stays refused");
+  /* A CERTIFICATE FROM BEFORE STAYS REFUSED: the key is on every computer of its person, one signed out of or stolen among them, with what it was given then. */
+  async function backStaleScene() {
+    const out = {}, okOf = [];
+    for (const how of ["signedOut", "removed"]) {
+      const w = await leadNamed("ordinary", how === "removed"), key = w.lead.pub, theirs = hex(16), early = w.namedAt - MIN;
+      const stolen = certFor(key, w.licence, early, DAY, { lead: true }), stolenOther = certFor(key, theirs, early, DAY, { lead: true });
+      w.R.clock.now = w.namedAt + HOUR;
+      const now = w.R.clock.now, between = certFor(key, theirs, now - MIN, DAY, { lead: true });
+      const told = await postFreed(w, freedNoticeOf(w, [{ key, at: now, back: now }], now)), tries = [await session(w, w.lead, stolen), await postGrant(w, w.grant(key, now, theirs), stolenOther),
+        await postGrant(w, w.grant(key, now, theirs), between), await postGrant(w, w.grant(key, now, theirs))];
+      const good = await postGrant(w, w.grant(key, now, theirs), leadCert(w, theirs)), opens = await session(w, w.lead, leadCert(w, theirs));
+      out[how] = [said(told)].concat(tries.map(said), [said(good), said(opens)]).join();
+      okOf.push(told.status === 200 && refused(tries[0], "seat-lapsed") && tries.slice(1).every(r => refused(r, "bad-grant")) && good.status === 200 && opened(opens));
+    }
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
+  await leg("s36p", backStaleScene, "a role given back, after a sign-out or a removal, is taken up by a certificate issued since alone: one from before the key was named or from between, on either licence, and a grant with none, stay refused");
   /* EITHER ORDER ENDS ALIKE: of a removal and a role given back the later stands, however late the earlier arrives, and a sign-out after both names the key as any freeing. */
   async function backOrderScene() {
     const shut = async w => refused(await postGrant(w, w.grant(w.lead.pub, w.R.clock.now, hex(16)), leadCert(w, hex(16))), "bad-grant"), out = {};

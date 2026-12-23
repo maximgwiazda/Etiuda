@@ -249,8 +249,8 @@ const STORE_CERT_SPAN_MS = 24 * 60 * 60 * 1000;
    A freed notice names keys the service freed, {key, at} newest first as a grant's freed list, so the team refuses them at once
    without waiting for a lead's Studio to carry a grant; kept apart from any grant's list (freedNotice), so no grant lifts it. An entry's
    `removed`, absent on every other freeing, is the instant its person lost the role or the licence, or left (leadRemoved).
-   `back`, absent alike, is the instant the role was given back to them, on whatever licence the team stands now: it lifts every name of that key as
-   old or older, a grant's too, and an entry whose `at` is its `back` names nobody freed (freedBefore).
+   `back`, absent alike, is the instant the key's person led the team again, on whatever licence it stands now: the role given back, or a sign-in
+   after a sign-out. A certificate issued since clears every name of that key as old or older, a grant's too (freedBefore).
    A team-end ends a relay team for every key on it, its lead's included, as a store-end ends a store: its members were moved. */
 const NOTICE_KIND = "etiuda-service-notice";
 const NOTICE_FIELDS = { "store-end": ["kind", "format", "what", "rt", "mark", "issued", "via", "sig"], "freed": ["kind", "format", "what", "rt", "keys", "issued", "via", "sig"],
@@ -972,22 +972,23 @@ function createCore(deps) {
      door's reopening of a bound request) and for a key's session. */
   function freedBefore(cert, deskPub) {
     const seats = store.get("seats"), all = store.get("freedAll"), told = store.get("freedNotice");
-    /* A name no later than the role given back (`back`) is lifted, whichever list holds it; a later one stands. */
-    const row = plain(told) && Array.isArray(told.freed) ? told.freed.find(f => plain(f) && f.key === deskPub && Number.isSafeInteger(f.at)) : undefined;
-    let stands = f => plain(f) && f.key === deskPub;
-    stands = f => plain(f) && f.key === deskPub && !(row && row.back >= f.at); /* plant:back-lifts */
-    let named = plain(seats) && Array.isArray(seats.freed) ? seats.freed.find(stands) : undefined;
-    if (!named && plain(all) && Array.isArray(all.freed)) named = all.freed.find(stands); /* plant:freed-ordinary-read */
+    let named = plain(seats) && Array.isArray(seats.freed) ? seats.freed.find(f => plain(f) && f.key === deskPub) : undefined;
+    if (!named && plain(all) && Array.isArray(all.freed)) named = all.freed.find(f => plain(f) && f.key === deskPub); /* plant:freed-ordinary-read */
     /* The service's freed notice names a key as a grant does; the later instant of the two decides. */
-    let noticed = row && stands(row) ? row : undefined;
+    const row = plain(told) && Array.isArray(told.freed) ? told.freed.find(f => plain(f) && f.key === deskPub && Number.isSafeInteger(f.at)) : undefined;
+    let noticed = row;
     noticed = noticed && noticed.at + CERT_SPAN_MS > clock() ? noticed : undefined; /* plant:notice-freed-lapse */
     if (!noticed) noticed = leadRemoved(deskPub); /* plant:lead-removed-stands */
     if (noticed && (!named || noticed.at > named.at)) named = noticed; /* plant:notice-freed-read */
     let since = false;
     since = !!named && plain(cert) && Number.isSafeInteger(cert.issued) && cert.issued >= named.at; /* plant:freed-issued */
     const lic = teamLicence();
-    /* Only a certificate of the team's own licence clears a name; where no grant has named the licence, nothing clears one before it lapses. */
-    if (since && plain(cert) && (cert.deskOnly === true || lic === null || cert.licence !== lic)) since = false; /* plant:freed-licence */
+    /* A name no later than the role given back (`back`), whichever list holds it, is cleared by a certificate of any licence issued since the role was:
+       the team's may have been replaced. One issued before stays refused, on a computer signed out of too. */
+    let given = false;
+    given = since && !!row && row.back >= named.at && cert.issued >= row.back; /* plant:back-lifts */
+    /* Otherwise only a certificate of the team's own licence clears a name; where no grant has named the licence, nothing clears one before it lapses. */
+    if (since && (cert.deskOnly === true || (!given && (lic === null || cert.licence !== lic)))) since = false; /* plant:freed-licence */
     return !!named && !since;
   }
 
@@ -1180,11 +1181,11 @@ function createCore(deps) {
     return certWhy(cert, pub, [lic], now, roots, revokedNow(), true) === null && !freedBefore(cert, pub);
   }
   /* Whether the team's lead is one the freed list names and no certificate of its own, issued since, takes back: such a lead posts no
-     grant and no create (renew, create). */
+     grant and no create (renew, create). Which licence's takes it back is freedBefore's to say. */
   function leadNamedFreed(team, seat) {
-    const pub = team.lead.pub, lic = teamLicence();
+    const pub = team.lead.pub;
     if (team.store || !freedBefore(undefined, pub)) return false;
-    let back = lic !== null && certWhy(seat, pub, [lic], clock(), roots, revokedNow(), false) === null && !freedBefore(seat, pub);
+    let back = plain(seat) && is(HEX32, seat.licence) && certWhy(seat, pub, [seat.licence], clock(), roots, revokedNow(), false) === null && !freedBefore(seat, pub);
     if (!leadMarked(seat)) back = false; /* plant:named-freed-marked */
     return !back;
   }
