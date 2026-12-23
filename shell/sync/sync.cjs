@@ -238,6 +238,15 @@ function mergeOnce(o) {
   /* A change is stamped with the time it was saved here (o.saved, item to ms), not the time it is merged, so a change merged late does
      not stand over another computer's later one; where none is known, or one past this merge's own time, it is stamped now. */
   const savedAt = item => { const s = typeof o.saved === "function" ? o.saved(item) : undefined; return Number.isSafeInteger(s) && s > 0 && s < now ? s : now; }; /* plant:saved-at-stamp */
+  /* An own reply first seen here is stamped with its own last change where that is earlier: two computers can each make the same reply from
+     one edit (src/modules/card-carry.js rescuedId), and a first copy made late must not stand over what was done since to the other's. */
+  const firstAt = item => {
+    const at = savedAt(item);
+    if (!/^k:[^#]+#custom\[\]/.test(item) || !has(local, item)) return at;
+    let d = NaN;
+    try { d = Date.parse(JSON.parse(local[item]).changedAt); } catch { /* no date of its own */ }
+    return d > 0 && d < at ? d : at; /* plant:own-first-date */
+  };
   const valueOf = (e, item) => {
     if (e.h === null) return null;
     if (item.startsWith("k:")) return typeof e.v === "string" ? e.v : undefined;
@@ -286,7 +295,7 @@ function mergeOnce(o) {
       continue;
     }
     if (!was && (joining || lateHeld) && pristine.indexOf(item) >= 0 && held0(item)) { untouched.push(item); continue; } /* plant:join-pristine */
-    const at = savedAt(item);
+    const at = was ? savedAt(item) : firstAt(item);
     const t = was ? Math.max(at, was.t + 1) : lateHeld ? 0 : !held0(item) ? at : joining || st.ended === true ? 0 : before && Number.isSafeInteger(st.at) ? Math.min(now, st.at) : at; /* plant:join-older */
     ledger[item] = { h, by: me, t, seen: was ? (was.by === me || unseen.has(item) ? Object.assign({}, was.seen) : unionSeen(was)) : {} }; /* plant:unseen-beside */
     unseen.delete(item);

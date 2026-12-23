@@ -21583,6 +21583,11 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
+  function rescuedId(id, edit, alive, removed) {
+    if (!edit.changedAt) return uid("u:");
+    const own = "u:r" + flagSha256(new TextEncoder().encode(JSON.stringify([id, edit.changedAt]))).slice(0, 15);
+    return alive.has(own) || removed.has(own) ? uid("u:") : own;
+  }
   function rescueEdits(alive, pin, lost) {
     const ov = pack.overrides || {}, removed = new Set(pack.removed || []), bases = pack.editBases || {};
     let kept = 0;
@@ -21594,7 +21599,7 @@ What is typed here stays in this browser.`;
       Object.keys(full).forEach((k) => {
         if (k.charAt(0) !== "_") own[k] = full[k];
       });
-      own.id = uid("u:");
+      own.id = rescuedId(id, ov[id], alive, removed);
       delete own.retired;
       delete own.nextWas;
       if (Array.isArray(own.next)) {
