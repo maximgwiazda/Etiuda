@@ -9,9 +9,11 @@
 #   uninstaller-drive.ps1 -Product <name in the window's title> -Final ticked|unticked -Out <json path> [-Seconds 240]
 #   -AfterNext: the box is not on the first page (the desk asks on a page of its own): Next is pressed until the page moves on, and the
 #   box waited for.
+#   -ViaBack: before the pass itself the box is ticked, left by Back and come back to by Next, then the same with it cleared; "viaBack" is
+#   what the box read each time it was shown again.
 # "where" names a red's cause: "no window"; "passed unseen", the window reached its last page or closed with the box never on screen;
 # "absent", the box never came and the window did not reach its end either.
-param([string]$Product, [string]$Final, [string]$Out, [int]$Seconds = 240, [switch]$AfterNext)
+param([string]$Product, [string]$Final, [string]$Out, [int]$Seconds = 240, [switch]$AfterNext, [switch]$ViaBack)
 $ErrorActionPreference = "Stop"
 Add-Type -TypeDefinition @"
 using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
@@ -192,6 +194,29 @@ if ($AfterNext -and -not $first.box -and -not $first.end) {
 if ((MainWindow) -eq [IntPtr]::Zero) {
   if ($script:boxSeen) { $facts.error = "the window closed before the box could be pressed"; $facts.where = "absent" } else { $facts.error = $Unseen; $facts.where = "passed unseen" }
   $facts.ended = "window gone"; Save; exit 0
+}
+if ($ViaBack) {
+  $seen = New-Object System.Collections.ArrayList
+  foreach ($to in 1, 0) {
+    $pg = PageNow $main
+    if (-not $pg.box) { $facts.backError = "the box was not on screen to be set to " + $to; break }
+    if ((State $pg.boxH) -ne $to) { [void](Press $main $pg.boxH ("box to " + $to)) }
+    if ((State $pg.boxH) -ne $to) { $facts.backError = "a press left the box at " + (State $pg.boxH) + ", not " + $to; break }
+    $back = [IntPtr]::Zero
+    foreach ($k in [W]::Kids($main)) { if ([W]::GetParent($k) -eq $main -and [W]::Class($k) -eq "Button" -and [W]::GetDlgCtrlID($k) -eq 3) { $back = $k } }
+    if ($back -eq [IntPtr]::Zero -or -not [W]::IsWindowEnabled($back)) { $facts.backError = "no Back button to press"; break }
+    [void](Press $main $back ("back with the box at " + $to))
+    $pg = WaitPage $main 15 { param($q) (-not $q.box) -and $q.title }
+    if ((-not $pg) -or $pg.box) { $facts.backError = "Back did not leave the page"; break }
+    $from = $pg.title
+    [void](NextUntilMoved $main { param($q) (-not $q.box) -and (-not $q.end) -and $q.title -eq $from } ("next again, box left at " + $to) $null)
+    $pg = WaitPage $main 30 { param($q) $q.box -or $q.end }
+    if ((-not $pg) -or (-not $pg.box)) { $facts.backError = "the page did not come back"; break }
+    Start-Sleep -Milliseconds 800
+    [void]$seen.Add((State (PageNow $main).boxH))
+  }
+  $facts.viaBack = $seen
+  Save
 }
 $facts.dpi = [int][W]::GetDpiForWindow($main)
 $facts.main = Describe $main
