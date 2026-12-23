@@ -11176,6 +11176,8 @@ What is typed here stays in this browser.`;
     "Notify the team leader.": "Należy powiadomić lidera zespołu.",
     "The team's keys were replaced while this computer was away, so it can no longer open the team's catalog.": "Klucze zespołu zostały wymienione, gdy ten komputer był nieobecny, więc nie może on już otworzyć katalogu zespołu.",
     "Sign in again in the browser to get the new ones. The team leader needs to do nothing. Until then it shows the last revision it received.": "Aby otrzymać nowe, należy zalogować się ponownie w przeglądarce. Lider zespołu nie musi nic robić. Do tego czasu pokazuje ostatnią otrzymaną wersję.",
+    "This team's changes need a newer version of Etiuda Desk.": "Zmiany w tym zespole wymagają nowszej wersji Etiudy Desk.",
+    "They will arrive after the update.": "Dotrą po aktualizacji.",
     "Next replies": "Kolejne odpowiedzi",
     "Commits the firm": "Zobowiązuje firmę",
     "Does not commit the firm": "Nie zobowiązuje firmy",
@@ -12550,6 +12552,7 @@ What is typed here stays in this browser.`;
     eTeamFork: "#catNow",
     eTeamStranded: "#catNow",
     eTeamElsewhere: "#catNow",
+    eTeamNewer: "#catNow",
     eHotkeyNote: "#settingsBtn"
   };
   var NOTICE_ETIUDA = ".row .brand";
@@ -12576,6 +12579,7 @@ What is typed here stays in this browser.`;
       go.type = "button";
       go.className = "btn primary";
       go.textContent = act.label;
+      if (act.open) go.setAttribute("data-e-open", act.open);
       go.onclick = () => {
         dropNotice(d);
         act.run();
@@ -22201,6 +22205,106 @@ What is typed here stays in this browser.`;
   }
   var revisionBubbleUp = () => up();
 
+  // src/modules/update-offer.js
+  var UPDATE_LATER_MS = 7 * 24 * 60 * 60 * 1e3;
+  var updateNow = { offer: "", look: "" };
+  function updateHost() {
+    const h = eHost();
+    return h && typeof h.updateState === "function" ? h : null;
+  }
+  function updateRead(v) {
+    const o = v && typeof v === "object" ? v : {};
+    return {
+      offer: typeof o.offer === "string" && /^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/.test(o.offer) ? o.offer : "",
+      look: o.look === "read" || o.look === "older" || o.look === "failed" ? o.look : ""
+    };
+  }
+  function updateLaterHeld() {
+    let o = null;
+    try {
+      o = JSON.parse(lsGet("eUpdateLater") || "null");
+    } catch (e) {
+      o = null;
+    }
+    return o && typeof o === "object" && typeof o.version === "string" && Number.isFinite(o.until) ? o : null;
+  }
+  function updateInMenu(state, later, now) {
+    const offer = state && state.offer;
+    if (!offer) return "";
+    if (later && later.version === offer && now < later.until) return "";
+    return offer;
+  }
+  function updateLater(now) {
+    if (!updateNow.offer) return;
+    lsSet("eUpdateLater", JSON.stringify({ version: updateNow.offer, until: (now == null ? Date.now() : now) + UPDATE_LATER_MS }));
+    syncUpdateOffer();
+  }
+  function updateOffered() {
+    return updateNow.offer;
+  }
+  var offerWatch = null;
+  function watchOffer(fn) {
+    offerWatch = fn;
+  }
+  function openUpdatePage() {
+    const h = updateHost();
+    if (!h || typeof h.openUpdatePage !== "function") return;
+    try {
+      Promise.resolve(h.openUpdatePage()).catch(() => {
+      });
+    } catch (e) {
+    }
+  }
+  function updateAbout(running) {
+    if (!updateHost()) return null;
+    const s = updateNow;
+    const second = s.offer ? t("Newest available: {VERSION}").split("{VERSION}").join(s.offer) : s.look === "read" ? t("This is the newest version.") : s.look === "older" ? t("No version newer than this build has been published.") : t("Whether a newer version exists could not be checked just now.");
+    return { lines: [t("This version: {VERSION}").split("{VERSION}").join(String(running)), second], offer: s.offer };
+  }
+  function syncUpdateOffer() {
+    const v = updateHost() ? updateInMenu(updateNow, updateLaterHeld(), Date.now()) : "";
+    const btn = $("#settingsBtn"), dot = $("#updDot"), row2 = $("#menuUpdate"), sep = $("#menuUpdateSep");
+    const words = t("Etiuda Desk {VERSION} is available").split("{VERSION}").join(v);
+    if (dot) {
+      dot.hidden = !v;
+      if (v) {
+        const said2 = t("A newer Etiuda Desk is available: {VERSION}").split("{VERSION}").join(v);
+        dot.setAttribute("aria-label", said2);
+        dot.title = said2;
+      }
+    }
+    if (btn && typeof btn.removeAttribute === "function") {
+      if (v) btn.setAttribute("aria-describedby", "updDot");
+      else btn.removeAttribute("aria-describedby");
+    }
+    if (row2) {
+      row2.hidden = !v;
+      const head = $("#menuUpdateT"), see = $("#menuUpdateSee"), later = $("#menuUpdateLater");
+      if (head) head.textContent = v ? words : "";
+      if (see) {
+        see.textContent = t("See what's new");
+        see.title = t("Opens the page of this release");
+      }
+      if (later) later.textContent = t("Later");
+    }
+    if (sep) sep.hidden = !v;
+    if (offerWatch) offerWatch();
+  }
+  function wireUpdateOffer() {
+    const h = updateHost();
+    if (!h) return;
+    try {
+      updateNow = updateRead(h.updateState());
+    } catch (e) {
+      updateNow = updateRead(null);
+    }
+    if (typeof h.onUpdate === "function") h.onUpdate((v) => {
+      updateNow = updateRead(v);
+      syncUpdateOffer();
+    });
+    syncUpdateOffer();
+  }
+
   // src/modules/team-join.js
   var joinNow = null;
   var joinShut = "";
@@ -22699,6 +22803,33 @@ What is typed here stays in this browser.`;
       } }
     );
   }
+  var newerUp = "";
+  var newerDismissed = /* @__PURE__ */ new Set();
+  function syncNewerNotice() {
+    if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+    const l = (joinNow && joinNow.leads || []).filter((x) => x.newer && !x.newer.seen && !newerDismissed.has(x.team))[0] || null;
+    const offer = l ? updateOffered() : "";
+    const want = l ? l.team + "|" + offer : "", up3 = document.getElementById("eTeamNewer");
+    if (want === newerUp && (!want || up3)) return;
+    if (up3) dropNotice(up3);
+    newerUp = want;
+    if (!l) return;
+    const done = () => {
+      newerDismissed.add(l.team);
+      newerUp = "";
+      joinAsk("newer-seen", l.team);
+    };
+    eNotice(
+      "eTeamNewer",
+      t("This team's changes need a newer version of Etiuda Desk."),
+      t("They will arrive after the update."),
+      done,
+      offer ? { label: t("See what's new"), open: "update", run: () => {
+        done();
+        openUpdatePage();
+      } } : null
+    );
+  }
   function relayElsewhereWords(l) {
     const name = teamNameOf(l);
     const w = {
@@ -22761,6 +22892,7 @@ What is typed here stays in this browser.`;
         const fork = forkKept(l.fork);
         if (fork) row2.fork = fork;
         if (l.stranded && typeof l.stranded === "object") row2.stranded = { seen: l.stranded.seen === true };
+        if (l.newer && typeof l.newer === "object") row2.newer = { seen: l.newer.seen === true };
         const keptApart = Array.isArray(l.keptApart) ? l.keptApart.filter((f) => typeof f === "string" && f && f.length <= 200).map(String).slice(0, 3) : [];
         if (keptApart.length) row2.keptApart = keptApart;
         if (keptApart.length && Number.isSafeInteger(l.keptApartMore) && l.keptApartMore > 0) row2.keptApartMore = l.keptApartMore;
@@ -22802,6 +22934,7 @@ What is typed here stays in this browser.`;
     syncRelayElsewhere();
     syncForkNotice();
     syncStrandedNotice();
+    syncNewerNotice();
     if (s.onRelay === true) joinNow.onRelay = true;
     if (s.share && typeof s.share === "object" && s.share.team) {
       joinNow.share = {
@@ -22831,6 +22964,7 @@ What is typed here stays in this browser.`;
   function wireTeamJoin(gate) {
     if (gate !== void 0) joinGate = gate && typeof gate.holds === "function" ? gate : null;
     if (!eHasJoin()) return;
+    watchOffer(syncNewerNotice);
     if (typeof eHost().onTeamJoin === "function") eHost().onTeamJoin(joinTook);
     if (typeof eHost().onCatalogCopy === "function") eOnCatalogCopy(noteCatalogCopy);
     joinAsk("state");
@@ -35976,98 +36110,6 @@ What is typed here stays in this browser.`;
     return go.length ? (() => {
       for (let i = 0; i < go.length; i++) go[i]();
     }) : null;
-  }
-
-  // src/modules/update-offer.js
-  var UPDATE_LATER_MS = 7 * 24 * 60 * 60 * 1e3;
-  var updateNow = { offer: "", look: "" };
-  function updateHost() {
-    const h = eHost();
-    return h && typeof h.updateState === "function" ? h : null;
-  }
-  function updateRead(v) {
-    const o = v && typeof v === "object" ? v : {};
-    return {
-      offer: typeof o.offer === "string" && /^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/.test(o.offer) ? o.offer : "",
-      look: o.look === "read" || o.look === "older" || o.look === "failed" ? o.look : ""
-    };
-  }
-  function updateLaterHeld() {
-    let o = null;
-    try {
-      o = JSON.parse(lsGet("eUpdateLater") || "null");
-    } catch (e) {
-      o = null;
-    }
-    return o && typeof o === "object" && typeof o.version === "string" && Number.isFinite(o.until) ? o : null;
-  }
-  function updateInMenu(state, later, now) {
-    const offer = state && state.offer;
-    if (!offer) return "";
-    if (later && later.version === offer && now < later.until) return "";
-    return offer;
-  }
-  function updateLater(now) {
-    if (!updateNow.offer) return;
-    lsSet("eUpdateLater", JSON.stringify({ version: updateNow.offer, until: (now == null ? Date.now() : now) + UPDATE_LATER_MS }));
-    syncUpdateOffer();
-  }
-  function openUpdatePage() {
-    const h = updateHost();
-    if (!h || typeof h.openUpdatePage !== "function") return;
-    try {
-      Promise.resolve(h.openUpdatePage()).catch(() => {
-      });
-    } catch (e) {
-    }
-  }
-  function updateAbout(running) {
-    if (!updateHost()) return null;
-    const s = updateNow;
-    const second = s.offer ? t("Newest available: {VERSION}").split("{VERSION}").join(s.offer) : s.look === "read" ? t("This is the newest version.") : s.look === "older" ? t("No version newer than this build has been published.") : t("Whether a newer version exists could not be checked just now.");
-    return { lines: [t("This version: {VERSION}").split("{VERSION}").join(String(running)), second], offer: s.offer };
-  }
-  function syncUpdateOffer() {
-    const v = updateHost() ? updateInMenu(updateNow, updateLaterHeld(), Date.now()) : "";
-    const btn = $("#settingsBtn"), dot = $("#updDot"), row2 = $("#menuUpdate"), sep = $("#menuUpdateSep");
-    const words = t("Etiuda Desk {VERSION} is available").split("{VERSION}").join(v);
-    if (dot) {
-      dot.hidden = !v;
-      if (v) {
-        const said2 = t("A newer Etiuda Desk is available: {VERSION}").split("{VERSION}").join(v);
-        dot.setAttribute("aria-label", said2);
-        dot.title = said2;
-      }
-    }
-    if (btn && typeof btn.removeAttribute === "function") {
-      if (v) btn.setAttribute("aria-describedby", "updDot");
-      else btn.removeAttribute("aria-describedby");
-    }
-    if (row2) {
-      row2.hidden = !v;
-      const head = $("#menuUpdateT"), see = $("#menuUpdateSee"), later = $("#menuUpdateLater");
-      if (head) head.textContent = v ? words : "";
-      if (see) {
-        see.textContent = t("See what's new");
-        see.title = t("Opens the page of this release");
-      }
-      if (later) later.textContent = t("Later");
-    }
-    if (sep) sep.hidden = !v;
-  }
-  function wireUpdateOffer() {
-    const h = updateHost();
-    if (!h) return;
-    try {
-      updateNow = updateRead(h.updateState());
-    } catch (e) {
-      updateNow = updateRead(null);
-    }
-    if (typeof h.onUpdate === "function") h.onUpdate((v) => {
-      updateNow = updateRead(v);
-      syncUpdateOffer();
-    });
-    syncUpdateOffer();
   }
 
   // src/modules/org-model.js

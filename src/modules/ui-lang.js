@@ -2055,6 +2055,8 @@ UI_STRINGS.pl={
   "Notify the team leader.":"Należy powiadomić lidera zespołu.",
   "The team's keys were replaced while this computer was away, so it can no longer open the team's catalog.":"Klucze zespołu zostały wymienione, gdy ten komputer był nieobecny, więc nie może on już otworzyć katalogu zespołu.",
   "Sign in again in the browser to get the new ones. The team leader needs to do nothing. Until then it shows the last revision it received.":"Aby otrzymać nowe, należy zalogować się ponownie w przeglądarce. Lider zespołu nie musi nic robić. Do tego czasu pokazuje ostatnią otrzymaną wersję.",
+  "This team's changes need a newer version of Etiuda Desk.":"Zmiany w tym zespole wymagają nowszej wersji Etiudy Desk.",
+  "They will arrive after the update.":"Dotrą po aktualizacji.",
   "Next replies":"Kolejne odpowiedzi",
   "Commits the firm":"Zobowiązuje firmę",
   "Does not commit the firm":"Nie zobowiązuje firmy",

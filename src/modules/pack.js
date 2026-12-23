@@ -55,14 +55,14 @@ function resetPack(){ pack=emptyPack(); BASE_M=[]; }
    the catalog's name for a catalog's matter, the Menu where Settings hold its equal, else Etiuda's name at the band's
    left. Two from one control hang one from the other. Built from text nodes, so a path is never read as markup. */
 const NOTICE_FROM={
-  eTeamLapse:"#catNow", eTeamFork:"#catNow", eTeamStranded:"#catNow", eTeamElsewhere:"#catNow",
+  eTeamLapse:"#catNow", eTeamFork:"#catNow", eTeamStranded:"#catNow", eTeamElsewhere:"#catNow", eTeamNewer:"#catNow",
   eHotkeyNote:"#settingsBtn"
 };
 const NOTICE_ETIUDA=".row .brand";
 function dropNotice(d){
   if(d) d.remove();
 }
-/* `act`, where given, is {label, run}: a button before Dismiss that takes the notice down and does its act. */
+/* `act`, where given, is {label, run, open}: a button before Dismiss that takes the notice down and does its act. */
 function eNotice(id,lead,body,onDismiss,act){
   const from=NOTICE_FROM[id]||NOTICE_ETIUDA;
   const d=document.createElement("div");
@@ -83,6 +83,8 @@ function eNotice(id,lead,body,onDismiss,act){
     go.type="button";
     go.className="btn primary";
     go.textContent=act.label;
+    /* `open` names to the shell what a trusted click on this button may open. */
+    if(act.open) go.setAttribute("data-e-open",act.open);
     go.onclick=()=>{ dropNotice(d); act.run(); };
     row.appendChild(go);
   }

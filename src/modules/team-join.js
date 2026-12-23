@@ -15,6 +15,7 @@ import { cutLeaves, dismissNode } from "./motion.js";
 import { hooks } from "./hooks.js";
 import { ICON_LOCK, ICON_DESK, ICON_LOOK, ICON_TEAM, ICON_CHEVRON_R } from "./icons.js";
 import { nsGet } from "./storage.js";
+import { openUpdatePage, updateOffered, watchOffer } from "./update-offer.js";
 import { eNotice, dropNotice } from "./pack.js";
 import { setStatsWithheld } from "./desk-stats.js";
 import { v2TeamNameWhy } from "./catalog-v2.js";
@@ -470,6 +471,26 @@ function syncStrandedNotice(){
       joinAsk("stranded-seen", want);
     }, {label:t("Sign in again"), run:()=>{ if(joinGate && typeof joinGate.again==="function") joinGate.again(); }});
 }
+/* A file of the team is newer than this version reads, as the shell keeps it for this run; the button where a release is offered. */
+let newerUp="";
+const newerDismissed=new Set();
+function syncNewerNotice(){
+  if(typeof document==="undefined" || typeof document.getElementById!=="function") return;
+  const l=((joinNow&&joinNow.leads)||[]).filter(x=>x.newer && !x.newer.seen && !newerDismissed.has(x.team))[0]||null;
+  const offer=l?updateOffered():"";
+  const want=l?l.team+"|"+offer:"", up=document.getElementById("eTeamNewer");
+  if(want===newerUp && (!want || up)) return;
+  if(up) dropNotice(up);
+  newerUp=want;
+  if(!l) return;
+  const done=()=>{
+    newerDismissed.add(l.team);
+    newerUp="";
+    joinAsk("newer-seen", l.team);
+  };
+  eNotice("eTeamNewer", t("This team's changes need a newer version of Etiuda Desk."), t("They will arrive after the update."), done,
+    offer ? {label:t("See what's new"), open:"update", run:()=>{ done(); openUpdatePage(); }} : null);
+}
 /* The team's file names a relay this build does not use: the copywriter's two sentences. */
 function relayElsewhereWords(l){
   const name=teamNameOf(l); /* plant:elsewhere-words-name */
@@ -523,6 +544,7 @@ function joinTook(v,changed){
              const fork=forkKept(l.fork);
              if(fork) row.fork=fork;
              if(l.stranded && typeof l.stranded==="object") row.stranded={seen:l.stranded.seen===true};
+             if(l.newer && typeof l.newer==="object") row.newer={seen:l.newer.seen===true};
              const keptApart=Array.isArray(l.keptApart)?l.keptApart.filter(f=>typeof f==="string"&&f&&f.length<=200).map(String).slice(0,3):[];
              if(keptApart.length) row.keptApart=keptApart; /* plant:kept-apart-kept */
              if(keptApart.length && Number.isSafeInteger(l.keptApartMore) && l.keptApartMore>0) row.keptApartMore=l.keptApartMore; /* plant:kept-apart-more-kept */
@@ -559,6 +581,7 @@ function joinTook(v,changed){
   syncRelayElsewhere(); /* plant:elsewhere-notice */
   syncForkNotice();
   syncStrandedNotice();
+  syncNewerNotice();
   if(s.onRelay===true) joinNow.onRelay=true;
   if(s.share && typeof s.share==="object" && s.share.team){
     joinNow.share={
@@ -590,6 +613,7 @@ function noteCatalogCopy(m){
 function wireTeamJoin(gate){
   if(gate!==undefined) joinGate=(gate && typeof gate.holds==="function") ? gate : null;
   if(!eHasJoin()) return;
+  watchOffer(syncNewerNotice);
   if(typeof eHost().onTeamJoin==="function") eHost().onTeamJoin(joinTook);
   if(typeof eHost().onCatalogCopy==="function") eOnCatalogCopy(noteCatalogCopy);
   joinAsk("state");

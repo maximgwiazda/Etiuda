@@ -499,7 +499,7 @@ function freshState() {
   return { kind: STATE_KIND, v: 1, seq: 0, counters: {}, revs: {}, trust: {}, applied: {}, taken: {}, sent: {}, sentInv: {},
     refused: {}, own: 0, bytes: 0, leadEpoch: 0, pending: [], gone: {}, tokenUsed: false, invited: false,
     tokenUsedIds: {}, invitedIds: {}, replyLostIds: {}, lostBlobs: {}, withdrawLostIds: {}, unkeptIds: {}, headT: null, heldHead: null, heldItem: null, lapse: null, skew: 0, made: null, suspect: false, afresh: null, rootId: null,
-    pin: null, chain: null, was: [], forks: {}, fork: null, behind: {}, stranded: null, listed: null, listedAsked: null, ahead: { held: [], steps: [] }, later: [], clash: {}, unread: {}, authors: {} };
+    pin: null, chain: null, was: [], forks: {}, fork: null, behind: {}, stranded: null, newer: null, listed: null, listedAsked: null, ahead: { held: [], steps: [] }, later: [], clash: {}, unread: {}, authors: {} };
 }
 
 /* A state read back, field by field: what is not its shape is dropped, so a damaged file costs that field and no more. */
@@ -546,6 +546,11 @@ function stateOf(x, now) {
   if (table(x.behind)) for (const k of Object.keys(x.behind).slice(-BEHIND_WRITERS_MAX)) {
     const b = x.behind[k];
     if (B.isId(k) && table(b) && typeof b.lines === "boolean" && count(b.above)) s.behind[k] = { lines: b.lines, above: b.above };
+  }
+  const nw = x.newer;
+  if (table(nw) && count(nw.seq) && table(nw.floors)) {
+    s.newer = { seq: nw.seq, floors: {} };
+    for (const k of Object.keys(nw.floors)) if (k.startsWith("c\n") && count(nw.floors[k])) s.newer.floors[k] = nw.floors[k];
   }
   const sx = x.stranded;
   if (table(sx) && isCount(sx.epoch) && isCount(sx.above) && sx.above > sx.epoch && B.isId(sx.lead) && B.isId(sx.writer)) {
@@ -707,6 +712,11 @@ function createProgram(opts) {
   let st = stateOf(typeof o.load === "function" ? o.load() : null, clock());
   let pin = pinOf((st && st.pin) || o.pin);
   if (st.stranded && (!pin || pin.lead.keyId !== st.stranded.lead)) { st.stranded = null; st.behind = {}; }
+  /* An updated program takes what an older one left out, so the list is read again from there, once a start. */
+  if (st.newer) st.relistFrom = Math.min(st.newer.seq, Number.isSafeInteger(st.relistFrom) ? st.relistFrom : st.newer.seq);
+  /* Told only of a file refused in this run, so an updated program says nothing. */
+  let newer = null;
+  const onNewer = typeof o.onNewer === "function" ? o.onNewer : null;
   const rates = new Map();
   /* What waits on a refusal that lifts, by path or copy, with the reason last said for it, so a wait is said once. */
   const waiting = new Map();
@@ -746,6 +756,21 @@ function createProgram(opts) {
     pin = pinOf(p);
     if (st.stranded && (!pin || pin.lead.keyId !== st.stranded.lead)) unstrand();
     return pin ? { ok: true } : R("not-enrolled");
+  }
+
+  /* A file of the pinned leader in a newer form: told once, and its place kept with the leader's counter floors as they stood,
+     which later files raise past it. */
+  function noteNewer(it, floors) {
+    if (Number.isSafeInteger(it.seq)) {
+      if (!st.newer) {
+        st.newer = { seq: it.seq, floors: {} };
+        for (const k of Object.keys(floors)) if (k.startsWith("c\n" + pin.lead.keyId + "\n")) st.newer.floors[k] = floors[k];
+      } else st.newer.seq = Math.min(st.newer.seq, it.seq);
+      persist();
+    }
+    if (newer) return;
+    newer = { seen: false };
+    if (onNewer) { try { onNewer(); } catch (e) { say("that the team uses a newer version could not be shown - " + (e && e.message)); } }
   }
 
   /* LEFT BEHIND: one key this desk does not follow has written the lead's team file at an epoch this desk holds no key for, with
@@ -859,6 +884,7 @@ function createProgram(opts) {
     if (leadDiffers && !B.handedTo(doc, pin.lead)) return R("bad-signature"); /* plant:team-handover */
     const signerPub = leadDiffers ? (lead && lead.public) : pin.lead.public;
     if (!B.verifySigned(signerPub, "", bytes, doc.sig.value)) return R("bad-signature"); /* plant:team-sig */
+    if (!leadDiffers && doc.kind === "etiuda-team" && doc.id === pin.teamId && +doc.format > 1) return R("newer-form");
     const chain = B.genuineChain(doc, pin.lead) || (st && st.chain) || [{ keyId: pin.lead.keyId, public: pin.lead.public }];
     const folder = !pin.rt;
     if (doc.kind !== "etiuda-team" || doc.id !== pin.teamId || (folder ? relayOf(doc) !== null : relayOf(doc) !== pin.rt)) return R("wrong-team"); /* plant:team-own */
@@ -1708,6 +1734,13 @@ function createProgram(opts) {
        the lead's to open; any other program passes over it and says nothing, as it passes over an invitation's place. */
     if (typeof m.pub === "string" && !isLeadKey(m.writer) && !(ctx && Array.isArray(ctx.inviteKeys))
       && !(has(st.trust, String(m.epoch)) && st.trust[m.epoch].desks.some(d => d.keyId === m.writer))) { unpend(m.id); return null; } /* plant:request-pass */
+    /* Lines of a later form cannot be measured, whatever key the file needs: judged by the upload's signature alone. */
+    if (m.writer === pin.lead.keyId && atRoot(m) && m.del !== true && !B.linesOf(toBytes(it.ct)) && signedUpload(it)) {
+      unpend(m.id);
+      noteNewer(it, floors0);
+      dropSaid("a file from " + m.writer, R("newer-form"));
+      return null;
+    }
     const t = triesFor(m, ctx, isLeadKey(m.writer) ? lineKey(it, ctx) : null);
     let last = null;
     for (const x of t.tries) {
@@ -1734,6 +1767,7 @@ function createProgram(opts) {
     unpend(m.id);
     if (relistOn && last && last.reason === "not-roster" && Number.isSafeInteger(it.seq) && !(st.stranger <= it.seq)) st.stranger = it.seq; /* plant:relist-stranger */
     if (last) keepUnread(it, last.reason);
+    if (last && last.reason === "newer-form") noteNewer(it, floors0);
     dropSaid("a file from " + m.writer, last || R("bad-signature"));
     return null;
   }
@@ -1832,6 +1866,8 @@ function createProgram(opts) {
     const lead = [], rest = [];
     for (const it of items || []) {
       if (!it || !table(it.meta)) continue;
+      /* Listed again after being left out as newer: judged against the floor that stood then. */
+      if (st.newer && it.meta.writer === pin.lead.keyId && it.seq >= st.newer.seq) it.floor = floorAt(st.newer.floors, it.meta.writer, it.meta.epoch);
       if (isLeadKey(it.meta.writer) && signedUpload(it)) st.leadEpoch = Math.max(st.leadEpoch, it.meta.epoch); /* plant:lead-epoch */
       (isLeadKey(it.meta.writer) ? lead : rest).push(it);
     }
@@ -1882,6 +1918,7 @@ function createProgram(opts) {
           break;
         }
         pinBack(was);
+        if (landed.reason === "newer-form") noteNewer(c.x.it, floors0);
         dropSaid(TEAM_NAME, landed);
       }
       /* A team file passed over for a newer one still used this key's counter. */
@@ -2346,6 +2383,11 @@ function createProgram(opts) {
     /* Left behind (judgeBehind): the epoch it holds, the one it cannot open, and whether the agent dismissed the notice. */
     stranded: () => (st.stranded ? { epoch: st.stranded.epoch, above: st.stranded.above, seen: st.stranded.seen } : null),
     strandedSeen() { if (st.stranded && !st.stranded.seen) { st.stranded.seen = true; persist(); } },
+    /* A file of this run left out as newer than this program (noteNewer), and whether its notice was dismissed. */
+    newer: () => (newer ? { seen: newer.seen } : null),
+    newerSeen() { if (newer) newer.seen = true; },
+    /* A whole list read with nothing left out as newer and no reread owed: the note has done its work. */
+    newerSettled() { if (!st.newer || newer || Number.isSafeInteger(st.relistFrom)) return; st.newer = null; persist(); },
     keptApart,
     /* The root files both computers of this key changed: which stood ("here" or "team"), both orders, and when; until seen. */
     rootClash: () => Object.keys(st.clash).map(k => Object.assign({ path: k }, st.clash[k])),
@@ -2594,7 +2636,7 @@ function createChannel(opts) {
     const text = JSON.stringify(s);
     if (typeof o.write === "function") o.write(stateFile, text); else writeWhole(stateFile, text);
   };
-  const prog = createProgram({ io, clock, say, onFork: () => { if (typeof o.onFork === "function") o.onFork(); }, load: () => readState(stateFile), save: stateFile ? saveState : null, pin: o.pin && o.pin(), relist: o.relist === true, keyFor: e => ctx().keyFor(e), sealEpoch: () => (typeof o.sealEpoch === "function" ? o.sealEpoch() : null) });
+  const prog = createProgram({ io, clock, say, onFork: () => { if (typeof o.onFork === "function") o.onFork(); }, onNewer: () => { if (typeof o.onNewer === "function") o.onNewer(); }, load: () => readState(stateFile), save: stateFile ? saveState : null, pin: o.pin && o.pin(), relist: o.relist === true, keyFor: e => ctx().keyFor(e), sealEpoch: () => (typeof o.sealEpoch === "function" ? o.sealEpoch() : null) });
   const base = String(o.url || "").replace(/\/+$/, "") + "/t/" + o.rt + "/";
   const pollMs = Number.isFinite(o.pollMs) ? o.pollMs : POLL_MS;
   const seatRenewMs = Number.isSafeInteger(o.seatRenewMs) && o.seatRenewMs > 0 ? o.seatRenewMs : SEAT_RENEW_MS;
@@ -3137,6 +3179,7 @@ function createChannel(opts) {
         const held = await landLater(kept, listed);
         if (!held.ok) return held;
         judgeStranded(); /* plant:stranded-whole */
+        prog.newerSettled();
         return caughtUp(began, behind);
       }
     }
@@ -3906,6 +3949,8 @@ function createChannel(opts) {
     fork: () => prog.fork(),
     stranded: () => prog.stranded(),
     strandedSeen: () => prog.strandedSeen(),
+    newer: () => prog.newer(),
+    newerSeen: () => prog.newerSeen(),
     keptApart: () => prog.keptApart(),
     rootClash: () => prog.rootClash(),
     rootClashSeen: rel => prog.rootClashSeen(rel),

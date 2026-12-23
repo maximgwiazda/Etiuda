@@ -40,6 +40,10 @@ function updateLater(now){
   lsSet("eUpdateLater", JSON.stringify({version:updateNow.offer, until:(now==null ? Date.now() : now)+UPDATE_LATER_MS}));
   syncUpdateOffer();
 }
+/* The release offered, or "": only then is there a page to open. `watchOffer` hears each change of the answer. */
+function updateOffered(){ return updateNow.offer; }
+let offerWatch=null;
+function watchOffer(fn){ offerWatch=fn; }
 function openUpdatePage(){
   const h=updateHost();
   if(!h || typeof h.openUpdatePage!=="function") return;
@@ -78,6 +82,7 @@ function syncUpdateOffer(){
     if(later) later.textContent=t("Later");
   }
   if(sep) sep.hidden=!v;
+  if(offerWatch) offerWatch();
 }
 /* The shell's answer at boot, then each one it sends after a look. */
 function wireUpdateOffer(){
@@ -96,6 +101,8 @@ export {
   updateInMenu,
   updateLater,
   updateLaterHeld,
+  updateOffered,
   updateRead,
+  watchOffer,
   wireUpdateOffer
 };

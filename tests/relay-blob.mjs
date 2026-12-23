@@ -29,7 +29,7 @@ function loadPlantedBlob(code) {
   return require(copyFile);
 }
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 67;
+const EXPECTED = 70;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -604,6 +604,92 @@ function main() {
     const byDesk = take(withLines(desk, own("in-use.ec"), [mine])), short = has ? B.linesOf(lined.ciphertext.subarray(0, lined.ciphertext.length - 1)) : 0;
     check(has && refused(byDesk, "bad-signature") && short === null,
       "12d only the leader's file carries lines: one of a desk's with a line is refused, and bytes that measure as neither read as nothing");
+  }
+
+  /* ---- 13: a form newer than this program, told apart from a damaged or forged file ---- */
+  {
+    const C = require(path.join(ROOT, "shell", "relay", "channel.cjs"));
+    const rowOf = () => ({ tag: crypto.randomBytes(16), key: crypto.randomBytes(32) });
+    const uploadSig = (blob, writer) => B.signUpload(writer.privateKey, B.aadOf({ relayTeamId: RT, epoch: blob.epoch, id: blob.id,
+      supersedes: blob.supersedes, writerKeyId: blob.writerKeyId, counter: blob.counter }), blob.ciphertext);
+    const flipHex = h => (h[0] === "0" ? "1" : "0") + h.slice(1);
+    /* Lines of a version after this program's own, signed as the writer's program would sign them. */
+    const linesAfter = (writer, p, counter, body) => {
+      const b = sealAs(writer, p, counter, { body, lines: B.sealLines([rowOf()], KEY1) });
+      const ct = Buffer.from(b.ciphertext);
+      ct[ct.length - 5] = 2;
+      const out = Object.assign({}, b, { ciphertext: ct });
+      return Object.assign(out, { signature: uploadSig(out, writer) });
+    };
+    /* A frame of a kind this program does not know, sealed and signed by hand. */
+    const kindAfter = (writer, p, counter) => {
+      const json = Buffer.from(JSON.stringify({ kind: "patch", path: p, body: "" }), "utf8"), plain = Buffer.alloc(4096);
+      plain.writeUInt32BE(json.length, 0);
+      json.copy(plain, 4);
+      const base = sealAs(writer, p, counter), nonce = Buffer.from(base.nonce, "hex");
+      const c = crypto.createCipheriv("aes-256-gcm", KEY1, nonce);
+      c.setAAD(B.aadOf({ relayTeamId: RT, epoch: 1, id: base.id, supersedes: null, writerKeyId: writer.keyId, counter }));
+      const out = Object.assign({}, base, { ciphertext: Buffer.concat([c.update(plain), c.final(), c.getAuthTag()]) });
+      return Object.assign(out, { signature: uploadSig(out, writer) });
+    };
+    const forms = [linesAfter(lead, "etiuda-team.json", 1, "x"), kindAfter(lead, "guide.ec", 2)];
+    const known = forms.map(b => take(b).reason);
+    const forged = forms.map(b => take(Object.assign({}, b, { signature: flipHex(b.signature) })).reason);
+    const byDesk = take(kindAfter(desk, own("in-use.ec"), 3)).reason;
+    check(known.join() === "newer-form,newer-form" && forged.join() === "bad-signature,bad-signature" && byDesk === "bad-signature",
+      "13a lines of a later version and a frame of a later kind, under the pinned leader's signature, are newer-form; the same bytes with"
+      + " a wrong signature, and a desk's later frame, are bad-signature as before: " + known.join() + " / " + forged.join() + " / " + byDesk);
+
+    const teamId = "t-" + hex(8), dir = path.join(LAB, "newer"), pin = { teamId, rt: RT, lead: { keyId: lead.keyId, public: lead.public } };
+    const teamText = (rev, format) => {
+      const doc = { format, kind: "etiuda-team", id: teamId, epoch: 1, rev, lead: { keyId: lead.keyId, public: lead.public },
+        channel: { kind: "relay", rt: RT, url: "https://relay.test" }, roster: [] };
+      doc.sig = { alg: "Ed25519", keyId: lead.keyId };
+      doc.sig.value = crypto.sign(null, B.signedBytes(doc), lead.privateKey).toString("hex");
+      return JSON.stringify(doc);
+    };
+    const unsigned = text => { const d = JSON.parse(text); d.sig.value = flipHex(d.sig.value); return JSON.stringify(d); };
+    const item = (b, seq) => ({ seq, ct: b.ciphertext, meta: { v: 1, size: b.ciphertext.length, id: b.id, epoch: b.epoch, supersedes: b.supersedes,
+      writer: b.writerKeyId, counter: b.counter, nonce: b.nonce, sig: b.signature, place: "root", del: false } });
+    const sealTeam = (text, counter) => sealAs(lead, "etiuda-team.json", counter, { body: text });
+    let record = null, told = 0;
+    const said = [], ctx = { keyFor: e => (e === 1 ? KEY1 : null) };
+    const open = mod => mod.createProgram({ io: mod.diskIO(dir), pin, say: l => said.push(l), onNewer: () => { told++; },
+      save: s => { record = JSON.stringify(s); }, load: () => (record ? JSON.parse(record) : null) });
+    const held = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, "etiuda-team.json"), "utf8")).rev; } catch { return null; } };
+    const newerOf = p => (typeof p.newer === "function" ? p.newer() : undefined);
+    const old = open(C);
+    const give = (p, b, seq) => { p.applyBatch([item(b, seq)], ctx); p.setSeq(seq); };
+    give(old, sealTeam(teamText(1, 1), 1), 1);
+    give(old, sealTeam(unsigned(teamText(2, 2)), 2), 2);
+    const silent = newerOf(old) === null && told === 0 && held() === 1;
+    const later = sealTeam(teamText(3, 2), 3), lined = linesAfter(lead, "etiuda-team.json", 5, teamText(4, 1));
+    give(old, later, 3);
+    const byVersion = !!newerOf(old) && newerOf(old).seen === false && told === 1 && held() === 1;
+    give(old, sealAs(lead, "guide.ec", 4), 4);
+    give(old, lined, 5);
+    give(old, sealAs(lead, "guide.ec", 6), 6);
+    check(silent && byVersion && told === 1 && held() === 1 && said.some(l => l.indexOf(B.REASONS["newer-form"] || "no sentence") >= 0),
+      "13b a team file of a later version or line form from the pinned leader is left out, told once and keeps the one held; one whose"
+      + " own signature does not hold says nothing: silent " + silent + ", by version " + byVersion + ", told " + told + ", held rev " + held());
+
+    /* The updated program: this one, reading the later version and the later lines. */
+    const up = path.join(LAB, "updated");
+    fs.mkdirSync(up, { recursive: true });
+    const patched = (name, from, to) => fs.writeFileSync(path.join(up, name),
+      fs.readFileSync(path.join(ROOT, "shell", "relay", name), "utf8").replace(from, to), "utf8");
+    patched("blob.cjs", "LINES_V = 1,", "LINES_V = 2,");
+    patched("channel.cjs", "+doc.format > 1", "+doc.format > 2");
+    const next = open(require(path.join(up, "channel.cjs")));
+    next.relist();
+    const from = next.state().seq;
+    give(next, later, 3);
+    const first = held();
+    give(next, lined, 5);
+    if (typeof next.newerSettled === "function") next.newerSettled();
+    check(from === 2 && first === 3 && held() === 4 && newerOf(next) === null && !next.state().newer,
+      "13c the updated program lists again from the first file left out and takes both, though a later catalog had raised the leader's"
+      + " floor, and keeps no note of it: from " + from + ", rev " + first + " then " + held() + ", note " + JSON.stringify(next.state().newer));
   }
 }
 

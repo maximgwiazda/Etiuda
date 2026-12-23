@@ -84,6 +84,8 @@ M1 needs a box and an agreement per desk. A box is an X25519 pair: `public` is t
 
 The lead's upload of the team file is its sealed bytes, then its lines, then a tail of five bytes: one byte 1, the version, and the count of lines as four bytes, big endian. The upload signature covers all of it, the size limits count it, and a file with no lines is the sealed bytes alone. A line is 76 bytes: a tag of 16, a nonce of 12, fresh for each line each time it is made, and the team key the file is sealed under, encrypted by AES-256-GCM (32 bytes and the 16 byte tag) under a key only the lead and one desk can make. The lines stand in the order of their tags. Only the lead's file may carry lines; on any other it is `bad-signature`.
 
+A newer form is told from a damaged file only under the pinned lead's signature: an upload whose bytes measure as neither shape, a frame this program does not read, or a team file of a `format` above 1 whose own signature holds, is `newer-form`. A program that left one out lists again from it at each start until it takes it.
+
 HKDF-SHA256 of the agreement, with an empty salt, over the info below, one field a line with a trailing newline, gives 48 bytes: the first 32 are the line's key, the last 16 its tag. The epoch is the upload's. An all-zero agreement makes no line. The roster entry's `wrap` must be of the file's epoch: a desk named and not let in has no line.
 
 ```
@@ -167,6 +169,7 @@ A store's list of the person's computers is the relay's own. Each computer enrol
 | `hello-replay` | That hello has already been used. |
 | `nonce-stale` | That challenge has expired. |
 | `bad-signature` | That signature does not hold, so the file was left out. |
+| `newer-form` | That file is in a newer form than this version reads, so it was left out. |
 | `token-spent` | This invitation has already been used. |
 | `removed` | That desk is no longer on the team. |
 | `replay-counter` | An older copy of that file was left out. |
