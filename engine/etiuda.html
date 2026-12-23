@@ -27620,10 +27620,24 @@ What is typed here stays in this browser.`;
       toast(away.every((h) => h.at === E_NS) ? "What was typed is kept. It comes back when the catalog is ejected." : "What was typed is kept. It comes back when its catalog is open again.");
     }
     if (!bring) return;
-    offerUndo("Changes not saved", bring, null, from);
+    let restarted = false;
+    offerUndo("Changes not saved", () => {
+      if (!restarted) {
+        bring();
+        return;
+      }
+      if (hooks.tourActive && hooks.tourActive() && hooks.endTour) hooks.endTour(false);
+      edParked.push(...here);
+      hooks.typingParked();
+    }, null, from);
     const u = document.getElementById("eUndo");
-    if (u) u.eAway = () => {
-      edParked.push(...here.filter(edAway));
+    if (u) u.eRestart = () => {
+      if (here.some(edAway)) {
+        edParked.push(...here.filter(edAway));
+        return false;
+      }
+      restarted = true;
+      return true;
     };
   }
   function edParkedBack(open2) {
@@ -28124,8 +28138,10 @@ What is typed here stays in this browser.`;
           if (eLayer() === at) openFactsPanel();
         }, null, originOf($("#factsCancelBtn"), () => $("#factsEditBtn")));
         const u = document.getElementById("eUndo");
-        if (u) u.eAway = () => {
-          if (eLayer() !== at) factsDrafts.set(at, { text, was, base });
+        if (u) u.eRestart = () => {
+          if (eLayer() === at) return true;
+          factsDrafts.set(at, { text, was, base });
+          return false;
         };
       }
     } else {
@@ -52558,12 +52574,11 @@ What is typed here stays in this browser.`;
   function restartDesk() {
     const wasScreen = screenOn;
     const u = document.getElementById("eUndo");
-    if (u) u.remove();
     closeNotePane();
     dropCatalogMemory();
     putLang(lsGet("eLang") || uiLang());
     applyBootCatalog();
-    if (u && u.eAway) u.eAway();
+    if (u && !(u.eRestart && u.eRestart())) u.remove();
     syncLangSeg();
     snapshotBaseIntents();
     loadPack();

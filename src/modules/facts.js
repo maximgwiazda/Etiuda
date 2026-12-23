@@ -244,8 +244,8 @@ function exitFactsEdit(save,discard){
         if(eLayer()===at) openFactsPanel();
       }, null, originOf($("#factsCancelBtn"), ()=>$("#factsEditBtn")));
       const u=document.getElementById("eUndo");
-      // The catalog changed while the bubble stands: the words wait as their own catalog's draft.
-      if(u) u.eAway=()=>{ if(eLayer()!==at) factsDrafts.set(at,{text:text, was:was, base:base}); };
+      // It stays through a new revision of its catalog; with another in use, the words wait as their own catalog's draft.
+      if(u) u.eRestart=()=>{ if(eLayer()===at) return true; factsDrafts.set(at,{text:text, was:was, base:base}); return false; };
     }
   }else{
     // Interrupted: remember it only if it actually differs from what is stored.

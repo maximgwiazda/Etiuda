@@ -41,15 +41,14 @@ import { forgetAnswers } from "./card-share.js";
 
 function restartDesk(){
   const wasScreen=screenOn;
-  // The Undo of an act before this one has nothing left to undo.
   const u=document.getElementById("eUndo");
-  if(u) u.remove();
   closeNotePane();
   dropCatalogMemory();
   putLang(lsGet("eLang") || uiLang());
   applyBootCatalog();
-  // Typing that bubble held for the catalog just left is set aside before it is gone for good.
-  if(u && u.eAway) u.eAway();
+  /* The Undo of an act before this one has nothing left to undo, save one holding typing: it stays while its catalog is in
+     use, and with another one in use its typing is set aside as it goes. */
+  if(u && !(u.eRestart && u.eRestart())) u.remove();
   syncLangSeg();
   snapshotBaseIntents();
   loadPack();

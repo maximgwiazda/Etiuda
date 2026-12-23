@@ -27,6 +27,8 @@
  *   es19 a supplied scenario's wording for a sentence cleared and saved: the field shows the catalog's, which a reply fills
  *   es20 Delete pressed in an editor with unsaved typing: its Undo brings back the entry and the typing
  *   es21 typing left for a catalog no longer in use, an editor's or Quick facts', stays out of the new one and comes back with it
+ *   es22 a new revision of the catalog in use leaves a standing "Changes not saved" Undo, which brings the typing back, to a new
+ *        entry where the revision took its own away
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -40,7 +42,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 21;
+const EXPECTED = 22;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -562,6 +564,37 @@ try {
     "es21 typing left for a catalog no longer in use stays out of the new one and comes back with it",
     { closed: [closed.undo, closed.mine, closed.boxes.slice(0, 60)], told, closedBack: /lantern/.test(closedBack.boxes),
       stood: [stood.undo, stood.boxes.slice(0, 60)], stoodBack: /quay/.test(stoodBack.boxes), facts: facts.slice(0, 60) });
+  const rv = await boot({ width: 1600, height: 1000 }, true);
+  const revision = async (rev, without) => {
+    const doc = JSON.parse(SEED_CATALOG);
+    doc.rev = rev;
+    doc.cards = doc.cards.filter(c => c.id !== without);
+    const text = JSON.stringify(doc);
+    await E.seedCatalog(rv, text); await rv.evaluate(c => activateCatalog(parseCatalogFile(c), {}), text); await sleep(1200);
+  };
+  const leftThenRevised = async (id, words, rev, without) => {
+    await rv.evaluate(n => openCardEditor(n), id); await sleep(300); await go(rv, "keys");
+    await rv.type("#modalCard #me_k", words); await rv.click("#modalX"); await sleep(300);
+    await revision(rev, without);
+    const stands = await rv.evaluate(() => !!document.getElementById("eUndo"));
+    if (stands) { await rv.click("#eUndoBtn"); await sleep(700); }
+    const w = (await windows(rv))[0] || { press: "", line: "", held: "" };
+    await rv.evaluate(() => closeAllDialogs()); await sleep(300);
+    return { stands, held: w.held.includes(words), press: w.press, line: w.line };
+  };
+  const base = JSON.parse(SEED_CATALOG).rev || 1;
+  const kept22 = await leftThenRevised(ids[0], " lantern", base + 1);
+  const gone22 = await leftThenRevised(ids[1], " quay", base + 2, ids[1]);
+  await rv.evaluate(() => { document.getElementById("factsBtn").click(); document.getElementById("factsEditBtn").click(); }); await sleep(400);
+  await rv.type("#factsEdit", " harbour"); await rv.evaluate(() => document.getElementById("factsCancelBtn").click()); await sleep(300);
+  await revision(base + 3, ids[1]);
+  if (await rv.$("#eUndoBtn")) { await rv.click("#eUndoBtn"); await sleep(600); }
+  const facts22 = await rv.evaluate(() => JSON.stringify(heldTyping().facts));
+  await rv.close();
+  check(kept22.stands && kept22.held && kept22.line === "" && gone22.stands && gone22.held && gone22.press === "Create"
+      && gone22.line === lines[1] && /harbour/.test(facts22),
+    "es22 a new revision of the catalog in use leaves a standing Changes not saved Undo, which brings the typing back",
+    { kept: kept22, gone: gone22, facts: facts22.slice(0, 80) });
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}

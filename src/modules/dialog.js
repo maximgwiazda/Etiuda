@@ -1579,7 +1579,7 @@ function edTypingNow(){ return edTypingOpen().concat(edParked); }
 let edParked=[];
 const edAway=h=>!!h && !!h.at && h.at!==eLayer();
 /* The leaving of editors that held `held` (records as edTypingNow takes them): `bring` is its Undo, for what is of the catalog in use.
-   The rest is set aside and said so, and the bubble sets aside what it holds where the catalog is changed while it stands. */
+   The rest is set aside and said so. The bubble stays through a new revision of its catalog; another catalog sets its typing aside. */
 function edLeft(held, bring, from){
   const away=held.filter(edAway), here=held.filter(h=>!edAway(h));
   if(away.length){
@@ -1588,9 +1588,18 @@ function edLeft(held, bring, from){
       : "What was typed is kept. It comes back when its catalog is open again.");
   }
   if(!bring) return;
-  offerUndo("Changes not saved", bring, null, from);
+  let restarted=false;
+  offerUndo("Changes not saved", ()=>{
+    if(!restarted){ bring(); return; }
+    // The desk has started again since: each opens from its record, on the entry as it stands now or as a new one.
+    if(hooks.tourActive && hooks.tourActive() && hooks.endTour) hooks.endTour(false);
+    edParked.push(...here); hooks.typingParked();
+  }, null, from);
   const u=document.getElementById("eUndo");
-  if(u) u.eAway=()=>{ edParked.push(...here.filter(edAway)); };
+  if(u) u.eRestart=()=>{
+    if(here.some(edAway)){ edParked.push(...here.filter(edAway)); return false; }
+    restarted=true; return true;
+  };
 }
 /* At a start in place, what waits for the catalog now in use opens again. */
 function edParkedBack(open){
