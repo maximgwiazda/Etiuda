@@ -16,7 +16,7 @@ import { BASE_CATS, pack, savePack, packSnapshot, packUndoFor } from "./pack.js"
 import { removeIntent } from "./favourites.js";
 import { catIconAuto, catIconFor, catIconKey, catIconSvg, catSlot, catSlotAuto, categoryIsOverridden, hueIsOffered, resetCategory } from "./cat-identity.js";
 import { BASE_STORE, intentIdAt, intentIdxOfId, intentIsCustom, intentIsOverridden } from "./intent-id.js";
-import { applyCatsToGlobal, categoryHeld, removeCategory, catPackKey, catCatalogLabel } from "./cat-set.js";
+import { applyCatsToGlobal, removeCategory, catPackKey, catCatalogLabel } from "./cat-set.js";
 import { esc } from "./esc.js";
 import { eWhenStored } from "./storage.js";
 import { $, modalCard, originOf } from "./dom.js";
@@ -24,7 +24,7 @@ import { rebuildCards, refreshAfterIntents } from "./rebuild.js";
 import { render } from "./render.js";
 import { uid } from "./ids.js";
 import { ensureCustomCat } from "./card-editor.js";
-import { catOrder, cards, lang } from "./app-state.js";
+import { catOrder, cards, cardCounts, lang } from "./app-state.js";
 import { hooks } from "./hooks.js";
 
 /* The designer's names for the icons, their tooltips in the editor; Note and Seat name other things elsewhere, so they
@@ -47,11 +47,11 @@ const catIconName=k=>(CAT_ICON_NAME[k] ? CAT_ICON_NAME[k]() : k);
 const HUE_SAID={Blue:()=>t("Blue"), Orange:()=>t("Orange"), Green:()=>t("Green"), Red:()=>t("Red"), Violet:()=>t("Violet"),
   Pink:()=>t("Pink"), Magenta:()=>t("Magenta"), Cyan:()=>t("Cyan")};
 const hueName=i=>{ const n=E_HUE_NAMES[i]; return n && HUE_SAID[n] ? HUE_SAID[n]() : (n || "Colour "+(i+1)); };
-/* Delete is grey while a reply stands in the category, why just right of it; the lock on an entry that is gone (dialog.js) stays. */
+/* Delete is grey while a reply the person can see stands in the category, why after Reset, so no button moves; the lock on an entry that is gone (dialog.js) stays. */
 function ceHeldSay(root, k){
   const del=root.querySelector(".mf-del"), why=root.querySelector(".ce-held"), save=root.querySelector(".modal-actions .btn.primary");
   if(!del || !why) return;
-  const n=categoryHeld(k);
+  const n=cardCounts[k]||0;
   del.disabled=n>0 || !!(save && save.disabled);
   why.hidden=!n;
   why.textContent=n ? t("Move or delete its replies first: {N}.").replace("{N}",String(n)) : "";
@@ -146,8 +146,8 @@ function openCategoryEditor(k,fromPill,onMade){
     actions:
       (isNew ? "" : '<span class="mf-left ce-foot">'
         +'<button type="button" class="btn danger mf-del" id="ceDelete" aria-describedby="ceHeld" title="'+esc(t("Delete this category"))+'">Delete</button>'
-        +'<span class="ce-held" id="ceHeld" data-i18n-skip hidden></span>'
-        +'<button type="button" class="btn mf-reset" id="ceReset">Reset</button></span>')
+        +'<button type="button" class="btn mf-reset" id="ceReset">Reset</button>'
+        +'<span class="ce-held" id="ceHeld" data-i18n-skip hidden></span></span>')
       +'<span class="edp-status" role="status" data-i18n-skip></span>'
       +'<button type="button" class="btn" id="ceCancel">Cancel</button>'
       +'<button type="button" class="btn primary" id="ceSave">'+(isNew?"Create":"Save")+'</button>'

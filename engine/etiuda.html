@@ -3455,7 +3455,7 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
 .mf .field-wrap:has(>input.is-missing){border-color:#c44;box-shadow:0 0 0 2px rgba(196,68,68,.16)}
 .mf .field-wrap>input:not([type=checkbox]):not([type=radio]):not([type=hidden]){border:0;background:transparent;box-shadow:none;border-radius:0;outline:none}
 .modal-actions .mf-left{display:flex;gap:8px;margin-right:auto}
-/* A category's Delete held by its replies: why stands just right of it and wraps there, so Cancel and Save keep their places. */
+/* A category's Delete held by its replies: why stands after Reset and wraps there, so no button moves. */
 .modal-actions .mf-left.ce-foot{flex:1 1 0;align-items:center}
 .ce-foot>.btn{flex:none}
 .ce-held{min-width:10em;font-size:13px;line-height:1.25;color:var(--dim);text-wrap:balance}
@@ -15545,7 +15545,6 @@ What is typed here stays in this browser.`;
     applyCatsToGlobal: () => applyCatsToGlobal,
     catCatalogLabel: () => catCatalogLabel,
     catPackKey: () => catPackKey,
-    categoryHeld: () => categoryHeld,
     loadCatOrder: () => loadCatOrder,
     removeCategory: () => removeCategory
   });
@@ -15582,16 +15581,13 @@ What is typed here stays in this browser.`;
     });
     refreshCatRoles();
   }
-  function categoryHeld(k) {
-    return (cardCounts[k] || 0) + retiredCards().filter((m) => m.c === k).length;
-  }
   function removeCategory(k, from, also) {
     if (!k) return false;
     from = from || originAmong(
       [['[data-delcat="' + cssEsc(k) + '"]'], ['#pills [data-k="' + cssEsc(k) + '"]', "#pills [data-k]"]],
       () => document.getElementById("pills")
     );
-    if (categoryHeld(k)) {
+    if (cardCounts[k]) {
       toast("Move or delete the replies in this category first");
       return false;
     }
@@ -44172,7 +44168,7 @@ What is typed here stays in this browser.`;
   function ceHeldSay(root, k) {
     const del = root.querySelector(".mf-del"), why = root.querySelector(".ce-held"), save = root.querySelector(".modal-actions .btn.primary");
     if (!del || !why) return;
-    const n = categoryHeld(k);
+    const n = cardCounts[k] || 0;
     del.disabled = n > 0 || !!(save && save.disabled);
     why.hidden = !n;
     why.textContent = n ? t("Move or delete its replies first: {N}.").replace("{N}", String(n)) : "";
@@ -44229,7 +44225,7 @@ What is typed here stays in this browser.`;
         { key: "look", label: "Appearance", icon: "look", body: lookHtml }
       ] }),
       /* DELETE LIVES HERE, not on the pill. */
-      actions: (isNew ? "" : '<span class="mf-left ce-foot"><button type="button" class="btn danger mf-del" id="ceDelete" aria-describedby="ceHeld" title="' + esc(t("Delete this category")) + '">Delete</button><span class="ce-held" id="ceHeld" data-i18n-skip hidden></span><button type="button" class="btn mf-reset" id="ceReset">Reset</button></span>') + '<span class="edp-status" role="status" data-i18n-skip></span><button type="button" class="btn" id="ceCancel">Cancel</button><button type="button" class="btn primary" id="ceSave">' + (isNew ? "Create" : "Save") + "</button>"
+      actions: (isNew ? "" : '<span class="mf-left ce-foot"><button type="button" class="btn danger mf-del" id="ceDelete" aria-describedby="ceHeld" title="' + esc(t("Delete this category")) + '">Delete</button><button type="button" class="btn mf-reset" id="ceReset">Reset</button><span class="ce-held" id="ceHeld" data-i18n-skip hidden></span></span>') + '<span class="edp-status" role="status" data-i18n-skip></span><button type="button" class="btn" id="ceCancel">Cancel</button><button type="button" class="btn primary" id="ceSave">' + (isNew ? "Create" : "Save") + "</button>"
     });
     const own = (sel) => modalCard.querySelector(sel);
     const nameEls = {};

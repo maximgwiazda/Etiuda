@@ -31,10 +31,12 @@
  *        entry where the revision took its own away
  *   es23 typing set aside is still in what a close confirmed keeps, while another editor's unsaved typing goes with the close
  *   es24 where the system cannot seal, typing set aside is counted by the close question with the open editors
- *   es25 while replies stand in a category, retired ones too, its editor's Delete is grey, why and how many just to its right,
- *        and no route deletes it
- *   es26 the sentence moves neither Cancel nor Save and takes two lines at most on a narrow foot, in either language
+ *   es25 while replies the person can see stand in a category, its editor's Delete is grey, why and how many after Reset, and no
+ *        route deletes it
+ *   es26 the sentence moves no button and takes two lines at most on a narrow foot, in either language
  *   es27 the last reply moved out while the editor stands: Delete lives again and the sentence is gone
+ *   es28 retired replies alone do not hold a category: the editor and the Library delete it, and a reply that wakes stands under
+ *        Uncategorised
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -48,7 +50,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 27;
+const EXPECTED = 28;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -626,13 +628,16 @@ try {
     { said: (typing.match(/lantern|quay|harbour|"waits":true/g) || []).join(), kept: (onDisk.match(/lantern|quay|harbour/g) || []).join() });
   check(counted24.join() === "3,1", "es24 where the system cannot seal, typing set aside is counted with the open editors", counted24);
   {
-    /* The sample with one reply of its first category retired, and every reply of its second. */
+    /* The sample with one reply of its first category retired, and every reply of its second; then a revision that wakes them. */
     const sample = JSON.parse(SEED_CATALOG);
     const [some, all] = [...new Set(sample.cards.map(c => c.shelf))];
     const inShelf = k => sample.cards.filter(c => c.shelf === k);
     inShelf(some)[0].retired = true;
     inShelf(all).forEach(c => { c.retired = true; });
-    const retiring = JSON.stringify(sample), perShelf = [inShelf(some).length, inShelf(all).length];
+    const retiring = JSON.stringify(sample), perShelf = [inShelf(some).length, inShelf(all).length], seen = perShelf[0] - 1;
+    sample.cards.forEach(c => { delete c.retired; });
+    sample.rev = 2;
+    const waking = JSON.stringify(sample), woken = inShelf(all).map(c => c.id);
     const said = { en: k => "Move or delete its replies first: " + k + ".",
       pl: k => "Najpierw należy przenieść albo usunąć jej odpowiedzi:\u00a0" + k + "." };
     const foot = (page, key, typed) => page.evaluate(async (key, typed) => {
@@ -660,13 +665,19 @@ try {
     });
     const hd = await boot({ width: 1600, height: 1000 }, true, retiring);
     const bare = await empty(hd);
-    const full = await foot(hd, some), asleep = await foot(hd, all), free = await foot(hd, bare);
-    const refused = await hd.evaluate(k => { closeAllDialogs(); return { removed: removeCategory(k), kept: CATS[k] !== undefined }; }, all);
-    const beside = f => !!f.at && f.at.left >= f.del.right && f.at.left - f.del.right < 16 && Math.abs(f.at.mid - f.del.mid) < 6 && f.reset.left >= f.at.right;
-    check(full.off && full.why === said.en(perShelf[0]) && beside(full) && asleep.off && asleep.why === said.en(perShelf[1]) && beside(asleep)
-        && !free.off && free.why === "" && !refused.removed && refused.kept,
-      "es25 replies stand in a category, retired ones too: Delete grey, why just to its right, and no route deletes it",
-      { perShelf, full: [full.off, full.why, full.del, full.at, full.reset], asleep: [asleep.off, asleep.why], free: [free.off, free.why], refused });
+    const full = await foot(hd, some), free = await foot(hd, bare);
+    const library = keys => hd.evaluate(async keys => {
+      closeAllDialogs(); openManage(); document.querySelector('.sx-sec[data-lm="catmac"]').click(); await new Promise(r => setTimeout(r, 500));
+      return keys.map(k => !!document.querySelector('[data-delcat="' + k + '"]'));
+    }, keys);
+    const offered = await library([some, bare]);
+    const refused = await hd.evaluate(k => ({ removed: removeCategory(k), kept: CATS[k] !== undefined }), some);
+    const after = f => !!f.at && f.at.left >= f.reset.right && f.at.left - f.reset.right < 16 && Math.abs(f.at.mid - f.reset.mid) < 6
+      && f.reset.left >= f.del.right && f.reset.left - f.del.right < 16;
+    check(full.off && full.why === said.en(seen) && after(full) && !free.off && free.why === "" && !offered[0] && offered[1]
+        && !refused.removed && refused.kept,
+      "es25 replies the person can see stand in a category: Delete grey, why after Reset, and no route deletes it",
+      { perShelf, full: [full.off, full.why, full.del, full.reset, full.at], free: [free.off, free.why], offered, refused });
     const widths = [];
     for (const ui of ["en", "pl"]) {
       const page = ui === "en" ? hd : await boot({ width: 1600, height: 1000 }, true, retiring, "pl");
@@ -675,18 +686,18 @@ try {
       for (const [width, typed] of [1600, 640, 530].flatMap(w => [[w, false], [w, true]])) {
         await page.setViewport({ width, height: 900, deviceScaleFactor: 1 }); await sleep(300);
         const held = await foot(page, some, typed), off = await foot(page, none, typed);
-        widths.push({ ui, width, typed, why: held.why === said[ui](perShelf[0]), lines: held.lines,
-          moved: ["cancel", "save"].filter(k => Math.abs(held[k].left - off[k].left) > 0.5 || Math.abs(held[k].top - off[k].top) > 0.5),
-          over: !!held.at && (held.at.left < held.del.right || held.reset.left < held.at.right || held.at.top < held.cancel.top - 8 || held.at.bottom > held.cancel.bottom + 8) });
+        widths.push({ ui, width, typed, why: held.why === said[ui](seen), lines: held.lines,
+          moved: ["del", "reset", "cancel", "save"].filter(k => Math.abs(held[k].left - off[k].left) > 0.5 || Math.abs(held[k].top - off[k].top) > 0.5),
+          over: !!held.at && (held.at.left < held.reset.right || held.at.top < held.cancel.top - 8 || held.at.bottom > held.cancel.bottom + 8) });
       }
       if (ui === "pl") await page.close();
     }
     check(widths.every(w => w.why && w.lines >= 1 && w.lines <= 2 && !w.moved.length && !w.over),
-      "es26 the sentence moves neither Cancel nor Save and takes two lines at most, at every width, in either language", widths);
+      "es26 the sentence moves no button and takes two lines at most, at every width, in either language", widths);
     await hd.setViewport({ width: 1600, height: 1000, deviceScaleFactor: 1 }); await sleep(300);
     const before27 = await foot(hd, some);
     await hd.evaluate((from, to) => {
-      [...cards, ...retiredCards()].filter(c => c.c === from).forEach(c => { pack.overrides[c.id] = { c: to }; });
+      cards.filter(c => c.c === from).forEach(c => { pack.overrides[c.id] = { c: to }; });
       rebuildCards(); render();
     }, some, bare);
     await sleep(500);
@@ -694,9 +705,26 @@ try {
       const card = document.getElementById("modalCard"), why = card.querySelector(".ce-held");
       return { off: card.querySelector("#ceDelete").disabled, shown: !!why && why.getClientRects().length > 0 };
     });
-    await hd.close();
     check(before27.off && !after27.off && !after27.shown,
       "es27 the last reply moved out while the editor stands: Delete lives again and the sentence is gone", { before: before27.off, after27 });
+    const asleep = await foot(hd, all), trash = await library([all]);
+    const gone = await hd.evaluate(async k => {
+      const b = document.querySelector('[data-delcat="' + k + '"]');
+      if (b) b.click();
+      await new Promise(r => setTimeout(r, 500));
+      return CATS[k] === undefined;
+    }, all);
+    await E.seedCatalog(hd, waking); await hd.evaluate(c => activateCatalog(parseCatalogFile(c), {}), waking); await sleep(1500);
+    await library([]);
+    const woke = await hd.evaluate((k, ids) => {
+      const head = [...document.querySelectorAll(".mg-tree .mg-cat-fixed")].find(e => e.textContent === "Uncategorised");
+      return { kept: cards.filter(c => ids.includes(c.id) && c.c === k).length, category: CATS[k] !== undefined,
+        under: head ? head.closest(".mg-cat-row").parentElement.querySelectorAll(".mg-card-row").length : 0 };
+    }, all, woken);
+    await hd.close();
+    check(!asleep.off && asleep.why === "" && trash[0] && gone && woke.kept === woken.length && !woke.category && woke.under === woken.length,
+      "es28 retired replies alone do not hold a category, and a reply that wakes stands under Uncategorised",
+      { asleep: [asleep.off, asleep.why], trash, gone, woke, woken: woken.length });
   }
 } finally {
   if (browser) await browser.close();
