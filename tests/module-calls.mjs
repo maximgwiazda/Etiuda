@@ -2620,6 +2620,44 @@ const CARD_B = {
   }
 }
 
+/* ------------------------------------------------------------------ intent-text.js and rail-list.js: the scenario search reads a
+   scenario's words in every declared language, the one other language the row shows and each further one. */
+{
+  const RL = await import(MOD("rail-list.js"));
+  const CM = await import(MOD("content-model.js"));
+  const II = await import(MOD("intent-id.js"));
+  const AS = await import(MOD("app-state.js"));
+  const DM = await import(MOD("dom.js"));
+  const ST = await import(MOD("storage.js"));
+  const had = { langs: CM.CONTENT_LANGS.slice(), en: CM.SW_STORE.en.slice(), pl: CM.SW_STORE.pl.slice(), ids: CM.SW_IDS.slice(),
+    order: II.intentOrder, ui: ST.lsGet("eUiLang"), doc: globalThis.document };
+  const grab = box => {
+    globalThis.document = { querySelector: s => (s === "#intent" ? box : null), createElement: () => ({ getContext: () => null }), createRange: () => null };
+    DM.grabDom();
+  };
+  const put = (key, list) => { CM.SW_STORE[key].length = 0; list.forEach(v => CM.SW_STORE[key].push(v)); };
+  try {
+    CM.setContentLangs(["en", "pl", "de"]);
+    put("en", ["your parcel", "a broken shade"]); put("pl", ["paczka", "klosz"]);
+    put("clause:de", ["dem Verbleib", "einem Riss"]); put("topic:de", ["Sendungsverfolgung", "Schirm"]);
+    CM.setIntentIds(["q-parcel", "q-shade"]); II.snapshotBaseIntents(); II.setIntentOrder([0, 1]);
+    const box = { value: "" };
+    grab(box);
+    const found = (ui, q) => { ST.lsSet("eUiLang", ui); box.value = q; RL.displayIntentRows(); return AS.railOrder.join(); };
+    check("rail-list.js", "a word of a third language finds its scenario, under either interface language",
+      () => eq([found("en", "sendungsverfolgung"), found("en", "riss"), found("pl", "verbleib"), found("pl", "shade")].join("|"), "0|1|0|1"));
+    box.value = "";
+  } finally {
+    grab(null);
+    if (had.doc === undefined) delete globalThis.document; else globalThis.document = had.doc;
+    if (had.ui == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", had.ui);
+    put("clause:de", []); put("topic:de", []);
+    CM.setContentLangs(had.langs);
+    put("en", had.en); put("pl", had.pl);
+    CM.setIntentIds(had.ids); II.snapshotBaseIntents(); II.setIntentOrder(had.order);
+  }
+}
+
 /* ------------------------------------------------------------------ maintenance.js, the desk-backup reading.
    A restore's unreadable mark kept aside left the desk as it was, so the reading says no backup was needed; a desk file kept aside
    with the desk opened from a backup says restored. */

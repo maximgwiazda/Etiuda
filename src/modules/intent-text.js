@@ -540,14 +540,16 @@ function expandSearchPlaceholders(s){
    the panel and Manage pass true, because those are where you see and undo a hide. */
 function intentRows(includeHidden){
   /* t = what the surface SHOWS (the topic - see intentNavName); clause = the intent's own
-     wording in the interface language, alt = it in the other one. All three are searched
-     so a query that finds an intent by any of them keeps finding it. */
+     wording in the interface language, alt = it in the other one, more = its words in every
+     further declared language. All are searched, so any of them finds the intent. */
   const kwByIntent = intentKeywords();
   /* "The other language" said once. Raw, like the statistics: the alt column shows what the
      catalog actually carries, and a fallback there would print the same words twice. */
   const other=CONTENT_LANGS.filter(l=>l!==uiLang())[0]||CONTENT_LANGS[0];
   const altArr=intentArr("clause",other)||intentArr("clause",CONTENT_LANGS[0])||[];
   const altTopic=intentArr("topic",other)||intentArr("topic",CONTENT_LANGS[0])||[];
+  const rest=CONTENT_LANGS.filter(l=>l!==uiLang() && l!==other)
+    .flatMap(l=>[intentArr("clause",l)||[], intentArr("topic",l)||[]]);
   const removed=new Set(pack.intentRemoved||[]);
   const catOf=primaryCatKeys();
   const rows=intentOrder
@@ -558,6 +560,7 @@ function intentRows(includeHidden){
       clause:intentClauseUi(i)||"",
       alt:altArr[i]||"",
       also:String(altTopic[i]||"").trim(),
+      more:rest.map(a=>a[i]||"").join(" ").trim(),
       cat:catOf.get(intentIdAt(i))||"",
       kw:kwByIntent[i]||null,
       idx:i,
