@@ -1056,7 +1056,8 @@ try {
       let hideTurned = false;
       if (hIdx >= 0) {
         const plantedLines = mainLines.slice();
-        plantedLines.splice(hIdx, 1);
+        /* Changed, not taken out: the line after it is its else. */
+        plantedLines[hIdx] = plantedLines[hIdx].replace("if (!signinWorksNow())", "if (false)");
         const udH = path.join(LAB, "picker-hide-plant");
         fs.mkdirSync(udH, { recursive: true });
         fs.writeFileSync(path.join(udH, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eCatalogFolder: path.join(LAB, "catalogs") } }), "utf8");
