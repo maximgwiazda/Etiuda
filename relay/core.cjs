@@ -3171,13 +3171,15 @@ function createCore(deps) {
      the sweep it dates from (sweptAt), which its end counts from. A sweep that finds no team keeps a mark already written and its
      instant, so a missed delete's retry neither drops it nor moves its end. Nothing else of the team is kept.
      With nothing left to delete, the drop and the mark are one atomic step, so a throw between them leaves the team.
-     A store or team the service ended is marked "ended", a swept mark like the others, whose end counts from sweptAt as theirs does. */
+     A store or team the service ended is marked "ended", a swept mark like the others, whose end counts from sweptAt as theirs does; so is a
+     team whose lead was removed (leadRemoved), so their key is not kept and makes the id again no more. */
   function wipe(left) {
     const team = store.get("team");
     const prior = store.get("swept"), priorAt = store.get("sweptAt");
     const leadPub = team && plain(team.lead) ? team.lead.pub : null;
     let mark = is(HEX64, leadPub) ? leadPub : (is(HEX64, prior) || prior === "ended" ? prior : null);
     if ((team && Number.isSafeInteger(team.ended)) || prior === "ended") mark = "ended"; /* plant:notice-ended-mark */
+    if (is(HEX64, leadPub) && leadRemoved(leadPub)) mark = "ended"; /* plant:removed-swept-mark */
     const finish = () => {
       if (mark) store.put("swept", mark); /* plant:swept-mark */
       if (mark) store.put("sweptAt", !team && Number.isSafeInteger(priorAt) ? priorAt : clock());
