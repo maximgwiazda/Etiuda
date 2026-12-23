@@ -1720,7 +1720,6 @@ UI_STRINGS.pl={
   "The catalog is off the list. The team no longer sends it to this computer.":"Katalog usunięto z listy. Zespół nie przesyła go już na ten komputer.",
   "The catalog stays in use as it is, with no new revisions.":"Katalog pozostaje w użyciu w obecnej postaci, bez nowych wersji.",
   "Joining the team":"Dołączanie do zespołu",
-  "The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.":"Licencja lidera zespołu jest wstrzymana, więc na razie nikt nie może zostać przyjęty. Stanowisko zostanie przyjęte automatycznie, gdy licencja znów będzie aktywna.",
   "The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.":"Katalog zespołu jest gotowy do użycia. To, co ten komputer wysyła do lidera zespołu, poczeka tutaj do najbliższego otwarcia Studia lidera.",
   "Waiting for the team leader to accept this desk. The team's catalog then opens automatically.":"Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalog zespołu otworzy się wtedy automatycznie.",
   "Team":"Zespół",

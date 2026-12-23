@@ -1907,7 +1907,6 @@ const PIN_KEEPERS = {
   forgetLead: "forgets a pin", leaveTeam: "keeps the catalogs of a kept pin the person leaves, before forgetting it", leftElsewhere: "lets a kept pin go where the person left that team on another computer, its catalogs kept first", resetLeaveSend: "sends no word of a leaving where a pin for that team is kept again, trusting none", keepTeamCatalogs: "keeps the catalogs a team's own lead signed as the team is left", goneSaid: "keeps that a bubble was closed, for a kept pin's team", pinApart: "a pin policy holds apart, followed only to read its team file", leadsView: "lists the kept pins as Settings' team rows",
   policyHoldsTeam: "the policy's own hold on a kept pin", inviteSettled: "refuses an invitation against any kept pin",
   signinDoorsShown: "offers no door against any kept pin", signinOwnShown: "offers an own team's Join beside one kept pin that stands or none, trusting neither", orderUnpins: "says whether the signed door an order, the person's accepted Join or the list of the teams they lead names replaces a kept pin that no longer stands", teamPinStands: "any kept pin hides the doors",
-  leadForPause: "reads a pause, which only stops",
   relayRingAt: "any kept pin on the relay believes no ring", forkChain: "says a fork, trusting nothing",
   storeSetAside: "keeps the floors under kept pins",
   otherTeamsHeld: "lists every kept pin but an invitation's own, which the yes leaves first",
