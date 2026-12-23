@@ -21,6 +21,7 @@
  *   reset-undo               Reset of a reply's or a scenario's saved edit is taken back by Undo
  *   rename-language          the Library's category row writes the name in the language it shows
  *   ed-relang                an editor open or minimised as the interface language changes is drawn in it, its typing and place kept
+ *   undo-relang              a standing Undo is drawn in the new language, and still undoes
  *   facts-edition            an edited Quick facts takes the new edition's words in, keeping the desk's own
  *   facts-own, facts-none, facts-blank  only what the desk wrote stays of an edited Quick facts over a revision, and a clash is said
  *   facts-draft              an edit not yet saved takes the revision's words in at Save
@@ -49,7 +50,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 38;
+const EXPECTED = 39;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -388,6 +389,11 @@ async function main() {
       "ed-relang and keeps what was typed, a step added among it, and the hand's place", { reply: [r.reply.typed, r.reply.hand], scenario: [r.scenario.typed, r.scenario.hand] });
   }
   {
+    const r = await undoRelanged();
+    check(r.words === "Usunięto odpowiedź|Cofnij|Zamknij" && r.gone && r.back,
+      "undo-relang a standing Undo is drawn in the new interface language, and its Undo still puts the reply back", r);
+  }
+  {
     const r = await factsOverEdition();
     check(r.fee && !r.oldFee && r.added && r.hours && r.own,
       "facts-edition a new edition's Quick facts are seen over the desk's own edit, which is kept beside them", r);
@@ -563,6 +569,25 @@ async function renamedInPolish() {
     const polish = await page.evaluate(k => CATS[k], key);
     await page.evaluate(() => setUiLang("en"));
     return { before, polish, english: await page.evaluate(k => CATS[k], key) };
+  });
+}
+
+/* undo-relang. A reply deleted, then the interface language changed under the standing Undo. */
+async function undoRelanged() {
+  return scene(relangLab, "etiuda.html", async page => {
+    const id = await page.evaluate(() => { const id = document.querySelector("#list .card[data-id]").dataset.id; removeCard(id); render(); return id; });
+    await settle(page);
+    await page.evaluate(() => setUiLang("pl"));
+    await settle(page);
+    const out = await page.evaluate(id => {
+      const u = document.getElementById("eUndo"), b = document.getElementById("eUndoBtn"), x = document.getElementById("eUndoX");
+      return { words: [u.querySelector("p").textContent, b.firstChild.textContent, x.getAttribute("aria-label")].join("|"), gone: !findCard(id) };
+    }, id);
+    await page.click("#eUndoBtn");
+    await settle(page);
+    out.back = await page.evaluate(id => !!findCard(id), id);
+    await page.evaluate(() => setUiLang("en"));
+    return out;
   });
 }
 

@@ -1446,7 +1446,7 @@ function removeKept(id,from){
   paintCatalogList();
   const name=catalogShownName(r.from);
   /* The copywriter's words where the row said "No longer on this team": its folder went with the team, so nothing is said of a file. */
-  const said=left ? (name ? t("{TITLE} is off the list. The team no longer sends it to this computer.").split("{TITLE}").join(name)
+  const said=()=>left ? (name ? t("{TITLE} is off the list. The team no longer sends it to this computer.").split("{TITLE}").join(name)
     : t("The catalog is off the list. The team no longer sends it to this computer.")) : name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
   offerUndo(said,()=>{
     if(!putKept(r)){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; }

@@ -765,7 +765,7 @@ function ejectUndoTests() {
         ssGet, (k, v) => { if (ssOk) w.ss[k] = String(v); }, k => { delete w.ss[k]; }, "eSessionTabs",
         k => (k in w.ls ? w.ls[k] : null), (k, v) => { w.ls[k] = String(v); return true; }, k => { delete w.ls[k]; },
         () => Object.keys(w.ls), () => ["eab12~"],
-        (said, fn) => { w.said = said; w.undo = fn; }, () => {}, () => "", () => "",
+        (said, fn) => { w.said = typeof said === "function" ? said() : said; w.undo = fn; }, () => {}, () => "", () => "",
         { reload: () => { w.reloads++; } }, () => desk, JSON.parse(LAYER), same => { w.taken = (w.taken || []).concat(same); },
         /* where the Undo hangs is the page's (tests/desk-bubbles-origin.mjs); here, a page with no controls */
         () => () => null, () => "", { getElementById: () => null }, () => "eab12~", i => "t:s" + i,
@@ -1430,7 +1430,7 @@ function keptTests() {
       ICON_LOAD: "<i-load>", ICON_EJECT: "<i-eject>", ICON_X: "<i-x>", ICON_EXPORT: "<i-export>", ICON_SUCCESS: "<i-ok class=\"ic\">", catalogEdited: () => false, trustMarkHtml: () => "", teamLeads: () => [],
       carryCardLayer: () => new Set(), pinned: c => c, newCatalogId: () => "loose-new", t: x => x,
       catalogStoreRefusal: () => "could not save", eDeskFileShown: () => "", toastRefusal: s => { world.refused.push(s); },
-      offerUndo: (said, fn) => { world.said = said; world.undo = fn; }, paintCatalogList: () => { world.painted++; },
+      offerUndo: (said, fn) => { world.said = typeof said === "function" ? said() : said; world.undo = fn; }, paintCatalogList: () => { world.painted++; },
       lsGet: k => (kv.has(k) ? kv.get(k) : null),
       lsSet: (k, v) => { if (world.failKey && k === world.failKey) return !!world.lie; kv.set(k, String(v)); return true; },
       lsDel: k => { kv.delete(k); },

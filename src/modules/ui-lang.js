@@ -2246,7 +2246,8 @@ function langName(code, ui){
 /* AN ACT THAT CAN BE UNDONE HAPPENS AT ONCE, and this toast offers the way back: the toast's green pill at the foot of
    the window, over any dialog, until another act replaces it or UNDO_MS passes. A caller that has not done the act yet
    passes `lapse`. It runs when this offer ends without Undo: the wait, Escape, or a later act taking the toast. `undo`
-   is the way back, and it does not run `lapse`. `from` is accepted from callers and no longer places anything. */
+   is the way back, and it does not run `lapse`. `from` is accepted from callers and no longer places anything.
+   `said` is a key, or a function where the sentence is composed, so a change of language can say it again. */
 const UNDO_MS=10000;
 /* The key the button names, the fixed "undo" row of SC_DEFS as formatActionChord spells it. */
 const UNDO_KEY="Ctrl+Z";
@@ -2263,7 +2264,8 @@ function offerUndo(said, undo, lapse, from){
   el.className="e-undo e-undo-toast";
   el.id="eUndo";
   el.setAttribute("role","status");
-  el.innerHTML='<p>'+esc(t(said))+'</p>'
+  const words=()=>typeof said==="function" ? said() : t(said);
+  el.innerHTML='<p>'+esc(words())+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn primary" id="eUndoBtn" aria-label="'+esc(t("Undo"))
     +'" aria-keyshortcuts="Control+Z">'+esc(t("Undo"))+'<kbd>'+esc(UNDO_KEY)+'</kbd></button>'
     +'<button type="button" class="e-undo-x" id="eUndoX" aria-label="'+esc(t("Close"))+'" title="'+esc(t("Close"))+'">'+ICON_X+'</button></div>';
@@ -2272,6 +2274,16 @@ function offerUndo(said, undo, lapse, from){
   placeToast(el);
   const tEl=$("#toast");
   if(tEl && tEl.classList.contains("show")) placeToast(tEl);
+  /* Words alone are replaced: the two buttons stay the same elements, with what they do. */
+  el.eSay=()=>{
+    el.querySelector("p").textContent=words();
+    const go=el.querySelector("#eUndoBtn"), x=el.querySelector("#eUndoX");
+    go.firstChild.textContent=t("Undo");
+    go.setAttribute("aria-label",t("Undo"));
+    x.setAttribute("aria-label",t("Close"));
+    x.setAttribute("title",t("Close"));
+    placeToast(el);
+  };
   const onLapse=typeof lapse==="function"?lapse:null;
   const close=kept=>{
     clearTimeout(undoTimer);
@@ -2761,6 +2773,8 @@ function translateChrome(){
     const el=document.querySelector(sel);
     if(el) translateTree(el);
   });
+  const offer=document.getElementById("eUndo");
+  if(offer && offer.eSay) offer.eSay();
 }
 
 export {

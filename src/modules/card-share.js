@@ -384,7 +384,8 @@ function answered(cur, said, takeBack, gone){
   };
   pendingDrops.add(lapse);
   paintShareMark();
-  offerUndo(t(said).split("{TITLE}").join(replyTitle(cur.card||{})), ()=>{
+  const title=replyTitle(cur.card||{});
+  offerUndo(()=>t(said).split("{TITLE}").join(title), ()=>{
     pendingDrops.delete(lapse);
     takeBack();
     answeredIds.delete(cur.id);

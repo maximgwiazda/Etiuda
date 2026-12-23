@@ -209,7 +209,7 @@ function ejectCatalog(e){
   snapshotActiveTab();
   const gone=tabs.filter(tabHasWork).length;
   const was=putCatalogDown();
-  offerUndo(gone ? t("Catalog ejected. Conversations closed: {N}.").replace("{N}",String(gone)) : "Catalog ejected",
+  offerUndo(gone ? ()=>t("Catalog ejected. Conversations closed: {N}.").replace("{N}",String(gone)) : "Catalog ejected",
     ()=>undoEject(was), null, from);
 }
 /* The eject itself, with no Undo: Delete's, once the file is in the Recycle Bin. Answers what Undo would put back. */

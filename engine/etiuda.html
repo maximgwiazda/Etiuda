@@ -11401,12 +11401,22 @@ What is typed here stays in this browser.`;
     el.className = "e-undo e-undo-toast";
     el.id = "eUndo";
     el.setAttribute("role", "status");
-    el.innerHTML = "<p>" + esc(t(said2)) + '</p><div class="tour-actions"><button type="button" class="btn primary" id="eUndoBtn" aria-label="' + esc(t("Undo")) + '" aria-keyshortcuts="Control+Z">' + esc(t("Undo")) + "<kbd>" + esc(UNDO_KEY) + '</kbd></button><button type="button" class="e-undo-x" id="eUndoX" aria-label="' + esc(t("Close")) + '" title="' + esc(t("Close")) + '">' + ICON_X + "</button></div>";
+    const words = () => typeof said2 === "function" ? said2() : t(said2);
+    el.innerHTML = "<p>" + esc(words()) + '</p><div class="tour-actions"><button type="button" class="btn primary" id="eUndoBtn" aria-label="' + esc(t("Undo")) + '" aria-keyshortcuts="Control+Z">' + esc(t("Undo")) + "<kbd>" + esc(UNDO_KEY) + '</kbd></button><button type="button" class="e-undo-x" id="eUndoX" aria-label="' + esc(t("Close")) + '" title="' + esc(t("Close")) + '">' + ICON_X + "</button></div>";
     cutLeaves();
     document.body.appendChild(el);
     placeToast(el);
     const tEl = $("#toast");
     if (tEl && tEl.classList.contains("show")) placeToast(tEl);
+    el.eSay = () => {
+      el.querySelector("p").textContent = words();
+      const go = el.querySelector("#eUndoBtn"), x = el.querySelector("#eUndoX");
+      go.firstChild.textContent = t("Undo");
+      go.setAttribute("aria-label", t("Undo"));
+      x.setAttribute("aria-label", t("Close"));
+      x.setAttribute("title", t("Close"));
+      placeToast(el);
+    };
     const onLapse = typeof lapse === "function" ? lapse : null;
     const close = (kept) => {
       clearTimeout(undoTimer);
@@ -11885,6 +11895,8 @@ What is typed here stays in this browser.`;
       const el = document.querySelector(sel);
       if (el) translateTree(el);
     });
+    const offer = document.getElementById("eUndo");
+    if (offer && offer.eSay) offer.eSay();
   }
 
   // src/modules/pack.js
@@ -20502,7 +20514,7 @@ What is typed here stays in this browser.`;
       if (f && f.state === "sent") toastRefusal(t("The change could not be saved on this computer, so the flag was not withdrawn. If it was already sent, the team leader still sees it."));
       return;
     }
-    offerUndo(t("Taken back from the team leader"), () => {
+    offerUndo("Taken back from the team leader", () => {
       const got = flagCard(id);
       if (got && !got.refused && note) saveFlagNote(id, note);
       hooks.render();
@@ -21840,7 +21852,7 @@ What is typed here stays in this browser.`;
     savePack([id]);
     if (!take && !left) useEditionMark(id);
     hooks.rebuildCards();
-    offerUndo((take ? t("The team's text is in use: {TITLE}") : t("Your own wording stays in use: {TITLE}")).split("{TITLE}").join(title), () => {
+    offerUndo(() => (take ? t("The team's text is in use: {TITLE}") : t("Your own wording stays in use: {TITLE}")).split("{TITLE}").join(title), () => {
       back();
       savePack([id]);
       keepMarksHere(held2);
@@ -24281,7 +24293,8 @@ What is typed here stays in this browser.`;
     };
     pendingDrops.add(lapse);
     paintShareMark();
-    offerUndo(t(said2).split("{TITLE}").join(replyTitle(cur.card || {})), () => {
+    const title = replyTitle(cur.card || {});
+    offerUndo(() => t(said2).split("{TITLE}").join(title), () => {
       pendingDrops.delete(lapse);
       takeBack();
       answeredIds.delete(cur.id);
@@ -33260,8 +33273,9 @@ What is typed here stays in this browser.`;
     const back = packUndoFor(snapshot);
     savePack([id]);
     hooks.rebuildCards();
+    const title = cardTitle(findCard(id) || m);
     offerUndo(
-      t("Saved as your wording: {TITLE}").split("{TITLE}").join(cardTitle(findCard(id) || m)),
+      () => t("Saved as your wording: {TITLE}").split("{TITLE}").join(title),
       () => {
         back();
         savePack([id]);
@@ -44873,7 +44887,7 @@ What is typed here stays in this browser.`;
     const gone = tabs.filter(tabHasWork).length;
     const was = putCatalogDown();
     offerUndo(
-      gone ? t("Catalog ejected. Conversations closed: {N}.").replace("{N}", String(gone)) : "Catalog ejected",
+      gone ? () => t("Catalog ejected. Conversations closed: {N}.").replace("{N}", String(gone)) : "Catalog ejected",
       () => undoEject(was),
       null,
       from
@@ -46229,7 +46243,7 @@ What is typed here stays in this browser.`;
     }
     paintCatalogList();
     const name = catalogShownName(r.from);
-    const said2 = left ? name ? t("{TITLE} is off the list. The team no longer sends it to this computer.").split("{TITLE}").join(name) : t("The catalog is off the list. The team no longer sends it to this computer.") : name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
+    const said2 = () => left ? name ? t("{TITLE} is off the list. The team no longer sends it to this computer.").split("{TITLE}").join(name) : t("The catalog is off the list. The team no longer sends it to this computer.") : name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
     offerUndo(said2, () => {
       if (!putKept(r)) {
         toastRefusal(catalogStoreRefusal(eDeskFileShown()));
@@ -48171,7 +48185,7 @@ What is typed here stays in this browser.`;
             to.focus({ preventScroll: true });
           } catch (_) {
           }
-          const undoMsg = t("Taken off the wheel: {NAME}.").replace("{NAME}", name);
+          const undoMsg = () => t("Taken off the wheel: {NAME}.").replace("{NAME}", name);
           offerUndo(undoMsg, () => {
             pack.who = was;
             savePack();
@@ -51742,10 +51756,10 @@ What is typed here stays in this browser.`;
       toast(said2);
       return;
     }
-    const left = scChord(taken.from), command = t(SC_DEFS.find((d) => d.id === taken.from).label);
+    const left = scChord(taken.from), command = () => t(SC_DEFS.find((d) => d.id === taken.from).label);
     const words = left.code || left.key ? "Saved {KEYS}. {COMMAND} is back to {KEY}." : "Saved {KEYS}. {COMMAND} has no shortcut now.";
     hideToast();
-    offerUndo(t(words).split("{KEYS}").join(formatChord(chord)).split("{KEY}").join(formatChord(left)).split("{COMMAND}").join(command), () => {
+    offerUndo(() => t(words).split("{KEYS}").join(formatChord(chord)).split("{KEY}").join(formatChord(left)).split("{COMMAND}").join(command()), () => {
       scGive(taken.was);
       const held2 = saveShortcuts();
       if (scRepaint) scRepaint();
