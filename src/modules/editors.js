@@ -206,7 +206,8 @@ function openCategoryEditor(k,fromPill,onMade){
     /* removeCategory keeps its own guard and its own Undo - this button is the affordance, not
        the safety. Leaving rather than reopening afterwards: the screen you were editing no longer
        exists. */
-    if(removeCategory(k)) leave();
+    const kept=edKept();
+    if(removeCategory(k, null, kept)) leave();
   };
   if(own("#ceReset")) own("#ceReset").onclick=()=>{
     const from=originOf(own("#ceReset"));
@@ -450,7 +451,8 @@ function openIntentEditor(idx, fromManage, onMade){
     /* removeIntent() owns the Undo, the built-in / custom split and the clean-up of every
        list an id can appear in; do not reimplement any of that here - a second copy has
        drifted before. */
-    if(removeIntent(id)) doneIntentEditor();
+    const kept=edKept();
+    if(removeIntent(id, null, kept)) doneIntentEditor();
   };
   $("#ieSave").onclick=()=>{
     if(!edCanSave()) return;   // its entry is gone (dialog.js, edMarkGone)

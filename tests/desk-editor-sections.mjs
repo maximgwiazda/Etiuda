@@ -25,6 +25,7 @@
  *   es18 an entry deleted under unsaved typing: its editor says so, and the Undo of leaving it opens a new one holding what the
  *        boxes held
  *   es19 a supplied scenario's wording for a sentence cleared and saved: the field shows the catalog's, which a reply fills
+ *   es20 Delete pressed in an editor with unsaved typing: its Undo brings back the entry and the typing
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -38,7 +39,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 19;
+const EXPECTED = 20;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -503,6 +504,31 @@ try {
   check(delivered.every(Boolean) && cleared.fields.join("|") === delivered.join("|") && cleared.filled.join("|") === delivered.join("|")
       && cleared.kept === "{}" && cleared.status === "Saved",
     "es19 a supplied scenario's wording for a sentence, cleared and saved, shows the catalog's in its field, which is what a reply fills", { delivered, cleared });
+  const dp = await boot({ width: 1600, height: 1000 }, true);
+  const pressedDelete = async (open, field, words, del, back) => {
+    await dp.evaluate(open); await sleep(300);
+    if (field === "#me_k") await go(dp, "keys");
+    await dp.type("#modalCard " + field, words);
+    await dp.evaluate(id => document.querySelector("#modalCard #" + id).click(), del); await sleep(600);
+    const there = await dp.evaluate(back), shut = await dp.evaluate(() => document.getElementById("modal").hidden);
+    await dp.click("#eUndoBtn"); await sleep(700);
+    const w = (await windows(dp))[0] || { line: "", held: "" };
+    const got = { there, shut, again: await dp.evaluate(back), line: w.line, held: w.held.includes(words) };
+    await dp.evaluate(() => closeAllDialogs()); await sleep(300);
+    return got;
+  };
+  await dp.evaluate(() => openCategoryEditor(null, true)); await sleep(300);
+  await dp.type("#modalCard #ce_name_en", "Harbour"); await dp.click("#modalCard #ceSave"); await sleep(600);
+  await dp.evaluate(() => closeAllDialogs()); await sleep(300);
+  const deletes = [
+    await pressedDelete("openCardEditor(cards[0].id)", "#me_k", " lantern", "meDelete", "cards.length"),
+    await pressedDelete("openIntentEditor(0)", "#ie_topic_en", " beacon", "ieDelete", "intentCount() - (pack.intentRemoved || []).length"),
+    await pressedDelete("openCategoryEditor(Object.keys(pack.customCats)[0])", "#ce_name_en", " quay", "ceDelete",
+      "Object.keys(pack.customCats).length")
+  ];
+  await dp.close();
+  check(deletes.every(d => d.shut && d.again === d.there + 1 && d.held && d.line === ""),
+    "es20 Delete pressed in an editor with unsaved typing: its Undo brings back the entry and the typing", deletes);
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}

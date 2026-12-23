@@ -15526,7 +15526,7 @@ What is typed here stays in this browser.`;
     });
     refreshCatRoles();
   }
-  function removeCategory(k, from) {
+  function removeCategory(k, from, also) {
     if (!k) return false;
     from = from || originAmong(
       [['[data-delcat="' + cssEsc(k) + '"]'], ['#pills [data-k="' + cssEsc(k) + '"]', "#pills [data-k]"]],
@@ -15570,6 +15570,7 @@ What is typed here stays in this browser.`;
       hooks.render();
       hooks.drawIntentRail();
       if (document.getElementById("mgCatList") && (document.getElementById("modal").hidden || document.getElementById("modal").classList.contains("ed-rest"))) hooks.openManage();
+      if (also) also();
     }, null, from);
     return true;
   }
@@ -31240,7 +31241,7 @@ What is typed here stays in this browser.`;
     setIntentOrder(out);
     saveIntentOrder();
   }
-  function removeCard(id, from) {
+  function removeCard(id, from, also) {
     if (!id) return false;
     const m = findCard(id);
     from = from || originAmong(
@@ -31269,6 +31270,7 @@ What is typed here stays in this browser.`;
       hooks.render();
       drawPills();
       if (document.getElementById("mgCatList") && (document.getElementById("modal").hidden || document.getElementById("modal").classList.contains("ed-rest"))) hooks.openManage();
+      if (also) also();
     }, null, from);
     return true;
   }
@@ -31284,7 +31286,7 @@ What is typed here stays in this browser.`;
     }
     saveIntentOrder();
   }
-  function removeIntent(id, from) {
+  function removeIntent(id, from, also) {
     if (!id) return false;
     const idx = intentIdxFromId(id);
     from = from || originAmong(
@@ -31334,6 +31336,7 @@ What is typed here stays in this browser.`;
       }
       refreshAfterIntents();
       if (document.getElementById("mgCatList") && (document.getElementById("modal").hidden || document.getElementById("modal").classList.contains("ed-rest"))) hooks.openManage();
+      if (also) also();
     }, null, from);
     return true;
   }
@@ -43535,7 +43538,8 @@ What is typed here stays in this browser.`;
       });
     }
     if ($("#meDelete")) $("#meDelete").onclick = () => {
-      if (removeCard(id)) {
+      const kept = edKept();
+      if (removeCard(id, null, kept)) {
         render();
         drawPills();
         doneCardEditor();
@@ -43994,7 +43998,8 @@ What is typed here stays in this browser.`;
         edPanelNotice(modalCard, "<p>" + esc(t("Not deleted: it holds {N}. Move or delete them first.").replace("{N}", counted(held2.length || cardCounts[k], "{N} reply", "{N} replies"))) + '</p><div class="edp-rows">' + held2.map(edReplyRow).join("") + "</div>");
         return;
       }
-      if (removeCategory(k)) leave();
+      const kept = edKept();
+      if (removeCategory(k, null, kept)) leave();
     };
     if (own("#ceReset")) own("#ceReset").onclick = () => {
       const from = originOf(own("#ceReset"));
@@ -44255,7 +44260,8 @@ What is typed here stays in this browser.`;
       }, null, from);
     };
     if ($("#ieDelete")) $("#ieDelete").onclick = () => {
-      if (removeIntent(id)) doneIntentEditor();
+      const kept = edKept();
+      if (removeIntent(id, null, kept)) doneIntentEditor();
     };
     $("#ieSave").onclick = () => {
       if (!edCanSave()) return;

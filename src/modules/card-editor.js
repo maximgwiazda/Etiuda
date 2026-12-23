@@ -451,7 +451,8 @@ function openCardEditor(id, presetCat, fromManage){
     // removeCard() owns the Undo and the built-in / custom split, so this cannot drift from
     // what the same action does in Manage.
     // doneCardEditor() already returns to Manage when the editor was opened from it.
-    if(removeCard(id)){ render(); drawPills(); doneCardEditor(); }
+    const kept=edKept();
+    if(removeCard(id, null, kept)){ render(); drawPills(); doneCardEditor(); }
   };
   $("#meIntents").onclick=e=>{
     if(e.target&&e.target.matches&&e.target.matches("input[type=checkbox]")) syncMeIntentPick();
