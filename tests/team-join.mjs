@@ -1382,12 +1382,12 @@ try {
       "Nothing of a catalog marked Private, not even that it is used",
       "Lamp lead sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.",
       "The team leader's Studio can copy any of them at any time, without asking here. A team catalog's copy is encrypted for the team, a personal catalog's for the team leader alone.",
-      "The team leader's Studio lists this desk by name, unless the organisation hides names, with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog."],
+      "The team leader's Studio lists this desk by name with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog."],
     pl: ["Każdy katalog używany na tym stanowisku wraz z treścią i zmianami, do skopiowania przez lidera zespołu", "To stanowisko z imieniem konsultanta i liczbami, w sumach zespołu",
       "Nic z katalogu oznaczonego jako Prywatny, nawet tego, że jest używany",
       "Lider zespołu widzi każdy katalog używany na tym stanowisku, razem z treścią, i zmiany wprowadzone w nim tutaj: zarówno katalogi osobiste, jak i zespołowe.",
       "Studio lidera zespołu może w każdej chwili skopiować każdy z nich bez pytania na tym stanowisku. Kopia katalogu zespołowego jest szyfrowana dla zespołu, a osobistego tylko dla lidera zespołu.",
-      "Studio lidera zespołu pokazuje to stanowisko z imieniem konsultanta, chyba że organizacja ukrywa imiona, wraz z katalogiem, wersją i okresem zliczania. Katalog Prywatny nie jest pokazywany. Stanowisko pozostaje na liście także wtedy, gdy przestaje się zgłaszać. Liczby użycia są szyfrowane i doliczane do sum zespołu, z wyjątkiem katalogu Prywatnego."],
+      "Studio lidera zespołu pokazuje to stanowisko z imieniem konsultanta, wraz z katalogiem, wersją i okresem zliczania. Katalog Prywatny nie jest pokazywany. Stanowisko pozostaje na liście także wtedy, gdy przestaje się zgłaszać. Liczby użycia są szyfrowane i doliczane do sum zespołu, z wyjątkiem katalogu Prywatnego."],
   };
   const discWhole = (html, lang) => { const yes = html.indexOf('data-join="invite"'); return DISC[lang].every(x => { const at = html.indexOf(escPage(x)); return at >= 0 && at < yes; }); };
   const discEn = DISC.en[0];

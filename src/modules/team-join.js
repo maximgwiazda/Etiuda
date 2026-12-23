@@ -644,7 +644,7 @@ function joinSeeLines(){
 function joinFullStatement(lead){
   const out=[t("{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.").split("{LEAD}").join(lead||t("The team leader")),
     t("The team leader's Studio can copy any of them at any time, without asking here. A team catalog's copy is encrypted for the team, a personal catalog's for the team leader alone."),
-    t("The team leader's Studio lists this desk by name, unless the organisation hides names, with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog.")];
+    t("The team leader's Studio lists this desk by name with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog.")];
   return out;
 }
 const SEALED_ID_RE=/^t-[0-9a-f]{16}$/;
