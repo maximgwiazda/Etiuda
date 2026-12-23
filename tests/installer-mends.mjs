@@ -1693,6 +1693,7 @@ const clearedWhere = (nsh, c) => {
       else if ((m = /^Pop (\$R\d)$/.exec(l))) env.R[m[1]] = env.stack.pop();
       else if ((m = /^Push "([^"$]*)"$/.exec(l))) env.stack.push(m[1]);
       else if (l === "Call un.etiudaLeftLog") out.push({ by: env.who, logged: env.stack.pop() });
+      else if ((m = /^StrCpy \$etiudaKeptNote "(\S*)"$/.exec(l))) env.note = m[1];
       else if (l === "SetShellVarContext current") env.ctx = "current";
       else if (l === "SetShellVarContext all") env.ctx = "all";
       else if (l === "!insertmacro etiudaDeskDataClear") out.push({ by: env.who, at: env.appdata() });
@@ -1712,7 +1713,7 @@ const clearedWhere = (nsh, c) => {
     appdata() { return this.ctx === "current" ? c.ownAppdata : "ProgramData"; } };
   env.val = s => s === "$installMode" ? c.mode : /^\$R\d$/.test(s) ? env.R[s] : s === "$APPDATA" ? env.appdata() : s.replace(/^"(.*)"$/, "$1");
   exec(body, env);
-  return { out, kept: env.R.$R8 === "r8" && env.R.$R9 === "r9" && !env.stack.length, ctx: env.ctx, outerCtx: env.outerCtx };
+  return { out, note: env.note, kept: env.R.$R8 === "r8" && env.R.$R9 === "r9" && !env.stack.length, ctx: env.ctx, outerCtx: env.outerCtx };
 };
 const placeHolds = nsh => {
   const same = (got, want) => JSON.stringify(got.out) === JSON.stringify(want) && got.kept;
@@ -2082,19 +2083,30 @@ check(!sessionHolds(NSH.replace("    StrCmp $R1 \"$R2\\$R3\" unSessionDone\n", "
 check(!sessionHolds(NSH.replace("    ${If} ${UAC_IsInnerInstance}\n      Goto unSessionDone\n    ${EndIf}\n", "")).ok,
   "im15i control: an instance the person's own started, asked about its own account, reads red");
 
-/* im15k: where that check keeps the data, the uninstaller's last page says so under its own text, with the reason only where Windows named
-   both accounts. No other path sets the note, so the page says nothing where part of the data may have gone. A silent run shows no page. */
+/* im15k: where ticked data is kept for an account or a failed hand-off, the uninstaller's last page says so under its own text. Another account is
+   named only where Windows answered all three and they differ; the other account's copy and the failed hand-off say only that the data
+   stayed. A box not ticked says nothing, and nothing else sets the note. A silent run shows no page. */
 const keptPage = nsh => {
   const pat = { own: "PC\\admin", domain: "PC", user: "pat", note: true };
   const note = c => sessionRun(nsh, Object.assign({}, pat, c));
   const says = key => "$\\r$\\n$\\r$\\n$(" + key + ")";
+  const handed = c => clearedWhere(nsh, Object.assign({ mode: "all", ownAppdata: "A" }, c)).note || "";
+  const FROM = "D:\\Apps\\Etiuda";
+  const own = "Function un.etiudaOwnInstall\n" + (fnIn(nsh, "un.etiudaOwnInstall") || "").replace(/\$UninstallerFrom/g, "$etiudaFrom") + "\nFunctionEnd\n";
+  const copy = (ticked, reg) => { const r = tryOr(() => replay(own, "un.etiudaOwnInstall", { dirs: new Set(), files: new Map(), links: new Map() }, { $etiudaFrom: FROM },
+    [ticked], { reg, fns: ["un.etiudaOwnInstall"], stubs: { "un.etiudaLeftLog": leftStub } }), null); return r ? r.V.$etiudaKeptNote || "" : "no run"; };
   const lines = key => nsh.split("\n").map(l => l.trim()).filter(l => l.startsWith("LangString " + key + " ${ID} ")).map(l => l.slice(key.length + 18));
   const out = {
     otherAccount: note({}) === says("etiudaDataKeptOtherAccount"), otherDomain: note({ own: "CORP\\pat" }) === says("etiudaDataKeptOtherAccount"),
     nobody: note({ own: "NT AUTHORITY\\SYSTEM", domain: "", user: "" }) === says("etiudaDataKept"), noAnswer: note({ fails: true }) === says("etiudaDataKept"),
     noName: note({ own: "" }) === says("etiudaDataKept"), noDomain: note({ domain: "" }) === says("etiudaDataKept"),
+    noUser: note({ user: "" }) === says("etiudaDataKept"),
+    otherCopy: copy("1", "C:\\Else") === says("etiudaDataKept"), unregistered: copy("1", "") === says("etiudaDataKept"),
+    ownCopy: copy("1", FROM) === "", copyNotTicked: copy("0", "C:\\Else") === "",
+    handOffFailed: handed({ inner: true }) === says("etiudaDataKept"), handedOver: handed({ inner: true, outerAppdata: "P" }) === "",
+    noHandOff: handed({ inner: false }) === "",
     same: note({ own: "PC\\pat" }) === "", notTicked: note({ ticked: "0" }) === "", inner: note({ inner: true }) === "",
-    nowhereElse: (nsh.match(/StrCpy \$etiudaKeptNote /g) || []).length === 2,
+    nowhereElse: (nsh.match(/StrCpy \$etiudaKeptNote /g) || []).length === 4,
     page: nsh.includes('\nVar etiudaKeptNote\n!define MUI_FINISHPAGE_TEXT "$(MUI_UNTEXT_FINISH_INFO_TEXT)$etiudaKeptNote"\n'),
     words: JSON.stringify([lines("etiudaDataKeptOtherAccount"), lines("etiudaDataKept")]) === JSON.stringify([
       ['"Dane pozostały na tym komputerze, ponieważ program odinstalowano z innego konta Windows niż to, które jest zalogowane."',
@@ -2102,8 +2114,8 @@ const keptPage = nsh => {
       ['"Dane pozostały na tym komputerze."', '"Your data is still on this computer."']]) };
   return { ok: Object.values(out).every(Boolean), out };
 };
-check(keptPage(NSH).ok, "im15k where an all-users uninstall keeps the data for another account, its last page says so, in both languages; the reason only"
-  + " where Windows named both accounts", JSON.stringify(keptPage(NSH).out));
+check(keptPage(NSH).ok, "im15k where ticked data is kept, the uninstaller's last page says so, in both languages; another account is given as the reason only"
+  + " where Windows answered all three and they differ", JSON.stringify(keptPage(NSH).out));
 
 /* ---- im16: the uninstall takes what a run left beside the folder, the program's files only ---- */
 const besideTree = () => {

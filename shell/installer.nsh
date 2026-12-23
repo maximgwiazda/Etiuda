@@ -1082,6 +1082,7 @@
       ${Else}
         Push "the data of the Windows account that started the uninstall"
         Call un.etiudaLeftLog
+        StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaDataKept)"
       ${EndIf}
     ${EndIf}
     Pop $R9
@@ -2362,7 +2363,7 @@ Var RemoveDataBox
 Var UninstallerFrom
 # "1" where the command line asked for the removal: the page is then not shown. The box's own answer never skips it.
 Var RemoveDataAsked
-# The last page's own text, and under it a note where the data was kept for another account (un.etiudaOwnSession).
+# The last page's own text, and under it a note where ticked data was kept for an account or a failed hand-off.
 Var etiudaKeptNote
 !define MUI_FINISHPAGE_TEXT "$(MUI_UNTEXT_FINISH_INFO_TEXT)$etiudaKeptNote"
 !ifndef ETIUDA_FAIL_LOG
@@ -2897,6 +2898,7 @@ Var etiudaKeptNote
     StrCpy $R0 "0"
     Push "the data of the Windows account this copy was installed for"
     Call un.etiudaLeftLog
+    StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaDataKept)"
     unOwnDone:
     Pop $R2
     Pop $R1
@@ -2932,18 +2934,19 @@ Var etiudaKeptNote
     System::Call 'kernel32::lstrcpynW(w .R3, p R4, i ${NSIS_MAX_STRLEN}) p'
     System::Call 'wtsapi32::WTSFreeMemory(p R4)'
   unSessionAsked:
-    StrCmp $R3 "" unSessionNot
+    # Another account is known only where all three answers came and they differ; any one empty is no answer.
+    StrCmp $R1 "" unSessionUnknown
+    StrCmp $R2 "" unSessionUnknown
+    StrCmp $R3 "" unSessionUnknown
     StrCmp $R1 "$R2\$R3" unSessionDone
+    StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaDataKeptOtherAccount)"
+    Goto unSessionNot
+  unSessionUnknown:
+    StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaDataKept)"
   unSessionNot:
     StrCpy $R0 "0"
     Push "the data of the account running this uninstall, which may not be the one signed in here"
     Call un.etiudaLeftLog
-    # The last page says the data stayed, and why only where Windows named both accounts.
-    StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaDataKept)"
-    StrCmp $R1 "" unSessionDone
-    StrCmp $R2 "" unSessionDone
-    StrCmp $R3 "" unSessionDone
-    StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaDataKeptOtherAccount)"
   unSessionDone:
     Pop $R6
     Pop $R5
