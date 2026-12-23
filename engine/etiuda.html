@@ -44549,6 +44549,7 @@ What is typed here stays in this browser.`;
     }
     if (was && was.at !== here && was.tabs != null && !tabsAside.has(was.at)) tabsAside.set(was.at, { tabs: was.tabs, intentIds: was.intentIds });
     let tabs2 = ssGet(TAB_KEY);
+    tabs2 = heldWithIds(tabs2, heldIntentIds(tabs2));
     if (aside) tabs2 = tabsInto(heldWithIds(aside.tabs, aside.intentIds), tabs2);
     const held2 = was && was.at === here ? heldWithIds(was.tabs, was.intentIds) : null;
     const into = { keys: {}, tabs: tabsInto(held2, tabs2) };
