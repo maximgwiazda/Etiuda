@@ -1255,7 +1255,7 @@ function pickerDoc() {
     + '#who:focus{border-bottom-color:var(--accent);box-shadow:inset 0 -1px 0 var(--accent)}\n'
     + '#who[hidden]{display:none}\n'
     + '#lang{box-sizing:border-box;flex:0 0 auto;padding:0 8px;border:1px solid var(--line);'
-    + 'border-radius:var(--radius-sm);background:var(--field);color:var(--dim);font:600 11px var(--mono);cursor:pointer;outline:none}\n'
+    + 'border-radius:var(--radius-sm);background:var(--field);color:var(--dim);font:600 11px var(--mono);cursor:default;outline:none}\n'
     + '#lang:hover{color:var(--ink);border-color:var(--line-strong)}\n'
     + '#lang:focus{border-bottom-color:var(--accent);box-shadow:inset 0 -1px 0 var(--accent)}\n'
     + '#lang[hidden]{display:none}\n'
