@@ -5308,6 +5308,11 @@ html.e-still .rw-run{animation:none;width:100%}
 .note-pane.in{opacity:1;transform:none}
 .tour-card h3{margin:0 0 6px;font-size:15.5px;letter-spacing:-.2px;font-weight:700;
   font-family:var(--sans-display)}
+/* The count stands on the title's first line at the right, and a long title wraps before it. A greyer ink would not
+   read on the fill, so it takes the body's. */
+.tour-head{display:flex;align-items:baseline;gap:10px;margin:0 0 6px}
+.tour-card .tour-head h3{flex:1;min-width:0;margin:0}
+.tour-count{flex:none;font:12px var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--bub-dim)}
 /* balance, not pretty: measured over all nineteen steps, pretty left eight bodies ending on a
    stub in Chrome and did nothing at all in Firefox, while balance fixed every one of them there
    and half of them here - engines cap balancing by line count, so the long bodies keep the plain
@@ -5920,8 +5925,8 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
 
 <div id="tourRoot" hidden aria-hidden="true">
   <div class="tour-hole" id="tourHole" aria-hidden="true"></div>
-  <div class="tour-card bub" id="tourCard" role="dialog" aria-modal="false" aria-labelledby="tourTitle">
-    <h3 id="tourTitle">Welcome</h3>
+  <div class="tour-card bub" id="tourCard" role="dialog" aria-modal="false" aria-labelledby="tourTitle tourStepSaid">
+    <div class="tour-head"><h3 id="tourTitle">Welcome</h3><span class="tour-count" id="tourCount" aria-hidden="true" data-i18n-skip></span><span class="e-vh" id="tourStepSaid" data-i18n-skip></span></div>
     <p id="tourBody"></p>
     <div class="tour-field" id="tourField" hidden></div>
     <div class="tour-actions">

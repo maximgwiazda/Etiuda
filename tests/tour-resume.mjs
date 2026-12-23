@@ -254,7 +254,7 @@ try {
   st = await clickSkip(page);
   check(!st.on && st.ssAt === null && st.lsAt === "load",
     "skipping on load step clears session step and keeps persistent step", st);
-  check((await readMenuTourLabel(page)) === "Continue the tour (2 of 17)",
+  check((await readMenuTourLabel(page)) === "Continue the tour (2 of 25)",
     "Menu row counts applicable steps on empty desk (2 of 17)", await readMenuTourLabel(page));
 
   await browser.close();
@@ -264,8 +264,8 @@ try {
   st = await tourState(page);
   check(!st.on && st.lsAt === "load",
     "fresh launch with kept step does not auto-start tour", st);
-  check((await readMenuTourLabel(page)) === "Continue the tour (2 of 17)",
-    "Menu row keeps Continue the tour (2 of 17) after relaunch", await readMenuTourLabel(page));
+  check((await readMenuTourLabel(page)) === "Continue the tour (2 of 25)",
+    "Menu row keeps Continue the tour (2 of 25) after relaunch", await readMenuTourLabel(page));
   st = await openMenuAndStartTour(page);
   check(st.on && st.ssAt === "load" && st.title === "A catalog of replies",
     "opening tour from Menu after relaunch resumes on kept load step", st);
@@ -294,11 +294,11 @@ try {
   st = await tourState(page);
   check(!st.on && st.lsAt === "rail",
     "relaunching catalog desk does not auto-start partway tour", st);
-  check((await readMenuTourLabel(page)) === "Continue the tour (4 of 16)",
-    "Menu row reads Continue the tour (4 of 16) in EN", await readMenuTourLabel(page));
+  check((await readMenuTourLabel(page)) === "Continue the tour (4 of 24)",
+    "Menu row reads Continue the tour (4 of 24) in EN", await readMenuTourLabel(page));
   await setUiLang(page, "pl");
-  check((await readMenuTourLabel(page)) === "Wróć do przewodnika (krok 4 z 16)",
-    "Menu row reads Wróć do przewodnika (krok 4 z 16) in PL", await readMenuTourLabel(page));
+  check((await readMenuTourLabel(page)) === "Wróć do przewodnika (krok 4 z 24)",
+    "Menu row reads Wróć do przewodnika (krok 4 z 24) in PL", await readMenuTourLabel(page));
   await setUiLang(page, "en");
   st = await openMenuAndStartTour(page);
   check(st.on && st.ssAt === "rail" && st.title === "Scenario panel",
