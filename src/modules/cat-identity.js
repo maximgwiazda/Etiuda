@@ -125,6 +125,7 @@ function catMarkHtml(id){
 }
 
 export {
+  catHash,
   hueIsOffered,
   catSlot,
   catSlotAuto,

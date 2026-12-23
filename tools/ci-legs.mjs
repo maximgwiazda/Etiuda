@@ -70,6 +70,7 @@ const LEGS = [
   { id: "dot-field-desk", args: ["tests/dot-field-desk.js"], where: "windows-only", window: true, who: "tests/dot-field-desk.js" },
   { id: "pick-desk", args: ["tests/pick-desk.js"], where: "windows-only", window: true, who: "tests/pick-desk.js" },
   { id: "pick-desk-guards", args: ["tests/pick-desk.js", "--guards"], where: "windows-only", window: true, who: "tests/pick-desk.js" },
+  { id: "caret-selection-desk", args: ["tests/caret-selection-desk.js"], where: "windows-only", window: true, who: "tests/caret-selection-desk.js" },
   { id: "csp", args: ["tests/csp.js"], where: "linux-ok", window: true, who: "tests/csp.js" },
   { id: "desk", args: ["tests/desk.js"], where: "linux-ok", window: true, who: "tests/desk.js" },
   { id: "links", args: ["tests/links.js"], where: "linux-ok", window: true, who: "tests/links.js" },

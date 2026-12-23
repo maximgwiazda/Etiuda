@@ -9389,6 +9389,8 @@ What is typed here stays in this browser.`;
     "Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept.": "Usuwa ten katalog z listy na tym stanowisku. Plik, z którego pochodzi, zostaje na swoim miejscu, a zmiany wprowadzone tutaj są zachowane.",
     "Choose the folder Etiuda Desk reads catalog files from": "Wybierz folder, z którego Etiuda Desk czyta pliki katalogów",
     "That setting could not be saved.": "Nie udało się zapisać tego ustawienia.",
+    "That folder is inside Etiuda Desk's program folder, which an uninstall deletes, so nothing was changed.": "Ten folder leży w folderze programu Etiuda Desk, który znika przy odinstalowaniu, więc niczego nie zmieniono.",
+    "That folder is inside Etiuda Desk's data folder, which an uninstall can delete, so nothing was changed.": "Ten folder leży w folderze danych programu Etiuda Desk, który może zniknąć przy odinstalowaniu, więc niczego nie zmieniono.",
     "Not saved. The disk is full.": "Nie zapisano. Dysk jest pełny.",
     "Not saved. There is no permission to write the settings file.": "Nie zapisano. Brak uprawnień do zapisu pliku ustawień.",
     "Not saved. The settings file is in use by another program.": "Nie zapisano. Plik ustawień jest używany przez inny program.",
@@ -9935,6 +9937,7 @@ What is typed here stays in this browser.`;
     "No {LANG} version for this reply": "Ta odpowiedź nie ma jeszcze wersji {LANG}",
     "Step {N} has no {LANG} text, so nothing was copied.": "Krok {N} nie ma tekstu {LANG}, więc niczego nie skopiowano.",
     "Alternative {N} has no {LANG} text, so nothing was copied.": "Wariant {N} nie ma tekstu {LANG}, więc niczego nie skopiowano.",
+    "The replies have changed, so nothing was copied. The list is now up to date.": "Odpowiedzi się zmieniły, więc niczego nie skopiowano. Lista jest już aktualna.",
     "switch to {LANG} to use it": "przełącz na {LANG}, aby jej użyć",
     "Scenario: {NAME}": "Sytuacja: {NAME}",
     "Scenarios: {NAMES}": "Sytuacje: {NAMES}",
@@ -15462,6 +15465,7 @@ What is typed here stays in this browser.`;
   // src/modules/cat-identity.js
   var cat_identity_exports = {};
   __export(cat_identity_exports, {
+    catHash: () => catHash,
     catIconAuto: () => catIconAuto,
     catIconFor: () => catIconFor,
     catIconKey: () => catIconKey,
@@ -19417,6 +19421,10 @@ What is typed here stays in this browser.`;
   function eChooseCatalogFolder(title) {
     if (eCatalogFolderPinned()) return Promise.resolve("");
     return ePickCatalogFolder(title).then((dir) => {
+      if (dir && dir.refused) {
+        toastRefusal(dir.refused === "program" ? t("That folder is inside Etiuda Desk's program folder, which an uninstall deletes, so nothing was changed.") : t("That folder is inside Etiuda Desk's data folder, which an uninstall can delete, so nothing was changed."));
+        return "";
+      }
       if (!dir || dir === eCatalogFolder()) return "";
       if (lsSet(E_CATALOG_FOLDER_KEY, dir, true) === false) {
         toastRefusal(t("That setting could not be saved."));
@@ -19482,7 +19490,7 @@ What is typed here stays in this browser.`;
     const h = eHost();
     if (!h || typeof h.pickCatalogFolder !== "function") return Promise.resolve("");
     try {
-      return Promise.resolve(h.pickCatalogFolder(String(title || ""))).then((v) => String(v || ""));
+      return Promise.resolve(h.pickCatalogFolder(String(title || ""))).then((v) => v && v.refused ? { refused: String(v.refused) } : String(v || ""));
     } catch (e) {
       return Promise.resolve("");
     }
@@ -44549,6 +44557,7 @@ What is typed here stays in this browser.`;
     }
     if (was && was.at !== here && was.tabs != null && !tabsAside.has(was.at)) tabsAside.set(was.at, { tabs: was.tabs, intentIds: was.intentIds });
     let tabs2 = ssGet(TAB_KEY);
+    tabs2 = heldWithIds(tabs2, heldIntentIds(tabs2));
     if (aside) tabs2 = tabsInto(heldWithIds(aside.tabs, aside.intentIds), tabs2);
     const held2 = was && was.at === here ? heldWithIds(was.tabs, was.intentIds) : null;
     const into = { keys: {}, tabs: tabsInto(held2, tabs2) };
@@ -52841,10 +52850,19 @@ What is typed here stays in this browser.`;
     const r = fillForCopy(raw, m, l);
     return r.gap ? fill(raw, m, true, l).replace(/[\u0001\u0002]/g, "") : r.text;
   }
+  var pickFacts = "";
+  function pickMark(l, raw) {
+    const s = String(raw || "");
+    if (/\x7b/.test(s) && !pickFacts) {
+      const X = deskContext();
+      pickFacts = String(catHash(JSON.stringify([X.vars, X.greet, X.intents, X.role, X.agent])));
+    }
+    return catHash(l + "\n" + s).toString(36) + (/\x7b/.test(s) ? "." + pickFacts : "");
+  }
   function pickRow(m, l, ps, vi) {
     const n = ps.length;
     const tag = n < 2 ? "" : m.seq ? t("step") + " " + (vi + 1) + "/" + n : altLabelAt(m, l, vi) || vi + 1 + "/" + n;
-    const row2 = { id: String(m.id), vi, t: cardTitle(m), x: pickExcerpt(ps[vi], pickWordsOf(m, l, ps[vi])), tag };
+    const row2 = { id: String(m.id), vi, t: cardTitle(m), x: pickExcerpt(ps[vi], pickWordsOf(m, l, ps[vi])), tag, mark: pickMark(l, ps[vi]) };
     if (cardCommits(m)) row2.commits = 1;
     if (isFavourite(m.id)) row2.fav = 1;
     return row2;
@@ -53065,6 +53083,7 @@ What is typed here stays in this browser.`;
     const id = String(of).slice(0, 80), idx = intentIdxOfId(id);
     if (idx < 0 || intentIsAway(idx)) return null;
     const mine = intentIdxs.slice();
+    pickFacts = "";
     try {
       intentIdxs.length = 0;
       intentIdxs.push(idx);
@@ -53072,6 +53091,7 @@ What is typed here stays in this browser.`;
     } finally {
       intentIdxs.length = 0;
       mine.forEach((i) => intentIdxs.push(i));
+      pickFacts = "";
     }
   }
   function pickAskFor(m, vi, other, of) {
@@ -53080,8 +53100,14 @@ What is typed here stays in this browser.`;
     if (of) ask2.of = String(of).slice(0, 80);
     return { ask: ask2 };
   }
-  function pickCopy(id, vi, other, of) {
+  function pickAsShown(m, vi, of, mark) {
+    if (!m) return false;
+    const l = cardLang(m), ps = parts(m, l);
+    return vi >= 0 && vi < ps.length && underSuggestion(of, () => pickMark(l, ps[vi])) === mark;
+  }
+  function pickCopy(id, vi, other, of, mark) {
     const m = findCard(String(id || ""));
+    if (mark && !pickAsShown(m, vi | 0, of, mark)) return { say: t("The replies have changed, so nothing was copied. The list is now up to date."), changed: true };
     if (!m) return null;
     const { l, ps } = pickBlocks(m, other);
     vi = vi | 0;
@@ -53220,6 +53246,7 @@ What is typed here stays in this browser.`;
     } catch (e) {
       a = {};
     }
+    pickFacts = "";
     if (op === "tab") {
       if (a.id === "tabNew") runShortcut(a.id);
       else if (a.id === "tabNext" || a.id === "tabPrev") stepConversation(a.id === "tabNext" ? 1 : -1);
@@ -53309,9 +53336,9 @@ What is typed here stays in this browser.`;
     if (op === "search-shortlist") return searchShortlist(String(a.q == null ? "" : a.q));
     if (op === "search-reorder") return searchReorder(a);
     if (op === "copy") {
-      if (!a.last) return pickCopy(a.id, a.vi, a.other, a.of);
-      const r = eLastRecent();
-      return r ? pickCopy(r.id, r.vi, a.other) : null;
+      if (!a.last) return pickCopy(a.id, a.vi, a.other, a.of, a.mark);
+      const r = eLastRecent() || {};
+      return pickCopy(r.id, r.vi, a.other, "", a.mark);
     }
     if (op === "ask") return pickAsk(a.id, a.vi, a.other, a.of);
     return null;
