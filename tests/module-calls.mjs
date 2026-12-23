@@ -2150,16 +2150,24 @@ const CARD_B = {
 }
 
 /* ------------------------------------------------------------------ lang-tabs.js
-   A language is offered under its own name, and a language with no endonym on file falls back
-   to its code in capitals. The pane is markup: the first one is on, the rest are not. */
+   An editor's tabs name each content language in the interface's own language, and a language the
+   browser has no name for by its code in capitals. The pane is markup: the first one is on, the rest are not. */
 {
   const LT = await import(MOD("lang-tabs.js"));
-  check("lang-tabs.js", "Polish is offered under its own name",
-    () => eq(LT.langEndonym("pl"), "Polski"));
-  check("lang-tabs.js", "English is offered under its own name",
-    () => eq(LT.langEndonym("en"), "English"));
-  check("lang-tabs.js", "a language with no endonym on file falls back to its code in capitals",
-    () => eq(LT.langEndonym("xx"), "XX"));
+  const CM = await import(MOD("content-model.js"));
+  check("lang-tabs.js", "the tabs name the languages in the interface's language, a third one and one without a name included",
+    () => {
+      const held = CM.CONTENT_LANGS.slice(), had = UILANG_STORE.lsGet("eUiLang");
+      const names = ui => { UILANG_STORE.lsSet("eUiLang", ui);
+        return [...LT.langTabs().matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map(m => m[1]).join(","); };
+      let got = "";
+      try { CM.CONTENT_LANGS.splice(0, CM.CONTENT_LANGS.length, "en", "pl", "de", "qx"); got = names("en") + " | " + names("pl"); }
+      finally {
+        CM.CONTENT_LANGS.splice(0, CM.CONTENT_LANGS.length, ...held);
+        if (had == null) UILANG_STORE.lsDel("eUiLang"); else UILANG_STORE.lsSet("eUiLang", had);
+      }
+      return eq(got, "English,Polish,German,QX | Angielski,Polski,Niemiecki,QX");
+    });
   check("lang-tabs.js", "a field's id carries its prefix, its field and its language",
     () => eq(LT.langFieldId("ed", "title", "pl"), "ed_title_pl"));
   check("lang-tabs.js", "the first pane is the one on show",
@@ -4591,7 +4599,7 @@ const CARD_B = {
       let pl2 = "";
       try { pl2 = [MG.marginHeading(f), MG.marginHeading(g)].join(" | "); }
       finally { if (had == null) UILANG_STORE.lsDel("eUiLang"); else UILANG_STORE.lsSet("eUiLang", had); }
-      return eq(en + " || " + pl2, '"Polski" still has the earlier text | Perhaps {NAME_VOCATIVE}, the customer\'s name?'
+      return eq(en + " || " + pl2, '"Polish" still has the earlier text | Perhaps {NAME_VOCATIVE}, the customer\'s name?'
         + ' || W karcie "Polski" jest jeszcze dawny tekst | Może chodzi o {NAME_VOCATIVE}, czyli imię klienta?');
     });
   check("card-margin.js", "1007mg11 a catalog's variable named like a place in the sentence is shown as typed: the heading and the bubble fill each place once, in both languages",

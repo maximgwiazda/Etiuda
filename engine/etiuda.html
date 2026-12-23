@@ -32285,74 +32285,6 @@ What is typed here stays in this browser.`;
     wireCardMargin: () => wireCardMargin
   });
 
-  // src/modules/lang-tabs.js
-  var lang_tabs_exports = {};
-  __export(lang_tabs_exports, {
-    langEndonym: () => langEndonym,
-    langFieldId: () => langFieldId,
-    langFocus: () => langFocus,
-    langPane: () => langPane,
-    langTabs: () => langTabs,
-    markMissing: () => markMissing,
-    wireLangTabs: () => wireLangTabs
-  });
-  function langTabs() {
-    return '<div class="lang-tabs" role="tablist" title="' + esc(t("Switch the language being edited") + " · " + formatActionChord("edPrevLang") + " / " + formatActionChord("edNextLang")) + '"><span class="lang-tabs-lab">' + esc(t("Editing")) + "</span>" + CONTENT_LANGS.map((l, i) => '<button type="button" role="tab" data-i18n-skip data-l="' + esc(l) + '"' + (i ? ' data-alt="1"' : ' class="on"') + ">" + esc(langEndonym(l)) + "</button>").join("") + "</div>";
-  }
-  function langPane(l, i, body) {
-    return '<div class="lang-pane' + (i ? "" : " on") + '" data-l="' + esc(l) + '">' + body + "</div>";
-  }
-  function langFieldId(prefix, field, l) {
-    return prefix + "_" + field + "_" + l;
-  }
-  function markMissing(el, ev) {
-    if (!el || el.classList.contains("is-missing")) return;
-    const kind2 = ev || "input";
-    el.classList.add("is-missing");
-    const fold2 = el.closest ? el.closest("details.mf-fold") : null;
-    if (fold2) fold2.classList.add("mf-missing");
-    const clear = () => {
-      el.classList.remove("is-missing");
-      el.removeEventListener(kind2, clear);
-      if (fold2 && !fold2.querySelector(".is-missing")) fold2.classList.remove("mf-missing");
-    };
-    el.addEventListener(kind2, clear);
-  }
-  function langFocus(id, l) {
-    const el = document.getElementById(id);
-    const pane = el && el.closest ? el.closest(".lang-pane") : null;
-    const strip = pane && pane.parentNode ? pane.parentNode.querySelector(".lang-tabs") : null;
-    const b = strip ? strip.querySelector('button[data-l="' + cssEsc(l) + '"]') : null;
-    if (b) b.click();
-    if (!el) return;
-    el.focus();
-    markMissing(el);
-  }
-  function wireLangTabs() {
-    document.addEventListener("click", (e) => {
-      const b = e.target && e.target.closest && e.target.closest(".lang-tabs button[data-l]");
-      if (!b) return;
-      const strip = b.closest(".lang-tabs"), l = b.getAttribute("data-l");
-      const tabs2 = Array.prototype.slice.call(strip.querySelectorAll("button[data-l]"));
-      const was = tabs2.findIndex((x) => x.classList.contains("on")), now = tabs2.indexOf(b);
-      const still = mgReduceMotion();
-      const dir = still || was < 0 || now === was ? "" : now > was ? "lang-in-next" : "lang-in-prev";
-      tabs2.forEach((x) => x.classList.toggle("on", x === b));
-      const scope = strip.parentNode;
-      if (scope) scope.querySelectorAll(".lang-pane[data-l]").forEach((p) => {
-        if (p.parentNode !== scope) return;
-        const on = p.dataset.l === l;
-        p.classList.remove("lang-in-next", "lang-in-prev");
-        p.classList.toggle("on", on);
-        if (on && dir) p.classList.add(dir);
-      });
-    }, true);
-  }
-  var LANG_ENDONYM = { en: "English", pl: "Polski", uk: "Українська" };
-  function langEndonym(l) {
-    return LANG_ENDONYM[l] || String(l || "").toUpperCase();
-  }
-
   // src/modules/token-bubble.js
   var TOK_REST_MS = 400;
   var TOK_NAME = /^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
@@ -32750,7 +32682,7 @@ What is typed here stays in this browser.`;
     return m ? m[1] : "";
   }
   function marginTab(l) {
-    return '"' + langEndonym(l) + '"';
+    return '"' + langName(l) + '"';
   }
   function marginHeading(f, known) {
     if (f.kind === "mark") return marginMarkWords(f.raw);
@@ -43124,6 +43056,69 @@ What is typed here stays in this browser.`;
     openIntentEditor: () => openIntentEditor
   });
 
+  // src/modules/lang-tabs.js
+  var lang_tabs_exports = {};
+  __export(lang_tabs_exports, {
+    langFieldId: () => langFieldId,
+    langFocus: () => langFocus,
+    langPane: () => langPane,
+    langTabs: () => langTabs,
+    markMissing: () => markMissing,
+    wireLangTabs: () => wireLangTabs
+  });
+  function langTabs() {
+    return '<div class="lang-tabs" role="tablist" title="' + esc(t("Switch the language being edited") + " · " + formatActionChord("edPrevLang") + " / " + formatActionChord("edNextLang")) + '"><span class="lang-tabs-lab">' + esc(t("Editing")) + "</span>" + CONTENT_LANGS.map((l, i) => '<button type="button" role="tab" data-i18n-skip data-l="' + esc(l) + '"' + (i ? ' data-alt="1"' : ' class="on"') + ">" + esc(langName(l)) + "</button>").join("") + "</div>";
+  }
+  function langPane(l, i, body) {
+    return '<div class="lang-pane' + (i ? "" : " on") + '" data-l="' + esc(l) + '">' + body + "</div>";
+  }
+  function langFieldId(prefix, field, l) {
+    return prefix + "_" + field + "_" + l;
+  }
+  function markMissing(el, ev) {
+    if (!el || el.classList.contains("is-missing")) return;
+    const kind2 = ev || "input";
+    el.classList.add("is-missing");
+    const fold2 = el.closest ? el.closest("details.mf-fold") : null;
+    if (fold2) fold2.classList.add("mf-missing");
+    const clear = () => {
+      el.classList.remove("is-missing");
+      el.removeEventListener(kind2, clear);
+      if (fold2 && !fold2.querySelector(".is-missing")) fold2.classList.remove("mf-missing");
+    };
+    el.addEventListener(kind2, clear);
+  }
+  function langFocus(id, l) {
+    const el = document.getElementById(id);
+    const pane = el && el.closest ? el.closest(".lang-pane") : null;
+    const strip = pane && pane.parentNode ? pane.parentNode.querySelector(".lang-tabs") : null;
+    const b = strip ? strip.querySelector('button[data-l="' + cssEsc(l) + '"]') : null;
+    if (b) b.click();
+    if (!el) return;
+    el.focus();
+    markMissing(el);
+  }
+  function wireLangTabs() {
+    document.addEventListener("click", (e) => {
+      const b = e.target && e.target.closest && e.target.closest(".lang-tabs button[data-l]");
+      if (!b) return;
+      const strip = b.closest(".lang-tabs"), l = b.getAttribute("data-l");
+      const tabs2 = Array.prototype.slice.call(strip.querySelectorAll("button[data-l]"));
+      const was = tabs2.findIndex((x) => x.classList.contains("on")), now = tabs2.indexOf(b);
+      const still = mgReduceMotion();
+      const dir = still || was < 0 || now === was ? "" : now > was ? "lang-in-next" : "lang-in-prev";
+      tabs2.forEach((x) => x.classList.toggle("on", x === b));
+      const scope = strip.parentNode;
+      if (scope) scope.querySelectorAll(".lang-pane[data-l]").forEach((p) => {
+        if (p.parentNode !== scope) return;
+        const on = p.dataset.l === l;
+        p.classList.remove("lang-in-next", "lang-in-prev");
+        p.classList.toggle("on", on);
+        if (on && dir) p.classList.add(dir);
+      });
+    }, true);
+  }
+
   // src/modules/ed-words.js
   function edLangName(l) {
     try {
@@ -43216,7 +43211,7 @@ What is typed here stays in this browser.`;
     const ib = (cls, icon, say, off) => '<button type="button" class="edp-i ' + cls + '" title="' + esc(say) + '" aria-label="' + esc(say) + '"' + (off ? " disabled" : "") + ">" + edpIcon(icon) + "</button>";
     function rowHtml2(l, b, k, n, sh) {
       const name = sh === "alts" ? '<input type="text" class="me-bl-name" data-ed-skip data-l="' + l + '" value="' + esc(b.label || "") + '" autocomplete="off" aria-label="' + esc(t("Its name")) + '" placeholder="' + esc(t("What this one is for")) + '">' : '<span class="me-bl-gap"></span>';
-      return '<div class="me-bl' + (k === hand ? " on" : "") + '" data-head="' + esc(b.head || "") + '"><div class="me-bh"><b>' + (k + 1) + "</b>" + name + ib("me-bl-up", "up", t("Move up"), !k) + ib("me-bl-down", "down", t("Move down"), k === n - 1) + ib("me-bl-x", "x", t("Remove")) + '</div><div class="me-macro"><textarea id="me_body' + (k + 1) + "_" + l + '" class="me-bl-text" data-ed-skip data-l="' + l + '" data-margin spellcheck="true" aria-label="' + esc((sh === "steps" ? t("Step {N}") : t("Alternative {N}")).replace("{N}", k + 1) + ", " + langEndonym(l)) + '">' + esc(b.text || "") + '</textarea><div class="me-mirror" aria-hidden="true" data-i18n-skip></div></div></div>';
+      return '<div class="me-bl' + (k === hand ? " on" : "") + '" data-head="' + esc(b.head || "") + '"><div class="me-bh"><b>' + (k + 1) + "</b>" + name + ib("me-bl-up", "up", t("Move up"), !k) + ib("me-bl-down", "down", t("Move down"), k === n - 1) + ib("me-bl-x", "x", t("Remove")) + '</div><div class="me-macro"><textarea id="me_body' + (k + 1) + "_" + l + '" class="me-bl-text" data-ed-skip data-l="' + l + '" data-margin spellcheck="true" aria-label="' + esc((sh === "steps" ? t("Step {N}") : t("Alternative {N}")).replace("{N}", k + 1) + ", " + langName(l)) + '">' + esc(b.text || "") + '</textarea><div class="me-mirror" aria-hidden="true" data-i18n-skip></div></div></div>';
     }
     function draw(by) {
       const sh = shape();
@@ -43593,7 +43588,7 @@ What is typed here stays in this browser.`;
   }
   function meLangPanel(m, l, i) {
     const id = (f) => meFieldId(f, l), v = (f) => esc(cardText(m, f, l));
-    return langPane(l, i, '<div class="mf mf-titled"><label>Title</label>' + stampToggleHtml(cardCommits(m)) + '<input id="' + id("t") + '" value="' + v("t") + '" autocomplete="off" placeholder="' + esc(t("What the team will look for")) + '"><p class="me-stamp-note" data-i18n-skip hidden></p></div>' + meTextHtml(l, cardText(m, "body", l), langEndonym(l)) + '<div class="mf"><label>Note for the team</label><input id="' + id("note") + '" value="' + v("note") + '" autocomplete="off" placeholder="' + esc(t("Never sent to the customer")) + '"></div>');
+    return langPane(l, i, '<div class="mf mf-titled"><label>Title</label>' + stampToggleHtml(cardCommits(m)) + '<input id="' + id("t") + '" value="' + v("t") + '" autocomplete="off" placeholder="' + esc(t("What the team will look for")) + '"><p class="me-stamp-note" data-i18n-skip hidden></p></div>' + meTextHtml(l, cardText(m, "body", l), langName(l)) + '<div class="mf"><label>Note for the team</label><input id="' + id("note") + '" value="' + v("note") + '" autocomplete="off" placeholder="' + esc(t("Never sent to the customer")) + '"></div>');
   }
   function meHead(title, says, side) {
     return '<div class="edp-head"><div><h3>' + esc(title) + "</h3>" + (says ? "<p>" + esc(says) + "</p>" : "") + "</div>" + (side || "") + "</div>";
@@ -44204,7 +44199,7 @@ What is typed here stays in this browser.`;
     const iconGrid = () => '<button type="button" class="ic-opt ic-auto' + (iconKey ? "" : " on") + '" data-ic="" aria-pressed="' + (iconKey ? "false" : "true") + '">' + esc(t("Automatic")) + "</button>" + iconGridKeys().map((key) => '<button type="button" class="ic-opt' + (key === iconKey ? " on" : "") + '" data-ic="' + esc(key) + '" title="' + esc(catIconName(key)) + '" aria-label="' + esc(catIconName(key)) + '" aria-pressed="' + (key === iconKey ? "true" : "false") + '"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(key) + "</svg></button>").join("");
     const colGrid = () => '<button type="button" class="col-opt col-auto' + (slot == null ? " on" : "") + '" data-col="" aria-pressed="' + (slot == null ? "true" : "false") + '">' + esc(t("Automatic")) + "</button>" + E_HUE_CYCLE.map((i) => '<button type="button" class="col-opt' + (i === slot ? " on" : "") + '" data-col="' + i + '" style="--sw:var(--e-c' + i + ')" title="' + esc(hueName(i)) + '" aria-label="' + esc(hueName(i)) + '" aria-pressed="' + (i === slot ? "true" : "false") + '"><i></i></button>').join("");
     const head = (title, says2) => '<div class="edp-head"><div><h3>' + esc(title) + "</h3>" + (says2 ? "<p>" + esc(says2) + "</p>" : "") + "</div></div>";
-    const namesHtml = head(t("Name"), CONTENT_LANGS.length > 1 ? t("Left empty, a language shows the first one's name.") : "") + CONTENT_LANGS.map((l, i) => '<div class="mf"><label data-i18n-skip>' + esc(CONTENT_LANGS.length > 1 ? edLangName(l).replace(/^./, (c) => c.toUpperCase()) : t("Name")) + '</label><input id="' + langFieldId("ce", "name", l) + '" data-l="' + l + '" value="' + esc(origFor(l)) + '" autocomplete="off" spellcheck="false" placeholder="' + esc(i ? orig : "") + '" aria-label="' + esc(t("Category name")) + " (" + esc(langEndonym(l)) + ')"></div>').join("") + '<label class="ce-sup" title="' + esc(t("Make this a supporting category, relevant regardless of the scenario")) + '"><input type="checkbox" id="ceAlways"' + (always ? " checked" : "") + "><span><b>" + esc(t("Supporting category")) + "</b><small>" + esc(t("Its replies suit every scenario: a greeting, a goodbye.")) + "</small></span></label>";
+    const namesHtml = head(t("Name"), CONTENT_LANGS.length > 1 ? t("Left empty, a language shows the first one's name.") : "") + CONTENT_LANGS.map((l, i) => '<div class="mf"><label data-i18n-skip>' + esc(CONTENT_LANGS.length > 1 ? langName(l) : t("Name")) + '</label><input id="' + langFieldId("ce", "name", l) + '" data-l="' + l + '" value="' + esc(origFor(l)) + '" autocomplete="off" spellcheck="false" placeholder="' + esc(i ? orig : "") + '" aria-label="' + esc(t("Category name")) + " (" + esc(langName(l)) + ')"></div>').join("") + '<label class="ce-sup" title="' + esc(t("Make this a supporting category, relevant regardless of the scenario")) + '"><input type="checkbox" id="ceAlways"' + (always ? " checked" : "") + "><span><b>" + esc(t("Supporting category")) + "</b><small>" + esc(t("Its replies suit every scenario: a greeting, a goodbye.")) + "</small></span></label>";
     const lookHtml = head(t("Appearance")) + '<div class="ce-preview" id="cePrev"></div><div class="mf"><label>Icon</label><div class="ic-pick" id="ceIcons">' + iconGrid() + '</div><input type="hidden" id="ceIcon" value="' + esc(iconKey) + '"></div><div class="mf"><label>Colour</label><div class="col-pick" id="ceCols">' + colGrid() + '</div><input type="hidden" id="ceColour" value="' + (slot == null ? "" : slot) + '"></div>';
     openDialog({
       back: fromPill ? null : () => hooks.closeToLibrary(),

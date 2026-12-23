@@ -1,14 +1,14 @@
 import { CONTENT_LANGS } from "./content-model.js";
 import { mgReduceMotion } from "./motion.js";
 import { formatActionChord } from "./shortcuts.js";
-import { t } from "./ui-lang.js";
+import { langName, t } from "./ui-lang.js";
 import { cssEsc } from "./css-esc.js";
 import { esc } from "./esc.js";
 
 /* A LABEL AND AN UNDERLINE, never the segmented control. .seg is what the header uses to SET
    the working language, and the Advanced fold has a pin that sets a card language for good, so
    a filled pill here reads as a third setting. An underline is the one idiom that means "same
-   thing, other view". Endonyms, deliberately: a language names itself in every interface.
+   thing, other view". A tab names its language in the interface's language, as every label in the editors does.
    SHARED BY EVERY EDITOR that holds more than one language - cards, intents, categories - so a
    new language reaches all three at once and none of them drifts into its own idiom. */
 function langTabs(){
@@ -19,7 +19,7 @@ function langTabs(){
     +CONTENT_LANGS.map((l,i)=>'<button type="button" role="tab" data-i18n-skip data-l="'+esc(l)+'"'
       /* The primary's mark is the accent and every language past it shares the secondary tint,
          the card body's rule: the strip keyed it on the code and so lost it at any other pair. */
-      +(i?' data-alt="1"':' class="on"')+'>'+esc(langEndonym(l))+'</button>').join("")
+      +(i?' data-alt="1"':' class="on"')+'>'+esc(langName(l))+'</button>').join("")
     +'</div>';
 }
 /* Panes are SIBLINGS of their strip. That is what lets one listener serve every dialog without
@@ -81,15 +81,11 @@ function wireLangTabs(){
     });
   },true);
 }
-const LANG_ENDONYM={en:"English",pl:"Polski",uk:"\u0423\u043a\u0440\u0430\u0457\u043d\u0441\u044c\u043a\u0430"};
-function langEndonym(l){ return LANG_ENDONYM[l]||String(l||"").toUpperCase(); }
-
 export {
   langTabs,
   langPane,
   langFieldId,
   markMissing,
   langFocus,
-  wireLangTabs,
-  langEndonym
+  wireLangTabs
 };

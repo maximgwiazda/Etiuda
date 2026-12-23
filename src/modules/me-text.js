@@ -8,8 +8,7 @@ import { fill, deskContext, escFilled } from "./intent-text.js";
 import { formatPaxName } from "./pax-name.js";
 import { catalogVariables } from "./variables.js";
 import { MARGIN_BARE, marginKnown, marginWhat } from "./card-margin.js";
-import { langEndonym } from "./lang-tabs.js";
-import { offerUndo, t } from "./ui-lang.js";
+import { langName, offerUndo, t } from "./ui-lang.js";
 import { originOf } from "./dom.js";
 import { esc } from "./esc.js";
 
@@ -96,7 +95,7 @@ function wireMeText(root, o){
       +'<div class="me-bh"><b>'+(k+1)+'</b>'+name
         +ib("me-bl-up","up",t("Move up"),!k)+ib("me-bl-down","down",t("Move down"),k===n-1)+ib("me-bl-x","x",t("Remove"))+'</div>'
       +'<div class="me-macro"><textarea id="me_body'+(k+1)+'_'+l+'" class="me-bl-text" data-ed-skip data-l="'+l+'" data-margin spellcheck="true"'
-        +' aria-label="'+esc((sh==="steps"?t("Step {N}"):t("Alternative {N}")).replace("{N}",k+1)+", "+langEndonym(l))+'">'+esc(b.text||"")+'</textarea>'
+        +' aria-label="'+esc((sh==="steps"?t("Step {N}"):t("Alternative {N}")).replace("{N}",k+1)+", "+langName(l))+'">'+esc(b.text||"")+'</textarea>'
         +'<div class="me-mirror" aria-hidden="true" data-i18n-skip></div></div></div>';
   }
   /* `by`: each language's blocks, else read from the held words. */
