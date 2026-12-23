@@ -6719,8 +6719,9 @@ async function main() {
        The leader's own signature of each item, and the answer naming the text it answers, moved it: one byte form more, and one longer.
        What waits for a team's authors bounded apart from the answers kept added one refusal, passed-full (403): its reason word and its STATUS row.
        With it, and outside what is digested, the author's list names each text's hash, and an answer stays when its permission ends or the leader takes the item back.
-       The "member" mark's row gone from CERT_MARKS moved it: no Studio joins another leader's team, so no certificate carries it. */
-    const WIRE_SHA = "0f2024786f02e6b1df15e7d81389204586fabe8cdf2926b6e95896cdcf49190e";
+       The "member" mark's row gone from CERT_MARKS moved it: no Studio joins another leader's team, so no certificate carries it.
+       A reason of the reader's own, newer-form, moved it: a program says it of a file it cannot read yet, and no relay ever answers it. */
+    const WIRE_SHA = "d9453877f05785b474455dbb2e26f7c7d2995fd47d33ba92fc200bd0fc2ad036";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));
