@@ -6248,6 +6248,17 @@ const CARD_B = {
       UILANG_STORE.lsDel("eUiLang");
       check("pick.js", "901p1 the picker is told which conversation fills the reply, by its tab's name: the first name typed in it now, else its number",
         () => eq([named, typed, nameless, plNameless].join("|"), "Anna|Celina|New chat|Nowa rozmowa"));
+      const CM901 = await import(MOD("content-model.js")), AF901 = await import(MOD("affinity.js")), GR901 = await import(MOD("greeting.js"));
+      const had901 = CM901.CONTENT_LANGS.slice();
+      CM901.setContentLangs(["en", "pl", "de"]);
+      AF901.setCatalogStop({ de: ["Bitte"] });
+      GR901.setCatalogGreet({ de: ["Guten Morgen", "Guten Tag", "Guten Abend"] });
+      check("pick.js", "the suggestion model carries the catalog's own ignored words and greetings for its declared languages",
+        () => {
+          const m = (PICKM.answerPick("suggest-profiles", "{}") || {}).profiles || {};
+          return eq(JSON.stringify([m.stop, m.greet]), JSON.stringify([["bitte"], ["Guten Morgen", "Guten Tag", "Guten Abend"]]));
+        });
+      AF901.setCatalogStop(null); GR901.setCatalogGreet(null); CM901.setContentLangs(had901);
       if (hadHost901 === undefined) delete globalThis.window.E_HOST; else globalThis.window.E_HOST = hadHost901;
       SGN901.signinNow();
     }

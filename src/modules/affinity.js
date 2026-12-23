@@ -32,6 +32,8 @@ function setCatalogStop(map){
   CATALOG_STOP=Object.keys(out).length?out:null;
 }
 function affinityStop(l){ return (CATALOG_STOP&&CATALOG_STOP[l])||AFFINITY_STOP; }
+/* The catalog's own noise words for one language, folded; none where it names none. */
+function catalogStopWords(l){ return Object.keys((CATALOG_STOP&&CATALOG_STOP[l])||{}); }
 /* One group per (intent, language); affinity takes the MAX across groups, never the
    sum: the English and Polish labels are one concept expressed twice - matching both is
    the same evidence. Summing paid EN 40 + PL 36 = 76 to an entry whose Polish keywords
@@ -130,6 +132,7 @@ function cardIntentAffinity(m, groups){
 export {
   dropLabelStats,
   setCatalogStop,
+  catalogStopWords,
   affinityWordWeight,
   intentAffinityGroups,
   cardIntentAffinity,

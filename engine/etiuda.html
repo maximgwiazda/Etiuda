@@ -14450,6 +14450,7 @@ What is typed here stays in this browser.`;
     AFFINITY_W: () => AFFINITY_W,
     affinityWordWeight: () => affinityWordWeight,
     cardIntentAffinity: () => cardIntentAffinity,
+    catalogStopWords: () => catalogStopWords,
     dropLabelStats: () => dropLabelStats,
     intentAffinityGroups: () => intentAffinityGroups,
     setCatalogStop: () => setCatalogStop
@@ -18732,6 +18733,9 @@ What is typed here stays in this browser.`;
   }
   function affinityStop(l) {
     return CATALOG_STOP && CATALOG_STOP[l] || AFFINITY_STOP;
+  }
+  function catalogStopWords(l) {
+    return Object.keys(CATALOG_STOP && CATALOG_STOP[l] || {});
   }
   var AFFINITY_FULL_SHARE = 0.1;
   var AFFINITY_MAX_SHARE = 0.25;
@@ -52983,6 +52987,14 @@ What is typed here stays in this browser.`;
   });
 
   // src/modules/clip-suggest.js
+  var BUILT_IN_WORD_LANGS = ["en", "pl"];
+  function ownPhrases(map) {
+    const out = [];
+    for (const [code, list2] of Object.entries(map && typeof map === "object" ? map : {})) {
+      if (BUILT_IN_WORD_LANGS.indexOf(code) < 0 && Array.isArray(list2)) out.push(...list2.map((x) => String(x || "").trim()).filter(Boolean));
+    }
+    return out;
+  }
   function cardTexts(m) {
     const out = [];
     if (m) {
@@ -53050,7 +53062,7 @@ What is typed here stays in this browser.`;
     if (!tag) return "";
     if (typeof tag.name === "string") return tag.name;
     const n = tag.name || {};
-    return String(n.en || n.pl || Object.values(n)[0] || "");
+    return String(Object.values(n).find(Boolean) || "");
   }
   function buildProfiles(catalog) {
     const cards2 = Array.isArray(catalog && catalog.cards) ? catalog.cards : [];
@@ -53180,6 +53192,8 @@ What is typed here stays in this browser.`;
         clause: p.clauseWords
       })),
       passages: intentPassages(catalog || {}),
+      stop: ownPhrases(catalog && catalog.stop).flatMap(splitWords),
+      greet: ownPhrases(catalog && catalog.greet),
       labels: {
         suggest: String(labels && labels.suggest || ""),
         suggestTip: String(labels && labels.suggestTip || "")
@@ -53583,7 +53597,12 @@ What is typed here stays in this browser.`;
       if (Object.keys(body).length) card.body = body;
       outCards.push(card);
     }
-    return { cards: outCards, tags };
+    const stop = {}, greet = {}, greets = greetTable();
+    for (const code of CONTENT_LANGS) {
+      stop[code] = catalogStopWords(code);
+      greet[code] = greets[code] || [];
+    }
+    return { cards: outCards, tags, stop, greet };
   }
   var eSuggestStandIn = null;
   var eSuggestEpoch = 0;

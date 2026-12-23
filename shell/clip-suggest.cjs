@@ -199,9 +199,24 @@ var POLITE_STOP = /* @__PURE__ */ new Set([
 var GREET_STOP = /* @__PURE__ */ new Set(["hello", "hi", "hey", "witam", "czesc", "dzieki", "thanks", "thank"]);
 var PL_TRANS = /[,;]?\s+(?:a\s+do\s+tego|a\s+także|a\s+takz[e]|oraz\s+czy|a\s+przy\s+okazji|dodatkowo|ponadto|i\s+jeszcze\s+jedno|mam\s+też\s+pytanie|mam\s+te[z]\s+pytanie|chciał(?:a)?bym\s+też|chcial(?:a)?bym\s+te[z]|czy\s+mogę\s+też|czy\s+moge\s+te[z]|a\s+co\s+z|i\s+jak\s+wygląda|i\s+jak\s+wyglada|a\s+druga)\b/i;
 var EN_TRANS = /[,;]?\s+(?:and\s+also|and\s+I\s+also|also\s+can|plus\s+can|by\s+the\s+way|additionally|another\s+question|and\s+what\s+about|and\s+how\s+do\s+i)\b/i;
-function isStopWord(w) {
+var BUILT_IN_WORD_LANGS = ["en", "pl"];
+function ownPhrases(map) {
+  const out = [];
+  for (const [code, list] of Object.entries(map && typeof map === "object" ? map : {})) {
+    if (BUILT_IN_WORD_LANGS.indexOf(code) < 0 && Array.isArray(list)) out.push(...list.map((x) => String(x || "").trim()).filter(Boolean));
+  }
+  return out;
+}
+function withoutGreeting(seg, greet) {
+  const low = seg.toLowerCase();
+  for (const g of (greet || []).slice().sort((a, b) => b.length - a.length)) {
+    if (low.startsWith(g.toLowerCase()) && !/\p{L}/u.test(seg.charAt(g.length))) return seg.slice(g.length).replace(/^[,.\s!\-]+/, "").trim();
+  }
+  return seg;
+}
+function isStopWord(w, own) {
   const folded = foldDiacritics(String(w || "").toLowerCase());
-  return AFFINITY_STOP.has(folded) || POLITE_STOP.has(folded) || GREET_STOP.has(folded);
+  return AFFINITY_STOP.has(folded) || POLITE_STOP.has(folded) || GREET_STOP.has(folded) || !!(own && own.has(folded));
 }
 function suggestEditDistance1(a, b) {
   if (a === b) return false;
@@ -297,7 +312,7 @@ function intentName(tag) {
   if (!tag) return "";
   if (typeof tag.name === "string") return tag.name;
   const n = tag.name || {};
-  return String(n.en || n.pl || Object.values(n)[0] || "");
+  return String(Object.values(n).find(Boolean) || "");
 }
 function buildProfiles(catalog) {
   const cards = Array.isArray(catalog && catalog.cards) ? catalog.cards : [];
@@ -427,13 +442,15 @@ function buildSuggestModel(catalog, labels) {
       clause: p.clauseWords
     })),
     passages: intentPassages(catalog || {}),
+    stop: ownPhrases(catalog && catalog.stop).flatMap(splitWords),
+    greet: ownPhrases(catalog && catalog.greet),
     labels: {
       suggest: String(labels && labels.suggest || ""),
       suggestTip: String(labels && labels.suggestTip || "")
     }
   };
 }
-function segmentCustomerMessage(raw) {
+function segmentCustomerMessage(raw, own, greet) {
   if (!raw || typeof raw !== "string") return [];
   if (raw.length > MESSAGE_MAX_CHARS) return [];
   if (!/\p{L}/u.test(raw)) return [];
@@ -497,10 +514,10 @@ function segmentCustomerMessage(raw) {
   const substantive = [];
   for (let i = 0; i < splitClauses.length; i++) {
     let seg = splitClauses[i];
-    if (i === 0) seg = seg.replace(salutation, "").trim();
+    if (i === 0) seg = withoutGreeting(seg.replace(salutation, "").trim(), greet);
     if (i === splitClauses.length - 1) seg = seg.replace(signoff, "").trim();
     if (!seg) continue;
-    const content = splitWords(seg).filter((w) => !isStopWord(w));
+    const content = splitWords(seg).filter((w) => !isStopWord(w, own));
     if (!content.length) continue;
     if (seg.replace(/[^\p{L}]/gu, "").length < 2) continue;
     substantive.push(seg);
@@ -524,8 +541,8 @@ function profilesFrom(model) {
   }
   return out;
 }
-function scoreSegment(segText, profiles, vocab, weightOf, cache) {
-  const corrected = splitWords(segText).filter((w) => !isStopWord(w)).map((w) => suggestCorrectTerm(w, vocab, cache));
+function scoreSegment(segText, profiles, vocab, weightOf, cache, own) {
+  const corrected = splitWords(segText).filter((w) => !isStopWord(w, own)).map((w) => suggestCorrectTerm(w, vocab, cache));
   const results = [];
   for (const [id, p] of profiles.entries()) {
     const termMatches = [];
@@ -594,11 +611,12 @@ function scoreSuggestions(text, model) {
   const vocab = new Map(model.vocab || []);
   const weightOf = new Map(model.weights || []);
   const cache = /* @__PURE__ */ new Map();
-  const segs = segmentCustomerMessage(String(text));
+  const own = new Set(model.stop || []);
+  const segs = segmentCustomerMessage(String(text), own, model.greet);
   if (!segs.length) return [];
   const combined = /* @__PURE__ */ new Map();
   for (const seg of segs) {
-    for (const row of scoreSegment(seg, profiles, vocab, weightOf, cache)) {
+    for (const row of scoreSegment(seg, profiles, vocab, weightOf, cache, own)) {
       const cur = combined.get(row.id) || 0;
       if (row.score > cur) combined.set(row.id, row.score);
     }
