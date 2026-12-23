@@ -2084,8 +2084,8 @@ check(!sessionHolds(NSH.replace("    ${If} ${UAC_IsInnerInstance}\n      Goto un
   "im15i control: an instance the person's own started, asked about its own account, reads red");
 
 /* im15k: where ticked data is kept for an account or a failed hand-off, the uninstaller's last page says so under its own text. Another account is
-   named only where Windows answered all three and they differ; the other account's copy and the failed hand-off say only that the data
-   stayed. A box not ticked says nothing, and nothing else sets the note. A silent run shows no page. */
+   named only where Windows answered all three and they differ; the other account's copy says only that the data stayed, and the failed
+   hand-off that it may have. A box not ticked says nothing, and nothing else sets the note. A silent run shows no page. */
 const keptPage = nsh => {
   const pat = { own: "PC\\admin", domain: "PC", user: "pat", note: true };
   const note = c => sessionRun(nsh, Object.assign({}, pat, c));
@@ -2103,19 +2103,20 @@ const keptPage = nsh => {
     noUser: note({ user: "" }) === says("etiudaDataKept"),
     otherCopy: copy("1", "C:\\Else") === says("etiudaDataKept"), unregistered: copy("1", "") === says("etiudaDataKept"),
     ownCopy: copy("1", FROM) === "", copyNotTicked: copy("0", "C:\\Else") === "",
-    handOffFailed: handed({ inner: true }) === says("etiudaDataKept"), handedOver: handed({ inner: true, outerAppdata: "P" }) === "",
+    handOffFailed: handed({ inner: true }) === says("etiudaDataMayBeKept"), handedOver: handed({ inner: true, outerAppdata: "P" }) === "",
     noHandOff: handed({ inner: false }) === "",
     same: note({ own: "PC\\pat" }) === "", notTicked: note({ ticked: "0" }) === "", inner: note({ inner: true }) === "",
     nowhereElse: (nsh.match(/StrCpy \$etiudaKeptNote /g) || []).length === 4,
     page: nsh.includes('\nVar etiudaKeptNote\n!define MUI_FINISHPAGE_TEXT "$(MUI_UNTEXT_FINISH_INFO_TEXT)$etiudaKeptNote"\n'),
-    words: JSON.stringify([lines("etiudaDataKeptOtherAccount"), lines("etiudaDataKept")]) === JSON.stringify([
+    words: JSON.stringify([lines("etiudaDataKeptOtherAccount"), lines("etiudaDataKept"), lines("etiudaDataMayBeKept")]) === JSON.stringify([
       ['"Dane pozostały na tym komputerze, ponieważ program odinstalowano z innego konta Windows niż to, które jest zalogowane."',
         '"Your data is still on this computer, because the uninstall ran under a different Windows account from the one signed in."'],
-      ['"Dane pozostały na tym komputerze."', '"Your data is still on this computer."']]) };
+      ['"Dane pozostały na tym komputerze."', '"Your data is still on this computer."'],
+      ['"Dane mogły pozostać na tym komputerze."', '"Your data may still be on this computer."']]) };
   return { ok: Object.values(out).every(Boolean), out };
 };
 check(keptPage(NSH).ok, "im15k where ticked data is kept, the uninstaller's last page says so, in both languages; another account is given as the reason only"
-  + " where Windows answered all three and they differ", JSON.stringify(keptPage(NSH).out));
+  + " where Windows answered all three and they differ, and after a failed hand-off the data only may be there", JSON.stringify(keptPage(NSH).out));
 
 /* ---- im16: the uninstall takes what a run left beside the folder, the program's files only ---- */
 const besideTree = () => {

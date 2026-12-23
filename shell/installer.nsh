@@ -1082,7 +1082,7 @@
       ${Else}
         Push "the data of the Windows account that started the uninstall"
         Call un.etiudaLeftLog
-        StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaDataKept)"
+        StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaDataMayBeKept)"
       ${EndIf}
     ${EndIf}
     Pop $R9
@@ -2363,7 +2363,7 @@ Var RemoveDataBox
 Var UninstallerFrom
 # "1" where the command line asked for the removal: the page is then not shown. The box's own answer never skips it.
 Var RemoveDataAsked
-# The last page's own text, and under it a note where ticked data was kept for an account or a failed hand-off.
+# The last page's own text, and under it a note where ticked data was kept, or a failed hand-off leaves that unknown.
 Var etiudaKeptNote
 !define MUI_FINISHPAGE_TEXT "$(MUI_UNTEXT_FINISH_INFO_TEXT)$etiudaKeptNote"
 !ifndef ETIUDA_FAIL_LOG
@@ -2646,6 +2646,7 @@ Var etiudaKeptNote
     LangString RemoveDataLine ${ID} "Katalogi zapisane w samodzielnie wybranym folderze nie zostaną usunięte."
     LangString etiudaDataKept ${ID} "Dane pozostały na tym komputerze."
     LangString etiudaDataKeptOtherAccount ${ID} "Dane pozostały na tym komputerze, ponieważ program odinstalowano z innego konta Windows niż to, które jest zalogowane."
+    LangString etiudaDataMayBeKept ${ID} "Dane mogły pozostać na tym komputerze."
   !else
     LangString TurnWelcomeTitle ${ID} "Welcome to Etiuda Desk"
     LangString TurnWelcomeText ${ID} "Etiuda Desk keeps a team's replies at hand, ready to copy into any conversation with a customer.$\r$\n$\r$\nEtiuda Desk can be installed for this Windows account, with no administrator rights in the folder Setup suggests, or for everyone on this computer, which needs them. If Etiuda Desk is open, Setup asks for it to be closed first.$\r$\n$\r$\nPress Next to go on."
@@ -2668,6 +2669,7 @@ Var etiudaKeptNote
     LangString RemoveDataLine ${ID} "Catalogs in a folder you chose are not removed."
     LangString etiudaDataKept ${ID} "Your data is still on this computer."
     LangString etiudaDataKeptOtherAccount ${ID} "Your data is still on this computer, because the uninstall ran under a different Windows account from the one signed in."
+    LangString etiudaDataMayBeKept ${ID} "Your data may still be on this computer."
   !endif
 !macroend
 !insertmacro TurnLang 1033
