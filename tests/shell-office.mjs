@@ -56,7 +56,7 @@ const APP = path.join(LAB, "app");
 const EXPOSE = ["renamePatiently", "writeReplacing", "saveWindowPlace", "windowFile", "readCatalog", "channelHash",
   "SAMPLE_EDITIONS", "catalogChanged", "sendListing", "spellingFromPackage", "chromiumDesktop", "keyringSwitch",
   "RENAME_RETRIES", "RENAME_WAIT_MS", "uniqueTempPath", "drainWrites", "tabsFile", "handleUpdateClose",
-  "WRITE_DRAIN_BOUND_MS", "writeReplacingAsync", "proxyRecheck", "trayHostAnswers", "TEST_DOOR", "PLACED_ASIDE", "MENU_TO_LOG", "harnessLaunch"];
+  "WRITE_DRAIN_BOUND_MS", "writeReplacingAsync", "proxyRecheck", "trayHostAnswers", "TEST_DOOR", "PLACED_ASIDE", "MENU_TO_LOG", "harnessLaunch", "SIGNIN_PREVIEW_ASKED"];
 
 /* node:fs with a hook per call: `ctl.renameSync = (real, ...args) => ...` decides that call,
    and a call without a hook goes to the real one. `ctl.any` sees every synchronous call first,
@@ -1396,7 +1396,7 @@ try {
   /* ---- 8. what was built opens the test door, and no variable of the environment does -------- */
   {
     const DEBUG = ["remote-debugging-port", "remote-debugging-pipe"];
-    const VARS = ["ETIUDA_TEST_DEVTOOLS", "ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_SAVE_AS", "ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_CONTEXT_MENU"];
+    const VARS = ["ETIUDA_TEST_DEVTOOLS", "ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_SAVE_AS", "ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_CONTEXT_MENU", "ETIUDA_SIGNIN_PREVIEW"];
     const lay = (name, pkg) => {
       const at = path.join(LAB, name, "resources", "app.asar");
       ["shell", "engine"].forEach(d => realFs.cpSync(path.join(ROOT, d), path.join(at, d), { recursive: true }));
@@ -1458,20 +1458,21 @@ try {
       + "), and it says so in " + closed.told + " line(s)");
     check(takes(open) && open.told === 0,
       "8f and the harness's packing takes both: documents moved " + open.docs + ", dialogs opened " + open.dialogs + ", told " + open.told);
-    /* THE WINDOW'S PLACE, THE CONTEXT MENU AND THE HARNESS MARKER. A release that reads any of them is a desk a variable
-       can hide, mute, or make ask no provider and renew no sign-in. */
+    /* THE WINDOW'S PLACE, THE CONTEXT MENU, THE HARNESS MARKER AND THE SIGN-IN PREVIEW. A release that reads any of them is a desk
+       a variable can hide, mute, make ask no provider and renew no sign-in, or draw buttons that lead nowhere. */
     const read = app => {
-      const put = { ETIUDA_TEST_OFFSCREEN: "1", ETIUDA_TEST_CONTEXT_MENU: "1", ETIUDA_TEST_DOCUMENTS: path.join(LAB, "marker-documents"), ETIUDA_TEST_DEVTOOLS: "1" };
+      const put = { ETIUDA_TEST_OFFSCREEN: "1", ETIUDA_TEST_CONTEXT_MENU: "1", ETIUDA_TEST_DOCUMENTS: path.join(LAB, "marker-documents"), ETIUDA_TEST_DEVTOOLS: "1",
+        ETIUDA_SIGNIN_PREVIEW: "1" };
       return withEnv(put, () => {
         const S = loadShell({ app });
-        return { aside: S.api.PLACED_ASIDE, menu: S.api.MENU_TO_LOG, harness: S.api.harnessLaunch(), told: told(S) };
+        return { aside: S.api.PLACED_ASIDE, menu: S.api.MENU_TO_LOG, harness: S.api.harnessLaunch(), preview: S.api.SIGNIN_PREVIEW_ASKED, told: told(S) };
       });
     };
     const rel = read(RELEASE), lab = read(BUILT);
-    check(rel.aside === false && rel.menu === false && rel.harness === false && rel.told === 3,
-      "8g a release places its window as ever, pops its context menu and takes a start for a person's, whatever the variables say, and says so for each it dropped: "
+    check(rel.aside === false && rel.menu === false && rel.harness === false && rel.preview === false && rel.told === 4,
+      "8g a release places its window as ever, pops its context menu, takes a start for a person's and draws no sign-in preview, whatever the variables say, and says so for each it dropped: "
       + JSON.stringify(rel));
-    check(lab.aside === true && lab.menu === true && lab.harness === true && lab.told === 0,
+    check(lab.aside === true && lab.menu === true && lab.harness === true && lab.preview === true && lab.told === 0,
       "8h THE CONTROL: the harness's packing reads the same variables: " + JSON.stringify(lab));
   }
   /* ---- 9. a colleague's own file in the share: listed where it is genuine, and never the file the desk boots from ---- */

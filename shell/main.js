@@ -21,7 +21,7 @@ if (!TEST_DOOR) {
     app.commandLine.removeSwitch(s);
     console.error("etiuda: --" + s + " is not taken by an installed desk");
   }
-  for (const v of ["ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_SAVE_AS", "ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_CONTEXT_MENU"])
+  for (const v of ["ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_SAVE_AS", "ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_CONTEXT_MENU", "ETIUDA_SIGNIN_PREVIEW"])
     if (process.env[v]) console.error("etiuda: " + v + " is not taken by an installed desk");
 }
 const { execFile, execFileSync } = require("node:child_process");
@@ -10065,20 +10065,19 @@ function signinPinOk(pin, c) {
   if (pin.work === "microsoft") return SIGNIN_TENANT.test(tid) && tid !== SIGNIN_PERSONAL_TENANT; /* plant:pin-work-ms */
   return pin.work === "google" && hd !== ""; /* plant:pin-work-g */
 }
-/* THE SIGN-IN PREVIEW: ETIUDA_SIGNIN_PREVIEW=1, read once at the start and never from the page, an installed desk included, names
-   both providers on the door and in Account, drawn as a preview, while none has a client id; a press is answered "signin-preview"
-   and nothing is opened, sent or written. Where any provider has a client id it changes nothing. */
-const SIGNIN_PREVIEW_ASKED = process.env.ETIUDA_SIGNIN_PREVIEW === "1"; /* plant:preview-asked */
+/* THE SIGN-IN PREVIEW: ETIUDA_SIGNIN_PREVIEW=1, taken behind the test door alone (TEST_DOOR), read once at the start and never from
+   the page: both providers on the door and in Account, drawn as a preview, while none has a client id; a press is answered
+   "signin-preview" and nothing is opened, sent or written. Where any provider has a client id it changes nothing. */
+const SIGNIN_PREVIEW_ASKED = TEST_DOOR && process.env.ETIUDA_SIGNIN_PREVIEW === "1"; /* plant:preview-asked */
 function signinPreviewing(asked, table) {
   return (asked === undefined ? SIGNIN_PREVIEW_ASKED : asked) === true && signinOffered(table).length === 0; /* plant:preview-inert */
 }
-/* THE SIGN-IN TRACE: ETIUDA_SIGNIN_TRACE=1, read once at the start and never from the page, an installed desk included, has every
-   sign-in, renewal and service answer write one line to this process's console (signinTraceLine), and nowhere else: nothing of
-   it is kept or sent. Without it nothing is written. */
+/* THE SIGN-IN TRACE: ETIUDA_SIGNIN_TRACE=1 is no test variable: a support aid for a company's IT, taken by a release too. Every
+   sign-in, renewal and service answer writes one line to this process's console (stderr) and nowhere else, holding no token, code
+   or address (signinTraceLine). */
 const SIGNIN_TRACE_ASKED = process.env.ETIUDA_SIGNIN_TRACE === "1"; /* plant:trace-asked */
-/* One trace line: the provider, the step and the reason the desk shows, then of `said` only the fields SIGNIN_TRACE_FIELDS names,
-   each cut short. Every value in `hide` (this sign-in's code, verifier, secret and tokens) and anything of a JWT's shape reads
-   [hidden] wherever it stands, before any cut. */
+/* One trace line: the provider, the step and the reason, then `said`'s SIGNIN_TRACE_FIELDS alone. Every value in `hide`, a JWT, a web
+   or e-mail address and any unbroken run of 40 or more (Google's client id apart) reads [hidden] before any cut. */
 const SIGNIN_TRACE_FIELDS = Object.freeze(["status", "error", "error_description", "error_codes", "reason", "detail"]);
 function signinTraceLine(provider, step, shown, said, hide) {
   const s = said && typeof said === "object" ? said : {}, h = (Array.isArray(hide) ? hide : []).filter(v => typeof v === "string" && v.length >= 4);
@@ -10086,6 +10085,9 @@ function signinTraceLine(provider, step, shown, said, hide) {
     let t = String(text);
     for (const v of h) t = t.split(v).join("[hidden]"); /* plant:trace-hide */
     t = t.replace(/eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*(\.[A-Za-z0-9_-]*)?/g, "[hidden]"); /* plant:trace-jwt */
+    t = t.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi, "[hidden]"); /* a web address, its query and all */
+    t = t.replace(/[^\s"<>(),;:=[\]]+(?:@|%40)[^\s"<>(),;:=[\]]+/gi, "[hidden]"); /* an e-mail address */
+    t = t.replace(/[\w~+\/=!*$-]{40,}(?![\w~+\/=!*$-]|\.apps\.googleusercontent\.com)/g, "[hidden]"); /* an opaque token or code */
     return Array.from(t).map(ch => { const c = ch.charCodeAt(0); return c < 32 || c === 127 ? " " : ch; }).join("");
   };
   const parts = [];
@@ -11461,7 +11463,7 @@ async function signinSeat(io, provider, deskKey, idToken, seed, now, accessToken
   const mark = io.pooled === true ? undefined : signinMark(sub, io); /* plant:pooled-no-mark */
   const body = signinDeskBody(provider, idToken, deskKey, seed, now(), io.sign, accessToken || undefined, io.pooled === true, mark);
   if (!body) { signinTrace(io, provider, "service", "unreached", { detail: "the request did not form" }); return { ok: false, reason: "unreached" }; }
-  const hide = [String(idToken)];
+  const hide = [String(idToken), accessToken, sub];
   let res = null;
   try { res = await io.serviceAsk(SIGNIN_SERVICE, body); }
   catch (e) { signinTrace(io, provider, "service", "unreached", { detail: e && e.message }, hide); return { ok: false, reason: "unreached" }; }
@@ -14252,8 +14254,8 @@ async function storeEndPost(rt) {
   catch { return "owed"; }
   if (res && res.status === 200) return "done"; /* plant:store-end-sent */
   if (!res || res.status !== 400) return "owed"; /* plant:store-end-never */
-  const held = signinState().held;
-  signinTrace({ trace: SIGNIN_TRACE_ASKED ? line => console.error(line) : null }, held ? held.provider : "", "store/end", "refused", signinTraceSaid(res, []));
+  const held = signinState().held, hide = [String(rt), sig];
+  signinTrace({ trace: SIGNIN_TRACE_ASKED ? line => console.error(line) : null }, held ? held.provider : "", "store/end", "refused", signinTraceSaid(res, hide), hide);
   return "never";
 }
 /* A STORE/END NOT ANSWERED IS OWED: kept sealed in store.json and posted again at each start and renewal (signinRenewNow) until the
