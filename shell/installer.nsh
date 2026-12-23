@@ -2362,6 +2362,9 @@ Var RemoveDataBox
 Var UninstallerFrom
 # "1" where the command line asked for the removal: the page is then not shown. The box's own answer never skips it.
 Var RemoveDataAsked
+# The last page's own text, and under it a note where the data was kept for another account (un.etiudaOwnSession).
+Var etiudaKeptNote
+!define MUI_FINISHPAGE_TEXT "$(MUI_UNTEXT_FINISH_INFO_TEXT)$etiudaKeptNote"
 !ifndef ETIUDA_FAIL_LOG
   !define ETIUDA_FAIL_LOG "etiuda-setup-failure.log"
 !endif
@@ -2640,6 +2643,8 @@ Var RemoveDataAsked
     LangString etiudaUninstallLeft ${ID} "Część plików programu ${PRODUCT_NAME} jest wciąż w użyciu, więc folder $INSTDIR na razie zostaje. Po ponownym uruchomieniu komputera należy jeszcze raz usunąć program ${PRODUCT_NAME} w Ustawieniach systemu Windows." ; placeholder: the copywriter's
     LangString RemoveDataBox ${ID} "Usuń także dane z tego komputera"
     LangString RemoveDataLine ${ID} "Katalogi zapisane w samodzielnie wybranym folderze nie zostaną usunięte."
+    LangString etiudaDataKept ${ID} "Dane pozostały na tym komputerze."
+    LangString etiudaDataKeptOtherAccount ${ID} "Dane pozostały na tym komputerze, ponieważ program odinstalowano z innego konta Windows niż to, które jest zalogowane."
   !else
     LangString TurnWelcomeTitle ${ID} "Welcome to Etiuda Desk"
     LangString TurnWelcomeText ${ID} "Etiuda Desk keeps a team's replies at hand, ready to copy into any conversation with a customer.$\r$\n$\r$\nEtiuda Desk can be installed for this Windows account, with no administrator rights in the folder Setup suggests, or for everyone on this computer, which needs them. If Etiuda Desk is open, Setup asks for it to be closed first.$\r$\n$\r$\nPress Next to go on."
@@ -2660,6 +2665,8 @@ Var RemoveDataAsked
     LangString etiudaUninstallLeft ${ID} "Some of ${PRODUCT_NAME}'s files are still in use, so the folder $INSTDIR stays for now. Once the computer has restarted, removing ${PRODUCT_NAME} again in Windows Settings finishes the job." ; placeholder: the copywriter's
     LangString RemoveDataBox ${ID} "Remove my data"
     LangString RemoveDataLine ${ID} "Catalogs in a folder you chose are not removed."
+    LangString etiudaDataKept ${ID} "Your data is still on this computer."
+    LangString etiudaDataKeptOtherAccount ${ID} "Your data is still on this computer, because the uninstall ran under a different Windows account from the one signed in."
   !endif
 !macroend
 !insertmacro TurnLang 1033
@@ -2931,6 +2938,12 @@ Var RemoveDataAsked
     StrCpy $R0 "0"
     Push "the data of the account running this uninstall, which may not be the one signed in here"
     Call un.etiudaLeftLog
+    # The last page says the data stayed, and why only where Windows named both accounts.
+    StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaDataKept)"
+    StrCmp $R1 "" unSessionDone
+    StrCmp $R2 "" unSessionDone
+    StrCmp $R3 "" unSessionDone
+    StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaDataKeptOtherAccount)"
   unSessionDone:
     Pop $R6
     Pop $R5
