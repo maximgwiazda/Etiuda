@@ -224,7 +224,7 @@ $facts.main = Describe $main
 $kids = @([W]::Kids($main) | ForEach-Object { Describe $_ })
 $facts.controls = $kids
 $box = $kids | Where-Object { $_.class -eq "Button" -and $_.visible -and $_.text -match $BoxText } | Select-Object -First 1
-$note = $kids | Where-Object { $_.class -eq "Static" -and $_.text -match "^(Also removes|Usuwa r.wnie.)" } | Select-Object -First 1
+$note = $kids | Where-Object { $_.class -eq "Static" -and $_.text -match "^(Catalogs in a folder|Katalogi zapisane)" } | Select-Object -First 1
 $text = $kids | Where-Object { $_.class -eq "Static" -and $_.text -match "(Press Next|Aby kontynuowa.)" } | Select-Object -First 1
 $facts.box = $box; $facts.note = $note; $facts.text = $text
 if (-not $box) {

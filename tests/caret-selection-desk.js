@@ -101,7 +101,7 @@ function factOf(raw) {
     const edFact = factOf(ed.text);
     check(ed.front && ed.status === 0 && edFact.fact === "ed" && edFact.words === "\u017C\u00F3\u0142ty knot",
       "cw5 an editable text box with a selection answers editable: " + JSON.stringify(ed));
-  } finally { fs.rmSync(lab, { recursive: true, force: true }); }
+  } finally { fs.rmSync(lab, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } /* the box just closed may hold its file a moment */
   console.log("#counts checks=" + ran + " failed=" + failed);
   console.log(failed ? "  RESULT: FAIL " + failed + " of " + ran : "  RESULT: ok " + ran + " check(s)");
   process.exit(Math.min(failed, 63));
