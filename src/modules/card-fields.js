@@ -63,6 +63,12 @@ function cardStorageKeys(codes){
   CARD_SHARED_FIELDS.forEach(k=>{ if(out.indexOf(k)<0) out.push(k); });
   return out;
 }
+/* The declared languages as search reads them: the founding pair first in its own order, then the rest as declared, so a
+   pair's haystack and passages do not turn on which of the two is primary. */
+function searchLangs(){
+  const pair=Object.keys(CARD_FIELD_KEY.body);
+  return pair.filter(l=>CONTENT_LANGS.indexOf(l)>-1).concat(CONTENT_LANGS.filter(l=>pair.indexOf(l)<0));
+}
 /* Written unconditionally by an export and demanded by the importer: both macro languages, and
    the primary title an id is built from. */
 function cardRequiredKeys(codes){
@@ -75,6 +81,7 @@ export {
   cardFieldKeys,
   cardStorageKeys,
   cardRequiredKeys,
+  searchLangs,
   CARD_TEXT_FIELDS,
   CARD_PLAIN_FIELDS,
   CARD_FLAG_BOX,

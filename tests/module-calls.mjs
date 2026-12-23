@@ -973,6 +973,29 @@ const CARD_B = {
       );
       return hits && misses ? true : "hits=" + hits + " misses=" + misses;
     });
+  /* The declared languages, not English and Polish alone. A card object is new for each set of languages, as a rebuild makes it. */
+  const CM = await import(MOD("content-model.js"));
+  const CF = await import(MOD("card-fields.js"));
+  const wasLangs = CM.CONTENT_LANGS.slice();
+  try {
+    check("card-search.js", "a word in the body of any declared language finds the card: a third language, and a catalog of one",
+      () => {
+        CM.setContentLangs(["en", "pl", "de"]);
+        const k = CF.cardFieldKey("body", "de");
+        const three = { id: "c-three", c: "gen", t: "Delivery", tPl: "Dostawa", en: "Three working days.", pl: "Trzy dni robocze.",
+          [k]: "{GREET}. Drei Werktage in der Baustraße.", k: "" };
+        const found = ["werktage", "baustrasse"].map(q => CS.cardMatchesSearch(three, [q]));
+        CM.setContentLangs(["de"]);
+        const own = CS.cardMatchesSearch({ id: "u:one", c: "gen", [k]: "Ihr Paket ist unterwegs." }, ["unterwegs"]);
+        return eq(found.join() + "|" + own, "true,true|true");
+      });
+    check("card-search.js", "two languages are read in one order, whichever of them is primary",
+      () => {
+        const card = () => ({ id: "c-pair", c: "gen", en: "alpha words {PAX}", pl: "beta words" });
+        const read = langs => { CM.setContentLangs(langs); return CS.cardSearchIndex(card()).fields.body; };
+        return eq(read(["pl", "en"]), read(["en", "pl"]));
+      });
+  } finally { CM.setContentLangs(wasLangs); }
 }
 
 /* ------------------------------------------------------------------ card-model.js */

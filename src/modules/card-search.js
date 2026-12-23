@@ -1,11 +1,11 @@
-import { cardFieldKeys, CARD_SHARED_FIELDS } from "./card-fields.js";
+import { cardFieldKey, cardFieldKeys, searchLangs, CARD_SHARED_FIELDS } from "./card-fields.js";
 import { CATS } from "./content-model.js";
 import { fill, expandSearchPlaceholders } from "./intent-text.js";
 import { foldDiacritics, splitWords, wordMatchesTerm } from "./words.js";
 import { hooks } from "./hooks.js";
 
-/* Search fields: title, keys, meta (the category label), body (raw + expanded EN/PL +
-   the currently filled display text, so live {GREET}/{NAME_VOCATIVE} match; the note rides last in
+/* Search fields: title, keys, meta (the category label), body (every declared language's text, raw +
+   expanded + filled as on screen, so live {GREET}/{NAME_VOCATIVE} match; the note rides last in
    body - see below). Ranking needs WHERE a term matched; the old single blob survives as
    idx.hay and matching still runs against it, so the split changes the order of results,
    never which results appear. Built-ins, overrides and customs reach here as one flat
@@ -25,16 +25,18 @@ function normHay(parts){
    expandSearchPlaceholders is pure - if it ever reads live state, it moves too. WeakMap,
    so nothing leaks into exported JSON. */
 const cardStaticHayCache=new WeakMap();
+function cardBodies(m){ return searchLangs().map(l=>m[cardFieldKey("body",l)]); }
 function cardStaticHay(m){
   const hit=cardStaticHayCache.get(m);
   if(hit) return hit;
+  const bodies=cardBodies(m);
   const st={
     title: normHay(cardFieldKeys("t").map(k=>m[k])),
     keys:  normHay(CARD_SHARED_FIELDS.map(k=>m[k])),
     /* bodyA and bodyB straddle the live copies so the assembled body keeps the ORIGINAL
        part order - raw, expanded, filled, note. Any other split reorders the text and
        changes which substrings span a boundary, and hay.indexOf reads across boundaries. */
-    bodyA: normHay([m.en, m.pl, expandSearchPlaceholders(m.en), expandSearchPlaceholders(m.pl)]),
+    bodyA: normHay(bodies.concat(bodies.map(expandSearchPlaceholders))),
     bodyB: normHay(cardFieldKeys("note").map(k=>m[k]))
   };
   cardStaticHayCache.set(m,st);
@@ -50,8 +52,7 @@ function cardLiveHay(m, st){
   // Live filled copy (current time-of-day greeting, pax name, intent, …)
   const live=[];
   try{
-    if(m.en) live.push(fill(m.en,m));
-    if(m.pl) live.push(fill(m.pl,m));
+    cardBodies(m).forEach(b=>{ if(b) live.push(fill(b,m)); });
   }catch(_){}
   const hay=normHay(live);
   if(key!=null){ st.liveKey=key; st.live=hay; }

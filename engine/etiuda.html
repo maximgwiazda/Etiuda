@@ -7659,7 +7659,8 @@ What is typed here stays in this browser.`;
     cardFieldKeys: () => cardFieldKeys,
     cardRequiredKeys: () => cardRequiredKeys,
     cardStorageKeys: () => cardStorageKeys,
-    carryUnwritten: () => carryUnwritten
+    carryUnwritten: () => carryUnwritten,
+    searchLangs: () => searchLangs
   });
   var CARD_FIELD_KEY = {
     t: { en: "t", pl: "tPl" },
@@ -7698,6 +7699,10 @@ What is typed here stays in this browser.`;
       if (out.indexOf(k) < 0) out.push(k);
     });
     return out;
+  }
+  function searchLangs() {
+    const pair = Object.keys(CARD_FIELD_KEY.body);
+    return pair.filter((l) => CONTENT_LANGS.indexOf(l) > -1).concat(CONTENT_LANGS.filter((l) => pair.indexOf(l) < 0));
   }
   function cardRequiredKeys(codes) {
     const cs = codes || CONTENT_LANGS;
@@ -18501,16 +18506,20 @@ What is typed here stays in this browser.`;
     return foldDiacritics(parts2.map((x) => String(x == null ? "" : x)).join(" ").toLowerCase()).replace(/\s+/g, " ").trim();
   }
   var cardStaticHayCache = /* @__PURE__ */ new WeakMap();
+  function cardBodies(m) {
+    return searchLangs().map((l) => m[cardFieldKey("body", l)]);
+  }
   function cardStaticHay(m) {
     const hit = cardStaticHayCache.get(m);
     if (hit) return hit;
+    const bodies = cardBodies(m);
     const st = {
       title: normHay(cardFieldKeys("t").map((k) => m[k])),
       keys: normHay(CARD_SHARED_FIELDS.map((k) => m[k])),
       /* bodyA and bodyB straddle the live copies so the assembled body keeps the ORIGINAL
          part order - raw, expanded, filled, note. Any other split reorders the text and
          changes which substrings span a boundary, and hay.indexOf reads across boundaries. */
-      bodyA: normHay([m.en, m.pl, expandSearchPlaceholders(m.en), expandSearchPlaceholders(m.pl)]),
+      bodyA: normHay(bodies.concat(bodies.map(expandSearchPlaceholders))),
       bodyB: normHay(cardFieldKeys("note").map((k) => m[k]))
     };
     cardStaticHayCache.set(m, st);
@@ -18525,8 +18534,9 @@ What is typed here stays in this browser.`;
     if (key != null && st.liveKey === key) return st.live;
     const live = [];
     try {
-      if (m.en) live.push(fill(m.en, m));
-      if (m.pl) live.push(fill(m.pl, m));
+      cardBodies(m).forEach((b) => {
+        if (b) live.push(fill(b, m));
+      });
     } catch (_) {
     }
     const hay = normHay(live);
