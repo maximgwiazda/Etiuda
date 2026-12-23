@@ -10,7 +10,7 @@ const SC_DEFS=[
   /* One toggle, not an Alt+1/Alt+2 pair. No inField: in a typing field, empty or not, the slash
      types a slash, and anywhere else it switches the language. Stored
      overrides for the retired pair drop via loadShortcuts' unknown-id check. */
-  {id:"langToggle",label:"Toggle language",hint:"Switch the replies between English and Polish",
+  {id:"langToggle",label:"Toggle language",hint:"Switch the replies to the next language",
     def:{code:"Slash",key:"/",ctrl:0,alt:0,shift:0,meta:0}},
   /* Plain Tab and Shift+Tab walk focus. The chat tabs move on Ctrl+Tab and Ctrl+Shift+Tab,
      the pair a browser uses, and a new conversation opens on Ctrl+T, which is free in this
@@ -113,7 +113,7 @@ const SC_DEFS=[
     def:{code:"ArrowRight",key:"ArrowRight",ctrl:0,alt:0,shift:1,meta:0},inField:0,fixed:1},
   {id:"copy",label:"Copy focused reply",hint:"Copy the focused text in the active language",
     def:{code:"Enter",key:"Enter",ctrl:0,alt:0,shift:0,meta:0},inField:0,fixed:1},
-  {id:"copyOther",label:"Copy other language",hint:"Copy the focused text in the other language",
+  {id:"copyOther",label:"Copy next language",hint:"Copy the focused text in the next language",
     def:{code:"Enter",key:"Enter",ctrl:0,alt:0,shift:1,meta:0},inField:0,fixed:1},
   /* The platform's own undo, so fixed: the Undo bubble's while one stands (keydown.js), a field's own otherwise.
      The bubble's button names it as ui-lang.js UNDO_KEY. */

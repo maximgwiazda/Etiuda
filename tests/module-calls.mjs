@@ -3045,6 +3045,19 @@ const CARD_B = {
           JSON.stringify(P.pack.favourites) === JSON.stringify([own.id]), told].join("|"),
           "c-kept|the desk's rewrite|po polsku|gen|true|1");
       });
+    const IC = await import(MOD("icons.js"));
+    check("card-carry.js", "an own reply whose category the next catalog drops keeps the category's name in every language",
+      () => {
+        clear(); edition(EDITION_1);
+        P.BASE_CATS.dropped = "Invented returns";
+        IC.setCatalogCatLabels({ pl: { dropped: "Wymyślone zwroty" }, de: { dropped: "Erfundene Retouren" } });
+        P.pack.custom = [{ id: "u:1", c: "dropped", t: "Invented own" }];
+        CC.carryCardLayer({ cards: [], categories: { gen: "General" } });
+        const got = [P.pack.customCats.dropped, P.pack.catLabelsPl.dropped, (P.pack["catLabels:de"] || {}).dropped].join("|");
+        delete P.BASE_CATS.dropped; delete P.pack.customCats.dropped; delete P.pack.catLabelsPl.dropped;
+        delete P.pack["catLabels:de"]; IC.setCatalogCatLabels({}); P.pack.custom = [];
+        return eq(got, "Invented returns|Wymyślone zwroty|Erfundene Retouren");
+      });
     check("card-carry.js", "CONTROL: an edition that keeps the card keeps the edit as an edit",
       () => {
         deskEdits();

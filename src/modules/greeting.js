@@ -18,7 +18,7 @@ function dayPart(X){
    in it. Callers with no card in hand pass nothing and get the toggle, as before. */
 /* NOT t(): that translates for the INTERFACE, and an English interface composes Polish comments
    all day. A fragment written into a comment follows the comment. */
-function noActionText(l){ return l==="pl" ? "nie podjęto działań" : "no action taken"; }
+function noActionText(l){ return l==="pl" ? "nie podjęto działań" : l==="en" ? "no action taken" : ""; }
 /* ONE TABLE, TWO READERS: the clock picks a phrase out of it, and the search expander
    flattens the whole of it. A phrase written into only one of those places leaves the cards
    composing it unfindable by the other. Slots are dayPart's, and Polish repeats its first
@@ -48,7 +48,7 @@ function greeting(l,X){
   const tab=X?X.greet:greetTable(), langs=X?X.langs:CONTENT_LANGS; /* plant:fc-greet */
   // The languages are the catalog's now, so the pair is asked for rather than spelled out.
   const L=(langs.indexOf(l)>-1)?l:(X?X.lang:lang);
-  return (tab[L]||tab[langs[0]]||GREETINGS.en)[dayPart(X)];
+  return tab[L] ? tab[L][dayPart(X)] : ""; /* a language with no greeting never takes another's */
 }
 
 /* A CARD'S OWN SENTENCE, for the one screen that has to SHOW what the name will do rather than

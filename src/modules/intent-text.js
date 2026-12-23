@@ -1,4 +1,4 @@
-import { cardLang, parts } from "./card-model.js";
+import { cardLang, cardText, parts } from "./card-model.js";
 import { intentArr, intentCount, CONTENT_LANGS, commentLang } from "./content-model.js";
 import { esc } from "./esc.js";
 import { dayPart, noActionText, greeting, greetTable, GREET_WORDS } from "./greeting.js";
@@ -12,7 +12,7 @@ import { intentIdAt, intentIsCustom, intentIsOverridden, intentOrder, isIntentHi
 import { pax, roleSel } from "./dom.js";
 import { agentName, agentParts } from "./agent.js";
 import { lang, intentIdxs, intentText, cards } from "./app-state.js";
-import { catalogVariables, catalogVariable, varBuiltin, varResolve, varInlinePick, varWordsOf, VAR_TOKEN_RE,
+import { catalogVariables, catalogVariable, varBuiltin, varResolve, varInlinePick, varWordsOf, varRuleAt, VAR_TOKEN_RE,
   VAR_WORD_RE, VAR_DAYPARTS } from "./variables.js";
 import { custGender } from "./gender-drum.js";
 
@@ -23,6 +23,7 @@ import { custGender } from "./gender-drum.js";
 function joinIntents(list,lg){
   const L=lg||lang;
   if(list.length<2) return list[0]||"";
+  if(L!=="pl" && L!=="en") return joinTopics(list,L);
   const tail=list[list.length-1], head=list.slice(0,-1);
   return L==="pl"
     ? head.join(", ")+" oraz "+zForm(tail)+" "+tail
@@ -38,9 +39,10 @@ function joinIntents(list,lg){
 /* EACH FORM BORROWS ITS SIBLING in the reply's language: the instrumental its nominative, the
    nominative its instrumental. No form arrives from another language, the comment language's
    included: an English noun in a Polish reply is wrong text. A comment action falls back to the
-   comment language. */
+   comment language between English and Polish alone: no words cross into or out of a third. */
 function scenarioForm(field,read,l,comment){
-  if(field==="cmt") return read(field,l) || read(field,comment);
+  const founding=x=>x==="en" || x==="pl";
+  if(field==="cmt") return read(field,l) || (founding(l) && founding(comment) ? read(field,comment) : "");
   const words=(f,lg)=>{ const value=read(f,lg); return String(value).trim() ? value : ""; };
   const own=words(field,l);
   if(own) return own;
@@ -111,7 +113,7 @@ function commentPartTopic(l,X){
    editor fields would ask for values nothing can consume - unanswerable for someone who
    has never seen the feature. They appear only once something uses them. */
 function commentTokensInUse(){
-  return (cards||[]).some(m=>m && /\{ACTION\}|\{SCENARIO_NOMINATIVE\}/.test(String(m.en||"")+String(m.pl||"")));
+  return (cards||[]).some(m=>m && CONTENT_LANGS.some(l=>/\{ACTION\}|\{SCENARIO_NOMINATIVE\}/.test(cardText(m,"body",l))));
 }
 /* Prefer a HAND-TYPED intent over the generic fallback - otherwise the typed
    subject silently became the generic word: a sentence that reads perfectly and says
@@ -126,7 +128,11 @@ function commentTokensInUse(){
 function joinTopics(list,l){
   if(list.length<2) return list[0]||"";
   const head=list.slice(0,-1).join(", "), tail=list[list.length-1];
-  return l==="pl" ? head+" oraz "+tail : head+" and "+tail;
+  if(l==="pl") return head+" oraz "+tail;
+  if(l==="en") return head+" and "+tail;
+  /* Any other language joins as Intl knows it, and by commas where Intl does not know it. */
+  try{ if(Intl.ListFormat.supportedLocalesOf(l).length) return new Intl.ListFormat(l,{type:"conjunction"}).format(list); }catch(e){}
+  return list.join(", ");
 }
 function cmtAt(i,l){ return intentFieldAt(i,"cmt",l); }
 /* {ACTION} in the CARD's language, the shape commentPartTopic already uses. A comma list
@@ -235,7 +241,7 @@ function varMark(name){
 /* THE EMPTY PLACE A COPY REFUSES, one rule for every route: a fact the reply asks for and the desk does not hold.
    Words a team leaves blank on purpose are none. GAPS collects them while fillForCopy() runs, inner fills included. */
 let GAPS=null;
-const GAP_ORDER=["role","scenario","scenarioWords","name","gender","agent"];
+const GAP_ORDER=["role","scenario","scenarioWords","name","gender","agent","greeting","action","empty"];
 function gap(kind){ if(GAPS) GAPS.add(kind); }
 function scenarioChosen(X){ return X.intents.length>0 || !!String(X.intentText||"").trim(); }
 /* A token wrote nothing: which fact was missing, if one was. `ruled`: a team's own rules wrote the blank. */
@@ -275,10 +281,45 @@ const ABBREVIATED=/(?:^|[^\p{L}])(?:mr|mrs|ms|mx|dr|prof|st|p|pp|inż|mgr|hab|do
 const MOOD="(?:\\p{Extended_Pictographic}|(?:[:;=]-?[()DPp]|<3)(?![\\p{L}\\p{N}]))";
 const GREETED_END=new RegExp("^\\s*(?:[,.!?…:;)]|"+MOOD+"|$)","u");
 const CLOSING_END=new RegExp("^\\s*(?:[.!?…]|,\\s*$|"+MOOD+"|$)","u");
+/* A web or mail address, and a word with a capital further in, keep their first letter as written. */
+const AS_WRITTEN=/^(?:\p{Ll}[\p{Ll}\p{N}]*\p{Lu}|https?:|mailto:|www\.|[\p{L}\p{N}._+-]+@|[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{Ll}{2,}(?![\p{L}\p{N}]))/u;
+const raised=(all,lead,c,at,text)=>AS_WRITTEN.test(text.slice(at+lead.length)) ? all : lead+c.toLocaleUpperCase();
+/* A built-in word this reply's language has none of: its place is marked, then dealt with once the rest is written. */
+const NO_GREET="\u0005", NO_ACTION="\u0006";
+/* It leaves cleanly where it opens its line, past a list's mark, or a sentence, and where its own punctuation is followed by
+   a new word, the name or nothing. Anywhere else the sentence would be left broken, so the place is a gap. */
+const LEAVES_BEFORE=/(?:(?:^|\n)[ \t]*(?:(?:[-*\u2013\u2022\u00B7\u25AA\u25E6\u2023]|\d{1,3}[.)])[ \t]+)?|[.!?…][ \t]+)[\u0001\u0002]*$/;
+const INTRODUCED=/:[ \t]*\n\s*$/;
+const LEAVES_AFTER=/^[ \t]*(?![:;=]-?[()DPp]|<3)(?:[,!.:;…]+[ \t]*(?=$|["'„“«(\[]*[\p{L}\p{N}\u0001\u0003\u0005\u0006]|\p{Extended_Pictographic})|(?=$|[\p{Lu}\u0001\u0003]|\p{Extended_Pictographic}))/u;
+/* A line holding nothing else goes whole. */
+const REMAINS=/^(?:[\s\u0001\u0002\-*\u2013\u2014\u2022\u00B7\u25AA\u25E6\u2023.,!?:;…()\[\]"'„“”«»\uFE0F]|\d{1,3}[.)]|\p{Extended_Pictographic})*$/u;
+function dropUnsaid(s,mark){
+  s=s.split(FILL_A+NO_GREET+FILL_B).join(NO_GREET);
+  let at;
+  while((at=/[\u0005\u0006]/.exec(s))){
+    let head=s.slice(0,at.index), tail=s.slice(at.index+1);
+    const after=LEAVES_AFTER.exec(tail.split("\n")[0]);
+    if(!after || !LEAVES_BEFORE.test(head) || INTRODUCED.test(head)){
+      const kind=at[0]===NO_GREET ? "greeting" : "action";
+      gap(kind);
+      s=head+(mark ? FILL_M_A+t(kind)+FILL_M_B : "")+tail;
+      continue;
+    }
+    tail=tail.slice(after[0].length);
+    const line=head.slice(head.lastIndexOf("\n")+1), rest=tail.split("\n")[0];
+    if(REMAINS.test(line+rest)){
+      head=head.slice(0,head.length-line.length);
+      tail=tail.slice(rest.length).replace(/^\s*\n/,"");
+      if(!tail) head=head.replace(/\s+$/,"");
+    } else if(!rest) head=head.replace(/[^\S\n]+$/,"");
+    s=head+tail.replace(/^([\u0001"'“„«(\[]*)(\p{Ll})/u, raised);
+  }
+  return s;
+}
 function greetedBy(before,X){
   const team=catalogVariable("GREET",X.vars||null);
   const own=((team&&team.rules)||[]).flatMap(r=>Object.values((r&&r.write)||{})).map(w=>String(w).trim()).filter(w=>!w.includes("{"));
-  const words=HELLOS.concat(own, ...Object.values(X.greet||{})).filter(Boolean)
+  const words=HELLOS.concat(NO_GREET, own, ...Object.values(X.greet||{})).filter(Boolean)
     .map(w=>String(w).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).sort((a,b)=>b.length-a.length);
   return new RegExp("(?:^\\s*"+BULLET+"|[.!?…]\\s\\s*)(?:[\"\\u201C\\u201E\\u2018\\u00AB(]|\\p{Extended_Pictographic}\\uFE0F?\\s*)*(?:"+words.join("|")+")\\s*,?\\s*$","iu").test(before);
 }
@@ -293,7 +334,7 @@ function dropName(s,token,X){
     const closing=address && /[^\s,]\s*,\s*$/.test(before) && CLOSING_END.test(after);
     const opening=address && !ABBREVIATED.test(before) && OPENS_SENTENCE.test(before) && /^\s*[,!]/.test(after);
     if(opening && !greeted){
-      tail=tail.replace(/^((?:<[^<>]*>)*)\s*[,!]\s*/,"$1").replace(/^((?:<[^<>]*>|["'“„(])*)(\p{Ll})/u, (_,lead,c)=>lead+c.toLocaleUpperCase());
+      tail=tail.replace(/^((?:<[^<>]*>)*)\s*[,!]\s*/,"$1").replace(/^((?:<[^<>]*>|["'“„(])*)(\p{Ll})/u, raised);
     } else {
       if(!greeted && !closing) hole=true;
       /* A full name's hole keeps its comma, the name being what the sentence is about. */
@@ -318,6 +359,12 @@ function varWritten(def,m,L,F,X){
   VAR_DEPTH++;
   try{ return fill(r.text,m,false,L,X); } finally{ VAR_DEPTH--; }
 }
+/* A team's greeting with no words in L greets by L's own, which may be none. */
+function greetWritten(def,m,L,F,X){
+  const i=varRuleAt(def,F), rule=i>-1 ? def.rules[i] : null;
+  const unworded=rule && rule.write && typeof rule.write[L]!=="string" && varWordsOf(rule,L,X.langs[0]);
+  return unworded ? greeting(L,X) : varWritten(def,m,L,F,X);
+}
 /* THE CATALOG'S VARIABLES AND EVERY INLINE FORM BUT {DAYPART}'s, before Etiuda's own code below,
    which finds no token this has filled. The customer's name is left to its own branches. */
 function fillVariables(s,m,L,M,facts,X){
@@ -334,8 +381,11 @@ function fillVariables(s,m,L,M,facts,X){
     if(!vars || name==="SCENARIO_INSTRUMENTAL" || name==="PAX" || name==="NAME_VOCATIVE" || name==="NAME_GENITIVE" || name==="NAME_NOMINATIVE") return raw;
     const def=catalogVariable(name,vars);
     if(!def) return raw;
-    const written=varWritten(def,m,L,facts(),X);
-    if(!written) noteBlank(name,true,X);
+    const written=name==="GREET" ? greetWritten(def,m,L,facts(),X) : varWritten(def,m,L,facts(),X);
+    if(!written){
+      if(name==="GREET") return NO_GREET;
+      noteBlank(name,true,X);
+    }
     return M(written,varMark(name));
   });
 }
@@ -347,6 +397,7 @@ function fill(s,m,mark,inL,X){
      other-language copy asks for it and hands the language in. */
   const L=(X.langs.indexOf(inL)>-1)?inL:cardLang(m,X.langs,X.lang); /* plant:fc-langs */
   s=s.replace(FILL_STRIP,"");
+  if(!VAR_DEPTH) s=s.replace(/[\u0005\u0006]/g,"");
   /* Every substitution passes a FUNCTION, not a bare string: String.replace treats $&
      and friends in a string replacement as patterns, so a typed name containing "$&"
      would re-insert the token instead of the text. A function's return is verbatim. */
@@ -377,6 +428,11 @@ function fill(s,m,mark,inL,X){
     });
     s=s.replace(/\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/g, (_,arg)=>M(pick(arg),varMark("SCENARIO_INSTRUMENTAL")));
   }
+  /* Marked before the names, so a name after a greeting that is not there falls out as after one that is. */
+  const hello=greeting(L,X);
+  if(!hello) s=s.replace(/\{GREET\}/g, NO_GREET);
+  /* A name straight after it is read as after a comma, which leaves with the greeting. */
+  s=s.replace(/\u0005[ \t]+(?=\{(?:PAX|NAME(?:_[A-Z]+)?)\})/g, NO_GREET+", ");
   /* {NAME} names the customer in full, for a card that mentions them rather than addressing them. */
   const nameless=!formatPaxName(X.pax);
   /* A name token that wrote nothing: on screen its place is named, on the clipboard it falls out or is a hole.
@@ -390,7 +446,7 @@ function fill(s,m,mark,inL,X){
   if(!nameless) s=s.replace(/\{NAME\}/g, ()=>M(formatPaxName(X.pax),t("customer's name")));
   else if(mark) s=s.replace(/\{NAME\}/g, ()=>MISS(t("customer's name")));
   else without("NAME");
-  s=s.replace(/\{GREET\}/g, ()=>M(greeting(L,X),varMark("GREET")));
+  s=s.replace(/\{GREET\}/g, ()=>M(hello,varMark("GREET")));
   /* {DAYPART:day|evening} - or three parts for morning|afternoon|evening. The engine
      supplies the DECISION and the catalog every word: phrasing belongs to the desk, and
      Polish needs case agreement with the preceding verb, so both fragments are written in
@@ -468,11 +524,14 @@ function fill(s,m,mark,inL,X){
     s=s.replace(/([ \t]*)\{ROLE\}[ \t]*(?=[,.;:!?])/g, (_,sp)=>mark?(sp?" ":"")+MISS(t("role")):"");
     s=s.replace(/\{ROLE\}\s*/g, mark?MISS(t("role"))+" ":"");
   }
-  s=s.replace(/\{ACTION\}/g, ()=>M(commentPartCmt(L,noActionText(L),X),varMark("ACTION")));
+  s=s.replace(/\{ACTION\}/g, ()=>{
+    const done=commentPartCmt(L,noActionText(L),X);
+    return done ? M(done,varMark("ACTION")) : NO_ACTION;
+  });
   /* NO generic fallback for the nominative: it reaches customer-facing English, where a vague
      stand-in reads finished and says something nobody chose. Empty behaves like the instrumental:
-     a named hole on screen, nothing to the clipboard. {ACTION} keeps its fallback - "no action
-     taken" is a true statement about the chat, not a placeholder. */
+     a named hole on screen, nothing to the clipboard. {ACTION} keeps its fallback in English and
+     Polish - "no action taken" is a true statement about the chat, not a placeholder. */
   s=s.replace(/\{SCENARIO_NOMINATIVE\}/g, ()=>{
     const topic=commentPartTopic(L,X);
     if(!topic) noteBlank("SCENARIO_NOMINATIVE",false,X);
@@ -488,14 +547,18 @@ function fill(s,m,mark,inL,X){
     if(it && L==="pl") s=s.replace(SCENARIO_PREPOSITION, (_,prep,sp)=>scenarioPreposition(prep,it)+sp); /* plant:fc-z */
     s=s.replace(/\{SCENARIO_INSTRUMENTAL\}/g, ()=>M(it,varMark("SCENARIO_INSTRUMENTAL")));
   }
-  return s;
+  return VAR_DEPTH ? s : dropUnsaid(s,mark); /* a variable's words are cleared in the text that holds them */
 }
 /* WHAT A COPY WRITES, and the first empty place in it, "" where there is none. */
 function fillForCopy(s,m,inL,X){
   X=X||deskContext();
   const was=GAPS, found=new Set();
   GAPS=found;
-  try{ return {text:fill(s,m,0,inL,X), gap:GAP_ORDER.find(k=>found.has(k))||""}; }
+  try{
+    const text=fill(s,m,0,inL,X);
+    if(!text.trim() && String(s==null?"":s).trim()) found.add("empty");
+    return {text, gap:GAP_ORDER.find(k=>found.has(k))||""};
+  }
   finally{ GAPS=was; }
 }
 /* esc() first, THEN swap the fences for tags - never the other way round. split/join rather than

@@ -190,12 +190,25 @@ function varFillWords(s,F){
     return f ? varText(F[f]) : raw;
   });
 }
+/* The name variables, the two that address the customer, and the title each language puts before a surname. */
+const VAR_NAME_VARS=["PAX","NAME","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE"];
+const VAR_ADDRESSING=["PAX","NAME_VOCATIVE"];
+const VAR_TITLES={ en:{m:"Mr",f:"Ms"}, pl:{m:"Panie",f:"Pani"}, de:{m:"Herr",f:"Frau"} };
+/* The rule that holds, borrowed by a language it has no words for, keeps its desk words alone. Words of its own are never
+   borrowed: an address by surname takes L's title, and anything else the full name. Titles here are vocative, so only an address. */
+function varAddressIn(def,rule,F,L,primary){
+  const said=varWordsOf(rule,L,primary), w=rule.write||{};
+  if(!said || typeof w[L]==="string" || VAR_NAME_VARS.indexOf(def.name)<0) return said;
+  if(!/\p{L}/u.test(said.replace(VAR_WORD_RE,""))) return said;
+  const title=VAR_ADDRESSING.indexOf(def.name)>-1 && said.includes("{@surname}") && (VAR_TITLES[L]||{})[F.gender];
+  return title && F.surname ? title+" {@surname}" : "{@name}";
+}
 /* What a variable writes for these facts, its desk words filled in; tokens of other variables are
    left in place for the caller, which fills them as it fills a card. */
 function varResolve(def,F,L,primary){
   const i=varRuleAt(def,F);
   if(i<0) return {rule:-1, text:""};
-  return {rule:i, text:varFillWords(varWordsOf(def.rules[i],L,primary),F)};
+  return {rule:i, text:varFillWords(varAddressIn(def,def.rules[i],F,L,primary),F)};
 }
 /* The card's own words for the rule that holds, {VAR:a|b|c}. A rule given no words takes the first,
    except a nonbinary customer under {GENDER}, whose place is left to the agent. */
