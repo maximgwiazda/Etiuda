@@ -1654,10 +1654,12 @@ html.e-pills-off .pills-slot{display:none}
              border-color var(--m-reveal) var(--m-ease),
              background-color var(--m-reveal) var(--m-ease),
              box-shadow var(--m-reveal) var(--m-ease)}
+/* The strip also stays open while the new category's field stands, wherever the pointer goes. */
 body.pills-lines-expand .pills-slot.pills-overflow .pills,
 body.e-take-drag .pills-slot.pills-overflow .pills,
 .pills-slot.pills-overflow:hover .pills,
 .pills-slot.pills-overflow.pills-navpeek .pills,
+.pills-slot.pills-overflow:has(.pill-new) .pills,
 .pills-slot.pills-overflow.pills-expand .pills{
   /* none only while --pills-full is unset, the moment the open height is measured. Once
      set, the used length matches the closed rule, and max-height is not transitioned. */
@@ -1696,6 +1698,7 @@ body.pills-lines-expand .pills-slot.pills-overflow::before,
 body.e-take-drag .pills-slot.pills-overflow::before,
 .pills-slot.pills-overflow:hover::before,
 .pills-slot.pills-overflow.pills-navpeek::before,
+.pills-slot.pills-overflow:has(.pill-new)::before,
 .pills-slot.pills-overflow.pills-expand::before{
   --pills-show:var(--pills-full, var(--pills-2line, 4.2em));
   box-shadow:var(--shadow-pop)}
@@ -3240,6 +3243,7 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
   :root:not([data-theme=light]) body.pills-lines-expand .pills-slot.pills-overflow::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow:hover::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow.pills-navpeek::after,
+  :root:not([data-theme=light]) .pills-slot.pills-overflow:has(.pill-new)::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow.pills-expand::after{
     --pills-show:var(--pills-full,var(--pills-2line,4.2em));opacity:1}
   :root:not([data-theme=light]) .pills-slot.pills-measuring::after{transition:none!important}
@@ -3266,6 +3270,7 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
   :root:not([data-theme=light]) body.pills-lines-expand .pills-slot.pills-overflow::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow:hover::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow.pills-navpeek::after,
+  :root:not([data-theme=light]) .pills-slot.pills-overflow:has(.pill-new)::after,
   :root:not([data-theme=light]) .pills-slot.pills-overflow.pills-expand::after{
     --pills-show:var(--pills-full,var(--pills-2line,4.2em));opacity:1}
   :root:not([data-theme=light]) .pills-slot.pills-measuring::after{transition:none!important}
