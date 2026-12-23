@@ -523,14 +523,14 @@ function openCardEditor(id, presetCat, fromManage){
        write. In reading order, so the dialog lands on the topmost gap. */
     const need=[];
     const titleBox=$("#"+meFieldId("t",primary));
-    if(!name) need.push({sec:"content", field:titleBox, after:titleBox && titleBox.closest && titleBox.closest(".field-wrap"), message:say("A reply needs a title."),
+    if(!name) need.push({sec:"content", field:titleBox, after:titleBox && titleBox.closest && titleBox.closest(".field-wrap"), message:say("Required"),
       land:()=>meFocusField("t",primary)});
     if(!text[cardFieldKey("body",primary)]){
       const box=meBodyBox(primary);
-      need.push({sec:"content", field:box, after:box && box.parentNode, message:say("A reply needs a text."),
+      need.push({sec:"content", field:box, after:box && box.parentNode, message:say("Required"),
         land:()=>{ edLangTab(modalCard,primary); if(box) box.focus(); }});
     }
-    if(!c||!CATS[c]) need.push({sec:"cat", field:$("#meCatPick"), message:say("Choose a category."),
+    if(!c||!CATS[c]) need.push({sec:"cat", field:$("#meCatPick"), message:say("Required"),
       land:()=>{ const chip=modalCard.querySelector("#meCatPick .cat-chip"); if(chip) chip.focus(); }});
     /* A block named and left empty is typing too: Save points at its text. */
     const bare=alt && !seq ? CONTENT_LANGS.map(l=>({l:l, row:Array.from(modalCard.querySelectorAll('.lang-pane[data-l="'+l+'"] .me-bl')).find(r=>{
@@ -539,7 +539,7 @@ function openCardEditor(id, presetCat, fromManage){
     })})).find(x=>x.row) : null;
     if(bare){
       const box=bare.row.querySelector("textarea");
-      need.push({sec:"content", field:box, after:box.parentNode, message:say("A named alternative needs a text."),
+      need.push({sec:"content", field:box, after:box.parentNode, message:say("Required"),
         land:()=>{ edLangTab(modalCard,bare.l); box.focus(); }});
     }
     if(need.length){ edPanelMiss(modalCard, need); return; }

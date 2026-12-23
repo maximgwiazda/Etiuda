@@ -3114,6 +3114,7 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp .btn .edp-ic{width:15px;height:15px}
 /* A refused field's words: line height 1 and padding inside it, so the line they join keeps its height. */
 .edp-missing{display:inline;margin-left:9px;padding:1px 7px;border-radius:6px;font:500 12.5px/1 var(--sans);letter-spacing:0;text-transform:none;vertical-align:baseline;color:var(--edp-rd);background:color-mix(in srgb,var(--edp-rd) 10%,var(--edp-card));justify-self:start;align-self:center}
+@media (max-width:600px){.edp-missing{margin-left:6px;padding:1px 4px;font-size:12px}} /* the longest words stay on the line */
 .edp [aria-invalid=true]{border-color:var(--edp-rd)!important}
 /* A list of rows: ticks, linked entries, candidates. */
 .edp-rows{display:grid;gap:1px;list-style:none}
@@ -10222,7 +10223,7 @@ What is typed here stays in this browser.`;
     "not named yet": "jeszcze bez nazwy",
     "own icon": "własna ikona",
     "automatic": "automatyczny",
-    "A category needs a name.": "Kategoria musi mieć nazwę.",
+    "Required": "Wymagane",
     "Not deleted: it holds {N}. Move or delete them first.": "Nie usunięto: zawiera {N}. Najpierw należy je przenieść lub usunąć.",
     "Delete this category": "Usuń tę kategorię",
     "Names": "Nazwy",
@@ -10231,16 +10232,12 @@ What is typed here stays in this browser.`;
     "What was done, for an internal comment. It fills {ACTION}.": "Co zrobiono, do komentarza wewnętrznego. Wypełnia {ACTION}.",
     "Offered when this scenario is chosen. A press opens the reply's editor.": "Podpowiadane po wybraniu tej sytuacji. Naciśnięcie otwiera edytor odpowiedzi.",
     "No reply is linked yet. A reply is linked in its own editor, under Scenarios.": "Brak powiązanych odpowiedzi. Odpowiedź łączy się z sytuacją w edytorze odpowiedzi, w części Sytuacje.",
-    "Fill in the name or the wording for a sentence.": "Należy wpisać nazwę albo formę używaną w zdaniu.",
+    "Required here or in the next field": "Wymagane tu lub w następnym polu",
     "Search scenarios": "Szukaj sytuacji",
     "No scenario has that name.": "Żadna sytuacja nie ma takiej nazwy.",
     "Add a reply: search by its title": "Dodaj odpowiedź: szukaj po tytule",
     "No reply has that title.": "Żadna odpowiedź nie ma takiego tytułu.",
     "Something is missing": "Czegoś brakuje",
-    "A reply needs a title.": "Odpowiedź musi mieć tytuł.",
-    "A reply needs a text.": "Odpowiedź musi mieć tekst.",
-    "Choose a category.": "Należy wybrać kategorię.",
-    "A named alternative needs a text.": "Nazwany wariant musi mieć tekst.",
     "Alternative removed": "Usunięto wariant",
     "Step removed": "Usunięto krok",
     "A category with this name already exists.": "Kategoria o tej nazwie już istnieje.",
@@ -43817,7 +43814,7 @@ What is typed here stays in this browser.`;
         sec: "content",
         field: titleBox,
         after: titleBox && titleBox.closest && titleBox.closest(".field-wrap"),
-        message: say("A reply needs a title."),
+        message: say("Required"),
         land: () => meFocusField("t", primary)
       });
       if (!text2[cardFieldKey("body", primary)]) {
@@ -43826,7 +43823,7 @@ What is typed here stays in this browser.`;
           sec: "content",
           field: box,
           after: box && box.parentNode,
-          message: say("A reply needs a text."),
+          message: say("Required"),
           land: () => {
             edLangTab(modalCard, primary);
             if (box) box.focus();
@@ -43836,7 +43833,7 @@ What is typed here stays in this browser.`;
       if (!c || !CATS[c]) need.push({
         sec: "cat",
         field: $("#meCatPick"),
-        message: say("Choose a category."),
+        message: say("Required"),
         land: () => {
           const chip = modalCard.querySelector("#meCatPick .cat-chip");
           if (chip) chip.focus();
@@ -43852,7 +43849,7 @@ What is typed here stays in this browser.`;
           sec: "content",
           field: box,
           after: box.parentNode,
-          message: say("A named alternative needs a text."),
+          message: say("Required"),
           land: () => {
             edLangTab(modalCard, bare.l);
             box.focus();
@@ -44234,9 +44231,12 @@ What is typed here stays in this browser.`;
           sec: "name",
           field: el,
           after: el && el.closest && el.closest(".field-wrap"),
-          message: t("A category needs a name."),
+          message: t("Required"),
           land: () => {
-            if (el) el.focus();
+            if (el) {
+              el.focus();
+              markMissing(el);
+            }
           }
         }]);
         return;
@@ -44251,7 +44251,10 @@ What is typed here stays in this browser.`;
             after: el && el.closest && el.closest(".field-wrap"),
             message: t("A category with this name already exists."),
             land: () => {
-              if (el) el.focus();
+              if (el) {
+                el.focus();
+                markMissing(el);
+              }
             }
           }]);
           return;
@@ -44485,11 +44488,14 @@ What is typed here stays in this browser.`;
         const land = () => {
           edLangTab(modalCard, primary);
           const el = $("#" + topic);
-          if (el) el.focus();
+          if (el) {
+            el.focus();
+            markMissing(el);
+          }
         };
         edPanelMiss(modalCard, ["topic", "clause"].map((f, k) => {
           const el = $("#" + langFieldId("ie", f, primary));
-          return { sec: "names", field: el, after: el && el.closest && el.closest(".field-wrap"), message: k ? "" : t("Fill in the name or the wording for a sentence."), land };
+          return { sec: "names", field: el, after: el && el.closest && el.closest(".field-wrap"), message: k ? "" : t("Required here or in the next field"), land };
         }));
         return;
       }

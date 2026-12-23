@@ -115,7 +115,7 @@ try {
     return { sec: card.querySelector(".edp-s.edp-on").getAttribute("data-sec"), said: m ? m.textContent : "", shown: !!m && m.getClientRects().length > 0,
       row: (card.querySelector('.edp-s[data-sec="content"] .edp-says') || {}).textContent, stored: findCard(id).t };
   }, ids[0]);
-  check(r1.sec === "content" && r1.said === "A reply needs a title." && r1.shown && r1.row === "Something is missing" && r1.stored === title0,
+  check(r1.sec === "content" && r1.said === "Required" && r1.shown && r1.row === "Something is missing" && r1.stored === title0,
     "es1 a Save refused for the title, pressed in Keywords, opens Content, says what is missing there and on its row, and writes nothing", r1);
   await p.evaluate(() => closeAllDialogs()); await sleep(250);
 

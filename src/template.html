@@ -3114,6 +3114,7 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp .btn .edp-ic{width:15px;height:15px}
 /* A refused field's words: line height 1 and padding inside it, so the line they join keeps its height. */
 .edp-missing{display:inline;margin-left:9px;padding:1px 7px;border-radius:6px;font:500 12.5px/1 var(--sans);letter-spacing:0;text-transform:none;vertical-align:baseline;color:var(--edp-rd);background:color-mix(in srgb,var(--edp-rd) 10%,var(--edp-card));justify-self:start;align-self:center}
+@media (max-width:600px){.edp-missing{margin-left:6px;padding:1px 4px;font-size:12px}} /* the longest words stay on the line */
 .edp [aria-invalid=true]{border-color:var(--edp-rd)!important}
 /* A list of rows: ticks, linked entries, candidates. */
 .edp-rows{display:grid;gap:1px;list-style:none}
