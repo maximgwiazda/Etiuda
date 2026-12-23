@@ -1578,14 +1578,18 @@ function edTypingNow(){ return edTypingOpen().concat(edParked); }
 /* TYPING LEFT FOR A CATALOG NO LONGER IN USE waits here and comes back with it, as typing set aside does: no Undo puts it into another. */
 let edParked=[];
 const edAway=h=>!!h && !!h.at && h.at!==eLayer();
+/* Marked as waiting, so a close confirmed keeps it: the close question named the open editors alone. */
+const edPark=list=>{ list.forEach(h=>{ h.waits=true; }); edParked.push(...list); };
+/* How many editors' typing waits here. */
+function edWaiting(){ return edParked.length; }
 /* The leaving of editors that held `held` (records as edTypingNow takes them): `bring` is its Undo, for what is of the catalog in use.
    The rest is set aside and said so. The bubble stays through a new revision of its catalog; another catalog sets its typing aside. */
 function edLeft(held, bring, from){
   const away=held.filter(edAway), here=held.filter(h=>!edAway(h));
   if(away.length){
-    edParked.push(...away); edSaidGone();
+    edPark(away); edSaidGone();
     toast(away.every(h=>h.at===E_NS) ? "What was typed is kept. It comes back when the catalog is ejected."
-      : "What was typed is kept. It comes back when its catalog is open again.");
+      : "What was typed is kept. It comes back when that catalog is loaded again.");
   }
   if(!bring) return;
   let restarted=false;
@@ -1597,7 +1601,7 @@ function edLeft(held, bring, from){
   }, null, from);
   const u=document.getElementById("eUndo");
   if(u) u.eRestart=()=>{
-    if(here.some(edAway)){ edParked.push(...here.filter(edAway)); return false; }
+    if(here.some(edAway)){ edPark(here.filter(edAway)); return false; }
     restarted=true; return true;
   };
 }
@@ -1694,5 +1698,5 @@ export {
   accOpen, accHtml, mfSec, askDetails, catToggle, wireFolds, wireAcc,
   openDialog, refreshDialogName, refreshDialogChrome,
   dressDialogInputs,
-  edNavHtml, edWireNav, edKept, edSaving, edBringNode, edFocusUnless, edMarkClean, edDirty, edUnsaved, edTypingNow, edTypingBack, edStepLang,
+  edNavHtml, edWireNav, edKept, edSaving, edBringNode, edFocusUnless, edMarkClean, edDirty, edUnsaved, edWaiting, edTypingNow, edTypingBack, edStepLang,
 };

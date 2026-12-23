@@ -2979,6 +2979,7 @@ try {
     const out83j = path.join(out83Root, "pick-stays");
     fs.mkdirSync(out83j, { recursive: true });
     dialogOpen = async () => ({ canceled: false, filePaths: [out83j] });
+    window.E_HOST = Object.assign({}, hostWas83, { tabsSealed: true }); // a computer that keeps its profile
     const layer83j = ST.E_NS + "Pack";
     const meta83j = ST.lsGet(layer83j);
     const lang83j = ST.lsGet("eUiLang");
@@ -2987,18 +2988,25 @@ try {
     const resOnly83j = saveFn ? await saveFn() : null;
     const saidOnly83j = said83j[said83j.length - 1] || "";
     ST.lsSet(layer83j, JSON.stringify({ v: 1, custom: [{ id: "u:j-1", c: "gen", t: "Mine", en: "My own body." }] }));
-    ST.lsSet("e2aa~Pack", JSON.stringify({ v: 1, intentCustom: [{ id: "ci-8", en: "Ask about a refund" }], facts: "Refunds take five days." }));
+    ST.lsSet("e2aa~Pack", JSON.stringify({ v: 1, intentCustom: [{ id: "ci-8", en: "Ask about a refund" }], facts: "Refunds take five days.",
+      custom: [{ id: "u:k-1", c: "mine-cat", t: "Refund", en: "Your refund is on its way." }], customCats: { "mine-cat": "Refunds" }, favourites: ["u:k-1"] }));
     ST.lsSet("eLayers", JSON.stringify(["e2aa~"]));
     const resMixed83j = saveFn ? await saveFn() : null;
     const saidMixed83j = said83j[said83j.length - 1] || "";
+    window.E_HOST = Object.assign({}, hostWas83, { tabsSealed: undefined });
+    await (saveFn ? saveFn() : null);
+    const saidNothingKept83j = said83j[said83j.length - 1] || "";
+    window.E_HOST = hostWas83;
     ST.lsDel("e2aa~Pack"); ST.lsDel("eLayers"); ST.lsSet(layer83j, meta83j);
     globalThis.document = docWas83j;
     if (lang83j == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", lang83j);
-    const stays83j = " They stay on this computer and come back when this account signs in here.";
+    const stays83j = " They stay on this computer and come back when Etiuda Desk works for this account again.";
+    const list83j = "These cannot be saved as files: scenarios, Quick facts, favourites and order.";
     check(!!resOnly83j && resOnly83j.count === 0 && saidOnly83j === "These cannot be saved as files: scenarios." + stays83j
-        && !!resMixed83j && resMixed83j.count === 1 && /^Files saved in .+: 1\. These cannot be saved as files: /.test(saidMixed83j)
-        && saidMixed83j.endsWith("These cannot be saved as files: scenarios, Quick facts." + stays83j),
-      "83j scenarios and Quick facts no file can carry are named as staying, never called nothing (" + JSON.stringify([saidOnly83j, saidMixed83j]) + ")");
+        && !!resMixed83j && resMixed83j.count === 2 && /^Files saved in .+: 2\. These cannot be saved as files: /.test(saidMixed83j)
+        && saidMixed83j.endsWith(list83j + stays83j) && saidNothingKept83j.endsWith(list83j),
+      "83j what no file can carry is named, never called nothing, and said to stay only where the desk keeps it ("
+      + JSON.stringify([saidOnly83j, saidMixed83j, saidNothingKept83j]) + ")");
 
     // Build all three layers:
     // (1) Inactive empty layer (meta-only) + inactive catalog layer with editBases, override, custom card & flag

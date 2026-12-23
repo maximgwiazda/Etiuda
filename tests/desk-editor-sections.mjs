@@ -29,6 +29,8 @@
  *   es21 typing left for a catalog no longer in use, an editor's or Quick facts', stays out of the new one and comes back with it
  *   es22 a new revision of the catalog in use leaves a standing "Changes not saved" Undo, which brings the typing back, to a new
  *        entry where the revision took its own away
+ *   es23 typing set aside is still in what a close confirmed keeps, while another editor's unsaved typing goes with the close
+ *   es24 where the system cannot seal, typing set aside is counted by the close question with the open editors
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -42,7 +44,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 22;
+const EXPECTED = 24;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -595,6 +597,30 @@ try {
       && gone22.line === lines[1] && /harbour/.test(facts22),
     "es22 a new revision of the catalog in use leaves a standing Changes not saved Undo, which brings the typing back",
     { kept: kept22, gone: gone22, facts: facts22.slice(0, 80) });
+  const cl = await boot({ width: 1600, height: 1000 }, true);
+  const typeIn = async (id, words) => { await cl.evaluate(n => openCardEditor(n), id); await sleep(300); await go(cl, "keys");
+    await cl.type("#modalCard #me_k", words); };
+  await typeIn(ids[0], " lantern"); await cl.click("#modalMin"); await sleep(300);
+  await typeIn(ids[1], " quay"); await cl.click("#modalX"); await sleep(300);
+  const second = JSON.stringify(elsewhere);
+  await E.seedCatalog(cl, second); await cl.evaluate(c => activateCatalog(parseCatalogFile(c), {}), second); await sleep(1500);
+  await cl.click("#edFab"); await sleep(500); await cl.click("#modalX"); await sleep(500);
+  await typeIn(ids[0], " harbour"); await sleep(700);
+  const counted24 = await cl.evaluate(() => {
+    const count = sealed => { window.E_HOST = { tabsSealed: sealed }; const n = unsavedEditors(); delete window.E_HOST; return n; };
+    return [count(false), count(true)];
+  });
+  const typing = await cl.evaluate(() => JSON.stringify(heldTyping()));
+  await cl.close();
+  /* The shell's own letting go, on what the page says it holds. */
+  const letGo = /^function typingLetGo\(\) \{[\s\S]*?^\}/m.exec(fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8"))[0];
+  const onDisk = new Function("said", "let typingNow = said, typingOver = false, written = said;"
+    + " const typingLate = null, tabsWho = '', typingJoin = a => a, typingWrite = () => { written = typingNow; }, typingGone = () => { written = ''; };\n"
+    + letGo + "\ntypingLetGo(); return written;")(typing);
+  check(/lantern/.test(onDisk) && /quay/.test(onDisk) && !/harbour/.test(onDisk),
+    "es23 typing set aside is still in what a close confirmed keeps, the other editor's unsaved typing gone with it",
+    { said: (typing.match(/lantern|quay|harbour|"waits":true/g) || []).join(), kept: (onDisk.match(/lantern|quay|harbour/g) || []).join() });
+  check(counted24.join() === "3,1", "es24 where the system cannot seal, typing set aside is counted with the open editors", counted24);
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
