@@ -2780,7 +2780,7 @@ const CARD_B = {
         if (r.patch["k:" + KEY]) d.text = r.patch["k:" + KEY];
         d.state = r.state; d.aside.push(...r.copies); d.doc = SY.syncRead(r.own[SY.syncRel(d.id)], d.id);
       };
-      let now = 1000;
+      let now = Date.parse(AT) + 86400000;
       const both = (a, b) => { for (let i = 0; i < 2; i++) { sync(a, b, now += 100); sync(b, a, now += 100); } };
       const own = d => JSON.parse(d.text).custom || [];
       const start = at => { const a = desk("a"), b = desk("b"); edit(a, p => { p.overrides = { "c-x": Object.assign({ en: "my x" }, at ? { changedAt: at } : {}) }; }); b.text = a.text; both(a, b); return [a, b]; };
@@ -2789,12 +2789,29 @@ const CARD_B = {
           const [a, b] = start(AT); land(a, [X("pl x")]); land(b, [X("pl x")]); both(a, b);
           return eq([a, b].map(d => own(d).map(m => /^u:[a-z][a-z0-9]{15}$/.test(m.id) + " " + m.en).join() + " aside " + d.aside.length).join("|"), "true my x aside 0|true my x aside 0");
         });
-      check("card-carry.js", "where the two came from other editions and their copies differ, the later stands on both and the earlier is kept aside as a version",
+      /* Neither first copy is the later: both carry the edit's own date, and the tie is the computer's id. */
+      check("card-carry.js", "where the two came from other editions and their first copies differ, both computers settle on the same one, whichever syncs first, and the one that gave way keeps its own aside",
         () => {
-          const [a, b] = start(AT); land(a, [X("pl x")]); sync(a, { doc: null }, now += 100); land(b, [X("pl x, reworded")]); both(b, a); both(a, b);
-          const old = [a, b].map(d => d.aside.filter(c => /#custom\[\]u:/.test(c.item)).map(c => JSON.parse(c.value).pl).join());
-          return eq([a, b].map(d => own(d).map(m => m.pl).join()).join("|") + "|" + old.join("|"), "pl x, reworded|pl x, reworded|pl x|pl x");
+          const run = bFirst => {
+            const [a, b] = start(AT), [one, two] = bFirst ? [b, a] : [a, b];
+            land(a, [X("pl x")]); land(b, [X("pl x, reworded")]); sync(one, { doc: null }, now += 100); both(two, one); both(one, two);
+            const old = a.aside.filter(c => /#custom\[\]u:/.test(c.item)).map(c => JSON.parse(c.value).pl).join();
+            return [a, b].map(d => own(d).map(m => m.pl).join()).concat(old).join("|");
+          };
+          const want = "pl x, reworded|pl x, reworded|pl x";
+          return eq(run(false) + " / " + run(true), want + " / " + want);
         });
+      /* B asleep: A rescues, syncs, and the agent works on the copy there; B takes the edition before its first sync after. */
+      const asleep = act => {
+        const [a, b] = start(AT); land(a, [X("pl x")]); sync(a, b, now += 100);
+        edit(a, p => act(p)); sync(a, b, now += 100);
+        now += 86400000; land(b, [X("pl x")]); both(b, a); both(a, b);
+        return [a, b].map(d => own(d).map(m => m.en).join() || "none").join("|");
+      };
+      check("card-carry.js", "a rescued reply corrected on one computer stands corrected on both when the other takes the edition later and makes its first copy",
+        () => eq(asleep(p => { p.custom[0].en = "my x, corrected"; p.custom[0].changedAt = new Date(now).toISOString(); }), "my x, corrected|my x, corrected"));
+      check("card-carry.js", "and one deleted there stays deleted on both, and one left as it was is one reply on both",
+        () => eq(asleep(p => { p.custom = []; }) + " / " + asleep(() => {}), "none|none / my x|my x"));
       check("card-carry.js", "a card that came back, was edited anew and goes again is rescued under another id than the copy the agent deleted, and stands on both",
         () => {
           const [a, b] = start(AT); land(a, [X("pl x")]); both(a, b);
@@ -2804,11 +2821,11 @@ const CARD_B = {
           land(b, [X("pl x")]); land(a, [X("pl x")]); both(a, b);
           return eq([a, b].map(d => own(d).map(m => m.en + " " + (m.id !== first)).join() + " aside " + d.aside.length).join("|"), "my x again true aside 0|my x again true aside 0");
         });
-      check("card-carry.js", "an id another own card holds, or this layer holds as deleted, is not used again, and an agent with another date makes another",
+      check("card-carry.js", "an id another own card holds is not used again, and an agent with another date makes another",
         () => {
           const idOf = (at, more) => { const d = desk("a"); edit(d, p => { Object.assign(p, { overrides: { "c-x": { en: "my x", changedAt: at } } }, more || {}); }); land(d, [X("pl x")]); return own(d)[own(d).length - 1].id; };
-          const one = idOf(AT), again = idOf(AT), held = idOf(AT, { custom: [{ id: one, c: "gen", t: "Invented", en: "other" }] }), gone = idOf(AT, { removed: [one] }), mate = idOf("2026-11-19T12:00:00.001Z");
-          return eq([one === again, held !== one, gone !== one, mate !== one].join(), "true,true,true,true");
+          const one = idOf(AT), again = idOf(AT), held = idOf(AT, { custom: [{ id: one, c: "gen", t: "Invented", en: "other" }] }), mate = idOf("2026-11-19T12:00:00.001Z");
+          return eq([one === again, held !== one, mate !== one].join(), "true,true,true");
         });
     }
     check("card-carry.js", "CONTROL: an edition that keeps the card as retired makes no own card, and the edit, star and count stay where they were",

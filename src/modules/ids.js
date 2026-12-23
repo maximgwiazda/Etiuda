@@ -10,7 +10,7 @@ function randomChars(n){
   return out;
 }
 /* THE ID OF A REPLY, SCENARIO OR CATEGORY MADE HERE: random and nothing else. It travels in the desk's file and into the catalog that takes the reply, so it
-   says neither when it was made nor that two of them were made by one person. A rescued edit's id is card-carry.js rescuedId's. */
+   says neither when it was made nor that two of them were made by one person. All but a rescued reply's, which its edit's date makes (card-carry.js rescuedId). */
 function uid(prefix){
   return prefix+randomChars(16); /* plant:uid-no-time */
 }
