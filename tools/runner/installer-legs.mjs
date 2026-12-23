@@ -2848,7 +2848,8 @@ async function rnrSettle(prog) {
   if (!procsOf(prog).length) {
     const ud = path.join(process.env.APPDATA, T.packageName), docs = path.join(LAB, "app-documents");
     fs.mkdirSync(docs, { recursive: true });
-    const args = ["--user-data-dir=" + ud], opts = { stdio: "ignore", windowsHide: false, env: Object.assign({}, process.env, { ETIUDA_TEST_DOCUMENTS: docs }) };
+    /* `prog` may be the older setup's, which can predate the door's mark and open its door on the second variable. */
+    const args = ["--user-data-dir=" + ud], opts = { stdio: "ignore", windowsHide: false, env: Object.assign({}, process.env, { ETIUDA_TEST_DOCUMENTS: docs, ETIUDA_TEST_DEVTOOLS: "1" }) };
     const no = E.shellLaunchRefusal(WHO, args, opts);
     if (no) return 0; /* the program in its tray is optional: the sequence is measured without it */
     E.shellLaunch(WHO, prog, args, opts);
