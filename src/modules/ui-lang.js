@@ -1154,6 +1154,8 @@ UI_STRINGS.pl={
   "Changes not saved":"Nie zapisano zmian",
   "The team changed Quick facts you had edited. Your lines are kept under theirs.":"Zespół zmienił szybkie fakty edytowane na tym stanowisku. Własne wiersze są pod wierszami zespołu.",
   "The replies made without a catalog are kept. They come back when the catalog is ejected.":"Odpowiedzi utworzone bez katalogu zostają. Wrócą po odłączeniu katalogu.",
+  "The scenarios made without a catalog are kept. They come back when the catalog is ejected.":"Sytuacje utworzone bez katalogu zostają. Wrócą po odłączeniu katalogu.",
+  "The replies and scenarios made without a catalog are kept. They come back when the catalog is ejected.":"Odpowiedzi i sytuacje utworzone bez katalogu zostają. Wrócą po odłączeniu katalogu.",
   "Category added":"Dodano kategorię",
   "Category deleted":"Usunięto kategorię",
   "Category updated":"Zapisano zmiany w kategorii",

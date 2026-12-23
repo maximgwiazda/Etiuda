@@ -511,7 +511,8 @@ function deskMarkOf(c){
  *  in view goes with the catalog it orbits; a new edition of the same catalog carries it forward. */
 function activateCatalog(c,opts){
   const same=catalogLoaded() && layerNsOf(c)===eLayer();
-  const loose=eLayer()===E_NS && (pack.custom||[]).length>0;
+  const loose=eLayer()===E_NS;
+  const ownReplies=loose && (pack.custom||[]).length>0, ownScenarios=loose && (pack.intentCustom||[]).length>0;
   flushLayer();
   /* A CATALOG NO FOLDER FILE HOLDS stays loadable once another takes its place; one that cannot be kept stops the take, nothing changed. */
   if(!same && !keepOutgoing(!!(opts&&opts.keep))){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; } /* plant:kept-refuse */
@@ -550,7 +551,9 @@ function activateCatalog(c,opts){
   }catch(e){}
   edCatalogTaken(same);
   hooks.restartDesk();
-  if(loose) sayAfterLoad("The replies made without a catalog are kept. They come back when the catalog is ejected.");
+  if(ownReplies && ownScenarios) sayAfterLoad("The replies and scenarios made without a catalog are kept. They come back when the catalog is ejected.");
+  else if(ownReplies) sayAfterLoad("The replies made without a catalog are kept. They come back when the catalog is ejected.");
+  else if(ownScenarios) sayAfterLoad("The scenarios made without a catalog are kept. They come back when the catalog is ejected.");
   /* A marked file just opened shows the bubble. Boot reads the stored copy and never comes through here. */
   try{
     const sentence=deskMarkSentence(deskMarkOf(c));

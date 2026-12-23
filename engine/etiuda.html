@@ -10275,6 +10275,8 @@ What is typed here stays in this browser.`;
     "Changes not saved": "Nie zapisano zmian",
     "The team changed Quick facts you had edited. Your lines are kept under theirs.": "Zespół zmienił szybkie fakty edytowane na tym stanowisku. Własne wiersze są pod wierszami zespołu.",
     "The replies made without a catalog are kept. They come back when the catalog is ejected.": "Odpowiedzi utworzone bez katalogu zostają. Wrócą po odłączeniu katalogu.",
+    "The scenarios made without a catalog are kept. They come back when the catalog is ejected.": "Sytuacje utworzone bez katalogu zostają. Wrócą po odłączeniu katalogu.",
+    "The replies and scenarios made without a catalog are kept. They come back when the catalog is ejected.": "Odpowiedzi i sytuacje utworzone bez katalogu zostają. Wrócą po odłączeniu katalogu.",
     "Category added": "Dodano kategorię",
     "Category deleted": "Usunięto kategorię",
     "Category updated": "Zapisano zmiany w kategorii",
@@ -41172,7 +41174,8 @@ What is typed here stays in this browser.`;
   }
   function activateCatalog(c, opts) {
     const same = catalogLoaded() && layerNsOf(c) === eLayer();
-    const loose = eLayer() === E_NS && (pack.custom || []).length > 0;
+    const loose = eLayer() === E_NS;
+    const ownReplies = loose && (pack.custom || []).length > 0, ownScenarios = loose && (pack.intentCustom || []).length > 0;
     flushLayer();
     if (!same && !keepOutgoing(!!(opts && opts.keep))) {
       toastRefusal(catalogStoreRefusal(eDeskFileShown()));
@@ -41200,7 +41203,9 @@ What is typed here stays in this browser.`;
     }
     edCatalogTaken(same);
     hooks.restartDesk();
-    if (loose) sayAfterLoad("The replies made without a catalog are kept. They come back when the catalog is ejected.");
+    if (ownReplies && ownScenarios) sayAfterLoad("The replies and scenarios made without a catalog are kept. They come back when the catalog is ejected.");
+    else if (ownReplies) sayAfterLoad("The replies made without a catalog are kept. They come back when the catalog is ejected.");
+    else if (ownScenarios) sayAfterLoad("The scenarios made without a catalog are kept. They come back when the catalog is ejected.");
     try {
       const sentence = deskMarkSentence(deskMarkOf(c));
       if (sentence) showDeskMark(sentence);
