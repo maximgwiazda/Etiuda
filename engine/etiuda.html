@@ -7830,6 +7830,7 @@ What is typed here stays in this browser.`;
     "unsavedEditors",
     "heldTyping",
     "typingBack",
+    "typingParked",
     "saveSession",
     "accountPainted",
     "syncAiWords"
@@ -11298,6 +11299,8 @@ What is typed here stays in this browser.`;
     "This computer cannot keep a sign-in, so Etiuda Desk asks for one again when the seat renews, at most every thirty days.": "Ten komputer nie może przechować logowania, więc Etiuda Desk poprosi o nie ponownie przy odnowieniu miejsca, najwyżej co trzydzieści dni.",
     "There is nothing of yours here to save: no replies of your own, no edits and no flags.": "Nie ma tu nic do zapisania: żadnych własnych odpowiedzi, zmian ani zgłoszeń.",
     "Saving to files works only in the desktop app.": "Zapis do plików działa tylko w aplikacji na komputer.",
+    "What was typed is kept. It comes back when its catalog is open again.": "Wpisany tekst zostaje zachowany. Wróci po ponownym otwarciu jego katalogu.",
+    "What was typed is kept. It comes back when the catalog is ejected.": "Wpisany tekst zostaje zachowany. Wróci po odłączeniu katalogu.",
     "These cannot be saved as files: {LIST}. They stay on this computer and come back when this account signs in here.": "Nie da się zapisać jako plików: {LIST}. Zostają na tym komputerze i wrócą po ponownym zalogowaniu na to konto.",
     "scenarios": "sytuacje",
     "roles": "role",
@@ -25572,6 +25575,7 @@ What is typed here stays in this browser.`;
     edMinimise: () => edMinimise,
     edNavHtml: () => edNavHtml,
     edOpenNow: () => edOpenNow,
+    edParkedBack: () => edParkedBack,
     edReopen: () => edReopen,
     edReopenHere: () => edReopenHere,
     edResting: () => edResting,
@@ -26263,14 +26267,15 @@ What is typed here stays in this browser.`;
       if (i < 0 || j < 0 || j >= list2.length) return;
       const was = edDirty() ? edTyped() : null, base = edBaseTyped;
       const view = was ? edViewOf(modalCard, edFieldIn(modalCard, document.activeElement)) : null;
+      const held2 = was ? edTypingOf(edActiveWin) : null;
       const from = originOf($(d < 0 ? "#edPrev" : "#edNext"));
       const prevWin = edActiveWin;
       edGo(() => go(list2[j]));
-      if (was && edActiveWin === prevWin) offerUndo("Changes not saved", () => edGo(() => {
+      if (was && edActiveWin === prevWin) edLeft(held2 ? [held2] : [], edAway(held2) ? null : () => edGo(() => {
         go(cur);
         edPutBack(was, base);
         edViewBack(view);
-      }), null, from);
+      }), from);
     };
     const p = $("#edPrev"), n = $("#edNext");
     if (p) {
@@ -26331,7 +26336,7 @@ What is typed here stays in this browser.`;
     modalBack = typeof fn === "function" ? fn : null;
   }
   function dismissModal(alone) {
-    const kept = edKept();
+    const kept = edKept(), held2 = kept ? edTypingOf(edActiveWin) : null;
     const from = kept ? originOf(modalOpener, () => document.getElementById("catNow")) : null;
     edBaseline = null;
     edReturn = null;
@@ -26340,7 +26345,7 @@ What is typed here stays in this browser.`;
     modalBack = null;
     if (back && !alone) back();
     else closeModal();
-    if (kept) offerUndo("Changes not saved", kept, null, from);
+    if (kept) edLeft(held2 ? [held2] : [], edAway(held2) ? null : kept, from);
     return true;
   }
   function mountModalBody() {
@@ -27555,7 +27560,7 @@ What is typed here stays in this browser.`;
     return true;
   }
   function closeAllDialogs() {
-    const kept = edDirtyWins();
+    const kept = edDirtyWins(), held2 = edTypingOpen();
     if (edShow) {
       edShow = false;
       modalEl.classList.remove("ed-show");
@@ -27573,36 +27578,59 @@ What is typed here stays in this browser.`;
     edMulti();
     if (!modalEl.hidden) closeModal();
     if (!kept.length) return;
-    offerUndo("Changes not saved", () => edBringBack(kept), null, () => document.getElementById("catNow"));
+    const here = kept.filter((k) => !edAway(k));
+    edLeft(held2, here.length ? () => edBringBack(here) : null, () => document.getElementById("catNow"));
   }
   function edUnsaved() {
     return edDirtyWins().length;
   }
-  function edTypingNow() {
-    const out = [];
-    edWins.forEach((r) => {
-      let st = null, typed2 = null, view = null;
-      if (r === edActiveWin) {
-        if (edHeld) {
-          if (edHeld.dirty) {
-            st = edHeld;
-            typed2 = edHeld.typed;
-            view = edHeld.view;
-          }
-        } else if (edDirty()) {
-          st = { kind: edPlaceKind, entry: edEntry, baseTyped: edBaseTyped, sig: edSubjectSig };
-          typed2 = edTyped();
-          view = edViewOf(modalCard, edRest ? edEdFocus : edFieldIn(modalCard, document.activeElement));
+  function edTypingOf(r) {
+    let st = null, typed2 = null, view = null;
+    if (r === edActiveWin) {
+      if (edHeld) {
+        if (edHeld.dirty) {
+          st = edHeld;
+          typed2 = edHeld.typed;
+          view = edHeld.view;
         }
-      } else if (r.shell && r.state && r.state.baseline !== null && edFormState(r.shell) !== r.state.baseline) {
-        st = r.state;
-        typed2 = edTyped(r.shell);
-        view = edViewOf(r.shell, r.state.focus);
+      } else if (edDirty()) {
+        st = { kind: edPlaceKind, entry: edEntry, baseTyped: edBaseTyped, sig: edSubjectSig };
+        typed2 = edTyped();
+        view = edViewOf(modalCard, edRest ? edEdFocus : edFieldIn(modalCard, document.activeElement));
       }
-      if (!st || !typed2 || !st.kind) return;
-      out.push({ kind: st.kind, at: r.at, entry: st.entry == null ? null : String(st.entry), typed: typed2, base: st.baseTyped || null, sig: typeof st.sig === "string" ? st.sig : null, view });
-    });
-    return out;
+    } else if (r.shell && r.state && r.state.baseline !== null && edFormState(r.shell) !== r.state.baseline) {
+      st = r.state;
+      typed2 = edTyped(r.shell);
+      view = edViewOf(r.shell, r.state.focus);
+    }
+    if (!st || !typed2 || !st.kind) return null;
+    return { kind: st.kind, at: r.at, entry: st.entry == null ? null : String(st.entry), typed: typed2, base: st.baseTyped || null, sig: typeof st.sig === "string" ? st.sig : null, view };
+  }
+  var edTypingOpen = () => edWins.map(edTypingOf).filter(Boolean);
+  function edTypingNow() {
+    return edTypingOpen().concat(edParked);
+  }
+  var edParked = [];
+  var edAway = (h) => !!h && !!h.at && h.at !== eLayer();
+  function edLeft(held2, bring, from) {
+    const away = held2.filter(edAway), here = held2.filter((h) => !edAway(h));
+    if (away.length) {
+      edParked.push(...away);
+      edSaidGone();
+      toast(away.every((h) => h.at === E_NS) ? "What was typed is kept. It comes back when the catalog is ejected." : "What was typed is kept. It comes back when its catalog is open again.");
+    }
+    if (!bring) return;
+    offerUndo("Changes not saved", bring, null, from);
+    const u = document.getElementById("eUndo");
+    if (u) u.eAway = () => {
+      edParked.push(...here.filter(edAway));
+    };
+  }
+  function edParkedBack(open2) {
+    const due = edParked.filter((h) => h.at === eLayer());
+    if (!due.length) return;
+    edParked = edParked.filter((h) => h.at !== eLayer());
+    edParked.push(...edTypingBack(due, open2));
   }
   function edTypingBack(list2, open2) {
     const waits = [];
@@ -27651,15 +27679,15 @@ What is typed here stays in this browser.`;
     edWins.forEach((r) => {
       if (r === edActiveWin) {
         if (edHeld) {
-          if (edHeld.again && edHeld.dirty) out.push({ seq: r.seq, again: edHeld.again, typed: edHeld.typed, front: 1 });
+          if (edHeld.again && edHeld.dirty) out.push({ seq: r.seq, at: r.at, again: edHeld.again, typed: edHeld.typed, front: 1 });
           return;
         }
-        if (edAgain && edDirty()) out.push({ seq: r.seq, again: edAgain, typed: edTyped(), front: 1 });
+        if (edAgain && edDirty()) out.push({ seq: r.seq, at: r.at, again: edAgain, typed: edTyped(), front: 1 });
         return;
       }
       const sh = r.shell, st = r.state;
       if (!sh || !st || !st.again || st.baseline === null || edFormState(sh) === st.baseline) return;
-      out.push({ seq: r.seq, again: st.again, typed: edTyped(sh), front: 0 });
+      out.push({ seq: r.seq, at: r.at, again: st.again, typed: edTyped(sh), front: 0 });
     });
     return out.sort((a, b) => a.front - b.front || a.seq - b.seq);
   }
@@ -28089,11 +28117,17 @@ What is typed here stays in this browser.`;
       const at = eLayer(), text = ta ? ta.value : null, was = factsTyped ? factsTyped.was : getFactsText();
       const base = factsTyped ? factsTyped.base : factsWords();
       factsDrafts.delete(at);
-      if (text != null && text !== was) offerUndo("Changes not saved", () => {
-        exitFactsEdit(false);
-        factsDrafts.set(at, { text, was, base });
-        if (eLayer() === at) openFactsPanel();
-      }, null, originOf($("#factsCancelBtn"), () => $("#factsEditBtn")));
+      if (text != null && text !== was) {
+        offerUndo("Changes not saved", () => {
+          exitFactsEdit(false);
+          factsDrafts.set(at, { text, was, base });
+          if (eLayer() === at) openFactsPanel();
+        }, null, originOf($("#factsCancelBtn"), () => $("#factsEditBtn")));
+        const u = document.getElementById("eUndo");
+        if (u) u.eAway = () => {
+          if (eLayer() !== at) factsDrafts.set(at, { text, was, base });
+        };
+      }
     } else {
       keepFactsDraft(ta ? ta.value : null);
     }
@@ -52529,6 +52563,7 @@ What is typed here stays in this browser.`;
     dropCatalogMemory();
     putLang(lsGet("eLang") || uiLang());
     applyBootCatalog();
+    if (u && u.eAway) u.eAway();
     syncLangSeg();
     snapshotBaseIntents();
     loadPack();
@@ -52559,7 +52594,10 @@ What is typed here stays in this browser.`;
     maybeStartTour();
     if (teamJoinShown()) paintJoin();
     syncOrderKnown();
-    setTimeout(() => giveTypingDue(), 0);
+    setTimeout(() => {
+      giveTypingDue();
+      hooks.typingParked();
+    }, 0);
   }
   function startForAnother() {
     try {
@@ -53505,6 +53543,7 @@ What is typed here stays in this browser.`;
   __export(typing_aside_exports, {
     heldTyping: () => heldTyping,
     typingBack: () => typingBack,
+    typingParked: () => typingParked,
     unsavedEditors: () => unsavedEditors
   });
   function unsavedEditors() {
@@ -53514,8 +53553,12 @@ What is typed here stays in this browser.`;
     return { editors: edTypingNow(), facts: factsTypingNow(), flag: flagTypingNow() };
   }
   var editorKinds = () => [CARD_KIND, SCENARIO_KIND, CATEGORY_KIND];
+  var openers = () => Object.fromEntries(editorKinds().map((k) => [k.place, k.back]));
+  function typingParked() {
+    edParkedBack(openers());
+  }
   function typingBack(t2) {
-    const waits = edTypingBack(t2.editors, Object.fromEntries(editorKinds().map((k) => [k.place, k.back])));
+    const waits = edTypingBack(t2.editors, openers());
     factsTypingBack(t2.facts);
     flagTypingBack(t2.flag);
     return waits.length ? { editors: waits } : null;
@@ -53672,7 +53715,8 @@ What is typed here stays in this browser.`;
       unsavedEditors,
       saveSession: saveTabSession,
       heldTyping,
-      typingBack
+      typingBack,
+      typingParked
     });
     putLang(lsGet("eLang") || uiLang());
     grabDom();

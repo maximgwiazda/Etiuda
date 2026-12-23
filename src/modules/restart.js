@@ -3,6 +3,7 @@
    boot's order, over module state put back to what a fresh page holds. The listeners boot laid
    stay. Reached through hooks; tests/swap.mjs holds the result to a fresh start from the same
    storage, so a step added to boot() that reads any of the three belongs here too. */
+import { hooks } from "./hooks.js";
 import { closeNotePane } from "./note-pane.js";
 import { loadPack, takePack } from "./pack.js";
 import { putLang, lang, intentIdxs, setIntentIdxs } from "./app-state.js";
@@ -47,6 +48,8 @@ function restartDesk(){
   dropCatalogMemory();
   putLang(lsGet("eLang") || uiLang());
   applyBootCatalog();
+  // Typing that bubble held for the catalog just left is set aside before it is gone for good.
+  if(u && u.eAway) u.eAway();
   syncLangSeg();
   snapshotBaseIntents();
   loadPack();
@@ -81,7 +84,7 @@ function restartDesk(){
   // What is said at the catalog's name of the team it came from goes with that catalog.
   syncOrderKnown();
   // Typing that waited for this catalog, once the switch's own work is done.
-  setTimeout(()=>giveTypingDue(),0);
+  setTimeout(()=>{ giveTypingDue(); hooks.typingParked(); },0);
 }
 
 /* ANOTHER ACCOUNT TAKES THE DESK (signin.js deskChangedHands): the page starts again whole, so nothing the last person left open or

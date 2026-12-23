@@ -2178,6 +2178,8 @@ UI_STRINGS.pl={
   "This computer cannot keep a sign-in, so Etiuda Desk asks for one again when the seat renews, at most every thirty days.":"Ten komputer nie może przechować logowania, więc Etiuda Desk poprosi o nie ponownie przy odnowieniu miejsca, najwyżej co trzydzieści dni.",
   "There is nothing of yours here to save: no replies of your own, no edits and no flags.":"Nie ma tu nic do zapisania: żadnych własnych odpowiedzi, zmian ani zgłoszeń.",
   "Saving to files works only in the desktop app.":"Zapis do plików działa tylko w aplikacji na komputer.",
+  "What was typed is kept. It comes back when its catalog is open again.":"Wpisany tekst zostaje zachowany. Wróci po ponownym otwarciu jego katalogu.",
+  "What was typed is kept. It comes back when the catalog is ejected.":"Wpisany tekst zostaje zachowany. Wróci po odłączeniu katalogu.",
   "These cannot be saved as files: {LIST}. They stay on this computer and come back when this account signs in here.":"Nie da się zapisać jako plików: {LIST}. Zostają na tym komputerze i wrócą po ponownym zalogowaniu na to konto.",
   "scenarios":"sytuacje",
   "roles":"role",

@@ -26,6 +26,7 @@
  *        boxes held
  *   es19 a supplied scenario's wording for a sentence cleared and saved: the field shows the catalog's, which a reply fills
  *   es20 Delete pressed in an editor with unsaved typing: its Undo brings back the entry and the typing
+ *   es21 typing left for a catalog no longer in use, an editor's or Quick facts', stays out of the new one and comes back with it
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -39,7 +40,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 20;
+const EXPECTED = 21;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -529,6 +530,38 @@ try {
   await dp.close();
   check(deletes.every(d => d.shut && d.again === d.there + 1 && d.held && d.line === ""),
     "es20 Delete pressed in an editor with unsaved typing: its Undo brings back the entry and the typing", deletes);
+  const sw = await boot({ width: 1600, height: 1000 }, true);
+  const turn = async doc => { await E.seedCatalog(sw, doc); await sw.evaluate(c => activateCatalog(parseCatalogFile(c), {}), doc); await sleep(1500); };
+  const seen = () => sw.evaluate(() => ({ undo: !!document.getElementById("eUndo"), mine: cards.filter(c => /lantern|quay/.test(c.k || "")).length,
+    boxes: [...document.querySelectorAll("#modal .modal-card input, #modal .modal-card textarea")].map(e => e.value).join("|") }));
+  const type = async words => { await sw.evaluate(id => openCardEditor(id), ids[0]); await sleep(300); await go(sw, "keys");
+    await sw.type("#modalCard #me_k", words); };
+  const swOther = JSON.stringify(elsewhere);
+  /* Closed over the other catalog, where the editor stood as its catalog was changed. */
+  await type(" lantern"); await turn(swOther);
+  await sw.click("#modalX"); await sleep(600);
+  const closed = await seen(), told = await sw.evaluate(() => document.getElementById("toast").textContent);
+  await turn(SEED_CATALOG);
+  const closedBack = await seen();
+  await sw.evaluate(() => closeAllDialogs()); await sleep(300);
+  /* Closed first, the catalog changed while its Undo stood. */
+  await type(" quay"); await sw.click("#modalX"); await sleep(300);
+  await turn(swOther);
+  const stood = await seen();
+  await turn(SEED_CATALOG);
+  const stoodBack = await seen();
+  await sw.evaluate(() => closeAllDialogs()); await sleep(300);
+  /* Quick facts left by Cancel, the same way. */
+  await sw.evaluate(() => { document.getElementById("factsBtn").click(); document.getElementById("factsEditBtn").click(); }); await sleep(400);
+  await sw.type("#factsEdit", " harbour"); await sw.evaluate(() => document.getElementById("factsCancelBtn").click()); await sleep(300);
+  await turn(swOther); await turn(SEED_CATALOG);
+  const facts = await sw.evaluate(() => JSON.stringify(heldTyping().facts));
+  await sw.close();
+  check(!closed.undo && closed.mine === 0 && /kept/.test(told) && /lantern/.test(closedBack.boxes)
+      && !stood.undo && stood.boxes === "" && /quay/.test(stoodBack.boxes) && /harbour/.test(facts),
+    "es21 typing left for a catalog no longer in use stays out of the new one and comes back with it",
+    { closed: [closed.undo, closed.mine, closed.boxes.slice(0, 60)], told, closedBack: /lantern/.test(closedBack.boxes),
+      stood: [stood.undo, stood.boxes.slice(0, 60)], stoodBack: /quay/.test(stoodBack.boxes), facts: facts.slice(0, 60) });
 } finally {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) {}
