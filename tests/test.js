@@ -1401,6 +1401,14 @@ function catNowTests() {
   eq("activateCatalog records the file a route names, its folder file where that is all it names, and blanks it for a route that names none",
     [wrote({ from: "Spring team.ec" }), wrote({ file: "team.ec" }), wrote({})],
     ["Spring team.ec", "team.ec", ""]);
+  /* What was made with no catalog leaves the screen at a load over it, so the load says that it is kept. */
+  const said = [];
+  Object.assign(own, { E_NS: "e", eLayer: () => "e", sayAfterLoad: words => said.push(words) });
+  const over = pack => { said.length = 0; own.pack = pack; activate({ cards: [] }, {}); return said.join(); };
+  const KEPT = what => "The " + what + " made without a catalog are kept. They come back when the catalog is ejected.";
+  eq("a load over work made with no catalog says it is kept, naming the replies, the scenarios or both",
+    [over({ custom: [{}] }), over({ intentCustom: [{}] }), over({ custom: [{}], intentCustom: [{}] }), over({})],
+    [KEPT("replies"), KEPT("scenarios"), KEPT("replies and scenarios"), ""]);
 }
 
 /* A CATALOG NO FOLDER FILE HOLDS KEEPS A ROW WHEN ANOTHER IS LOADED (board 1015's removal): its body is kept in the desk's own store at

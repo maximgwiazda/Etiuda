@@ -57,7 +57,7 @@ function applyCatsToGlobal(){
 /** Delete an empty category. Empty-only everywhere, so no path silently destroys contents.
  *  No special-category guard: a category carries no roles, and the empty-only rule is what
  *  actually guards content. */
-function removeCategory(k, from){
+function removeCategory(k, from, also){
   if(!k) return false;
   from=from||originAmong([['[data-delcat="'+cssEsc(k)+'"]'], ['#pills [data-k="'+cssEsc(k)+'"]', "#pills [data-k]"]],
     ()=>document.getElementById("pills"));   /* as removeCard reads it (favourites.js) */
@@ -95,6 +95,7 @@ function removeCategory(k, from){
     hooks.rebuildCards(); applyCatsToGlobal(); hooks.drawPillsCore(); hooks.render(); hooks.drawIntentRail();
     // The Library shows the category again where it stands in front, never closing a pop-up over it.
     if(document.getElementById("mgCatList") && (document.getElementById("modal").hidden || document.getElementById("modal").classList.contains("ed-rest"))) hooks.openManage();
+    if(also) also();
   }, null, from);
   return true;
 }

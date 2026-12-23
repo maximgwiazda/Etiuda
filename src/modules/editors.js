@@ -1,5 +1,5 @@
 import { isAlwaysCat, setCatAlways } from "./cat-roles.js";
-import { intentStoreKeys, intentFieldKey, intentCount, CATS, CONTENT_LANGS, INTENT_TEXT_FIELDS, SW_STORE } from "./content-model.js";
+import { intentStoreKeys, intentFieldKey, intentCount, CATS, CONTENT_LANGS, INTENT_TEXT_FIELDS, INTENT_BLANK_CLEARS, SW_STORE } from "./content-model.js";
 import { closeModal, dismissModal, edAlreadyOpen, edCanSave, edFocusUnless, edKept, edMarkClean, edNavHtml, edReopen, edSaving, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
 import { catIconInner, E_HUE_CYCLE, E_HUE_NAMES, CAT_ICON_KEYS } from "./icons.js";
 import { intentNavName, commentTokensInUse } from "./intent-text.js";
@@ -206,7 +206,8 @@ function openCategoryEditor(k,fromPill,onMade){
     /* removeCategory keeps its own guard and its own Undo - this button is the affordance, not
        the safety. Leaving rather than reopening afterwards: the screen you were editing no longer
        exists. */
-    if(removeCategory(k)) leave();
+    const kept=edKept();
+    if(removeCategory(k, null, kept)) leave();
   };
   if(own("#ceReset")) own("#ceReset").onclick=()=>{
     const from=originOf(own("#ceReset"));
@@ -387,7 +388,8 @@ function openIntentEditor(idx, fromManage, onMade){
     subject: ()=>{
       if(isNew) return "";
       const at=intentIdxOfId(id);
-      return at<0 ? null : JSON.stringify(intentStoreKeys().map(f=>SW_STORE[f][at]||""));
+      /* A supplied scenario deleted keeps its slot: pack.intentRemoved is what says it is gone. */
+      return at<0 || (pack.intentRemoved||[]).indexOf(id)>=0 ? null : JSON.stringify(intentStoreKeys().map(f=>SW_STORE[f][at]||""));
     },
     name: ()=>{ const at=isNew ? -1 : intentIdxOfId(id); return at>-1 ? intentNavName(at) : ""; },
     resettable: ()=>!isNew && !isCustom && i>-1 && intentIsOverridden(i),
@@ -449,7 +451,8 @@ function openIntentEditor(idx, fromManage, onMade){
     /* removeIntent() owns the Undo, the built-in / custom split and the clean-up of every
        list an id can appear in; do not reimplement any of that here - a second copy has
        drifted before. */
-    if(removeIntent(id)) doneIntentEditor();
+    const kept=edKept();
+    if(removeIntent(id, null, kept)) doneIntentEditor();
   };
   $("#ieSave").onclick=()=>{
     if(!edCanSave()) return;   // its entry is gone (dialog.js, edMarkGone)
@@ -486,6 +489,13 @@ function openIntentEditor(idx, fromManage, onMade){
       /* Only what differs from the catalog's own wording is kept, so a field left as the catalog has it takes the next
          edition's (overrideAgainstBase in card-model.js, for a card). Nothing differing is no edit. */
       const at=intentIdxOfId(id), own={};
+      /* A wording that cannot be cleared (INTENT_BLANK_CLEARS) is the catalog's in a reply, so its field shows that from this Save. */
+      INTENT_TEXT_FIELDS.filter(f=>!INTENT_BLANK_CLEARS[f]).forEach(f=>CONTENT_LANGS.forEach(l=>{
+        const k=intentFieldKey(f,l), theirs=String((BASE_STORE[k]||[])[at]||"").trim(), el=$("#"+langFieldId("ie",f,l));
+        if(next[k] || !theirs) return;
+        next[k]=theirs;
+        if(el){ el.value=theirs; el.dispatchEvent(new Event("input",{bubbles:true})); }
+      }));
       Object.keys(next).forEach(k=>{ if(next[k]!==String((BASE_STORE[k]||[])[at]||"").trim()) own[k]=next[k]; });
       if(Object.keys(own).length) pack.intentOverrides[id]=own;
       else delete pack.intentOverrides[id];

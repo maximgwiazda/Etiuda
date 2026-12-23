@@ -73,7 +73,8 @@ function syncIntentOrder(){
    a custom is spliced for real. No Reset reaches a removed entry. */
 /* A deletion's Undo hangs from the thing's own control, in the Library or else on the desk, read before it goes so the
    Undo hangs from the one now in its place; `from` names another. */
-function removeCard(id, from){
+/* `also` runs after the Undo has put the entry back: an editor's unsaved typing, where Delete was pressed in it. */
+function removeCard(id, from, also){
   if(!id) return false;
   const m=findCard(id);
   from=from||originAmong([['[data-remove-card="'+cssEsc(id)+'"]'], ['#list .card[data-id="'+cssEsc(id)+'"]', "#list .card[data-id]"]],
@@ -95,6 +96,7 @@ function removeCard(id, from){
   offerUndo("Reply deleted", ()=>{
     back(); hooks.cardOrderTouched(); rebuildCards(); hooks.render(); drawPills();
     if(document.getElementById("mgCatList") && (document.getElementById("modal").hidden || document.getElementById("modal").classList.contains("ed-rest"))) hooks.openManage();
+    if(also) also();
   }, null, from);
   return true;
 }
@@ -114,7 +116,7 @@ function shiftIntentIdxAfterRemoval(at){
   }
   saveIntentOrder();
 }
-function removeIntent(id, from){
+function removeIntent(id, from, also){
   if(!id) return false;
   const idx=intentIdxFromId(id);
   from=from||originAmong([['[data-remove-intent="'+cssEsc(id)+'"]'], ['#intentRail [data-si="'+idx+'"]', "#intentRail [data-si]"]],
@@ -164,6 +166,7 @@ function removeIntent(id, from){
     }
     refreshAfterIntents();
     if(document.getElementById("mgCatList") && (document.getElementById("modal").hidden || document.getElementById("modal").classList.contains("ed-rest"))) hooks.openManage();
+    if(also) also();
   }, null, from);
   return true;
 }

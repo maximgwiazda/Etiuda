@@ -79,6 +79,7 @@ const SLOTS = [
   "unsavedEditors",
   "heldTyping",
   "typingBack",
+  "typingParked",
   "saveSession",
   "accountPainted",
   "syncAiWords",
