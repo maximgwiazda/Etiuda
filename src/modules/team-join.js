@@ -429,7 +429,7 @@ const lapseKey=l=>l.team+"|"+l.lapse.until+(l.lapse.step==="ended" ? "|ended" : 
 /* A lapse stands as a word beside the catalog's name for as long as it lasts, its bubble once (revision.js). */
 function syncLapseNotice(){
   const l=((joinNow&&joinNow.leads)||[]).filter(x=>x.lapse)[0]||null;
-  revisionBlocked("paused", l ? {key:lapseKey(l), ended:l.lapse.step==="ended", read:l.lapse.seen,
+  revisionBlocked("paused", l ? {key:lapseKey(l), ended:l.lapse.step==="ended", unknown:l.lapse.step==="unknown", read:l.lapse.seen,
     seen:()=>joinAsk("lapse-seen", l.team, l.lapse.step)} : null); /* plant:lapse-once */
 }
 /* The team's lead key seen in two hands, as the shell keeps it: "two" where the desk follows neither successor, "later"

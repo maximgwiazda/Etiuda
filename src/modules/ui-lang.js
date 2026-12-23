@@ -745,7 +745,6 @@ UI_STRINGS.pl={
   "The team's signature cannot be trusted.":"Podpis zespołu nie jest wiarygodny.",
   "Notify the team leader, {NAME}.":"Należy powiadomić lidera zespołu: {NAME}.",
   "The team leader, {NAME}, has been notified.":"Powiadomiono lidera zespołu: {NAME}.",
-  "The team leader has been notified.":"Powiadomiono lidera zespołu.",
   "update needed":"wymaga aktualizacji",
   "updates paused":"aktualizacje wstrzymane",
   "Rev {R} is waiting. Show what it changes":"Wersja {R} czeka. Pokaż, co zmienia",

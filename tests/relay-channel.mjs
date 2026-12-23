@@ -3279,9 +3279,11 @@ if (deskOn()) try {
            a member is told one line in every step, and the notices of the team leader are Studio's. */
         const LINE_EN = "The team is paused.";
         const LINE_PL = "Zespół jest wstrzymany.";
-        /* The same news in the bubble, whose title is that the updates are paused. */
-        const NOTE_EN = "Updates are pausedThe team leader has been notified.";
-        const NOTE_PL = "Aktualizacje są wstrzymanePowiadomiono lidera zespołu.";
+        /* The same news in the bubble, whose title is that the updates are paused: a lapse says no more, a leader's name known or not. */
+        const NOTE_EN = "Updates are paused";
+        const NOTE_PL = "Aktualizacje są wstrzymane";
+        const named = name => RVnote.wireRevision({ leadName: () => name });
+        const RVnote = await mod("revision.js");
         const TITLES = ["The team's relay is due for renewal", "The team's relay is read-only until renewed",
           "The team's relay has stopped", "The relay no longer holds the team's copy",
           "The relay does not know the team just now"];
@@ -3298,6 +3300,7 @@ if (deskOn()) try {
         const insideTold = [paid, trial].map(d => { const p = d.desk.api.relayRun().program; return p.lapse() ? p.lapse().state : "none"; });
         await feed(paid);
         const insideNotice = notice(), insideMade = lapseMade, insideSettings = settings("en");
+        named("Ada Quay");
         await feed(trial);
         const insideNotice2 = notice(), insideSettings2 = settings("en");
         check(insideRows.every(r => r && !Object.prototype.hasOwnProperty.call(r, "lapse")) && insideTold.join() === "working,working"
@@ -3438,21 +3441,30 @@ if (deskOn()) try {
         const unmadeSetPl = settings("pl");
         const up = document.getElementById("eRevNews");
         if (up) up.remove();
+        named("");
+        await feed(unmade);
+        await wait(700);
+        const unmadeBare = notice();
+        named("Ada Quay");
+        const up2 = document.getElementById("eRevNews");
+        if (up2) up2.remove();
         ST.lsSet("eUiLang", "pl");
         await feed(unmade);
         await wait(700);
         const unmadeNoticePl = notice();
         ST.lsSet("eUiLang", "en");
         check(!!uRow && !!uRow.lapse && uRow.lapse.step === "unknown" && uRow.lapse.until === null
-          && lapseMade - madeI === 2
-          && unmadeNoticeEn === NOTE_EN
-          && unmadeNoticePl === NOTE_PL
+          && lapseMade - madeI === 3
+          && unmadeNoticeEn === NOTE_EN + "The team leader, Ada Quay, has been notified."
+          && unmadeBare === NOTE_EN
+          && unmadeNoticePl === NOTE_PL + "Powiadomiono lidera zespołu: Ada Quay."
           && unmadeSetEn.indexOf(LINE_EN) >= 0 && unmadeSetPl.indexOf(LINE_PL) >= 0,
-          "978i a not-enrolled refusal with no stored lapse tells unknown, and Settings and notice say the one line in English and Polish (MOVED: the title and body): row "
-          + JSON.stringify(uRow && uRow.lapse) + ", notice en " + (unmadeNoticeEn === NOTE_EN ? "match" : JSON.stringify(unmadeNoticeEn))
-          + ", notice pl " + (unmadeNoticePl === NOTE_PL ? "match" : JSON.stringify(unmadeNoticePl))
+          "978i a not-enrolled refusal with no stored lapse tells unknown: Settings says the one line in English and Polish, and the bubble says the leader"
+          + " was notified only where the leader is named: row " + JSON.stringify(uRow && uRow.lapse) + ", notice en " + JSON.stringify(unmadeNoticeEn)
+          + ", unnamed " + JSON.stringify(unmadeBare) + ", notice pl " + JSON.stringify(unmadeNoticePl)
           + ", settings en " + (unmadeSetEn.indexOf(LINE_EN) >= 0) + ", pl " + (unmadeSetPl.indexOf(LINE_PL) >= 0));
         await dismiss();
+        named("");
 
         /* (b) a not-enrolled refusal past a stored sweep still tells gone, as today. */
         await pumpL(trial);

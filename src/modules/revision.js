@@ -168,14 +168,15 @@ function blockWords(b){
   if(b===blocks.newer) return [put(t("The next revision needs Etiuda Desk {VERSION}"),{VERSION:b.version}), join(stays, t("The next one loads by itself after Etiuda Desk is updated."))];
   if(b===blocks.fork) return [t("Updates are paused"), join(stays, b.later ? t("The team's signature cannot be trusted.") : "",
     who ? put(t("Notify the team leader, {NAME}."),{NAME:who}) : t("Notify the team leader."))];
+  /* A lapse says no more than that: a leader is said to be notified only of a team the relay does not know, and only by name. */
   return [t("Updates are paused"), join(stays, b.ended ? t("This team has ended. Its members were moved to another team leader.")
-    : who ? put(t("The team leader, {NAME}, has been notified."),{NAME:who}) : t("The team leader has been notified."))];
+    : b.unknown && who ? put(t("The team leader, {NAME}, has been notified."),{NAME:who}) : "")];
 }
 function showBlock(byPress){
   const b=blockNow();
   if(!b) return;
   const w=blockWords(b), seen=()=>{ b.read=true; if(b.seen) b.seen(); };
-  open("block", "<h3>"+esc(w[0])+'</h3><p class="e-rv-sub">'+esc(w[1])+"</p>", [{word:t("Close"), main:true, run:seen}], byPress, seen);
+  open("block", "<h3>"+esc(w[0])+"</h3>"+(w[1] ? '<p class="e-rv-sub">'+esc(w[1])+"</p>" : ""), [{word:t("Close"), main:true, run:seen}], byPress, seen);
 }
 /** A state that stands, or with no `state` its end: a word beside the catalog's name for as long as it lasts, its bubble once. */
 function revisionBlocked(of, state){
