@@ -1160,7 +1160,7 @@ await block(async () => {
   if (PLANTS_OFF) skipPlant("da24p lifting plant:policy-look-later keeps sending after policy turns off (ETIUDA_PLANTS=off)");
   else {
     const lifted = await policyRereadDrive([["DeskOrganisationModel", "REG_DWORD", 0]],
-      edited(MAIN_SRC, "  if (Date.now() - joinPolicyAskedAt >= POLICY_LOOK_MS) policyLookLater(); /* plant:policy-look-later */", ""));
+      edited(MAIN_SRC, "  if (Date.now() - joinPolicyAskedAt >= joinPolicyLookMs) policyLookLater(); /* plant:policy-look-later */", ""));
     check(lifted.fetchesAfter > lifted.fetchesBefore,
       "da24p with plant:policy-look-later lifted, the running desk keeps sending after policy turns off and the leg above fails: "
       + JSON.stringify(lifted));

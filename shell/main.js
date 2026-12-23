@@ -4648,12 +4648,14 @@ const POLICY_WORDS = {
   en: {
     lead: "The team leader's key in Group Policy is not 64 lowercase hexadecimal characters. This desk does not use it.",
     unread: "The organisation's settings could not be read just now. Etiuda Desk will try again.",
-    missed: "The organisation's settings could not be read on this computer.",
+    missed: "The organisation's settings for Etiuda could not be read on this computer, so they are not applied.",
+    held: "The organisation's settings for Etiuda could not be read on this computer.",
   },
   pl: {
     lead: "Klucz lidera zespołu w zasadach grupy nie składa się z 64 małych znaków szesnastkowych. Stanowisko go nie używa.",
     unread: "Nie udało się teraz odczytać ustawień organizacji. Etiuda Desk spróbuje ponownie.",
-    missed: "Na tym komputerze nie udało się odczytać ustawień organizacji.",
+    missed: "Na tym komputerze nie udało się odczytać ustawień organizacji dla Etiudy, więc nie są stosowane.",
+    held: "Na tym komputerze nie udało się odczytać ustawień organizacji dla Etiudy.",
   },
 };
 /* The key as reg export heads its section, the hive written out and the rest as asked. */
@@ -4736,7 +4738,8 @@ function joinPolicyFacts(text, unread) {
    held true where an unread key's last good read stands in for it, missed where neither way of reading can be run (policyTake). */
 function policyWords(facts, lang) {
   const words = POLICY_WORDS[lang === "pl" ? "pl" : "en"];
-  const why = facts.missed === true || facts.refused === true ? [words.missed] : facts.unread === true ? [words.unread] : [];
+  /* `missed` says the settings are not applied, which is untrue while the last good read of them governs. */
+  const why = facts.missed === true || (facts.refused === true && facts.unread !== true) ? [words.missed] : facts.refused === true ? [words.held] : facts.unread === true ? [words.unread] : [];
   return { lead: facts.lead, said: facts.bad.map(k => words[k]).concat(why),
     noUpdate: facts.noUpdate === true, unread: facts.unread === true, held: facts.held === true, missed: facts.missed === true };
 }
@@ -4750,6 +4753,9 @@ const POLICY_REREAD_MS = 60 * 60 * 1000;
    lands, and a send waits for facts no older than the look and its grace (policyFresh). */
 const POLICY_LOOK_MS = 60 * 1000;
 const POLICY_LOOK_GRACE_MS = 15 * 1000;
+/* The same look where PowerShell alone reads the key, since a program that heavy is not started every minute of the day; a send still
+   waits for facts as fresh, and starts the look itself (policyFresh). */
+const POLICY_LOOK_SECOND_MS = 15 * 60 * 1000;
 /* While no read in this run has answered, the key is looked at again unasked: after this, then twice as long each time up to
    POLICY_LOOK_MS, one look at a time, each program under its own timeout (policyAgainArm). */
 const POLICY_AGAIN_FIRST_MS = 5 * 1000;
@@ -4757,7 +4763,7 @@ const POLICY_AGAIN_FIRST_MS = 5 * 1000;
 const POLICY_LATE_MAX = 3;
 /* joinPolicyGood is this run's last good read, in memory alone; joinPolicyHeard, where set, is told when the facts in force change. */
 let joinPolicyRead = null, joinPolicyReadAt = 0, joinPolicyGood = null, joinPolicyAskedAt = 0, joinPolicyAsking = false,
-  joinPolicyAgain = null, joinPolicyAgainMs = 0, joinPolicyLate = 0, joinPolicyHeard = null;
+  joinPolicyAgain = null, joinPolicyAgainMs = 0, joinPolicyLate = 0, joinPolicyLookMs = POLICY_LOOK_MS, joinPolicyHeard = null;
 /* The scratch file reg exports the key into, and its folder; both go whatever happens, and nothing of them is logged. */
 function policyScratch() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-policy-"));
@@ -4784,9 +4790,10 @@ function policyTake(got) {
   const good = joinPolicyGood;
   joinPolicyLate = got.how === "late" ? joinPolicyLate + 1 : 0;
   /* A key that is there and refused, with reg's exit 1 and no good read, goes on as no policy, and is said. */
-  const open = got.how === "refused" && got.exit1 === true && !good; /* plant:policy-refused */
+  const kept = got.how === "refused" || got.how === "there", open = kept && got.exit1 === true && !good; /* plant:policy-refused */
   const read = joinPolicyFacts(got.how === "text" ? got.text : "", got.how !== "text" && got.how !== "none" && !open);
-  read.refused = got.how === "refused";
+  read.refused = kept;
+  joinPolicyLookMs = got.second === true ? POLICY_LOOK_SECOND_MS : POLICY_LOOK_MS; /* plant:policy-look-second */
   if (!read.unread) joinPolicyGood = read;
   if (read.unread && good) { read.lead = good.lead; read.bad = good.bad; read.noUpdate = good.noUpdate; read.values = good.values; read.held = true; } /* plant:policy-hold-good */
   if (read.unread && read.held !== true) read.missed = got.how === "failed" || (got.how === "late" && got.there !== true && joinPolicyLate >= POLICY_LATE_MAX); /* plant:policy-missed */
@@ -4854,7 +4861,9 @@ function policyLookLater() {
 }
 /* Whether the facts in force are recent enough for a send: read within the look and its grace, or no policy to look at. */
 function policyFresh() {
-  return process.platform !== "win32" || (!!joinPolicyRead && Date.now() - joinPolicyReadAt < POLICY_LOOK_MS + POLICY_LOOK_GRACE_MS);
+  const fresh = process.platform !== "win32" || (!!joinPolicyRead && Date.now() - joinPolicyReadAt < POLICY_LOOK_MS + POLICY_LOOK_GRACE_MS);
+  if (!fresh) policyLookLater(); /* plant:policy-fresh-look */
+  return fresh;
 }
 /* Read at the first ask, whatever the language, and again at the first ask an hour after a read that failed
    (POLICY_REREAD_MS), both waiting, since that ask needs the answer; between them, looked at again a minute after the last
@@ -4875,7 +4884,7 @@ function readJoinPolicy(lang) {
     }
     policyTake(got);
   }
-  if (Date.now() - joinPolicyAskedAt >= POLICY_LOOK_MS) policyLookLater(); /* plant:policy-look-later */
+  if (Date.now() - joinPolicyAskedAt >= joinPolicyLookMs) policyLookLater(); /* plant:policy-look-later */
   return policyWords(joinPolicyRead, lang);
 }
 /* True where machine policy turns the version look off, its last good read standing in where a read failed, or where a read

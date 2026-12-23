@@ -86,7 +86,7 @@ function load(src, markers, names, params, args) {
   return new Function(...params, "regOpts", "policyRead", body + "\nreturn { " + names.join(", ") + " };")(...given, REG_OPTS, nodeRequire("../shell/policy-read.cjs"));
 }
 
-const POLICY_DECLS = ["const REG_TOOL =", "const POLICY_KEY =", "const POLICY_REREAD_MS =", "const POLICY_LOOK_MS =", "const POLICY_LOOK_GRACE_MS =", "const POLICY_LEAD_RE =", "const POLICY_WORDS =",
+const POLICY_DECLS = ["const REG_TOOL =", "const POLICY_KEY =", "const POLICY_REREAD_MS =", "const POLICY_LOOK_MS =", "const POLICY_LOOK_GRACE_MS =", "const POLICY_LOOK_SECOND_MS =", "const POLICY_LEAD_RE =", "const POLICY_WORDS =",
   "const POLICY_HEAD =", "const POLICY_EXPORT_LINE =", "function policyValues(",
   "function policyRegSz(", "function policyLeadOk(", "function policyNoUpdate(", "function joinPolicyFacts(",
   "function policyWords(", "function joinPolicyFrom(", "const POLICY_AGAIN_FIRST_MS =",
@@ -114,12 +114,14 @@ const policyLead = () => { const s = shellText(ROOT), at = s.indexOf("const POLI
 const EN = {
   lead: policyLead()[0],
   unread: "The organisation's settings could not be read just now. Etiuda Desk will try again.",
-  missed: "The organisation's settings could not be read on this computer.",
+  missed: "The organisation's settings for Etiuda could not be read on this computer, so they are not applied.",
+  held: "The organisation's settings for Etiuda could not be read on this computer.",
 };
 const PL = {
   lead: policyLead()[1],
   unread: "Nie udało się teraz odczytać ustawień organizacji. Etiuda Desk spróbuje ponownie.",
-  missed: "Na tym komputerze nie udało się odczytać ustawień organizacji.",
+  missed: "Na tym komputerze nie udało się odczytać ustawień organizacji dla Etiudy, więc nie są stosowane.",
+  held: "Na tym komputerze nie udało się odczytać ustawień organizacji dla Etiudy.",
 };
 const FILE = "quay/etiuda-team.json";
 const LONG = "D:\\" + "a".repeat(1021);
@@ -2178,8 +2180,20 @@ async function secondWay(shell) {
   want("an answer after neither way ran", shut, shut.m.managed === true && shut.table === "microsoft" && shut.said.length === 0);
   look(deaf, { how: "refused" });
   const kept = seen(deaf.D);
-  want("refused after a good read", kept, kept.m.managed === true && kept.table === "microsoft" && JSON.stringify(kept.said) === JSON.stringify([EN.missed]));
+  want("refused after a good read", kept, kept.m.managed === true && kept.table === "microsoft" && JSON.stringify(kept.said) === JSON.stringify([EN.held]));
   stop(deaf);
+  /* Read by PowerShell alone, the key is looked at every quarter of an hour, and a send that finds the facts old starts the look itself. */
+  for (const [how, wanted] of [["blocked", "0,0,1,1"], ["", "1,0,1,1"]]) {
+    const d = desk(how ? { how, rows: ROWS } : { rows: ROWS }), looks = [], ago = ms => asWindows(() => d.D.peek("joinPolicyAskedAt = joinPolicyReadAt = Date.now() - " + ms + "; 0"));
+    const took = expr => { const was = d.reg.pending.length; asWindows(() => d.D.peek(expr + "; 0")); looks.push(d.reg.pending.length - was); d.reg.pending.length = 0; d.D.peek("joinPolicyAsking = false; 0"); };
+    seen(d.D);
+    ago(61000); took("readJoinPolicy('en')");
+    ago(1000); took("policyFresh()");
+    ago(80000); took("policyFresh()");
+    ago(15 * 60000); took("readJoinPolicy('en')");
+    want("looks where reg is " + (how || "there"), looks.join(), looks.join() === wanted);
+    stop(d);
+  }
   const no = desk({ how: "refused" });
   want("refused at the first read is said", seen(no.D), JSON.stringify(seen(no.D).said) === JSON.stringify([EN.missed]));
   const before = JSON.stringify(seen(no.D).m);
@@ -2198,7 +2212,9 @@ function secondRule() {
   const end = (runs, waits) => { const s = R.readSteps(() => runs.text || null, waits === true), asked = []; let n = s.next(); while (!n.done) { asked.push(n.value); n = s.next(runs[n.value] || { err: NOT_RUN() }); } return n.value.how + (n.value.there ? "+there" : "") + " " + asked.join(); };
   const one = { err: { status: 1 } }, late = { err: { code: "ETIMEDOUT", status: null } }, list = t => ({ out: nodeRequire("./reg-stand.cjs").aboveList(t) }), denied = { out: "etiuda PermissionDenied" };
   const rows = [["not there", { export: one, list: list(false) }, "none export,list"], ["there and refused", { export: one, list: list(true), second: denied }, "refused export,list,second"],
-    ["there, PowerShell blocked", { export: one, list: list(true) }, "refused export,list,second"], ["there, PowerShell slow", { export: one, list: list(true), second: late }, "late+there export,list,second"],
+    ["there, PowerShell blocked", { export: one, list: list(true) }, "there export,list,second"],
+    ["there, PowerShell stopped by the language mode", { export: one, list: list(true), second: { out: "etiuda InvalidOperation" } }, "there export,list,second"], ["the language mode alone", { second: { out: "etiuda InvalidOperation" } }, "failed export,second"],
+    ["reg blocked, refused", { second: denied }, "refused export,second"], ["there, PowerShell slow", { export: one, list: list(true), second: late }, "late+there export,list,second"],
     ["exit 1 alone is no answer", { export: one, list: one }, "failed export,list,second"], ["a list that names nothing", { export: one, list: { out: "" } }, "failed export,list,second"],
     ["blocked", {}, "failed export,second"], ["slow, waited for", { export: late }, "late export", true], ["slow, then not there", { export: late, second: { out: "etiuda ObjectNotFound" } }, "none export,second"]];
   for (const [what, runs, wanted, waits] of rows) { const got = end(runs, waits); if (got !== wanted) problems.push(what + ": " + got); }
@@ -2207,7 +2223,7 @@ function secondRule() {
   const got = V(back.text || "");
   if (!got || got.a.value !== odd || got.b.value !== "4294967295" || got.c.type !== "REG_MULTI_SZ" || got.c.value !== "a\u0000b" || got.d.value !== "" || got.d.type === "REG_SZ" || got.e.value !== "" || Object.keys(got).length !== 5)
     problems.push("the values came back as " + JSON.stringify(got));
-  for (const bad of ["", "etiuda begin", "etiuda begin\r\ns 65 66", "etiuda begin\r\nwhat\r\netiuda end", "etiuda OpenError"]) if (R.secondAnswer(bad).how !== "failed") problems.push("taken whole: " + JSON.stringify(bad));
+  for (const bad of ["", "etiuda begin", "etiuda begin\r\ns 65 66", "etiuda begin\r\nwhat\r\netiuda end", "etiuda OpenError", "etiuda InvalidOperation"]) if (R.secondAnswer(bad).how !== "failed") problems.push("taken whole: " + JSON.stringify(bad));
   const env = R.secondEnv("C:\\T"), rel = R.secondEnv("ab".repeat(32));
   if (env.USERNAME !== "%USERNAME%" || env.PATH !== "%PATH%" || env.TEMP !== "C:\\T" || rel.TEMP !== "%TEMP%" || Object.keys(env).some(k => /^PSModulePath$/i.test(k))) problems.push("a name a person sets reaches the reading");
   return problems;
@@ -2229,14 +2245,18 @@ function secondRule() {
   check(rule.length === 0, "19ze a key is not there only by a list without it or PowerShell's word, reg's exit 1 alone never saying so, and an answer not whole is a failure: " + (rule.join("; ") || "each"));
 }
 /* 19zf: THE ONE MEASURED PROBE, Windows alone: PowerShell itself on the shell's own text, in the mode a restricted computer runs it in,
-   its key swapped for one that cannot exist, so nothing of this computer's policy is read. */
+   its key swapped for one that cannot exist, so nothing of this computer's policy is read; then the same with a .NET call the mode refuses. */
 if (process.platform !== "win32") skip("19zf PowerShell runs on Windows alone");
 else {
-  const R = nodeRequire("../shell/policy-read.cjs"), args = R.ARGS.slice(), none = R.HEAD + "-no-such-key-7f3a";
-  args[3] = "$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'; " + args[3].split(R.HEAD).join(none);
-  let out = "";
-  try { out = nodeRequire("node:child_process").execFileSync(R.POWERSHELL, args, { encoding: "latin1", windowsHide: true, timeout: 30000, stdio: ["ignore", "pipe", "ignore"], env: R.secondEnv(os.tmpdir()), cwd: "C:\\Windows\\System32" }); } catch (e) { out = String(e.message); }
-  check(args[3].includes(none) && !args[3].includes(R.HEAD + "'") && R.secondAnswer(out).how === "none", "19zf PowerShell, in its constrained language, answers a key that cannot exist as not there: " + JSON.stringify(out.slice(0, 120)));
+  const R = nodeRequire("../shell/policy-read.cjs"), none = R.HEAD + "-no-such-key-7f3a", outs = [];
+  const script = "$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'; " + R.ARGS[3].split(R.HEAD).join(none), refusedCall = script.replace("try { ", "try { $z = [System.IO.File]::Exists('x'); ");
+  for (const text of [script, refusedCall]) {
+    let out = "";
+    try { out = nodeRequire("node:child_process").execFileSync(R.POWERSHELL, R.ARGS.slice(0, 3).concat([text]), { encoding: "latin1", windowsHide: true, timeout: 30000, stdio: ["ignore", "pipe", "ignore"], env: R.secondEnv(os.tmpdir()), cwd: "C:\\Windows\\System32" }); } catch (e) { out = String(e.message); }
+    outs.push(out.trim());
+  }
+  check(script.includes(none) && !script.includes(R.HEAD + "'") && refusedCall !== script && R.secondAnswer(outs[0]).how === "none" && outs[1] === "etiuda InvalidOperation" && R.secondAnswer(outs[1]).how === "failed",
+    "19zf PowerShell, in its constrained language, answers a key that cannot exist as not there, and a call the language refuses as a failure, never a refusal: " + JSON.stringify(outs).slice(0, 160));
 }
 
 try { fs.rmSync(LAB, { recursive: true, force: true }); } catch { /* the temp folder's own to clear */ }

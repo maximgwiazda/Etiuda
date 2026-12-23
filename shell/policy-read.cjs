@@ -45,7 +45,8 @@ const text16 = (codes) => (codes === "" ? "" : String.fromCharCode(...codes.spli
 const quoted = (s) => '"' + s.replace(/[\\"]/g, "\\$&") + '"';
 /* A string as reg export writes one in bytes, on one line. */
 const wide = (s) => Buffer.from(s + "\u0000", "utf16le").toString("hex").replace(/..(?=.)/g, "$&,");
-/** PowerShell's answer: {how: "text", text} in the form of reg export's file, "none", "refused", or "failed" where it is not whole. */
+/** PowerShell's answer: {how: "text", text} in the form of reg export's file, "none", "refused", or "failed" where it is not whole. The word
+ *  after "etiuda" is an error's category, a fixed name and the same in every language; a script the language mode stops names another. */
 function secondAnswer(out) {
   const lines = String(out || "").split(/\r?\n/).filter((l) => l !== "");
   if (lines.length === 1 && lines[0] === "etiuda ObjectNotFound") return { how: "none" };
@@ -71,11 +72,12 @@ const isLate = (err) => !!err && (err.code === "ETIMEDOUT" || err.killed === tru
  *  answered {err, out}, and returns {how}:
  *    "text"     read, `text` in the form of reg export's file
  *    "none"     the key is not there, by a list without it or by PowerShell's word; reg's exit 1 alone never says so
- *    "refused"  the key is there, or is kept from this person, and neither way could read it; `exit1` whether reg ended with 1
+ *    "refused"  Windows keeps the key from this person, by PowerShell's word; `exit1` whether reg ended with 1
+ *    "there"    the key is there and neither way could read it, for a reason nobody named; `exit1` the same
  *    "late"     a program was stopped at its time, so a later look may still answer; `there` where the key is known to be there
  *    "failed"   neither way could be run, and nothing is known of the key
- *  `exported()` is the file's text, or null where it is not reg's. `waits`: somebody waits for the answer, so a reg that was late is not
- *  followed by a slower program. */
+ *  `second` beside "text" and "none" says PowerShell answered. `exported()` is the file's text, or null where it is not reg's. `waits`:
+ *  somebody waits for the answer, so a reg that was late is not followed by a slower program. */
 function* readSteps(exported, waits) {
   const first = yield "export";
   if (!first.err) { const text = exported(); if (text !== null) return { how: "text", text }; }
@@ -91,8 +93,9 @@ function* readSteps(exported, waits) {
   }
   const second = yield "second";
   const got = second.err ? { how: "failed" } : secondAnswer(second.out);
-  if (got.how === "text" || got.how === "none") return got;
-  if (got.how === "refused" || (there && !isLate(second.err))) return { how: "refused", exit1 };
+  if (got.how === "text" || got.how === "none") return Object.assign(got, { second: true });
+  if (got.how === "refused") return { how: "refused", exit1 };
+  if (there && !isLate(second.err)) return { how: "there", exit1 }; /* plant:policy-there */
   return late || isLate(second.err) ? { how: "late", there } : { how: "failed" };
 }
 
