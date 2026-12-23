@@ -18033,7 +18033,8 @@ What is typed here stays in this browser.`;
     return L === "pl" ? head.join(", ") + " oraz " + zForm(tail) + " " + tail : head.join(", ") + " and " + tail;
   }
   function scenarioForm(field, read4, l, comment) {
-    if (field === "cmt") return read4(field, l) || read4(field, comment);
+    const founding = (x) => x === "en" || x === "pl";
+    if (field === "cmt") return read4(field, l) || (founding(l) && founding(comment) ? read4(field, comment) : "");
     const words = (f, lg) => {
       const value = read4(f, lg);
       return String(value).trim() ? value : "";

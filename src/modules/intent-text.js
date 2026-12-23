@@ -39,9 +39,10 @@ function joinIntents(list,lg){
 /* EACH FORM BORROWS ITS SIBLING in the reply's language: the instrumental its nominative, the
    nominative its instrumental. No form arrives from another language, the comment language's
    included: an English noun in a Polish reply is wrong text. A comment action falls back to the
-   comment language. */
+   comment language between English and Polish alone: no words cross into or out of a third. */
 function scenarioForm(field,read,l,comment){
-  if(field==="cmt") return read(field,l) || read(field,comment);
+  const founding=x=>x==="en" || x==="pl";
+  if(field==="cmt") return read(field,l) || (founding(l) && founding(comment) ? read(field,comment) : "");
   const words=(f,lg)=>{ const value=read(f,lg); return String(value).trim() ? value : ""; };
   const own=words(field,l);
   if(own) return own;
