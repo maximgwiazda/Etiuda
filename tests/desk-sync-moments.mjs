@@ -583,14 +583,15 @@ async function main() {
   {
     const { p, made, read } = await noticeOf(String(() => {
       const c = cards[0], away = eNsFor("away-id"), at = "k:" + eLayer();
+      pack.customCats.uc_free = "Free shelf"; applyCatsToGlobal();
       window.__st.files = [{ id: "away-id", name: "billing.ec" }];
       window.__st.kept = [
         { item: at + "Pack#custom[]" + c.id, by: "k-a", t: 1, value: null, removed: true },
         { item: "k:" + away + "Pack#overrides/away-card", by: "k-a", t: 2, value: JSON.stringify(Object.assign({}, c, { id: "away-card" })) },
         { item: at + "LinksAside#" + c.id, by: "k-a", t: 3, value: "[]" },
-        { item: at + "Pack#removedCats[]" + c.c, by: "k-a", t: 4, value: JSON.stringify(c.c) },
-        { item: at + "Pack#catColors/" + c.c, by: "k-a", t: 5, value: "3" },
-        { item: at + "Pack#customCats/uc_x", by: "k-a", t: 6, value: JSON.stringify("Returns desk") },
+        { item: at + "Pack#cat/" + c.c, by: "k-a", t: 4, value: JSON.stringify({ removedCats: true }) },
+        { item: at + "Pack#cat/uc_free", by: "k-a", t: 5, value: null, removed: true },
+        { item: at + "Pack#cat/uc_x", by: "k-a", t: 6, value: JSON.stringify({ customCats: "Returns desk" }) },
         { item: at + "RequestsAside", by: "k-a", t: 7, value: "[]" },
       ];
       return [cardTitle(c), CATS[c.c]];
@@ -604,24 +605,30 @@ async function main() {
     await p.evaluate(() => { window.__st.kept = window.__st.kept.filter(v => v.t !== 1 && v.t !== 3); });
     await p.click("#eSyncWhy li:nth-child(1) button"); await sleep(200);
     gone = await read();
-    await p.evaluate(() => { window.__st.refuse = false; window.__st.others = []; });
-    if (await p.$("#eSyncWhy li:nth-child(3) button")) { await p.click("#eSyncWhy li:nth-child(3) button"); await sleep(200); }
-    cat = await p.evaluate(() => (window.__st.others || []).map(x => String(x[0].split("#")[1]).split(/[\[/]/)[0]).join());
+    /* A reply filed in the free category while the notice stands: the press finds it and writes nothing. */
+    await p.evaluate(() => { window.__st.refuse = false; window.__st.others = []; cardCounts.uc_free = 1; });
+    if (await p.$("#eSyncWhy li:nth-child(4) button")) { await p.click("#eSyncWhy li:nth-child(4) button"); await sleep(200); }
+    const late = await read();
+    const lateOthers = await p.evaluate(() => (window.__st.others || []).length);
+    if (await p.$("#eSyncWhy li:nth-child(5) button")) { await p.click("#eSyncWhy li:nth-child(5) button"); await sleep(200); }
+    cat = await p.evaluate(() => (window.__st.others || []).map(x => String(x[0]).split("#")[1]).join());
+    cat = [lateOthers, late.buttons.length, late.notes[3], cat];
     await p.keyboard.press("Escape"); await sleep(150);
     const drawn = await p.evaluate(() => [...new Set((window.__st.drawn || []).map(v => v.t))].sort().join());
     await p.close();
     const NO = "The other version could not be used.", RM = "Using it removes the reply.", RMC = "Using it removes the category.";
-    check(!!shown && JSON.stringify(shown.names) === JSON.stringify([made[0], made[0], made[1], "Returns desk", "Other changes"])
-      && JSON.stringify(shown.notes) === JSON.stringify([RM, "Catalog: billing.ec", RMC, "", ""]) && shown.buttons.length === 4
+    check(!!shown && JSON.stringify(shown.names) === JSON.stringify([made[0], made[0], made[1], "Free shelf", "Returns desk", "Other changes"])
+      && JSON.stringify(shown.notes) === JSON.stringify([RM, "Catalog: billing.ec", "", RMC, "", ""]) && shown.buttons.length === 4
       && refused.notes[0] === RM + " | " + NO && refused.buttons.length === 4 && refused.head.startsWith(SAID)
-      && gone.notes[0] === NO && gone.buttons.length === 3 && cat === "removedCats,catColors" && drawn === "1,2,3,4,5,6,7",
-      "c8r a removal of a reply or a category says so, a reply of a catalog not loaded is named with its catalog, a link stands with its reply, what has no name has one line and no button; a refused press says so; closing tells what was drawn", { made, shown, refused, gone, cat, drawn });
+      && gone.notes[0] === NO && gone.buttons.length === 3 && JSON.stringify(cat) === JSON.stringify([0, 2, "", "cat/uc_x"]) && drawn === "1,2,3,4,5,6,7",
+      "c8r a removal of a reply or a category says so, a category a reply stands in has no button, also when the reply arrives before the press; a reply of a catalog not loaded is named with its catalog, a link stands with its reply, what has no name has one line and no button; a refused press says so; closing tells what was drawn", { made, shown, refused, gone, cat, drawn });
   }
   {
     const chosen = () => {
       const at = "k:" + eLayer() + "Pack#";
+      pack.customCats.uc_free = "Free shelf"; applyCatsToGlobal();
       window.__st.kept = [{ item: at + "overrides/" + cards[0].id, by: "k-a", t: 1, value: "{}", older: true, elsewhere: true },
-        { item: at + "removedCats[]" + cards[0].c, by: "k-a", t: 2, value: JSON.stringify(cards[0].c) }];
+        { item: at + "cat/uc_free", by: "k-a", t: 2, value: null, removed: true }];
     };
     const got = [];
     for (const lang of ["en", "pl"]) {

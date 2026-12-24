@@ -49661,18 +49661,32 @@ What is typed here stays in this browser.`;
     }
     return [own, mine, copy2 && (copy2.cards || []).find((c) => c && c.id === id)].map((c) => c ? cardTitle(c) : "").find(Boolean) || "";
   }
-  function syncCategoryName(ns, k, own) {
-    const here = ns === eLayer();
-    if (here && CATS[k]) return CATS[k];
+  function syncCategoryBase(ns, k) {
+    if (ns === eLayer()) return BASE_CATS[k];
+    const r = listKept().find((x) => eNsFor(x.id) === ns);
+    return r ? (r.catalog.categories || {})[k] : void 0;
+  }
+  function syncCategoryName(ns, k, v) {
+    if (ns === eLayer() && CATS[k]) return CATS[k];
     let mine = "";
     try {
       const p = JSON.parse(lsGet(ns + "Pack") || "{}");
       mine = (p.customCats || {})[k] || (p.catLabels || {})[k];
     } catch (e) {
     }
-    const r = here ? null : listKept().find((x) => eNsFor(x.id) === ns);
-    const base = here ? uiLang() === "pl" && CAT_LABELS_PL[k] || BASE_CATS[k] : r && (r.catalog.categories || {})[k];
-    return [own, mine, base].find((x) => typeof x === "string" && x) || "";
+    const base = ns === eLayer() && uiLang() === "pl" && CAT_LABELS_PL[k] || syncCategoryBase(ns, k);
+    return [v[uiLang() === "pl" ? "catLabelsPl" : "catLabels:" + uiLang()], v.catLabels, v.customCats, mine, base].find((x) => typeof x === "string" && x) || "";
+  }
+  function syncCategoryUsed(ns, k) {
+    if (ns === eLayer()) return !!cardCounts[k];
+    let p = {};
+    try {
+      p = JSON.parse(lsGet(ns + "Pack") || "{}");
+    } catch (e) {
+    }
+    const r = listKept().find((x) => eNsFor(x.id) === ns), gone = new Set(p.removed || []);
+    if (!r && !(p.customCats || {})[k]) return true;
+    return (p.custom || []).filter((m) => m && !gone.has(m.id)).concat(Object.values(p.overrides || {}), r ? r.catalog.cards : []).some((m) => m && m.c === k);
   }
   function syncKeptName(v) {
     const item = String(v.item);
@@ -49697,10 +49711,10 @@ What is typed here stays in this browser.`;
     if (k[2] === "LinksAside") return rest ? got("c:" + rest, reply(rest)) : null;
     if (rest === "facts") return got("facts", t("Quick facts"));
     if (rest === "cardOrder") return got("order", t("The order of replies"));
-    const c = /^(?:(catLabels(?:Pl|:[^\/]+)?|catIcons|catColors|catRoles|customCats)\/|removedCats\[\])(.+)$/.exec(rest);
-    if (c) {
-      const gone2 = c[1] === void 0 ? !v.removed : c[1] === "customCats" && v.removed;
-      return got("cat:" + c[2], syncCategoryName(ns, c[2], /^(customCats|catLabels)/.test(c[1] || "") ? val : ""), gone2 ? "category" : "");
+    if (rest.startsWith("cat/")) {
+      const cat = rest.slice(4), mine = val && typeof val === "object" ? val : {};
+      const gone2 = mine.removedCats === true || v.removed && syncCategoryBase(ns, cat) === void 0, used = gone2 && syncCategoryUsed(ns, cat);
+      return Object.assign(got("cat:" + cat, syncCategoryName(ns, cat, mine), gone2 && !used ? "category" : ""), { blocked: used });
     }
     const m = /^(overrides\/|editBases\/|unanswered\/|custom\[\]|hidden\[\]|favourites\[\]|removed\[\]|intentOverrides\/|intentCustom\[\]|intentHidden\[\]|intentFavourites\[\]|intentRemoved\[\])(.+)$/.exec(rest);
     if (!m) return null;
@@ -49728,6 +49742,7 @@ What is typed here stays in this browser.`;
       if (!line) lines.set(got.key, line = { key: got.key, name: "", ns: got.ns || "", removes: "", of: [] });
       line.name = line.name || got.name;
       line.removes = line.removes || got.removes || "";
+      line.blocked = line.blocked || got.blocked;
       line.of.push(v);
     });
     lines.forEach((line) => {
@@ -49771,7 +49786,7 @@ What is typed here stays in this browser.`;
       });
       li.replaceChildren(what);
       syncDrawn.push(...line.of);
-      if (line.of.length && !line.other) {
+      if (line.of.length && !line.other && !line.blocked) {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "btn";
@@ -49784,6 +49799,13 @@ What is typed here stays in this browser.`;
         });
         b.onclick = (ev) => {
           if (ev.detail > 1) return;
+          const fresh = syncKeptLines().find((x) => x.key === line.key);
+          if (fresh && fresh.blocked) {
+            paint(li, fresh);
+            heading();
+            fade();
+            return;
+          }
           const h = eHost();
           let took = true;
           try {

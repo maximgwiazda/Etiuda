@@ -85,9 +85,12 @@ const heldBy = (held, item) => held.some(h => item === h || (h.endsWith(":") ? i
 /* A layer's sets, by member, "<field>[]<member's id>": hiding, starring, deleting or adding one card or request is that member's change
    alone, and showing it again or removing it is recorded for that member, so only the same member changed both ways is a conflict.
    SET_IDS are lists of ids, SET_OWN lists of the person's own entries by each one's id; card order and every other list stay whole. */
-const SET_IDS = ["hidden", "favourites", "removed", "removedCats", "intentHidden", "intentFavourites", "intentRemoved"]; /* plant:set-ids */
+const SET_IDS = ["hidden", "favourites", "removed", "intentHidden", "intentFavourites", "intentRemoved"]; /* plant:set-ids */
 const SET_OWN = ["custom", "intentCustom"]; /* plant:set-own */
 const MEMBER = "[]";
+/* A category's fields are one item, "cat/<key>", holding what the layer says of it (removedCats as true): a version of it is kept and
+   chosen whole, its name, colour and icon never apart. */
+const CAT = "cat/", CAT_FIELD = /^(catLabels(Pl|:[^/#[]+)?|catIcons|catColors|catRoles|customCats)$/; /* plant:cat-fields */
 /* A set field's members {id: JSON text}, or null where the field is merged whole: not a set, or a list a member of which has no id of
    its own or shares one. */
 function membersOf(f, v) {
@@ -110,14 +113,18 @@ function fieldsOf(text) {
   let j = null;
   try { j = JSON.parse(text); } catch { return null; }
   if (!plain(j)) return null;
-  const out = {};
-  for (const f of Object.keys(j)) {
+  const out = {}, cats = Object.create(null);
+  const cat = k => cats[k] || (cats[k] = Object.create(null));
+  for (const f of Object.keys(j).sort()) {
     if (f.indexOf("/") >= 0 || f.indexOf("#") >= 0 || f.indexOf("[") >= 0) return null;
+    if (f === "removedCats" && Array.isArray(j[f]) && j[f].every(k => typeof k === "string" && k)) { for (const k of j[f]) cat(k)[f] = true; continue; }
+    if (CAT_FIELD.test(f) && plain(j[f]) && Object.keys(j[f]).length) { for (const k of Object.keys(j[f])) cat(k)[f] = j[f][k]; continue; }
     const set = membersOf(f, j[f]);
     if (set) { for (const id of Object.keys(set)) out[f + MEMBER + id] = set[id]; }
     else if (plain(j[f]) && Object.keys(j[f]).length) { for (const k of Object.keys(j[f])) out[f + "/" + k] = JSON.stringify(j[f][k]); }
     else out[f] = JSON.stringify(j[f]);
   }
+  for (const k of Object.keys(cats)) out[CAT + k] = JSON.stringify(cats[k]);
   return out;
 }
 /* The layer key an item is a field of, or "". */
@@ -128,7 +135,7 @@ function layerText(items, key) {
   const pre = "k:" + key + "#", out = Object.create(null);
   let any = false;
   for (const item of Object.keys(items).sort()) {
-    if (!item.startsWith(pre)) continue;
+    if (!item.startsWith(pre) || item.startsWith(pre + CAT)) continue;
     let v;
     try { v = JSON.parse(items[item]); } catch { continue; }
     const rest = item.slice(pre.length), at = rest.search(/[/[]/), f = at < 0 ? rest : rest.slice(0, at);
@@ -146,7 +153,30 @@ function layerText(items, key) {
     const list = out[rest.slice(0, at)], id = rest.slice(at + MEMBER.length);
     if (Array.isArray(list) && !list.some(x => x === id || (plain(x) && x.id === id))) list.push(v);
   }
+  /* Categories last, over a map standing empty as a whole field. */
+  for (const item of Object.keys(items).sort()) {
+    if (!item.startsWith(pre + CAT)) continue;
+    let v;
+    try { v = JSON.parse(items[item]); } catch { continue; }
+    if (!plain(v)) continue;
+    const k = item.slice(pre.length + CAT.length);
+    any = true;
+    for (const f of Object.keys(v)) {
+      if (f === "removedCats") { if (!Array.isArray(out[f])) out[f] = []; if (v[f] === true && out[f].indexOf(k) < 0) out[f].push(k); }
+      else if (CAT_FIELD.test(f)) { if (!plain(out[f]) || !has(out, f)) out[f] = Object.create(null); out[f][k] = v[f]; }
+    }
+  }
   return any ? JSON.stringify(out) : null;
+}
+
+/* Whether putting `value` in use for `item` removes a category while a reply of that layer in `local` still stands in it. */
+function strands(item, value, local) {
+  const at = item.indexOf("#" + CAT);
+  if (at < 0) return false;
+  const of = t => { try { const v = JSON.parse(t); return plain(v) ? v : {}; } catch { return {}; } };
+  const goes = value === null ? has(local, item) && has(of(local[item]), "customCats") : of(value).removedCats === true;
+  const pre = item.slice(0, at) + "#", k = item.slice(at + 1 + CAT.length);
+  return goes && Object.keys(local).some(i => (i.startsWith(pre + "custom" + MEMBER) || i.startsWith(pre + "overrides/")) && of(local[i]).c === k);
 }
 
 function entryOf(e) {
@@ -155,8 +185,10 @@ function entryOf(e) {
   for (const k of Object.keys(plain(e.seen) ? e.seen : {})) if (ID_RE.test(k) && Number.isSafeInteger(e.seen[k])) seen[k] = e.seen[k];
   return Object.assign({ h: e.h, by: e.by, t: e.t, seen }, picked(e));
 }
+/* When a version was written: an entry a press made, or a version kept, carries it as `made`, since its `t` is then the press's. */
+const madeOf = e => (Number.isSafeInteger(e.made) ? e.made : e.t);
 /* An entry a press made says whether it put an older version in use or the newest one; a write says nothing. */
-const picked = e => (e.pick === "older" || e.pick === "newer" ? { pick: e.pick } : {});
+const picked = e => (e.pick === "older" || e.pick === "newer" ? { pick: e.pick, made: madeOf(e) } : {});
 /* Another computer's sync file as read from the mirror, or null: {by, items: {item: entry with v for a key}}. */
 function syncRead(text, by) {
   let j = null;
@@ -316,7 +348,7 @@ function mergeOnce(o) {
   const clash = item => o.fold === true && item.startsWith("f:") && !has(local, item) && placed.has(foldOf(item)); /* plant:fold-clash */
   const keepAside = (item, e, v) => {
     if (kept.some(k => k.item === item && k.by === e.by && k.t === e.t) || copies.some(c => c.item === item && c.by === e.by && c.t === e.t)) return;
-    copies.push({ item, by: e.by, t: e.t, h: e.h, value: v });
+    copies.push({ item, by: e.by, t: e.t, h: e.h, made: madeOf(e), value: v });
   };
   const put = (item, v) => {
     if (v === null && clash(item)) return;
@@ -379,7 +411,7 @@ function mergeOnce(o) {
       if (same(e, stay) || kept.some(k => k.item === item && k.by === e.by && k.t === e.t)) continue; /* plant:keep-both */
       const v = mine && same(e, mine) ? ownOf(e, item) : valueOf(e, item); /* plant:keep-own */
       if (v === undefined) continue;
-      copies.push({ item, by: e.by, t: e.t, h: e.h, value: v });
+      copies.push({ item, by: e.by, t: e.t, h: e.h, made: madeOf(e), value: v });
     }
   }
   /* A built-in card or intent removed on one computer and edited on another: the edit brings it back, by this computer's own change over
@@ -395,7 +427,7 @@ function mergeOnce(o) {
     ledger[item] = { h: null, by: me, t: Math.max(now, was.t + 1), seen: was.by === me ? Object.assign({}, was.seen) : unionSeen(was) };
     patch[item] = null;
   }
-  for (const c of copies) kept.push({ item: c.item, by: c.by, t: c.t, h: c.h, gave: standing(ledger, c.item) }); /* `gave`: what it gave way to */
+  for (const c of copies) kept.push({ item: c.item, by: c.by, t: c.t, h: c.h, made: c.made, gave: standing(ledger, c.item) }); /* `gave`: what it gave way to */
   for (const item of Object.keys(patch)) if (patch[item] === null && !has(local, item)) unseen.add(item); /* plant:unseen-taken */
   for (const item of [...unseen]) if (!ledger[item] || ledger[item].h !== null || ledger[item].by === me) unseen.delete(item);
   const after = Object.assign({}, local);
@@ -855,9 +887,11 @@ function createStoreSync(o) {
     state = Object.assign({ rt: state.rt }, resolve(state, o.me.id, item, value, o.now()));
     if (replaced) {
       const e = state.ledger[item], beside = { since: e.t, gave: e.h };
-      e.pick = from.back ? "newer" : "older";
-      state.kept = state.kept.concat(others.filter(k => k.h !== e.h && k.h !== replaced.h).map(k => Object.assign({}, k, beside)), /* plant:kept-beside */
-        Object.assign({ item, by: replaced.by, t: replaced.t, h: replaced.h, back: replaced.back, used: e.t }, beside));
+      const left = others.filter(k => k.h !== e.h && k.h !== replaced.h);
+      e.made = madeOf(from);
+      e.pick = left.concat(replaced).some(k => madeOf(k) > e.made) ? "older" : "newer"; /* plant:pick-by-time */
+      state.kept = state.kept.concat(left.map(k => Object.assign({}, k, beside)), /* plant:kept-beside */
+        Object.assign({ item, by: replaced.by, t: replaced.t, h: replaced.h, made: replaced.made, used: e.t }, beside));
     }
     o.save(state);
     merge();
@@ -874,15 +908,16 @@ function createStoreSync(o) {
   /* Which of two kept versions is offered first: one no press has put out of use, the later written; else the one out of use longest. */
   const sooner = (a, b) => (a.used || b.used ? (a.used || 0) < (b.used || 0) : a.t > b.t); /* plant:kept-next */
   /* One version to offer for each item, of those the person has not seen off whose item still stands as what they gave way to:
-     {item, by, t, value, removed, newer, older, elsewhere}, a catalog's text left out. `newer`: it is the newest change, put out of use
-     by a press. `older`: a press put an older one in use. `elsewhere`: that press was another computer's. */
+     {item, by, t, value, removed, newer, older, elsewhere}, a catalog's text left out. `newer`: it was written after the one in use.
+     `older`: what is in use is not the newest. `elsewhere`: another computer's press put it in use. */
   function versions() {
     const out = new Map();
     for (const k of state.kept) {
       if (k.opened || k.gave !== standing(state.ledger, k.item) || (out.has(k.item) && !sooner(k, out.get(k.item).k))) continue; /* plant:kept-written-over */
       const value = keptValue(k), e = state.ledger[k.item] || {};
+      const later = x => x.item === k.item && x.gave === k.gave && madeOf(x) > madeOf(e);
       if (value !== undefined) out.set(k.item, { k, v: { item: k.item, by: k.by, t: k.t, value: k.item.startsWith("f:") ? null : value, removed: k.h === null,
-        newer: k.back === true, older: e.pick === "older", elsewhere: !!e.pick && e.by !== o.me.id } });
+        newer: madeOf(k) > madeOf(e), older: e.pick === "older" || state.kept.some(later), elsewhere: !!e.pick && e.by !== o.me.id } });
     }
     return [...out.values()].map(x => x.v).sort((a, b) => (a.item < b.item ? -1 : 1));
   }
@@ -896,8 +931,9 @@ function createStoreSync(o) {
     if (!local || (typeof o.held === "function" && heldBy(o.held(), item))) return false;
     const now = has(local, item) ? local[item] : null, h = now === null ? null : sha(now), e = state.ledger[item];
     if (h !== k.gave) return false; /* plant:press-written-over */
+    if (strands(item, value, local)) return false; /* plant:category-stranded */
     const was = e && e.h === h ? e : { by: o.me.id, t: Math.floor(o.now()) - 1 };
-    return choose(item, value, { item, by: was.by, t: was.t, h, value: now, back: !(e && e.pick === "older") }, k);
+    return choose(item, value, { item, by: was.by, t: was.t, h, value: now, made: madeOf(was) }, k);
   }
   /* What a merge took from another computer and put on the desk, written over since by the page from a copy that never held it: each
      item's entry stands again as it stood before the take (`pre` {item: entry, or null for none}), so the next merge takes it again

@@ -3,6 +3,7 @@ import { loadShortcuts, formatActionChord } from "./shortcuts.js";
 import { scStopCapture, wireShortcutsList, shortcutsShown, scFold, scCaptureId } from "./shortcuts-list.js";
 import { lsGet, lsPut, nsGet, nsKey, eDeskFileShown, eSaveWhy, eLayer, eNsFor, E_NS } from "./storage.js";
 import { findCard, baseCard, cardTitle } from "./card-model.js";
+import { cardCounts } from "./app-state.js";
 import { intentIdxOfId } from "./intent-id.js";
 import { intentNavName } from "./intent-text.js";
 import { CATS, CONTENT_LANGS, intentFieldKey } from "./content-model.js";
@@ -535,15 +536,29 @@ function syncAwayName(ns, id, scenario, own){
   }
   return [own, mine, copy && (copy.cards||[]).find(c=>c && c.id===id)].map(c=>(c ? cardTitle(c) : "")).find(Boolean) || "";
 }
-/* A category: the name in use, else what the kept version or the layer's own says, else its catalog's. */
-function syncCategoryName(ns, k, own){
-  const here=ns===eLayer();
-  if(here && CATS[k]) return CATS[k];
+/* The catalog's own entry for category k of layer ns, undefined where that catalog has none or this desk holds no copy of it. */
+function syncCategoryBase(ns, k){
+  if(ns===eLayer()) return BASE_CATS[k];
+  const r=listKept().find(x=>eNsFor(x.id)===ns);
+  return r ? (r.catalog.categories||{})[k] : undefined;
+}
+/* A category's name: the one in use, else the kept version's, the layer's own on this desk, the catalog's. */
+function syncCategoryName(ns, k, v){
+  if(ns===eLayer() && CATS[k]) return CATS[k];
   let mine="";
   try{ const p=JSON.parse(lsGet(ns+"Pack")||"{}"); mine=(p.customCats||{})[k] || (p.catLabels||{})[k]; }catch(e){}
-  const r=here ? null : listKept().find(x=>eNsFor(x.id)===ns);
-  const base=here ? (uiLang()==="pl" && CAT_LABELS_PL[k]) || BASE_CATS[k] : r && (r.catalog.categories||{})[k];
-  return [own, mine, base].find(x=>typeof x==="string" && x) || "";
+  const base=ns===eLayer() && uiLang()==="pl" && CAT_LABELS_PL[k] || syncCategoryBase(ns, k);
+  return [v[uiLang()==="pl" ? "catLabelsPl" : "catLabels:"+uiLang()], v.catLabels, v.customCats, mine, base].find(x=>typeof x==="string" && x) || "";
+}
+/* Whether any reply stands in category k of layer ns, so a removal would leave it under no category. A catalog's category this desk
+   holds no copy of counts as used: nothing here can tell. */
+function syncCategoryUsed(ns, k){
+  if(ns===eLayer()) return !!cardCounts[k];
+  let p={};
+  try{ p=JSON.parse(lsGet(ns+"Pack")||"{}"); }catch(e){}
+  const r=listKept().find(x=>eNsFor(x.id)===ns), gone=new Set(p.removed||[]);
+  if(!r && !(p.customCats||{})[k]) return true;
+  return (p.custom||[]).filter(m=>m && !gone.has(m.id)).concat(Object.values(p.overrides||{}), r ? r.catalog.cards : []).some(m=>m && m.c===k);
 }
 /* What a kept version is of: {key, name, ns, removes}; `name` "" where this item alone names nothing; null where it is of nothing known.
    `removes` is what using it would take away. */
@@ -567,10 +582,10 @@ function syncKeptName(v){
   if(k[2]==="LinksAside") return rest ? got("c:"+rest, reply(rest)) : null;
   if(rest==="facts") return got("facts", t("Quick facts"));
   if(rest==="cardOrder") return got("order", t("The order of replies"));
-  const c=/^(?:(catLabels(?:Pl|:[^\/]+)?|catIcons|catColors|catRoles|customCats)\/|removedCats\[\])(.+)$/.exec(rest);
-  if(c){
-    const gone=c[1]===undefined ? !v.removed : c[1]==="customCats" && v.removed;
-    return got("cat:"+c[2], syncCategoryName(ns, c[2], /^(customCats|catLabels)/.test(c[1]||"") ? val : ""), gone ? "category" : "");
+  if(rest.startsWith("cat/")){
+    const cat=rest.slice(4), mine=val && typeof val==="object" ? val : {};
+    const gone=mine.removedCats===true || (v.removed && syncCategoryBase(ns, cat)===undefined), used=gone && syncCategoryUsed(ns, cat);
+    return Object.assign(got("cat:"+cat, syncCategoryName(ns, cat, mine), gone && !used ? "category" : ""), {blocked:used}); /* plant:category-used */
   }
   const m=/^(overrides\/|editBases\/|unanswered\/|custom\[\]|hidden\[\]|favourites\[\]|removed\[\]|intentOverrides\/|intentCustom\[\]|intentHidden\[\]|intentFavourites\[\]|intentRemoved\[\])(.+)$/.exec(rest);
   if(!m) return null;
@@ -597,6 +612,7 @@ function syncKeptLines(){
     if(!line) lines.set(got.key, line={key:got.key, name:"", ns:got.ns||"", removes:"", of:[]});
     line.name=line.name || got.name;
     line.removes=line.removes || got.removes || "";
+    line.blocked=line.blocked || got.blocked;
     line.of.push(v);
   });
   lines.forEach(line=>{ if(line.name) named.push(line); else unnamed.push(...line.of); });
@@ -636,7 +652,7 @@ function syncKeptDraw(el, head, reason){
     });
     li.replaceChildren(what);
     syncDrawn.push(...line.of);
-    if(line.of.length && !line.other){
+    if(line.of.length && !line.other && !line.blocked){
       const b=document.createElement("button");
       b.type="button";
       b.className="btn";
@@ -650,6 +666,9 @@ function syncKeptDraw(el, head, reason){
       });
       b.onclick=ev=>{
         if(ev.detail>1) return; /* the second click of a double click would swap back what the first did */
+        /* A reply may have come into a category since the line was drawn. */
+        const fresh=syncKeptLines().find(x=>x.key===line.key);
+        if(fresh && fresh.blocked){ paint(li, fresh); heading(); fade(); return; }
         const h=eHost();
         let took=true;
         try{ line.of.forEach(v=>{ if(!h.storeOther(v.item, v.by, v.t)) took=false; }); }catch(e){ took=false; }
