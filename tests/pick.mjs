@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 239 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 245 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -376,7 +376,7 @@ try {
   } });
   let suspended = null, clipReads = 0;
   /* A clipboard another program holds: the next `clipBusy` writes fail without a word. A read not straight after a write is counted apart. */
-  let clipBusy = 0, clipNow = "", clipWrote = false, clipStray = 0;
+  let clipBusy = 0, clipNow = "", clipLast = "", clipSince = 9, clipLag = 0, clipStale = 0, clipStray = 0;
   const onH = {}, invH = {};
   const area = { x: 0, y: 0, width: 1920, height: 1040 };
   let cursor = { x: 300, y: 200 };
@@ -388,8 +388,13 @@ try {
       getPreferredSystemLanguages: () => ["en-US"] },
     ipcMain: { on: (ch, fn) => { onH[ch] = fn; }, handle: (ch, fn) => { invH[ch] = fn; } },
     BrowserWindow: BW, Menu: anything(), dialog: anything(), net: seatLab.net(), protocol: anything(), session: anything(),
-    clipboard: { writeText: t => { clipWrote = true; if (clipBusy > 0) { clipBusy--; return; } clip.push(t); clipNow = t; },
-      readText: () => { clipReads++; if (!clipWrote) clipStray++; clipWrote = false; return clipNow; } },
+    clipboard: { writeText: t => { clipLast = t; clipSince = 0; clipStale = clipLag; if (clipBusy > 0) { clipBusy--; return; } clip.push(t); clipNow = t; },
+      readText: () => {
+        clipReads++; if (clipSince >= 3) clipStray++;
+        const got = clipStale > 0 ? (clipStale--, "another window's text") : clipNow;
+        clipSince = got === clipLast ? 9 : clipSince + 1;
+        return got;
+      } },
     globalShortcut: { register: (a, fn) => { if (taken.has(a)) return false; held.set(a, fn); return true; },
       unregister: a => { held.delete(a); }, unregisterAll: () => held.clear(), setSuspended: v => { suspended = !!v; } },
     screen: { getCursorScreenPoint: () => cursor, getDisplayNearestPoint: () => ({ workArea: area }),
@@ -1163,7 +1168,7 @@ try {
       toastBox.innerHTML = ""; toastBox.textContent = "";
       const n0 = uses("c-lamp");
       clipNow = "another window's text"; clipBusy = busy; AS.putEntrySel({ id: "c-lamp", vi: 0 }); CE.copyEntrySel(false);
-      await tick(600);
+      await until(() => toastBox.innerHTML || toastBox.textContent, 5000);
       clipBusy = 0;
       return { counted: uses("c-lamp") - n0, said: saidBefore() };
     };
@@ -1171,6 +1176,19 @@ try {
     check(own.counted === 0 && own.said.indexOf("would not take it just now") > -1 && ownTaken.counted === 1
       && ownTaken.said.indexOf("would not take") < 0,
       "cb3 the desk window's own copy is read back too: refused, it is not counted and the Desk says so: " + JSON.stringify({ own, ownTaken }));
+    clipNow = "another window's text"; clipBusy = 1;
+    const older = window.E_HOST.copyText("the older text"), newer = window.E_HOST.copyText("the newer text");
+    const both = await Promise.all([older, newer]);
+    await tick(400);
+    clipBusy = 0;
+    check(both[0] === null && both[1] === true && clipNow === "the newer text",
+      "cb4 a newer copy ends an older one's tries, so the older text never lands over it: " + JSON.stringify({ both, clipNow }));
+    const c5 = clip.length;
+    clipNow = "another window's text"; clipLag = 1;
+    const lagging = await window.E_HOST.copyText("read late");
+    clipLag = 0;
+    check(lagging === true && clip.length === c5 + 1,
+      "cb5 a clipboard that reads back late is read again before it is written again: " + JSON.stringify({ lagging, writes: clip.length - c5 }));
   }
 
   /* THE CARET. On Windows the press asks the helper once which window is in front and what is selected there, before the picker shows, and a pick
@@ -1579,7 +1597,7 @@ try {
   /* qrw2: no read in this whole run but a read-back, and the desk has no door to note its own copies by. */
   const PRE_QRW = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
   check(clipStray === 0 && !("etiuda:own-text" in onH) && !/noteOwnText/.test(PRE_QRW),
-    "qrw2 the clipboard is read only straight after a write, so no opening reads it, selected or not, and the own-text door is gone: " + JSON.stringify({ reads: clipStray, door: "etiuda:own-text" in onH, preload: /noteOwnText/.test(PRE_QRW) }));
+    "qrw2 the clipboard is read only while a write of its own is being checked, so no opening reads it, selected or not, and the own-text door is gone: " + JSON.stringify({ reads: clipStray, door: "etiuda:own-text" in onH, preload: /noteOwnText/.test(PRE_QRW) }));
 
   /* ---- 7, THE SHELL'S HALF (board 901), run here while the shell stands: the word after a pick, said where the
      picker stood in a window that takes neither the focus nor a click; the desk's own door; and Shift+Enter. ---- */
@@ -1718,19 +1736,22 @@ try {
       "7rw6 with a bubble of the row standing, Enter's put does what it does without one (the same selection read, the same key pressed, the same clipboard, the picker away) and the window is back to its own bounds: "
       + JSON.stringify({ bubbled, same }));
     const wantClip = SH.pickClipText(RW_OUT, process.platform);
+    const opening = opened[opened.length - 1] || {};
+    check(opening.win === (WIN ? "4242" : null) && typeof opening.conv === "string",
+      "7rw9 an opening names the window it was pressed in and the desk's conversation: " + JSON.stringify({ win: opening.win, conv: opening.conv }));
     if (WIN) {
       check(same.offered && same.offered.host === "api.openai.com" && same.got === true && JSON.stringify(same.runs) === JSON.stringify(["selection", "paste 4242"])
         && JSON.stringify(same.clip) === JSON.stringify([wantClip]) && same.hidden && same.note === words.pasted,
         "7rw1 the same words still selected: the result goes on the clipboard, the picker steps aside, the selection is read again and the one key"
         + " pressed, and the note says it was pasted: " + JSON.stringify(same));
-      check(moved.got === false && JSON.stringify(moved.runs) === JSON.stringify(["selection"]) && JSON.stringify(moved.clip) === JSON.stringify([wantClip])
+      check(moved.got === "copied" && JSON.stringify(moved.runs) === JSON.stringify(["selection"]) && JSON.stringify(moved.clip) === JSON.stringify([wantClip])
         && moved.hidden && moved.note === words.copied,
         "7rw2 another selection by then: nothing is pressed, the result waits on the clipboard, and the note says so in the desk's own words: " + JSON.stringify(moved));
     } else {
-      check(same.got === false && same.runs.length === 0 && JSON.stringify(same.clip) === JSON.stringify([wantClip]), "7rw1 not Windows: no helper, the result on the clipboard: " + JSON.stringify(same));
+      check(same.got === "copied" && same.runs.length === 0 && JSON.stringify(same.clip) === JSON.stringify([wantClip]), "7rw1 not Windows: no helper, the result on the clipboard: " + JSON.stringify(same));
       check(true, "7rw2 not Windows: no selection to read again");
     }
-    check(fromNone.got === false && fromNone.runs.filter(r => r === "selection" || r.indexOf("paste") === 0).length === 0
+    check(fromNone.got === "copied" && fromNone.runs.filter(r => r === "selection" || r.indexOf("paste") === 0).length === 0
       && fromNone.runs.indexOf("paste 4242") < 0 && JSON.stringify(fromNone.clip) === JSON.stringify([wantClip]) && fromNone.note === words.copied,
       "7rw3 an opening with nothing selected reads no selection at Enter and presses nothing: the result waits on the clipboard: " + JSON.stringify(fromNone));
     check(empty.got === false && empty.clip.length === 0 && empty.runs.filter(r => r !== "selection").length === 0
@@ -1742,7 +1763,7 @@ try {
       const again = await pickerPage.E_PICK.put(RW_OUT);
       await tick(30);
       const other = await pickerPage.E_PICK.put("Text the shell never made.");
-      check(first.got === false && second.got === false && again === false && clip[clip.length - 1] === SH.pickClipText(RW_OUT, process.platform)
+      check(first.got === "copied" && second.got === false && again === false && clip[clip.length - 1] === SH.pickClipText(RW_OUT, process.platform)
         && other === false && clip.indexOf("Text the shell never made.") < 0,
         "7rw8 a result not yet pasted is the shell's to put from a later opening that shows it, and no other text is: " + JSON.stringify({ first: first.clip, again }));
     }
@@ -2232,7 +2253,7 @@ try {
         reword: () => Promise.resolve({ ok: true, text: "A better sentence." }), close() {}, ready() {}, onOpen: fn => { onOpen = fn; } } }, D);
       const key = k => L["q:keydown"]({ key: k, code: k, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, preventDefault() {} });
       return { E, calls, out, key, pasted: v => { put = v; },
-        open: async o => { onOpen(J5(Object.assign({ rows: [R("a")], words: { rwSpelling: "Fix spelling" }, chords: {}, lang: "en", langs: 1 }, o || {}))); await tick(2); },
+        open: async o => { onOpen(J5(Object.assign({ rows: [R("a")], words: { rwSpelling: "Fix spelling" }, chords: {}, lang: "en", langs: 1, conv: "c1", name: "Anna", win: "4242" }, o || {}))); await tick(2); },
         type: async text => { E.q.value = text; L["q:input"](); await tick(2); },
         spell: async () => { L["rw:click"]({ target: { closest: () => ({ getAttribute: () => "0" }) } }); await tick(2); } };
     };
@@ -2265,6 +2286,23 @@ try {
     const d6 = draftRun();
     await d6.open(); await d6.type("sorry for the wait"); await d6.open({ forget: true }); await d6.open();
     check(d6.E.q.value === "", "dr6 told to forget, as at a sign-out, it lets it go: " + J5(d6.E.q.value));
+    const d7 = draftRun();
+    await d7.open(); await d7.type("sorry for the wait");
+    const d7other = [];
+    for (const o of [{ conv: "c2" }, { name: "Bella" }, { win: "5151" }, { conv: "" }]) { await d7.open(o); d7other.push(d7.E.q.value); }
+    await d7.open();
+    check(d7other.join("") === "" && d7.E.q.value === "sorry for the wait",
+      "dr7 it comes back only in the same window, conversation and customer, and in none of them where the conversation cannot be told: " + J5([d7other, d7.E.q.value]));
+    const d8 = draftRun();
+    await d8.open(HOST); await d8.type("sory for the wait"); await d8.spell(); await d8.open(Object.assign({ win: null }, HOST));
+    const d8face = { box: d8.E.q.value, out: d8.out.textContent };
+    d8.key("Enter"); await tick(2);
+    check(d8face.box === "sory for the wait" && !d8face.out && !d8.calls.some(c => c.indexOf("put ") === 0),
+      "dr8 where the window cannot be told, the typed words come back and no paraphrase made of them: " + J5({ d8face, calls: d8.calls }));
+    const d9 = draftRun();
+    await d9.open(HOST); await d9.type("sory for the wait"); await d9.spell(); d9.pasted("copied"); d9.key("Enter"); await tick(2); await d9.open(HOST);
+    check(d9.calls.indexOf("put A better sentence.") > -1 && d9.E.q.value === "",
+      "dr9 a paraphrase left on the clipboard for Ctrl+V is used, so neither comes back: " + J5({ box: d9.E.q.value, calls: d9.calls }));
   }
 
   /* cr29: AFTER A REFUSAL THE LIST IS THE ONE THAT STOOD, DRAWN AGAIN: at rest, a search, the resting list behind selected words, or a suggestion's
@@ -3005,7 +3043,7 @@ try {
   }
   /* THE PASTE IS STARTED FROM TWO PLACES: the copy, right after its clipboard write, and Enter after a reword, so no other handler presses a key. */
   const pasteNames = (shellBare.match(/\bcaretPaste\b/g) || []).length;
-  const pasteAfterWrite = /const held=await clipTake\(pickClipText\(v\.text,process\.platform\),\(\)=>pickStands\(press\)\);if\(!pickStands\(press\)\)return false;if\(!held\)return\{say:String\(pickSaid&&pickSaid\.refused\|\|""\)\};if\(v\.took\)askDesk\("took",v\.took\);caretPaste\(pickTarget,showPickNote\);hidePicker\(true\);/.test(shellCode);
+  const pasteAfterWrite = /const held=await clipTake\(pickClipText\(v\.text,process\.platform\),\(\)=>pickStands\(press\)\);if\(!pickStands\(press\)\)return false;if\(!held\)return held===null\?false:\{say:String\(pickSaid&&pickSaid\.refused\|\|""\)\};if\(v\.took\)askDesk\("took",v\.took\);caretPaste\(pickTarget,showPickNote\);hidePicker\(true\);/.test(shellCode);
   /* And Enter after a reword, only once the selection read again is the opening's. */
   const pasteAfterSame = /const same=!!\(got&&got\.words\)&&now===target&&lf\(got\.words\)===lf\(was\);if\(same\)\{pickKeptOut="";caretPaste\(target,pasted=>\{free\(\);showPickNote\(pasted\)\}\)\}else\{free\(\);showPickNote\(false\)\}/.test(shellCode);
   check(pasteNames === 3 && pasteAfterWrite && pasteAfterSame,
@@ -3253,8 +3291,8 @@ try {
   TB.initTabs();
   const whoTab = pickAnswer("who", { name: "Jan Kowalski" });
   const tabNow = TB.activeTabName();
-  check(whoTab && whoTab.who === tabNow && tabNow === "Jan" && !/Anna/.test(tabNow),
-    "1u with a conversation open, the picker's answer is that conversation's own label, which now carries the name (the first name, as a tab shows it): " + JSON.stringify([whoTab && whoTab.who, tabNow]));
+  check(whoTab && whoTab.who === tabNow && tabNow === "Jan" && !/Anna/.test(tabNow) && !!whoTab.conv && whoTab.conv === TB.tabs[0].conv,
+    "1u with a conversation open, the picker's answer is that conversation's own id and label, which now carries the name (the first name, as a tab shows it): " + JSON.stringify([whoTab && whoTab.who, tabNow]));
   pickAnswer("who", { name: "Anna Nowak" });
 
   /* A SCREEN TAB IN FRONT IS NOT THE CONVERSATION: the picker reads and writes the record of the conversation in hand. */

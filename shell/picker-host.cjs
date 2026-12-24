@@ -136,8 +136,12 @@ function pickPage() {
      opening with nothing new selected. `inBox`: the box holds it now; `over` is what stood selected while it was typed. */
   const DRAFT_MS = 10 * 60 * 1000;
   let draft = null, inBox = false, over = "";
+  /* The window the shell named for this opening, and the desk's conversation and customer in hand. What was typed comes back only
+     where all of them match, and with no window to go by only the typed words do: it may be another customer's. */
+  let winAt = "", convAt = "", custAt = "";
+  const sameHand = () => !!draft && !!convAt && draft.conv === convAt && draft.cust === custAt;
   const holdDraft = () => {
-    if (q.value.trim()) { draft = { text: q.value, over: over, at: Date.now(), rw: null }; inBox = true; }
+    if (q.value.trim()) { draft = { text: q.value, over: over, at: Date.now(), rw: null, win: winAt, conv: convAt, cust: custAt }; inBox = true; }
     else if (inBox) { draft = null; inBox = false; }
   };
   const draftDone = () => { if (inBox) { draft = null; inBox = false; } };
@@ -477,6 +481,9 @@ function pickPage() {
     if (!who || closing || typeof P.who !== "function" || (again !== true && (who.hidden || who.value === sent))) return;
     sent = who.value;
     const name = sent, was = q.value, mine = ++asked, turn = turns;
+    /* A customer named while the words stand in the box is the one they were typed for. */
+    if (inBox && sameHand() && !draft.cust) draft.cust = name;
+    custAt = name;
     P.who(name, was).then(text => {
       if (turn !== turns) return;
       let o = {};
@@ -594,7 +601,7 @@ function pickPage() {
       if (mine !== rwN) return;
       if (r && r.ok === true && typeof r.text === "string" && r.text) {
         rwOut = r.text; rwSaid = rwSay(words.rwAfter);
-        if (inBox && draft && draft.text === rwWords) { draft.at = Date.now(); draft.rw = { on: rwOn, to: rwTo, out: rwOut, said: rwSaid }; }
+        if (inBox && sameHand() && draft.text === rwWords) { draft.at = Date.now(); draft.rw = { on: rwOn, to: rwTo, out: rwOut, said: rwSaid }; }
         if (rwMode === "only" && typeof P.grow === "function") P.grow();
       } else {
         rwOn = null; rwOut = "";
@@ -617,7 +624,7 @@ function pickPage() {
     rwN++;
     /* A put the clipboard would not take is said in the foot, the result still standing. */
     Promise.resolve(P.put(rwOut)).then(a => {
-      if (a === true) draftDone();
+      if (a === true || a === "copied") draftDone();
       else if (a && typeof a.say === "string") { note = a.say; paint(); }
     });
   }
@@ -948,6 +955,8 @@ function pickPage() {
   };
   /* `kept`: something was typed or asked since, so the box keeps its words and its focus. */
   const paintOpen = (o, fresh, kept) => {
+    if (o.conv != null) convAt = String(o.conv);
+    if (o.name != null) custAt = String(o.name);
     if (o.words) {
       words = o.words;
       if (langBtn && words.langTitle) langBtn.title = words.langTitle;
@@ -1027,6 +1036,8 @@ function pickPage() {
     chords = o.chords || {};
     chosen = typeof o.selected === "string" ? o.selected : ""; /* plant:pick-selected-box */
     over = chosen;
+    winAt = o.win ? String(o.win) : "";
+    convAt = ""; custAt = "";
     mayEdit = o.editable === true ? true : o.editable === false ? false : null;
     reword = o.reword && typeof o.reword.host === "string" && o.reword.host ? { host: o.reword.host } : null;
     rwMode = !reword ? "" : chosen && mayEdit === true ? "only" : chosen && mayEdit === false ? "" : "foot"; /* plant:pick-reword-mode */
@@ -1041,7 +1052,7 @@ function pickPage() {
     wait(0);
     paintOpen(o, false);
     if (draft && Date.now() - draft.at >= DRAFT_MS) draft = null;
-    if (draft && rwMode !== "only" && (!chosen || chosen === draft.over)) restoreDraft();
+    if (draft && rwMode !== "only" && (!chosen || chosen === draft.over) && sameHand() && !(draft.win && winAt && draft.win !== winAt)) restoreDraft();
     P.ready(paintTour(o.tour));
   });
   /* The box, its rows and the paraphrase made of it, as they were left. */
@@ -1050,7 +1061,7 @@ function pickPage() {
     paintSel();
     findBox();
     const rw = draft.rw;
-    if (rw && rwMode === "foot") { rwOn = rw.on; rwTo = rw.to; rwWords = draft.text; rwOut = rw.out; rwSaid = rw.said; paintRw(); }
+    if (rw && rwMode === "foot" && winAt && draft.win === winAt) { rwOn = rw.on; rwTo = rw.to; rwWords = draft.text; rwOut = rw.out; rwSaid = rw.said; paintRw(); }
   }
   q.addEventListener("input", () => {
     note = "";

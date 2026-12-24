@@ -260,6 +260,8 @@ function getTabOrder(){
 }
 /* The conversation in front as its tab is named, from the name typed in it now. */
 function getActiveTabId(){ return activeTabId; }
+// The conversation in front, which a cleared tab replaces.
+function activeConv(){ const tb=tabs.find(x=>x.id===activeTabId); return tb ? String(tb.conv||"") : ""; }
 function activeTabName(){
   const i=tabs.findIndex(x=>x.id===activeTabId);
   if(i<0) return "";
@@ -2090,7 +2092,7 @@ export {
   getActiveTabId,
   tabSaveTimer,
   tabInsertAnimating,
-  tabLabel, TAB_FLOOR_W, reopenClosedTab, closeAllTabs, dropConversations, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, betweenConversations, closeTabById, closeOtherTabs, closedTabCount, activeTabName, withConversation, forThisConversation, frontConversation, stepConversation,
+  tabLabel, TAB_FLOOR_W, reopenClosedTab, closeAllTabs, dropConversations, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, betweenConversations, closeTabById, closeOtherTabs, closedTabCount, activeConv, activeTabName, withConversation, forThisConversation, frontConversation, stepConversation,
   beginTabRename, finishTabRename, cancelTabRename, clearTabRename, moveTab, getTabOrder, tabOrder,
   drawTabList, syncTabList, openTabList, closeTabList, wireTabListBeforeOpen
 };

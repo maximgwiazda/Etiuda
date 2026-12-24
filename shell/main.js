@@ -16421,16 +16421,19 @@ function caretSelection(at) {
   });
 }
 /* THE CLIPBOARD IS READ BACK: a write fails without a word while another program holds it, and Ctrl+V would then put its old
-   text in the chat. True once it reads as `text`, line ends aside; written again while `stands` answers true. */
-const CLIP_TRIES = 7, CLIP_STEP_MS = 50;
+   text in the chat. True once it reads as `text`, line ends aside; read a few times before it is written again, while `stands`
+   answers true. Null where a later copy began meanwhile: this one stops, so its text never lands over the newer one. */
+const CLIP_LOOKS = 13, CLIP_STEP_MS = 25, CLIP_LOOKS_A_WRITE = 3;
+let clipSeq = 0;
 async function clipTake(text, stands) {
-  const lf = s => String(s).replace(/\r\n/g, "\n");
-  for (let n = 1; n <= CLIP_TRIES; n++) {
+  const lf = s => String(s).replace(/\r\n/g, "\n"), mine = ++clipSeq;
+  for (let n = 0; n < CLIP_LOOKS; n++) {
     try {
-      clipboard.writeText(text);
+      if (n % CLIP_LOOKS_A_WRITE === 0) clipboard.writeText(text);
       if (lf(clipboard.readText()) === lf(text)) return true;
     } catch { /* held by another program */ }
-    if (n < CLIP_TRIES) await new Promise(go => setTimeout(go, CLIP_STEP_MS));
+    if (n < CLIP_LOOKS - 1) await new Promise(go => setTimeout(go, CLIP_STEP_MS));
+    if (mine !== clipSeq) return null;
     if (stands && !stands()) return false;
   }
   return false;
@@ -16607,17 +16610,21 @@ ipcMain.handle("etiuda:pick-put", (e, shown) => {
     if (!pickStands(press)) return false;
     const held = await clipTake(text, () => pickStands(press));
     if (!pickStands(press)) return false;
-    if (!held) { if (n === pickRewordN) pickReworded = kept; return { say: String((pickSaid && pickSaid.refused) || "") }; }
+    if (!held) {
+      if (n === pickRewordN) pickReworded = kept;
+      return held === null ? false : { say: String((pickSaid && pickSaid.refused) || "") };
+    }
     const free = holdPasted(REWORD_PUT_WAIT_MS + CARET_SELECTION_MS + CARET_FREE_MS);
     hidePicker(true);
     const lf = s => String(s || "").replace(/\r\n/g, "\n");
-    if (!was || !target) { free(); showPickNote(false); return false; }
+    /* "copied": the result is on the clipboard for Ctrl+V, and so has been used. */
+    if (!was || !target) { free(); showPickNote(false); return "copied"; }
     let now = null;
     return new Promise(done => setTimeout(done, REWORD_PUT_WAIT_MS)).then(() => caretSelection(w => { now = w; })).then(got => {
       if (press !== pickPress) { free(); return false; }
       const same = !!(got && got.words) && now === target && lf(got.words) === lf(was); /* plant:reword-put-same */
       if (same) { pickKeptOut = ""; caretPaste(target, pasted => { free(); showPickNote(pasted); }); } else { free(); showPickNote(false); }
-      return same;
+      return same || "copied";
     });
   }).finally(() => { if (pickCopyOut === press) pickCopyOut = 0; });
 });
@@ -16824,6 +16831,7 @@ function pickWithClip(press, which, text, selected, editable) {
         const win = pickWin;
         pickTour = !!open.tour; pickTourAdd = 0; pickTourGo = "";
         const drawn = new Promise(done => { pickShown = done; setTimeout(done, 300); });
+        open.win = pickTarget; /* what was typed into the picker is restored only in the window it was typed for */
         win.webContents.send("etiuda:pick-open", JSON.stringify(open));
         const asked = Promise.race([which, new Promise(done => setTimeout(done, CARET_WAIT_MS))]);
         return Promise.all([drawn, asked]).then(() => {
@@ -16884,7 +16892,7 @@ ipcMain.handle("etiuda:pick-copy", (e, what) => {
     if (v && typeof v.text === "string") {
       const held = await clipTake(pickClipText(v.text, process.platform), () => pickStands(press));
       if (!pickStands(press)) return false;
-      if (!held) return { say: String((pickSaid && pickSaid.refused) || "") };
+      if (!held) return held === null ? false : { say: String((pickSaid && pickSaid.refused) || "") };
       if (v.took) askDesk("took", v.took);
       caretPaste(pickTarget, showPickNote);
       hidePicker(true);

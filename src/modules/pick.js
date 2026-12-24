@@ -24,7 +24,7 @@ import { CONTENT_LANGS, intentCount, nextContentLang } from "./content-model.js"
 import { intentIdAt, intentIdxOfId, intentIsAway } from "./intent-id.js";
 import { pickIntent } from "./intent-pick.js";
 import { buildSuggestModel } from "./clip-suggest.js";
-import { activeTabName, frontConversation, getActiveTabId, stepConversation, withConversation } from "./tabs.js";
+import { activeConv, activeTabName, frontConversation, getActiveTabId, stepConversation, withConversation } from "./tabs.js";
 import { tourHeardPick, tourPickBubble, tourPickGo } from "./tour.js";
 import { hooks } from "./hooks.js";
 import { dockNow } from "./next-dock.js";
@@ -463,7 +463,7 @@ function pickOp(op,a){
     try{ tourHeardPick(); }catch(e){}
     const paxVal=pickDeskPax();
     const curEpoch = suggestEpoch();
-    const out=Object.assign({look:pickLook(), words:pickWords(), chords:pickChords(), last:pickLastRow(), who:activeTabName(), name:paxVal, lang:lang, langs:CONTENT_LANGS.length, picked:intentIdxs.map(i=>intentIdAt(i)), epoch:curEpoch, ai:eAiOn()}, pickFound(""));
+    const out=Object.assign({look:pickLook(), words:pickWords(), chords:pickChords(), last:pickLastRow(), who:activeTabName(), conv:activeConv(), name:paxVal, lang:lang, langs:CONTENT_LANGS.length, picked:intentIdxs.map(i=>intentIdAt(i)), epoch:curEpoch, ai:eAiOn()}, pickFound(""));
     const tour=tourPickBubble();
     if(tour) out.tour=tour;
     if(a.profiles || (a.epoch !== undefined && a.epoch !== curEpoch)){
@@ -493,7 +493,7 @@ function pickOp(op,a){
     if(!isSelected){ bumpSuggest(pack); saveStats(); }
     const paxVal=pickDeskPax();
     const picked=intentIdxs.map(i=>intentIdAt(i));
-    return withIndex(Object.assign({who:activeTabName(), name:paxVal, lang:lang, langs:CONTENT_LANGS.length, last:pickLastRow(), picked:picked}, pickFound("")), "");
+    return withIndex(Object.assign({who:activeTabName(), conv:activeConv(), name:paxVal, lang:lang, langs:CONTENT_LANGS.length, last:pickLastRow(), picked:picked}, pickFound("")), "");
   }
   /* THE REPLIES OF A SUGGESTION, LOOKED AT AND NOT TAKEN: the rows the window would show once it were taken, found
      with the intent borrowed for the length of the lookup and given back as it was. Nothing is picked, selected,
@@ -505,18 +505,18 @@ function pickOp(op,a){
   }
   if(op==="tab"){
     const paxVal=pickDeskPax();
-    const out=Object.assign({words:pickWords(), who:activeTabName(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound(""));
+    const out=Object.assign({words:pickWords(), who:activeTabName(), conv:activeConv(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound(""));
     if(a.id==="tabNew") out.fresh=true;
     return withIndex(out, "");
   }
   if(op==="who"){
     const paxVal=pickDeskPax(String(a.name==null?"":a.name));
-    return withIndex(Object.assign({who:activeTabName(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound(a.q)), a.q);
+    return withIndex(Object.assign({who:activeTabName(), conv:activeConv(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound(a.q)), a.q);
   }
   if(op==="lang"){
     if(CONTENT_LANGS.length>1) setLang(nextContentLang(lang));
     const paxVal=pickDeskPax();
-    return withIndex(Object.assign({words:pickWords(), who:activeTabName(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound("")), "");
+    return withIndex(Object.assign({words:pickWords(), who:activeTabName(), conv:activeConv(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound("")), "");
   }
   if(op==="tour"){ try{ tourPickGo(String(a.go||"")); }catch(e){} return {ok:1}; }
   if(op==="find") return pickFound(a.q);
