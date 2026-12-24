@@ -171,9 +171,9 @@ const shot = (w, inked) => {
     ok: end.on === onto.canvas && (n === 1 || (laid.length === n && laid.every(l => l.how === "lighter") && Math.abs(laid.reduce((a, l) => a + l.share, 0) - 1) < 1e-9))
       && fl.paints.every(p => p.px === w && p.turn === 0.4 && p.on !== onto.canvas) && end.from.w >= w + 2 && end.from.w < w + 68 };
 };
-const legs = [shot(450, 0), shot(160, 0), shot(120, 0), shot(80, 0), shot(60, 0.25), shot(38, 1)];
+const legs = [shot(450, 0), shot(240, 0), shot(80 * Math.sqrt(3), 0), shot(80, 0), shot(60, 0.25), shot(38, 1)];
 check(legs.map(l => l.of).join(" | ") === "lines own 1 | lines own 1 | lines own 0.5, solid own 0.5 | solid own 1 | solid own 0.75, solid ink 0.25 | solid ink 1" && legs.every(l => l.ok),
-  "441m in the flight the mark is fine lines from 160 real pixels, the solid under 80, both by shares between, and becomes the header's ink by shares, added up on a canvas its own size: "
+  "441m in the flight the mark is fine lines from 240 real pixels, the solid under 80, both by shares between, and becomes the header's ink by shares, added up on a canvas its own size: "
   + legs.map(l => l.of).join(" | "));
 
 /* The page: one header mark, the still marks where they belong, and nothing left of a mark drawn in markup. */
