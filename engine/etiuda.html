@@ -10755,6 +10755,7 @@ What is typed here stays in this browser.`;
     "this desk": "to stanowisko",
     "Waiting for the team leader to accept this desk.": "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu.",
     "This catalog belongs to a team. It opens here automatically once this desk joins at the team leader's invitation.": "Ten katalog należy do zespołu. Otworzy się tu automatycznie, gdy stanowisko dołączy na zaproszenie lidera zespołu.",
+    "This catalog belongs to a team. Once this desk joins at the team leader's invitation, Etiuda Desk asks whether to load it.": "Ten katalog należy do zespołu. Gdy stanowisko dołączy na zaproszenie lidera zespołu, Etiuda Desk zapyta, czy go wczytać.",
     "Ask to join": "Poproś o dołączenie",
     "Join a team": "Dołącz do zespołu",
     "Join this team?": "Dołączyć do tego zespołu?",
@@ -10834,7 +10835,7 @@ What is typed here stays in this browser.`;
     "Joining the team": "Dołączanie do zespołu",
     "The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.": "Katalog zespołu jest gotowy do użycia. To, co ten komputer wysyła do lidera zespołu, poczeka tutaj do najbliższego otwarcia Studia lidera.",
     "Waiting for the team leader to accept this desk. The team's catalog then opens automatically.": "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalog zespołu otworzy się wtedy automatycznie.",
-    "Waiting for the team leader to accept this desk. Etiuda Desk then asks whether to load the team's catalog.": "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Etiuda Desk zapyta wtedy, czy wczytać katalog zespołu.",
+    "Waiting for the team leader to accept this desk. Etiuda Desk will then ask whether to load the team's catalog.": "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Etiuda Desk zapyta wtedy, czy wczytać katalog zespołu.",
     "Team": "Zespół",
     "the team leader": "lidera zespołu",
     "{NAME}, asked {WHEN}": "{NAME}, prośba {WHEN}",
@@ -10862,6 +10863,7 @@ What is typed here stays in this browser.`;
     "The licence's owner and administrators, and the leader of a team this account joins or asks to join, see its name, email address and picture. Other team leaders and people on the same team see the name only.": "Imię, nazwisko, adres e-mail i zdjęcie z tego konta widzą właściciel i administratorzy licencji oraz lider zespołu, do którego konto należy lub prosi o przyjęcie. Pozostali liderzy i osoby z tego samego zespołu widzą tylko imię i nazwisko.",
     "If the account has no licence, signing in starts a 14-day trial.": "Jeśli konto nie ma licencji, logowanie rozpoczyna 14-dniowy okres próbny.",
     "A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically.": "Tutaj pojawia się zaproszenie od lidera zespołu. Jeśli konto należy już do zespołu, katalog zespołu otworzy się automatycznie.",
+    "A team leader's invitation appears here. If the account is already on a team, Etiuda Desk asks whether to load its catalog.": "Tutaj pojawia się zaproszenie od lidera zespołu. Jeśli konto należy już do zespołu, Etiuda Desk zapyta, czy wczytać katalog zespołu.",
     "The licence works on up to three computers signed in to this account. Signing out on one makes its place available.": "Licencja działa na najwyżej trzech komputerach zalogowanych na to konto. Wylogowanie na jednym z nich zwalnia jego miejsce.",
     "Sign in with a work Microsoft account. The organisation's IT department decides who uses Etiuda.": "Należy zalogować się służbowym kontem Microsoft. O tym, kto korzysta z Etiudy, decyduje dział IT organizacji.",
     "One person, up to three computers. Shared computers count as one.": "Jedna osoba, najwyżej trzy komputery. Komputery współdzielone liczą się jako jeden.",
@@ -11134,6 +11136,7 @@ What is typed here stays in this browser.`;
     "The team no longer includes this desk": "To stanowisko nie należy już do zespołu",
     "{TEAM} no longer includes this desk": "To stanowisko nie należy już do zespołu {TEAM}",
     "The catalog opens automatically once the team leader accepts this desk again.": "Katalog otworzy się automatycznie, gdy lider zespołu ponownie przyjmie to stanowisko.",
+    "The team's catalog is listed in the Library once the team leader accepts this desk again.": "Katalog zespołu pojawi się na liście w Bibliotece, gdy lider zespołu ponownie przyjmie to stanowisko.",
     /* The copywriter's words. */
     "This desk is no longer a member of the team. Ask the team leader to admit it again.": "To stanowisko nie należy już do zespołu. Należy poprosić lidera zespołu o ponowne przyjęcie.",
     /* The copywriter's words. */
@@ -11158,6 +11161,7 @@ What is typed here stays in this browser.`;
     "This catalog is no longer private: the team leader can now see it, its content and this desk's changes to it.": "Ten katalog nie jest już prywatny: lider zespołu może teraz widzieć ten katalog, jego treść i zmiany wprowadzone w nim na tym stanowisku.",
     "Newest revision {E}, published {WHEN}. Team message: {AGE}.": "Najnowsza wersja {E}, opublikowana {WHEN}. Wiadomość zespołu: {AGE}.",
     "No revision is published for this team yet. The first opens here automatically.": "Ten zespół nie ma jeszcze opublikowanej wersji. Pierwsza otworzy się tu automatycznie.",
+    "No revision is published for this team yet. Etiuda Desk asks whether to load the first one.": "Ten zespół nie ma jeszcze opublikowanej wersji. Etiuda Desk zapyta, czy wczytać pierwszą.",
     /* The copywriter's words, board 989: a network that refuses the relay's push socket, on the team's row and its hover. */
     "On this network the team's updates arrive about once a minute, not live.": "W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.",
     "This network blocks the live connection. Etiuda Desk checks for updates about once a minute instead.": "Ta sieć blokuje połączenie na żywo. Etiuda Desk sprawdza aktualizacje mniej więcej co minutę.",
@@ -23136,7 +23140,10 @@ What is typed here stays in this browser.`;
     if (changed === true || JSON.stringify(joinNow) !== was) paintJoin();
     syncOrderKnown();
     if (arrivedHeard) arrivedHeard(arrived || joinComesNow());
-    if (comesHeard) comesHeard(comes && keepsOwnCatalog() && ![arrived, order].some((x) => x && x.team === comes.team) ? { team: String(comes.team), file: comes.file } : null);
+    if (comesHeard) comesHeard(
+      comes && keepsOwnCatalog() && ![arrived, order].some((x) => x && x.team === comes.team) ? { team: String(comes.team), file: comes.file } : null,
+      Array.isArray(s.leads) ? joinNow.leads.filter((l) => !l.removed && !l.off).map((l) => l.team) : null
+    );
     if (JSON.stringify(joinNow) !== was || s.joined && s.joined.file) teamContent();
     return joinNow;
   }
@@ -23299,7 +23306,7 @@ What is typed here stays in this browser.`;
       };
       let relayWait = t("The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.");
       if (j.invite.open !== true) relayWait = t("Waiting for the team leader to accept this desk. The team's catalog then opens automatically.");
-      if (j.invite.open !== true && keepsOwnCatalog()) relayWait = t("Waiting for the team leader to accept this desk. Etiuda Desk then asks whether to load the team's catalog.");
+      if (j.invite.open !== true && keepsOwnCatalog()) relayWait = t("Waiting for the team leader to accept this desk. Etiuda Desk will then ask whether to load the team's catalog.");
       return {
         title: joiningTitle,
         line: j.invite.relay ? relayWait : t("Waiting for the team leader to accept this desk."),
@@ -23333,9 +23340,10 @@ What is typed here stays in this browser.`;
         body: "",
         acts
       };
-      return { title, line: t("The catalog opens automatically once the team leader accepts this desk again."), body: "", acts };
+      const again = keepsOwnCatalog() ? t("The team's catalog is listed in the Library once the team leader accepts this desk again.") : t("The catalog opens automatically once the team leader accepts this desk again.");
+      return { title, line: again, body: "", acts };
     }
-    const line = t("This catalog belongs to a team. It opens here automatically once this desk joins at the team leader's invitation.");
+    const line = keepsOwnCatalog() ? t("This catalog belongs to a team. Once this desk joins at the team leader's invitation, Etiuda Desk asks whether to load it.") : t("This catalog belongs to a team. It opens here automatically once this desk joins at the team leader's invitation.");
     return {
       title: t("{FILE} is sealed for its team").split("{FILE}").join(s ? s.file : ""),
       line,
@@ -37260,7 +37268,7 @@ What is typed here stays in this browser.`;
       t("The sign-in is checked at etiuda.dev."),
       t("The licence's owner and administrators, and the leader of a team this account joins or asks to join, see its name, email address and picture. Other team leaders and people on the same team see the name only."),
       t("If the account has no licence, signing in starts a 14-day trial."),
-      t("A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically.")
+      keepsOwnCatalog() ? t("A team leader's invitation appears here. If the account is already on a team, Etiuda Desk asks whether to load its catalog.") : t("A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically.")
     ];
   }
   function doorMoreLabel(open2) {
@@ -41633,7 +41641,7 @@ What is typed here stays in this browser.`;
   }
   function fileUnlisted() {
     const held2 = storedCatalog();
-    return !!(held2 && held2.id && nsGet("CatalogFile") && eUnlisted(String(held2.id)));
+    return !!(held2 && held2.id && nsGet("CatalogFile") && eUnlisted(String(held2.id))) && !(nsGet("Sample") === "1" && sampleUntouched());
   }
   function keepOutgoing(always) {
     const held2 = storedCatalog(), id = held2 ? String(held2.id || "") : "", keep = always === true || teamLeads().some((l) => l.removed || l.off);
@@ -46134,7 +46142,6 @@ What is typed here stays in this browser.`;
   }
   onTeamArrived(teamArrived);
   var ASK_KEY = "eTeamCatalogAsk";
-  var askCats = /* @__PURE__ */ new Map();
   var askedNow = /* @__PURE__ */ new Set();
   var askTimer = 0;
   var askBusy = false;
@@ -46151,12 +46158,16 @@ What is typed here stays in this browser.`;
     all[team] = file;
     lsSet(ASK_KEY, JSON.stringify(all));
   }
-  function teamCatalogComes(c) {
-    const all = c && askStore();
-    if (c && all[c.team] !== "" && all[c.team] !== c.file) {
-      askNote(c.team, c.file);
-      askCats.delete(c.team);
+  function teamCatalogComes(c, on) {
+    const all = askStore(), gone = on ? Object.keys(all).filter((k) => !on.includes(k)) : [];
+    if (gone.length) {
+      for (const k of gone) {
+        delete all[k];
+        askedNow.delete(k);
+      }
+      lsSet(ASK_KEY, JSON.stringify(all));
     }
+    if (c && all[c.team] !== "" && all[c.team] !== c.file) askNote(c.team, c.file);
     if (!askTimer) askTeamCatalog();
   }
   function askLater(ms) {
@@ -46167,46 +46178,67 @@ What is typed here stays in this browser.`;
     }, ms);
     if (askTimer && askTimer.unref) askTimer.unref();
   }
+  function askRead(file) {
+    return Promise.all([eReadCatalogFile(file, "", false, true), eCatalogFiles()]).then(([got]) => ({ got, c: got && got.text ? parseCatalogFile(got.text) : null })).catch(() => ({ got: null, c: null }));
+  }
+  function askWaits() {
+    return !atGap() || offerUp() || !!document.getElementById("mgCatList");
+  }
   function askTeamCatalog() {
     const all = askStore(), team = Object.keys(all).find((k) => all[k] && !askedNow.has(k) && teamLeads().some((l) => l.team === k && !l.removed && !l.off));
     if (!team || askBusy) return;
-    const file = all[team], c = askCats.get(team), held2 = storedCatalog(), done = () => askNote(team, "");
-    if (!c) {
-      askBusy = true;
-      Promise.all([eReadCatalogFile(file, "", false, true), eCatalogFiles()]).then(([got]) => got && got.text ? parseCatalogFile(got.text) : null).catch(() => null).then((r) => {
-        askBusy = false;
-        if (!r) {
-          askLater(ARRIVE_AGAIN_MS);
-          return;
-        }
-        askCats.set(team, r);
-        askTeamCatalog();
-      });
-      return;
-    }
-    if (held2 && c.id && String(held2.id || "") === String(c.id)) {
-      done();
-      return;
-    }
-    if (!atGap() || offerUp() || document.getElementById("mgCatList")) {
+    if (askWaits()) {
       askLater(GAP_EVERY_MS);
       return;
     }
-    askedNow.add(team);
-    const shown2 = eOfferCatalogDialog(c, {
-      file,
-      foundHtml: eFoundHtml(file, ""),
-      located: true,
-      refusedKey: "CatalogNo",
-      fromList: true,
-      declined: done,
-      accept: (sig2) => {
-        const ok = activateCatalog(c, { sig: sig2, file, fileAt: 0 });
-        if (ok) done();
-        return ok;
+    const file = all[team], done = () => askNote(team, ""), again = () => {
+      askedNow.delete(team);
+      askLater(GAP_EVERY_MS);
+    };
+    askBusy = true;
+    askRead(file).then(({ c }) => {
+      askBusy = false;
+      if (!c) {
+        askLater(ARRIVE_AGAIN_MS);
+        return;
       }
+      const held2 = storedCatalog();
+      if (held2 && c.id && String(held2.id || "") === String(c.id)) {
+        done();
+        return;
+      }
+      if (askWaits()) {
+        askLater(GAP_EVERY_MS);
+        return;
+      }
+      askedNow.add(team);
+      const load = () => askRead(file).then(({ got, c: now }) => {
+        if (!now) {
+          toastRefusal(fileReadLine(file, fileReadCode(got)));
+          again();
+          return;
+        }
+        const sig2 = eCatalogSignature(now);
+        catalogTrust(now);
+        return whenTrusted(now).then(() => {
+          if (!activateCatalog(now, { sig: sig2, file, fileAt: 0 })) return;
+          done();
+          if (sig2 !== eCatalogSignature(c)) leadNotesAsked(now);
+        });
+      });
+      const shown2 = eOfferCatalogDialog(c, {
+        file,
+        foundHtml: eFoundHtml(file, ""),
+        located: true,
+        refusedKey: "CatalogNo",
+        force: true,
+        fromList: true,
+        declined: done,
+        dropped: again,
+        accept: load
+      });
+      if (!shown2) done();
     });
-    if (!shown2) done();
   }
   onTeamComes(teamCatalogComes);
   onHeldOff(heldOff, heldPrintKnown);
@@ -46432,9 +46464,10 @@ What is typed here stays in this browser.`;
   function dropOffersLeft(all) {
     const files = (all || []).filter((f) => f && !f.desk && !f.builtIn);
     if (offerShown && offerShown.src && offerShown.src.fromList && !listingHolds(offerShown.c, offerShown.src.file, files)) {
-      const close = offerShown.close;
+      const close = offerShown.close, dropped = offerShown.src.dropped;
       offerShown = null;
       if (typeof close === "function") close();
+      if (dropped) dropped();
     }
     if (edWaiting2 && edWaiting2.src && edWaiting2.src.fromList && !listingHolds(edWaiting2.c, edWaiting2.src.file, files)) {
       edWaiting2 = null;
@@ -49276,7 +49309,7 @@ What is typed here stays in this browser.`;
       l.otherLead ? teamOtherLeadNote() : l.policy ? t("The organisation's IT sets this desk's team.") : ""
     ];
     if (l.head) notes.push(teamHeadNote(l.head));
-    if (l.awaitsEdition) notes.push(t("No revision is published for this team yet. The first opens here automatically."));
+    if (l.awaitsEdition) notes.push(keepsOwnCatalog() ? t("No revision is published for this team yet. Etiuda Desk asks whether to load the first one.") : t("No revision is published for this team yet. The first opens here automatically."));
     if (l.lapse) notes.push(lapseNote(l.lapse));
     if (l.moveHeld) notes.push(moveHeldNote(l.moveHeld));
     notes.push(...keptApartNotes(l));

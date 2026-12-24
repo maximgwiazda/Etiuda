@@ -1780,6 +1780,7 @@ function deskEnvelopeBody(keysText) {
     + (teamJoin ? ',"teamJoin":' + JSON.stringify(teamJoin) : "")
     + (teamMove ? ',"teamMove":' + JSON.stringify(teamMove) : "")
     + (typeof teamArrive !== "undefined" && teamArrive ? ',"teamArrive":' + JSON.stringify(teamArrive) : "")
+    + (typeof relayCatalogOwed !== "undefined" && relayCatalogOwed ? ',"catalogOwed":' + JSON.stringify(relayCatalogOwed) : "")
     + (moveOwed.length ? ',"moveOwed":' + JSON.stringify(moveOwed) : "")
     + (inUseKept ? ',"inUse":' + JSON.stringify(inUseKept) : "")
     + (ejectOwed ? ',"ejectOwed":' + JSON.stringify(ejectOwed) : "")
@@ -5622,7 +5623,7 @@ let joinTold = false;                           // the lead's answer already que
 /* A RELAY TEAM'S CATALOG OPENS BY ITSELF once this desk holds a key for it, at admission: a view
    names the newest file in the catalog folder sealed for the team at an epoch whose key is kept, once a run, and the page
    loads it where nothing else is open. */
-let relayCatalogOwed = "";                      // a relay team admitted, whose catalog no view has named yet
+let relayCatalogOwed = "";                      // a relay team admitted, whose catalog no view has named yet; kept across a restart
 const relayCatalogNamed = new Set();            // the relay teams whose catalog a view has named this run
 function relayOpenFile(team) {
   const h = teamSealedHere(team);
@@ -5672,7 +5673,7 @@ function relayOpens(j) {
   const file = relayOpenFile(team);
   if (!file) return null;
   relayCatalogNamed.add(team);
-  if (relayCatalogOwed === team) relayCatalogOwed = "";
+  if (relayCatalogOwed === team) { relayCatalogOwed = ""; persistDeskEnvelope(); }
   return { team: team, file: file };
 }
 /* Admitted once this desk keeps a newer key for the team than when it asked, whether or not the Team cover is read: the
@@ -8022,6 +8023,7 @@ function deskFilesRead(written) {
     teamJoin = joinKept(doc && doc.teamJoin);
     teamMove = moveKept(doc && doc.teamMove); /* plant:move-envelope */
     teamArrive = arriveKept(doc && doc.teamArrive);
+    if (doc && typeof doc.catalogOwed === "string" && SEALED_TEAM_RE.test(doc.catalogOwed)) relayCatalogOwed = doc.catalogOwed; /* plant:owed-kept */
     moveOwed = moveOwedKept(doc && doc.moveOwed);
     if (doc && doc.ejectOwed && typeof doc.ejectOwed === "object" && !Array.isArray(doc.ejectOwed)) {
       const o = doc.ejectOwed;
@@ -8651,6 +8653,7 @@ app.on("before-quit", (e) => {
   quitting = true;
   storeAgainStop(); /* plant:store-again-quit */
   try { flushHeldStats(); } catch { /* the last sealed answer stays */ }
+  if (signinOutPress) signinOutPress.end(); /* plant:out-at-quit */
   if (quitDrained || activeWrites.size === 0) return;
   if (e && typeof e.preventDefault === "function") e.preventDefault();
   drainWrites(WRITE_DRAIN_BOUND_MS).catch(() => {}).finally(() => {
@@ -13698,14 +13701,20 @@ async function signinOutSends() {
   if (!left || !left.length) return;
   await storeSendWithin(SIGNOUT_SEND_MS); /* plant:signout-sends */
 }
-/* A second press is the same sign-out. An account no longer the one that pressed is left as it is. */
+/* A second press is the same sign-out; `end` signs out at once, for the send's end or the app's. An account no longer the one that pressed is left as it is. */
 function signinOutPressed() {
   if (!signinOutPress) {
-    const who = storeSeatedWho();
-    signinOutPress = signinOutSends().catch(e => console.error("etiuda: what had not synced could not be sent - " + e.message))
-      .then(() => { signinOutPress = null; return storeSeatedWho() === who ? signinOutNow() : signinView(); });
+    const who = storeSeatedWho(), press = signinOutPress = {};
+    press.said = new Promise((done, failed) => {
+      press.end = () => {
+        if (signinOutPress !== press) return;
+        signinOutPress = null;
+        try { done(storeSeatedWho() === who ? signinOutNow() : signinView()); } catch (e) { failed(e); }
+      };
+    });
+    signinOutSends().catch(e => console.error("etiuda: what had not synced could not be sent - " + e.message)).then(press.end);
   }
-  return signinOutPress;
+  return signinOutPress.said;
 }
 ipcMain.handle("etiuda:signin-out", (e) => {
   if (!fromEngine(e)) return null;
@@ -14858,6 +14867,7 @@ function storeSetAside(begun, owner) {
     /* The catalog loaded on the desk goes aside with the rest (in the copy of desk.json above), so the next account does not see it. */
     if (hasKey("eCatalog")) clear.eCatalog = null; /* plant:aside-catalog */
     if (hasKey("eKeptCatalogs")) clear.eKeptCatalogs = null; /* plant:aside-kept-catalogs */
+  if (hasKey("eTeamCatalogAsk")) clear.eTeamCatalogAsk = null; /* the next account is asked anew */
     for (const k of CATALOG_USE_KEYS) if (hasKey(k)) clear[k] = null; /* plant:aside-catalog-taken */
     for (const k of storeFlagKeys(deskKeys)) clear[k] = null; /* plant:aside-flags */
     for (const k of Object.keys(deskKeys || {})) if (STORE_COUNT_RE.test(k)) clear[k] = null;

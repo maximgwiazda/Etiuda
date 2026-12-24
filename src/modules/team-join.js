@@ -611,7 +611,8 @@ function joinTook(v,changed){
   syncOrderKnown();
   if(arrivedHeard) arrivedHeard(arrived || joinComesNow()); /* plant:join-comes */
   /* One an order brings loads by itself. */
-  if(comesHeard) comesHeard(comes && keepsOwnCatalog() && ![arrived,order].some(x=>x && x.team===comes.team) ? {team:String(comes.team), file:comes.file} : null);
+  if(comesHeard) comesHeard(comes && keepsOwnCatalog() && ![arrived,order].some(x=>x && x.team===comes.team) ? {team:String(comes.team), file:comes.file} : null,
+    Array.isArray(s.leads) ? joinNow.leads.filter(l=>!l.removed && !l.off).map(l=>l.team) : null);
   if(JSON.stringify(joinNow)!==was || (s.joined && s.joined.file)) teamContent();
   return joinNow;
 }
@@ -763,7 +764,7 @@ function joinParts(){
       body:meta, acts:[["cancel",t("Cancel the request")]]};
     let relayWait=t("The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.");
     if(j.invite.open!==true) relayWait=t("Waiting for the team leader to accept this desk. The team's catalog then opens automatically."); /* plant:wait-not-open */
-    if(j.invite.open!==true && keepsOwnCatalog()) relayWait=t("Waiting for the team leader to accept this desk. Etiuda Desk then asks whether to load the team's catalog.");
+    if(j.invite.open!==true && keepsOwnCatalog()) relayWait=t("Waiting for the team leader to accept this desk. Etiuda Desk will then ask whether to load the team's catalog.");
     return {title:joiningTitle,
       line:j.invite.relay?relayWait
         :t("Waiting for the team leader to accept this desk."),
@@ -791,10 +792,13 @@ function joinParts(){
     if(hushLine) return {title:title,
       line:t("This desk is no longer a member of the team. Ask the team leader to admit it again."),
       body:"", acts:acts};
-    return {title:title, line:t("The catalog opens automatically once the team leader accepts this desk again."), body:"", acts:acts};
+    const again=keepsOwnCatalog() ? t("The team's catalog is listed in the Library once the team leader accepts this desk again.")
+      : t("The catalog opens automatically once the team leader accepts this desk again.");
+    return {title:title, line:again, body:"", acts:acts};
   }
   /* A sealed catalog this desk holds no key for is joined through the team's lead: an invitation to the person's address, never a request of the desk's own. */
-  const line=t("This catalog belongs to a team. It opens here automatically once this desk joins at the team leader's invitation.");
+  const line=keepsOwnCatalog() ? t("This catalog belongs to a team. Once this desk joins at the team leader's invitation, Etiuda Desk asks whether to load it.")
+    : t("This catalog belongs to a team. It opens here automatically once this desk joins at the team leader's invitation.");
   return {title:t("{FILE} is sealed for its team").split("{FILE}").join(s?s.file:""),
     line:line, body:"", acts:acts};
 }

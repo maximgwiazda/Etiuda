@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 353;
+const EXPECTED = 356;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -1661,7 +1661,7 @@ async function answerStartCatalogScene(src) {
   T.setWindow({ isDestroyed: () => false, webContents: { send: (ch, text) => { if (ch === "etiuda:desk-synced") told.push(JSON.parse(text)); } } });
   const cat = JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "a-loaded", cards: [], note: "A_LOADED_ONLY" });
   const keptCats = JSON.stringify({ "a-own": { id: "a-own", at: 1, from: "Own.ec", catalog: { id: "a-own", cards: [], note: "A_KEPT_ONLY" } } });
-  T.patchDesk(JSON.stringify({ eCatalog: cat, eKeptCatalogs: keptCats, eTheme: "dark" }));
+  T.patchDesk(JSON.stringify({ eCatalog: cat, eKeptCatalogs: keptCats, eTheme: "dark", eTeamCatalogAsk: "{\"t-x\":\"\"}" }));
   const heldA = T.signinState().held;
   T.signinOutNow();
   seatAnother(T, w, heldA);
@@ -1675,9 +1675,9 @@ async function answerStartCatalogScene(src) {
   const keptGone = told.some(k => Object.prototype.hasOwnProperty.call(k, "eKeptCatalogs") && k.eKeptCatalogs === null);
   const leaked = w.relay.filter(b => b.indexOf("A_LOADED_ONLY") >= 0 || b.indexOf("A_KEPT_ONLY") >= 0).length;
   const ok = !!ans && ans.ok === true && !("eCatalog" in deskAfter) && aside.eCatalog === cat && toldGone && leaked === 0
-    && !("eKeptCatalogs" in deskAfter) && aside.eKeptCatalogs === keptCats && keptGone;
+    && !("eKeptCatalogs" in deskAfter) && aside.eKeptCatalogs === keptCats && keptGone && !("eTeamCatalogAsk" in deskAfter); /* the next account is asked anew */
   return { ok, detail: brief({ okAns: ans && ans.ok, onDesk: "eCatalog" in deskAfter, aside: aside.eCatalog === cat, toldGone, leaked,
-    keptOnDesk: "eKeptCatalogs" in deskAfter, keptAside: aside.eKeptCatalogs === keptCats, keptGone }) };
+    askOnDesk: "eTeamCatalogAsk" in deskAfter, keptOnDesk: "eKeptCatalogs" in deskAfter, keptAside: aside.eKeptCatalogs === keptCats, keptGone }) };
 }
 
 /* (z2r) THE SET-ASIDE TAKES THE FLOORS ASIDE: the revisions this desk was handed under a signing key, which refuse an older edition
@@ -3790,6 +3790,52 @@ async function signoutSendsScene(src) {
   return { ok, detail: brief(res) };
 }
 
+/* (so2) QUITTING WHILE A SIGN-OUT STILL SENDS finishes it at once, so the next start is signed out. */
+async function signoutQuitScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  await roundOf(T);
+  const answers = w.fetch;
+  w.fetch = (u, init) => (String(u).indexOf("/relay/") >= 0 ? new Promise(() => {}) : answers(u, init));
+  T.patchDesk(JSON.stringify({ ePack: packText("a1", "late") }));
+  const t0 = Date.now(), pressed = r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT);
+  await tick();
+  const during = !!T.signinState().held;
+  for (const fn of r.shell.appOn["before-quit"] || []) fn({ preventDefault() {} });
+  const atQuit = !!T.signinState().held, next = boot(src, { ud: UD, world: w, lab: labOf() }).T;
+  const after = !!next.signinState().held;
+  await pressed;
+  const ms = Date.now() - t0, s = T.get().storeSyncing;
+  if (s) s.stop();
+  return { ok: during && !atQuit && !after && ms < 3000, detail: brief({ during, atQuit, after, ms }) };
+}
+
+/* (so3) WHAT THE LAST SEND DID NOT GET OUT stays for the account: another is seated meanwhile, and the account's next sign-in here sends it. */
+async function signoutKeepsScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  await roundOf(T);
+  const two = boot(src, { world: w, held: true, lab: labOf() }), T2 = two.T;
+  T2.branchIdentity(true);
+  await T2.signinRenewNow();
+  if (T2.get().storeFlight) await T2.get().storeFlight;
+  await T2.storeTurn(); await roundOf(T2);
+  const A = { held: T.signinState().held, file: w.file }, B = { held: anotherHeld(A.held), file: null };
+  w.relayDown = true;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1", "late") }));
+  await r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT);
+  const out = !T.signinState().held;
+  w.relayDown = false;
+  await seatOf(T, w, B, UD);
+  await roundOf(T2);
+  const meanwhile = cardsOf(two.UD);
+  await seatOf(T, w, A, UD);
+  await roundOf(T); await T2.storeTurn(); for (let i = 0; i < 3; i++) await roundOf(T2);
+  const res = { out, meanwhile, here: cardsOf(UD), there: cardsOf(two.UD) };
+  for (const x of [T, T2]) { const s = x.get().storeSyncing; if (s) s.stop(); }
+  return { ok: out && meanwhile === "a1" && res.here === "a1,late" && res.there === "a1,late", detail: brief(res) };
+}
+
 /* (sa13) THE DESK'S OWN FOLDER NEVER HOLDS TWO ACCOUNTS' CATALOGS: what A left in it before choosing another goes aside with the rest, B turning
    to it finds none of it, A back finds each catalog in its own folder, and a Reset by B leaves A's and takes B's. */
 async function ownFolderScene(src) {
@@ -4987,6 +5033,8 @@ const LEGS = [
   ["rs5", resetCopyScene, "after a Reset the synced copy comes back with the sign-in on the person's only computer, and what another had not yet taken reaches it; where another holds everything, this one leaves the relay's list"],
   ["rs4", resetUnsentScene, "a Reset's first Confirm sends what waits and goes on once it has arrived; with something known to wait, or where the desk cannot tell, it removes nothing until the person has read which, and then goes on; sync off holds nothing, and a deleted copy is never promised"],
   ["so1", signoutSendsScene, "a press of Sign out sends what has not synced first, for six seconds at most where nothing answers, and waits for nothing with no network or nothing to send; two presses sign out once"],
+  ["so2", signoutQuitScene, "a quit while a sign-out still sends finishes the sign-out at once, and the next start is signed out"],
+  ["so3", signoutKeepsScene, "what a sign-out could not send stays for that account while another is seated, and its next sign-in here sends it"],
   ["rs6", offCopyScene, "sync turned off on the person's only computer keeps its work in reach: on again here as the same one place, on a new computer, and here after a Reset; where another holds everything, this one leaves the relay's list"],
   ["rs7", offUnreadScene, "a computer whose own place cannot be read, or whose catalog the other only names, stays on the relay's list as sync turns off"],
   ["rs10", comeBackScene, "a computer that left the relay's list and came back sends its place again, so with the other turned off a new one still finds everything"],
@@ -5180,6 +5228,7 @@ const PLANTS = [
   ["rs4", swap("  if (left === null || storeAsides(storeSeatedWho()).held || (held.indexOf(\"f:\") >= 0 && here.some(n => !isTheSample(path.join(raw, n))))) return \"unknown\"; /* plant:reset-unknown-waits */\n", ""), "not being able to tell taken as nothing waiting"],
   ["rs4", swap("  if (storeSyncing) await storeSyncing.send(Math.max(0, end - Date.now())); /* plant:reset-sends */\n", ""), "what waits not sent before it is judged"],
   ["so1", swap("  await storeSendWithin(SIGNOUT_SEND_MS); /* plant:signout-sends */\n", ""), "a press of Sign out leaving what has not synced unsent"],
+  ["so2", swap("  if (signinOutPress) signinOutPress.end(); /* plant:out-at-quit */\n", ""), "a quit while a sign-out sends cancels it"],
   ["rs4", swap("read === true && !!who && resetRead === who", "read === true"), "a Confirm taken as read though the shell said nothing of what waits"],
   ["rs6", swap(" return { said: \"stays\" }; /* plant:leave-judged */", " { /* plant:leave-judged */ }"), "sync turned off taking the only copy off the list"],
   ["rs7", swap("    if (!sync.carried(keys.rt, ", "    if (fs.existsSync(storeSyncDir('mirror', keys.rt, 'desks', me.id, STORE_SYNC_FILE)) && !sync.carried(keys.rt, "), "a place that is not there taken as one held elsewhere"],

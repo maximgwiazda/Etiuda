@@ -1141,17 +1141,20 @@ function tryArrive(){
 }
 onTeamArrived(teamArrived);
 /* THE JOINED TEAM'S CATALOG, WHERE ANOTHER STAYS IN USE, is offered by the Replace question between conversations, once for that team.
-   The store holds {team: file} while the question is owed, so a desk closed first asks at its next start, and {team: ""} once answered. */
+   The store holds {team: file} while the question is owed, so a desk closed first asks at its next start, and {team: ""} once answered,
+   for as long as that membership lasts. */
 const ASK_KEY="eTeamCatalogAsk";
-const askCats=new Map(), askedNow=new Set();
+const askedNow=new Set();
 let askTimer=0, askBusy=false;
 function askStore(){
   try{ const v=JSON.parse(lsGet(ASK_KEY)||"{}"); return v && typeof v==="object" && !Array.isArray(v) ? v : {}; }catch(e){ return {}; }
 }
 function askNote(team,file){ const all=askStore(); all[team]=file; lsSet(ASK_KEY,JSON.stringify(all)); }
-function teamCatalogComes(c){
-  const all=c && askStore();
-  if(c && all[c.team]!=="" && all[c.team]!==c.file){ askNote(c.team,c.file); askCats.delete(c.team); }
+/* `on` is the teams this desk is on, or null where the view does not say. */
+function teamCatalogComes(c,on){
+  const all=askStore(), gone=on ? Object.keys(all).filter(k=>!on.includes(k)) : [];
+  if(gone.length){ for(const k of gone){ delete all[k]; askedNow.delete(k); } lsSet(ASK_KEY,JSON.stringify(all)); } /* plant:ask-membership */
+  if(c && all[c.team]!=="" && all[c.team]!==c.file) askNote(c.team,c.file);
   if(!askTimer) askTeamCatalog();
 }
 function askLater(ms){
@@ -1159,29 +1162,41 @@ function askLater(ms){
   askTimer=setTimeout(()=>{ askTimer=0; askTeamCatalog(); },ms);
   if(askTimer && askTimer.unref) askTimer.unref();
 }
+/* The file as it stands now. The listing is asked for with it: what is kept when this one is taken is judged by it. */
+function askRead(file){
+  return Promise.all([eReadCatalogFile(file,"",false,true), eCatalogFiles()])
+    .then(([got])=>({got:got, c:got && got.text ? parseCatalogFile(got.text) : null})).catch(()=>({got:null, c:null}));
+}
+/* An open Library lists it with its own Load. */
+function askWaits(){ return !atGap() || offerUp() || !!document.getElementById("mgCatList"); }
 function askTeamCatalog(){
   const all=askStore(), team=Object.keys(all).find(k=>all[k] && !askedNow.has(k) && teamLeads().some(l=>l.team===k && !l.removed && !l.off));
   if(!team || askBusy) return;
-  const file=all[team], c=askCats.get(team), held=storedCatalog(), done=()=>askNote(team,"");
-  if(!c){
-    askBusy=true;
-    /* The listing is asked for with the file: what is kept when this one is taken is judged by it. */
-    Promise.all([eReadCatalogFile(file,"",false,true), eCatalogFiles()]).then(([got])=>got && got.text ? parseCatalogFile(got.text) : null)
-      .catch(()=>null).then(r=>{
-        askBusy=false;
-        if(!r){ askLater(ARRIVE_AGAIN_MS); return; }
-        askCats.set(team,r);
-        askTeamCatalog();
+  if(askWaits()){ askLater(GAP_EVERY_MS); return; }
+  const file=all[team], done=()=>askNote(team,""), again=()=>{ askedNow.delete(team); askLater(GAP_EVERY_MS); };
+  askBusy=true;
+  askRead(file).then(({c})=>{
+    askBusy=false;
+    if(!c){ askLater(ARRIVE_AGAIN_MS); return; }
+    const held=storedCatalog();
+    if(held && c.id && String(held.id||"")===String(c.id)){ done(); return; }
+    if(askWaits()){ askLater(GAP_EVERY_MS); return; }
+    askedNow.add(team);
+    /* A newer revision may come under the question: the Yes loads the file read then. */
+    const load=()=>askRead(file).then(({got, c:now})=>{
+      if(!now){ toastRefusal(fileReadLine(file, fileReadCode(got))); again(); return; }
+      const sig=eCatalogSignature(now);
+      catalogTrust(now);
+      return whenTrusted(now).then(()=>{
+        if(!activateCatalog(now,{sig:sig, file:file, fileAt:0})) return;
+        done();
+        if(sig!==eCatalogSignature(c)) leadNotesAsked(now);
       });
-    return;
-  }
-  if(held && c.id && String(held.id||"")===String(c.id)){ done(); return; }
-  /* An open Library lists it with its own Load. */
-  if(!atGap() || offerUp() || document.getElementById("mgCatList")){ askLater(GAP_EVERY_MS); return; }
-  askedNow.add(team);
-  const shown=eOfferCatalogDialog(c,{file:file, foundHtml:eFoundHtml(file,""), located:true, refusedKey:"CatalogNo", fromList:true, declined:done,
-    accept:sig=>{ const ok=activateCatalog(c,{sig:sig, file:file, fileAt:0}); if(ok) done(); return ok; }});
-  if(!shown) done();
+    });
+    const shown=eOfferCatalogDialog(c,{file:file, foundHtml:eFoundHtml(file,""), located:true, refusedKey:"CatalogNo", force:true, fromList:true,
+      declined:done, dropped:again, accept:load}); /* plant:ask-reads */
+    if(!shown) done();
+  });
 }
 onTeamComes(teamCatalogComes);
 onHeldOff(heldOff,heldPrintKnown);
@@ -1395,9 +1410,10 @@ function listingHolds(c, file, files){
 function dropOffersLeft(all){
   const files=(all||[]).filter(f=>f && !f.desk && !f.builtIn);
   if(offerShown && offerShown.src && offerShown.src.fromList && !listingHolds(offerShown.c, offerShown.src.file, files)){
-    const close=offerShown.close;
+    const close=offerShown.close, dropped=offerShown.src.dropped;
     offerShown=null;
     if(typeof close==="function") close();
+    if(dropped) dropped();
   }
   if(edWaiting && edWaiting.src && edWaiting.src.fromList && !listingHolds(edWaiting.c, edWaiting.src.file, files)){
     edWaiting=null;
