@@ -3597,6 +3597,48 @@ const CARD_B = {
         });
     } finally { AS.setCards(hadCards); }
   }
+  /* A list the person changed still holds the replies the fold could not draw; the nodes are stand-ins that keep their listeners. */
+  {
+    const Dom = await import(MOD("dom.js"));
+    const hadCards = AS.cards, hadDoc = globalThis.document;
+    let on = {};
+    const node = name => ({ value: "", innerHTML: "", textContent: "", hidden: false, children: [], querySelectorAll: () => [],
+      addEventListener(k, f) { on[name + "." + k] = f; },
+      closest: () => ({ closest: () => null, addEventListener(k, f) { on["root." + k] = f; } }) });
+    const els = { meNextList: node("list"), meNextIds: node("ids"), meNextSrc: node("src"), meNextWas: node("was"), meNextSum: node("sum") };
+    const dialog = { querySelector: q => els[q.slice(1)] || null, querySelectorAll: () => [], getBoundingClientRect: () => ({ height: 0 }), children: [],
+      style: { removeProperty() {}, setProperty() {} }, classList: { add() {}, remove() {}, contains: () => false } };
+    try {
+      globalThis.document = { querySelector: q => (q === "#modalCard" ? dialog : null), querySelectorAll: () => [], activeElement: null,
+        getElementById: () => null, addEventListener() {}, body: { classList: { contains: () => false } },
+        createElement: () => ({ getContext: () => ({}) }), createRange: () => ({}) };
+      Dom.grabDom();
+      check("card-chain.js", "814Ra a save that changed the list keeps the stored links to replies not there to be drawn, in their places, and Back to the catalog's keeps only the catalog's",
+        () => {
+          AS.setCards([{ id: "c-a" }, { id: "c-b" }, { id: "c-d" }, { id: "c-self" }, { id: "u:1" }]);
+          const open = (card, bs, ov) => { on = {}; const nx = CH.nextReplies(card, bs, ov); nx.wire(); return nx; };
+          const pick = (...xs) => { els.meNextIds.value = JSON.stringify(xs); on["ids.input"](); };
+          const saved = nx => { const f = nx.fields(); return ids(f.next) + (f.nextWas ? " was " + f.nextWas.join(",") : ""); };
+          const own = { id: "u:1", next: to("c-a", "c-retired", "c-b") };
+          let nx = open(own, null, null); pick("c-b", "c-a"); const moved = saved(nx);
+          nx = open(own, null, null); pick("c-a", "c-b", "c-d"); const added = saved(nx);
+          const b = base(to("c-a", "c-catalog-gone"));
+          const ov = { next: to("c-gone", "c-a"), nextWas: ["c-a"] };
+          nx = open(Object.assign({}, b, ov), b, ov); pick("c-a", "c-d"); const mine = saved(nx);
+          nx = open(Object.assign({}, b, ov), b, ov); pick("c-a"); const likeCatalog = saved(nx);
+          nx = open(Object.assign({}, b, ov), b, ov);
+          on["root.click"]({ target: { closest: s => (s === ".nx-back" ? {} : null) } });
+          const back = JSON.stringify(M.overrideAgainstBase(b, Object.assign({}, b, nx.fields())));
+          pick("c-a", "c-d"); const backThenAdded = saved(nx);
+          return eq([moved, added, mine, likeCatalog, back, backThenAdded].join(" | "),
+            "c-b,c-a,c-retired | c-a,c-retired,c-b,c-d | c-gone,c-a,c-d was c-a,c-catalog-gone | c-gone,c-a was c-a,c-catalog-gone | {} | c-a,c-catalog-gone,c-d was c-a,c-catalog-gone");
+        });
+    } finally {
+      if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
+      AS.setCards(hadCards);
+      if (hadDoc !== undefined) Dom.grabDom();
+    }
+  }
   /* The next replies in an open card editor follow another card renamed or removed (board 983, design.md: "The chips and lists
      refresh; nothing typed is touched"). The list's nodes are stand-ins the fold draws into; invented cards only. */
   {

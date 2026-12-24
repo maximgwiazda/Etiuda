@@ -49,6 +49,20 @@ function nextFoldState(card,base,ov,live){
     && !nextSameIds(ov.nextWas.map(String),nextIdsOf(base.next));
   return {catalog:catalog, rows:rows, own:own, changed:changed};
 }
+/** The changed list with the stored entries the fold could not draw (a removed or retired card's) put back after the one they
+ *  followed: the person never took them off. */
+function nextKeepAsleep(rows,stored,live){
+  const out=rows.slice();
+  let after=0;
+  (Array.isArray(stored)?stored:[]).forEach(e=>{
+    const to=(e&&typeof e.to==="string")?e.to:"";
+    if(!to) return;
+    const at=out.findIndex(x=>x.to===to);
+    if(at>-1) after=at+1;
+    else if(!live.has(to)) out.splice(after++,0,e);
+  });
+  return out;
+}
 /** What a save hands on: nothing while the list is the catalog's, so the override drops it; else the
  *  whole list, with the catalog's ids it replaced, kept from before unless the list was changed. */
 function nextSaveFields(rows,catalog,base,ov,touched){
@@ -104,7 +118,9 @@ function nextReplies(card,base,ov){
   const live=new Map((cards||[]).filter(m=>m&&m.id).map(m=>[m.id,m]));
   let st=nextFoldState(card,base,ov,new Set(live.keys()));
   let catalog=st.catalog, catIds=catalog ? nextIdsOf(catalog) : [], drawn="";
-  let rows=st.rows.slice(), touched=false, drag=null, marked=0, hits=[];
+  let rows=st.rows.slice(), touched=false, back=false, drag=null, marked=0, hits=[];
+  // The stored list the changed one came from: the catalog's after Back to the catalog's, so the agent's own is let go.
+  const storedRows=()=>back ? base.next : (ov && Array.isArray(ov.next) ? ov.next : card && card.next);
   const own=()=>!!catalog && !nextSameIds(nextIdsOf(rows),catIds);
   const changed=()=>st.changed && own() && !touched;
   const el=(id,root)=>{ const r=root||modalCard; return r && (r.querySelector("#"+id) || r.querySelector('[data-ed-id="'+id+'"]')); };
@@ -256,7 +272,7 @@ function nextReplies(card,base,ov){
         if(i>-1 && to>=0 && to<rows.length) change(()=>move(i,to), ()=>focusRow(to, up?".nx-up":".nx-dn"));
         return;
       }
-      if(e.target.closest(".nx-back")){ change(()=>{ rows=catalog.slice(); }, ()=>focusRow(-1)); return; }
+      if(e.target.closest(".nx-back")){ change(()=>{ rows=catalog.slice(); back=true; }, ()=>focusRow(-1)); return; }
       const hit=e.target.closest(".nx-hit");
       if(hit) take(hit.getAttribute("data-to"));
     });
@@ -329,7 +345,7 @@ function nextReplies(card,base,ov){
   }
   return {
     sum:sum, body:body, wire:wire, refresh:refresh,
-    fields:()=>touched ? nextSaveFields(rows,catalog,base,ov,true) : nextStoredFields(card,catalog,base,ov)
+    fields:()=>touched ? nextSaveFields(nextKeepAsleep(rows,storedRows(),live),catalog,base,ov,true) : nextStoredFields(card,catalog,base,ov)
   };
 }
 
