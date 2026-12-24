@@ -14209,6 +14209,7 @@ What is typed here stays in this browser.`;
     eSizeState: () => eSizeState,
     eTeamSaid: () => eTeamSaid,
     eTellAi: () => eTellAi,
+    eUnlisted: () => eUnlisted,
     eWriteBranch: () => eWriteBranch,
     noteCatalogFolderHold: () => noteCatalogFolderHold,
     syncBandHeight: () => syncBandHeight,
@@ -19457,11 +19458,16 @@ What is typed here stays in this browser.`;
       own: !!(f && f.own === true)
     })).filter((f) => f.name) : [];
   }
+  var listedNow = null;
+  var heardListing = (rows) => listedNow = mapListing(rows);
+  function eUnlisted(id) {
+    return !!listedNow && !listedNow.some((f) => !f.desk && f.id === id);
+  }
   function eCatalogFiles() {
     const h = eHost();
     if (!h || typeof h.catalogFiles !== "function") return Promise.resolve([]);
     try {
-      return Promise.resolve(h.catalogFiles()).then(mapListing).catch(() => []);
+      return Promise.resolve(h.catalogFiles()).then(heardListing).catch(() => []);
     } catch (e) {
       return Promise.resolve([]);
     }
@@ -19487,7 +19493,7 @@ What is typed here stays in this browser.`;
   function eOnCatalogListing(fn) {
     const h = eHost();
     if (!h || typeof h.onCatalogListing !== "function") return;
-    h.onCatalogListing((rows) => fn(mapListing(rows)));
+    h.onCatalogListing((rows) => fn(heardListing(rows)));
   }
   var folderHold = null;
   var folderPick = null;
@@ -40271,6 +40277,7 @@ What is typed here stays in this browser.`;
     dropKept: () => dropKept,
     exportCatalog: () => exportCatalog,
     exportCatalogCopy: () => exportCatalogCopy,
+    fileUnlisted: () => fileUnlisted,
     followRenamedFile: () => followRenamedFile,
     heldOff: () => heldOff,
     importCatalogHere: () => importCatalogHere,
@@ -41591,9 +41598,13 @@ What is typed here stays in this browser.`;
     const s = JSON.stringify(all);
     return lsSet(KEPT_KEY, s, true) && lsGet(KEPT_KEY) === s;
   }
+  function fileUnlisted() {
+    const held2 = storedCatalog();
+    return !!(held2 && held2.id && nsGet("CatalogFile") && eUnlisted(String(held2.id)));
+  }
   function keepOutgoing(always) {
     const held2 = storedCatalog(), id = held2 ? String(held2.id || "") : "", keep = always === true || teamLeads().some((l) => l.removed || l.off);
-    if (!id || nsGet("CatalogFile") && !keep) return true;
+    if (!id || nsGet("CatalogFile") && !keep && !fileUnlisted()) return true;
     const off = heldOff(), all = keptStore();
     if (!all) return false;
     const left = off || all[id] && all[id].left;
@@ -45042,7 +45053,7 @@ What is typed here stays in this browser.`;
   function ejectCatalog(e) {
     const at = e && e.currentTarget && e.currentTarget.nodeType === 1 ? e.currentTarget : null;
     const from = originOf(at, () => document.getElementById("catNow"));
-    if (typeof heldOff === "function" && heldOff() && !keepOutgoing(true)) {
+    if ((typeof heldOff === "function" && heldOff() || typeof fileUnlisted === "function" && fileUnlisted()) && !keepOutgoing(true)) {
       toastRefusal(catalogStoreRefusal(eDeskFileShown()));
       return;
     }

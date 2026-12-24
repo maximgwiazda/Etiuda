@@ -168,10 +168,15 @@ function mapListing(v){
                                            own:!!(f&&f.own===true)}))
                                  .filter(f=>f.name):[];
 }
+/* The last listing the shell gave, asked for or sent: what the Library lists now. */
+let listedNow=null;
+const heardListing=rows=>(listedNow=mapListing(rows));
+/* True where that listing has no folder file of this catalog's id; false before any listing, which tells nothing. */
+function eUnlisted(id){ return !!listedNow && !listedNow.some(f=>!f.desk && f.id===id); }
 function eCatalogFiles(){
   const h=eHost();
   if(!h || typeof h.catalogFiles!=="function") return Promise.resolve([]);
-  try{ return Promise.resolve(h.catalogFiles()).then(mapListing).catch(()=>[]); }
+  try{ return Promise.resolve(h.catalogFiles()).then(heardListing).catch(()=>[]); }
   catch(e){ return Promise.resolve([]); }
 }
 /* A file of the folder to the Recycle Bin, by name: {ok}, or {ok:false, reason} with the shell's reason. `eject` lets the
@@ -193,7 +198,7 @@ function eCatalogFileAct(name,act){
 function eOnCatalogListing(fn){
   const h=eHost();
   if(!h || typeof h.onCatalogListing!=="function") return;
-  h.onCatalogListing(rows=>fn(mapListing(rows)));
+  h.onCatalogListing(rows=>fn(heardListing(rows)));
 }
 /* WHETHER THE FOLDER HOLDS A CATALOG THE DESK CAN OPEN. Unknown until a listing arrives, and until
    then the file this load is running answers: it holds one when that file sits in the folder and
@@ -764,6 +769,7 @@ export {
   eCatalogFolder,
   eCatalogFolderShort,
   eCatalogFiles,
+  eUnlisted,
   eDeleteCatalogFile,
   eCatalogFileAct,
   eOnCatalogListing,
