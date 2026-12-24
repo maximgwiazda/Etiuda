@@ -8274,18 +8274,18 @@ What is typed here stays in this browser.`;
       return false;
     }
   }
-  function lsTry(k, v, refused) {
+  function lsTry(k, v, refused2) {
     if (eWiping) return;
     if (E_DESK && !E_DESK.unread && E_DESK.patch) {
       const t2 = eDeskTrying.get(k) || { held: k in E_DESK.map ? E_DESK.map[k] : null };
-      t2.refused = refused;
+      t2.refused = refused2;
       eDeskTrying.set(k, t2);
       E_DESK.map[k] = String(v);
       eDeskOwed.add(k);
       deskSoon();
       return;
     }
-    if (!lsPut({ [k]: v })) refused();
+    if (!lsPut({ [k]: v })) refused2();
   }
   function eSaveWhy() {
     try {
@@ -24470,9 +24470,9 @@ What is typed here stays in this browser.`;
     const offered2 = heldForm(cur.card || {}, catalogToV2(hooks.currentCatalog({ asIs: true })));
     const isHeld = (list2) => !!offered2 && (list2 || []).some((c) => c && c.from && c.from.desk === cur.from && c.from.card === (cur.card && cur.card.id) && wordsOf(c) === wordsOf(offered2));
     if (isHeld(pack.custom)) return "had";
-    const refused = sharedReplyRefusal(cur.card, cur.fromName);
-    if (refused) {
-      say(refused);
+    const refused2 = sharedReplyRefusal(cur.card, cur.fromName);
+    if (refused2) {
+      say(refused2);
       return null;
     }
     const sc = hooks.storedCatalog();
@@ -28179,9 +28179,17 @@ What is typed here stays in this browser.`;
       if (took) took(tab);
       toast(msg, 0, false, stamped);
     };
-    if (navigator.clipboard && window.isSecureContext) {
+    const h = eHost();
+    if (h && typeof h.copyText === "function") h.copyText(text).then((ok) => {
+      if (ok) done();
+      else refused();
+    }, refused);
+    else if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(text).then(done, () => fallback(text, done));
     } else fallback(text, done);
+  }
+  function refused() {
+    toast(eHost() ? t("Selecting the text on the reply and pressing Ctrl+C copies this one; the clipboard would not take it just now.") : t("Selecting the text on the reply and pressing Ctrl+C copies this one; the browser kept the clipboard closed."), TOAST_HAND_MS);
   }
   function fallback(text, cb) {
     const ta = document.createElement("textarea");
@@ -28196,7 +28204,7 @@ What is typed here stays in this browser.`;
     }
     ta.remove();
     if (ok) cb();
-    else toast(eHost() ? t("Selecting the text on the reply and pressing Ctrl+C copies this one; the clipboard would not take it just now.") : t("Selecting the text on the reply and pressing Ctrl+C copies this one; the browser kept the clipboard closed."), TOAST_HAND_MS);
+    else refused();
   }
   function setEntrySel(id, vi, opts) {
     opts = opts || {};
@@ -37556,8 +37564,8 @@ What is typed here stays in this browser.`;
   function signinCopyHtml(act, glyph) {
     return '<button type="button" class="btn sgn-copy" data-signin-act="' + esc(act) + '">' + (glyph || "") + "<span>" + esc(t("Copy")) + "</span><span>" + esc(t("Copied")) + "</span></button>";
   }
-  function signinInvitedHtml(invited, refused) {
-    return (invited || []).map((x) => '<div class="sgn-code sgn-invite" data-signin-invite-row><span>' + esc(signinInvitedLine(x)) + signinLeavesHtml(x) + "</span>" + signinInviteJoinHtml(x) + "</div>").join("") + (refused ? signinJoinRefusedHtml() : "");
+  function signinInvitedHtml(invited, refused2) {
+    return (invited || []).map((x) => '<div class="sgn-code sgn-invite" data-signin-invite-row><span>' + esc(signinInvitedLine(x)) + signinLeavesHtml(x) + "</span>" + signinInviteJoinHtml(x) + "</div>").join("") + (refused2 ? signinJoinRefusedHtml() : "");
   }
   function signinOwnHere(v) {
     return v.signedIn ? (v.own || []).filter((x) => !x.leaves || x.noteam) : [];
@@ -38147,9 +38155,9 @@ What is typed here stays in this browser.`;
   function syncRemovedWords(why) {
     return why === "cap" ? t("This computer no longer syncs: this account syncs at most 64 computers, and this one had gone longest without use. What it already holds stays readable here. Turning sync on here again brings it back, though another computer may then stop syncing the same way.") : t("This computer no longer syncs: sync was turned off for it on another of this account's computers. What it already holds stays readable here. Turning sync on here again brings it back.");
   }
-  function syncPassingWords(why, refused) {
+  function syncPassingWords(why, refused2) {
     if (why === "stale") return t("this computer's clock is more than five minutes out");
-    if (refused) return t("our service turned down this computer's last request");
+    if (refused2) return t("our service turned down this computer's last request");
     if (why === "rate") return t("our service is busy");
     return t("this computer cannot reach our service");
   }
@@ -41114,8 +41122,8 @@ What is typed here stays in this browser.`;
     return ((c && c.intents || {})[key] || []).length;
   }
   function catalogFileStem(name) {
-    const refused = '<>:"/\\|?*';
-    const s = Array.from(String(name || "")).map((ch) => ch.charCodeAt(0) < 32 || refused.indexOf(ch) > -1 ? "-" : ch).join("").trim().replace(/[. ]+$/, "").slice(0, 80).trim();
+    const refused2 = '<>:"/\\|?*';
+    const s = Array.from(String(name || "")).map((ch) => ch.charCodeAt(0) < 32 || refused2.indexOf(ch) > -1 ? "-" : ch).join("").trim().replace(/[. ]+$/, "").slice(0, 80).trim();
     return s || "Etiuda catalog";
   }
   function catalogNameOfFile(file) {
@@ -42396,8 +42404,8 @@ What is typed here stays in this browser.`;
     if (!s || s === "valid") return "-";
     return { none: "unsigned", invalid: "changed since signed", unknown: "key not known here" }[s] || s;
   }
-  function mtDeskBackup(refused) {
-    const r = (refused || []).filter((x) => x && x.restore !== true)[0];
+  function mtDeskBackup(refused2) {
+    const r = (refused2 || []).filter((x) => x && x.restore !== true)[0];
     return r ? "restored" + (r.restored ? " from " + dateWords(r.restored, { time: true }) : "") : "not needed";
   }
   function mtReadings() {
@@ -53505,6 +53513,7 @@ What is typed here stays in this browser.`;
       empty: wholeThingEmpty() ? t("Etiuda Desk is ready for its first replies.") : t("Nothing here yet."),
       who: t("Etiuda fills the reply in for this conversation"),
       langTitle: t("Click to switch replies to the next language"),
+      refused: t("Selecting the text on the reply and pressing Ctrl+C copies this one; the clipboard would not take it just now."),
       keyCopy: t("{KEY} takes it"),
       keyOther: other ? t("{KEY}: {LANG}").split("{LANG}").join(other) : "",
       keyClose: t("{KEY} closes"),
@@ -53583,21 +53592,26 @@ What is typed here stays in this browser.`;
     if (!ps.length) return { say: t("No {LANG} version for this reply").replace("{LANG}", l.toUpperCase()) };
     if (vi < 0) return null;
     if (wantsAgentName(ps[vi]) || wantsRole(ps[vi])) return pickAskFor(m, vi, other, of);
-    let text = null, refused = "";
+    let text = null, took = null, refused2 = "";
     withAgentName(ps[vi], () => {
       const r = underSuggestion(of, () => fillForCopy(ps[vi], m, l));
       if (r == null) return;
       if (r.gap) {
-        refused = r.gap;
+        refused2 = r.gap;
         return;
       }
       text = r.text;
-      bumpUseCount(m.id, l, vi);
-      eNoteRecent(m.id, vi);
-      noteCopy();
+      took = { id: m.id, l, vi, tab: getActiveTabId() };
     }, null);
-    if (refused) return refused === "gender" ? pickAskFor(m, vi, other, of) : { say: notReadyMsg(m, refused, l) };
-    return text == null ? null : { text };
+    if (refused2) return refused2 === "gender" ? pickAskFor(m, vi, other, of) : { say: notReadyMsg(m, refused2, l) };
+    return text == null ? null : { text, took };
+  }
+  function pickTook(a) {
+    if (!findCard(String(a.id))) return null;
+    bumpUseCount(a.id, a.l, a.vi | 0, a.tab);
+    eNoteRecent(a.id, a.vi);
+    noteCopy();
+    return { ok: 1 };
   }
   function pickAsk(id, vi, other, of) {
     const m = findCard(String(id || ""));
@@ -53808,6 +53822,7 @@ What is typed here stays in this browser.`;
     if (op === "find") return pickFound(a.q);
     if (op === "search-shortlist") return searchShortlist(String(a.q == null ? "" : a.q));
     if (op === "search-reorder") return searchReorder(a);
+    if (op === "took") return pickTook(a);
     if (op === "copy") {
       if (!a.last) return pickCopy(a.id, a.vi, a.other, a.of, a.mark);
       const r = eLastRecent() || {};

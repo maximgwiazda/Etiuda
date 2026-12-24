@@ -16419,6 +16419,26 @@ function caretSelection(at) {
     if (run && run.stdout) run.stdout.on("data", part => { heard += part; const m = front.exec(heard); if (m) name(m); });
   });
 }
+/* THE CLIPBOARD IS READ BACK: a write fails without a word while another program holds it, and Ctrl+V would then put its old
+   text in the chat. True once it reads as `text`, line ends aside; written again while `stands` answers true. */
+const CLIP_TRIES = 7, CLIP_STEP_MS = 50;
+async function clipTake(text, stands) {
+  const lf = s => String(s).replace(/\r\n/g, "\n");
+  for (let n = 1; n <= CLIP_TRIES; n++) {
+    try {
+      clipboard.writeText(text);
+      if (lf(clipboard.readText()) === lf(text)) return true;
+    } catch { /* held by another program */ }
+    if (n < CLIP_TRIES) await new Promise(go => setTimeout(go, CLIP_STEP_MS));
+    if (stands && !stands()) return false;
+  }
+  return false;
+}
+/* The desk window's own copy, written here so that it is read back too. */
+ipcMain.handle("etiuda:copy-text", (e, text) => {
+  if (!fromEngine(e)) return false;
+  return typeof text === "string" && text ? clipTake(pickClipText(text, process.platform)) : false;
+});
 /* The last paste, for the next write to wait on, since Ctrl+V takes whatever the clipboard holds once the window gets to it. Held
    until the call handed back is made, and at most `ms`, so a helper that never answers cannot hold up every later copy. */
 let pickPasted = Promise.resolve();
@@ -16573,14 +16593,16 @@ const REWORD_PUT_WAIT_MS = 150;
 ipcMain.handle("etiuda:pick-put", (e) => {
   if (!fromPicker(e) || !pickReworded) return false;
   if (!pickerWorks()) { pickReworded = ""; return false; }
-  const text = pickClipText(pickReworded, process.platform), was = pickSelectedNow, target = pickTarget;
+  const text = pickClipText(pickReworded, process.platform), was = pickSelectedNow, target = pickTarget, kept = pickReworded, n = pickRewordN;
   const press = pickPress;
   if (!pickStands(press) || pickCopyOut === press) return false;
   pickReworded = "";
   pickCopyOut = press;
-  return pickPasted.then(() => {
+  return pickPasted.then(async () => {
     if (!pickStands(press)) return false;
-    clipboard.writeText(text);
+    const held = await clipTake(text, () => pickStands(press));
+    if (!pickStands(press)) return false;
+    if (!held) { if (n === pickRewordN) pickReworded = kept; return { say: String((pickSaid && pickSaid.refused) || "") }; }
     const free = holdPasted(REWORD_PUT_WAIT_MS + CARET_SELECTION_MS + CARET_FREE_MS);
     hidePicker(true);
     const lf = s => String(s || "").replace(/\r\n/g, "\n");
@@ -16847,10 +16869,13 @@ ipcMain.handle("etiuda:pick-copy", (e, what) => {
   pickCopyOut = press;
   if (pick.other) arg.other = 1;
   /* The last paste is waited for before the desk is asked, since the desk counts a copy as it makes it: one given up meanwhile was never made. */
-  return pickPasted.then(() => (pickStands(press) ? askDesk("copy", arg) : null)).then(v => {
+  return pickPasted.then(() => (pickStands(press) ? askDesk("copy", arg) : null)).then(async v => {
     if (!pickStands(press)) return false;
     if (v && typeof v.text === "string") {
-      clipboard.writeText(pickClipText(v.text, process.platform));
+      const held = await clipTake(pickClipText(v.text, process.platform), () => pickStands(press));
+      if (!pickStands(press)) return false;
+      if (!held) return { say: String((pickSaid && pickSaid.refused) || "") };
+      if (v.took) askDesk("took", v.took);
       caretPaste(pickTarget, showPickNote);
       hidePicker(true);
       return true;

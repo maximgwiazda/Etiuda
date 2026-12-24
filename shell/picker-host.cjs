@@ -603,7 +603,8 @@ function pickPage() {
   function rwPut() {
     if (!rwOut || typeof P.put !== "function") return;
     rwN++;
-    P.put();
+    /* A put the clipboard would not take is said in the foot, the result still standing. */
+    Promise.resolve(P.put()).then(a => { if (a && typeof a.say === "string") { note = a.say; paint(); } });
   }
   /* Whether the result's place stands where the replies stood: from a press until Esc, a new opening or typing. */
   const rwShowing = () => rwMode === "only" || (rwMode === "foot" && (rwOn !== null || !!rwSaid));

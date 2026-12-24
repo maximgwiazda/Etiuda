@@ -2712,7 +2712,7 @@ function copyControlTests() {
    once, which keeps the promise route synchronous here. */
 function copyNoticeTests() {
   const src = sourceText();
-  const decls = ["function noteCopy(", "function copy(", "function fallback("].map(m => extractDecl(src, m)).join("\n");
+  const decls = ["function noteCopy(", "function copy(", "function refused(", "function fallback("].map(m => extractDecl(src, m)).join("\n");
   const SAID = "Ready to paste: A card, EN";
   const HAND = "Selecting the text on the reply and pressing Ctrl+C copies this one; the browser kept the clipboard closed.";
   const DESK = "Selecting the text on the reply and pressing Ctrl+C copies this one; the clipboard would not take it just now.";
@@ -2724,7 +2724,7 @@ function copyNoticeTests() {
     const copy = new Function("navigator", "window", "document", "toast", "TOAST_HAND_MS",
       "setRailMarkUsed", "setSemiKind", "hooks", "eHost", "t", "getActiveTabId", decls + "\nreturn copy;")(
       nav, { isSecureContext: secure }, doc, m => said.push(m), 5000,
-      () => {}, () => {}, { railDecorate() {} }, () => !!host, s => s, () => "t-1");
+      () => {}, () => {}, { railDecorate() {} }, () => host || null, s => s, () => "t-1");
     copy("text", SAID);
     return said;
   };
@@ -2734,7 +2734,11 @@ function copyNoticeTests() {
      run(false, null, () => false), [HAND]);
   eq("and a copy command that throws says the same", run(false, null, () => { throw new Error("x"); }), [HAND]);
   eq("on the desk, which has no browser, the same refusal blames none",
-     run(true, "no", () => false, true), [DESK]);
+     run(true, "no", () => false, {}), [DESK]);
+  const shellSays = answer => ({ copyText: () => ({ then: ok => ok(answer) }) });
+  eq("on the desk the shell's read-back decides, whatever the page's own clipboard says: refused, it is said",
+     run(true, "ok", () => true, shellSays(false)), [DESK]);
+  eq("CONTROL: and taken, the copy is ready to paste", run(true, "no", () => false, shellSays(true)), [SAID]);
   eq("CONTROL: a clipboard that takes the text still says ready to paste", run(true, "ok", () => false), [SAID]);
   eq("CONTROL: and so does a copy command the browser carries out", run(false, null, () => true), [SAID]);
 }

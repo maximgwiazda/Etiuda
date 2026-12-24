@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 227 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 231 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -122,12 +122,18 @@ AS.setCards(CARDS.map(c => Object.assign({}, c)));
 PK.pack.custom = [];
 const uses = id => ((PK.pack.useCounts || {})[id] | 0);
 
+/* A copy made with no shell to write it, so the page's own write is what is caught. */
+function pageCopies(go) {
+  const host = window.E_HOST;
+  window.E_HOST = host && Object.assign({}, host, { copyText: undefined });
+  try { return go(); } finally { window.E_HOST = host; }
+}
 /* The desk's own keyboard copy of a block, with the clipboard caught rather than written. */
 function deskCopy(id, vi) {
   let got = null;
   navigator.clipboard = { writeText: t => { got = t; return { then() {} }; } };
   AS.putEntrySel({ id: id, vi: vi });
-  CE.copyEntrySel(false);
+  pageCopies(() => CE.copyEntrySel(false));
   navigator.clipboard = null;
   return got;
 }
@@ -136,12 +142,14 @@ function deskCopyOther(id, vi) {
   let got = null;
   navigator.clipboard = { writeText: t => { got = t; return { then() {} }; } };
   AS.putEntrySel({ id: id, vi: vi });
-  CE.copyEntrySel(true);
+  pageCopies(() => CE.copyEntrySel(true));
   navigator.clipboard = null;
   return got;
 }
 let LAB = null;
-const pickAnswer = (op, arg) => PICK.answerPick(op, JSON.stringify(arg || {}));
+const pickMade = (op, arg) => PICK.answerPick(op, JSON.stringify(arg || {}));
+/* A copy the picker asked for, its clipboard having taken it: the shell then tells the desk, which counts it. */
+const pickAnswer = (op, arg) => { const r = pickMade(op, arg); if (op === "copy" && r && r.took) pickMade("took", r.took); return r; };
 
 try {
   console.log("[1/7] the desk's side: what the picker is shown and what its copy makes");
@@ -367,6 +375,8 @@ try {
     setImmediate(() => done(caret.fail && args && args[0] === "paste" ? Object.assign(new Error("refused"), { code: 3 }) : null, "", ""));
   } });
   let suspended = null, clipReads = 0;
+  /* A clipboard another program holds: the next `clipBusy` writes fail without a word. A read not straight after a write is counted apart. */
+  let clipBusy = 0, clipNow = "", clipWrote = false, clipStray = 0;
   const onH = {}, invH = {};
   const area = { x: 0, y: 0, width: 1920, height: 1040 };
   let cursor = { x: 300, y: 200 };
@@ -378,7 +388,8 @@ try {
       getPreferredSystemLanguages: () => ["en-US"] },
     ipcMain: { on: (ch, fn) => { onH[ch] = fn; }, handle: (ch, fn) => { invH[ch] = fn; } },
     BrowserWindow: BW, Menu: anything(), dialog: anything(), net: seatLab.net(), protocol: anything(), session: anything(),
-    clipboard: { writeText: t => clip.push(t), readText: () => { clipReads++; return ""; } },
+    clipboard: { writeText: t => { clipWrote = true; if (clipBusy > 0) { clipBusy--; return; } clip.push(t); clipNow = t; },
+      readText: () => { clipReads++; if (!clipWrote) clipStray++; clipWrote = false; return clipNow; } },
     globalShortcut: { register: (a, fn) => { if (taken.has(a)) return false; held.set(a, fn); return true; },
       unregister: a => { held.delete(a); }, unregisterAll: () => held.clear(), setSuspended: v => { suspended = !!v; } },
     screen: { getCursorScreenPoint: () => cursor, getDisplayNearestPoint: () => ({ workArea: area }),
@@ -1120,6 +1131,45 @@ try {
   held.get("Control+Shift+Space")();
   await until(() => !pw.visible);
 
+  /* A CLIPBOARD THAT WOULD NOT TAKE THE TEXT: nothing is pressed or counted, and the Desk's sentence is said. */
+  {
+    const WONT = "Selecting the text on the reply and pressing Ctrl+C copies this one; the clipboard would not take it just now.";
+    const open = async () => { caret.there = true; caret.front = "4242 " + (process.pid + 1); held.get("Control+Shift+Space")(); await until(() => pw.visible); };
+    const shut = async () => { if (pw.visible) { held.get("Control+Shift+Space")(); await until(() => !pw.visible); } };
+    const pastesFrom = n => caret.runs.slice(n).filter(r => r.args[0] === "paste").length;
+    await open();
+    let n = uses("c-lamp"), c = clip.length, r = caret.runs.length;
+    clipNow = "another window's text"; clipBusy = 1000;
+    const refused = await pickerPage.E_PICK.copy(JSON.stringify({ id: "c-lamp", vi: 0 }));
+    await tick(30);
+    clipBusy = 0;
+    check(!!refused && refused.say === WONT && uses("c-lamp") === n && clip.length === c && pastesFrom(r) === 0 && pw.visible,
+      "cb1 a picker copy the clipboard would not take presses nothing, counts nothing and says so in the picker: "
+      + JSON.stringify({ refused, counted: uses("c-lamp") - n, pasted: pastesFrom(r), visible: pw.visible }));
+    await shut(); await open();
+    n = uses("c-lamp"); r = caret.runs.length; clipNow = "another window's text"; clipBusy = 3;
+    const later = await pickerPage.E_PICK.copy(JSON.stringify({ id: "c-lamp", vi: 0 }));
+    await tick(30);
+    check(later === true && clipBusy === 0 && uses("c-lamp") === n + 1 && pastesFrom(r) === (process.platform === "win32" ? 1 : 0),
+      "cb2 a clipboard that takes it on a later try is pasted and counted once: " + JSON.stringify({ later, left: clipBusy, counted: uses("c-lamp") - n }));
+    clipBusy = 0;
+    await shut();
+    await new Promise(done => setTimeout(done, 1100)); /* the paste's own hold on the clipboard */
+    const toastBox = els["#toast"], saidBefore = () => String(toastBox.innerHTML || "") + String(toastBox.textContent || "");
+    const desk3 = async busy => {
+      toastBox.innerHTML = ""; toastBox.textContent = "";
+      const n0 = uses("c-lamp");
+      clipNow = "another window's text"; clipBusy = busy; AS.putEntrySel({ id: "c-lamp", vi: 0 }); CE.copyEntrySel(false);
+      await tick(600);
+      clipBusy = 0;
+      return { counted: uses("c-lamp") - n0, said: saidBefore() };
+    };
+    const own = await desk3(1000), ownTaken = await desk3(0);
+    check(own.counted === 0 && own.said.indexOf("would not take it just now") > -1 && ownTaken.counted === 1
+      && ownTaken.said.indexOf("would not take") < 0,
+      "cb3 the desk window's own copy is read back too: refused, it is not counted and the Desk says so: " + JSON.stringify({ own, ownTaken }));
+  }
+
   /* THE CARET. On Windows the press asks the helper once which window is in front and what is selected there, before the picker shows, and a pick
      has it press Ctrl+V there, started before the picker gives the front up; the reply is on the clipboard either way.
      Elsewhere nothing is run and the agent pastes. */
@@ -1203,6 +1253,7 @@ try {
     await until(() => heldCopies.length > 0, 2000);
     letGo();
     const pairGot = await Promise.all(pair), pairDid = did(s0);
+    await tick(30); /* the count follows the clipboard taking the text */
     check(J(pairGot) === "[true,false]" && pairDid.written === 1 && pairDid.pasted.length === (WIN ? 1 : 0) && uses("c-lamp") === twice0 + 1 && !pw.visible,
       "cr11 two copies in one opening are one: written, pasted and counted once: " + J({ got: pairGot, did: pairDid, counted: uses("c-lamp") - twice0 }));
 
@@ -1520,12 +1571,12 @@ try {
   const clipDoors = Object.keys(invH).concat(Object.keys(onH)).filter(ch => /clip/i.test(ch));
   const clipVerbs = Object.keys(deskPage.E_HOST).concat(Object.keys(pickerPage.E_PICK)).filter(k => /clip/i.test(k));
   check(clipReads === readsAtSweep && clipDoors.length === 0 && clipVerbs.length === 0,
-    "2v Alt+V on the desk's window and in the picker reads nothing, no channel is the clipboard's, and neither page is given a read: "
+    "2v Alt+V on the desk's window and in the picker reads nothing, no channel reads the clipboard, and neither page is given a read: "
     + JSON.stringify({ reads: clipReads, channels: clipDoors, verbs: clipVerbs }));
-  /* qrw2: no opening in this whole run read the clipboard, and the desk has no door to note its own copies by. */
+  /* qrw2: no read in this whole run but a read-back, and the desk has no door to note its own copies by. */
   const PRE_QRW = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
-  check(clipReads === 0 && !("etiuda:own-text" in onH) && !/noteOwnText/.test(PRE_QRW),
-    "qrw2 no opening of the picker reads the clipboard, selected or not, and the own-text door is gone: " + JSON.stringify({ reads: clipReads, door: "etiuda:own-text" in onH, preload: /noteOwnText/.test(PRE_QRW) }));
+  check(clipStray === 0 && !("etiuda:own-text" in onH) && !/noteOwnText/.test(PRE_QRW),
+    "qrw2 the clipboard is read only straight after a write, so no opening reads it, selected or not, and the own-text door is gone: " + JSON.stringify({ reads: clipStray, door: "etiuda:own-text" in onH, preload: /noteOwnText/.test(PRE_QRW) }));
 
   /* ---- 7, THE SHELL'S HALF (board 901), run here while the shell stands: the word after a pick, said where the
      picker stood in a window that takes neither the focus nor a click; the desk's own door; and Shift+Enter. ---- */
@@ -1646,6 +1697,14 @@ try {
     };
     /* 7rw6 a bubble of the row standing when Enter puts: the window is back to its bounds, and the paste is the one without it. */
     const base6 = () => { const b = Object.assign({}, pw.self.getBounds()); return pickerPage.E_PICK.bubble({ op: "open", rowTop: 340, rowBottom: 366, h: 190 }).then(() => b); };
+    const held7 = await putRun(RW_SEL, RW_SEL, RW_OUT, undefined, () => { clipNow = "another window's text"; clipBusy = 1000; });
+    clipBusy = 0;
+    const heldShown = !held7.hidden, againGot = await pickerPage.E_PICK.put();
+    await tick(30);
+    check(!!held7.got && typeof held7.got.say === "string" && held7.got.say.indexOf("would not take it just now") > -1 && heldShown
+      && held7.clip.length === 0 && held7.runs.indexOf("paste 4242") < 0 && againGot === (WIN) && clip[clip.length - 1] === SH.pickClipText(RW_OUT, process.platform),
+      "7rw7 Enter's put the clipboard would not take presses nothing, keeps the picker and the result, says so, and Enter again puts it: "
+      + JSON.stringify({ held7, againGot }));
     const bubbled = await putRun(RW_SEL, RW_SEL, RW_OUT, undefined, base6);
     const same = await putRun(RW_SEL, RW_SEL, RW_OUT), moved = await putRun(RW_SEL, "a customer's message", RW_OUT);
     const fromNone = await putRun(null, RW_SEL, RW_OUT), empty = await putRun(RW_SEL, RW_SEL, ""), off = await putRun(RW_SEL, RW_SEL, "", null);
@@ -1683,9 +1742,11 @@ try {
       const runPut = async src => {
         const ran = [];
         const fn = new Function("e", "fromPicker", "pickerWorks", "pickReworded", "pickClipText", "pickSelectedNow", "pickTarget", "clipboard", "hidePicker",
-          "showPickNote", "REWORD_PUT_WAIT_MS", "caretSelection", "caretPaste", "pickPress", "pickStands", "pickCopyOut", "pickPasted", "holdPasted", "CARET_SELECTION_MS", "CARET_FREE_MS", src);
+          "showPickNote", "REWORD_PUT_WAIT_MS", "caretSelection", "caretPaste", "pickPress", "pickStands", "pickCopyOut", "pickPasted", "holdPasted", "CARET_SELECTION_MS", "CARET_FREE_MS",
+          "clipTake", "pickRewordN", "pickSaid", src);
         const got = await fn({}, () => true, () => true, RW_OUT, t => t, RW_SEL, "4242", { writeText: () => ran.push("write") }, () => ran.push("hide"),
-          p => ran.push("note " + p), 1, () => Promise.resolve({ words: "a customer's message" }), () => ran.push("paste"), 1, () => true, 0, Promise.resolve(), () => () => {}, 1, 1);
+          p => ran.push("note " + p), 1, () => Promise.resolve({ words: "a customer's message" }), () => ran.push("paste"), 1, () => true, 0, Promise.resolve(), () => () => {}, 1, 1,
+          () => Promise.resolve(true), 0, null);
         return { got, ran };
       };
       const lines = body.split("\n").filter(l => l.indexOf("plant:reword-put-same") >= 0);
@@ -2563,10 +2624,14 @@ try {
     .concat(blank(fs.readFileSync(path.join(ROOT, "src", "main.js"), "utf8"))).join("\n");
   const engineBare = mask(engineCode);
   const FORBID = /desktopCapturer|capturePage|getSources|getDisplayMedia|getUserMedia|clipboard\s*\.\s*read|clipboard-read|readText|readHTML|readImage|readRTF|readBookmark|readBuffer|readFindText|availableFormats|sendInputEvent|SendKeys|SendInput|keybd_event|mouse_event|SetWindowsHookEx|GetForegroundWindow|GetWindowText|WindowFromPoint|AttachThreadInput|uiohook|iohook|robotjs|nut-js|UIAutomation/g;
-  /* The shell reads the clipboard nowhere. A read planted beside its writes is found. */
+  /* The shell reads the clipboard at one place, straight after its own write of the same text, to know the write took.
+     A read planted beside it is found. */
+  const READ_BACK = /clipboard\.writeText\(text\);if\(lf\(clipboard\.readText\(\)\)===lf\(text\)\)return true\}/;
   const clipSites = shellCode.match(/clipboard\s*\.\s*readText\s*\(\s*\)/g) || [];
-  const plantedReach = ((shellCode + "\nclipboard.readText();").match(FORBID) || []).length;
-  const reach = (shellCode + "\n" + engineCode).match(FORBID) || [];
+  const backAt = shellCode.search(READ_BACK), readAt = backAt < 0 ? -1 : shellCode.indexOf("clipboard.readText()", backAt);
+  const unread = shellCode.replace(READ_BACK, "");
+  const plantedReach = ((unread + "\nclipboard.readText();").match(FORBID) || []).length;
+  const reach = (unread + "\n" + engineCode).match(FORBID) || [];
   /* EVERY HANDLE ON THE CLIPBOARD IS ONE OF THE KNOWN ONES (board 818): a read through another name, as
      `const { clipboard: cb } = require("electron")` then `cb.read(...)`, names no API the list above knows. In the
      shell the name stands only as a member of a `require("electron")` destructure, taken whole, and before its one
@@ -2579,7 +2644,7 @@ try {
     while ((m = re.exec(shellCode))) spans.push([m.index, m.index + m[0].length]); }
   const inSpan = i => spans.some(s => i >= s[0] && i < s[1]);
   const oddHandles = at(shellBare, /\bclipboard\b(?!-)/g).filter(i => {
-    if (shellCode.startsWith("clipboard.writeText(", i)) return false;
+    if (shellCode.startsWith("clipboard.writeText(", i) || i === readAt) return false;
     return !(inSpan(i) && /[{,]\s*$/.test(shellCode.slice(i - 2, i)) && /^clipboard\s*[,}]/.test(shellCode.slice(i, i + 11)));
   }).map(i => shellCode.slice(i, i + 24))
     .concat(at(shellBare, /\brequire\s*\(/g).filter(i => /^require\(\s*"electron"\s*\)/.test(shellCode.slice(i, i + 22)) && !inSpan(i)
@@ -2590,17 +2655,17 @@ try {
   check(reach.length === 0 && oddHandles.length === 0 && /clipboard/.test(shellCode) && /writeText/.test(shellCode),
     "5a no API in the shell or the engine reads another window, the screen or the clipboard, or presses a key itself, and the clipboard is"
     + " reached through no other name: " + (reach.concat(oddHandles).join(", ") || "none"));
-  check(clipSites.length === 0 && plantedReach > 0,
-    "5aa the shell reads the clipboard at no place, and a read planted in it is refused: "
+  check(clipSites.length === 1 && readAt > -1 && plantedReach > 0,
+    "5aa the shell reads the clipboard only straight after writing it, to know the write took, and a read planted beside it is refused: "
     + clipSites.length + " site(s), forbid hits on the plant " + plantedReach);
   const writes = shellCode.match(/clipboard\s*\.\s*write\w*\s*\(/g) || [];
-  /* Three places: the desk's own copy, the reword's result the shell itself kept (pickReworded), and Copy the path on a
-     catalog's row, which writes the path of a file in the catalog folder. */
-  const putSite = /const text=pickClipText\(pickReworded,process\.platform\),was=pickSelectedNow,target=pickTarget;const press=pickPress;if\(!pickStands\(press\)\|\|pickCopyOut===press\)return false;pickReworded="";pickCopyOut=press;return pickPasted\.then\(\(\)=>\{if\(!pickStands\(press\)\)return false;clipboard\.writeText\(text\);/.test(shellCode);
+  /* Two places: the write that is read back, for every copy of a reply, and Copy the path on a catalog's row, which writes the
+     path of a file in the catalog folder. */
+  const putSite = /const text=pickClipText\(pickReworded,process\.platform\),was=pickSelectedNow,target=pickTarget,kept=pickReworded,n=pickRewordN;const press=pickPress;if\(!pickStands\(press\)\|\|pickCopyOut===press\)return false;pickReworded="";pickCopyOut=press;return pickPasted\.then\(async\(\)=>\{if\(!pickStands\(press\)\)return false;const held=await clipTake\(text,/.test(shellCode);
   const pathSite = /const file=path\.join\(catalogFolder\(\),base\);[^]*?else clipboard\.writeText\(file\);/.test(shellCode);
-  check(writes.length === 3 && /clipboard\.writeText\(pickClipText\(v\.text,\s*process\.platform\)\)/.test(shellCode) && putSite && pathSite
-    && (shellBare.match(/clipboard\.writeText\(/g) || []).length === 3,
-    "5b the shell writes the clipboard at three places, the desk's own text, the reword's result it kept, and a catalog file's path: " + writes.length + " write site(s), the put's " + putSite);
+  check(writes.length === 2 && /const held=await clipTake\(pickClipText\(v\.text,\s*process\.platform\),/.test(shellCode) && putSite && pathSite
+    && (shellBare.match(/clipboard\.writeText\(/g) || []).length === 2,
+    "5b the shell writes the clipboard at two places, the read-back write every copy of a reply goes through and a catalog file's path: " + writes.length + " write site(s), the put's " + putSite);
   const MODS = ["electron", "node:child_process", "node:path", "node:fs", "node:os", "node:crypto", "node:zlib",
     /* Board 989: node:tls, only to add the system's roots to Node's own; it reaches no window, screen, clipboard or key. */
     "node:tls",
@@ -2875,7 +2940,7 @@ try {
   }
   /* THE PASTE IS STARTED FROM TWO PLACES: the copy, right after its clipboard write, and Enter after a reword, so no other handler presses a key. */
   const pasteNames = (shellBare.match(/\bcaretPaste\b/g) || []).length;
-  const pasteAfterWrite = /clipboard\.writeText\(pickClipText\(v\.text,process\.platform\)\);caretPaste\(pickTarget,showPickNote\);hidePicker\(true\);/.test(shellCode);
+  const pasteAfterWrite = /const held=await clipTake\(pickClipText\(v\.text,process\.platform\),\(\)=>pickStands\(press\)\);if\(!pickStands\(press\)\)return false;if\(!held\)return\{say:String\(pickSaid&&pickSaid\.refused\|\|""\)\};if\(v\.took\)askDesk\("took",v\.took\);caretPaste\(pickTarget,showPickNote\);hidePicker\(true\);/.test(shellCode);
   /* And Enter after a reword, only once the selection read again is the opening's. */
   const pasteAfterSame = /const same=!!\(got&&got\.words\)&&now===target&&lf\(got\.words\)===lf\(was\);if\(same\)caretPaste\(target,pasted=>\{free\(\);showPickNote\(pasted\)\}\);else\{free\(\);showPickNote\(false\)\}/.test(shellCode);
   check(pasteNames === 3 && pasteAfterWrite && pasteAfterSame,
@@ -3095,7 +3160,7 @@ try {
     ST.lsSet("eNameAsked", "1"); ST.lsSet("eAgent", "Kate");
     let askedText = null;
     navigator.clipboard = { writeText: t => { askedText = t; return { then() {} }; } };
-    pickAnswer("ask", askBack && askBack.ask);
+    pageCopies(() => pickAnswer("ask", askBack && askBack.ask));
     navigator.clipboard = null;
     const usedGone = uses("c-linked"), goneOf = pickAnswer("copy", { id: "c-linked", vi: 0, of: "t:nothing" });
     check(shownRow.x === "This is about lantern today." && sentCopy.id === "c-linked" && !!gotCopy && gotCopy.text === shownRow.x
@@ -3161,7 +3226,7 @@ try {
     SCR.openScreenTab("settings");
     let asked = null;
     navigator.clipboard = { writeText: t => { asked = t; return { then() {} }; } };
-    pickAnswer("ask", { id: "c-about", vi: 0 });
+    pageCopies(() => pickAnswer("ask", { id: "c-about", vi: 0 }));
     navigator.clipboard = null;
     check(stepped.name === "Piotr Nowak" && stepped.who === "Piotr" && /^Hello Piotr, about lantern, /.test(String(asked)) && !SCR.screenOn,
       "cv3 the picker's tab keys step between conversations alone, from the one in hand, and its question to the desk brings that conversation in front: "
