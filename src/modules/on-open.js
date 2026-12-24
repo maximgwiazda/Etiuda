@@ -11,7 +11,6 @@ import { ssGet, ssSet } from "./storage.js";
 import { mgReduceMotion } from "./motion.js";
 import { launchMark, whenLaunchLanded } from "./launch-mark.js";
 import { bootFirstSignin, firstSigninKeys, firstSigninStands, onFirstSigninClosed } from "./signin.js";
-import { fifthPhase } from "./fifth.js";
 
 let eReadyDone=false;
 let lastGreet;
@@ -65,15 +64,14 @@ function focusFirstEntryOnOpen(){
 
 /* THE LAUNCH, once per window: the first boot the window's session has seen. A reload (a catalog accepted, the
    shell's recovery) is not a launch. The list is painted by the first frame after boot, and the work is ready on the
-   first frame once the window is on screen. Over the empty desk the block takes the drawing at once, as Studio's
-   empty screen does, so the work rises with the mark already in it; the figure there is the empty desk's own. */
+   first frame once the window is on screen. */
 function deskLaunch(){
   if(ssGet("eLaunched")) return null;
   ssSet("eLaunched","1");
   const region=document.querySelector("#dotField>div");
   if(!region) return null;
   const h=launchMark({app:"desk", region:region, still:mgReduceMotion, covered:markCovered, shown:afterShown,
-    phase:fifthPhase, ready:new Promise(r=>afterShown(()=>requestAnimationFrame(()=>r())))});
+    ready:new Promise(r=>afterShown(()=>requestAnimationFrame(()=>r())))});
   return h;
 }
 

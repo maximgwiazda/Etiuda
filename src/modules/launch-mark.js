@@ -1,17 +1,12 @@
-/* THE OPENING (board 957, decisions 30 and 31):
- * First-round variant A, the desk's turn phiIcon 90 degrees (c-open), ink #2881ea over window ground (theme token),
- * landing in the header's corner mark (.brand svg) with no jump, then the window arriving; nothing of UI before landing
- * but the band, which comes up under the flight's last stretch while the mark takes the corner's colours, so the
- * hand-over changes no pixel.
+/* THE OPENING (board 957, decisions 30 and 31): the mark in fine lines in the program's colours turns over the window's own
+ * ground (theme token) and flies into the header, passing to the solid in the header's ink on the way, landing on the
+ * corner's own canvas with no jump, then the window arriving; nothing of UI before landing but the band, which comes up
+ * under the flight's last stretch while the mark takes the corner's ink, so the hand-over changes no pixel.
  * Under reduced motion: no opening; window shows as soon as ready, corner mark still. A key, click or wheel skips it. */
-import { fifthMarkFrame, fifthStroke, setFifthPhase } from "./fifth.js";
+import { logo } from "./the-logo.js";
 
-const LAUNCH_R = 7, LAUNCH_MIN_MS = 1100, LAUNCH_OUT_MS = 350, LAUNCH_QUICK_MS = 140, LAUNCH_MAX_MS = 4000;
-const OPENING_INK = "#2881ea";
-const PHI_ICON = 90 * Math.PI / 180; // the desk: 90 degrees (c-open, the one logo)
-const W0 = 2 * Math.PI * 0.007; // 0.007 Hz detune rate in rad/s
-const KF = 150 / 212;
-const LW = 20 * KF;
+const LAUNCH_QUICK_MS = 140, LAUNCH_MAX_MS = 4000;
+const BIG = 300; // the mark's box in the window's middle, in CSS pixels
 
 const TIMING = {
   FADE_IN: 0.45,
@@ -29,31 +24,19 @@ const TIMING = {
 /* THE PAGE IS NEVER LEFT HIDDEN: whatever happens to the frames or to the page's
    ready, the window is given way 1.5 s after the opening would have arrived. A page shown before ready beats one never shown. */
 const FAILSAFE_MS = Math.round(TIMING.ARRIVE * 1000) + 1500;
-/* A gap shorter than a 240 Hz frame is a repeated stamp, not a display frame: counted, it would cap every later
-   step at a few milliseconds and the opening would crawl to the failsafe. */
-const SHORTEST_FRAME_MS = 1000 / 240;
 
-const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const mix = (a, b, f) => a.map((v, i) => Math.round(v * f + b[i] * (1 - f)));
 const rgb = (c) => "rgb(" + c.join(",") + ")";
 const cl = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => { const u = cl(x); return u * u * (3 - 2 * u); };
 const eo = (x) => 1 - Math.pow(1 - cl(x), 3);
 const eio = (x) => { const u = cl(x); return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; };
 
-const WHITE = [255, 255, 255];
-const INK_RGB = hex(OPENING_INK);
-
-const pt = (t, phi) => [
-  128 + 96 * KF * Math.sin(3 * t + phi),
-  128 + 96 * KF * Math.sin(2 * t),
-  Math.cos(3 * t + phi)
-];
-
+/* Between two places: the centre in a straight line, the size by even shares. */
 const lerpAt = (a, b, f) => ({
   cx: a.cx + (b.cx - a.cx) * f,
   cy: a.cy + (b.cy - a.cy) * f,
-  k: a.k * Math.pow(b.k / a.k, f)
+  w: a.w * Math.pow(b.w / a.w, f),
+  h: a.h * Math.pow(b.h / a.h, f)
 });
 
 /* A CSS length at the device pixel it is painted from: the band's foot and the corner's canvas are both painted on whole
@@ -63,57 +46,41 @@ function onPixel(v) {
   return Math.round(v * dpr) / dpr;
 }
 
+const brandTile = () => typeof document !== "undefined" && typeof document.querySelector === "function"
+  ? document.querySelector(".brand-tile") : null;
+
+/** The corner's box as its canvas is painted, on whole device pixels; the header's own numbers (template.html) where no page stands. */
 function cornerTarget() {
-  const svg = (typeof document !== "undefined" && typeof document.querySelector === "function")
-    && (document.querySelector(".brand-tile svg") || document.querySelector(".brand svg"));
-  if (svg) {
-    const q = svg.getBoundingClientRect(), left = onPixel(q.left), top = onPixel(q.top);
-    const r = { left, top, width: q.width, height: q.height };
-    const path = typeof svg.querySelector === "function" ? svg.querySelector("path") : null;
-    const mf = fifthMarkFrame(svg, path && path.parentElement), u = r.width / mf.w;
-    // the figure's centre where the mark's frame puts it, and its scale from this flight's fit to the mark's own size
-    return {
-      cx: r.left + (128 * mf.sc + mf.tx - mf.x0) * u,
-      cy: r.top + (128 * mf.sc + mf.ty - mf.y0) * (r.height / mf.h),
-      k: u * mf.sc / KF,
-      w: r.width,
-      h: r.height
-    };
-  }
-  // the header's frame as template.html writes it
-  return {
-    cx: 14 + 12.5,
-    cy: 6 + 12.5,
-    k: (25 / 290.9091) * 1.195755 / KF,
-    w: 25,
-    h: 25
-  };
+  const tile = brandTile(), q = tile ? tile.getBoundingClientRect() : { left: 14, top: 6, width: 25, height: 25 };
+  const x0 = onPixel(q.left), y0 = onPixel(q.top), x1 = onPixel(q.left + q.width), y1 = onPixel(q.top + q.height);
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
 }
 
 function bigTarget(W, H) {
   const w = W || 1280, h = H || 880;
-  return { cx: w / 2, cy: h / 2 - 10, k: 300 / 150 };
+  return { cx: w / 2, cy: h / 2 - 10, w: BIG, h: BIG };
 }
 
 function cornerPhase(t) {
-  return PHI_ICON + W0 * (t - TIMING.TURN);
+  return logo.TURN_RATE * (t - TIMING.TURN);
 }
 
 /* The flight's ease: off gently, then a long settle, so the mark is inside the band's strip for the flight's last stretch
    while the band comes up under it and it takes the corner's colours (band and ink, 0 to 1). */
 const settle = (x) => { const u = 1 - cl(x); return 1 - Math.pow(u, 6) * (1 + 6 * (1 - u)); };
 
-/** The figure position, scale, phase and blend across opening time t in seconds. */
+/** The mark's centre, size, phase and blend across opening time t in seconds. */
 function figureAt(t, W, H) {
   const big = bigTarget(W, H);
-  const phi = t < TIMING.TURN ? PHI_ICON - Math.PI * 0.85 * (1 - eio(t / TIMING.TURN)) : cornerPhase(t);
+  const phi = t < TIMING.TURN ? -Math.PI * 0.85 * (1 - eio(t / TIMING.TURN)) : cornerPhase(t);
   const band = ease((t - TIMING.BAND) / TIMING.BAND_IN);
   const ink = ease((t - TIMING.INK) / (TIMING.LAND - TIMING.INK));
   if (t < TIMING.FLY) {
+    const grown = big.w * (0.9 + 0.1 * eo(t / TIMING.GROW));
     return {
       cx: big.cx,
       cy: big.cy + 18 * (1 - eo(t / TIMING.RISE)),
-      k: big.k * (0.9 + 0.1 * eo(t / TIMING.GROW)),
+      w: grown, h: grown,
       phi, band, ink,
       alpha: ease(t / TIMING.FADE_IN)
     };
@@ -123,43 +90,9 @@ function figureAt(t, W, H) {
     const f = settle((t - TIMING.FLY) / (TIMING.LAND - TIMING.FLY));
     const geom = lerpAt(big, c0, f);
     const arc = Math.sin(Math.PI * f) * 40;
-    return { cx: geom.cx - arc * 0.3, cy: geom.cy - arc, k: geom.k, phi, band, ink, alpha: 1 };
+    return { cx: geom.cx - arc * 0.3, cy: geom.cy - arc, w: geom.w, h: geom.h, phi, band, ink, alpha: 1 };
   }
-  return { cx: c0.cx, cy: c0.cy, k: c0.k, phi, band: 1, ink: 1, alpha: 1 };
-}
-
-function drawLine(ctx, phi, at, opt) {
-  if (!ctx) return;
-  const o = opt || {};
-  const N = o.n || 520;
-  const depth = o.depth == null ? 1 : o.depth;
-  const far = o.far == null ? 0.4 : o.far;
-  const near = Array.isArray(o.colour) ? o.colour : (typeof o.colour === "string" ? hex(o.colour) : INK_RGB);
-  const bg = Array.isArray(o.bg) ? o.bg : (typeof o.bg === "string" ? hex(o.bg) : [247, 248, 250]);
-
-  const segs = [];
-  for (let j = 0; j < N; j++) {
-    const a = (2 * Math.PI * j) / N, b = (2 * Math.PI * (j + 1)) / N;
-    const p = pt(a, phi), q = pt(b, phi);
-    segs.push([p, q, (p[2] + q[2]) / 2]);
-  }
-  if (depth > 0) segs.sort((u, v) => u[2] - v[2]);
-
-  ctx.lineCap = "round";
-  ctx.lineWidth = LW * at.k;
-
-  for (const [p, q, z] of segs) {
-    const u = z * 0.5 + 0.5;
-    const L = far + (1 - far) * u * u * (3 - 2 * u);
-    const f = 1 - depth * (1 - L);
-    ctx.strokeStyle = rgb(mix(near, bg, f));
-    ctx.globalAlpha = o.alpha == null ? 1 : o.alpha;
-    ctx.beginPath();
-    ctx.moveTo(at.cx + (p[0] - 128) * at.k, at.cy + (p[1] - 128) * at.k);
-    ctx.lineTo(at.cx + (q[0] - 128) * at.k, at.cy + (q[1] - 128) * at.k);
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
+  return { cx: c0.cx, cy: c0.cy, w: c0.w, h: c0.h, phi, band: 1, ink: 1, alpha: 1 };
 }
 
 function getGroundRgb(doc) {
@@ -174,67 +107,7 @@ function getGroundRgb(doc) {
   return [247, 248, 250];
 }
 
-/* ---- Backward compatibility stubs for the figure ---- */
-const LM_A = 96, LM_FINE = 4000, LM_INK = 150, LM_BOX = 256, LM_T0 = 3 * Math.PI / 4, LM_T1 = 7 * Math.PI / 4, LM_FAR = 0.6;
-const LM_SPACING = 0.6, LM_PHI0 = Math.PI / 4;
-
-function launchFigure(R) {
-  function pass(phi) {
-    const fine = [];
-    for (let i = 0; i <= LM_FINE; i++) {
-      const t = LM_T0 + (LM_T1 - LM_T0) * i / LM_FINE;
-      fine.push([128 + LM_A * Math.sin(3 * t + phi), 128 + LM_A * Math.sin(2 * t), t]);
-    }
-    const out = [fine[0]]; let acc = 0;
-    for (let i = 1; i < fine.length; i++) {
-      acc += Math.hypot(fine[i][0] - fine[i - 1][0], fine[i][1] - fine[i - 1][1]);
-      if (acc >= R * LM_SPACING) { out.push(fine[i]); acc = 0; }
-    }
-    out.push(fine[fine.length - 1]);
-    return out;
-  }
-  let fitStd = null;
-  function fit() {
-    if (fitStd) return fitStd;
-    const c = pass(LM_PHI0);
-    const x1 = Math.min(...c.map(p => p[0] - R)), x2 = Math.max(...c.map(p => p[0] + R));
-    const y1 = Math.min(...c.map(p => p[1] - R)), y2 = Math.max(...c.map(p => p[1] + R));
-    const k = LM_INK / Math.max(x2 - x1, y2 - y1);
-    return fitStd = { k: k, ox: LM_BOX / 2 - k * (x1 + x2) / 2, oy: LM_BOX / 2 - k * (y1 + y2) / 2 };
-  }
-  function band(phi) {
-    const f = fit(), out = [];
-    pass(phi).forEach(p => {
-      const z = Math.cos(3 * p[2] + phi);
-      out.push([p[0] * f.k + f.ox, p[1] * f.k + f.oy, z]);
-      out.push([(LM_BOX - p[0]) * f.k + f.ox, p[1] * f.k + f.oy, -z]);
-    });
-    return out;
-  }
-  const radius = () => R * fit().k;
-  const light = z => { const u = z * 0.5 + 0.5; return LM_FAR + (1 - LM_FAR) * u * u * (3 - 2 * u); };
-  function lay(phi, to, rad, feather, lat, out) {
-    out.fill(0);
-    const o = [0, 0];
-    band(phi).forEach(p => {
-      o[0] = p[0]; o[1] = p[1]; to(o);
-      const lum = light(p[2]);
-      const i0 = Math.max(0, Math.ceil((o[0] - rad - lat.x0) / lat.step)), i1 = Math.min(lat.nx - 1, Math.floor((o[0] + rad - lat.x0) / lat.step));
-      const j0 = Math.max(0, Math.ceil((o[1] - rad - lat.y0) / lat.step)), j1 = Math.min(lat.ny - 1, Math.floor((o[1] + rad - lat.y0) / lat.step));
-      for (let j = j0; j <= j1; j++) {
-        for (let i = i0; i <= i1; i++) {
-          const d = Math.hypot(lat.x0 + i * lat.step - o[0], lat.y0 + j * lat.step - o[1]);
-          if (d >= rad) continue;
-          const v = Math.min(1, (rad - d) / feather) * lum, k = j * lat.nx + i;
-          if (v > out[k]) out[k] = v;
-        }
-      }
-    });
-    return out;
-  }
-  return { R, pass, fit, band, radius, light, lay };
-}
-
+// the opening under way and the milliseconds it has played; null once it has given way
 let lmK = null;
 let lmLandWait = [];
 function lmLanded() {
@@ -249,18 +122,6 @@ function whenLaunchLanded(fn) {
   const once = () => { if (!done) { done = true; fn(); } };
   lmLandWait.push(once);
   setTimeout(once, LAUNCH_MAX_MS);
-}
-
-function stopLaunchMark(all) {
-  const k = lmK;
-  if (!k || (k.launch && all !== true)) return;
-  if (k.cv && k.cv.parentNode) k.cv.remove();
-  lmK = null;
-  lmLanded();
-}
-
-function syncLaunchMark(host, opts) {
-  if (!host) { stopLaunchMark(false); return; }
 }
 
 /* ---- The opening launch ---- */
@@ -301,14 +162,6 @@ function launchMark(opts) {
   let openingMs = 0;
   let lastFrameTime = t0;
   let framed = false;
-  let frameGap = 1000 / 60;
-  /* The median of the last five counted gaps, from a 60 Hz start. A stall is longer than
-     two of these and longer than a 60 Hz frame, so it is not a sample: sampling it would lift the two-frame cap. */
-  const gapSamples = [frameGap, frameGap, frameGap, frameGap, frameGap];
-  const medianGap = () => {
-    const s = gapSamples.slice().sort((a, b) => a - b);
-    return s[(s.length - 1) >> 1];
-  };
 
   const off = [];
   const on = (el, ev, fn, opt) => {
@@ -337,13 +190,8 @@ function launchMark(opts) {
 
   const W = (win && win.innerWidth) || 1280;
   const H = (win && win.innerHeight) || 880;
-  currentOpeningFig = isStillMotion ? { cx: 0, cy: 0, k: 0, phi: PHI_ICON } : figureAt(0, W, H);
+  currentOpeningFig = isStillMotion ? { cx: 0, cy: 0, w: 0, h: 0, phi: 0 } : figureAt(0, W, H);
 
-  function syncCorner(phi) {
-    setFifthPhase(phi);
-  }
-
-  const brandTile = () => doc && typeof doc.querySelector === "function" ? doc.querySelector(".brand-tile") : null;
   // The band's strip, from the window's top to the header row's foot, read once: the flight bares it and the landing clips to it.
   let stripAt = -1;
   function stripBottom() {
@@ -354,41 +202,13 @@ function launchMark(opts) {
     }
     return onPixel(stripAt);
   }
-  // The corner mark's own ink, which the flight's ink turns into.
-  let inkAt = null;
-  function cornerInk() {
-    if (!inkAt) {
-      const tile = brandTile(), gcs = win && win.getComputedStyle;
-      const c = tile && typeof gcs === "function" ? String(gcs.call(win, tile).color || "") : "";
-      const m = c.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/);
-      inkAt = m ? [+m[1], +m[2], +m[3]] : /^#[0-9a-f]{6}$/i.test(c) ? hex(c) : WHITE;
-    }
-    return inkAt;
-  }
-  /* THE MARK AS THE CORNER PAINTS IT (fifthStroke), over whatever lies under it, in a box of its own that is then laid
-     on the flight's canvas. False where no pixels can be read. */
-  let lit = null, lum = null;
-  function drawLit(fig, colour, dpr) {
-    if (!lit) { lit = doc.createElement("canvas"); lum = doc.createElement("canvas"); }
-    const lc = lit.getContext ? lit.getContext("2d", { willReadFrequently: true }) : null;
-    const lx = lum.getContext ? lum.getContext("2d", { willReadFrequently: true }) : null;
-    const probe = lc && typeof lc.getImageData === "function" ? lc.getImageData(0, 0, 1, 1) : null;
-    if (!lx || !probe || !probe.data) return false;
-    const ext = (96 * KF + LW) * fig.k + 2;
-    const x0 = Math.floor((fig.cx - ext) * dpr), y0 = Math.floor((fig.cy - ext) * dpr);
-    const w = Math.ceil((fig.cx + ext) * dpr) - x0, h = Math.ceil((fig.cy + ext) * dpr) - y0;
-    for (const c of [lit, lum]) {
-      if (c.width !== w) c.width = w;
-      if (c.height !== h) c.height = h;
-    }
-    const u = KF * fig.k * dpr;
-    fifthStroke({ cv: lit, ctx: lc, lc: lum, lx }, fig.phi, rgb(colour), fig.cx * dpr - x0, fig.cy * dpr - y0, u, u);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = fig.alpha;
-    ctx.drawImage(lit, x0, y0);
-    ctx.globalAlpha = 1;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return true;
+  // The corner's own ink, which the flight's colours turn into, read once.
+  let ink = null, markOn = null;
+  function drawMark(fig, dpr, gap) {
+    if (!ink) { const tile = brandTile(); ink = tile ? logo.inkOf(tile) : ["#ffffff", "#ffffff"]; }
+    if (!markOn) markOn = logo.flightMark(o.app);
+    markOn(ctx, { x: (fig.cx - fig.w / 2) * dpr, y: (fig.cy - fig.h / 2) * dpr, w: fig.w * dpr, h: fig.h * dpr,
+      turn: fig.phi, alpha: fig.alpha, ink, inked: fig.ink, ratio: dpr, gap });
   }
 
   /* The hand-over (the sheet's e-launch-landed): the veil leaves the band's strip, so from this frame the corner mark
@@ -403,6 +223,7 @@ function launchMark(opts) {
       if (veil.style.removeProperty) veil.style.removeProperty("background-color");
     }
     if (body && body.classList) body.classList.add("e-launch-landed");
+    logo.holdHeader(false);
     if (ctx && canvas && ctx.clearRect) ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
 
@@ -413,7 +234,7 @@ function launchMark(opts) {
   let finishing = false;
   function finishOnCorner() {
     const fig = currentOpeningFig, strip = fig && fig.band > 0 ? stripBottom() : 0;
-    if (landed || !veil || !canvas || !strip || !body || fig.cy + (96 * KF + LW / 2) * fig.k > strip) return false;
+    if (landed || !veil || !canvas || !strip || !body || fig.cy + fig.h / 2 > strip) return false;
     finishing = true;
     if (veil.style && veil.style.setProperty) {
       veil.style.setProperty("clip-path", "inset(" + strip + "px 0 0 0)");
@@ -432,6 +253,7 @@ function launchMark(opts) {
     landed = true;
     if (canvas && canvas.remove) canvas.remove();
     if (body && body.classList) body.classList.remove("e-launch-finishing");
+    logo.holdHeader(false);
     lmLanded();
   }
 
@@ -456,7 +278,7 @@ function launchMark(opts) {
     const now = (win && win.performance ? win.performance.now() : Date.now());
     state.ms = Math.round(now - t0);
     launchStateRecord.ms = state.ms;
-    if (lmK && lmK.launch) lmK = null;
+    lmK = null;
 
     if (rafId && win && win.cancelAnimationFrame) {
       win.cancelAnimationFrame(rafId);
@@ -464,17 +286,12 @@ function launchMark(opts) {
     }
 
     const finalPhi = isStillMotion
-      ? PHI_ICON
-      : (currentOpeningFig ? currentOpeningFig.phi : PHI_ICON);
+      ? 0
+      : (currentOpeningFig ? currentOpeningFig.phi : 0);
 
-    syncCorner(finalPhi);
+    logo.setMarkTurn(finalPhi, isStillMotion ? null : lastFrameTime);
     const quick = reason === "key" || reason === "click" || reason === "wheel";
-    if (!(quick && finishOnCorner())) landOnCorner();
-
-    const brandTile = doc && typeof doc.querySelector === "function" && doc.querySelector(".brand-tile");
-    if (!isStillMotion && brandTile && !brandTile.classList.contains("brand-turning")) {
-      brandTile.classList.add("brand-turning");
-    }
+    if (!(quick && finishOnCorner())) { landOnCorner(); logo.holdHeader(false); }
 
     const outMs = quick ? LAUNCH_QUICK_MS : (isStillMotion || reason === "still" ? 0 : 350);
     if (outMs === 0) {
@@ -609,8 +426,8 @@ function launchMark(opts) {
     win.__launchOpeningState = () => ({
       get cx() { return currentOpeningFig ? currentOpeningFig.cx : 0; },
       get cy() { return currentOpeningFig ? currentOpeningFig.cy : 0; },
-      get size() { return currentOpeningFig ? currentOpeningFig.k * 256 : 0; },
-      get phase() { return currentOpeningFig ? currentOpeningFig.phi : PHI_ICON; },
+      get size() { return currentOpeningFig ? currentOpeningFig.w : 0; },
+      get phase() { return currentOpeningFig ? currentOpeningFig.phi : 0; },
       get skipped() { return !!state.skipped; },
       get ended() { return !!state.ended; },
       get reason() { return state.reason; },
@@ -645,8 +462,7 @@ function launchMark(opts) {
     body.appendChild(veil);
     ctx = canvas.getContext ? canvas.getContext("2d") : null;
   }
-  stopLaunchMark(true);
-  lmK = { launch: true, host: veil, cv: canvas, ctx: ctx, ms: 0 };
+  lmK = { ms: 0 };
 
   function renderFrame(now) {
     try {
@@ -656,19 +472,15 @@ function launchMark(opts) {
     }
   }
 
+  /* TIME DECIDES THE FRAME: after the first each stands where the time does, so a slow computer leaves frames out and
+     never plays the opening slower, into its failsafe. */
   function drawFrame(now) {
     if (state.ended && !finishing) return;
     if (!launchStateRecord.first) launchStateRecord.first = now;
-    const dt = Math.max(0, now - lastFrameTime);
-    if (framed && dt >= SHORTEST_FRAME_MS && dt <= Math.max(2 * frameGap, 1000 / 60) + 1e-4) {
-      gapSamples.push(dt);
-      gapSamples.shift();
-      frameGap = medianGap();
-    }
-    const step = Math.min(dt, 2 * frameGap);
+    const dt = Math.min(Math.max(0, now - lastFrameTime), framed ? Infinity : 1000 / 60);
     framed = true;
     lastFrameTime = Math.max(lastFrameTime, now);
-    openingMs += step;
+    openingMs += dt;
     if (lmK) lmK.ms = openingMs;
     const t = openingMs / 1000;
     const curW = (win && win.innerWidth) || 1280;
@@ -676,7 +488,8 @@ function launchMark(opts) {
     const fig = figureAt(t, curW, curH);
     currentOpeningFig = fig;
 
-    if (t >= TIMING.TURN) syncCorner(fig.phi);
+    // landed, the corner turns on by itself on the same frames
+    if (t >= TIMING.TURN && !landed) logo.setMarkTurn(fig.phi, lastFrameTime);
     if (t >= TIMING.LAND) {
       if (finishing) { finished(); return; }
       landOnCorner();
@@ -708,10 +521,7 @@ function launchMark(opts) {
         ctx.globalAlpha = 1;
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const colour = mix(cornerInk(), INK_RGB, fig.ink);
-      if (!((fig.band > 0 || fig.ink > 0) && drawLit(fig, colour, dpr))) {
-        drawLine(ctx, fig.phi, fig, { depth: 1, far: 0.4, colour, bg: ground, alpha: fig.alpha });
-      }
+      drawMark(fig, dpr, dt);
     }
 
     if (t >= TIMING.ARRIVE && !state.ended) {
@@ -741,6 +551,7 @@ function launchMark(opts) {
       rafId = win.requestAnimationFrame(renderFrame);
     }
   }
+  logo.holdHeader(true);
   startOpening();
 
   return {
@@ -757,13 +568,7 @@ function launchState() {
 }
 
 export {
-  LAUNCH_R,
-  LAUNCH_MIN_MS,
-  LAUNCH_MAX_MS,
-  launchFigure,
   launchMark,
   launchState,
-  syncLaunchMark,
-  stopLaunchMark,
   whenLaunchLanded
 };

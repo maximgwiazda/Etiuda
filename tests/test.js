@@ -627,7 +627,6 @@ function runUnitTests() {
   headPrefsTests();
   arrivalTests();
   markClockTests();
-  fifthTests();
   launchMarkTests();
   launchFollowsTests();
   menuWarmTests();
@@ -3472,9 +3471,9 @@ function arrivalTests() {
   eq("held, the content is drawn at a trace rather than not at all, so it is rasterised before its fade",
     rule ? +rule[1] > 0 && +rule[1] < 0.01 : "no e-arriving rule", true);
 }
-/* THE EMPTY DESK'S MARK AND WHAT WAITS FOR IT (board 952): empty-mark.js hands the empty desk's block to the launch's
-   drawing (launch-mark.js, whose own clock the launch legs below hold), and the tour's start, the boot repaint and the
-   menu's warm copy wait for that drawing to land. empty-mark.js and the slices of tour.js and on-open.js run in a VM
+/* WHAT THE OPENING WAITS FOR AND WHAT WAITS FOR IT (board 952): the opening holds until the window is on screen
+   (empty-mark.js), and the tour's start, the boot repaint and the menu's warm copy wait for the opening
+   (launch-mark.js, whose own clock the launch legs below hold) to land. empty-mark.js and the slices of tour.js and on-open.js run in a VM
    on a clock written here; the landing is a stand-in, `land(t)`, so what is asked is when each waiter runs. */
 function markLab(o) {
   const read = f => fs.readFileSync(path.join(E.ROOT, "src", "modules", f), "utf8");
@@ -3487,9 +3486,9 @@ function markLab(o) {
     extractDecl(open, "let eReadyDone="), extractDecl(open, "let lastGreet;"), extractDecl(open, "function markEReady("),
     extractDecl(open, "function deskLaunch("), extractDecl(open, "function wireOnOpen(")];
   let clock = 0, seq = 0, frames = [], timers = [], landed = null, waiting = [];
-  const log = [], warms = [], handed = [], focuses = [], bodyClasses = new Set();
+  const log = [], warms = [], focuses = [], bodyClasses = new Set();
   const sb = {
-    mgReduceMotion: () => !!sb.still, fifthPhase: () => 0,
+    mgReduceMotion: () => !!sb.still,
     performance: { now: () => clock },
     requestAnimationFrame: fn => { frames.push({ id: ++seq, fn }); return seq; },
     cancelAnimationFrame: id => { frames = frames.filter(f => f.id !== id); },
@@ -3498,7 +3497,6 @@ function markLab(o) {
     requestIdleCallback: fn => { timers.push({ id: ++seq, at: clock, fn }); return seq; },
     setInterval: () => 0,
     document: { querySelector: () => null, body: { classList: { add: c => bodyClasses.add(c), remove: c => bodyClasses.delete(c) } } },
-    syncLaunchMark: (host, opts) => { handed.push([host, opts]); if (host) landed = false; },
     whenLaunchLanded: fn => { if (landed === false) waiting.push(fn); else fn(); },
     ssSet: () => {}, launchMark: () => null,
     ssGet: () => null, TOUR_AT: "eTourAt", TOUR_STEPS: [], tourRunning: false, tourSeen: () => false, tourInviteDismissed: () => false,
@@ -3547,41 +3545,23 @@ function markLab(o) {
   const frame = t => { timersTo(t); const run = frames; frames = []; run.forEach(f => f.fn(t)); };
   // The drawing lands at t: what waited runs then, each in the order it asked.
   const land = t => { timersTo(t); landed = true; const w = waiting; waiting = []; w.forEach(fn => fn()); };
-  const host = { block: true };
-  return { sb, log, warms, handed, focuses, bodyClasses, frame, timersTo, land, make: () => sb.syncEmptyMark(host), host };
+  return { sb, log, warms, focuses, bodyClasses, frame, timersTo, land, make: () => { landed = false; } };
 }
 function markClockTests() {
   let got;
   const unseen = () => { const h = { shown: false, onShown(fn) { h.tell = fn; } }; return h; };
-  try {
-    const h = unseen(), w = markLab({ host: h });
-    w.make(); w.sb.syncEmptyMark(null);
-    const [a, b] = w.handed, opts = a && a[1];
-    const waits = [!!opts && opts.covered()];
-    h.tell();
-    waits.push(!!opts && opts.covered());
-    got = [!!a && a[0] === w.host, !!opts && opts.still === w.sb.mgReduceMotion && opts.phase === w.sb.fifthPhase && opts.R === 10, waits, !!b && b[0] === null];
-  } catch (e) { got = "the lab threw: " + e.message; }
-  eq("952c the empty desk's block is handed to the launch's drawing at the desk's own R 10, on its quiet switch and header clock, waiting while the host says its window is not on screen and not once it is, and any other list stops it",
-    got, [true, true, [true, false], true]);
-  if (process.env.ETIUDA_PLANTS === "off") {
-    console.log("  SKIP  952c lifting plant:empty-desk-takes-launch hands the block to nothing");
-    console.log("  SKIP  952c lifting plant:mark-waits-shown starts the drawing unseen");
-  } else {
-    try {
-      const w = markLab({ lift: { file: "empty-mark.js", tag: "plant:empty-desk-takes-launch" } });
-      w.make(); got = w.handed.length === 0;
-    } catch (e) { got = "the lab threw: " + e.message; }
-    eq("952c lifting plant:empty-desk-takes-launch hands the block to nothing", got, true);
+  /* 952c is retired with the empty desk's own drawing, which nothing asked for: the page's one opening is held by 952d. */
+  if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  952d lifting plant:mark-waits-shown starts the opening unseen");
+  else {
     try {
       const w = markLab({ host: unseen(), lift: { file: "empty-mark.js", tag: "plant:mark-waits-shown" } });
-      w.make(); got = w.handed[0][1].covered() === false;
+      got = w.sb.markCovered() === false;
     } catch (e) { got = "the lab threw: " + e.message; }
-    eq("952c lifting plant:mark-waits-shown starts the drawing unseen", got, true);
+    eq("952d lifting plant:mark-waits-shown starts the opening unseen", got, true);
   }
 
   try {
-    // The launch is handed the same wait: the opts deskLaunch gives launchMark, read while unseen, shown and under a dialog.
+    // The launch is handed the wait: the opts deskLaunch gives launchMark, read while unseen, shown and under a dialog.
     const h = unseen(), w = markLab({ host: h });
     let opts = null, dialog = false;
     w.sb.launchMark = x => { opts = x; return null; };
@@ -3605,7 +3585,7 @@ function markClockTests() {
     w.sb.document.visibilityState = "hidden";
     w.sb.document.addEventListener = (t, fn) => { if (t === "visibilitychange") vis = fn; };
     w.make();
-    const opts = w.handed[0] && w.handed[0][1];
+    const opts = { covered: () => w.sb.markCovered() };
     opts.covered();   // the first ask, which boot makes as the drawing starts
     return { w, covered: () => opts.covered(), turn: () => { w.sb.document.visibilityState = "visible"; if (vis) vis(); } };
   };
@@ -3714,8 +3694,8 @@ function markClockTests() {
       [false, false, [1700], [2600], [["repaint", 0]]]]);
 }
 /* THE LAUNCH MARK: launch-mark.js runs in a VM on a page, a clock, a frame queue and a promise written here (the
-   promise settles in the same task, so a timeline is read without awaiting). Its figure is held to fifth.js's, its
-   landing to the lattice, its give-way to max(the floor, the work ready) and to the first key, click or wheel. */
+   promise settles in the same task, so a timeline is read without awaiting). Its
+   mark is held to its two places, its give-way to max(the floor, the work ready) and to the first key, click or wheel. */
 class LaunchSyncPromise {
   constructor(ex) {
     this.s = 0; this.v = undefined; this.cb = [];
@@ -3845,13 +3825,15 @@ function launchLab(o) {
     Event: class { constructor(type, o) { this.type = type; Object.assign(this, o || {}); } }
   };
   sb.window = sb;
-  sb.setFifthPhase = phi => { sb.lastSetFifthPhase = phi; };
+  /* logo.js in the drawing's place: the turn it is handed, and each mark the flight asks for */
+  const flown = [];
+  sb.logo = { TURN_RATE: 2 * Math.PI * 0.007, setMarkTurn: turn => { sb.lastTurn = turn; }, holdHeader: () => {}, inkOf: () => ["#ffffff", "#ffffff"],
+    flightMark: app => (c, at) => flown.push(Object.assign({ app }, at)) };
   if (o.open) {
     sb.ssGet = () => null;
     sb.ssSet = () => {};
     sb.mgReduceMotion = () => !!o.still;
     sb.markCovered = () => false;
-    sb.fifthPhase = () => 0;
     sb.afterShown = fn => fn();
     sb.focusFirstEntryOnOpen = () => {};
     sb.focusEmptyLoadOnOpen = () => {};
@@ -3862,8 +3844,8 @@ function launchLab(o) {
     sb.setInterval = () => 0;
     sb.applyUiLang = () => { if (typeof o.onLang === "function") o.onLang(); };
   }
-  require("vm").runInNewContext(src + "\nfunction __k(){ return lmK; }\nfunction __R(){ return LAUNCH_R; }\nfunction __phase(k, ms){ return lmPhaseAt(k, ms); }\n", sb);
-  // Each lab's spot stands at a fixed place in its veil; the region is the dot field's box.
+  require("vm").runInNewContext(src + "\nfunction __k(){ return lmK; }\n", sb);
+  // the region is the dot field's box
   const region = el("div", { left: 300, top: 180, width: 980, height: 580 });
   const timersTo = t => {
     for (;;) {
@@ -3884,10 +3866,7 @@ function launchLab(o) {
   let open = null;
   const ready = new LaunchSyncPromise(r => { open = r; });
   const launch = extra => {
-    const h = sb.launchMark(Object.assign({ app: "desk", region, ready, still: () => !!o.still, covered: () => !!o.covered() }, extra || {}));
-    const spot = h.veil.querySelector(".e-fifth-spot");
-    if (spot) spot.rect = { left: 650, top: 290, width: 280, height: 280 };
-    return h;
+    return sb.launchMark(Object.assign({ app: "desk", region, ready, still: () => !!o.still, covered: () => !!o.covered() }, extra || {}));
   };
   if (!o.covered) o.covered = () => false;
   // a frame run at t, stamped `stamp` where the page began it before a long task, else at t
@@ -3896,7 +3875,7 @@ function launchLab(o) {
   const play = (until, every) => { const d = every || 1000 / 60; for (let t = clock + d; t <= until; t += d) frame(t); timersTo(until); };
   // a resize as the page's observers meet it: every ResizeObserver made so far is called
   const resize = () => ros.forEach(r => r.fn([]));
-  return { sb, doc, el, timersTo, send, launch, ready: () => open(), frames: () => frames.length, frame, play, resize, drawn, heard,
+  return { sb, doc, el, timersTo, send, launch, ready: () => open(), frames: () => frames.length, frame, play, resize, drawn, flown, heard,
     k: () => sb.__k(), now: () => clock };
 }
 /* The engine's own Polish for one chrome word, read through t() with the interface language stored as pl. */
@@ -3909,29 +3888,28 @@ function polishWord(en) {
 }
 function launchMarkTests() {
   const read = f => fs.readFileSync(path.join(E.ROOT, "src", "modules", f), "utf8");
-  const PHI0 = Math.PI / 4, PHI1 = PHI0 + Math.PI;
   let got;
 
   try {
-    // fifth.js in a VM of its own, with nothing but its figure called
-    const fifth = { performance: { now: () => 0 }, requestAnimationFrame: () => 0, document: {}, mgReduceMotion: () => true };
-    require("vm").runInNewContext(read("fifth.js").replace(/^import[^\n]*\n/gm, "").replace(/export\s*\{[^}]*\};?\s*$/, "")
-      + "\nglobalThis.__f = { fifthBand, fifthLay, fifthRadius };", fifth);
-    const L = launchLab(), F10 = L.sb.launchFigure(10), F7 = L.sb.launchFigure(7);
-    const lat = { x0: 0.5, y0: 0.5, step: 2, nx: 128, ny: 128 }, to = o => o, lay = (f, phi) => { const out = new Float32Array(lat.nx * lat.ny); f(phi, to, 9, 1, lat, out); return Array.from(out); };
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    got = [same(F10.band(PHI0), fifth.__f.fifthBand(PHI0)), same(F10.band(PHI0 + 1.3), fifth.__f.fifthBand(PHI0 + 1.3)),
-      F10.radius() === fifth.__f.fifthRadius(),
-      same(lay(F10.lay, PHI0 + 0.7), lay(fifth.__f.fifthLay, PHI0 + 0.7)),
-      // the control: at R 7 the figure is not the header's, so the comparison can tell a width
-      same(F7.band(PHI0), fifth.__f.fifthBand(PHI0)), L.sb.__R()];
+    /* At a ratio of 1.5 the corner's box falls between two pixels: 14 to 39 is 21 to 58.5, painted on 21 to 59. */
+    const L = launchLab(), tile = L.el("canvas", { left: 14, top: 6, width: 25, height: 25 });
+    L.sb.devicePixelRatio = 1.5; L.sb.innerWidth = 1280;
+    tile.className = "brand-tile"; L.doc.body.appendChild(tile);
+    const h = L.launch(); L.ready(); L.play(1500);
+    const big = L.flown[L.flown.length - 1];
+    L.play(3400);
+    const end = L.flown[L.flown.length - 1], near = (a, b) => Math.abs(a - b) < 1e-6;
+    const ws = L.flown.map(f => f.w), fly = ws.slice(ws.lastIndexOf(Math.max(...ws)));
+    got = [[big.app, big.w, big.h, big.x + big.w / 2, big.y + big.h / 2, big.inked].map(v => typeof v === "number" ? Math.round(v * 100) / 100 : v),
+      near(end.x, 21) && near(end.y, 9) && near(end.w, 38) && near(end.h, 38) && end.inked === 1 && end.alpha === 1,
+      fly.every((w, i) => !i || w <= fly[i - 1] + 1e-9), L.flown.every((f, i) => !i || f.turn >= L.flown[i - 1].turn), h.reason];
   } catch (e) { got = "the lab threw: " + e.message; }
-  eq("the launch mark's figure is fifth.js's at R 10, band, radius and lay, and it launches at R 7",
-    got, [true, true, true, true, false, 7]);
+  eq("the opening's mark stands 300 px wide in the window's middle in the program's colours, then only shrinks, never turns back, and ends in the corner's ink on the very pixels its canvas is painted on",
+    got, [["desk", 450, 450, 960, 555, 0], true, true, true, "time"]);
 
   try {
     const L = launchLab(); const h = L.launch(); L.play(200); L.ready(); L.play(3300);
-    const phi = L.sb.lastSetFifthPhase;
+    const phi = L.sb.lastTurn;
     got = [h.reason === "time", Math.abs(phi - L.sb.cornerPhase(h.ms / 1000)) < 1e-4];
   } catch (e) { got = "the lab threw: " + e.message; }
   eq("the launch lands on the clock's phase at that moment and hands over without a jump", got, [true, true]);
@@ -3944,21 +3922,17 @@ function launchMarkTests() {
     got, [["time", 3267], ["time", 3500], ["failsafe", 4750]]);
 
   try {
-    /* A BUSY PAGE GIVES FEW FRAMES: each moves the arrival on by at most two display frames. */
-    const starve = every => {
-      const L = launchLab(), h = L.launch(); L.frame(0); L.timersTo(50); L.ready();
-      let most = 0;
-      for (let t = 10; t <= 3000 && !h.reason; t += 10) {
-        const was = L.k() ? L.k().ms : 0;
-        if (t % every < 10) L.frame(t); else L.timersTo(t);
-        if (was < 2900 && L.k()) most = Math.max(most, L.k().ms - was);
-      }
-      return most;
+    /* TIME DECIDES THE FRAME: a slow computer leaves frames out and never plays the flight slower. */
+    const runs = every => {
+      const L = launchLab(), h = L.launch(); L.ready();
+      let off = 0;
+      for (let t = 0; t <= 6000 && !h.ended; t += every) { L.frame(t); if (L.k() && L.k().ms < 2900) off = Math.max(off, Math.abs(L.k().ms - t)); }
+      return [h.reason, off < 1e-6, L.now() <= 3250 + every];
     };
-    got = [starve(300) <= 2000 / 60 + 1e-9, starve(1000 / 60) <= 2000 / 60 + 1e-9];
+    got = [runs(1000 / 60), runs(64), runs(300)];
   } catch (e) { got = "the lab threw: " + e.message; }
-  eq("with a frame only every 300 ms each frame moves the flight on by at most two display frames",
-    got, [true, true]);
+  eq("the opening takes its real time at 60 frames a second, at a frame every 64 ms and at one every 300 ms, and ends by its clock, never by the failsafe",
+    got, [["time", true, true], ["time", true, true], ["time", true, true]]);
 
   try {
     const L = launchLab(); L.timersTo(300);
@@ -3967,17 +3941,15 @@ function launchMarkTests() {
     const first = k.ms;
     L.frame(800);
     const after = k.ms;
-    got = [first, after <= 2000 / 60 + 1e-9];
+    got = [first, after];
   } catch (e) { got = "the lab threw: " + e.message; }
-  eq("a first frame stamped before the launch with a stall behind it carries the flight no further than two display frames",
-    got, [0, true]);
+  eq("the clock starts with the first frame, one stamped before the launch at the launch, and the frame after a stall stands where the time does",
+    got, [0, 500]);
 
   try {
-    /* A MACHINE WITH STALLS: landing comes later than 2.90 s wall clock and still sits on .brand svg (centre within 1 px). */
+    /* A MACHINE WITH STALLS: the landing keeps its time, 2.90 s, and sits on the header's mark (centre within 1 px). */
     const L = launchLab();
-    const brand = L.el("div"); brand.className = "brand-tile";
-    const brandSvg = L.el("svg", { left: 14, top: 6, width: 25, height: 25 });
-    brand.appendChild(brandSvg);
+    const brand = L.el("canvas", { left: 14, top: 6, width: 25, height: 25 }); brand.className = "brand-tile";
     L.doc.body.appendChild(brand);
     const target = { cx: 14 + 12.5, cy: 6 + 12.5 };
     const h = L.launch(); L.ready();
@@ -3987,18 +3959,12 @@ function launchMarkTests() {
     L.play(2000);
     L.frame(2400);
     L.play(2900);
-    const stateAt2900 = L.sb.window.__launchOpeningState ? L.sb.window.__launchOpeningState() : null;
-    const distAt2900 = stateAt2900 ? Math.hypot(stateAt2900.cx - target.cx, stateAt2900.cy - target.cy) : 0;
-    const notLandedYet = distAt2900 > 1.0;
-    while (!h.reason && L.k() && L.k().ms < 2900 && L.now() < 5000) {
-      L.frame(L.now() + 1000 / 60);
-    }
-    const landWallTime = L.now();
-    const stateAtLand = L.sb.window.__launchOpeningState ? L.sb.window.__launchOpeningState() : null;
-    const distAtLand = stateAtLand ? Math.hypot(stateAtLand.cx - target.cx, stateAtLand.cy - target.cy) : 999;
-    got = [notLandedYet, landWallTime > 2900, distAtLand <= 1.0];
+    const at = () => { const s = L.sb.window.__launchOpeningState(); return Math.hypot(s.cx - target.cx, s.cy - target.cy); };
+    const before = at();
+    L.frame(2901);
+    got = [Math.abs(L.k().ms - 2901) < 1e-6, before > 0, at() <= 1];
   } catch (e) { got = "the lab threw: " + e.message; }
-  eq("the landing on .brand svg on a machine with stalls (the landing comes later and still sits on the mark, centre within 1 px)",
+  eq("the landing on the header's mark on a machine with stalls (it comes at its time and sits on the mark, centre within 1 px)",
     got, [true, true, true]);
 
   try {
@@ -4009,7 +3975,7 @@ function launchMarkTests() {
     while (!h.reason && L.now() < 10000) {
       L.frame(L.now() + 1000 / 60);
     }
-    const phi = L.sb.lastSetFifthPhase;
+    const phi = L.sb.lastTurn;
     const flightPhase = L.sb.window.__launchOpeningState ? L.sb.window.__launchOpeningState().phase : 0;
     got = [h.reason === "time", Math.abs(phi - flightPhase) < 1e-4];
   } catch (e) { got = "the lab threw: " + e.message; }
@@ -4070,7 +4036,7 @@ function launchMarkTests() {
     for (let t = 0; t <= 4700; t += 300) L.frame(t);
     const flightPhaseBefore = L.sb.window.__launchOpeningState().phase;
     L.timersTo(4750);
-    const phi = L.sb.lastSetFifthPhase;
+    const phi = L.sb.lastTurn;
     got = [h.reason === "failsafe", Math.abs(phi - flightPhaseBefore) < 1e-4, L.frames() === 0];
   } catch (e) { got = "the lab threw: " + e.message; }
   eq("the failsafe firing mid-flight cuts to the end state with the corner mark at the flight's phase and no fast-forward frame between",
@@ -4306,32 +4272,24 @@ function launchMarkTests() {
   }
 
   try {
-    // the screen's null leaves a drawing a launch still stands on
-    const L = launchLab(); L.launch(); L.sb.syncLaunchMark(null);
-    got = [!!L.k(), L.k() && L.k().launch];
-  } catch (e) { got = "the lab threw: " + e.message; }
-  eq("a screen with no empty block asks for no mark and leaves the launch's own", got, [true, true]);
-
-  try {
     // the desk's launch: deskLaunch from on-open.js on stubs
     const fn = extractDecl(read("on-open.js"), "function deskLaunch(");
     const desk = (seen, empty) => {
-      const calls = [], set = [], handed = [];
+      const calls = [], set = [];
       const sb = { ssGet: () => seen, ssSet: (k, v) => set.push([k, v]), mgReduceMotion: () => false, markCovered: () => false,
-        fifthPhase: () => 0, requestAnimationFrame: () => 0, Promise, EMPTY_DESK_R: 10, afterShown: f => f(),
-        syncEmptyMark: b => handed.push(b),
+        requestAnimationFrame: () => 0, Promise, afterShown: f => f(),
         document: { querySelector: s => s === "#dotField>div" ? { id: "field" } : s === ".empty-desk" ? empty : null },
         launchMark: o => { calls.push(o); return {}; } };
       require("vm").runInNewContext(fn + "\nglobalThis.__r = deskLaunch();", sb);
       const o = calls[0];
       return [calls.length, set, o ? [o.app, o.region.id, o.still === sb.mgReduceMotion, o.covered === sb.markCovered, typeof o.ready.then,
-        o.phase === sb.fifthPhase, o.R || null, o.shown === sb.afterShown] : null, handed.length];
+        o.shown === sb.afterShown] : null];
     };
     got = [desk(null, null), desk("1", null), desk(null, { empty: true })];
   } catch (e) { got = "the lab threw: " + e.message; }
-  eq("the desk launches once per window over the dot field, on its own quiet switch and dialogs and its header's clock",
-    got, [[1, [["eLaunched", "1"]], ["desk", "field", true, true, "function", true, null, true], 0], [0, [], null, 0],
-      [1, [["eLaunched", "1"]], ["desk", "field", true, true, "function", true, null, true], 0]]);
+  eq("the desk launches once per window over the dot field, on its own quiet switch and dialogs, waiting for its window",
+    got, [[1, [["eLaunched", "1"]], ["desk", "field", true, true, "function", true]], [0, [], null],
+      [1, [["eLaunched", "1"]], ["desk", "field", true, true, "function", true]]]);
 
   try {
     // with a launch arriving, the chrome is already repainted and the menu's warm copy is what waits
@@ -4368,7 +4326,7 @@ function launchFollowsTests() {
     doc.querySelector = s => (s === "#emptyLoad" && o.empty ? load : null);
     doc.querySelectorAll = s => (s === '[role="dialog"]' && o.shownDialog ? [{ getClientRects: () => [{}] }] : []);
     const sb = { document: doc, requestAnimationFrame: fn => frames.push(fn), setTimeout: () => 0, setInterval: () => 0,
-      ssGet: () => "1", ssSet: () => {}, mgReduceMotion: () => false, markCovered: () => false, fifthPhase: () => 0,
+      ssGet: () => "1", ssSet: () => {}, mgReduceMotion: () => false, markCovered: () => false,
       afterShown: fn => fn(), greeting: () => "", dayPart: () => 0, render: () => {}, applyUiLang: () => {}, warmMenu: () => {},
       bootFirstSignin: () => {}, firstSigninStands: () => false, onFirstSigninClosed: fn => fn(), /* no first sign-in to show */
       launchMark: () => ({}), setEntrySel: () => {}, dialogStanding: () => !!o.dialog,
@@ -4444,243 +4402,6 @@ function launchFollowsTests() {
     got, [1, [true, true, true]]);
 }
 
-/* THE FIFTH TURNING: fifth.js runs in a VM on a frame queue written here, with a header path node that
-   keeps what is written to it. The path the markup ships is held to the line the turn strokes, and
-   the clock's three promises are measured: it moves, it holds under a quiet switch, and a late
-   frame advances it by one capped step. */
-function fifthLab(still) {
-  const read = f => fs.readFileSync(path.join(E.ROOT, "src", "modules", f), "utf8");
-  const src = read("fifth.js").replace(/^import[^\n]*\n/gm, "").replace(/export\s*\{[^}]*\};?\s*$/, "");
-  const tpl = fs.readFileSync(path.join(E.ROOT, "src", "template.html"), "utf8");
-  const tileSvg = (/<span class="brand-tile"[^>]*>(<svg[\s\S]*?<\/svg>)<\/span>/.exec(tpl) || [])[1] || "";
-  const std = (/<path [^>]*?d="([^"]+)"/.exec(tileSvg) || [])[1] || "";
-  const group = (/<g transform="([^"]+)">\s*<path /.exec(tileSvg) || [])[1] || "";
-  const viewBox = (/^<svg[^>]*viewBox="([^"]+)"/.exec(tileSvg) || [])[1] || "0 0 256 256";
-  let seq = 0, frames = [], watch = null, draws = [];
-  const stroke = { cap: "", join: "", w: 0 };
-  const tile = {
-    classes: new Set(), clientWidth: 25, clientHeight: 25, kids: [],
-    classList: {
-      contains: c => tile.classes.has(c),
-      add: c => tile.classes.add(c),
-      remove: c => tile.classes.delete(c)
-    },
-    appendChild(n) { tile.kids.push(n); },
-    querySelector(s) { return s === "canvas.brand-fifth" ? tile.kids.find(k => k.className === "brand-fifth") || null : null; }
-  };
-  const svg = { getAttribute: n => n === "viewBox" ? viewBox : null };
-  const gEl = { getAttribute: n => n === "transform" ? group : null };
-  const node = { d: std, sets: 0, attrs: {}, getAttribute: n => (n === "d" ? node.d : node.attrs[n]),
-    setAttribute(n, v) { if (n === "d") { node.d = v; node.sets++; } else node.attrs[n] = v; },
-    closest: s => s === ".brand-tile" ? tile : s === "svg" ? svg : null,
-    ownerSVGElement: svg, parentElement: gEl };
-  const ctx = { lineWidth: 0, lineCap: "", lineJoin: "", strokeStyle: "" };
-  ctx.setTransform = () => {};
-  ctx.translate = () => {};
-  ctx.scale = () => {};
-  ctx.clearRect = () => {};
-  // the tile and its light canvas share this context: a stroke of a Path2D is the line, a bare stroke a piece of the light
-  const lights = [];
-  ctx.fillRect = () => {}; ctx.beginPath = () => {}; ctx.moveTo = () => {}; ctx.lineTo = () => {};
-  ctx.getImageData = (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }); ctx.putImageData = () => {};
-  ctx.stroke = p => {
-    if (!p) { lights.push({ grey: +((/rgb\((\d+)/.exec(ctx.strokeStyle) || [])[1]), w: ctx.lineWidth, phase: sb.__f.fifthPhase() }); return; }
-    draws.push({ d: p.d, phase: sb.__f.fifthPhase() }); stroke.cap = ctx.lineCap; stroke.join = ctx.lineJoin; stroke.w = ctx.lineWidth; };
-  const doc = { hidden: false, documentElement: { classList: { contains: () => false } },
-    createElement: () => ({ className: "", width: 0, height: 0, setAttribute() {}, getContext: () => ctx }),
-    querySelector: s => s === ".brand-tile svg path" ? node : null, addEventListener() {} };
-  const sb = {
-    still: !!still, mgReduceMotion: () => sb.still, document: doc, devicePixelRatio: 1,
-    Path2D: class { constructor(d) { this.d = d; } },
-    getComputedStyle: () => ({ color: "rgb(255,255,255)" }),
-    requestAnimationFrame: fn => { frames.push({ id: ++seq, fn }); return seq; },
-    cancelAnimationFrame: id => { frames = frames.filter(f => f.id !== id); },
-    MutationObserver: class { constructor(cb) { watch = cb; } observe() {} }
-  };
-  require("vm").runInNewContext(src + "\nglobalThis.__f = { fifthLinePath, fifthRadius, fifthPhase, fifthStep, fifthBand, fifthLay, wireFifth, FIFTH_PHI0 };", sb);
-  const f = sb.__f, wire = f.wireFifth;
-  // with no options, as main.js wires the header on the desk's switch (the leg on the program's own band holds that call)
-  f.wireFifth = o => wire(o || { still: sb.mgReduceMotion });
-  return { f, node, std, sb, stroke, lights: () => lights.slice(), queued: () => frames.length, draws: () => draws.slice(),
-    turning: () => tile.classes.has("brand-turning"), flip: v => { sb.still = v; watch(); },
-    frame: ms => { const run = frames; frames = []; run.forEach(x => x.fn(ms)); } };
-}
-/* THE LINE, worked out again from the figure's definition and never from the code under test: the centreline
-   x = sin(3t + phi), y = sin(2t) at amplitude 96 with a line 20 wide, fitted so the standard figure's ink spans 150
-   of the 256 box, as a polyline of 6000 points, and its half width. */
-function lineTruth(phi) {
-  const A = 96, R = 10, K = 150 / (2 * (A + R)), line = [];
-  for (let i = 0; i <= 6000; i++) { const t = i / 6000 * 2 * Math.PI; line.push([128 + K * A * Math.sin(3 * t + phi), 128 + K * A * Math.sin(2 * t)]); }
-  return { line, h: R * K };
-}
-function lineGap(line, p) {
-  let best = Infinity;
-  for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1], b = line[i], dx = b[0] - a[0], dy = b[1] - a[1];
-    if (Math.abs(p[0] - a[0]) > 12 || Math.abs(p[1] - a[1]) > 12) continue;
-    const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-    best = Math.min(best, Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy));
-  }
-  return best;
-}
-/* Points along a path of absolute M, L, C, A and Z, as the mark's set writes it: eight on each cubic, the end of each arc. */
-function outlinePoints(d) {
-  const tok = d.match(/[MLCAZ]|-?[\d.]+/g) || [], out = [];
-  let i = 0, cmd = "", cur = [0, 0];
-  const n = () => +tok[i++];
-  while (i < tok.length) {
-    if (/[MLCAZ]/.test(tok[i])) { cmd = tok[i++]; if (cmd === "Z") continue; }
-    if (cmd === "M" || cmd === "L") { cur = [n(), n()]; out.push(cur); }
-    else if (cmd === "C") {
-      const c = [n(), n(), n(), n(), n(), n()];
-      for (let k = 1; k <= 8; k++) { const u = k / 8, g = 1 - u;
-        out.push([g * g * g * cur[0] + 3 * g * g * u * c[0] + 3 * g * u * u * c[2] + u * u * u * c[4],
-          g * g * g * cur[1] + 3 * g * g * u * c[1] + 3 * g * u * u * c[3] + u * u * u * c[5]]); }
-      cur = [c[4], c[5]];
-    } else if (cmd === "A") { const a = [n(), n(), n(), n(), n(), n(), n()]; cur = [a[5], a[6]]; out.push(cur); }
-    else return [];
-  }
-  return out;
-}
-/* The rings of a path of absolute M, L, C and Z, one per subpath, as outlinePoints walks them; and the nonzero
-   winding of a point against them, which is the svg's own fill rule, so a point inside the ink winds non-zero. */
-function outlineRings(d) {
-  return d.split(/(?=M)/).map(sub => outlinePoints(sub)).filter(r => r.length > 2);
-}
-function windOf(rings, q) {
-  let w = 0;
-  for (const r of rings) for (let i = 0; i < r.length; i++) {
-    const a = r[i], b = r[(i + 1) % r.length];
-    if (a[1] <= q[1]) { if (b[1] > q[1] && (b[0] - a[0]) * (q[1] - a[1]) - (q[0] - a[0]) * (b[1] - a[1]) > 0) w++; }
-    else if (b[1] <= q[1] && (b[0] - a[0]) * (q[1] - a[1]) - (q[0] - a[0]) * (b[1] - a[1]) < 0) w--;
-  }
-  return w;
-}
-function fifthTests() {
-  const W0 = 2 * Math.PI * 0.007, PHI0 = Math.PI / 4;
-  let got;
-  try {
-    const a = fifthLab(false), about = fs.readFileSync(path.join(E.ROOT, "src", "modules", "about.js"), "utf8");
-    const tpl = fs.readFileSync(path.join(E.ROOT, "src", "template.html"), "utf8");
-    const fav = (/<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,([^"]+)"/.exec(tpl) || [])[1] || "";
-    // the logo repository's engine/etiuda-app-favicon.svg with its leading comment removed (a shipped build carries no
-    // comment), everything else byte for byte; the stripped file's sha256 written here when it landed
-    const FAV_SHA = "9d3ead7034549eab9205bc1a4cec073433ba3c34424384ab30e1e9df8fbaa57c";
-    const favSvg = decodeURIComponent(fav), favSha = require("crypto").createHash("sha256").update(favSvg, "utf8").digest("hex");
-    const tile = (/TILE_MARK='<svg viewBox="([^"]+)"[^>]*>([\s\S]*?)<\/svg>';/.exec(about) || []);
-    const head = (/<span class="brand-tile"[^>]*><svg viewBox="([^"]+)"[^>]*>([\s\S]*?)<\/svg><\/span>/.exec(tpl) || []);
-    got = [a.std.length > 1000, favSha === FAV_SHA, !/<!--|-->/.test(favSvg) && !/<!--|-->|%3C!--/i.test(fav), !!tile[2] && tile[2] !== head[2] && tile[2].split('"depth-about"').join('"depth"').split("#depth-about)").join("#depth)") === head[2],
-      tile[1] === head[1] && (tile[2] || "").split('id="depth-about"').length === 2, a.f.FIFTH_PHI0 === PHI0];
-  } catch (e) { got = "the lab threw: " + e.message; }
-  eq("the tab icon is the logo's favicon byte for byte with its leading comment removed, and no comment of any kind in the shipped data URI; About's mark is the header's cut and viewBox under a mask id of its own, depth-about",
-    got, [true, true, true, true, true, true]);
-
-  try {
-    // the header's path is the figure at its own size (ink 212); taken to the turn's fit (150) it is the line standing at 90 degrees
-    const KF = 150 / 212, a = fifthLab(false), t = lineTruth(90 * Math.PI / 180), turn = a.f.fifthLinePath(PHI0);
-    const out = outlinePoints(a.std).map(p => [128 + (p[0] - 128) * KF, 128 + (p[1] - 128) * KF]), t0 = lineTruth(PHI0);
-    const atHalf = pts => pts.length > 500 && pts.every(p => Math.abs(lineGap(t.line, p) - t.h) <= 0.03);
-    // where the two passes cross, the ink has no edge near the centreline, so reaching it is read as lying inside the ink
-    const rings = outlineRings(a.std).map(r => r.map(p => [128 + (p[0] - 128) * KF, 128 + (p[1] - 128) * KF]));
-    const reaches = rs => t.line.filter((p, i) => i % 20 === 0).every(q => windOf(rs, q) !== 0);
-    const t1 = lineTruth(PHI0 + 1), turn1 = outlinePoints(a.f.fifthLinePath(PHI0 + 1));
-    got = [atHalf(out), reaches(rings), outlinePoints(turn).every(p => lineGap(t0.line, p) <= 0.06),
-      Math.abs(2 * a.f.fifthRadius() - 2 * t.h) < 0.01, !/Z$/.test(turn) && /Z$/.test(a.f.fifthLinePath(PHI0 + 1)),
-      turn1.length > 500 && turn1.every(p => lineGap(t1.line, p) <= 0.06),
-      t1.line.filter((p, i) => i % 20 === 0).every(q => turn1.some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) <= 1)),
-      atHalf(out.map(p => [p[0] + 0.5, p[1]])), reaches(rings.map(r => r.filter(p => p[0] >= 128)))];
-  } catch (e) { got = "the lab threw: " + e.message; }
-  eq("the header's path is the turning line standing at 90 degrees: every point of its outline, taken from the figure's own size to the turn's fit, lies half the line's width from the figure's centreline at 56 degrees (within 0.03) and that centreline lies inside its ink; the turn's centreline at pi/4 lies on the figure's (within 0.06) at the same width, open there and closed at any other phase; at pi/4 + 1 the turn's centreline, both halves of the loop, lies on the figure's (within 0.06) and reaches every point of it (within 1); controls: moved half a unit, or with its left half gone, it is not",
-    got, [true, true, true, true, true, true, true, false, false]);
-
-  try {
-    const a = fifthLab(false); a.f.wireFifth();
-    for (let i = 0; i < 60; i++) a.frame(1000 + i * 1000 / 60);
-    const adv = a.f.fifthPhase() - PHI0, segs = d => (d.match(/C/g) || []).length, drawn = a.draws();
-    const last = drawn[drawn.length - 1];
-    got = [Math.abs(adv - W0) < 1e-9, a.node.d === a.std && a.node.sets === 0 && a.turning(), drawn.length >= 15 && drawn.length <= 21, a.queued(),
-      !!last && last.d === a.f.fifthLinePath(last.phase) && segs(last.d) > 1.8 * segs(a.f.fifthLinePath(PHI0)) && /Z$/.test(last.d),
-      [a.stroke.cap, a.stroke.join, Math.abs(a.stroke.w - 2 * a.f.fifthRadius()) < 0.02],
-      // and it carries the depth: the frame's light is its pieces twice, a wider pass then the exact one, each far to near,
-      // from the far pass's 0.4 (grey 102) to the near pass's full light
-      (() => { const l = last ? a.lights().filter(x => x.phase === last.phase) : [], h = l.length / 2, w = 2 * a.f.fifthRadius();
-        const up = ps => ps.every((x, i) => i === 0 || x.grey >= ps[i - 1].grey), g = l.map(x => x.grey);
-        return l.length > 200 && up(l.slice(0, h)) && up(l.slice(h)) && l.slice(0, h).every(x => x.w > w) && l.slice(h).every(x => Math.abs(x.w - w) < 1e-9)
-          && Math.min(...g) >= 101 && Math.min(...g) <= 103 && Math.max(...g) >= 254; })()];
-  } catch (e) { got = "the lab threw: " + e.message; }
-  eq("under motion the phase advances at 2 pi times 0.007 per second, the header's mark turns on its canvas and the path is not rewritten, repaints stay at or under 20 a second, frames keep coming, and the turned line is both halves of the loop, at its width with round ends and joins, carrying its depth: its light painted far to near from the far pass at 0.4 (grey 102) to the near at full light, a wider pass under the exact one",
-    got, [true, true, true, 1, true, ["round", "round", true], true]);
-
-  try {
-    const a = fifthLab(true); a.f.wireFifth();
-    for (let i = 0; i < 60; i++) a.frame(1000 + i * 1000 / 60);
-    const held = [a.queued(), a.f.fifthPhase() === PHI0, a.node.d === a.std, a.node.sets, a.turning()];
-    const b = fifthLab(false); b.f.wireFifth();
-    for (let i = 0; i < 60; i++) b.frame(1000 + i * 1000 / 60);
-    b.flip(true);
-    got = [held, [b.queued(), b.f.fifthPhase() === PHI0, b.node.d === b.std, b.turning()]];
-  } catch (e) { got = "the lab threw: " + e.message; }
-  eq("under a quiet switch nothing is asked for, the phase and the path stay the standard figure, and switching on mid-turn puts the standard figure back and takes the canvas off",
-    got, [[0, true, true, 0, false], [0, true, true, false]]);
-
-  try {
-    // a second program's corner logo (Studio's band): its own path, its own quiet switch, which the system flips with no class
-    // on the root and no word to the mark
-    const read = f => fs.readFileSync(path.join(E.ROOT, "src", f), "utf8");
-    const mk = () => { const b = { d: "M0 0", sets: 0, attrs: {}, getAttribute: n => (n === "d" ? b.d : b.attrs[n]),
-      setAttribute(n, v) { if (n === "d") { b.d = v; b.sets++; } else b.attrs[n] = v; } }; return b; };
-    const a = fifthLab(false), band = mk();
-    let quiet = false;
-    a.f.wireFifth({ node: band, still: () => quiet });
-    for (let i = 0; i < 30; i++) a.frame(1000 + i * 1000 / 60);
-    const turned = [band.sets > 0, a.node.sets, a.queued()];
-    quiet = true;
-    for (let i = 30; i < 34; i++) a.frame(1000 + i * 1000 / 60);
-    // the control: the same frames with the switch left alone, and the turn goes on
-    const b = fifthLab(false), band2 = mk();
-    b.f.wireFifth({ node: band2, still: () => false });
-    for (let i = 0; i < 34; i++) b.frame(1000 + i * 1000 / 60);
-    got = [turned, [a.queued(), band.d, a.f.fifthPhase() === PHI0, band.attrs.fill, band.attrs.stroke], b.queued(),
-      !/^import /m.test(read("modules/fifth.js")), /\bfifth\.wireFifth\(\{still:motion\.mgReduceMotion\}\);/.test(read("main.js"))];
-  } catch (e) { got = "the lab threw: " + e.message; }
-  eq("a program's own corner logo turns on the one clock with its own quiet switch, and stands by its next repaint when the switch flips with no class on the root and no word; fifth.js imports nothing, and the desk wires its header on its own switch; control: left alone it turns on",
-    got, [[true, 0, 1], [0, "M0 0", true, "currentColor", "none"], 1, true, true]);
-
-  try {
-    const a = fifthLab(false); a.f.wireFifth();
-    a.frame(1000); a.frame(1000 + 1000 / 60);
-    const before = a.f.fifthPhase();
-    a.frame(1000 + 1000 / 60 + 3600000);
-    const step = a.f.fifthPhase() - before;
-    got = [Math.abs(step - W0 / 30) < 1e-12, Math.abs(a.f.fifthStep(PHI0, 3600) - PHI0 - W0 / 30) < 1e-12, a.f.fifthStep(PHI0, -5) === PHI0];
-  } catch (e) { got = "the lab threw: " + e.message; }
-  eq("a frame an hour late advances the phase by one capped step, 1/30 s, and a negative interval by none",
-    got, [true, true, true]);
-
-  try {
-    const a = fifthLab(false), at0 = a.f.fifthBand(PHI0), at1 = a.f.fifthBand(PHI0 + 1);
-    const segs = d => (d.match(/C/g) || []).length, z1 = at1.map(p => p[2]);
-    const pairs = at1.every((p, i) => i % 2 === 0 || (Math.abs(p[0] + at1[i - 1][0] - 256) < 1e-9 && Math.abs(p[1] - at1[i - 1][1]) < 1e-9 && Math.abs(p[2] + at1[i - 1][2]) < 1e-12));
-    got = [at0.length === 2 * (segs(a.f.fifthLinePath(PHI0)) + 1), at1.length === segs(a.f.fifthLinePath(PHI0 + 1)) + 2,
-      Math.min(...z1) < -0.99 && Math.max(...z1) > 0.99, pairs];
-  } catch (e) { got = "the lab threw: " + e.message; }
-  eq("the band holds both halves of the loop at every phase, the standard one included, and each mirrored centre is as far as its pass is near",
-    got, [true, true, true, true]);
-
-  try {
-    const a = fifthLab(false), lat = { x0: 0.5, y0: 0.5, step: 1, nx: 40, ny: 40 }, out = new Float32Array(1600);
-    const to = p => { p[0] = 0.25 * p[0] - 12; p[1] = 0.25 * p[1] - 12; };
-    a.f.fifthLay(PHI0, to, 3, 0.5, lat, out);
-    const lit = out.reduce((n, v) => n + (v > 0 ? 1 : 0), 0), top = Math.max(...out), dim = Math.min(...[...out].filter(v => v > 0));
-    const again = new Float32Array(1600); a.f.fifthLay(PHI0, to, 3, 0.5, lat, again);
-    const turned = new Float32Array(1600); a.f.fifthLay(PHI0 + 1.3, to, 3, 0.5, lat, turned);
-    const litTurned = turned.reduce((n, v) => n + (v > 0 ? 1 : 0), 0);
-    got = [lit > 100, top <= 1 && top > 0.9, dim > 0 && dim < 0.5, out.every((v, i) => v === again[i]), litTurned > 1.3 * lit];
-  } catch (e) { got = "the lab threw: " + e.message; }
-  eq("the band laid on a lattice lights the dots inside it, by depth and fading at the rim, the same twice, and more of them where the turned loop's two passes part",
-    got, [true, true, true, true, true]);
-
-}
 /* THE .ec FILE TYPE IS NAMED IN THE INSTALLER'S LANGUAGE: electron-builder writes the English from
    fileAssociations, and shell/installer.nsh's customInstall writes the Polish over it when the
    installer runs in Polish. Read here against electron-builder's own templates and language table;

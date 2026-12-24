@@ -1105,7 +1105,7 @@ const t0 = Date.now();
   /* NO CROSSFADE, read in pixels: the window outside the theme button, whose icon turns only with motion.
      Reduced motion is the reference, instant. Under motion a press opens no view transition, and once the
      controls' own colours have eased the window is pixel-identical to the same theme reached instantly.
-     THE HEADER MARK TURNS (fifth.js), so its drawing is held out of every shot (visibility only); the
+     THE HEADER MARK TURNS (logo.js), so its drawing is held out of every shot (visibility only); the
      rest of the band is compared. */
   if (WHICH === "chrome") {
     e = since();
@@ -1125,7 +1125,7 @@ const t0 = Date.now();
     const pressTheme = () => p.evaluate(() => { document.getElementById("theme").click(); return document.documentElement.dataset.theme; });
     await p.mouse.move(4, 900);
     await p.evaluate(() => { const s = document.createElement("style"); s.id = "__markHold";
-      s.textContent = ".brand-tile svg path,.brand-tile canvas.brand-fifth{visibility:hidden!important}"; document.head.appendChild(s); });
+      s.textContent = ".brand-tile{visibility:hidden!important}"; document.head.appendChild(s); });
     await p.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
     await settle(p, "s42 emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduc...");
     const from = await shot();
@@ -1186,18 +1186,17 @@ const t0 = Date.now();
 
   /* The About dialog's mark stands on nothing. It used to sit on a blue plate, which is a tile,
      and the plate is what a phone's icon wants rather than a desktop's. Both halves are read:
-     that no ground element or fill is left, and that the drawing takes its colour from the theme
-     - the thing a page can do and an .ico cannot, which is why the two diverged. */
+     that the canvas has no ground and its corners no ink, and that the drawing takes the theme's colours. */
   e = since();
   const aboutMark = await p.evaluate(async () => {
     const read = async theme => {
       document.documentElement.dataset.theme = theme; await __smokeSettle(10000, "i8 document.documentElement.dataset.theme = theme");
       openSettings("about"); await __smokeSettle(10000, "i9 openSettings('about')");
-      const el = document.querySelector(".about-tile"), svg = el.querySelector("svg");
-      const out = { bg: getComputedStyle(el).backgroundColor,
-        grounds: svg.querySelectorAll("rect,circle,ellipse,polygon").length,
-        paths: svg.querySelectorAll("path").length,
-        fill: getComputedStyle(svg.querySelector("path")).fill };
+      const el = document.querySelector("canvas.about-mark"), W = el.width, H = el.height, d = el.getContext("2d").getImageData(0, 0, W, H).data;
+      const at = (x, y) => Array.from(d.slice((y * W + x) * 4, (y * W + x) * 4 + 4));
+      let ink = [0, 0, 0], n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 250) { for (let k = 0; k < 3; k++) ink[k] += d[i + k]; n++; }
+      const out = { bg: getComputedStyle(el).backgroundColor, corner: at(W >> 1, 0)[3] + at(W >> 1, H - 1)[3], n, ink: ink.map(v => Math.round(v / (n || 1))) };
       closeScreenTab("settings"); await __smokeSettle(10000, "i10 closeScreenTab('settings')");
       return out;
     };
@@ -1205,11 +1204,12 @@ const t0 = Date.now();
     delete document.documentElement.dataset.theme;
     return { dark, light };
   });
-  const bare = m => (m.bg === "rgba(0, 0, 0, 0)" || m.bg === "transparent") && m.grounds === 0 && m.paths === 1;
+  const bare = m => (m.bg === "rgba(0, 0, 0, 0)" || m.bg === "transparent") && m.corner === 0 && m.n > 100;
   check(bare(aboutMark.dark) && bare(aboutMark.light), "the About mark stands on no plate in either theme (background "
-    + aboutMark.dark.bg + ", ground elements " + aboutMark.dark.grounds + ", paths " + aboutMark.dark.paths + ")");
-  check(aboutMark.dark.fill === "rgb(255, 255, 255)" && aboutMark.light.fill === "rgb(14, 103, 216)",
-    "and takes the theme's own mark colour (dark " + aboutMark.dark.fill + ", light " + aboutMark.light.fill + ")");
+    + aboutMark.dark.bg + ", ink at the top and foot " + aboutMark.dark.corner + ", full ink on " + aboutMark.dark.n + " pixels)");
+  const within = (c, lo, hi) => c.every((v, k) => v >= lo[k] && v <= hi[k]);
+  check(within(aboutMark.light.ink, [8, 85, 200], [60, 165, 255]) && within(aboutMark.dark.ink, [40, 125, 235], [112, 192, 255]),
+    "and takes the theme's own colours (dark " + aboutMark.dark.ink + ", light " + aboutMark.light.ink + ")");
   clean(e, "the About mark");
 
   /* THE THEMES' COLOURS, read resolved on the page in each theme: the unset attribute (the dark

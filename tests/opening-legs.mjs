@@ -4,7 +4,7 @@
  *
  * Measures what the eye sees (headless, never a window):
  *   957o1 the work hidden until the opening lands: at frames before the landing, the band, the search bar and the panes are not visible (computed opacity or visibility, and their boxes not painted), and they are after it
- *   957o2 the landing on the corner mark: the drawn mark's last frame of the flight sits on the .brand svg's box (centre within 1 px, size within 2 per cent), and the hand-over shows no jump in the corner mark's phase
+ *   957o2 the landing on the corner mark: the drawn mark's last frame of the flight sits on the header mark's box (centre within 1 px, size within 2 per cent), and the hand-over shows no jump in the corner mark's phase
  *   957o3 a key, a click and the wheel each end the opening at once, the window shown
  *   957o4 reduced motion: no opening, the window shown as soon as the page is ready, its corner mark still
  *   957o5 the empty desk's middle in both themes: the figure absent, the column's order, the button filled in the ink with readable text (contrast measured), no add-a-card line and no folder line (the old sentences: the add-a-card line present, the catalog-folder line present byte for byte)
@@ -108,7 +108,7 @@ async function seamRun(browser, decoder, theme, press, when) {
       setTimeout(() => {
         const s = window.__launchOpeningState ? window.__launchOpeningState() : null;
         if (s) window.__seam.log.push({ t: performance.timeOrigin + ts, cx: s.cx, cy: s.cy, size: s.size, ended: s.ended,
-          phase: typeof window.fifthPhase === "function" ? window.fifthPhase() : null });
+          phase: window.logo ? window.logo.markTurn() : null });
       }, 0);
       requestAnimationFrame(tick);
     };
@@ -129,13 +129,8 @@ async function seamRun(browser, decoder, theme, press, when) {
   const readLog = () => page.evaluate(() => window.__seam.log.slice());
   const landedIn = (log, c) => log.find(e => Math.abs(e.cx - c.cx) < 0.01 && Math.abs(e.cy - c.cy) < 0.01 && Math.abs(e.size - c.size) < 0.01);
   const corner = () => page.evaluate(() => {
-    const svg = document.querySelector(".brand-tile svg"), r = svg.getBoundingClientRect();
-    const vb = (svg.getAttribute("viewBox") || "0 0 256 256").trim().split(/[\s,]+/).map(Number);
-    const p = svg.querySelector("path"), tr = (p && p.parentElement && p.parentElement.getAttribute("transform")) || "";
-    const sc = +((/scale\(\s*([-\d.]+)/.exec(tr) || [])[1] || 1), tm = /translate\(\s*([-\d.]+)[\s,]+([-\d.]+)/.exec(tr) || [0, 0, 0];
-    const u = r.width / vb[2];
-    return { cx: r.left + (128 * sc + +tm[1] - vb[0]) * u, cy: r.top + (128 * sc + +tm[2] - vb[1]) * (r.height / vb[3]),
-      size: u * sc / (150 / 212) * 256 };
+    const r = document.querySelector(".brand-tile").getBoundingClientRect();
+    return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, size: r.width };
   });
   const why = [];
   if (press) {
@@ -251,14 +246,18 @@ async function blendRun(browser, decoder, theme, press, when) {
   await page.evaluateOnNewDocument(() => {
     window.__blend = [];
     window.__blendPress = 0;
+    // this tick runs first in its frame, so the phase it finds is the one the frame before left: a timer may read a later frame's
+    let last = null;
     const tick = ts => {
+      const was = window.__launchOpeningState ? window.__launchOpeningState() : null;
+      if (last && was) last.phase = !was.ended ? was.phase : (window.logo ? window.logo.markTurn() : null);
+      const row = last = { t: performance.timeOrigin + ts };
       setTimeout(() => {
         const s = window.__launchOpeningState ? window.__launchOpeningState() : null;
         const b = document.body.classList;
-        if (s) window.__blend.push({ t: performance.timeOrigin + ts,
+        if (s) window.__blend.push(Object.assign(row, {
           landed: b.contains("e-launch-landed") || (s.ended && !document.querySelector("canvas.e-opening")),
-          held: !!document.querySelector(".e-launch-veil") || b.contains("e-launch"),
-          phase: !s.ended ? s.phase : (typeof window.fifthPhase === "function" ? window.fifthPhase() : null) });
+          held: !!document.querySelector(".e-launch-veil") || b.contains("e-launch") }));
       }, 0);
       requestAnimationFrame(tick);
     };
@@ -286,7 +285,7 @@ async function blendRun(browser, decoder, theme, press, when) {
         if (when === "early") return log.length > 0 && log[log.length - 1].t - log[0].t >= 1500;
         if (when === "landed") return log.some(e => e.landed);
         const row = document.querySelector(".row");
-        return !!(s && !s.ended && s.size && row && s.cy + s.size * 75 / 256 <= row.getBoundingClientRect().bottom);
+        return !!(s && !s.ended && s.size && row && s.cy + s.size / 2 <= row.getBoundingClientRect().bottom);
       }, when);
       if (!go) await sleep(5);
     }
@@ -361,10 +360,13 @@ async function blendRun(browser, decoder, theme, press, when) {
   if (rows.length < 30) why.push("only " + rows.length + " frames read");
   const worst = { ink: 0, band: 0, place: 0, size: 0, hand: 0 };
   let floor = Infinity, prev = null;
+  /* Time decides the frame, so after one the computer left out the mark steps by the clock's whole gap, and a picture may show it
+     up to three frames late: a step is held to the longest gap of the page's own frames just before its picture. */
+  const gapAt = t => Math.max(16.7, ...log.map((e, i) => i && e.t - landing > t - 60 && e.t - landing <= t + 1 ? e.t - log[i - 1].t : 0));
   for (const m of rows) {
     if (m.inside) floor = Math.min(floor, deltaE(m.ink, m.ground));
     if (prev && m.t - prev.t >= 4) {
-      const per = 16.7 / Math.max(m.t - prev.t, 16.7), at = " at " + Math.round(m.t) + " ms";
+      const per = 16.7 / Math.max(m.t - prev.t, gapAt(m.t)), at = " at " + Math.round(m.t) + " ms";
       const step = (k, v, lim, what) => { worst[k] = Math.max(worst[k], v); if (v > lim && !why.some(w => w.startsWith(what))) why.push(what + " by " + v.toFixed(2) + at); };
       step("band", deltaE(prev.band, m.band) * per, BLEND_DE, "the band's colour steps");
       if (m.inside && prev.inside) {
@@ -397,10 +399,11 @@ async function blendRun(browser, decoder, theme, press, when) {
 /* THE BAND AND THE MARK FROM THE FIRST FRAME TO THE LAST, in device pixels: the browser itself runs at the display scale
    (an emulated scale is resampled in the screencast), so each scale is a browser of its own. The band is read down one
    column left of the tile, every row of it and none below; the last frame is what each is held to. The
-   mark turns, so it is its centre and its spread that are held, from the first frame after the flight's end. */
+   mark turns, so it is its centre and its spread that are held, from the first frame after the flight's end: its weight wanders by a
+   quarter of a pixel in two seconds of turning, and no frame steps by more than a part of that. */
 const HOLD_SCALES = [1, 1.25, 1.5, 1.1, 1.375];
 const DOOR_SCALES = [...new Set([0.75, 0.9, 1, 1.25].flatMap(size => [1, 1.25, 1.5].map(display => size * display)))];
-const HOLD_LEVELS = 6, HOLD_PLACE = 0.2, HOLD_SIZE = 0.015, HOLD_FRAMES = 15;
+const HOLD_LEVELS = 6, HOLD_PLACE = 0.3, HOLD_STEP = 0.15, HOLD_SIZE = 0.015, HOLD_FRAMES = 15;
 const SAMPLE = fs.readFileSync(path.join(ROOT, "shell", "sample-catalog.ec"), "utf8");
 const DOOR_OUT = { offered: ["microsoft", "google"], signedIn: "", works: false, registered: true, online: true, reached: true };
 const DOOR_IN = { offered: ["microsoft", "google"], signedIn: "microsoft", seat: "held", works: true, registered: true, online: true, reached: true };
@@ -494,7 +497,8 @@ async function holdRun(browser, decoder, scale, theme, catalog, door, sheet) {
   const rows = [];
   for (const f of frames.filter(f => f.t >= landing - 30)) rows.push(Object.assign({ t: Math.round(f.t - landing) }, await read(f.data)));
   if (rows.length < HOLD_FRAMES || !rows.length || rows[0].t > 10) why.push(rows.length + " frames read, the first at " + (rows.length ? rows[0].t : "none") + " ms");
-  const last = rows[rows.length - 1], worst = { band: 0, row: -1, place: 0, size: 0 };
+  const last = rows[rows.length - 1], worst = { band: 0, row: -1, place: 0, step: 0, size: 0 };
+  rows.forEach((m, i) => { if (i) worst.step = Math.max(worst.step, Math.hypot(m.cx - rows[i - 1].cx, m.cy - rows[i - 1].cy)); });
   for (const m of rows) {
     m.col.forEach((v, i) => { const e = Math.abs(v - last.col[i]); if (e > worst.band) { worst.band = e; worst.row = Math.floor(i / 3); worst.at = m.t; } });
     worst.place = Math.max(worst.place, Math.hypot(m.cx - last.cx, m.cy - last.cy));
@@ -502,8 +506,9 @@ async function holdRun(browser, decoder, scale, theme, catalog, door, sheet) {
   }
   if (worst.band > (door ? DOOR_LEVELS : HOLD_LEVELS)) why.push("the band's row " + worst.row + " of " + last.col.length / 3 + " changes by " + worst.band + " levels at " + worst.at + " ms");
   if (worst.place > HOLD_PLACE) why.push("the mark moves by " + worst.place.toFixed(2) + " px");
+  if (worst.step > HOLD_STEP) why.push("the mark steps by " + worst.step.toFixed(2) + " px in a frame");
   if (worst.size > HOLD_SIZE) why.push("the mark's size changes by " + (100 * worst.size).toFixed(1) + " per cent");
-  return { why, said: "band " + worst.band + " levels, mark " + worst.place.toFixed(2) + " px and " + (100 * worst.size).toFixed(1) + " per cent over " + rows.length + " frames" };
+  return { why, said: "band " + worst.band + " levels, mark " + worst.place.toFixed(2) + " px, " + worst.step.toFixed(2) + " a frame, and " + (100 * worst.size).toFixed(1) + " per cent over " + rows.length + " frames" };
 }
 
 /* THE NAME IN TWO TONES. The strip prices the name's width (shed.js), so the split may cost it no more than the unit a run is laid out in:
@@ -672,9 +677,9 @@ async function run() {
       // Check the opening landing state at 2.90s (last frame of flight)
       await sleep(2900);
       const landing = await page.evaluate(() => {
-        const brandSvg = document.querySelector(".brand-tile svg");
-        if (!brandSvg) return { found: false };
-        const bRect = brandSvg.getBoundingClientRect();
+        const tile = document.querySelector(".brand-tile");
+        if (!tile) return { found: false };
+        const bRect = tile.getBoundingClientRect();
         const brandCenter = { x: bRect.left + bRect.width / 2, y: bRect.top + bRect.height / 2 };
 
         // The opening state and corner mark phase
@@ -682,17 +687,11 @@ async function run() {
         if (!state) return { found: false, oldLaunch: true };
 
         const dist = Math.hypot(state.cx - brandCenter.x, state.cy - brandCenter.y);
-        // the flight is drawn at the turn's fit (150 of the figure's 212); the mark stands at the figure's own size,
-        // placed by its viewBox and group transform
-        const vb = (brandSvg.getAttribute("viewBox") || "0 0 256 256").trim().split(/[\s,]+/).map(Number);
-        const markPath = brandSvg.querySelector("path");
-        const tr = (markPath && markPath.parentElement && markPath.parentElement.getAttribute("transform")) || "";
-        const sc = +((/scale\(\s*([-\d.]+)/.exec(tr) || [])[1] || 1);
-        const expectedSize = bRect.width / vb[2] * sc / (150 / 212) * 256;
+        const expectedSize = bRect.width;
         const sizeDiffRatio = Math.abs(state.size - expectedSize) / expectedSize;
 
         // Header corner mark phase
-        const headerPhase = window.fifthPhase ? window.fifthPhase() : null;
+        const headerPhase = window.logo ? window.logo.markTurn() : null;
         const phaseJump = headerPhase != null ? Math.abs(state.phase - headerPhase) : 999;
 
         return {
@@ -707,7 +706,7 @@ async function run() {
       });
 
       const ok2 = landing.found && landing.centreWithin1px && landing.sizeWithin2pct && landing.noPhaseJump;
-      check(ok2, "957o2 the landing on the corner mark: the drawn mark's last frame of the flight sits on the .brand svg's box (centre within 1 px, size within 2 per cent), and the hand-over shows no jump in the corner mark's phase");
+      check(ok2, "957o2 the landing on the corner mark: the drawn mark's last frame of the flight sits on the header mark's box (centre within 1 px, size within 2 per cent), and the hand-over shows no jump in the corner mark's phase");
       await page.close();
     }
 
@@ -724,11 +723,10 @@ async function run() {
       await sleep(200);
       const keySkipped = await pageKey.evaluate(() => {
         const state = window.__launchOpeningState ? window.__launchOpeningState() : null;
-        const brandTile = document.querySelector(".brand-tile");
         return !document.body.classList.contains("e-launch")
           && !document.querySelector(".e-launch-veil")
           && state != null && state.skipped === true
-          && brandTile && brandTile.classList.contains("brand-turning");
+          && window.logo.markTurns();
       });
       await pageKey.close();
 
@@ -779,12 +777,11 @@ async function run() {
       await sleep(250);
       const rm = await page.evaluate(() => {
         const state = window.__launchOpeningState ? window.__launchOpeningState() : null;
-        const brandTile = document.querySelector(".brand-tile");
         const veil = document.querySelector(".e-launch-veil");
         return {
           launchGone: !document.body.classList.contains("e-launch"),
           veilGone: !veil,
-          headerMarkStill: brandTile ? !brandTile.classList.contains("brand-turning") : false,
+          headerMarkStill: !window.logo.markTurns() && window.logo.markTurn() === 0,
           stateStill: state ? state.isStill : false
         };
       });
@@ -810,9 +807,7 @@ async function run() {
           if (!emptyDesk) return { found: false };
 
           // 1. Figure absent
-          const canvas = emptyDesk.querySelector("canvas.e-fifth");
-          const spot = emptyDesk.querySelector(".e-fifth-spot");
-          const figureAbsent = !canvas && !spot;
+          const figureAbsent = !emptyDesk.querySelector("canvas");
 
           // 2. Column's order
           const h2 = emptyDesk.querySelector("h2");
@@ -884,19 +879,17 @@ async function run() {
       const page = await browser.newPage();
       await page.evaluateOnNewDocument(() => {
         let count = 0;
-        const origStroke = CanvasRenderingContext2D.prototype.stroke;
-        // only the opening's own strokes count: the header's turn strokes its light in pieces, hundreds a repaint
-        CanvasRenderingContext2D.prototype.stroke = function(...args) {
+        const origDraw = CanvasRenderingContext2D.prototype.drawImage;
+        // the flight lays its mark on the veil's canvas once a frame
+        CanvasRenderingContext2D.prototype.drawImage = function(...args) {
           const own = this.canvas && this.canvas.isConnected && this.canvas.closest && this.canvas.closest(".e-launch-veil");
-          if (own && ++count === 5) {
-            throw new Error("simulated render frame error");
-          }
-          return origStroke.apply(this, args);
+          if (own && ++count === 5) throw new Error("simulated render frame error");
+          return origDraw.apply(this, args);
         };
       });
       await seatPage(page);
       await page.goto("file://" + ENGINE_HTML);
-      await sleep(400);
+      await page.waitForFunction(() => window.__launchOpeningState && window.__launchOpeningState().ended, { timeout: 10000 });
       const res = await page.evaluate(() => {
         const state = window.__launchOpeningState ? window.__launchOpeningState() : null;
         return {
@@ -986,8 +979,8 @@ async function run() {
         const gone = await waitLaunchGone(page);
         await sleep(400);
         const m = await page.evaluate(() => {
-          const tile = document.querySelector(".brand-tile"), cv = tile && tile.querySelector("canvas.brand-fifth");
-          if (!cv || getComputedStyle(cv).display === "none") return { why: "no turning canvas" };
+          const cv = document.querySelector("canvas.brand-tile");
+          if (!cv || !cv.width || !window.logo.markTurns()) return { why: "no turning canvas" };
           const r = cv.getBoundingClientRect(), d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
           let x1 = Infinity, y1 = Infinity, x2 = -1, y2 = -1;
           for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) {
