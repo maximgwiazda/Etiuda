@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 245 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 244 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1025,7 +1025,7 @@ try {
           ipcMain: { on: (ch, fn) => { onP[ch] = fn; }, handle: (ch, fn) => { invP[ch] = fn; } },
           BrowserWindow: new Proxy(function () {}, { construct: () => mkW(),
             get: (t, k) => k === "fromWebContents" ? () => null : k === "getAllWindows" ? () => winsP.map(x => x.self) : undefined }),
-          clipboard: { writeText: t => clipP.push(t), readText: () => "" },
+          clipboard: { writeText: t => clipP.push(t), readText: () => clipP[clipP.length - 1] || "" },
           globalShortcut: { register: (a, fn) => { heldP.set(a, fn); return true; }, unregister: a => heldP.delete(a), unregisterAll: () => heldP.clear(), setSuspended() {} },
           shell: seatLab.labShell(),
         });
@@ -1757,16 +1757,6 @@ try {
     check(empty.got === false && empty.clip.length === 0 && empty.runs.filter(r => r !== "selection").length === 0
       && off.offered === null && off.got === false && off.clip.length === 0,
       "7rw4 with no result kept nothing is written or pressed, and without a configuration the foot is not offered: " + JSON.stringify({ empty, off: off.offered }));
-    {
-      const first = await putRun(RW_SEL, "a customer's message", RW_OUT);   /* put on the clipboard, not pasted */
-      const second = await putRun(null, null, "");
-      const again = await pickerPage.E_PICK.put(RW_OUT);
-      await tick(30);
-      const other = await pickerPage.E_PICK.put("Text the shell never made.");
-      check(first.got === "copied" && second.got === false && again === false && clip[clip.length - 1] === SH.pickClipText(RW_OUT, process.platform)
-        && other === false && clip.indexOf("Text the shell never made.") < 0,
-        "7rw8 a result not yet pasted is the shell's to put from a later opening that shows it, and no other text is: " + JSON.stringify({ first: first.clip, again }));
-    }
     if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  7rw5 plant:reword-put-same (ETIUDA_PLANTS=off)");
     else {
       /* The handler alone, sliced from shell/main.js and run on stand-ins, with the same-words test rewritten to always. */
@@ -1777,10 +1767,10 @@ try {
         const ran = [];
         const fn = new Function("e", "fromPicker", "pickerWorks", "pickReworded", "pickClipText", "pickSelectedNow", "pickTarget", "clipboard", "hidePicker",
           "showPickNote", "REWORD_PUT_WAIT_MS", "caretSelection", "caretPaste", "pickPress", "pickStands", "pickCopyOut", "pickPasted", "holdPasted", "CARET_SELECTION_MS", "CARET_FREE_MS",
-          "clipTake", "pickRewordN", "pickSaid", "shown", "pickKeptOut", src);
+          "clipTake", "pickRewordN", "pickSaid", src);
         const got = await fn({}, () => true, () => true, RW_OUT, t => t, RW_SEL, "4242", { writeText: () => ran.push("write") }, () => ran.push("hide"),
           p => ran.push("note " + p), 1, () => Promise.resolve({ words: "a customer's message" }), () => ran.push("paste"), 1, () => true, 0, Promise.resolve(), () => () => {}, 1, 1,
-          () => Promise.resolve(true), 0, null, RW_OUT, "");
+          () => Promise.resolve(true), 0, null);
         return { got, ran };
       };
       const lines = body.split("\n").filter(l => l.indexOf("plant:reword-put-same") >= 0);
@@ -2249,7 +2239,7 @@ try {
       E.rwr.querySelector = s => (s === ".rw-out" ? Object.assign(out, { classList: { toggle() {} } }) : null);
       const D = { getElementById: id => E[id] || null, documentElement: { style: { setProperty() {} }, dataset: {}, classList: { toggle() {} }, lang: "" } };
       new Function("window", "document", script)({ E_PICK: { find: () => Promise.resolve(J5({ rows: [R("a")] })), who: () => Promise.resolve("{}"),
-        copy: w => { calls.push("copy " + w); return Promise.resolve(put); }, put: t => { calls.push("put " + t); return Promise.resolve(put); },
+        copy: w => { calls.push("copy " + w); return Promise.resolve(put); }, put: () => { calls.push("put"); return Promise.resolve(put); },
         reword: () => Promise.resolve({ ok: true, text: "A better sentence." }), close() {}, ready() {}, onOpen: fn => { onOpen = fn; } } }, D);
       const key = k => L["q:keydown"]({ key: k, code: k, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, preventDefault() {} });
       return { E, calls, out, key, pasted: v => { put = v; },
@@ -2284,8 +2274,8 @@ try {
     const d5enter = d5.calls.slice();
     await d5.spell(); d5.pasted(true); d5.key("Enter"); await tick(2); await d5.open(HOST);
     check(J5(d5face) === J5({ box: "sory for the wait", out: "" })
-      && !d5enter.some(c => c.indexOf("put ") === 0 || c.indexOf("sory for the wait") > -1)
-      && d5.calls.indexOf("put A better sentence.") > -1 && d5.E.q.value === "",
+      && !d5enter.some(c => c === "put" || c.indexOf("sory for the wait") > -1)
+      && d5.calls.indexOf("put") > -1 && d5.E.q.value === "",
       "dr5 the typed words come back without the correction made of them, Enter copies none of them, and a new press asks for it again: "
       + J5({ d5face, d5enter, calls: d5.calls, after: d5.E.q.value }));
     const d6 = draftRun();
@@ -2302,11 +2292,11 @@ try {
     await d8.open(HOST); await d8.type("sory for the wait"); await d8.spell(); await d8.open(Object.assign({ win: null }, HOST));
     const d8face = { box: d8.E.q.value, out: d8.out.textContent };
     d8.key("Enter"); await tick(2);
-    check(d8face.box === "sory for the wait" && !d8face.out && !d8.calls.some(c => c.indexOf("put ") === 0),
+    check(d8face.box === "sory for the wait" && !d8face.out && d8.calls.indexOf("put") < 0,
       "dr8 where the window cannot be told, the typed words come back and no paraphrase made of them: " + J5({ d8face, calls: d8.calls }));
     const d9 = draftRun();
     await d9.open(HOST); await d9.type("sory for the wait"); await d9.spell(); d9.pasted("copied"); d9.key("Enter"); await tick(2); await d9.open(HOST);
-    check(d9.calls.indexOf("put A better sentence.") > -1 && d9.E.q.value === "",
+    check(d9.calls.indexOf("put") > -1 && d9.E.q.value === "",
       "dr9 a paraphrase left on the clipboard for Ctrl+V is used, so neither comes back: " + J5({ box: d9.E.q.value, calls: d9.calls }));
   }
 
@@ -3050,7 +3040,7 @@ try {
   const pasteNames = (shellBare.match(/\bcaretPaste\b/g) || []).length;
   const pasteAfterWrite = /const held=await clipTake\(pickClipText\(v\.text,process\.platform\),\(\)=>pickStands\(press\)\);if\(!pickStands\(press\)\)return false;if\(!held\)return held===null\?false:\{say:String\(pickSaid&&pickSaid\.refused\|\|""\)\};if\(v\.took\)askDesk\("took",v\.took\);caretPaste\(pickTarget,showPickNote\);hidePicker\(true\);/.test(shellCode);
   /* And Enter after a reword, only once the selection read again is the opening's. */
-  const pasteAfterSame = /const same=!!\(got&&got\.words\)&&now===target&&lf\(got\.words\)===lf\(was\);if\(same\)\{pickKeptOut="";caretPaste\(target,pasted=>\{free\(\);showPickNote\(pasted\)\}\)\}else\{free\(\);showPickNote\(false\)\}/.test(shellCode);
+  const pasteAfterSame = /const same=!!\(got&&got\.words\)&&now===target&&lf\(got\.words\)===lf\(was\);if\(same\)\{caretPaste\(target,pasted=>\{free\(\);showPickNote\(pasted\)\}\)\}else\{free\(\);showPickNote\(false\)\}/.test(shellCode);
   check(pasteNames === 3 && pasteAfterWrite && pasteAfterSame,
     "5g the caret helper's paste is started from two places: the copy, right after its clipboard write and before the picker hides, and Enter after a reword once the selection read again is the opening's, in the opening's window: "
     + pasteNames + " mention(s) of caretPaste, " + (pasteAfterWrite ? "after the write" : "NOT after the write"));

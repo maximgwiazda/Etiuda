@@ -20,7 +20,7 @@ if (PICKER) {
     rowsOf: (id) => ipcRenderer.invoke("etiuda:pick-rows", String(id || "")).then(v => String(v || "null")),
     /* A reword of the words in the box, the four strings alone, answered {ok, text} or {ok, why}; and Enter's put of its result. */
     reword: (o) => ipcRenderer.invoke("etiuda:pick-reword", rewordOf(o)),
-    put: (text) => ipcRenderer.invoke("etiuda:pick-put", String(text || "")),
+    put: () => ipcRenderer.invoke("etiuda:pick-put"),
     grow: () => ipcRenderer.send("etiuda:pick-grow"),
     /* A bubble of the row asks the window to grow for it, and to shrink back: only numbers, and the one verb. */
     bubble: (o) => { const v = o && typeof o === "object" ? o : {}, n = k => Number(v[k]) || 0; return ipcRenderer.invoke("etiuda:pick-bubble", v.op === "close" ? { op: "close" } : { op: "open", rowTop: n("rowTop"), rowBottom: n("rowBottom"), h: n("h") }); },

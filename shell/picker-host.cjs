@@ -621,7 +621,7 @@ function pickPage() {
     if (!rwOut || typeof P.put !== "function") return;
     rwN++;
     /* A put the clipboard would not take is said in the foot, the result still standing. */
-    Promise.resolve(P.put(rwOut)).then(a => {
+    Promise.resolve(P.put()).then(a => {
       if (a === true || a === "copied") draftDone();
       else if (a && typeof a.say === "string") { note = a.say; paint(); }
     });
