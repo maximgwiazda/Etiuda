@@ -62,7 +62,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 22, PLANTS = 30;
+const LEGS = 22, PLANTS = 31;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -930,6 +930,17 @@ async function leaveToldRun(src) {
     rows.join = { no: !!no && no.refused === "unreached", quiet, order: x.D.peek("globalThis.__posts.map(p => p.url.replace(/^.*\\/v1\\//, '')).join()") === "team/leave,ask" };
   }
   {
+    /* A word the service took from nobody waits; with an account signed in it is owed as the others are, and a Join waits for it. */
+    const x = desk("mr21k-" + hex(3)), inv = { licence: hex(16), lead: { person: hex(32), name: "Marta Lis", key: x.T.lead.pub }, team: x.T.id, label: "Lodz", until: Date.now() + 86400000 };
+    x.D.peek("globalThis.__nobody = true; globalThis.__st.held = Object.assign({}, globalThis.__st.held, { invited: [" + JSON.stringify(inv) + "] }); signinBusy = null; 0");
+    leave(x); await idle();
+    const count = () => x.D.peek("globalThis.__posts.map(p => p.url.replace(/^.*\\/v1\\//, '')).join()");
+    const no = await x.D.peek("signinJoinNow(0)"), quiet = count() === "team/leave,team/leave"; /* the retry is refused, and nothing is asked */
+    x.D.peek("globalThis.__nobody = false; 0");
+    await x.D.peek("signinJoinNow(0)");
+    rows.waited = { no: !!no && no.refused === "unreached", quiet, order: /team\/leave,ask/.test(count()) };
+  }
+  {
     const x = desk("mr21f-" + hex(3));
     x.D.peek("globalThis.__write = writeReplacing; writeReplacing = (f, t) => { if (f === resetLeaveFile()) throw new Error('held'); return globalThis.__write(f, t); }; 0");
     const said = leave(x);
@@ -1243,6 +1254,7 @@ const PLANTED = [
   ["mr2", "  const shown = t && (t.shows || t.from); /* plant:move-shows */", "  const shown = t && t.from;", "a chained order shows the empty mirror of the team it leaves"],
   ["mr21", "    if (teamPins[w.team] && deskBranch && x.desk === deskBranch.sign.pub) { told.push(w); continue; } /* plant:leave-rejoined */", "", "a team joined again before the word went is left again by it"],
   ["mr21", " && !!signinState().held /* plant:leave-signed-in */", "", "a computer nobody is signed in on takes its last account off the team everywhere"],
+  ["mr21", "!w.waits || on", "!w.waits", "a Join is asked while a word kept for a sign-in is still owed"],
   ["mr21", "return { refused: \"unreached\" }; /* plant:join-leaves-first */", "{ } /* plant:join-leaves-first */", "a Join is asked while the word of an earlier leaving is still owed"],
   ["mr22", "  if (typeof leftElsewhere === \"function\") leftElsewhere(); /* plant:left-elsewhere */", "", "a team left on another computer goes on here"],
   ["mr22", " && held.offDone[off.team] >= off.at; } /* plant:left-since */", " && false; } /* plant:left-since */", "a team joined since is let go again"],

@@ -7676,6 +7676,7 @@ What is typed here stays in this browser.`;
     flagEndedIds: () => flagEndedIds,
     flagFileList: () => flagFileList,
     flagHolds: () => flagHolds,
+    flagIds: () => flagIds,
     flagNote: () => flagNote,
     flagOffered: () => flagOffered,
     flagSeen: () => flagSeen,
@@ -20374,6 +20375,9 @@ What is typed here stays in this browser.`;
   function flagHolds() {
     return readFlags().length > 0;
   }
+  function flagIds() {
+    return readFlags().map((f) => f.card);
+  }
   function answeredMap(list2) {
     if (!Array.isArray(list2)) return null;
     const out = {};
@@ -20709,7 +20713,7 @@ What is typed here stays in this browser.`;
     let ended = [];
     try {
       ended = flagEndedIds();
-      flagged = new Set(flagFileList().map((f) => f.card).concat(ended));
+      flagged = new Set(flagIds().concat(ended));
     } catch (e) {
       flagged = null;
     }

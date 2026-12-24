@@ -83,6 +83,20 @@ function channelLeg() {
     release();
     check(seq === 0 && asideOf(file).join() === (what === "EIO" ? was : "(EISDIR)"), "a channel's record that never reads (" + what + ") is kept aside and the channel starts afresh: " + brief({ seq, kept: asideOf(file).length }));
   }
+  /* A shortage of the computer's and a fault that passes move nothing. */
+  for (const code of ["EMFILE", "ENFILE", "ENOMEM"]) {
+    const dir = seeded(), file = path.join(dir, RT + ".json"), was = bytesOf(file);
+    hold(file, code);
+    let err = null;
+    try { open(dir).program.setSeq(3); } catch (e) { err = e; }
+    release();
+    check(!!err && err.held === true && bytesOf(file) === was && !asideOf(file).length, "a channel's record the computer is too short to read (" + code + ") waits and is not moved: " + brief({ threw: err && err.code, aside: asideOf(file).length }));
+  }
+  { const dir = seeded(), file = path.join(dir, RT + ".json");
+    hold(file, "EIO", 12);
+    const seq = open(dir).program.state().seq;
+    release();
+    check(seq === 41 && !asideOf(file).length, "a channel's record that fails for a moment is not moved: " + brief({ seq, aside: asideOf(file).length })); }
   const dir = seeded(), file = path.join(dir, RT + ".json");
   hold(file, "EBUSY", 3);
   const seq = open(dir).program.state().seq;
@@ -196,7 +210,7 @@ async function startLeg() {
     const d = deskSeeded();
     if (what === "EIO") hold(d.file, what); else { fs.unlinkSync(d.file); fs.mkdirSync(d.file); }
     const S = boot(d.ud, { start: true });
-    await until(() => S.opened(), reds ? 1000 : 3000);
+    await until(() => S.opened(), reds ? 1000 : 5000);
     release();
     const said = S.T.refused(), kept = said.length ? said[0].kept : "";
     check(S.opened() === 1 && S.asked.length === 0 && !!S.T.keys() && S.T.keys().ePack === "older" && said.length === 1 && /desk\.unread-/.test(kept) && bytesOf(kept) === (what === "EIO" ? d.was : "(EISDIR)"),
@@ -208,7 +222,7 @@ async function startLeg() {
     fs.rmSync(at, { force: true });
     fs.mkdirSync(at);
     const S = boot(d.ud, { start: true });
-    await until(() => S.opened(), reds ? 1000 : 3000);
+    await until(() => S.opened(), reds ? 1000 : 5000);
     check(S.opened() === 1 && S.asked.length === 0 && S.T.keys().ePack === "newer" && asideOf(at).join() === "(EISDIR)", "a folder in the place of " + name + " is kept aside and the desk opens: " + brief({ opened: S.opened(), asked: S.asked.length, kept: asideOf(at).length }));
     S.on["before-quit"] && S.on["before-quit"]({ preventDefault() {} });
   }
@@ -218,12 +232,32 @@ async function startLeg() {
     if (what !== "EIO") { fs.unlinkSync(d.file); fs.mkdirSync(d.file); }
     hold(d.file, "EIO", Infinity, what === "EIO" ? READS.concat("renameSync") : ["renameSync"]);
     const S = boot(d.ud, { start: true });
-    await until(() => S.asked.length > 0, reds ? 1000 : 3000);
+    await until(() => S.asked.length > 0 && !!S.asked[0].page);
     const page = S.asked.length ? S.asked[0].page : "";
     if (S.asked[0]) S.asked[0].choose(1);
     await until(() => S.quits.length, 1000);
     release();
     check(S.opened() === 0 && page.includes(d.file.replace(/&/g, "&amp;")), "a desk file that neither reads nor moves (" + what + ") is named in the window: " + brief({ opened: S.opened(), asked: S.asked.length }));
+  }
+  /* A shortage of the computer's and a fault that passes move nothing. */
+  for (const code of ["EMFILE", "ENFILE", "ENOMEM"]) {
+    const d = deskSeeded();
+    hold(d.file, code);
+    const S = boot(d.ud, { start: true });
+    await rest(2600);
+    const stood = S.opened() === 0 && bytesOf(d.file) === d.was && !asideOf(d.file).length;
+    release();
+    await until(() => S.opened());
+    check(stood && S.opened() === 1 && !!S.T.keys() && S.T.keys().ePack === "newer", "a desk the computer is too short to read (" + code + ") waits and is not moved: " + brief({ stood, opened: S.opened() }));
+  }
+  for (const during of [false, true]) {
+    const d = deskSeeded();
+    if (during) hold(d.file); else hold(d.file, "EIO", 12);
+    const S = boot(d.ud, { start: true });
+    if (during) { await rest(700); hold(d.file, "EIO", 1); }
+    await until(() => S.opened());
+    release();
+    check(S.opened() === 1 && !!S.T.keys() && S.T.keys().ePack === "newer" && !asideOf(d.file).length, "a desk file that fails for a moment" + (during ? " while the start waits" : "") + " is not moved: " + brief({ opened: S.opened(), aside: asideOf(d.file).length }));
   }
   /* Held for a moment. */
   for (const code of ["EBUSY", "EPERM", "EACCES"]) {
@@ -654,6 +688,10 @@ function historyLeg() {
     S.T.keep(file, "third");
     check(there && fs.existsSync(blob) && S.T.versions().some(v => v.sha === e.sha), "a kept copy held as a damaged index is made again is neither left out nor swept away: " + brief({ there, listed: S.T.versions().some(v => v.sha === e.sha) })); }
   { const ud = scratch("history"), A = desk(ud), e = A.T.keep(file, "first"), at = path.join(A.T.dir(), "index.json"), was = bytesOf(at), S = desk(ud);
+    hold(at, "EMFILE");
+    const none = S.T.keep(file, "second");
+    release();
+    check(none === null && bytesOf(at) === was && !asideOf(at).length, "a history index the computer is too short to read is not made again: " + brief({ kept: !!none, aside: asideOf(at).length }));
     hold(at, "EIO");
     const kept = S.T.keep(file, "second");
     release();
@@ -805,6 +843,11 @@ async function resetLeg() {
     const r = M.honourPendingReset(d.o);
     release();
     check(r.ok === true && !fs.existsSync(d.desk) && !fs.existsSync(d.mark), "a Reset is a way out of a desk file that never reads: " + brief({ r })); }
+  { const d = staged(WHO_A, WHO_A);
+    hold(d.desk, "EMFILE");
+    const r = M.honourPendingReset(d.o);
+    release();
+    check(said(r, "desk.json") && fs.existsSync(d.desk) && !asideOf(d.desk).length, "a Reset waits where the computer is too short to read: " + brief({ r })); }
   { const d = staged(WHO_A, WHO_A);
     hold(d.desk, "EIO", Infinity, READS.concat("renameSync"));
     const r = M.honourPendingReset(d.o);
