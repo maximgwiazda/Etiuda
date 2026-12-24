@@ -32,13 +32,6 @@ const TEST_ID = process.argv.includes('--test-identity');
 const PROGRAM = (TEST_ID ? createRequire(import.meta.url)('./test-identity.cjs').TEST.desk.productName : 'Etiuda Desk') + '.exe';
 const CONFIG = TEST_ID ? ' --config tools\\electron-builder-test.cjs' : '';
 
-/* Pack the turning frames into solid 7z and generate turning.nsh at build time */
-const turningTool = join(ROOT, 'tools', 'turning.mjs');
-if (existsSync(turningTool)) {
-  const { prepareTurning } = await import('./turning.mjs');
-  await prepareTurning(ROOT, 'shell');
-}
-
 /* Ensure electron-builder's NSIS templates have the required patches applied */
 const { applyNsisPatches, verifyNsisPatches } = await import('./patch-nsis.mjs');
 applyNsisPatches(ROOT);

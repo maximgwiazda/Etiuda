@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { readdir } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -119,18 +119,7 @@ async function main() {
        modules stay untouched. */
     nsisUtil.nsisTemplatesDir = templates;
 
-    /* The package writes turning.7z beside the script before makensis runs. Do that in a
-       copy of the build resources, so the tree's own files stay as they are and a missing
-       archive is not a false red. */
-    const resourcesName = (cfg.directories && cfg.directories.buildResources) || "build";
-    const sourceResources = path.resolve(ROOT, resourcesName);
-    const buildResourcesDir = path.join(work, "resources");
-    fs.cpSync(sourceResources, buildResourcesDir, { recursive: true });
-    const turningTool = path.join(ROOT, "tools", "turning.mjs");
-    if (fs.existsSync(turningTool)) {
-      const { prepareTurning } = await import(pathToFileURL(turningTool).href);
-      await prepareTurning(work, "resources");
-    }
+    const buildResourcesDir = path.resolve(ROOT, (cfg.directories && cfg.directories.buildResources) || "build");
     const captured = { defines: null, commands: null };
     const info = {
       projectDir: ROOT,
