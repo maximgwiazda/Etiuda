@@ -82,7 +82,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 107;
+const EXPECTED = 108;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -469,6 +469,24 @@ try {
   check(I.fill("Dzień dobry, {NAME_VOCATIVE}.", vocCard, false, "pl") === "Dzień dobry, Panie Kowalski."
     && I.fill("Dzień dobry, {PAX}.", both, false, "pl") === "Dzień dobry, Panie Kowalski.",
     "14b a catalog's NAME_VOCATIVE variable rules fill both {NAME_VOCATIVE} and legacy {PAX}");
+  /* 14t: a name typed with its title, under a team address that adds one. */
+  const addressed = (rules, name, L, hand) => {
+    V.setCatalogVariables({ list: [{ name: "NAME_VOCATIVE", rules: rules }] });
+    A.putLang(L);
+    world({ name: name });
+    if (hand) G.setHandGender(hand);
+    const got = I.fill("{NAME_VOCATIVE}", card("{NAME_VOCATIVE}"), false, L);
+    G.putHandGender(null);
+    A.putLang("en");
+    return got;
+  };
+  const FIRST = V.varAddressRules("titleFirst", "first"), SUR = V.varAddressRules("titleSurname", "titleSurname");
+  const OWN = [{ when: [], write: { pl: "{GENDER:Panie|Pani} {@first-voc}", en: "Dear {GENDER:Mr|Ms} {@surname}" } }];
+  const seen14c = [addressed(FIRST, "Pan Jan", "pl"), addressed(FIRST, "Pani Anna", "pl"), addressed(FIRST, "p. Jan", "pl", "m"), addressed(SUR, "Pan Kowalski", "pl"),
+    addressed(FIRST, "Pan Kowalski", "pl"), addressed(SUR, "Mr Kowalski", "en"), addressed(SUR, "Ms Nowak", "en"), addressed(SUR, "Pan i Pani Kowalscy", "pl"),
+    addressed(SUR, "Mr and Mrs Smith", "en"), addressed(FIRST, "Państwo Kowalscy", "pl"), addressed(OWN, "Pan Jan", "pl"), addressed(OWN, "Jan Kowalski", "en")];
+  check(seen14c.join("|") === "Panie Jan|Pani Anna|Panie Jan|Panie Kowalski|Panie Kowalski|Mr Kowalski|Ms Nowak|Pan i Pani Kowalscy|Mr and Mrs Smith|Państwo Kowalscy|Panie Jan|Dear Mr Kowalski",
+    "14t where the team's address adds a title and the typed name opens with one, it stands once, and a couple keeps its own: " + JSON.stringify(seen14c));
   V.setCatalogVariables({ list: [{ name: "PAX", rules: V.varAddressRules("titleSurname", "titleSurname") }] });
   world({ name: "Anna Kowalska" });
   const genPl = I.fill("Pytanie od {NAME_GENITIVE}.", card("Question from {NAME_GENITIVE}."), false, "pl");

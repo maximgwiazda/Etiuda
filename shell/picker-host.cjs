@@ -132,6 +132,15 @@ function pickPage() {
      makes the box a query like any other. A suggestion is still taken only by the agent. */
   const selNote = document.getElementById("sel");
   let chosen = "";
+  /* WHAT WAS TYPED INTO THE BOX AND NOT PASTED, with the paraphrase made of it, held in this window's memory alone for the next
+     opening with nothing new selected. `inBox`: the box holds it now; `over` is what stood selected while it was typed. */
+  const DRAFT_MS = 10 * 60 * 1000;
+  let draft = null, inBox = false, over = "";
+  const holdDraft = () => {
+    if (q.value.trim()) { draft = { text: q.value, over: over, at: Date.now(), rw: null }; inBox = true; }
+    else if (inBox) { draft = null; inBox = false; }
+  };
+  const draftDone = () => { if (inBox) { draft = null; inBox = false; } };
   /* Whether the selected words can be edited where they stand: true, false, or null. The window does not show it. */
   let mayEdit = null;
   /* YOUR OWN WORDS, offered by the shell (o.reword, the host it sends to) only while the organisation's model is set and on.
@@ -576,6 +585,7 @@ function pickPage() {
     const text = rwText();
     if (!reword || typeof P.reword !== "function" || !text.trim()) return;
     const mine = ++rwN;
+    if (draft) draft.rw = null; /* the shell keeps the last result alone */
     rwShut("from");
     if (act === "own") rwAt = 1;
     rwOn = act; rwTo = to || ""; rwWords = text; rwOut = ""; rwSaid = rwSay(words.rwWait);
@@ -584,6 +594,7 @@ function pickPage() {
       if (mine !== rwN) return;
       if (r && r.ok === true && typeof r.text === "string" && r.text) {
         rwOut = r.text; rwSaid = rwSay(words.rwAfter);
+        if (inBox && draft && draft.text === rwWords) { draft.at = Date.now(); draft.rw = { on: rwOn, to: rwTo, out: rwOut, said: rwSaid }; }
         if (rwMode === "only" && typeof P.grow === "function") P.grow();
       } else {
         rwOn = null; rwOut = "";
@@ -596,6 +607,7 @@ function pickPage() {
   }
   /* Back to the replies, nothing changed: the result and any answer on its way are let go. */
   function rwBack() {
+    if (inBox && draft) draft.rw = null;
     rwN++; rwShut(); rwOn = null; rwOut = ""; rwSaid = ""; rwWords = "";
     paintRw();
     paint(false);
@@ -603,7 +615,11 @@ function pickPage() {
   function rwPut() {
     if (!rwOut || typeof P.put !== "function") return;
     rwN++;
-    P.put();
+    /* A put the clipboard would not take is said in the foot, the result still standing. */
+    Promise.resolve(P.put(rwOut)).then(a => {
+      if (a === true) draftDone();
+      else if (a && typeof a.say === "string") { note = a.say; paint(); }
+    });
   }
   /* Whether the result's place stands where the replies stood: from a press until Esc, a new opening or typing. */
   const rwShowing = () => rwMode === "only" || (rwMode === "foot" && (rwOn !== null || !!rwSaid));
@@ -870,6 +886,7 @@ function pickPage() {
     /* A copy the desk will not make says why in the foot's count line, which the next opening or keystroke in the box takes back. */
     Promise.resolve(P.copy(JSON.stringify(other ? Object.assign(what, { other: 1 }) : what))).then(a => {
       done();
+      if (a === true) draftDone();
       if (a && typeof a.say === "string") { note = a.say; paint(); if (a.changed) sendName(true); }
     }, done);
   };
@@ -954,7 +971,7 @@ function pickPage() {
     sgAt = -1;
     rowsOf = ""; rowsAsk++; took = false;
     if (kept) { findAgain(); at = (blank() && last && list().length > 1) ? 1 : 0; }
-    else { q.value = chosen; at = (last && list().length > 1) ? 1 : 0; asked++; }
+    else { q.value = chosen; inBox = false; at = (last && list().length > 1) ? 1 : 0; asked++; }
     box.scrollTop = 0;
     paint(false);
     paintSel();
@@ -989,6 +1006,8 @@ function pickPage() {
   P.onOpen(text => {
     let o = {};
     try { o = JSON.parse(text) || {}; } catch (e) { o = {}; }
+    /* A sign-out: what was typed goes. */
+    if (o.forget === true) { draft = null; inBox = false; q.value = ""; rwN++; rwOn = null; rwOut = ""; rwSaid = ""; rwWords = ""; return; }
     /* The organisation's order of the strip, after the opening: the strip alone is painted again, so the row under the
        pointer, the scroll and the box stay as the agent left them. */
     if (o.reorder === true) {
@@ -1007,6 +1026,7 @@ function pickPage() {
     words = o.words || {};
     chords = o.chords || {};
     chosen = typeof o.selected === "string" ? o.selected : ""; /* plant:pick-selected-box */
+    over = chosen;
     mayEdit = o.editable === true ? true : o.editable === false ? false : null;
     reword = o.reword && typeof o.reword.host === "string" && o.reword.host ? { host: o.reword.host } : null;
     rwMode = !reword ? "" : chosen && mayEdit === true ? "only" : chosen && mayEdit === false ? "" : "foot"; /* plant:pick-reword-mode */
@@ -1020,13 +1040,28 @@ function pickPage() {
     turns++;
     wait(0);
     paintOpen(o, false);
+    if (draft && Date.now() - draft.at >= DRAFT_MS) draft = null;
+    if (draft && rwMode !== "only" && (!chosen || chosen === draft.over)) restoreDraft();
     P.ready(paintTour(o.tour));
   });
+  /* The box, its rows and the paraphrase made of it, as they were left. */
+  function restoreDraft() {
+    chosen = ""; inBox = true; q.value = draft.text;
+    paintSel();
+    findBox();
+    const rw = draft.rw;
+    if (rw && rwMode === "foot") { rwOn = rw.on; rwTo = rw.to; rwWords = draft.text; rwOut = rw.out; rwSaid = rw.said; paintRw(); }
+  }
   q.addEventListener("input", () => {
     note = "";
     rwShut();
     if (rwOn !== null || rwSaid) { rwN++; rwOn = null; rwOut = ""; rwSaid = ""; paintRw(); }
     if (chosen && q.value !== chosen) { chosen = ""; paintSel(); }
+    holdDraft();
+    findBox();
+  });
+  /* The rows for what the box now holds. */
+  function findBox() {
     rowsOf = ""; rowsAsk++;
     paintStrip();
     if (bank) {
@@ -1055,7 +1090,7 @@ function pickPage() {
       box.scrollTop = 0;
       paint(false);
     });
-  });
+  }
   q.addEventListener("keydown", e => {
     if (e.key !== "Shift" && e.key !== "Control" && e.key !== "Alt") note = "";
     const tabId = matchTab(e);

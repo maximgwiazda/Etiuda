@@ -3,7 +3,7 @@ import { intentArr, intentCount, CONTENT_LANGS, commentLang } from "./content-mo
 import { esc } from "./esc.js";
 import { dayPart, noActionText, greeting, greetTable, GREET_WORDS } from "./greeting.js";
 import { BLOCK_TAGS, zForm, plVocative, plGenitive, plFirstName } from "./polish.js";
-import { formatPaxName, paxFirstName, paxSurname } from "./pax-name.js";
+import { formatPaxName, paxCouple, paxFirstName, paxSaidOff, paxSurname } from "./pax-name.js";
 import { uiLang, t } from "./ui-lang.js";
 import { isIntentFavourite, pack } from "./pack.js";
 import { foldDiacritics, splitWords } from "./words.js";
@@ -188,7 +188,8 @@ function paxNameFacts(full,L,gender){
   const first=(L==="pl"&&typed)?plFirstName(typed,gender):typed; /* plant:fc-facts-letters */
   const firstVoc=(L==="pl"&&first)?plVocative(first,gender):first; /* plant:fc-facts-gender */
   const firstGen=(L==="pl"&&first)?plGenitive(first,gender):first;
-  return { name:full, first:first, surname:surname, surnameOr:surname||firstVoc, firstVoc:firstVoc, firstGen:firstGen };
+  return { name:full, first:first, surname:surname, surnameOr:surname||firstVoc, firstVoc:firstVoc, firstGen:firstGen,
+    couple:paxCouple(typed), untitled:paxSaidOff };
 }
 function varFacts(m,L,X){
   const a=agentParts(X.agent), c=X.clock;

@@ -49,22 +49,28 @@ function cardLang(m,langs,tab){
   return cardText(m,"body",want) ? want : ls[0];
 }
 /* A REWORDED CARD (card-reword.js), kept in this page's memory alone until Save or Put back, {L, from, text, act, how, at}, `at` its catalog's
-   layer, for the conversation it was made in (tabs.js `conv`) and by card id: parts() reads it while the card's own text is still `from`, so every
-   reader in that conversation shows and copies what is on screen. A request waiting or refused is kept the same way, {n, act, how, state, why}.
-   REWORDED and the runs read the conversation in hand unless another is named. */
+   layer, for the conversation it was made in (tabs.js `conv`), by card id and by language: parts() reads it while the card's own text is still
+   `from`, so every reader in that conversation shows and copies what is on screen. A request waiting or refused is kept the same way,
+   {n, act, how, state, why}. REWORDED and the runs read the conversation in hand and the card's language on screen unless another is named. */
 const rwKept=new Map(), rwRuns=new Map();
 let rwHand="";
 function rewordHand(conv){ rwHand=String(conv||""); }
 function rewordConv(){ return rwHand; }
-const rwAt=(id,conv)=>(conv===undefined ? rwHand : conv)+"\n"+id;
-const REWORDED={ get:id=>rwKept.get(rwAt(id)), delete:id=>rwKept.delete(rwAt(id)) };
+const rwAt=(id,conv,L)=>(conv===undefined ? rwHand : conv)+"\n"+id+"\n"+(L===undefined ? cardLang(findCard(id)) : L);
+const REWORDED={ get:(id,L)=>rwKept.size ? rwKept.get(rwAt(id,undefined,L)) : undefined, delete:(id,L)=>rwKept.delete(rwAt(id,undefined,L)) };
 function rewordHeld(conv){ return [...rwKept.keys(), ...rwRuns.keys()].some(k=>k.startsWith(conv+"\n")); }
+/* Whether `conv` holds a paraphrase the person can still use: a request waited for, or a result its card still shows. */
+function rewordAwaited(conv){
+  const mine=k=>k.startsWith(conv+"\n");
+  return [...rwRuns].some(([k,run])=>mine(k) && run.state==="wait")
+    || [...rwKept].some(([k,r])=>{ const m=mine(k) && findCard(k.split("\n")[1]); return !!m && r.at===eLayer() && cardText(m,"body",r.L)===r.from; });
+}
 /* Each rewording and request numbered as it is kept, so the card pool's signature moves with it (rewordSig) and a kept node is redrawn. */
 let rewordN=0;
-function rewordKeep(id,r,conv){ rwKept.set(rwAt(id,conv), Object.assign({}, r, {n:++rewordN})); }
-function rewordRun(id,conv){ return rwRuns.get(rwAt(id,conv)); }
-function rewordRunKeep(id,run,conv){ const kept=Object.assign({n:++rewordN}, run); rwRuns.set(rwAt(id,conv), kept); return kept.n; }
-function rewordRunDrop(id,conv){ rwRuns.delete(rwAt(id,conv)); }
+function rewordKeep(id,r,conv){ rwKept.set(rwAt(id,conv,r.L), Object.assign({}, r, {n:++rewordN})); }
+function rewordRun(id,conv,L){ return rwRuns.size ? rwRuns.get(rwAt(id,conv,L)) : undefined; }
+function rewordRunKeep(id,run,conv,L){ const kept=Object.assign({n:++rewordN}, run); rwRuns.set(rwAt(id,conv,L), kept); return kept.n; }
+function rewordRunDrop(id,conv,L){ rwRuns.delete(rwAt(id,conv,L)); }
 /* Every request still waiting let go: its answer lands nowhere. */
 function rewordRunsStop(){ [...rwRuns.keys()].forEach(k=>{ if(rwRuns.get(k).state==="wait") rwRuns.delete(k); }); }
 function rewordSig(id){
@@ -73,12 +79,12 @@ function rewordSig(id){
 }
 /* The rewording shown on `m`: kept for the language on screen, and the card's own text still the one it was made from. */
 function rewordShown(m){
-  const r=m && REWORDED.get(m.id), L=r ? cardLang(m) : "";
-  return r && r.at===eLayer() && r.L===L && cardText(m,"body",L)===r.from ? r : null;
+  const L=m ? cardLang(m) : "", r=m && REWORDED.get(m.id,L);
+  return r && r.at===eLayer() && cardText(m,"body",L)===r.from ? r : null;
 }
 function parts(m,l){
-  const rw=m && REWORDED.get(m.id);
-  return partsOfRaw(m, rw && rw.at===eLayer() && rw.L===l && cardText(m,"body",l)===rw.from ? rw.text : cardText(m,"body",l));
+  const rw=m && REWORDED.get(m.id,l);
+  return partsOfRaw(m, rw && rw.at===eLayer() && cardText(m,"body",l)===rw.from ? rw.text : cardText(m,"body",l));
 }
 /* The reply's own words, whatever a conversation has paraphrased: for what is no conversation, the Library's rows. */
 function ownParts(m,l){ return partsOfRaw(m, cardText(m,"body",l)); }
@@ -217,6 +223,7 @@ export {
   rewordHand,
   rewordConv,
   rewordHeld,
+  rewordAwaited,
   findCard,
   baseCard,
   cardText,

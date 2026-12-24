@@ -20,7 +20,7 @@ if (PICKER) {
     rowsOf: (id) => ipcRenderer.invoke("etiuda:pick-rows", String(id || "")).then(v => String(v || "null")),
     /* A reword of the words in the box, the four strings alone, answered {ok, text} or {ok, why}; and Enter's put of its result. */
     reword: (o) => ipcRenderer.invoke("etiuda:pick-reword", rewordOf(o)),
-    put: () => ipcRenderer.invoke("etiuda:pick-put"),
+    put: (text) => ipcRenderer.invoke("etiuda:pick-put", String(text || "")),
     grow: () => ipcRenderer.send("etiuda:pick-grow"),
     /* A bubble of the row asks the window to grow for it, and to shrink back: only numbers, and the one verb. */
     bubble: (o) => { const v = o && typeof o === "object" ? o : {}, n = k => Number(v[k]) || 0; return ipcRenderer.invoke("etiuda:pick-bubble", v.op === "close" ? { op: "close" } : { op: "open", rowTop: n("rowTop"), rowBottom: n("rowBottom"), h: n("h") }); },
@@ -255,6 +255,8 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   /* The shell has sent the lead a copy of the catalog in use. The page says so; nothing here asks the agent. */
   onCatalogCopy: (fn) => ipcRenderer.on("etiuda:catalog-copy", (_e, m) => { try { fn({ lead: !!(m && m.lead === true) }); } catch { /* the page has gone */ } }),
   onStatsAsk: (fn) => ipcRenderer.on("etiuda:stats-ask", (_e, req) => fn(req && typeof req === "object" ? req : {})),
+  /* The page's own copy, written and read back by the shell: true once the clipboard holds it. */
+  copyText: (text) => ipcRenderer.invoke("etiuda:copy-text", String(text || "")),
   /* The picker's questions, answered by the page as JSON text: what to show, what a query finds, and
      the text a copy puts on the clipboard, which the shell writes. */
   onPickAsk: (fn) => ipcRenderer.on("etiuda:pick-ask", (_e, n, op, arg) => {

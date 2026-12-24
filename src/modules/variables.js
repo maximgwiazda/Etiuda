@@ -183,12 +183,25 @@ function varWordsOf(rule,L,primary){
   if(primary && own(primary)) return w[primary];
   return own("en") ? w.en : "";
 }
+/* A title the words put before a name stands once: a name typed with its own gives it up (F.untitled), and a couple (F.couple) takes
+   none. The desk gives both facts; a reader with none writes the words as they are. */
+const VAR_TITLED_RE=/(\{GENDER:[^{}]*\}|[\p{L}.]+)([^\S\r\n]+)\{@(first|first-voc|first-gen|surname|name)\}/gu;
+const VAR_TITLE_WORD=/^(?:(?:mr|mrs|ms|mx|miss|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna|herr|frau)\.?|p\.)$/i;
+function varIsTitle(word){
+  const choice=/^\{GENDER:([^{}]*)\}$/.exec(word);
+  return (choice ? choice[1].split("|") : [word]).some(w=>VAR_TITLE_WORD.test(w.trim()));
+}
 function varFillWords(s,F){
-  return varText(s).replace(VAR_WORD_RE,(raw,k)=>{
+  const word=(raw,k)=>{
     if((k==="first-voc" || k==="first-gen") && nameGender(F&&F.first, F&&F.lang)==="n") return varText(F&&F.first);
     const f=Object.prototype.hasOwnProperty.call(VAR_WORD_FACT,k) ? VAR_WORD_FACT[k] : null;
     return f ? varText(F[f]) : raw;
-  });
+  };
+  return varText(s).replace(VAR_TITLED_RE,(raw,title,gap,k)=>{
+    if(!F || !F.untitled || !varIsTitle(title)) return raw;
+    if(F.couple) return varText(k==="name" ? F.name : F.firstVoc);
+    return title+gap+F.untitled(word("{@"+k+"}",k));
+  }).replace(VAR_WORD_RE,word);
 }
 /* The name variables, the two that address the customer, and the title each language puts before a surname. */
 const VAR_NAME_VARS=["PAX","NAME","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE"];
