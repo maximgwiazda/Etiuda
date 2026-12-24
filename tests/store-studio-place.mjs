@@ -67,7 +67,7 @@ async function sp2(SY, dir) {
   let state = null, applied = 0, here = null;
   const sync = SY.createStoreSync({
     me: { id: DESK.id, pub: DESK.pub, privateKey: null }, mirrorRoot,
-    channel: opts => { here = opts.onHere; return { program: { loadTeamFile() {} }, start() {}, stop: async () => {}, kick() {} }; },
+    channel: opts => { here = opts.onHere; return { program: { loadTeamFile() {}, state: () => ({ sent: {} }) }, start() {}, stop: async () => {}, kick() {} }; },
     io: m => CH.diskIO(m), load: () => null, save: s => { state = s; },
     local: () => ({ "k:eTheme": "dark" }), held: () => [], pristine: () => [],
     apply: () => { applied++; return []; }, pubOf: ST.pubOf, canonBytes: CH.signedBytes, now: () => 1000,
