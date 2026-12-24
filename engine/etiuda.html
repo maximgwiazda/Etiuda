@@ -11488,6 +11488,19 @@ What is typed here stays in this browser.`;
     "Last checked": "Ostatnie sprawdzenie",
     "Sign out": "Wyloguj się",
     "Signing out…": "Wylogowywanie…",
+    "Unsent changes stay on this computer and are sent when this account signs in here again.": "Niewysłane zmiany pozostaną na tym komputerze i zostaną wysłane po ponownym zalogowaniu się tutaj na to konto.",
+    "Changes on this computer may not have reached your other computers yet.": "Zmiany z tego komputera mogły jeszcze nie dotrzeć na pozostałe komputery.",
+    "{N} change has not been sent to the team leader yet.": "{N} zmiana nie została jeszcze wysłana do lidera zespołu.",
+    "few␟{N} changes have not been sent to the team leader yet.": "{N} zmiany nie zostały jeszcze wysłane do lidera zespołu.",
+    "many␟{N} changes have not been sent to the team leader yet.": "{N} zmian nie zostało jeszcze wysłanych do lidera zespołu.",
+    "{N} changes have not been sent to the team leader yet.": "{N} zmian nie zostało jeszcze wysłanych do lidera zespołu.",
+    "{N} change has not been sent to your other computers yet.": "{N} zmiana nie została jeszcze wysłana na pozostałe komputery.",
+    "few␟{N} changes have not been sent to your other computers yet.": "{N} zmiany nie zostały jeszcze wysłane na pozostałe komputery.",
+    "many␟{N} changes have not been sent to your other computers yet.": "{N} zmian nie zostało jeszcze wysłanych na pozostałe komputery.",
+    "{N} changes have not been sent to your other computers yet.": "{N} zmian nie zostało jeszcze wysłanych na pozostałe komputery.",
+    "few␟{N} changes have not been sent to the team leader or your other computers yet.": "{N} zmiany nie zostały jeszcze wysłane do lidera zespołu ani na pozostałe komputery.",
+    "many␟{N} changes have not been sent to the team leader or your other computers yet.": "{N} zmian nie zostało jeszcze wysłanych do lidera zespołu ani na pozostałe komputery.",
+    "{N} changes have not been sent to the team leader or your other computers yet.": "{N} zmian nie zostało jeszcze wysłanych do lidera zespołu ani na pozostałe komputery.",
     "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name, address and picture. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see all three. Other team leaders and people on the same team see the name only.": "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Usługa licencji przechowuje imię, nazwisko, adres e-mail i zdjęcie z tego konta. Widzą je właściciel i administratorzy licencji oraz lider zespołu, do którego konto należy lub prosi o przyjęcie. Pozostali liderzy i osoby z tego samego zespołu widzą tylko imię i nazwisko.",
     "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see the account's name, address and picture. Other team leaders and people on the same team see the name only.": "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Imię, nazwisko, adres e-mail i zdjęcie z tego konta widzą właściciel i administratorzy licencji oraz lider zespołu, do którego konto należy lub prosi o przyjęcie. Pozostali liderzy i osoby z tego samego zespołu widzą tylko imię i nazwisko.",
     "After signing out, open conversations stay on this computer, encrypted, for 30 days, and come back if this account signs in here in that time.": "Po wylogowaniu otwarte rozmowy zostają na tym komputerze w postaci zaszyfrowanej przez 30 dni i wracają, jeśli to konto zaloguje się tu w tym czasie.",
@@ -20165,10 +20178,10 @@ What is typed here stays in this browser.`;
     const h = eHost();
     if (h && typeof h.onTeamSaid === "function") h.onTeamSaid(fn);
   }
-  function eWriteBranch(stem, text) {
+  function eWriteBranch(stem, text, marks) {
     if (!eHasBranch()) return Promise.resolve({ ok: false });
     try {
-      return Promise.resolve(eHost().writeBranch(String(stem || ""), String(text || ""))).then((v) => ({ ok: !!(v && v.ok) })).catch(() => ({ ok: false }));
+      return Promise.resolve(eHost().writeBranch(String(stem || ""), String(text || ""), marks || null)).then((v) => ({ ok: !!(v && v.ok) })).catch(() => ({ ok: false }));
     } catch (e) {
       return Promise.resolve({ ok: false });
     }
@@ -37193,6 +37206,7 @@ What is typed here stays in this browser.`;
   function signinChanged(v, answered2) {
     if (deskLeaving) return;
     signinV = signinRead(v);
+    if (!signinV.signedIn) closeTeamBubble("eSignOutAsk");
     signinHasView = true;
     if (deskChangedHands() && typeof hooks.startForAnother === "function") {
       deskLeaving = true;
@@ -37246,23 +37260,84 @@ What is typed here stays in this browser.`;
     btn.sgnCopied = setTimeout(() => btn.classList.remove("sgn-done"), SIGNIN_COPIED_MS);
   }
   var signinOutBusy = false;
+  var SIGNOUT_WRITE_MS = 2e3;
   function signinOutRepaint() {
     if (signinOpen) paintSigninPanel();
     signinTell();
   }
-  function signinOutPress() {
+  function signinOutPress(now) {
     if (signinOutBusy) return;
     signinOutBusy = true;
     signinOutRepaint();
+    closeTeamBubble(SIGNOUT_ASK);
     try {
       eDeskFlush();
     } catch (e) {
     }
-    signinCall("signinOut").then((v) => {
+    const written = new Promise((done) => {
+      done(typeof hooks.writeDeskBranch === "function" ? hooks.writeDeskBranch() : null);
+    }).catch(() => {
+    });
+    Promise.race([written, new Promise((done) => setTimeout(done, SIGNOUT_WRITE_MS))]).then(() => signinCall("signinOut", now === true)).then((v) => {
       signinOutBusy = false;
       if (v) signinChanged(v, false);
       signinOutRepaint();
+      if (v && v.unsent) signOutAsk(v.unsent);
     });
+  }
+  var SIGNOUT_ASK = "eSignOutAsk";
+  var SIGNOUT_LOOK_MS = 1e3;
+  function signOutAskHead(u) {
+    const team = u.team | 0, own = u.own | 0;
+    if (team && own) return counted(
+      team + own,
+      "{N} changes have not been sent to the team leader or your other computers yet.",
+      "{N} changes have not been sent to the team leader or your other computers yet."
+    );
+    if (team) return counted(team, "{N} change has not been sent to the team leader yet.", "{N} changes have not been sent to the team leader yet.");
+    return own ? counted(own, "{N} change has not been sent to your other computers yet.", "{N} changes have not been sent to your other computers yet.") : t("Changes on this computer may not have reached your other computers yet.");
+  }
+  function signOutAsk(u) {
+    const origin = () => Array.from(document.querySelectorAll('[data-signin-act="out"]')).find((el) => el.getClientRects().length) || $2("#signinBtn");
+    const onEsc = (e) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      closeTeamBubble(SIGNOUT_ASK);
+    };
+    let look = 0;
+    const b = openTeamBubble({
+      id: SIGNOUT_ASK,
+      labelId: SIGNOUT_ASK + "H",
+      dismissOnOutside: true,
+      origin,
+      onClose: () => {
+        clearInterval(look);
+        look = 0;
+        removeEventListener("keydown", onEsc, true);
+      },
+      html: '<h3 id="' + SIGNOUT_ASK + 'H">' + esc(signOutAskHead(u)) + '</h3><p class="ec-sub">' + esc(t("Unsent changes stay on this computer and are sent when this account signs in here again.")) + '</p><div class="tour-actions"><button type="button" class="btn" data-signout="out">' + esc(t("Sign out")) + '</button><button type="button" class="btn primary" data-signout="stay">' + esc(t("Cancel")) + "</button></div>"
+    });
+    if (!b) return;
+    addEventListener("keydown", onEsc, true);
+    look = setInterval(() => signinCall("signinOut", "look").then((v) => {
+      if (!v || !look) return;
+      if (v.sent) {
+        b.close();
+        signinOutPress(true);
+      } else if (v.unsent) b.wrap.querySelector("h3").textContent = signOutAskHead(v.unsent);
+      else if (!signinRead(v).signedIn) {
+        signinChanged(v, false);
+        signinOutRepaint();
+      }
+    }), SIGNOUT_LOOK_MS);
+    b.wrap.querySelector('[data-signout="out"]').onclick = () => {
+      b.close();
+      signinOutPress(true);
+    };
+    const stay = b.wrap.querySelector('[data-signout="stay"]');
+    stay.onclick = () => b.close();
+    stay.focus();
   }
   function signinAct(act, btn) {
     signinDoorRefused = false;
@@ -41415,7 +41490,7 @@ What is typed here stays in this browser.`;
   var BRANCH_WAIT_MS = 1500;
   var branchTimer = 0;
   var branchBusy = null;
-  var branchAgain = false;
+  var branchNext = null;
   var branchLeft = false;
   function looseOrigin(make2) {
     let id = String(lyGet("LooseId") || "");
@@ -41427,10 +41502,10 @@ What is typed here stays in this browser.`;
   }
   function writeDeskBranch() {
     if (!eHasBranch()) return Promise.resolve(false);
-    if (branchBusy) {
-      branchAgain = true;
-      return branchBusy;
-    }
+    if (branchBusy) return branchNext || (branchNext = branchBusy.then(() => {
+      branchNext = null;
+      return writeDeskBranch();
+    }));
     const loose = !catalogLoaded(), holds = deskBranchHolds(), layer = eLayer();
     let origin = loose ? looseOrigin(false) : storedCatalog();
     if (loose ? !origin && !holds : !origin || !origin.id || !/^sha256:[0-9a-f]{64}$/.test(String(origin.pin || ""))) return Promise.resolve(false);
@@ -41438,21 +41513,17 @@ What is typed here stays in this browser.`;
     const own = () => holds ? eBranchIdentity().then((who) => {
       if (!who || branchLeft || eLayer() !== layer || loose && catalogLoaded()) return { ok: false };
       if (!origin) origin = looseOrigin(true);
-      return origin ? eWriteBranch(stemOf(origin), JSON.stringify(undatedBranch(catalogToV2(branchCatalog(who, origin))))) : { ok: false };
+      const marks = { key: layer + "Pack", pack: lsGet(layer + "Pack") || "", flags: flagFileList() };
+      return origin ? eWriteBranch(stemOf(origin), JSON.stringify(undatedBranch(catalogToV2(branchCatalog(who, origin)))), marks) : { ok: false };
     }) : eWriteBranch(origin ? stemOf(origin) : "", "");
     branchBusy = own().then((r) => !!(r && r.ok), () => false).then((ok) => {
       branchBusy = null;
-      if (branchAgain) {
-        branchAgain = false;
-        scheduleDeskBranch();
-      }
       return ok;
     });
     return branchBusy;
   }
   eDeskHolds(null, () => {
     clearTimeout(branchTimer);
-    branchAgain = false;
     branchLeft = true;
   });
   function scheduleDeskBranch() {

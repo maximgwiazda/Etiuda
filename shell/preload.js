@@ -235,7 +235,7 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   /* The desk's branch: {id, key, box}, the public halves only, or null where no key can be kept; and the
      desk's own catalog file by its stem, an empty text taking it away. Nothing here hands out a key. */
   branchIdentity: (make) => ipcRenderer.invoke("etiuda:branch-identity", make === false ? false : true),
-  writeBranch: (stem, text) => ipcRenderer.invoke("etiuda:branch-write", String(stem || ""), String(text || "")),
+  writeBranch: (stem, text, marks) => ipcRenderer.invoke("etiuda:branch-write", String(stem || ""), String(text || ""), marks || null),
   /* Whether a flag made now would reach a lead. No argument: the shell holds the catalog in use. */
   branchReach: () => ipcRenderer.sendSync("etiuda:branch-reach"),
   /* What the team's leader answered about catalogs somebody else writes, and which those are; onTeamSaid when that has changed. */
@@ -320,7 +320,7 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   signinState: () => pageView(ipcRenderer.sendSync("etiuda:signin-state")),
   signIn: (provider) => ipcRenderer.invoke("etiuda:signin", String(provider || "")).then(pageView),
   signinStop: () => ipcRenderer.invoke("etiuda:signin-stop"),
-  signinOut: () => ipcRenderer.invoke("etiuda:signin-out").then(pageView),
+  signinOut: now => ipcRenderer.invoke("etiuda:signin-out", now === "look" ? now : now === true).then(pageView),
   /* A join at the door the person pressed among those the sign-in handed (board 980, the door-finding), by its place in the list. */
   signinDoor: (n) => ipcRenderer.invoke("etiuda:signin-door", n),
   signinCheck: () => ipcRenderer.invoke("etiuda:signin-check").then(pageView),

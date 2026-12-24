@@ -537,6 +537,55 @@ function createDeskBridge() {
   return { tell, load, forget, write };
 }
 
+/* ---- what waits, in the person's changes -----------------------------------------------------------------------------------
+   The relay's record of a file is the hash of the bytes it took. So each file written is noted beside its mirror with the items it
+   held, the one the relay took kept among them, and what still waits is where the file's items differ from that one's. */
+const VERSIONS_KEPT = 6;
+const UNCOUNTED = /#(editBases|unanswered|baseCards|suggestTaken|suggestOpen)(\/|\[\]|$)/;
+const NOTHING = new Set(["{}", "[]", "null", "\"\""].map(sha));
+/* The layer's fields a file for the team leader is built from. */
+const TEAM_FIELDS = /#(overrides|custom|removed|removedCats|intentCustom|intentOverrides|intentRemoved|catLabels|catLabelsPl|customCats|catRoles|catIcons|catColors|cardOrder|facts|who)(\/|\[\]|$)/;
+function versionsRead(file) {
+  try { const v = JSON.parse(fs.readFileSync(file, "utf8")); return plain(v) ? v : {}; } catch { return {}; }
+}
+function versionNote(file, rel, hash, items, keep) {
+  const all = versionsRead(file), had = plain(all[rel]) ? all[rel] : {};
+  delete had[hash];
+  had[hash] = items;
+  const order = Object.keys(had);
+  for (const h of order.slice(0, Math.max(0, order.length - VERSIONS_KEPT))) if (h !== keep) delete had[h];
+  all[rel] = had;
+  try { fs.writeFileSync(file + ".tmp", JSON.stringify(all)); fs.renameSync(file + ".tmp", file); }
+  catch (e) { console.error("etiuda: what was written for the relay could not be noted - " + e.message); }
+}
+function changedItems(cur, was) {
+  const at = (o, i) => (has(o, i) && !NOTHING.has(o[i]) ? o[i] : null);
+  const out = [...new Set(Object.keys(cur).concat(Object.keys(was)))].filter(i => !UNCOUNTED.test(i) && at(cur, i) !== at(was, i));
+  /* A card added or removed moves the order too, which is that one change. */
+  return out.length > 1 ? out.filter(i => !i.endsWith("#cardOrder")) : out;
+}
+/* The items of `rel` the relay has not taken: `bytes` null where the file is gone, `took` the channel's record of what it took there,
+   `before` what stood before any was taken. `rel` itself stands for a file whose items were never noted. */
+function waitingItems(file, rel, bytes, took, before) {
+  const now = bytes == null ? null : sha(bytes);
+  if (now === null ? !took || took.del === true : !!took && took.del !== true && took.owe !== true && took.sha === now) return [];
+  const all = versionsRead(file)[rel] || {};
+  /* What was taken is not remembered: nothing tells which changes are new, so the file counts as one. */
+  if (took && took.del !== true && !all[took.sha]) return [rel];
+  const cur = now === null ? {} : all[now], was = took && took.del !== true ? all[took.sha] : before;
+  return cur ? changedItems(cur, was || {}) : [rel];
+}
+/* What the person's layer over a team's catalog and their flags hold, by item: what a file for the team leader carries of them. */
+function markItems(marks) {
+  const out = {}, key = String(marks && marks.key || "");
+  if (LAYER_RE.test(key) && typeof marks.pack === "string") {
+    const items = localItems({ [key]: marks.pack });
+    for (const i of Object.keys(items)) if (TEAM_FIELDS.test(i)) out[i] = sha(items[i]);
+  }
+  for (const f of marks && Array.isArray(marks.flags) ? marks.flags : []) if (plain(f)) out["flag:" + f.card + "|" + f.r + "|" + f.lang] = sha(JSON.stringify(f));
+  return out;
+}
+
 /* ---- the store at its relay, through the relay channel -------------------------------------------------------------------
    A store has no team file at the relay: S opens no session there (relay/core.cjs byKey). Each computer holds S, so it signs for
    itself the roster the channel judges blobs against: the computers of the relay's list whose enrolment S signed (store.cjs
@@ -696,7 +745,15 @@ function createStoreSync(o) {
     }
     return out;
   }
+  function noteWritten(own) {
+    const rel = syncRel(o.me.id), doc = syncRead(own[rel] || "", o.me.id), took = tookOf(state.rt);
+    if (!doc) return;
+    const items = {};
+    for (const i of Object.keys(doc.items)) if (doc.items[i].h) items[i] = doc.items[i].h;
+    versionNote(mirrorOf(state.rt) + ".sent.json", rel, sha(own[rel]), items, took && took[rel] && took[rel].sha);
+  }
   function write(io, own) {
+    noteWritten(own);
     for (const rel of Object.keys(own)) {
       const was = look(io, rel);
       if (!was || was.toString("utf8") !== own[rel]) io.write(rel, own[rel]);
@@ -726,6 +783,17 @@ function createStoreSync(o) {
     });
     for (const rel of Object.keys(took)) if (rel.startsWith(mine) && !took[rel].del && here.indexOf(rel) < 0) out.push(rel);
     return out;
+  }
+  /* What waits here by the person's changes: the items this computer wrote that the relay has not taken, or the files that wait
+     where no item does. Null where that cannot be told: the store never reached, or a file unreadable. */
+  function waiting() {
+    const left = unsent();
+    if (!left || !left.length) return left && [];
+    const rt = state.rt, io = o.io(mirrorOf(rt)), rel = syncRel(o.me.id), bytes = io.read(rel);
+    const doc = bytes ? syncRead(String(bytes), o.me.id) : null;
+    const names = waitingItems(mirrorOf(rt) + ".sent.json", rel, bytes, (tookOf(rt) || {})[rel], state.before)
+      .filter(i => !doc || !doc.items[i] || doc.items[i].by === o.me.id);
+    return names.length ? names : left.filter(r => r !== rel);
   }
   /* What waits here, sent now for `ms` at most: cycles of the channel until nothing waits or one of them takes nothing more. */
   async function send(ms) {
@@ -888,8 +956,8 @@ function createStoreSync(o) {
     o.save(state);
     return true;
   }
-  return { turn, merge, stop, unsent, send, state: () => state, channel: () => ch, running: () => !!ch, ledgered: () => !!state.rt && Object.keys(state.ledger).length > 0, resolve: choose, opened, untake, seated, carried };
+  return { turn, merge, stop, unsent, waiting, send, state: () => state, channel: () => ch, running: () => !!ch, ledgered: () => !!state.rt && Object.keys(state.ledger).length > 0, resolve: choose, opened, untake, seated, carried };
 }
 
 module.exports = { SYNC_NAME, SYNC_KIND, SETTINGS, LAYER_RE, CATALOG_RE, CATALOG_MAX, follows, isSetting, fileRel, syncRel, localItems, keyItems, restoredOf, createDeskBridge, syncRead, syncText,
-  fieldsOf, layerText, mergeOnce, unapplied, restoredBack, resolve, createStoreSync, STORE_TEAM, storeTeamDoc, storeChannelOptions, sha };
+  fieldsOf, layerText, versionsRead, versionNote, waitingItems, markItems, mergeOnce, unapplied, restoredBack, resolve, createStoreSync, STORE_TEAM, storeTeamDoc, storeChannelOptions, sha };

@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 356;
+const EXPECTED = 365;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -94,7 +94,7 @@ function worldOf(o) {
   const opt = o || {};
   const R = S.relayEnv({ roots: K.ROOTS, limits: opt.limits });
   R.clock.now = Date.now();
-  const w = { R, grantDown: !!opt.grantDown, forms: [], keys: [], keyBodies: [], rev: 1, service: [], relay: [], pictures: [], sent: [], other: [], relayAt: [], file: null, codes: {} };
+  const w = { R, grantDown: !!opt.grantDown, relayDown: !!opt.relayDown, forms: [], keys: [], keyBodies: [], rev: 1, service: [], relay: [], pictures: [], sent: [], other: [], relayAt: [], file: null, codes: {} };
   const json = (status, o) => new Response(Buffer.from(JSON.stringify(o)), { status, headers: { "content-type": "application/json" } });
   w.fetch = async (url, init) => {
     const u = String(url), method = String(init && init.method || "GET"), headers = (init && init.headers) || {};
@@ -3752,8 +3752,13 @@ async function signoutSendsScene(src) {
     const r = await renewScene(src), T = r.shell.T;
     T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
     await roundOf(T);
-    const press = () => r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT);
-    const out = async () => { const t0 = Date.now(); await press(); return { ms: Date.now() - t0, held: !!T.signinState().held }; };
+    const press = now => r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT, now);
+    /* What the press answers, and, where it asks first, the Sign out of its question. */
+    const out = async () => {
+      const t0 = Date.now(), said = await press(), ms = Date.now() - t0, asked = (said && said.unsent) || null;
+      if (asked) await press(true);
+      return { ms: ms, asked: asked, held: !!T.signinState().held };
+    };
     return { T, w: r.world, UD: r.shell.UD, press, out };
   };
   const stop = x => { const s = x.T.get().storeSyncing; if (s) s.stop(); clearTimeout(x.T.get().storeSyncTimer); };
@@ -3785,8 +3790,9 @@ async function signoutSendsScene(src) {
   x.w.fetch = (u, init) => (String(u).indexOf("/relay/") >= 0 ? new Promise(() => {}) : answers(u, init)); edit(x);
   res.silent = Object.assign(await x.out(), { here: cardsOf(x.UD) === "a1,late" });
   stop(x);
-  const ok = !res.sent.held && res.sent.outs === 1 && res.sent.there && !res.nothing.held && res.nothing.ms < 2000
-    && !res.offline.held && res.offline.ms < 2000 && res.offline.here && !res.silent.held && res.silent.ms >= 4000 && res.silent.ms < 9000 && res.silent.here;
+  const ok = !res.sent.held && res.sent.outs === 1 && res.sent.there && !res.nothing.held && res.nothing.ms < 2000 && !res.nothing.asked
+    && !res.offline.held && res.offline.ms < 2000 && !!res.offline.asked && res.offline.here
+    && !res.silent.held && res.silent.ms >= 4000 && res.silent.ms < 9000 && !!res.silent.asked && res.silent.here;
   return { ok, detail: brief(res) };
 }
 
@@ -3824,16 +3830,219 @@ async function signoutKeepsScene(src) {
   w.relayDown = true;
   T.patchDesk(JSON.stringify({ ePack: packText("a1", "late") }));
   await r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT);
+  await r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT, true);
   const out = !T.signinState().held;
   w.relayDown = false;
   await seatOf(T, w, B, UD);
   await roundOf(T2);
   const meanwhile = cardsOf(two.UD);
+  /* The second account's own press has nothing of the first's to count. */
+  const said = await r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT), other = (said && said.unsent) || null;
   await seatOf(T, w, A, UD);
   await roundOf(T); await T2.storeTurn(); for (let i = 0; i < 3; i++) await roundOf(T2);
-  const res = { out, meanwhile, here: cardsOf(UD), there: cardsOf(two.UD) };
+  const res = { out, meanwhile, other, here: cardsOf(UD), there: cardsOf(two.UD) };
   for (const x of [T, T2]) { const s = x.get().storeSyncing; if (s) s.stop(); }
-  return { ok: out && meanwhile === "a1" && res.here === "a1,late" && res.there === "a1,late", detail: brief(res) };
+  return { ok: out && meanwhile === "a1" && !other && res.here === "a1,late" && res.there === "a1,late", detail: brief(res) };
+}
+
+/* (so4) A SIGN OUT WHOSE SEND FAILED ASKS FIRST, counting the changes that wait; a quit meanwhile leaves the account signed in,
+   and once they are sent the question's Sign out, or a new press, asks nothing more. */
+async function signoutAsksScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1"), eTheme: "dark" }));
+  await roundOf(T);
+  const press = now => r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT, now);
+  w.relayDown = true;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1", "late"), eTheme: "light" }));
+  const first = await press();
+  const res = { first: (first && first.unsent) || null, held: !!T.signinState().held };
+  for (const fn of r.shell.appOn["before-quit"] || []) fn({ preventDefault() {} });
+  res.afterQuit = !!boot(src, { ud: UD, world: w, lab: labOf() }).T.signinState().held;
+  /* Two changes to one item are one change, and an undone one none. */
+  T.patchDesk(JSON.stringify({ eTheme: "auto" }));
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  const second = await press();
+  res.second = (second && second.unsent) || null;
+  w.relayDown = false;
+  const third = await press();
+  res.third = (third && third.unsent) || null;
+  res.out = !T.signinState().held;
+  const s = T.get().storeSyncing;
+  if (s) s.stop();
+  return { ok: !!res.first && res.first.team === 0 && res.first.own === 2 && res.held && res.afterQuit
+    && !!res.second && res.second.own === 1 && !res.third && res.out, detail: brief(res) };
+}
+
+/* (so5) WHAT WAITS AND CANNOT BE COUNTED is asked about without a number, the synced copy never reached; sync off asks nothing. */
+async function signoutUnknownScene(src) {
+  const r = await renewScene(src, { relayDown: true }), T = r.shell.T, w = r.world;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  const press = () => r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT);
+  const first = await press();
+  const res = { first: (first && first.unsent) || null, held: !!T.signinState().held };
+  await T.storeSetNow("here");
+  const second = await press();
+  res.second = (second && second.unsent) || null;
+  res.out = !T.signinState().held;
+  w.relayDown = false;
+  const s = T.get().storeSyncing;
+  if (s) s.stop();
+  return { ok: !!res.first && res.first.team === 0 && res.first.own === null && res.held && !res.second && res.out, detail: brief(res) };
+}
+
+/* (so6) WHILE THE QUESTION STANDS a look counts and signs nothing out: the number follows, and once everything was taken it says sent. */
+async function signoutLooksScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1"), eTheme: "dark" }));
+  await roundOf(T);
+  const say = now => r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT, now), of = v => ({ left: (v && v.unsent) || null, sent: !!v && v.sent === true });
+  await say("look");
+  const res = { unasked: !!T.signinState().held };
+  w.relayDown = true;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1", "late"), eTheme: "light" }));
+  res.asked = of(await say()).left;
+  T.patchDesk(JSON.stringify({ eTheme: "dark" }));
+  res.looked = of(await say("look"));
+  w.relayDown = false;
+  await roundOf(T);
+  res.after = of(await say("look"));
+  res.held = !!T.signinState().held;
+  const s = T.get().storeSyncing;
+  if (s) s.stop();
+  return { ok: res.unasked && !!res.asked && res.asked.own === 2 && !!res.looked.left && res.looked.left.own === 1 && !res.looked.sent
+    && res.after.sent && !res.after.left && res.held, detail: brief(res) };
+}
+
+/* (so9) SYNC TURNED OFF WHILE THE QUESTION STANDS leaves it with its last number: nothing was sent. */
+async function signoutOffScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  await roundOf(T);
+  const say = now => r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT, now);
+  w.relayDown = true;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1", "late") }));
+  const asked = await say();
+  await T.storeSetNow("here");
+  const looked = await say("look");
+  const res = { asked: (asked && asked.unsent) || null, looked: (looked && looked.unsent) || null, sent: !!looked && looked.sent === true, held: !!T.signinState().held };
+  w.relayDown = false;
+  const s = T.get().storeSyncing;
+  if (s) s.stop();
+  return { ok: !!res.asked && res.asked.own === 1 && !!res.looked && res.looked.own === 1 && !res.sent && res.held, detail: brief(res) };
+}
+
+/* (so7) THE QUESTION'S SIGN OUT SIGNS OUT while a sign-in is under way: the sign-in is cancelled first. */
+async function signoutBusyScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  await roundOf(T);
+  const say = now => r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT, now);
+  w.relayDown = true;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1", "late") }));
+  const asked = await say();
+  r.shell.ipc.on["etiuda:signin-click"](Object.assign({}, PAGE_EVENT), "microsoft");
+  const signing = r.shell.ipc.handle["etiuda:signin"](PAGE_EVENT, "microsoft");
+  await tick();
+  const res = { asked: !!(asked && asked.unsent), busy: !!(T.signinView() || {}).busy };
+  await say(true);
+  res.out = !T.signinState().held;
+  await r.shell.ipc.handle["etiuda:signin-stop"](PAGE_EVENT);
+  await signing;
+  res.still = !T.signinState().held;
+  const s = T.get().storeSyncing;
+  if (s) s.stop();
+  return { ok: res.asked && res.busy && res.out && res.still, detail: brief(res) };
+}
+
+/* (so8) A FIRST PRESS while a sign-in is under way cancels it and then does as any press: here it asks, the send having failed. */
+async function signoutFirstBusyScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  await roundOf(T);
+  w.relayDown = true;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1", "late") }));
+  r.shell.ipc.on["etiuda:signin-click"](Object.assign({}, PAGE_EVENT), "microsoft");
+  const signing = r.shell.ipc.handle["etiuda:signin"](PAGE_EVENT, "microsoft");
+  await tick();
+  const res = { busy: !!(T.signinView() || {}).busy };
+  const said = await r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT);
+  res.asked = (said && said.unsent) || null;
+  res.still = !!(T.signinView() || {}).busy;
+  await r.shell.ipc.handle["etiuda:signin-stop"](PAGE_EVENT);
+  await signing;
+  const s = T.get().storeSyncing;
+  if (s) s.stop();
+  return { ok: res.busy && !!res.asked && res.asked.own === 1 && !res.still, detail: brief(res) };
+}
+
+/* A desk signed in, whose browser signs in as `sub`, with the first call `held` picks held back until `open` is called. */
+async function heldSignin(src, sub, held) {
+  let b = null;
+  const r = await renewScene(src, { boot: { browser: u => { setTimeout(() => { b.last = b.go(u).catch(() => {}); }, 5); } } }), T = r.shell.T, w = r.world;
+  b = browserOf(w, sub ? { sub } : {});
+  const x = { r, T, w, hit: false, mute: false, open: null }, gate = new Promise(a => { x.open = a; }), answers = w.fetch;
+  w.fetch = async (u, init) => {
+    if (x.mute && String(u) === STAGING + "signout/desk") throw new TypeError("fetch failed");
+    if (!x.hit && held(String(u), String(init && init.body || ""))) { x.hit = true; await gate; }
+    return answers(u, init);
+  };
+  x.press = () => { r.shell.ipc.on["etiuda:signin-click"](Object.assign({}, PAGE_EVENT), "microsoft"); return r.shell.ipc.handle["etiuda:signin"](PAGE_EVENT, "microsoft"); };
+  x.out = now => r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT, now);
+  x.waitHit = async () => { for (let i = 0; i < 200 && !x.hit; i++) await tick(); };
+  x.stop = () => { const s = T.get().storeSyncing; if (s) s.stop(); };
+  return x;
+}
+
+/* (so10) A SIGN-IN THE SIGN OUT STOPPED WAITING FOR, answered late, frees its place only where that account is not signed in again,
+   and a release with no answer is owed. */
+async function signoutLateSeatScene(src) {
+  const res = {};
+  for (const again of [true, false]) {
+    const x = await heldSignin(src, "", u => u === STAGING + "signin/desk"), { T, w } = x;
+    T.signinOutNow();
+    const late = x.press();
+    await x.waitHit();
+    await x.out();
+    if (again) await x.press();
+    const before = (w.signouts || []).length;
+    x.mute = !again;
+    x.open();
+    await late;
+    for (let i = 0; i < 4; i++) await tick();
+    res[again ? "again" : "nobody"] = again ? { freed: (w.signouts || []).length - before, held: !!T.signinState().held }
+      : { owed: !!T.signinState().out && T.signinState().out === T.branchIdentity(false).key, held: !!T.signinState().held };
+    x.stop();
+  }
+  return { ok: res.again.freed === 0 && res.again.held && res.nobody.owed && !res.nobody.held, detail: brief(res) };
+}
+
+/* (so11) SOMEBODY WHO SIGNS IN WHILE SIGN OUT WAITS is not signed out by it, from the question or from a first press. */
+async function signoutOtherScene(src) {
+  const res = {}, other = "sub-of-another-person";
+  for (const from of ["question", "first"]) {
+    /* Held at the signout/desk of the account here, which the switch sends before it leaves that account. */
+    const x = await heldSignin(src, other, u => u === STAGING + "signout/desk"), { T, w } = x;
+    T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+    await roundOf(T);
+    let asked = null;
+    if (from === "question") {
+      w.relayDown = true;
+      T.patchDesk(JSON.stringify({ ePack: packText("a1", "late") }));
+      asked = await x.out();
+    }
+    const signing = x.press();
+    await x.waitHit();
+    const pressed = x.out(from === "question");
+    await tick();
+    x.open();
+    await pressed;
+    await signing;
+    const held = T.signinState().held;
+    res[from] = { asked: from !== "question" || !!(asked && asked.unsent), other: !!held && held.sub === sealedOf(other) };
+    w.relayDown = false;
+    x.stop();
+  }
+  return { ok: res.question.asked && res.question.other && res.first.other, detail: brief(res) };
 }
 
 /* (sa13) THE DESK'S OWN FOLDER NEVER HOLDS TWO ACCOUNTS' CATALOGS: what A left in it before choosing another goes aside with the rest, B turning
@@ -5035,6 +5244,14 @@ const LEGS = [
   ["so1", signoutSendsScene, "a press of Sign out sends what has not synced first, for six seconds at most where nothing answers, and waits for nothing with no network or nothing to send; two presses sign out once"],
   ["so2", signoutQuitScene, "a quit while a sign-out still sends finishes the sign-out at once, and the next start is signed out"],
   ["so3", signoutKeepsScene, "what a sign-out could not send stays for that account while another is seated, and its next sign-in here sends it"],
+  ["so4", signoutAsksScene, "a Sign out whose send failed asks first with the number of changes that wait, a quit leaves the account signed in, and once they are sent nothing more is asked"],
+  ["so5", signoutUnknownScene, "with sync on and what waits unknown Sign out asks without a number, and with sync off it asks nothing"],
+  ["so6", signoutLooksScene, "while the Sign out question stands a look signs nothing out: the number follows, and once everything was taken it answers sent"],
+  ["so7", signoutBusyScene, "the Sign out question's Sign out signs out while a sign-in is under way"],
+  ["so8", signoutFirstBusyScene, "a first press of Sign out while a sign-in is under way cancels it and then does as any press"],
+  ["so9", signoutOffScene, "sync turned off while the Sign out question stands keeps its last number and signs nothing out"],
+  ["so10", signoutLateSeatScene, "a sign-in the Sign out stopped waiting for frees its place only where that account is not signed in again, and owes a release with no answer"],
+  ["so11", signoutOtherScene, "somebody who signs in while Sign out waits is not signed out by it"],
   ["rs6", offCopyScene, "sync turned off on the person's only computer keeps its work in reach: on again here as the same one place, on a new computer, and here after a Reset; where another holds everything, this one leaves the relay's list"],
   ["rs7", offUnreadScene, "a computer whose own place cannot be read, or whose catalog the other only names, stays on the relay's list as sync turns off"],
   ["rs10", comeBackScene, "a computer that left the relay's list and came back sends its place again, so with the other turned off a new one still finds everything"],
@@ -5227,7 +5444,15 @@ const PLANTS = [
   ["rs4", swap("  if (waits) return { ok: false, reason: \"unsent\", waits: waits }; /* plant:reset-hold */\n", ""), "the Reset going on at the first Confirm with something still waiting"],
   ["rs4", swap("  if (left === null || storeAsides(storeSeatedWho()).held || (held.indexOf(\"f:\") >= 0 && here.some(n => !isTheSample(path.join(raw, n))))) return \"unknown\"; /* plant:reset-unknown-waits */\n", ""), "not being able to tell taken as nothing waiting"],
   ["rs4", swap("  if (storeSyncing) await storeSyncing.send(Math.max(0, end - Date.now())); /* plant:reset-sends */\n", ""), "what waits not sent before it is judged"],
-  ["so1", swap("  await storeSendWithin(SIGNOUT_SEND_MS); /* plant:signout-sends */\n", ""), "a press of Sign out leaving what has not synced unsent"],
+  ["so1", swap("    sync && (left() === null || left().length) ? storeSendWithin(SIGNOUT_SEND_MS) : null, /* plant:signout-sends */\n", "    null,\n"), "a press of Sign out leaving what has not synced unsent"],
+  ["so6", swap("  return Object.assign({}, signinView(), waits ? { unsent: waits } : { sent: true });\n", "  return waits ? Object.assign({}, signinView(), { unsent: waits }) : signinOutNow();\n"), "a look signs out by itself"],
+  ["so9", swap("  return Object.assign({}, signinView(), waits ? { unsent: waits } : { sent: true });\n", "  return Object.assign({}, signinView(), { sent: true });\n"), "a look says sent where nothing was"],
+  ["so7", swap("  await signinEndBusy(); /* plant:out-ends-signin */\n", ""), "the question's Sign out left waiting on a sign-in"],
+  ["so8", swap("  if (!signinOutPress && signinBusy) {\n", "  if (false) {\n"), "a first press of Sign out doing nothing while a sign-in is under way"],
+  ["so10", swap("        if (ans.ok && !(now.held && (mine || signinHeldIs(now.held, p.id, got.sub)))) { /* plant:late-seat-held */\n", "        if (ans.ok) {\n"), "a late sign-in freeing the place of the account signed in again"],
+  ["so11", swap("  return storeSeatedWho() === who ? signinOutNow() : signinView(); /* plant:out-asked-still */\n", "  return signinOutNow();\n"), "the question's Sign out signing out somebody who signed in meanwhile"],
+  ["so4", swap("  return q.team || q.own !== 0 ? { team: q.team, own: q.own } : null; /* plant:signout-asks */\n", "  return null;\n"), "a sign-out whose send failed asks nothing"],
+  ["so5", swap("  return q.team || q.own !== 0 ?", "  return q.team || q.own ?"), "an unknown count of what waits is taken for none"],
   ["so2", swap("  if (signinOutPress) signinOutPress.end(); /* plant:out-at-quit */\n", ""), "a quit while a sign-out sends cancels it"],
   ["rs4", swap("read === true && !!who && resetRead === who", "read === true"), "a Confirm taken as read though the shell said nothing of what waits"],
   ["rs6", swap(" return { said: \"stays\" }; /* plant:leave-judged */", " { /* plant:leave-judged */ }"), "sync turned off taking the only copy off the list"],
