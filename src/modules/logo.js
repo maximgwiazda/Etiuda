@@ -17,7 +17,7 @@
      lines to the solid between CROSS_FROM and LINES_TURN, so no frame changes the drawing at once. */
   const LINES_STILL = 200, LINES_TURN = Mark.LINES_FROM, CROSS_FROM = 3 * LINES_TURN;
   const TURN_RATE = 2 * Math.PI * 0.007, MAX_STEP = 1 / 30, PAINT_MS = 50, BOX = 100;
-  const SLOW_MS = 35, SLOW_FRAMES = 3;
+  const SLOW_MS = 35, SLOW_FRAMES = 8;
 
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const onDark = () => document.documentElement.getAttribute("data-theme") === "dark";
@@ -143,17 +143,23 @@
 
   /** THE MARK IN THE FLIGHT, over what `ctx` holds. at: x, y, w, h in real pixels, turn, alpha, ink (the header's, as inkOf answers)
       and inked, 0 to 1, how far the program's colours have become it; ratio, the screen's pixels to a point, and gap, the time since the
-      frame before. Once SLOW_FRAMES in a row come later than SLOW_MS the lines are drawn at one pixel a point, for good. */
+      frame before. Once SLOW_FRAMES in a row come later than SLOW_MS, more than a
+      start's own stalls, the lines are drawn at one pixel a point, for good. */
   function flightMark(program) {
     const one = document.createElement("canvas").getContext("2d"), sum = document.createElement("canvas").getContext("2d");
-    let slow = 0;
+    /* The graphics side stops for up to half a second at a drawing it has not made before, and at a canvas of a new size: so the first
+       frame, all but invisible, draws every part the flight will, and the canvases take the size the flight needs once. */
+    let slow = 0, first = true;
+    one.canvas.width = sum.canvas.width = 0;
     return function (ctx, at) {
       if (slow < SLOW_FRAMES) slow = at.gap > SLOW_MS ? slow + 1 : 0;
       const k = slow >= SLOW_FRAMES && at.w > LINES_TURN && at.ratio > 1 ? 1 / at.ratio : 1;
       const x = Math.floor(at.x) - 1, y = Math.floor(at.y) - 1, side = Math.ceil((k * Math.max(at.w, at.h) + 3) / 64) * 64;
-      for (const g of [one, sum]) if (g.canvas.width !== side) g.canvas.width = g.canvas.height = side;
+      for (const g of [one, sum]) if (g.canvas.width < side) g.canvas.width = g.canvas.height = Math.ceil(1.25 * side / 64) * 64;
       const lines = clamp(Math.log(at.w / LINES_TURN) / Math.log(CROSS_FROM / LINES_TURN)), dark = onDark(), own = COLOURS[program][dark ? "dark" : "light"];
-      const parts = [["lines", own, lines * (1 - at.inked)], ["solid", own, (1 - lines) * (1 - at.inked)], ["solid", at.ink, at.inked]].filter((p) => p[2] > 0);
+      const shares = first ? [0.98, 0.01, 0.01] : [lines * (1 - at.inked), (1 - lines) * (1 - at.inked), at.inked];
+      const parts = [["lines", own, shares[0]], ["solid", own, shares[1]], ["solid", at.ink, shares[2]]].filter((p) => p[2] > 0);
+      first = false;
       const draw = (p) => paint(one, k * at.w, k * at.h, { kind: p[0], colours: p[1], turn: at.turn, dark }, k * (at.x - x), k * (at.y - y));
       let from = one;
       if (parts.length === 1) draw(parts[0]);
@@ -169,7 +175,7 @@
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = at.alpha;
-      ctx.drawImage(from.canvas, x, y, side / k, side / k);
+      ctx.drawImage(from.canvas, 0, 0, side, side, x, y, side / k, side / k);
       ctx.restore();
     };
   }

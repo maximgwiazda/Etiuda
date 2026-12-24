@@ -6147,7 +6147,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
         };
         const LINES_STILL = 200, LINES_TURN = Mark.LINES_FROM, CROSS_FROM = 3 * LINES_TURN;
         const TURN_RATE = 2 * Math.PI * 7e-3, MAX_STEP = 1 / 30, PAINT_MS = 50, BOX = 100;
-        const SLOW_MS = 35, SLOW_FRAMES = 3;
+        const SLOW_MS = 35, SLOW_FRAMES = 8;
         const clamp = (x) => Math.max(0, Math.min(1, x));
         const onDark = () => document.documentElement.getAttribute("data-theme") === "dark";
         const forced = () => typeof matchMedia === "function" && matchMedia("(forced-colors: active)").matches;
@@ -6283,14 +6283,17 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
         }
         function flightMark(program) {
           const one = document.createElement("canvas").getContext("2d"), sum = document.createElement("canvas").getContext("2d");
-          let slow = 0;
+          let slow = 0, first = true;
+          one.canvas.width = sum.canvas.width = 0;
           return function(ctx, at) {
             if (slow < SLOW_FRAMES) slow = at.gap > SLOW_MS ? slow + 1 : 0;
             const k = slow >= SLOW_FRAMES && at.w > LINES_TURN && at.ratio > 1 ? 1 / at.ratio : 1;
             const x = Math.floor(at.x) - 1, y = Math.floor(at.y) - 1, side = Math.ceil((k * Math.max(at.w, at.h) + 3) / 64) * 64;
-            for (const g of [one, sum]) if (g.canvas.width !== side) g.canvas.width = g.canvas.height = side;
+            for (const g of [one, sum]) if (g.canvas.width < side) g.canvas.width = g.canvas.height = Math.ceil(1.25 * side / 64) * 64;
             const lines = clamp(Math.log(at.w / LINES_TURN) / Math.log(CROSS_FROM / LINES_TURN)), dark = onDark(), own = COLOURS[program][dark ? "dark" : "light"];
-            const parts2 = [["lines", own, lines * (1 - at.inked)], ["solid", own, (1 - lines) * (1 - at.inked)], ["solid", at.ink, at.inked]].filter((p) => p[2] > 0);
+            const shares = first ? [0.98, 0.01, 0.01] : [lines * (1 - at.inked), (1 - lines) * (1 - at.inked), at.inked];
+            const parts2 = [["lines", own, shares[0]], ["solid", own, shares[1]], ["solid", at.ink, shares[2]]].filter((p) => p[2] > 0);
+            first = false;
             const draw = (p) => paint(one, k * at.w, k * at.h, { kind: p[0], colours: p[1], turn: at.turn, dark }, k * (at.x - x), k * (at.y - y));
             let from = one;
             if (parts2.length === 1) draw(parts2[0]);
@@ -6309,7 +6312,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
             ctx.save();
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.globalAlpha = at.alpha;
-            ctx.drawImage(from.canvas, x, y, side / k, side / k);
+            ctx.drawImage(from.canvas, 0, 0, side, side, x, y, side / k, side / k);
             ctx.restore();
           };
         }

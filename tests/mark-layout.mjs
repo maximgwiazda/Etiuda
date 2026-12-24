@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const EXPECTED = 20;
+const EXPECTED = 21;
 const DT = 1000 / 60, SETTLE = 400, WINDOW = 1700;
 
 let asserted = 0, failed = 0;
@@ -201,18 +201,21 @@ const shot = (w, inked) => {
   const laid = fl.laid.slice(0, -1), end = fl.laid[fl.laid.length - 1], n = fl.paints.length;
   return { of: fl.paints.map((p, i) => p.kind + (p.colours[0] === "#ffffff" ? " ink " : " own ") + (n === 1 ? 1 : +laid[i].share.toFixed(3))).join(", "),
     ok: end.on === onto.canvas && (n === 1 || (laid.length === n && laid.every(l => l.how === "lighter") && Math.abs(laid.reduce((a, l) => a + l.share, 0) - 1) < 1e-9))
-      && fl.paints.every(p => p.px === w && p.turn === 0.4 && p.on !== onto.canvas) && end.from.w >= w + 2 && end.from.w < w + 68 };
+      && fl.paints.every(p => p.px === w && p.turn === 0.4 && p.on !== onto.canvas) && end.from.w >= w + 2, size: end.from.w };
 };
-const legs = [shot(450, 0), shot(240, 0), shot(80 * Math.sqrt(3), 0), shot(80, 0), shot(60, 0.25), shot(38, 1)];
+const primed = shot(405, 0), legs = [shot(450, 0), shot(240, 0), shot(80 * Math.sqrt(3), 0), shot(80, 0), shot(60, 0.25), shot(38, 1)];
 check(legs.map(l => l.of).join(" | ") === "lines own 1 | lines own 1 | lines own 0.5, solid own 0.5 | solid own 1 | solid own 0.75, solid ink 0.25 | solid ink 1" && legs.every(l => l.ok),
   "441m in the flight the mark is fine lines from 240 real pixels, the solid under 80, both by shares between, and becomes the header's ink by shares, added up on a canvas its own size: "
   + legs.map(l => l.of).join(" | "));
+check(primed.of === "lines own 0.98, solid own 0.01, solid ink 0.01" && primed.ok && legs.every(l => l.size === primed.size),
+  "441s the first frame draws every part the flight will (" + primed.of + "), and its canvases keep one size to the end: " + [primed, ...legs].map(l => l.size).join());
 
 const sl = makeLab(), slow = sl.logo.flightMark("desk"), under2 = new sl.Canvas().getContext();
 const at = (w, gap) => { sl.paints = []; slow(under2, { x: 0, y: 0, w, h: w, turn: 0, alpha: 1, ink: ["#ffffff", "#ffffff"], inked: 0, ratio: 1.5, gap }); return sl.paints.map(p => p.kind + " " + p.px).join(); };
-const pace = [at(450, 60), at(450, 60), at(450, 16), at(450, 60), at(450, 60), at(450, 60), at(450, 16), at(60, 60)];
-check(pace.join(" | ") === "lines 450 | lines 450 | lines 450 | lines 450 | lines 450 | lines 300 | lines 300 | solid 60",
-  "441r after three frames in a row over 35 ms the flight's lines are drawn at one pixel a point, and the solid stays at the screen's own: " + pace.join(" | "));
+at(450, 16);   // the first frame draws every part, as 441s says
+const pace = [...Array(7).fill(60), 16, ...Array(8).fill(60), 16].map(gap => at(450, gap)).concat(at(60, 60));
+check(pace.slice(0, 15).every(p => p === "lines 450") && pace.slice(15).join() === "lines 300,lines 300,solid 60",
+  "441r after eight frames in a row over 35 ms, and not after seven, the flight's lines are drawn at one pixel a point, and the solid stays at the screen's own: " + pace.slice(13).join(" | "));
 
 /* The page: one header mark, the still marks where they belong, and nothing left of a mark drawn in markup. */
 createRequire(import.meta.url)("./engine.js").ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
