@@ -84,7 +84,7 @@ function rowsHtml(news,card,live,o){
   // Only the loaded revision says what became of a flag; the one still waiting has removed nothing yet.
   const flagged=live ? news.items.filter(x=>x.flagged) : [], lost=older ? [] : lostOf(news).filter(x=>!(live && x.flagged));
   if(!list.length && !lost.length && !flagged.length) return "";
-  const named=(words,of)=>of.length ? '<p class="e-rv-lost">'+esc(put(t(words),{NAMES:quoted(of.map(goneTitle))}))+"</p>" : "";
+  const named=(words,of)=>of.length ? '<p class="e-rv-lost">'+esc(put(words,{NAMES:quoted(of.map(goneTitle))}))+"</p>" : "";
   const row=x=>{
     const c=card(x.id), shown=(live && findCard(x.id))||c, words=rowWords(x,c,lang), go=live && !!c;
     const mine=live ? hasChoice(x.id) : !!x.own && !taken(x.id);
@@ -94,7 +94,7 @@ function rowsHtml(news,card,live,o){
       +(mine ? "<small>"+esc(t("Your own wording stays in use."))+"</small>" : "")+"</"+(go ? "button" : "div")+"></li>";
   };
   return '<ul class="e-rv-list">'+list.map(row).join("")+"</ul>"
-    +named("Withdrawn, and used here: {NAMES}.",lost)+named("Removed, and flagged by you: {NAMES}.",flagged);
+    +named(t("Withdrawn, and used here: {NAMES}."),lost)+named(t("Removed, and flagged by you: {NAMES}."),flagged);
 }
 /* What this desk keeps of the agent's own, and only where there is something to keep. */
 function keptHtml(){

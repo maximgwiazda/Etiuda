@@ -5074,6 +5074,14 @@ button.e-rv-row:hover,button.e-rv-row:focus-visible{background:rgba(0,0,0,.16);o
 .e-rv-part[aria-expanded=true] .e-rv-chev{transform:rotate(180deg)}
 .bub-ask:has(input,textarea,select){--bub-fit:0;width:min(340px,calc(100vw - 24px));max-width:none}
 .e-sync-said p{overflow-wrap:anywhere}
+/* The versions a sync conflict kept: a name, cut by its fade, and the button that takes it. */
+.bub-ask:has(.e-sync-kept){--bub-fit:0;width:min(340px,calc(100vw - 24px));max-width:none}
+.e-sync-kept{list-style:none;margin:0;padding:0}
+.e-sync-kept li.tour-actions{flex-wrap:nowrap;margin:0;padding-top:8px}
+.e-sync-kept li+li.tour-actions{border-top:0;padding-top:6px}
+.e-sync-kept .e-sync-name{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;font-size:13.5px;color:var(--bub-ink)}
+.e-sync-kept .btn{flex:none;white-space:nowrap}
+.e-sync-more{padding-top:6px;font-size:13px;color:var(--bub-dim)}
 .e-offer .ec-what{margin:0 0 8px;font-size:13.5px;color:var(--bub-ink)}
 .e-offer .ec-counts{font:12px var(--mono);color:var(--bub-dim);margin-top:2px}
 .e-offer .ec-ed{font-size:12px;color:var(--bub-dim)}
@@ -9034,7 +9042,7 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/cut-text.js
-  var CUT_SEL = ".ctitle,.ccat,.modal-name,.mg-card-lab,.mg-int-t,.mg-count,.acc-note,.mf-sum,#toast,#intentPh,#roleDrum span,.tab-label>span,.fills input,.cat-now .cn-name,.mf input:not([type]),.mf input[type=text],.rail-t,.nx-t,.nx-hit>span,.nd-t,.nd-b,.nd-from,.lw-name .n,.lw-drum span,.lw-drumfield,.lw-ct .t,.lw-c,.lw-date,.mg-cat-fixed,#eTestBand,.screen-head .screen-name,.ec-name b,.eh-head b,.mg-int.chips-open .lw-chip,.lk-t,.e-share-name,.edp-says,.me-vars-menu span,.edp-cut";
+  var CUT_SEL = ".ctitle,.ccat,.modal-name,.mg-card-lab,.mg-int-t,.mg-count,.acc-note,.mf-sum,#toast,#intentPh,#roleDrum span,.tab-label>span,.fills input,.cat-now .cn-name,.mf input:not([type]),.mf input[type=text],.rail-t,.nx-t,.nx-hit>span,.nd-t,.nd-b,.nd-from,.lw-name .n,.lw-drum span,.lw-drumfield,.lw-ct .t,.lw-c,.lw-date,.mg-cat-fixed,.e-sync-name,#eTestBand,.screen-head .screen-name,.ec-name b,.eh-head b,.mg-int.chips-open .lw-chip,.lk-t,.e-share-name,.edp-says,.me-vars-menu span,.edp-cut";
   var CUT_FOOT = ".ln-clamp";
   var CUT_MARGIN = 400;
   var CUT_EPS = 0.01;
@@ -11058,6 +11066,10 @@ What is typed here stays in this browser.`;
     "Sync starts after you sign in again in the browser. Changes made here meanwhile are kept, and are sent then.": "Synchronizacja ruszy po ponownym zalogowaniu się w przeglądarce. Zmiany wprowadzone tu w tym czasie zostają i zostaną wtedy wysłane.",
     "The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.": "Klucze do zsynchronizowanej kopii zostały wymienione na innym komputerze. Aby synchronizacja działała dalej, należy zalogować się ponownie w przeglądarce. Zmiany wprowadzone tutaj, a jeszcze niewysłane, zostają i zostaną wysłane po zalogowaniu.",
     "Changed on two computers. The newer change is in use.": "Zmieniono na dwóch komputerach. W użyciu jest nowsza zmiana.",
+    "Use the other version": "Użyj drugiej wersji",
+    "The order of replies": "Kolejność odpowiedzi",
+    "The order of categories": "Kolejność kategorii",
+    "The order of scenarios": "Kolejność sytuacji",
     "Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.": "Własne katalogi, zmiany i ustawienia będą teraz dostępne na każdym komputerze, na którym nastąpi zalogowanie. Można to wyłączyć w Koncie.",
     "Not available on this account: {REASON}.": "Niedostępna na tym koncie: {REASON}.",
     "Sync across computers is not available on this account: {REASON}.": "Synchronizacja między komputerami jest niedostępna na tym koncie: {REASON}.",
@@ -22077,13 +22089,13 @@ What is typed here stays in this browser.`;
     const left = news2.items.filter((x) => x.kind !== "gone" || older && x.used), first = left.filter((x) => x.used), list2 = (first.length ? first : left).slice(0, ROWS);
     const flagged2 = live ? news2.items.filter((x) => x.flagged) : [], lost = older ? [] : lostOf(news2).filter((x) => !(live && x.flagged));
     if (!list2.length && !lost.length && !flagged2.length) return "";
-    const named2 = (words, of) => of.length ? '<p class="e-rv-lost">' + esc(put(t(words), { NAMES: quoted(of.map(goneTitle)) })) + "</p>" : "";
+    const named2 = (words, of) => of.length ? '<p class="e-rv-lost">' + esc(put(words, { NAMES: quoted(of.map(goneTitle)) })) + "</p>" : "";
     const row2 = (x) => {
       const c = card(x.id), shown2 = live && findCard(x.id) || c, words = rowWords(x, c, lang), go = live && !!c;
       const mine = live ? hasChoice(x.id) : !!x.own && !taken(x.id);
       return '<li data-ec-id="' + esc(x.id) + '"><' + (go ? 'button type="button" data-rv-go="' + esc(x.id) + '"' : "div") + ' class="e-rv-row"><b>' + esc(cardTitle(shown2 || x.card || {})) + "</b>" + tagHtml(x, older) + (x.commitment ? "<small>" + esc(t(PLEDGE[x.stamp] || "commits the firm in new words")) + "</small>" : "") + (words ? '<span class="e-rv-x">' + opsHtml(words) + "</span>" : "") + (mine ? "<small>" + esc(t("Your own wording stays in use.")) + "</small>" : "") + "</" + (go ? "button" : "div") + "></li>";
     };
-    return '<ul class="e-rv-list">' + list2.map(row2).join("") + "</ul>" + named2("Withdrawn, and used here: {NAMES}.", lost) + named2("Removed, and flagged by you: {NAMES}.", flagged2);
+    return '<ul class="e-rv-list">' + list2.map(row2).join("") + "</ul>" + named2(t("Withdrawn, and used here: {NAMES}."), lost) + named2(t("Removed, and flagged by you: {NAMES}."), flagged2);
   }
   function keptHtml() {
     const ov = pack.overrides || {}, edits = Object.keys(ov).filter((id) => Object.keys(ov[id]).some((k) => k !== "changedAt")).length, own = (pack.custom || []).length;
@@ -49606,15 +49618,92 @@ What is typed here stays in this browser.`;
     return r;
   }
   var syncWhyShut = null;
-  function syncWhyClose() {
+  function syncWhyClose(again) {
     if (syncWhyShut) {
       const f = syncWhyShut;
       syncWhyShut = null;
-      f();
+      f(again);
     }
   }
+  function syncKeptName(v) {
+    const item = String(v.item);
+    if (item.startsWith("f:")) return [item, item.slice(2).replace(/\.ec$/i, "")];
+    const at = item.indexOf("#"), key = item.slice(2, at < 0 ? item.length : at), rest = at < 0 ? "" : item.slice(at + 1), layer = eLayer();
+    if (key === layer + "CatOrder") return ["cats", t("The order of categories")];
+    if (key === layer + "IntentOrder") return ["scenarios", t("The order of scenarios")];
+    if (key !== layer + "Pack") return null;
+    if (rest === "facts") return ["facts", t("Quick facts")];
+    if (rest === "cardOrder") return ["order", t("The order of replies")];
+    const m = /^(overrides\/|custom\[\]|hidden\[\]|favourites\[\]|removed\[\]|intentOverrides\/|intentCustom\[\]|intentHidden\[\]|intentFavourites\[\]|intentRemoved\[\])(.+)$/.exec(rest);
+    if (!m) return null;
+    const id = m[2], scenario = m[1].startsWith("intent");
+    let val = null;
+    try {
+      val = JSON.parse(v.value);
+    } catch (e) {
+    }
+    const own = val && val.id === id ? val : null;
+    let name = "";
+    if (scenario) {
+      const i = intentIdxOfId(id);
+      name = i >= 0 ? intentNavName(i) : own ? [uiLang()].concat(CONTENT_LANGS).map((l) => own[intentFieldKey("topic", l)] || own[intentFieldKey("clause", l)]).find(Boolean) || "" : "";
+    } else {
+      const card = findCard(id) || baseCard(id) || own;
+      name = card ? cardTitle(card) : "";
+    }
+    return name ? [(scenario ? "s:" : "c:") + id, name] : null;
+  }
+  function syncKeptLines() {
+    const h = eHost(), lines = /* @__PURE__ */ new Map();
+    let list2 = [];
+    try {
+      list2 = h && typeof h.storeKept === "function" && h.storeKept() || [];
+    } catch (e) {
+    }
+    list2.forEach((v) => {
+      const got = syncKeptName(v);
+      if (!got) return;
+      if (!lines.has(got[0])) lines.set(got[0], { key: got[0], name: got[1], of: [] });
+      lines.get(got[0]).of.push(v);
+    });
+    return [...lines.values()];
+  }
+  function syncKeptDraw(el) {
+    const all = syncKeptLines(), shown2 = all.length > 7 ? all.slice(0, 6) : all;
+    if (!all.length) return;
+    const ul = document.createElement("ul");
+    ul.className = "e-sync-kept";
+    shown2.forEach((line) => {
+      const li = document.createElement("li"), name = document.createElement("span"), b = document.createElement("button");
+      li.className = "tour-actions";
+      name.className = "e-sync-name";
+      name.textContent = line.name;
+      b.type = "button";
+      b.className = "btn";
+      b.textContent = t("Use the other version");
+      b.onclick = () => {
+        const h = eHost();
+        try {
+          line.of.forEach((v) => h.storeOther(v.item, v.by, v.t));
+        } catch (e) {
+        }
+        const now = syncKeptLines().find((x) => x.key === line.key);
+        if (now) line.of = now.of;
+        else li.remove();
+      };
+      li.append(name, b);
+      ul.appendChild(li);
+    });
+    if (all.length > shown2.length) {
+      const li = document.createElement("li");
+      li.className = "e-sync-more";
+      li.textContent = t("and {N} more").split("{N}").join(String(all.length - shown2.length));
+      ul.appendChild(li);
+    }
+    el.appendChild(ul);
+  }
   function syncWhyOpen(btn) {
-    syncWhyClose();
+    syncWhyClose(true);
     const v = signinNow(), s = syncNow(), reason = s.shown ? syncLine(s, v.signedIn) : "";
     if (!btn || !reason) return;
     const el = document.createElement("div");
@@ -49624,9 +49713,11 @@ What is typed here stays in this browser.`;
     const p = document.createElement("p");
     p.textContent = reason;
     el.appendChild(p);
+    if (s.line === "conflict") syncKeptDraw(el);
     document.body.appendChild(el);
+    el.querySelectorAll(".e-sync-name").forEach(markCut);
     btn.setAttribute("aria-expanded", "true");
-    const drop = hangBubble(el, () => document.querySelector('#setBody [data-sync-act="why"]'), { leave: syncWhyClose });
+    const drop = hangBubble(el, () => document.querySelector('#setBody [data-sync-act="why"]'), { leave: () => syncWhyClose() });
     const onDown = (e) => {
       if (!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-sync-act="why"]'))) syncWhyClose();
     };
@@ -49639,15 +49730,15 @@ What is typed here stays in this browser.`;
     };
     addEventListener("pointerdown", onDown, true);
     addEventListener("keydown", onEsc, true);
-    syncWhyShut = () => {
+    syncWhyShut = (again) => {
       removeEventListener("pointerdown", onDown, true);
       removeEventListener("keydown", onEsc, true);
       drop();
       el.remove();
       const b = document.querySelector('#setBody [data-sync-act="why"]');
       if (b) b.setAttribute("aria-expanded", "false");
+      if (s.line === "conflict" && again !== true) syncOpened();
     };
-    if (s.line === "conflict") syncOpened();
   }
   function askSyncDelete() {
     const was = document.getElementById("eSyncDelete");
@@ -50297,7 +50388,7 @@ What is typed here stays in this browser.`;
     const host = settingsHost(), box = host && host.querySelector("#setBody");
     if (!box) return;
     const whyWas = !!syncWhyShut;
-    syncWhyClose();
+    syncWhyClose(true);
     box.innerHTML = settingsPageHtml(sxOn, sxQuery);
     paintKeysInline();
     wireHotkeyRow(box);

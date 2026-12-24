@@ -5074,6 +5074,14 @@ button.e-rv-row:hover,button.e-rv-row:focus-visible{background:rgba(0,0,0,.16);o
 .e-rv-part[aria-expanded=true] .e-rv-chev{transform:rotate(180deg)}
 .bub-ask:has(input,textarea,select){--bub-fit:0;width:min(340px,calc(100vw - 24px));max-width:none}
 .e-sync-said p{overflow-wrap:anywhere}
+/* The versions a sync conflict kept: a name, cut by its fade, and the button that takes it. */
+.bub-ask:has(.e-sync-kept){--bub-fit:0;width:min(340px,calc(100vw - 24px));max-width:none}
+.e-sync-kept{list-style:none;margin:0;padding:0}
+.e-sync-kept li.tour-actions{flex-wrap:nowrap;margin:0;padding-top:8px}
+.e-sync-kept li+li.tour-actions{border-top:0;padding-top:6px}
+.e-sync-kept .e-sync-name{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;font-size:13.5px;color:var(--bub-ink)}
+.e-sync-kept .btn{flex:none;white-space:nowrap}
+.e-sync-more{padding-top:6px;font-size:13px;color:var(--bub-dim)}
 .e-offer .ec-what{margin:0 0 8px;font-size:13.5px;color:var(--bub-ink)}
 .e-offer .ec-counts{font:12px var(--mono);color:var(--bub-dim);margin-top:2px}
 .e-offer .ec-ed{font-size:12px;color:var(--bub-dim)}

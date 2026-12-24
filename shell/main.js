@@ -14684,7 +14684,10 @@ async function storeOffOvertaken(what, at, ended, left) {
 ipcMain.on("etiuda:store-state", (e) => { e.returnValue = fromEngine(e) ? storeView() : null; });
 ipcMain.handle("etiuda:store-set", (e, what) => (fromEngine(e) ? storeSetNow(String(what || "")) : null));
 ipcMain.on("etiuda:store-said", (e) => { e.returnValue = null; if (fromEngine(e)) { storeSay = ""; storeAsideSay = ""; } });
-/* The page showed the row's conflict line: the versions kept so far are no longer counted, and stay where they are. */
+/* The versions the conflict's notice names, and the person's press on one. */
+ipcMain.on("etiuda:store-kept", (e) => { e.returnValue = fromEngine(e) && storeSyncing ? storeSyncing.versions() : []; });
+ipcMain.on("etiuda:store-other", (e, item, by, t) => { e.returnValue = fromEngine(e) && storeTakeOther(item, by, t); });
+/* The person closed the conflict's notice: the versions kept so far are no longer counted, and stay where they are. */
 ipcMain.on("etiuda:store-opened", (e) => { e.returnValue = null; if (fromEngine(e) && storeSyncing) storeSyncing.opened(); });
 
 /* The folder for an earlier account's content is created under Previous account with a dated name. */
@@ -15583,6 +15586,7 @@ function storeSyncMake() {
     local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, waits: storeSyncWaits, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
     saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : storeFileSaved(item)), /* plant:saved-at-given */
     fold: process.platform === "win32" || process.platform === "darwin", /* plant:fold-given */
+    copyOf: k => readOwnJson(storeKeptCopy(k)),
     pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
   });
   return storeSyncing;
@@ -15687,6 +15691,12 @@ function storeSyncMovedTaken(items) {
   storeSyncFolderKeep(rec);
   storeSyncMoved = storeSyncMoved.filter(i => items.indexOf(i) < 0);
 }
+/* A kept version's copy. Named by the item's hash as well, since one computer's write at one time may give way for several items,
+   two removals alike. */
+function storeKeptCopy(c) {
+  const itemTag = crypto.createHash("sha256").update(Buffer.from(String(c.item), "utf8")).digest("hex").slice(0, 16); /* plant:kept-item-name */
+  return storeSyncDir("kept", c.by + "-" + c.t + "-" + itemTag + "-" + (c.h ? c.h.slice(0, 16) : "removed") + ".txt");
+}
 /* The merge's patch and copies put in place; answers the items that could not be, so the sync takes none of them as taken (sync.cjs
    unapplied). */
 function storeSyncApply(patch, copies) {
@@ -15696,9 +15706,7 @@ function storeSyncApply(patch, copies) {
   for (const c of copies) {
     try {
       fs.mkdirSync(storeSyncDir("kept"), { recursive: true });
-      /* Named by the item's hash as well, since one computer's write at one time may give way for several items, two removals alike. */
-      const itemTag = crypto.createHash("sha256").update(Buffer.from(String(c.item), "utf8")).digest("hex").slice(0, 16); /* plant:kept-item-name */
-      writeReplacing(storeSyncDir("kept", c.by + "-" + c.t + "-" + itemTag + "-" + (c.h ? c.h.slice(0, 16) : "removed") + ".txt"), JSON.stringify({ item: c.item, by: c.by, t: c.t, value: c.value }));
+      writeReplacing(storeKeptCopy(c), JSON.stringify({ item: c.item, by: c.by, t: c.t, value: c.value }));
     } catch (e) {
       const at = c.item.indexOf("#");
       blocked.add(c.item.startsWith("k:") && at > 0 ? c.item.slice(0, at) : c.item);
@@ -15771,6 +15779,12 @@ function storeSyncWaits(e) {
   storeSyncSoon(HELD_AGAIN_MS);
 }
 function storeSyncCalm() { clearTimeout(storeSyncTimer); storeSyncTimer = null; }
+/* The person's press on a kept version (sync.cjs other): false where none is seated, the store is held, or it could not be put in use. */
+function storeTakeOther(item, by, t) {
+  if (!storeSyncMay() || storeHeld()) return false;
+  try { return storeSyncing.other(String(item), String(by), Number(t)); }
+  catch (e) { console.error("etiuda: the kept version could not be put in use - " + e.message); return false; }
+}
 /* What the Account row reads: how many versions are kept here whose notice the person has not opened (etiuda:store-opened). */
 function storeSyncView() { return { kept: storeSyncing ? storeSyncing.state().kept.filter(k => !k.opened).length : 0 }; } /* plant:store-kept-opened */
 

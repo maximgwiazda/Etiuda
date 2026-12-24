@@ -1,7 +1,12 @@
 import { colMode, colCount } from "./columns.js";
 import { loadShortcuts, formatActionChord } from "./shortcuts.js";
 import { scStopCapture, wireShortcutsList, shortcutsShown, scFold, scCaptureId } from "./shortcuts-list.js";
-import { lsGet, lsPut, nsGet, nsKey, eDeskFileShown, eSaveWhy } from "./storage.js";
+import { lsGet, lsPut, nsGet, nsKey, eDeskFileShown, eSaveWhy, eLayer } from "./storage.js";
+import { findCard, baseCard, cardTitle } from "./card-model.js";
+import { intentIdxOfId } from "./intent-id.js";
+import { intentNavName } from "./intent-text.js";
+import { CONTENT_LANGS, intentFieldKey } from "./content-model.js";
+import { markCut } from "./cut-text.js";
 import { catalogStoreRefusal } from "./catalog.js";
 import { drawPills, drawTabs } from "./tabs.js";
 import { UI_LANGS, uiLang, offerUndo, t, toast, toastRefusal, unsavedWords, dateWords, editionDay, counted, translateTree, hugDottedGround } from "./ui-lang.js";
@@ -502,9 +507,81 @@ function syncRow(s, provider){
 /* THE REASON BEHIND THE PRESS: a bubble hung from the button, the row's reason as the shell last said it. A repaint of the row draws it
    again from the new button, or takes it away where the state no longer has a reason. */
 let syncWhyShut=null;
-function syncWhyClose(){ if(syncWhyShut){ const f=syncWhyShut; syncWhyShut=null; f(); } }
+/* `again`: the caller draws it once more, so the person has not closed it. */
+function syncWhyClose(again){ if(syncWhyShut){ const f=syncWhyShut; syncWhyShut=null; f(again); } }
+/* [what it is of, its name] for an item the sync kept a version of, or null where this page cannot name it. */
+function syncKeptName(v){
+  const item=String(v.item);
+  if(item.startsWith("f:")) return [item, item.slice(2).replace(/\.ec$/i,"")];
+  const at=item.indexOf("#"), key=item.slice(2, at<0 ? item.length : at), rest=at<0 ? "" : item.slice(at+1), layer=eLayer();
+  if(key===layer+"CatOrder") return ["cats", t("The order of categories")];
+  if(key===layer+"IntentOrder") return ["scenarios", t("The order of scenarios")];
+  if(key!==layer+"Pack") return null;
+  if(rest==="facts") return ["facts", t("Quick facts")];
+  if(rest==="cardOrder") return ["order", t("The order of replies")];
+  const m=/^(overrides\/|custom\[\]|hidden\[\]|favourites\[\]|removed\[\]|intentOverrides\/|intentCustom\[\]|intentHidden\[\]|intentFavourites\[\]|intentRemoved\[\])(.+)$/.exec(rest);
+  if(!m) return null;
+  const id=m[2], scenario=m[1].startsWith("intent");
+  let val=null;
+  try{ val=JSON.parse(v.value); }catch(e){}
+  const own=val && val.id===id ? val : null;
+  let name="";
+  if(scenario){
+    const i=intentIdxOfId(id);
+    name=i>=0 ? intentNavName(i) : own ? [uiLang()].concat(CONTENT_LANGS).map(l=>own[intentFieldKey("topic",l)] || own[intentFieldKey("clause",l)]).find(Boolean) || "" : "";
+  } else {
+    const card=findCard(id) || baseCard(id) || own;
+    name=card ? cardTitle(card) : "";
+  }
+  return name ? [(scenario ? "s:" : "c:")+id, name] : null;
+}
+/* The versions the sync kept, one line for each thing they are of: {key, name, of: [{item, by, t}]}. */
+function syncKeptLines(){
+  const h=eHost(), lines=new Map();
+  let list=[];
+  try{ list=(h && typeof h.storeKept==="function" && h.storeKept()) || []; }catch(e){ /* the shell has gone */ }
+  list.forEach(v=>{
+    const got=syncKeptName(v);
+    if(!got) return;
+    if(!lines.has(got[0])) lines.set(got[0], {key:got[0], name:got[1], of:[]});
+    lines.get(got[0]).of.push(v);
+  });
+  return [...lines.values()];
+}
+/* A line for each, its button taking the other version; what is listed after a press is the version just replaced, so the same press goes
+   back. From eight, six are named. */
+function syncKeptDraw(el){
+  const all=syncKeptLines(), shown=all.length>7 ? all.slice(0,6) : all;
+  if(!all.length) return;
+  const ul=document.createElement("ul");
+  ul.className="e-sync-kept";
+  shown.forEach(line=>{
+    const li=document.createElement("li"), name=document.createElement("span"), b=document.createElement("button");
+    li.className="tour-actions";
+    name.className="e-sync-name";
+    name.textContent=line.name;
+    b.type="button";
+    b.className="btn";
+    b.textContent=t("Use the other version");
+    b.onclick=()=>{
+      const h=eHost();
+      try{ line.of.forEach(v=>h.storeOther(v.item, v.by, v.t)); }catch(e){ /* the shell has gone */ }
+      const now=syncKeptLines().find(x=>x.key===line.key);
+      if(now) line.of=now.of; else li.remove();
+    };
+    li.append(name, b);
+    ul.appendChild(li);
+  });
+  if(all.length>shown.length){
+    const li=document.createElement("li");
+    li.className="e-sync-more";
+    li.textContent=t("and {N} more").split("{N}").join(String(all.length-shown.length));
+    ul.appendChild(li);
+  }
+  el.appendChild(ul);
+}
 function syncWhyOpen(btn){
-  syncWhyClose();
+  syncWhyClose(true);
   const v=signinNow(), s=syncNow(), reason=s.shown ? syncLine(s, v.signedIn) : "";
   if(!btn || !reason) return;
   const el=document.createElement("div");
@@ -514,21 +591,23 @@ function syncWhyOpen(btn){
   const p=document.createElement("p");
   p.textContent=reason;
   el.appendChild(p);
+  if(s.line==="conflict") syncKeptDraw(el);
   document.body.appendChild(el);
+  el.querySelectorAll(".e-sync-name").forEach(markCut);
   btn.setAttribute("aria-expanded","true");
-  const drop=hangBubble(el, ()=>document.querySelector('#setBody [data-sync-act="why"]'), {leave:syncWhyClose});
+  const drop=hangBubble(el, ()=>document.querySelector('#setBody [data-sync-act="why"]'), {leave:()=>syncWhyClose()});
   /* A press elsewhere or Escape takes it away; the press on the button itself toggles it. */
   const onDown=e=>{ if(!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-sync-act="why"]'))) syncWhyClose(); };
   const onEsc=e=>{ if(e.key==="Escape" && el.isConnected){ e.preventDefault(); e.stopPropagation(); syncWhyClose(); } };
   addEventListener("pointerdown", onDown, true);
   addEventListener("keydown", onEsc, true);
-  syncWhyShut=()=>{
+  syncWhyShut=again=>{
     removeEventListener("pointerdown", onDown, true); removeEventListener("keydown", onEsc, true);
     drop(); el.remove();
     const b=document.querySelector('#setBody [data-sync-act="why"]'); if(b) b.setAttribute("aria-expanded","false");
+    /* The conflict's notice ends once the person closes it (signin.js syncOpened). */
+    if(s.line==="conflict" && again!==true) syncOpened();
   };
-  /* The conflict's notice ends once its reason has been on the page (signin.js syncOpened). */
-  if(s.line==="conflict") syncOpened();
 }
 /* DELETING THE SYNCED COPY ASKS ONCE, from its button: it cannot be undone. Delete is quiet, Cancel filled and last, as the desk's other
    questions stand; Cancel and Escape leave everything as it was. */
@@ -1067,7 +1146,7 @@ function paintPage(){
   const host=settingsHost(), box=host && host.querySelector("#setBody");
   if(!box) return;
   const whyWas=!!syncWhyShut;
-  syncWhyClose();
+  syncWhyClose(true);
   box.innerHTML=settingsPageHtml(sxOn,sxQuery);
   paintKeysInline();
   wireHotkeyRow(box);

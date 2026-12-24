@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 353;
+const EXPECTED = 354;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -2628,6 +2628,31 @@ async function conflictOpenedScene(src) {
   const ok = first === "conflict" && stranger === "conflict" && after === "on" && stays && !!disk && disk.kept.length === 1 && disk.kept[0].opened === true && again === "conflict";
   return { ok, detail: brief({ first, stranger, after, stays, marked: !!disk && !!disk.kept[0] && disk.kept[0].opened === true, again }) };
 }
+/* (gv) The notice's version is listed from its copy to the engine's frame alone and put in use by its press; the copy the shell then writes
+   of the version it replaced is listed in its turn and taken by the same press. */
+async function keptOtherScene(src) {
+  const r = await renewScene(src), T = r.shell.T, sync = T.get().storeSyncing, UD = r.shell.UD, on = r.shell.ipc.on;
+  const list = on["etiuda:store-kept"], take = on["etiuda:store-other"];
+  if (typeof list !== "function" || typeof take !== "function" || !sync) return { ok: false, detail: brief({ list: typeof list, take: typeof take, sync: !!sync }) };
+  const ask = (fn, url, ...a) => { const e = { senderFrame: { parent: null, url } }; fn(e, ...a); return e.returnValue; };
+  const PAGE = "file:///desk/engine/etiuda.html", ELSEWHERE = "https://elsewhere.test/";
+  const hex = s => crypto.createHash("sha256").update(s, "utf8").digest("hex");
+  T.patchDesk(JSON.stringify({ eTheme: "light" }));
+  sync.merge();
+  const k = { item: "k:eTheme", by: "k-" + "0".repeat(16), t: 5, h: hex("dark") };
+  const keptDir = path.join(UD, "store", "kept");
+  fs.mkdirSync(keptDir, { recursive: true });
+  fs.writeFileSync(path.join(keptDir, k.by + "-" + k.t + "-" + hex(k.item).slice(0, 16) + "-" + k.h.slice(0, 16) + ".txt"), JSON.stringify({ item: k.item, by: k.by, t: k.t, value: "dark" }));
+  sync.state().kept.push(k);
+  const now = () => (/"eTheme":"(\w+)"/.exec(deskText(UD) || "") || [])[1] || "";
+  const strange = ask(list, ELSEWHERE), first = ask(list, PAGE);
+  const refused = ask(take, ELSEWHERE, k.item, k.by, k.t), stood = now();
+  const took = ask(take, PAGE, k.item, k.by, k.t), after = now(), second = ask(list, PAGE);
+  const again = !!second[0] && ask(take, PAGE, second[0].item, second[0].by, second[0].t), back = now();
+  const ok = strange.length === 0 && first.length === 1 && first[0].value === "dark" && refused === false && stood === "light"
+    && took === true && after === "dark" && second.length === 1 && second[0].value === "light" && again === true && back === "light";
+  return { ok, detail: brief({ strange: strange.length, first: first.map(v => v.value), refused, stood, took, after, second: second.map(v => v.value), again, back }) };
+}
 async function switchStopScene(src) {
   const got = {};
   for (const what of ["here", "everywhere"]) {
@@ -4906,6 +4931,7 @@ const LEGS = [
   ["d", doorScene, "the licence service's door takes signin/desk, signout/desk, store/grant and store/end of its own host, and refuses every other route"],
   ["g", syncScene, "the look that is on starts the store's sync: a desk key that follows reaches the relay sealed, one that does not stays out, and a sign out stops it"],
   ["gc", conflictsScene, "the versions the sync keeps for the person's choice are the row's conflict count: one kept reads conflict, none reads on"],
+  ["gv", keptOtherScene, "a version the sync kept is listed from its copy to the engine's frame alone and put in use by its press, and the one it replaced is listed and taken back the same way"],
   ["gk", conflictOpenedScene, "a conflict's notice ends once the page tells the shell it showed the line, on the engine's own channel alone: the kept version and its copy stay, the mark is kept in sync.json, and a version kept after it is a new notice"],
   ["gs", switchStopScene, "This computer and Everywhere stop the store's sync at once, the relay unreached, not at the next look"],
   ["gr", roomWireScene, "a write the store's relay refuses for its room turns the row full, and the next write it takes turns it on"],

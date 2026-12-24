@@ -1683,7 +1683,7 @@ function signoutTabsWords(){
   return !h || typeof h.tabsSealed!=="boolean" ? "" : h.tabsSealed ? t("After signing out, open conversations stay on this computer, encrypted, for 30 days, and come back if this account signs in here in that time.")
     : t("This computer cannot encrypt open conversations. After signing out, they are lost when Etiuda Desk quits or another account signs in.");
 }
-/* The row's conflict line was painted where the person sees it: the shell stops counting the versions kept so far; they stay kept. */
+/* The person has closed the conflict's notice: the shell stops counting the versions kept so far; they stay kept. */
 function syncOpened(){
   const h=eHost();
   try{ if(h && typeof h.storeOpened==="function") h.storeOpened(); }catch(e){ /* the shell has gone */ }
