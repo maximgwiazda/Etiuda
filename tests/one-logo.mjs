@@ -24,7 +24,7 @@ const FILES = {
   "shell/installer/installerHeader.bmp": "af76b0d3786c030c7efa82a665c39cd3d47134439b3c3f05e24e4a298a120ebe",
   "src/modules/turning.js": "5a03865d0d4ed06daf79f35cdb2d454edace7bf26c37f6398cc9bae7010df306",
 };
-const LOGO_SHA = "076ef4dce95a3f0908bf27fdd3f08cedd791d3a964bac92699ca050bd4ea683b";
+const LOGO_SHA = "af3584f9b9620a2d81d78b7faaa92213ecee7aa193c27ae184b57c43af5844ac";
 // the sign-in landing's three drawings, each a set drawing's content inside its svg element: white for the band, and the
 // solid at 64 px in the desk's colours on a light ground and on a dark one
 const LANDING = {

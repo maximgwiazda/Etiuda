@@ -246,14 +246,18 @@ async function blendRun(browser, decoder, theme, press, when) {
   await page.evaluateOnNewDocument(() => {
     window.__blend = [];
     window.__blendPress = 0;
+    // this tick runs first in its frame, so the phase it finds is the one the frame before left: a timer may read a later frame's
+    let last = null;
     const tick = ts => {
+      const was = window.__launchOpeningState ? window.__launchOpeningState() : null;
+      if (last && was) last.phase = !was.ended ? was.phase : (window.logo ? window.logo.markTurn() : null);
+      const row = last = { t: performance.timeOrigin + ts };
       setTimeout(() => {
         const s = window.__launchOpeningState ? window.__launchOpeningState() : null;
         const b = document.body.classList;
-        if (s) window.__blend.push({ t: performance.timeOrigin + ts,
+        if (s) window.__blend.push(Object.assign(row, {
           landed: b.contains("e-launch-landed") || (s.ended && !document.querySelector("canvas.e-opening")),
-          held: !!document.querySelector(".e-launch-veil") || b.contains("e-launch"),
-          phase: !s.ended ? s.phase : (window.logo ? window.logo.markTurn() : null) });
+          held: !!document.querySelector(".e-launch-veil") || b.contains("e-launch") }));
       }, 0);
       requestAnimationFrame(tick);
     };
@@ -356,10 +360,13 @@ async function blendRun(browser, decoder, theme, press, when) {
   if (rows.length < 30) why.push("only " + rows.length + " frames read");
   const worst = { ink: 0, band: 0, place: 0, size: 0, hand: 0 };
   let floor = Infinity, prev = null;
+  /* Time decides the frame, so after one the computer left out the mark steps by the clock's whole gap, and a picture may show it
+     up to three frames late: a step is held to the longest gap of the page's own frames just before its picture. */
+  const gapAt = t => Math.max(16.7, ...log.map((e, i) => i && e.t - landing > t - 60 && e.t - landing <= t + 1 ? e.t - log[i - 1].t : 0));
   for (const m of rows) {
     if (m.inside) floor = Math.min(floor, deltaE(m.ink, m.ground));
     if (prev && m.t - prev.t >= 4) {
-      const per = 16.7 / Math.max(m.t - prev.t, 16.7), at = " at " + Math.round(m.t) + " ms";
+      const per = 16.7 / Math.max(m.t - prev.t, gapAt(m.t)), at = " at " + Math.round(m.t) + " ms";
       const step = (k, v, lim, what) => { worst[k] = Math.max(worst[k], v); if (v > lim && !why.some(w => w.startsWith(what))) why.push(what + " by " + v.toFixed(2) + at); };
       step("band", deltaE(prev.band, m.band) * per, BLEND_DE, "the band's colour steps");
       if (m.inside && prev.inside) {
@@ -869,19 +876,17 @@ async function run() {
       const page = await browser.newPage();
       await page.evaluateOnNewDocument(() => {
         let count = 0;
-        const origStroke = CanvasRenderingContext2D.prototype.stroke;
-        // only the opening's own strokes count: the header's turn strokes its light in pieces, hundreds a repaint
-        CanvasRenderingContext2D.prototype.stroke = function(...args) {
+        const origDraw = CanvasRenderingContext2D.prototype.drawImage;
+        // the flight lays its mark on the veil's canvas once a frame
+        CanvasRenderingContext2D.prototype.drawImage = function(...args) {
           const own = this.canvas && this.canvas.isConnected && this.canvas.closest && this.canvas.closest(".e-launch-veil");
-          if (own && ++count === 5) {
-            throw new Error("simulated render frame error");
-          }
-          return origStroke.apply(this, args);
+          if (own && ++count === 5) throw new Error("simulated render frame error");
+          return origDraw.apply(this, args);
         };
       });
       await seatPage(page);
       await page.goto("file://" + ENGINE_HTML);
-      await sleep(400);
+      await page.waitForFunction(() => window.__launchOpeningState && window.__launchOpeningState().ended, { timeout: 10000 });
       const res = await page.evaluate(() => {
         const state = window.__launchOpeningState ? window.__launchOpeningState() : null;
         return {

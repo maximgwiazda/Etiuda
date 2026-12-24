@@ -34,7 +34,7 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, g.canvas.width, g.canvas.height);
     g.setTransform(w / BOX, 0, 0, h / BOX, x || 0, y || 0);
-    Mark.paintMark(g, { size: BOX, px: w, kind: o.kind, turn: o.turn || 0, colours: o.colours, dark: !!o.dark });
+    Mark.paintMark(g, { size: BOX, px: o.px || w, kind: o.kind, turn: o.turn || 0, colours: o.colours, dark: !!o.dark });
   }
 
   /* A CANVAS HOLDS THE DEVICE PIXELS OF ITS OWN BOX, as the browser snaps it, and is empty until they are known. It is painted
@@ -143,8 +143,8 @@
 
   /** THE MARK IN THE FLIGHT, over what `ctx` holds. at: x, y, w, h in real pixels, turn, alpha, ink (the header's, as inkOf answers)
       and inked, 0 to 1, how far the program's colours have become it; ratio, the screen's pixels to a point, and gap, the time since the
-      frame before. Once SLOW_FRAMES in a row come later than SLOW_MS, more than a
-      start's own stalls, the lines are drawn at one pixel a point, for good. */
+      frame before. Once SLOW_FRAMES in a row come later than SLOW_MS, more than a start's own stalls, the lines are drawn at one
+      pixel a point, for good. */
   function flightMark(program) {
     const one = document.createElement("canvas").getContext("2d"), sum = document.createElement("canvas").getContext("2d");
     /* The graphics side stops for up to half a second at a drawing it has not made before, and at a canvas of a new size: so the first
@@ -160,7 +160,8 @@
       const shares = first ? [0.98, 0.01, 0.01] : [lines * (1 - at.inked), (1 - lines) * (1 - at.inked), at.inked];
       const parts = [["lines", own, shares[0]], ["solid", own, shares[1]], ["solid", at.ink, shares[2]]].filter((p) => p[2] > 0);
       first = false;
-      const draw = (p) => paint(one, k * at.w, k * at.h, { kind: p[0], colours: p[1], turn: at.turn, dark }, k * (at.x - x), k * (at.y - y));
+      // px in whole pixels: the drawing's margin changes at a size, and a corner of just that size must be met before the hand-over
+      const draw = (p) => paint(one, k * at.w, k * at.h, { kind: p[0], colours: p[1], turn: at.turn, dark, px: Math.round(k * at.w) }, k * (at.x - x), k * (at.y - y));
       let from = one;
       if (parts.length === 1) draw(parts[0]);
       else {

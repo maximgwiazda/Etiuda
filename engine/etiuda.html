@@ -6160,7 +6160,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
           g.setTransform(1, 0, 0, 1, 0, 0);
           g.clearRect(0, 0, g.canvas.width, g.canvas.height);
           g.setTransform(w / BOX, 0, 0, h / BOX, x || 0, y || 0);
-          Mark.paintMark(g, { size: BOX, px: w, kind: o.kind, turn: o.turn || 0, colours: o.colours, dark: !!o.dark });
+          Mark.paintMark(g, { size: BOX, px: o.px || w, kind: o.kind, turn: o.turn || 0, colours: o.colours, dark: !!o.dark });
         }
         const kept = /* @__PURE__ */ new Map();
         let watched = false;
@@ -6294,7 +6294,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
             const shares = first ? [0.98, 0.01, 0.01] : [lines * (1 - at.inked), (1 - lines) * (1 - at.inked), at.inked];
             const parts2 = [["lines", own, shares[0]], ["solid", own, shares[1]], ["solid", at.ink, shares[2]]].filter((p) => p[2] > 0);
             first = false;
-            const draw = (p) => paint(one, k * at.w, k * at.h, { kind: p[0], colours: p[1], turn: at.turn, dark }, k * (at.x - x), k * (at.y - y));
+            const draw = (p) => paint(one, k * at.w, k * at.h, { kind: p[0], colours: p[1], turn: at.turn, dark, px: Math.round(k * at.w) }, k * (at.x - x), k * (at.y - y));
             let from = one;
             if (parts2.length === 1) draw(parts2[0]);
             else {

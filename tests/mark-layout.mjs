@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const EXPECTED = 21;
+const EXPECTED = 22;
 const DT = 1000 / 60, SETTLE = 400, WINDOW = 1700;
 
 let asserted = 0, failed = 0;
@@ -201,7 +201,7 @@ const shot = (w, inked) => {
   const laid = fl.laid.slice(0, -1), end = fl.laid[fl.laid.length - 1], n = fl.paints.length;
   return { of: fl.paints.map((p, i) => p.kind + (p.colours[0] === "#ffffff" ? " ink " : " own ") + (n === 1 ? 1 : +laid[i].share.toFixed(3))).join(", "),
     ok: end.on === onto.canvas && (n === 1 || (laid.length === n && laid.every(l => l.how === "lighter") && Math.abs(laid.reduce((a, l) => a + l.share, 0) - 1) < 1e-9))
-      && fl.paints.every(p => p.px === w && p.turn === 0.4 && p.on !== onto.canvas) && end.from.w >= w + 2, size: end.from.w };
+      && fl.paints.every(p => p.px === Math.round(w) && p.turn === 0.4 && p.on !== onto.canvas) && end.from.w >= w + 2, size: end.from.w };
 };
 const primed = shot(405, 0), legs = [shot(450, 0), shot(240, 0), shot(80 * Math.sqrt(3), 0), shot(80, 0), shot(60, 0.25), shot(38, 1)];
 check(legs.map(l => l.of).join(" | ") === "lines own 1 | lines own 1 | lines own 0.5, solid own 0.5 | solid own 1 | solid own 0.75, solid ink 0.25 | solid ink 1" && legs.every(l => l.ok),
@@ -216,6 +216,10 @@ at(450, 16);   // the first frame draws every part, as 441s says
 const pace = [...Array(7).fill(60), 16, ...Array(8).fill(60), 16].map(gap => at(450, gap)).concat(at(60, 60));
 check(pace.slice(0, 15).every(p => p === "lines 450") && pace.slice(15).join() === "lines 300,lines 300,solid 60",
   "441r after eight frames in a row over 35 ms, and not after seven, the flight's lines are drawn at one pixel a point, and the solid stays at the screen's own: " + pace.slice(13).join(" | "));
+
+const nearly = shot(24.002, 1);
+check(fl.paints.length === 1 && fl.paints[0].px === 24 && nearly.ok,
+  "441t a hair above the corner's size the flight is drawn as the corner is, by whole pixels: the drawing's margin changes at 24, and a corner of 24 would grow at the hand-over: " + fl.paints.map(p => p.px).join());
 
 /* The page: one header mark, the still marks where they belong, and nothing left of a mark drawn in markup. */
 createRequire(import.meta.url)("./engine.js").ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
