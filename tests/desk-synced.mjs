@@ -486,7 +486,7 @@ async function main() {
     const ctx = { sent, patched, written, answers, theWindow: { isDestroyed: () => false, webContents: { send: (ch, v) => sent.push([ch, v]) } }, JSON,
       Object, Buffer, String, crypto, refuse: false };
     vm.createContext(ctx);
-    vm.runInContext("function deskBridge() { return { tell: () => 1 }; } function storeSyncTaken() { return {}; }\n" + slice("deskSyncedTell") + "\n" + slice("storeSyncApply") + "\n"
+    vm.runInContext("function deskBridge() { return { tell: () => 1 }; } function storeSyncTaken() { return {}; }\n" + slice("deskSyncedTell") + "\n" + slice("storeSyncApply") + "\n" + slice("storeKeptCopy") + "\n"
       + "function patchDesk(t){ patched.push(t); return !refuse; }\nfunction storeSyncFile(n){ return n !== 'b.ec'; }\nfunction storeSyncDir(...rest){ return rest.join('/'); }\n"
       + "const fs={ mkdirSync(){} }; function writeReplacing(p, t){ written.push([p, t]); }\n"
       + "const console={ error(l){ written.push(['error', l]); } };\n"

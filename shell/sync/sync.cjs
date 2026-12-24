@@ -594,7 +594,7 @@ function versionNote(file, rel, hash, items, keep) {
   for (const h of order.slice(0, Math.max(0, order.length - VERSIONS_KEPT))) if (h !== keep) delete had[h];
   all[rel] = had;
   try { fs.writeFileSync(file + ".tmp", JSON.stringify(all)); fs.renameSync(file + ".tmp", file); }
-  catch (e) { console.error("etiuda: what was written for the relay could not be noted - " + e.message); }
+  catch (e) { console.error("etiuda: what was written for the sync could not be noted - " + e.message); }
 }
 function changedItems(cur, was) {
   const at = (o, i) => (has(o, i) && !NOTHING.has(o[i]) ? o[i] : null);

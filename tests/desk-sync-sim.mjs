@@ -174,7 +174,8 @@ function memIO(c, m) {
 }
 function channelOf(w, c, opts) {
   const ch = { rt: opts.rt, mirror: opts.mirror, onHere: opts.onHere, roster: new Set(), running: false,
-    program: { loadTeamFile: doc => { ch.roster = new Set(((doc && doc.roster) || []).map(r => r.desk.id)); } },
+    program: { loadTeamFile: doc => { ch.roster = new Set(((doc && doc.roster) || []).map(r => r.desk.id)); },
+      state: () => ({ sent: Object.fromEntries([...(c.sent.get(opts.mirror) || new Map())].map(([rel, text]) => [rel, { sha: sha(text) }])) }) },
     kick() {}, start() { ch.running = true; }, stop: async () => { ch.running = false; }, idle: async () => {} };
   return ch;
 }
