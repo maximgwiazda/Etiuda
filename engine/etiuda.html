@@ -18100,6 +18100,11 @@ What is typed here stays in this browser.`;
       }
     }
   }
+  function placeTabList(m) {
+    m.style.right = "";
+    const over = 8 - m.getBoundingClientRect().left;
+    if (over > 0) m.style.right = -Math.ceil(over) + "px";
+  }
   function syncTabList() {
     const m = $("#tabsListMenu"), wrap = $("#tabsWrap");
     if (!m || m.hidden) return;
@@ -18108,6 +18113,7 @@ What is typed here stays in this browser.`;
       return;
     }
     drawTabList(true);
+    placeTabList(m);
   }
   function openTabList(byKey) {
     const m = $("#tabsListMenu"), b = $("#tabsListBtn"), wrap = $("#tabsWrap");
@@ -18115,6 +18121,7 @@ What is typed here stays in this browser.`;
     if (beforeTabListOpen) beforeTabListOpen();
     drawTabList(false);
     m.hidden = false;
+    placeTabList(m);
     b.classList.add("on");
     b.setAttribute("aria-expanded", "true");
     const activeItem = m.querySelector(".tabs-list-row.on .tabs-list-item");
