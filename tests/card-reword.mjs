@@ -670,13 +670,13 @@ try {
     ["names", "if (!String(to || \"\").trim() || rewordTokens(from) !== rewordTokens(to)) return false;", "if (!String(to || \"\").trim()) return false;"],
     ["parts", "    if (a.length !== b.length) return false;\n", "\n"],
     ["filled", "const L = cardLang(m), from = cardText(m, \"body\", L);", "const L = cardLang(m), from = fill(cardText(m, \"body\", L), m, false, L);"],
-    ["stored", "rwKept.set(rwAt(id, conv), Object.assign({}, r, { n: ++rewordN }));", "rwKept.set(rwAt(id, conv), Object.assign({}, r, { n: ++rewordN })); lsSet(\"eRewordPlant\", JSON.stringify(r));"],
+    ["stored", "rwKept.set(rwAt(id, conv, r.L), Object.assign({}, r, { n: ++rewordN }));", "rwKept.set(rwAt(id, conv, r.L), Object.assign({}, r, { n: ++rewordN })); lsSet(\"eRewordPlant\", JSON.stringify(r));"],
     ["patched", "(it.rw ? \" rw-on\" : \"\")", "\"\""],
     ["rim", ":root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}", ""],
     ["words", "[\"The paraphrasing service did not answer.\", true]", "[\"No answer.\", true]"],
     ["line", "choiceHtml(m, _L) + rewordLineHtml(m)", "choiceHtml(m, _L)"],
-    ["natural", "[\"natural\", \"More natural\"], ", ""],
-    ["compass", "[\"compassionate\", \"More compassionate\"], ", ""],
+    ["natural", "[\"natural\", \"More natural\", \"Making it more natural…\"],", ""],
+    ["compass", "[\"compassionate\", \"More compassionate\", \"Making it more compassionate…\"],", ""],
     ["held", ",.card:has([data-act=reword][aria-expanded=true])>.chead .cacts", ""],
   ];
   for (const [name, from, to] of plants) {
