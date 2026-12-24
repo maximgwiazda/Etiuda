@@ -124,15 +124,15 @@ function refused(detail, userData, roots, keep) {
   };
 }
 
-/* A file this pass judges by, asked for again for a short while where another program holds it, then thrown with `held` its path: nothing is
-   removed on a guess of what it says. */
+/* A file this pass judges by. Where it cannot be read for any reason but "no such file" it is thrown with `held` its path, after a short while of
+   asking where another program holds it: nothing is removed on a guess of what it says. */
 const READ_TRIES = 10, HELD_CODES = ["EPERM", "EACCES", "EBUSY"];
 function readHeld(file, enc) {
   for (let i = 1; ; i++) {
     try { return fs.readFileSync(file, enc); }
     catch (e) {
-      if (HELD_CODES.indexOf(e.code) < 0) throw e; /* plant:reset-read-held */
-      if (i >= READ_TRIES) { e.held = file; throw e; }
+      if (e.code === "ENOENT" || e.code === "ENOTDIR") throw e; /* plant:reset-read-held */
+      if (i >= READ_TRIES || HELD_CODES.indexOf(e.code) < 0) { e.held = file; throw e; }
       pause();
     }
   }

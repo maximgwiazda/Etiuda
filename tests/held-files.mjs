@@ -62,7 +62,7 @@ function channelLeg() {
     open(dir).program.setSeq(41);
     return dir;
   };
-  for (const code of ["EBUSY", "EPERM", "EACCES"]) {
+  for (const code of ["EBUSY", "EPERM", "EACCES", "EIO"]) {
     const dir = seeded(), file = path.join(dir, RT + ".json"), was = bytesOf(file);
     hold(file, code);
     let err = null;
@@ -175,8 +175,8 @@ async function startLeg() {
   { const d = deskSeeded(), t = Date.now(), S = boot(d.ud, { start: true });
     await until(() => S.opened());
     check(S.opened() === 1 && S.T.keys().ePack === "newer" && S.asked.length === 0 && Date.now() - t < 3000, "a start with nothing held opens at once: " + brief({ ms: Date.now() - t })); }
-  /* Held for a moment. */
-  for (const code of ["EBUSY", "EPERM", "EACCES"]) {
+  /* Held for a moment. A read that fails for any reason but "no such file" is no more an empty file than a held one. */
+  for (const code of ["EBUSY", "EPERM", "EACCES", "EIO"]) {
     const d = deskSeeded();
     hold(d.file, code);
     const S = boot(d.ud, { start: true });
@@ -294,16 +294,17 @@ async function startLeg() {
     check(err === "" && doc.owner === WHO_B && S.T.owner() === WHO_B && S.T.pub() === turn.key && after.branch.sign.pub === turn.key && after.keys.ePack === "newer",
       "an account's set put on the desk stays when the file just written is held, and no other key is made over it: " + brief({ err, owner: S.T.owner() === WHO_B, key: after.branch && after.branch.sign.pub === turn.key })); }
   /* signin.json read again in the run (machine policy answered otherwise) while it is held: what the run last wrote stands. */
-  { const d = deskSeeded(), S = boot(d.ud), at = path.join(d.ud, "signin.json");
+  for (const code of ["EBUSY", "EIO"]) {
+    const d = deskSeeded(), S = boot(d.ud), at = path.join(d.ud, "signin.json");
     S.ask("etiuda:desk");
     S.T.signinState().out = S.T.pub();
     S.T.signinSave();
     const was = bytesOf(at), out = JSON.parse(was).out;
-    hold(at);
+    hold(at, code);
     S.T.forgetSignin();
     const st = S.T.signinState();
     release();
-    check(!!out && st.out === out, "a sign-in read again while it is held is the one last written: " + brief({ out: !!out, kept: st.out === out })); }
+    check(!!out && st.out === out, "a sign-in read again while it is held (" + code + ") is the one last written: " + brief({ out: !!out, kept: st.out === out })); }
   /* Windows' own exclusive handle, not the stand-in. */
   if (process.platform === "win32") {
     const d = deskSeeded(), script = "$f=[IO.File]::Open($env:HELD_FILE,'Open','ReadWrite','None');[Console]::Out.WriteLine('held');[Console]::In.ReadLine()|Out-Null;$f.Close()";
@@ -673,6 +674,19 @@ async function storesLeg() {
     release();
     check(held === true && threw && S.T.boxKept({ team: TEAM, keyId: "k1", box: "b1" }) === false && S.T.boxKept({ team: TEAM, keyId: "k2", box: "b1" }) === true && S.T.named().join() === "cat-one,cat-two",
       "what statistics were sealed to and named is asked again after a hold, and nothing is sealed meanwhile: " + brief({ held, named: S.T.named() })); }
+  { const ud = scratch("stores"), S = desk(ud), T = desk(ud), at = S.T.windowAt(), leave = S.T.leaveAt(), named = S.T.teamFile("stats-named.json");
+    S.T.patchWindow({ size: 125 });
+    S.T.leaveAdd({ desk: "a".repeat(64), priv: "p1", out: true, store: "" });
+    fs.writeFileSync(named, JSON.stringify({ ids: ["cat-one"] }));
+    const was = [at, leave, named].map(bytesOf);
+    for (const f of [at, leave, named]) hold(f, "EIO");
+    let threw = 0;
+    T.T.patchWindow({ trayBubble: false }); /* says nothing, and writes nothing */
+    try { T.T.leaveAdd({ desk: "b".repeat(64), priv: "p2", out: true, store: "" }); } catch { threw++; }
+    try { T.T.named(); } catch { threw++; }
+    release();
+    const whole = [at, leave, named].map(bytesOf).join() === was.join();
+    check(threw === 2 && whole, "a read that fails for another reason writes nothing over a store: " + brief({ threw, whole })); }
   { const ud = scratch("stores"), S = desk(ud), note = { version: "9.0.0", released: "2026-12-01", serial: 5 };
     S.T.note(note);
     const at = S.T.noteAt();
@@ -719,6 +733,12 @@ async function resetLeg() {
       "a Reset that met a held file waits at every start after it, and takes nothing made since: " + brief({ r, next, whole }));
     check(again.ok === true && then.ok === true && !fs.existsSync(d.desk) && !fs.existsSync(since) && !fs.existsSync(d.mark) && fs.existsSync(d.mine),
       "Try again runs it at the next start, once: " + brief({ again: again.ok, then: then.ok })); }
+  { const d = staged(WHO_A, WHO_A);
+    fs.writeFileSync(path.join(d.ud, "desk.bak1.json"), JSON.stringify({ kind: "etiuda-desk", keys: {} }));
+    hold(d.desk, "EIO");
+    const r = M.honourPendingReset(d.o);
+    release();
+    check(said(r, "desk.json") && fs.existsSync(d.desk), "a Reset does not judge by an older copy where the desk's file fails to read: " + brief({ r })); }
   /* A later pass of a Reset that has taken part keeps what it still owes. */
   { const d = staged(WHO_A, WHO_A), stuck = path.join(d.ud, "stuck.txt"), doc = JSON.parse(bytesOf(d.mark));
     fs.writeFileSync(stuck, "x");

@@ -390,16 +390,16 @@ function renamePatiently(from, to) {
     }
   }
 }
-/* A FILE ANOTHER PROGRAM HOLDS (a virus scanner, a backup) IS NEITHER A DAMAGED ONE NOR A MISSING ONE. Its read is refused with one of
-   RENAME_BUSY's codes, is asked again for half a second, and is then thrown with `held` set, so nothing is decided or written over it
-   as if it were empty; any other failure is thrown as it came. */
+/* A FILE THAT CANNOT BE READ IS NEITHER A DAMAGED ONE NOR A MISSING ONE. Only "no such file" is thrown as it came; any other failure is thrown
+   with `held` set, one of RENAME_BUSY's codes (another program holds it) after half a second of asking, so nothing is decided or written
+   over the file as if it were empty. */
 const READ_TRIES = 10;
 function readPatiently(file, enc) {
   for (let i = 1; ; i++) {
     try { return fs.readFileSync(file, enc); }
     catch (e) {
-      if (RENAME_BUSY.indexOf(e.code) < 0) throw e; /* plant:read-held */
-      if (i >= READ_TRIES) { e.held = true; throw e; }
+      if (e.code === "ENOENT" || e.code === "ENOTDIR") throw e; /* plant:read-held */
+      if (i >= READ_TRIES || RENAME_BUSY.indexOf(e.code) < 0) { e.held = true; throw e; }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAIT_MS);
     }
   }

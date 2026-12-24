@@ -1805,9 +1805,9 @@ function renamePatiently(from, to, tries = RENAME_RETRIES) {
     }
   }
 }
-/* A FILE ANOTHER PROGRAM HOLDS IS NEITHER A DAMAGED ONE NOR A MISSING ONE. Windows refuses its read with one of RENAME_BUSY's codes: it is
-   asked again for half a second and then thrown with `held` set, and a store that meets it writes nothing over the file and decides nothing
-   on an empty answer. Every store of the desk's own reads through here; a file missing or damaged is thrown as it came. */
+/* A FILE THAT CANNOT BE READ IS NEITHER A DAMAGED ONE NOR A MISSING ONE. Only "no such file" is missing, thrown as it came. Every other failure
+   is thrown with `held` set, one of RENAME_BUSY's codes (another program holds it) after half a second of asking: a store that meets it writes
+   nothing over the file and decides nothing on an empty answer. Every store of the desk's own reads through here. */
 const READ_TRIES = 10;
 const HELD_AGAIN_MS = 5000;                    // what waits on a held file asks for it again after this
 let readTries = READ_TRIES;                    // one while the start waits, which asks again by itself (startWaits)
@@ -1815,13 +1815,13 @@ function readOwn(file, enc) {
   for (let i = 1; ; i++) {
     try { return fs.readFileSync(file, enc); }
     catch (e) {
-      if (RENAME_BUSY.indexOf(e.code) < 0) throw e; /* plant:read-held */
-      if (i >= readTries) { e.held = true; throw e; }
+      if (e.code === "ENOENT" || e.code === "ENOTDIR") throw e; /* plant:read-held */
+      if (i >= readTries || RENAME_BUSY.indexOf(e.code) < 0) { e.held = true; throw e; }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAIT_MS);
     }
   }
 }
-/* The JSON in it, null where there is none or it does not parse; thrown while it is held. */
+/* The JSON in it, null where there is none or it does not parse; thrown while it cannot be read. */
 function readOwnJson(file) {
   let text = "";
   try { text = readOwn(file, "utf8"); } catch (e) { if (e.held) throw e; return null; }
@@ -7776,11 +7776,11 @@ function keepUnkept() {
   noteRefused(keepAside(readOwn(deskUnkept)), deskRestored);
   deskUnkept = "";
 }
-function settleRefused(refused, unread, live, doc) {
+function settleRefused(refused, live, doc) {
   deskRefused = [];
   if (doc && Array.isArray(doc.refused))
     doc.refused.forEach(r => { if (r && typeof r.kept === "string" && r.kept) noteRefused(r.kept, String(r.restored || ""), r.restore === true); });
-  deskUnkept = unread ? live : "";
+  deskUnkept = "";
   for (const r of refused) {
     try { noteRefused(keepAside(r.buf), deskRestored); }
     catch (e) {
@@ -7808,13 +7808,11 @@ function deskFilesRead(written) {
   const tried = [deskFile()];
   for (let n = 1; n <= DESK_BACKUPS; n++) tried.push(deskBackup(n));
   const refused = [];
-  let unread = false;
   for (const file of tried) {
     let buf;
     try { buf = file === tried[0] && typeof written === "string" ? Buffer.from(written, "utf8") : readOwn(file); }
     catch (e) {
       if (e.held) throw e; /* plant:desk-held */
-      if (file === tried[0] && e.code !== "ENOENT") unread = true;
       continue;
     }
     let keys = null, doc = null;
@@ -7833,7 +7831,7 @@ function deskFilesRead(written) {
       try { fs.mkdirSync(storeSyncDir(), { recursive: true }); writeReplacing(storeSyncDir("restored.json"), JSON.stringify({ kind: DESK_RESTORED_KIND, format: 1, items: deskFromBackup })); }
       catch (e) { console.error("etiuda: the restored desk's mark could not be kept - " + e.message); }
     }
-    settleRefused(refused, unread, tried[0], doc);
+    settleRefused(refused, tried[0], doc);
     deskOwner = doc && /^[0-9a-f]{32}$/.test(String(doc.owner)) ? doc.owner : "";
     deskPlace = doc && /^k-[0-9a-f]{16}$/.test(String(doc.place)) ? doc.place : "";
     if (doc && typeof doc.desk === "string" && doc.desk) theDeskId = doc.desk;
@@ -8030,12 +8028,12 @@ function deskFilesRead(written) {
     return keys;
   }
   deskRestored = "";
-  settleRefused(refused, unread, tried[0], null);
+  settleRefused(refused, tried[0], null);
   if (deskNewer) {
     console.error("etiuda: the desk was saved by a later Etiuda (schema " + deskNewer.schema + "), so it is read as empty and left as it is");
     return {};
   }
-  if (!refused.length && !unread) {
+  if (!refused.length) {
     deskIsNew = true;
     console.log("etiuda: no desk file yet, so this run starts one");
   }
@@ -12116,8 +12114,8 @@ function signinLabHeld() {
    shipped table, so a sign-in held is kept for the answer to judge. A sign-in, renewal or sign out in flight finishes first.
    `managed` rides beside it, unwritten, for every caller. */
 let signinTableBase, signinPinStamp = "";
-/* signin.json's text, "" where there is none or it is too large. This program alone writes the file, so while another holds it the text it
-   last read or wrote there stands; with none yet it throws, `held` set, and nobody is taken for signed out. */
+/* signin.json's text, "" where there is none or it is too large. This program alone writes the file, so while it cannot be read the text last
+   read or written there stands; with none yet it throws, `held` set, and nobody is taken for signed out. */
 let signinTextKept;
 function signinFileNow() {
   const at = path.join(app.getPath("userData"), SIGNIN_FILE);
@@ -12126,8 +12124,9 @@ function signinFileNow() {
     within = fs.statSync(at).size <= SIGNIN_FILE_MAX; /* plant:file-max */
     signinTextKept = within ? readOwn(at, "utf8") : "";
   } catch (e) {
-    if (e.held && signinTextKept === undefined) throw e; /* plant:signin-held */
-    if (!e.held) signinTextKept = "";
+    const gone = e.code === "ENOENT" || e.code === "ENOTDIR";
+    if (!gone && signinTextKept === undefined) { e.held = true; throw e; } /* plant:signin-held */
+    if (gone) signinTextKept = "";
   }
   return signinTextKept;
 }
