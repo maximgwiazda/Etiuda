@@ -727,10 +727,10 @@ try {
     await ctx.close();
     return r;
   };
-  const sf12narrowOk = r => r.every(x => x.name >= 60 && x.h <= 200);
+  const sf12narrowOk = r => r.every(x => x.name >= x.width / 2 && x.h <= 200);
   {
     const r = await sf12narrow();
-    check(sf12narrowOk(r), "sf12c at 600 px, in a list 330 px wide and in one 600 px wide, a row's name keeps 60 px or more and the row stays under 200 px tall", r);
+    check(sf12narrowOk(r), "sf12c at 600 px, in a list 330 px wide and in one 600 px wide, a row's name keeps half the list's width or more and the row stays under 200 px tall", r);
   }
   /* MOVED with the panels: the sentence was "sf12d lifting plant:ec-whose-wrap turns sf12c red" (the whose cell stacking under 1100px of
      window); the panel's stacking rule now gives the name its room. */
@@ -849,7 +849,7 @@ try {
   domPlants.push(["sf30b lifting plant:ec-panel-fold turns sf30a red", async lab => {
     const htmlPath = path.join(lab, "ec-panel-fold.html");
     if (await buildLiftedHtml("src/template.html", "ec-panel-fold", htmlPath) < 0) return false;
-    return !catDataNarrowOk(await catDataRun("file:///" + htmlPath.replace(/\\/g, "/"), "team", "dark", 820));
+    return !catDataNarrowOk(await catDataRun("file:///" + htmlPath.replace(/\\/g, "/"), "full", "dark", 820));
   }]);
 
   /* fh: the small findings of the first hour (23, 34, 42, 5, 46). Each plant is the old code put back in place of the new, by an
