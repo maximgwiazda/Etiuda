@@ -325,11 +325,6 @@
   FunctionEnd
 
   Function RecogniseExistingInstallation
-    # ONE QUESTION PER RUN, whatever calls this.
-    ${If} $RecogniseAsked == "1"
-      Return # plant:recognise-once
-    ${EndIf}
-    StrCpy $RecogniseAsked "1"
     Push $0
     Push $1
     Push $R1
@@ -2333,7 +2328,6 @@ FunctionEnd
 !ifndef BUILD_UNINSTALLER
 Var InstalledVersion
 Var RecogniseMsg
-Var RecogniseAsked
 # THE FINISH PAGE'S TEXT, Modern UI's own unless etiudaOldUserCopy left a per-user copy to its next sign-in. With the Run box on
 # the page the label is 195 by 40 dialog units, about five lines, so the case's text replaces the whole of it rather than adding.
 Var etiudaFinishText
