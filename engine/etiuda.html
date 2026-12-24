@@ -27383,13 +27383,22 @@ What is typed here stays in this browser.`;
     return w > 0 ? Math.max(1, Math.floor((W - 2 * ED_EDGE + ED_GAP) / (w + ED_GAP))) : 1;
   }
   function edPutAway(r, room) {
-    if (!r.min) r.scrolls = edScrolls(edElOf(r));
+    if (!r.min && !r.scrolls) r.scrolls = edScrolls(edElOf(r));
     r.min = true;
     r.room = !!room;
   }
   function edStand(r) {
     r.min = false;
     r.room = false;
+  }
+  function edScrollsBack() {
+    edWins.forEach((r) => {
+      if (r.min || !r.scrolls || !edElOf(r)) return;
+      r.scrolls.forEach((k) => {
+        k[0].scrollTop = k[1];
+      });
+      r.scrolls = null;
+    });
   }
   function edNextUp(gone) {
     const rest = edHist.filter((r) => r !== gone);
@@ -27443,6 +27452,7 @@ What is typed here stays in this browser.`;
     if (edRest || up3.length < 2) {
       edUnstand();
       edClearCorner();
+      edScrollsBack();
       return;
     }
     edClearCornerOff();
@@ -27450,15 +27460,18 @@ What is typed here stays in this browser.`;
     const W = modalEl.clientWidth, H = modalEl.clientHeight, w = modalCard.offsetWidth, floor = edBand() + ED_EDGE;
     const row2 = up3.length * w + (up3.length - 1) * ED_GAP, x0 = Math.round((W - row2) / 2), foot = edFoot(x0 + row2, H);
     up3.forEach((r) => {
-      if (r.shell) r.shell.style.maxHeight = Math.max(0, foot - floor) + "px";
+      if (!r.shell) return;
+      if (!r.scrolls) r.scrolls = edScrolls(r.shell);
+      r.shell.style.maxHeight = Math.max(0, foot - floor) + "px";
     });
-    const tall = Math.max.apply(null, up3.map((r) => edElOf(r).offsetHeight));
+    const tall = Math.min(foot - floor, Math.max.apply(null, up3.map((r) => edElOf(r).offsetHeight)));
     const top = Math.max(floor, Math.round((H - tall) / 2));
     up3.forEach((r, i) => {
       const x = x0 + i * (w + ED_GAP);
       if (r === edActiveWin) edPutCard(x, top, foot - top);
       else edPutShell(r.shell, x, top, w, foot - top);
     });
+    edScrollsBack();
   }
   function wireEditorPlace() {
     addEventListener("resize", edResized);
@@ -27711,12 +27724,6 @@ What is typed here stays in this browser.`;
       if (el) {
         el.classList.toggle("ed-min", !!r.min);
         el.classList.toggle("ed-unsaved", d);
-      }
-      if (el && !r.min && r.scrolls) {
-        r.scrolls.forEach((k) => {
-          k[0].scrollTop = k[1];
-        });
-        r.scrolls = null;
       }
       if (r.min) {
         n++;
@@ -28013,6 +28020,7 @@ What is typed here stays in this browser.`;
       view: edViewOf(modalCard, at),
       desk: edRest ? at : edDeskFocus
     });
+    if (edActiveWin && !edActiveWin.min) edActiveWin.scrolls = edScrolls(modalCard);
     edHeld.kids.forEach((k) => modalCard.removeChild(k));
     edPlaceKind = null;
     modalEl.classList.remove("ed-win");
@@ -28377,7 +28385,7 @@ What is typed here stays in this browser.`;
   }
   function edUnshelve(rec) {
     const sh = rec.shell, st = rec.state;
-    const kept = edScrolls(sh);
+    const kept = rec.scrolls || edScrolls(sh);
     modalCard.innerHTML = "";
     modalCard.className = st.cls;
     sh.querySelectorAll("[data-ed-id]").forEach((el) => {
@@ -28395,6 +28403,7 @@ What is typed here stays in this browser.`;
     kept.forEach((k) => {
       k[0].scrollTop = k[1];
     });
+    rec.scrolls = kept.length ? kept : null;
     refreshDialogReset();
     edRefreshNow();
     edCause = rec.cause || "";
@@ -28458,6 +28467,11 @@ What is typed here stays in this browser.`;
     const typed2 = edDirty() ? edTyped() : null, base = edBaseTyped, edition = edEditionReset;
     const view = edViewOf(modalCard, inHand ? edFieldIn(modalCard, document.activeElement) : edEdFocus);
     const note = modalCard.querySelector(":scope > .modal-note");
+    const win = edActiveWin, like = (el) => Array.prototype.filter.call(modalCard.querySelectorAll(el.tagName), (x) => x.className === el.className);
+    const parts2 = (win.scrolls || edScrolls(modalCard)).map(([el, top]) => {
+      const i = like(el).indexOf(el);
+      return () => [like(el)[i], top];
+    });
     edSelfRedraw(again);
     if (typed2) edPutBack(typed2, base);
     edViewBack(view);
@@ -28471,6 +28485,7 @@ What is typed here stays in this browser.`;
       modalCard.querySelector(":scope > h2").after(note);
       translateTree(note);
     }
+    win.scrolls = parts2.map((part) => part()).filter((k) => k[0]);
     edEditionReset = edition;
     refreshDialogReset();
   }

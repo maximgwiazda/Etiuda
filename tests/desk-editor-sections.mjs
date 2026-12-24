@@ -41,6 +41,8 @@
  *        when that one closes: typing, section, language, caret, selection and scroll
  *   es30 two side by side, the window made narrower and wider again: the one not in hand goes at once and comes back with its scroll,
  *        the caret staying in the one in hand
+ *   es31 the interface's language changed with two editors standing and one away: each is scrolled as it was, to its foot too
+ *   es32 a dialog opened over a standing editor and closed: the editor is scrolled as it was
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -54,7 +56,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 30;
+const EXPECTED = 32;
 let fails = 0, checks = 0;
 const check = (ok, what, seen) => {
   checks++;
@@ -268,7 +270,37 @@ try {
   await w1.setViewport({ width: 1600, height: 640, deviceScaleFactor: 1 }); await sleep(600);
   const again30 = await standing(w1), hand30 = await where(w1);
   const shell30 = await w1.evaluate(() => Math.round(document.querySelector("#modal .ed-shell .edp-page:not([hidden])").scrollTop));
+  await w1.evaluate(() => closeAllDialogs()); await sleep(300);
+
+  /* Every editor's open page scrolled, by its English title, the one in hand to its foot: a card drawn taller for a moment would cut that short. */
+  const pageAt = () => w1.evaluate(() => { const out = {};
+    document.querySelectorAll("#modal .modal-card").forEach(c => { const e = c.querySelector(".edp-page:not([hidden])");
+      if (e) out[c.querySelector('#me_t_en, [data-ed-id="me_t_en"]').value] = [Math.round(e.scrollTop), Math.round(e.scrollHeight - e.clientHeight)]; }); return out; });
+  const scrollTo = y => w1.evaluate(y => { document.querySelector("#modalCard .edp-page:not([hidden])").scrollTop = y; }, y);
+  const third = await w1.evaluate(() => cards[2].id);
+  const y31 = [30, 40, 25];
+  for (const [i, id] of [ids[0], ids[1], third].entries()) { await w1.evaluate(id => openCardEditor(id), id); await sleep(300); await scrollTo(y31[i]); }
+  await w1.evaluate(id => openCardEditor(id), ids[0]); await sleep(300); await scrollTo(9999);
+  const before31 = await pageAt(), stood31 = await standing(w1);
+  await w1.evaluate(() => setUiLang("pl")); await sleep(600);
+  const polish31 = await w1.evaluate(() => [...document.querySelectorAll("#modal .modal-card h2 .modal-t")].every(t => !/Edit/.test(t.textContent)));
+  const during31 = await pageAt();
+  await w1.click("#modalX"); await sleep(400);   // the one away for room comes back
+  const after31 = await pageAt();
+  await w1.evaluate(() => { closeAllDialogs(); setUiLang("en"); }); await sleep(400);
+  const at31 = [names[0], names[1], await w1.evaluate(id => findCard(id).t, third)];
+  await w1.evaluate(id => openCardEditor(id), ids[0]); await sleep(300); await scrollTo(9999);
+  const before32 = (await pageAt())[names[0]];
+  await w1.evaluate(() => openDialog({ title: "Over it", body: "<p>Words</p>" })); await sleep(300);
+  const over32 = await w1.evaluate(() => document.querySelector("#modalCard .edp") === null);
+  await w1.click("#modalX"); await sleep(400);
+  const after32 = (await pageAt())[names[0]];
   await w1.close();
+  check(polish31 && stood31.names.length === 2 && stood31.fab === "1" && at31.every((n, i) => before31[n] && (stood31.names.includes(n) ? before31[n][0] > 0 : true))
+    && stood31.names.every(n => during31[n][0] === before31[n][0]) && after31[at31[1]][0] === 40 && after31[at31[2]][0] === 25 && before31[at31[0]][0] === before31[at31[0]][1],
+    "es31 a change of the interface's language leaves every editor scrolled as it was, standing or away", { before31, stood31, polish31, during31, after31 });
+  check(over32 && before32[0] > 0 && before32[0] === before32[1] && after32[0] === before32[0],
+    "es32 a dialog opened over an editor and closed leaves it scrolled as it was", { before32, over32, after32 });
   check(two30.names.length === 2 && one30.names.join() === names[1] && one30.fab === "1" && again30.names.length === 2 && again30.fab === ""
     && kept30 > 0 && shell30 === kept30 && hand30.title === names[1] && hand30.at === "me_t_en" && hand30.caret === 3,
     "es30 narrower, the editor not in hand goes at once; wider, it comes back with its scroll and the caret stays in the one in hand",

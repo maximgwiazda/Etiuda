@@ -691,10 +691,19 @@ function edFitCount(){
   return w>0 ? Math.max(1, Math.floor((W-2*ED_EDGE+ED_GAP)/(w+ED_GAP))) : 1;
 }
 function edPutAway(r, room){
-  if(!r.min) r.scrolls=edScrolls(edElOf(r));
+  if(!r.min && !r.scrolls) r.scrolls=edScrolls(edElOf(r));
   r.min=true; r.room=!!room;
 }
 function edStand(r){ r.min=false; r.room=false; }
+/* A part taken out of the page, or moved while out of sight, loses its scroll. What was taken (`scrolls`) goes back once its editor
+   stands in its place at its size: a card taller for a moment would cut it short. */
+function edScrollsBack(){
+  edWins.forEach(r=>{
+    if(r.min || !r.scrolls || !edElOf(r)) return;
+    r.scrolls.forEach(k=>{ k[0].scrollTop=k[1]; });
+    r.scrolls=null;
+  });
+}
 /* Who is in hand once `gone` is not: the most recent still standing, else the most recent put away for want of room. */
 function edNextUp(gone){
   const rest=edHist.filter(r=>r!==gone);
@@ -736,19 +745,25 @@ function edPlaceSync(){
   if(!edPlaceKind || modalEl.hidden){ edUnstand(); edClearCorner(); return; }
   if(edShow){ edShowLay(); return; }
   const up=edWins.filter(r=>!r.min).sort((a,b)=>a.seq-b.seq);
-  if(edRest || up.length<2){ edUnstand(); edClearCorner(); return; }
+  if(edRest || up.length<2){ edUnstand(); edClearCorner(); edScrollsBack(); return; }
   edClearCornerOff();
   if(up.length>edFitCount()) return;   // edSettle comes next: each stays where it stood, so one that goes leaves from there
   const W=modalEl.clientWidth, H=modalEl.clientHeight, w=modalCard.offsetWidth, floor=edBand()+ED_EDGE;
   const row=up.length*w+(up.length-1)*ED_GAP, x0=Math.round((W-row)/2), foot=edFoot(x0+row, H);
-  /* Measured uncapped: a cap left from a lower window would otherwise set the row's top. */
-  up.forEach(r=>{ if(r.shell) r.shell.style.maxHeight=Math.max(0, foot-floor)+"px"; });
-  const tall=Math.max.apply(null, up.map(r=>edElOf(r).offsetHeight));
+  /* Measured uncapped, or a cap left from a lower window sets the row's top. The taller card cuts the scroll short, so it is taken first. */
+  up.forEach(r=>{
+    if(!r.shell) return;
+    if(!r.scrolls) r.scrolls=edScrolls(r.shell);
+    r.shell.style.maxHeight=Math.max(0, foot-floor)+"px";
+  });
+  /* The one in hand may still wear no cap: held to the same room, one placing gives what the next would. */
+  const tall=Math.min(foot-floor, Math.max.apply(null, up.map(r=>edElOf(r).offsetHeight)));
   const top=Math.max(floor, Math.round((H-tall)/2));
   up.forEach((r,i)=>{
     const x=x0+i*(w+ED_GAP);
     if(r===edActiveWin) edPutCard(x, top, foot-top); else edPutShell(r.shell, x, top, w, foot-top);
   });
+  edScrollsBack();
 }
 function wireEditorPlace(){
   addEventListener("resize", edResized);
@@ -963,8 +978,6 @@ function edMarks(){
   edWins.forEach(r=>{
     const el=edElOf(r), d=edWinDirty(r);
     if(el){ el.classList.toggle("ed-min", !!r.min); el.classList.toggle("ed-unsaved", d); }
-    /* Out of sight, a part that moved with its editor has lost its scroll. */
-    if(el && !r.min && r.scrolls){ r.scrolls.forEach(k=>{ k[0].scrollTop=k[1]; }); r.scrolls=null; }
     if(r.min){ n++; if(d) unsaved=true; }
   });
   if(!edPlaceKind && modalCard) modalCard.classList.remove("ed-min","ed-unsaved");
@@ -1203,6 +1216,7 @@ function edHold(){
   if(wrap) at=wrap.querySelector(":scope > button")||at;
   edHeld=Object.assign(edWinState(), {kids:Array.prototype.slice.call(modalCard.childNodes), css:modalCard.style.cssText,
     rest:edRest, dirty:edDirty(), typed:edTyped(), view:edViewOf(modalCard, at), desk:edRest ? at : edDeskFocus});
+  if(edActiveWin && !edActiveWin.min) edActiveWin.scrolls=edScrolls(modalCard);
   edHeld.kids.forEach(k=>modalCard.removeChild(k));
   edPlaceKind=null;
   modalEl.classList.remove("ed-win");
@@ -1494,7 +1508,7 @@ function edShelve(){
 }
 function edUnshelve(rec){
   const sh=rec.shell, st=rec.state;
-  const kept=edScrolls(sh);
+  const kept=rec.scrolls||edScrolls(sh);
   modalCard.innerHTML="";
   modalCard.className=st.cls;
   sh.querySelectorAll("[data-ed-id]").forEach(el=>{ el.id=el.getAttribute("data-ed-id"); el.removeAttribute("data-ed-id"); });
@@ -1506,6 +1520,7 @@ function edUnshelve(rec){
   edActiveWin=rec;
   edPlaceSync();
   kept.forEach(k=>{ k[0].scrollTop=k[1]; });
+  rec.scrolls=kept.length ? kept : null;   // and once more where the caller's edSettle puts it
   refreshDialogReset();
   /* What changed while it stood aside: what it shows of other entries, then its own entry. */
   edRefreshNow();
@@ -1564,6 +1579,9 @@ function edDrawAgain(inHand){
   const typed=edDirty() ? edTyped() : null, base=edBaseTyped, edition=edEditionReset;
   const view=edViewOf(modalCard, inHand ? edFieldIn(modalCard, document.activeElement) : edEdFocus);
   const note=modalCard.querySelector(":scope > .modal-note");
+  /* Each scrolled part by its kind and its place among them, since the redraw makes every part anew. */
+  const win=edActiveWin, like=el=>Array.prototype.filter.call(modalCard.querySelectorAll(el.tagName), x=>x.className===el.className);
+  const parts=(win.scrolls||edScrolls(modalCard)).map(([el, top])=>{ const i=like(el).indexOf(el); return ()=>[like(el)[i], top]; });
   edSelfRedraw(again);
   if(typed) edPutBack(typed, base);
   edViewBack(view);
@@ -1571,6 +1589,7 @@ function edDrawAgain(inHand){
   const panel=modalCard.querySelector(".edp");
   if(panel){ panel.edLastField=edEdFocus; panel.edNoCaret=!inHand; }   // the opener's own first field gives way
   if(note){ modalCard.querySelector(":scope > h2").after(note); translateTree(note); }
+  win.scrolls=parts.map(part=>part()).filter(k=>k[0]);
   edEditionReset=edition;
   refreshDialogReset();
 }
