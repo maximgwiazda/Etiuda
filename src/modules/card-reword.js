@@ -115,15 +115,15 @@ function rewordStart(id,act,how){
   if(!from) return;
   /* A paraphrase that stands is replaced only by a new one: a failure or Cancel leaves it. */
   const conv=rewordConv();
-  const n=rewordRunKeep(id, {act:act, how:how||"", state:"wait"}, conv);
-  const mine=()=>{ const x=rewordRun(id,conv); return !!x && x.n===n; };
-  const fail=r=>{ if(!mine()) return; rewordRunKeep(id, {act:act, how:how||"", state:"fail", why:rewordWhy(r)}, conv); hooks.rebuildCards(); };
+  const n=rewordRunKeep(id, {act:act, how:how||"", state:"wait"}, conv, L);
+  const mine=()=>{ const x=rewordRun(id,conv,L); return !!x && x.n===n; };
+  const fail=r=>{ if(!mine()) return; rewordRunKeep(id, {act:act, how:how||"", state:"fail", why:rewordWhy(r)}, conv, L); hooks.rebuildCards(); };
   hooks.rebuildCards();
   Promise.resolve(h.reword({act:act, words:from, how:act==="own" ? String(how||"") : "", to:""})).then(r=>{
     if(!mine()) return;
     if(!r || r.ok!==true || typeof r.text!=="string") return fail(r);
     if(!rewordKeepsShape(from, r.text, !!m.alt)) return fail({why:"lost"});
-    rewordRunDrop(id,conv);
+    rewordRunDrop(id,conv,L);
     const now=findCard(id);
     if(now && cardText(now,"body",L)===from) rewordKeep(id, {L:L, from:from, text:r.text, act:act, how:how||"", at:eLayer()}, conv);
     hooks.rebuildCards();
@@ -206,7 +206,7 @@ function approveReword(id){
   const line=r && m ? v2PlainMarker(m.alt,r.text) : "";
   /* Refused as the editor's Save refuses it: the paraphrase stays, with the line named beside it, until Revert or another takes its place. */
   if(line && rewordShown(m)===r){ rewordKeep(id, Object.assign({}, r, {no:line})); hooks.rebuildCards(); return false; }
-  REWORDED.delete(id);
+  if(r) REWORDED.delete(id,r.L);
   const key=r ? cardFieldKey("body",r.L) : "";
   if(!r || !m || !key || cardText(m,"body",r.L)!==r.from){ hooks.rebuildCards(); return false; }
   const card='#list .card[data-id="'+cssEsc(id)+'"]';

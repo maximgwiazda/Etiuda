@@ -13992,25 +13992,25 @@ What is typed here stays in this browser.`;
   function rewordConv() {
     return rwHand;
   }
-  var rwAt = (id, conv) => (conv === void 0 ? rwHand : conv) + "\n" + id;
-  var REWORDED = { get: (id) => rwKept.get(rwAt(id)), delete: (id) => rwKept.delete(rwAt(id)) };
+  var rwAt = (id, conv, L) => (conv === void 0 ? rwHand : conv) + "\n" + id + "\n" + (L === void 0 ? cardLang(findCard(id)) : L);
+  var REWORDED = { get: (id, L) => rwKept.size ? rwKept.get(rwAt(id, void 0, L)) : void 0, delete: (id, L) => rwKept.delete(rwAt(id, void 0, L)) };
   function rewordHeld(conv) {
     return [...rwKept.keys(), ...rwRuns.keys()].some((k) => k.startsWith(conv + "\n"));
   }
   var rewordN = 0;
   function rewordKeep(id, r, conv) {
-    rwKept.set(rwAt(id, conv), Object.assign({}, r, { n: ++rewordN }));
+    rwKept.set(rwAt(id, conv, r.L), Object.assign({}, r, { n: ++rewordN }));
   }
-  function rewordRun(id, conv) {
-    return rwRuns.get(rwAt(id, conv));
+  function rewordRun(id, conv, L) {
+    return rwRuns.size ? rwRuns.get(rwAt(id, conv, L)) : void 0;
   }
-  function rewordRunKeep(id, run, conv) {
+  function rewordRunKeep(id, run, conv, L) {
     const kept = Object.assign({ n: ++rewordN }, run);
-    rwRuns.set(rwAt(id, conv), kept);
+    rwRuns.set(rwAt(id, conv, L), kept);
     return kept.n;
   }
-  function rewordRunDrop(id, conv) {
-    rwRuns.delete(rwAt(id, conv));
+  function rewordRunDrop(id, conv, L) {
+    rwRuns.delete(rwAt(id, conv, L));
   }
   function rewordRunsStop() {
     [...rwRuns.keys()].forEach((k) => {
@@ -14022,12 +14022,12 @@ What is typed here stays in this browser.`;
     return (r ? "rw" + r.n + (r.no ? "!" : "") : "") + (run ? "|" + run.n + run.state : "");
   }
   function rewordShown(m) {
-    const r = m && REWORDED.get(m.id), L = r ? cardLang(m) : "";
-    return r && r.at === eLayer() && r.L === L && cardText(m, "body", L) === r.from ? r : null;
+    const L = m ? cardLang(m) : "", r = m && REWORDED.get(m.id, L);
+    return r && r.at === eLayer() && cardText(m, "body", L) === r.from ? r : null;
   }
   function parts(m, l) {
-    const rw = m && REWORDED.get(m.id);
-    return partsOfRaw(m, rw && rw.at === eLayer() && rw.L === l && cardText(m, "body", l) === rw.from ? rw.text : cardText(m, "body", l));
+    const rw = m && REWORDED.get(m.id, l);
+    return partsOfRaw(m, rw && rw.at === eLayer() && cardText(m, "body", l) === rw.from ? rw.text : cardText(m, "body", l));
   }
   function ownParts(m, l) {
     return partsOfRaw(m, cardText(m, "body", l));
@@ -33309,14 +33309,14 @@ What is typed here stays in this browser.`;
     const L = cardLang(m), from = cardText(m, "body", L);
     if (!from) return;
     const conv = rewordConv();
-    const n = rewordRunKeep(id, { act, how: how || "", state: "wait" }, conv);
+    const n = rewordRunKeep(id, { act, how: how || "", state: "wait" }, conv, L);
     const mine = () => {
-      const x = rewordRun(id, conv);
+      const x = rewordRun(id, conv, L);
       return !!x && x.n === n;
     };
     const fail = (r) => {
       if (!mine()) return;
-      rewordRunKeep(id, { act, how: how || "", state: "fail", why: rewordWhy(r) }, conv);
+      rewordRunKeep(id, { act, how: how || "", state: "fail", why: rewordWhy(r) }, conv, L);
       hooks.rebuildCards();
     };
     hooks.rebuildCards();
@@ -33324,7 +33324,7 @@ What is typed here stays in this browser.`;
       if (!mine()) return;
       if (!r || r.ok !== true || typeof r.text !== "string") return fail(r);
       if (!rewordKeepsShape(from, r.text, !!m.alt)) return fail({ why: "lost" });
-      rewordRunDrop(id, conv);
+      rewordRunDrop(id, conv, L);
       const now = findCard(id);
       if (now && cardText(now, "body", L) === from) rewordKeep(id, { L, from, text: r.text, act, how: how || "", at: eLayer() }, conv);
       hooks.rebuildCards();
@@ -33429,7 +33429,7 @@ What is typed here stays in this browser.`;
       hooks.rebuildCards();
       return false;
     }
-    REWORDED.delete(id);
+    if (r) REWORDED.delete(id, r.L);
     const key = r ? cardFieldKey("body", r.L) : "";
     if (!r || !m || !key || cardText(m, "body", r.L) !== r.from) {
       hooks.rebuildCards();

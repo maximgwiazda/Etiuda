@@ -39,7 +39,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHOTS = process.env.CARD_SHOTS || "";
-const EXPECTED = 40;
+const EXPECTED = 41;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -637,6 +637,27 @@ try {
     await type("Piotr");
     const next = await shown();
     check(corrected && !next, "cr17 a name set right in the box keeps the paraphrase, and the box cleared and left for another customer's drops it", { corrected, next });
+    await p.close();
+  }
+
+  /* cr18: each language of a reply holds its own unsaved paraphrase. */
+  {
+    const p = await desk({});
+    const face = async l => { await p.evaluate(l => window.setLang(l), l); await sleep(200); const f = await cardFace(p, PLAIN);
+      return !!(f && f.on) && ["Zephyrquill", "Wrzosopis"].filter(w => f.text.indexOf(w) > -1).join() || "none"; };
+    await openMenu(p, PLAIN);
+    await press(p, "shorter", { ok: true, text: rewordOf(await raw(p, PLAIN)) });
+    const seen = { en: await face("en") };
+    await p.evaluate(() => window.setLang("pl"));
+    await sleep(200);
+    const plBody = await p.evaluate(id => window.findCard(id).pl, PLAIN);
+    await openMenu(p, PLAIN);
+    await press(p, "shorter", { ok: true, text: "Wrzosopis " + plBody });
+    seen.pl = await face("pl");
+    seen.enAfter = await face("en");
+    seen.plAfter = await face("pl");
+    check(JSON.stringify(seen) === JSON.stringify({ en: MARK, pl: "Wrzosopis", enAfter: MARK, plAfter: "Wrzosopis" }),
+      "cr18 a paraphrase in the other language leaves the first one standing, each shown in its own", seen);
     await p.close();
   }
 
