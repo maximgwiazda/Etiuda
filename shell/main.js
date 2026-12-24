@@ -13437,8 +13437,13 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       let took = !!access;
       if (!access && !ans.ok && ans.reason === "access-token") { const m = await signinSeatAccess(io, p, me.key, got, got.seed, Date.now); ans = m.ans; got = m.got; took = m.access; }
       if (dropped()) {
-        /* A place taken is let go, signed by the key that took it; owed where the service did not answer and the key is the one here. */
-        if (ans.ok && !(await signoutAsk(io, me.key, Date.now)) && !own) { signinState().out = me.key; signinSave(); }
+        /* A place taken is let go, signed by the key that took it, unless that account is signed in here again, or anybody is under the
+           same key: signout/desk would free their place. Under the key here it is owed as Sign out's is, where the service does not answer. */
+        const now = signinState(), here = signinIdentity(false), mine = !!here && here.key === me.key;
+        if (ans.ok && !(now.held && (mine || signinHeldIs(now.held, p.id, got.sub)))) { /* plant:late-seat-held */
+          if (mine) { now.out = me.key; signinSave(); signinOutSend(me.key); }
+          else await signoutAsk(io, me.key, Date.now);
+        }
         if (!ans.ok && owedOut) resetLeaveAdd(owedOut);
         return signinView();
       }
@@ -13793,7 +13798,10 @@ async function signinOutSends() {
 /* A second press is the same sign-out; `end` with nothing waiting signs out at once, for the send's end or the app's. An account no
    longer the one that pressed is left as it is. */
 function signinOutPressed() {
-  if (!signinOutPress && signinBusy) return signinEndBusy().then(signinOutPressed); /* plant:out-first-busy */
+  if (!signinOutPress && signinBusy) {
+    const who = storeSeatedWho();
+    return signinEndBusy().then(() => (storeSeatedWho() === who ? signinOutPressed() : signinView())); /* plant:out-first-busy */
+  }
   if (!signinOutPress) {
     const who = storeSeatedWho(), press = signinOutPress = {};
     signinOutAsked = "";
@@ -13840,11 +13848,12 @@ async function signinEndBusy() {
   await Promise.resolve(run.turning).catch(() => {});
   if (signinBusy === run) { run.dropped = true; signinBusy = null; }
 }
-/* The question's own Sign out: whatever waits, for the account that was asked. */
+/* The question's own Sign out: whatever waits, for the account that was asked, as it still is once a sign-in under way has ended. */
 async function signinOutConfirmed() {
-  if (!signinOutAsked || storeSeatedWho() !== signinOutAsked) return signinView();
+  const who = signinOutAsked;
+  if (!who || storeSeatedWho() !== who) return signinView();
   await signinEndBusy(); /* plant:out-ends-signin */
-  return signinOutNow();
+  return storeSeatedWho() === who ? signinOutNow() : signinView(); /* plant:out-asked-still */
 }
 ipcMain.handle("etiuda:signin-out", (e, now) => {
   if (!fromEngine(e)) return null;
