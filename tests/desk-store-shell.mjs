@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 352;
+const EXPECTED = 353;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -306,7 +306,7 @@ function boot(src, o) {
     shell: new Proxy({}, { get: (t, k) => (k === "openExternal" ? (u => { opened.push(String(u)); return Promise.resolve(opt.browser ? opt.browser(String(u)) : undefined).then(() => undefined); }) : k === "openPath" ? (p => { openedPaths.push(String(p)); return Promise.resolve(opt.openPath ? String(opt.openPath(String(p)) || "") : ""); }) : inert) }),
     systemPreferences: inert, nativeTheme: { themeSource: "system" }, Notification: Object.assign(function () { return inert; }, { isSupported: () => false }),
     Tray: function () { return inert; }, nativeImage: { createFromPath: p => ({ path: p, isEmpty: () => false }), createFromBuffer: pictureMade }, safeStorage,
-    net: { fetch: (u, init) => (opt.world ? opt.world.fetch(u, init) : Promise.reject(new TypeError("fetch failed"))) },
+    net: { fetch: (u, init) => (opt.world ? opt.world.fetch(u, init) : Promise.reject(new TypeError("fetch failed"))), isOnline: () => !(opt.world && opt.world.offline) },
   };
   if (opt.store) fs.writeFileSync(path.join(UD, "store.json"), JSON.stringify(Object.assign({ format: 1, keys: "", said: "" }, opt.store)));
   if (opt.held) fs.writeFileSync(path.join(UD, "signin.json"), JSON.stringify({ format: 2, held: { provider: "microsoft", refresh: sealed("rt-held"), sub: sealed(SUB),
@@ -3745,6 +3745,51 @@ async function resetUnsentScene(src) {
   return { ok, detail: brief(Object.assign(out, { slowest: Math.max(...took) })) };
 }
 
+/* (so1) A PRESS OF SIGN OUT sends what has not synced before it signs out, and goes on whatever comes of it: a relay that never answers
+   holds it for its bound alone, and with no network, or nothing to send, it waits for nothing. A second press meanwhile signs out once. */
+async function signoutSendsScene(src) {
+  const desk = async () => {
+    const r = await renewScene(src), T = r.shell.T;
+    T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+    await roundOf(T);
+    const press = () => r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT);
+    const out = async () => { const t0 = Date.now(); await press(); return { ms: Date.now() - t0, held: !!T.signinState().held }; };
+    return { T, w: r.world, UD: r.shell.UD, press, out };
+  };
+  const stop = x => { const s = x.T.get().storeSyncing; if (s) s.stop(); clearTimeout(x.T.get().storeSyncTimer); };
+  const edit = x => x.T.patchDesk(JSON.stringify({ ePack: packText("a1", "late") }));
+  const res = {};
+  /* The relay is there: the edit reaches the person's other computer, and two presses are one sign-out. */
+  let x = await desk();
+  const two = boot(src, { world: x.w, held: true, lab: labOf() }), T2 = two.T;
+  T2.branchIdentity(true);
+  await T2.signinRenewNow();
+  if (T2.get().storeFlight) await T2.get().storeFlight;
+  edit(x);
+  const was = (x.w.signouts || []).length;
+  await Promise.all([x.press(), x.press()]);
+  await tick();
+  res.sent = { held: !!x.T.signinState().held, outs: (x.w.signouts || []).length - was };
+  await T2.storeTurn(); for (let i = 0; i < 3; i++) await roundOf(T2);
+  res.sent.there = cardsOf(two.UD) === "a1,late";
+  stop(x); stop({ T: T2 });
+  x = await desk();
+  res.nothing = await x.out();
+  stop(x);
+  x = await desk();
+  x.w.offline = true; edit(x);
+  res.offline = Object.assign(await x.out(), { here: cardsOf(x.UD) === "a1,late" });
+  stop(x);
+  x = await desk();
+  const answers = x.w.fetch;
+  x.w.fetch = (u, init) => (String(u).indexOf("/relay/") >= 0 ? new Promise(() => {}) : answers(u, init)); edit(x);
+  res.silent = Object.assign(await x.out(), { here: cardsOf(x.UD) === "a1,late" });
+  stop(x);
+  const ok = !res.sent.held && res.sent.outs === 1 && res.sent.there && !res.nothing.held && res.nothing.ms < 2000
+    && !res.offline.held && res.offline.ms < 2000 && res.offline.here && !res.silent.held && res.silent.ms >= 4000 && res.silent.ms < 9000 && res.silent.here;
+  return { ok, detail: brief(res) };
+}
+
 /* (sa13) THE DESK'S OWN FOLDER NEVER HOLDS TWO ACCOUNTS' CATALOGS: what A left in it before choosing another goes aside with the rest, B turning
    to it finds none of it, A back finds each catalog in its own folder, and a Reset by B leaves A's and takes B's. */
 async function ownFolderScene(src) {
@@ -4941,6 +4986,7 @@ const LEGS = [
   ["rs9", resetRetryScene, "a Reset left unfinished and tried again once another account's work is on the desk takes nothing of it"],
   ["rs5", resetCopyScene, "after a Reset the synced copy comes back with the sign-in on the person's only computer, and what another had not yet taken reaches it; where another holds everything, this one leaves the relay's list"],
   ["rs4", resetUnsentScene, "a Reset's first Confirm sends what waits and goes on once it has arrived; with something known to wait, or where the desk cannot tell, it removes nothing until the person has read which, and then goes on; sync off holds nothing, and a deleted copy is never promised"],
+  ["so1", signoutSendsScene, "a press of Sign out sends what has not synced first, for six seconds at most where nothing answers, and waits for nothing with no network or nothing to send; two presses sign out once"],
   ["rs6", offCopyScene, "sync turned off on the person's only computer keeps its work in reach: on again here as the same one place, on a new computer, and here after a Reset; where another holds everything, this one leaves the relay's list"],
   ["rs7", offUnreadScene, "a computer whose own place cannot be read, or whose catalog the other only names, stays on the relay's list as sync turns off"],
   ["rs10", comeBackScene, "a computer that left the relay's list and came back sends its place again, so with the other turned off a new one still finds everything"],
@@ -5133,6 +5179,7 @@ const PLANTS = [
   ["rs4", swap("  if (waits) return { ok: false, reason: \"unsent\", waits: waits }; /* plant:reset-hold */\n", ""), "the Reset going on at the first Confirm with something still waiting"],
   ["rs4", swap("  if (left === null || storeAsides(storeSeatedWho()).held || (held.indexOf(\"f:\") >= 0 && here.some(n => !isTheSample(path.join(raw, n))))) return \"unknown\"; /* plant:reset-unknown-waits */\n", ""), "not being able to tell taken as nothing waiting"],
   ["rs4", swap("  if (storeSyncing) await storeSyncing.send(Math.max(0, end - Date.now())); /* plant:reset-sends */\n", ""), "what waits not sent before it is judged"],
+  ["so1", swap("  await storeSendWithin(SIGNOUT_SEND_MS); /* plant:signout-sends */\n", ""), "a press of Sign out leaving what has not synced unsent"],
   ["rs4", swap("read === true && !!who && resetRead === who", "read === true"), "a Confirm taken as read though the shell said nothing of what waits"],
   ["rs6", swap(" return { said: \"stays\" }; /* plant:leave-judged */", " { /* plant:leave-judged */ }"), "sync turned off taking the only copy off the list"],
   ["rs7", swap("    if (!sync.carried(keys.rt, ", "    if (fs.existsSync(storeSyncDir('mirror', keys.rt, 'desks', me.id, STORE_SYNC_FILE)) && !sync.carried(keys.rt, "), "a place that is not there taken as one held elsewhere"],

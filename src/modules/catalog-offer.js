@@ -13,7 +13,7 @@ import { eCatalogFile, eCatalogFiles, eCatalogFolder, eCatalogFolderShort,
   eOpenedRefused, eReadCatalogFile, eOnCatalogListing, eOnTeamSaid, eBranchIdentity, eNotify, noteCatalogFolderHold, eCatalogAdopted, eOpenCatalogFolder, eDeleteCatalogFile, eCatalogFileAct } from "./host.js";
 import { settleSaid } from "./card-flag.js";
 import { ejectCatalog, putCatalogDown } from "./local-memory.js";
-import { lsGet, nsGet, nsSet, eDeskFileShown } from "./storage.js";
+import { lsGet, lsSet, nsGet, nsSet, eDeskFileShown } from "./storage.js";
 import { tourDueAtBoot, afterTour } from "./tour.js";
 import { doorHolds, whenDoorLowers } from "./signin.js";
 import { placeBubble, hangBubble } from "./bubble.js";
@@ -29,7 +29,7 @@ import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
 import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC, ICON_TRASH } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
-import { teamOrder, orderRowName, orderJoinTitle, onHeldOff, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onJoinPainted, leadsNow, teamLeads, teamsUnheard, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
+import { teamOrder, orderRowName, orderJoinTitle, onHeldOff, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onTeamComes, onJoinPainted, leadsNow, teamLeads, teamsUnheard, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
 import { V2_SIG_VALID, v2BracketLines, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
 import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows } from "./edition-panel.js";
@@ -1028,6 +1028,7 @@ function eOfferCatalogDialog(c,src){
     if(src.refusedKey){ nsSet(src.refusedKey,sig); nsSet(src.refusedKey+"At",String(Date.now())); }
     // A file somebody pointed at is told declined, so the shell lets go of a file this launch was opened with.
     if(src.asked) tellDeclined(c);
+    if(src.declined) src.declined();
     close();
   };
   /* THE PANEL STANDS IN FOR THE BUBBLE while it is open: its two answers are the bubble's own, and
@@ -1139,6 +1140,50 @@ function tryArrive(){
   });
 }
 onTeamArrived(teamArrived);
+/* THE JOINED TEAM'S CATALOG, WHERE ANOTHER STAYS IN USE, is offered by the Replace question between conversations, once for that team.
+   The store holds {team: file} while the question is owed, so a desk closed first asks at its next start, and {team: ""} once answered. */
+const ASK_KEY="eTeamCatalogAsk";
+const askCats=new Map(), askedNow=new Set();
+let askTimer=0, askBusy=false;
+function askStore(){
+  try{ const v=JSON.parse(lsGet(ASK_KEY)||"{}"); return v && typeof v==="object" && !Array.isArray(v) ? v : {}; }catch(e){ return {}; }
+}
+function askNote(team,file){ const all=askStore(); all[team]=file; lsSet(ASK_KEY,JSON.stringify(all)); }
+function teamCatalogComes(c){
+  const all=c && askStore();
+  if(c && all[c.team]!=="" && all[c.team]!==c.file){ askNote(c.team,c.file); askCats.delete(c.team); }
+  if(!askTimer) askTeamCatalog();
+}
+function askLater(ms){
+  clearTimeout(askTimer);
+  askTimer=setTimeout(()=>{ askTimer=0; askTeamCatalog(); },ms);
+  if(askTimer && askTimer.unref) askTimer.unref();
+}
+function askTeamCatalog(){
+  const all=askStore(), team=Object.keys(all).find(k=>all[k] && !askedNow.has(k) && teamLeads().some(l=>l.team===k && !l.removed && !l.off));
+  if(!team || askBusy) return;
+  const file=all[team], c=askCats.get(team), held=storedCatalog(), done=()=>askNote(team,"");
+  if(!c){
+    askBusy=true;
+    /* The listing is asked for with the file: what is kept when this one is taken is judged by it. */
+    Promise.all([eReadCatalogFile(file,"",false,true), eCatalogFiles()]).then(([got])=>got && got.text ? parseCatalogFile(got.text) : null)
+      .catch(()=>null).then(r=>{
+        askBusy=false;
+        if(!r){ askLater(ARRIVE_AGAIN_MS); return; }
+        askCats.set(team,r);
+        askTeamCatalog();
+      });
+    return;
+  }
+  if(held && c.id && String(held.id||"")===String(c.id)){ done(); return; }
+  /* An open Library lists it with its own Load. */
+  if(!atGap() || offerUp() || document.getElementById("mgCatList")){ askLater(GAP_EVERY_MS); return; }
+  askedNow.add(team);
+  const shown=eOfferCatalogDialog(c,{file:file, foundHtml:eFoundHtml(file,""), located:true, refusedKey:"CatalogNo", fromList:true, declined:done,
+    accept:sig=>{ const ok=activateCatalog(c,{sig:sig, file:file, fileAt:0}); if(ok) done(); return ok; }});
+  if(!shown) done();
+}
+onTeamComes(teamCatalogComes);
 onHeldOff(heldOff,heldPrintKnown);
 onJoinPainted(()=>{ paintCatNow(); paintCatalogList(); });
 /* The picker standing, as the shell says: a copy from it names a reply by its id alone, so a revision loaded under it would paste words

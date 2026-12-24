@@ -167,6 +167,12 @@ function onTeamArrived(fn){ arrivedHeard=fn; }
 function joinComesNow(){
   return joinComes && heldOffTeam() && teamLeads().some(l=>l.team===joinComes.team && !l.removed && !l.off) ? joinComes : null; /* plant:join-comes-off */
 }
+/* True where a catalog is in use that the joined team's does not take the place of by itself: not the empty desk or the sample, which
+   load it, nor the catalog of a team that took this desk off, which gives way to it. */
+function keepsOwnCatalog(){ return !(wholeThingEmpty() || nsGet("Sample")==="1") && !heldOffTeam(); }
+/* Told on every view of the team: {team, file} where the team's catalog can be opened and another stays in use, else null. */
+let comesHeard=null;
+function onTeamComes(fn){ comesHeard=fn; }
 /* "in" once the page has taken that catalog, "seen" once its bubble is closed. */
 function teamArrivedTold(step){ joinComes=null; return joinAsk("arrived",step); }
 /* The name an order's team has of its own, "" where none is kept: then every sentence below is a whole one that names no team. */
@@ -604,6 +610,8 @@ function joinTook(v,changed){
   if(changed===true || JSON.stringify(joinNow)!==was) paintJoin();
   syncOrderKnown();
   if(arrivedHeard) arrivedHeard(arrived || joinComesNow()); /* plant:join-comes */
+  /* One an order brings loads by itself. */
+  if(comesHeard) comesHeard(comes && keepsOwnCatalog() && ![arrived,order].some(x=>x && x.team===comes.team) ? {team:String(comes.team), file:comes.file} : null);
   if(JSON.stringify(joinNow)!==was || (s.joined && s.joined.file)) teamContent();
   return joinNow;
 }
@@ -755,6 +763,7 @@ function joinParts(){
       body:meta, acts:[["cancel",t("Cancel the request")]]};
     let relayWait=t("The team's catalog is ready to use. What this computer sends to the team leader waits here until the leader's Studio is next open.");
     if(j.invite.open!==true) relayWait=t("Waiting for the team leader to accept this desk. The team's catalog then opens automatically."); /* plant:wait-not-open */
+    if(j.invite.open!==true && keepsOwnCatalog()) relayWait=t("Waiting for the team leader to accept this desk. Etiuda Desk then asks whether to load the team's catalog.");
     return {title:joiningTitle,
       line:j.invite.relay?relayWait
         :t("Waiting for the team leader to accept this desk."),
@@ -993,4 +1002,4 @@ function shareDropItem(blobId){
   catch(e){ return Promise.resolve({ok:false}); }
 }
 
-export { leavesSaid, ownLeavesSaid, teamOrder, orderRowName, orderJoinTitle, onHeldOff, heldOffTeam, syncOrderKnown, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamsUnheard, teamNameOf, teamTitle, teamDefaultName, teamSaid, isDefaultName, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
+export { leavesSaid, ownLeavesSaid, teamOrder, orderRowName, orderJoinTitle, onHeldOff, heldOffTeam, keepsOwnCatalog, onTeamComes, syncOrderKnown, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamsUnheard, teamNameOf, teamTitle, teamDefaultName, teamSaid, isDefaultName, leadFull, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };

@@ -21,6 +21,8 @@
  *   op11 moved by the person's own Join of an invitation: the bubble says the move and what stays in use, and no administrator
  *   op13 taken off, then on a team by the person's own Join: its catalog has a row that loads, though its file carries the name of the one in
  *        use, and takes that one's place by itself between conversations; a catalog of no team the person has in use keeps its place
+ *   op14 a catalog of the person's own stays in the Library of a team's folder, once
+ *   op15 admitted with a catalog of one's own in use, the team's is offered between conversations, once
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -454,6 +456,67 @@ legs.op13 = async () => {
   check(await inUse(own) === "claims-lodz", "op13 a catalog in use that no team took this desk off keeps its place", await inUse(own));
   await own.close();
 };
+/* op14: a catalog of the person's own, from their own folder, on a desk that then joins a team: the Library lists the team's folder. */
+legs.op14 = async () => {
+  const own = Object.assign({}, CAT_OLD.row, { leadSigned: false }), alone = { sealed: null, join: null, joined: null, leads: [] };
+  const team = { files: [CAT_NEW.row], view: Object.assign({}, alone, { leads: [row(NEW)] }) };
+  const lodz = async page => (await rows(page)).filter(x => /lodz/.test(x.name));
+  const run = async take => {
+    const page = await desk(base({ view: alone, files: [own], keys: [{ keyId: NEW.keyId, public: NEW.pub }] }));
+    await set(page, team);
+    await library(page);
+    await take(page);
+    const there = await lodz(page);
+    await set(page, { files: [own], view: alone });
+    const back = await lodz(page), res = { there, back };
+    await page.close();
+    return res;
+  };
+  const kept = r => r.there.length === 1 && !r.there[0].use && r.there[0].acts.includes("Load") && r.back.length === 1;
+  const loaded = await run(async page => { await press(page, "#mgCatList [data-ec-load]"); if (await page.$("#ecYes")) await press(page, "#ecYes"); });
+  const ejected = await run(async page => { await press(page, "#mgCatList [data-ec-eject]"); });
+  check(kept(loaded) && kept(ejected), "op14 a catalog of one's own stays in the Library of a team's folder, loaded over or ejected, and is there once when its folder is listed again", { loaded, ejected });
+};
+/* op15: admitted with a catalog of one's own in use, the team's is asked about by the Replace question, between conversations, once. */
+legs.op15 = async () => {
+  const own = Object.assign({}, CAT_OLD.row, { leadSigned: false }), alone = { sealed: null, join: null, joined: null, leads: [] }, file = "claims-porto.ec";
+  const let_in = how => ({ files: [CAT_NEW.row], view: Object.assign({}, alone, { leads: [row(NEW)] }, how && { [how]: { team: NEW.team, file } }) });
+  const start = () => desk(base({ view: alone, files: [own], keys: [{ keyId: NEW.keyId, public: NEW.pub }] }));
+  const ask = page => page.evaluate(() => { const b = document.querySelector("#eCatalogOffer:not(.e-gone)"); return b ? b.querySelector("h3").textContent + " " + b.querySelector("b").textContent : ""; });
+  const wanted = "Replace catalog? claims-porto.ec", wait = () => sleep(3500);
+  /* Refused: at admission, after the conversation, and not again after a restart or a later word that it can be opened. */
+  const no = await start();
+  await talk(no, true);
+  await set(no, let_in("joined"));
+  await wait();
+  const during = await ask(no);
+  await talk(no, false); await wait();
+  const shown = await ask(no);
+  if (shown) await press(no, "#ecNo");
+  await set(no, let_in());
+  await again(no);
+  await set(no, let_in("opens"));
+  await wait();
+  const after = await ask(no), use = await inUse(no);
+  await library(no);
+  const there = (await rows(no)).filter(x => /porto/.test(x.name) && x.acts.includes("Load")).length;
+  await no.close();
+  /* The desk closed before the gap: asked at its next start, and Yes loads it, the person's own staying on the list. */
+  const yes = await start();
+  await talk(yes, true);
+  await set(yes, let_in("opens"));
+  await set(yes, let_in());
+  await again(yes);
+  await talk(yes, false); await wait();
+  const later = await ask(yes);
+  if (later) await press(yes, "#ecYes");
+  const took = await inUse(yes);
+  await library(yes);
+  const mine = (await rows(yes)).filter(x => /lodz/.test(x.name)).length;
+  await yes.close();
+  check(!during && shown === wanted && !after && use === "claims-lodz" && there === 1 && later === wanted && took === "claims-porto" && mine === 1,
+    "op15 the joined team's catalog is offered by the Replace question between conversations, once: refused it stays in the Library, and Yes keeps one's own", { during, shown, after, use, there, later, took, mine });
+};
 try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   for (const k of Object.keys(legs)) if (!process.argv[2] || process.argv.slice(2).indexOf(k) >= 0) {
@@ -463,7 +526,7 @@ try {
   if (browser) await browser.close();
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) { /* a handle still open; the temp folder keeps it */ }
 }
-const EXPECTED = 25;
+const EXPECTED = 27;
 if (!process.argv[2] && checks !== EXPECTED) { fails++; console.log("  FAIL ran " + checks + " checks, expected " + EXPECTED); }
 console.log("#counts checks=" + checks + " failed=" + fails + " expected=" + EXPECTED);
 console.log((fails ? "FAIL" : "ok") + " desk-orders-page: " + (checks - fails) + "/" + checks + " checks");
