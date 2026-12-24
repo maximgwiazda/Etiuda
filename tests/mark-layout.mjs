@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const EXPECTED = 22;
+const EXPECTED = 23;
 const DT = 1000 / 60, SETTLE = 400, WINDOW = 1700;
 
 let asserted = 0, failed = 0;
@@ -199,19 +199,21 @@ const shot = (w, inked) => {
   fl.zero(); fl.laid = [];
   fly(onto, { x: 100.5, y: 40.25, w, h: w, turn: 0.4, alpha: 1, ink: ["#ffffff", "#ffffff"], inked });
   const laid = fl.laid.slice(0, -1), end = fl.laid[fl.laid.length - 1], n = fl.paints.length;
-  return { of: fl.paints.map((p, i) => p.kind + (p.colours[0] === "#ffffff" ? " ink " : " own ") + (n === 1 ? 1 : +laid[i].share.toFixed(3))).join(", "),
+  const of = {}; fl.paints.forEach((p, i) => { const k = p.kind + (p.colours[0] === "#ffffff" ? " ink " : " own "); of[k] = (of[k] || 0) + (n === 1 ? 1 : laid[i].share); });
+  return { of: Object.keys(of).map(k => k + +of[k].toFixed(3)).join(", "),
     ok: end.on === onto.canvas && (n === 1 || (laid.length === n && laid.every(l => l.how === "lighter") && Math.abs(laid.reduce((a, l) => a + l.share, 0) - 1) < 1e-9))
-      && fl.paints.every(p => p.px === Math.round(w) && p.turn === 0.4 && p.on !== onto.canvas) && end.from.w >= w + 2, size: end.from.w };
+      && fl.paints.every(p => p.px === Math.round(w) && p.turn === 0.4 && p.on !== onto.canvas) && end.from.w >= w + 2, sizes: [...new Set(fl.laid.map(l => l.from))].map(c => [c, c.w]) };
 };
 const primed = shot(405, 0), legs = [shot(450, 0), shot(240, 0), shot(80 * Math.sqrt(3), 0), shot(80, 0), shot(60, 0.25), shot(38, 1)];
 check(legs.map(l => l.of).join(" | ") === "lines own 1 | lines own 1 | lines own 0.5, solid own 0.5 | solid own 1 | solid own 0.75, solid ink 0.25 | solid ink 1" && legs.every(l => l.ok),
   "441m in the flight the mark is fine lines from 240 real pixels, the solid under 80, both by shares between, and becomes the header's ink by shares, added up on a canvas its own size: "
   + legs.map(l => l.of).join(" | "));
-check(primed.of === "lines own 0.98, solid own 0.01, solid ink 0.01" && primed.ok && legs.every(l => l.size === primed.size),
-  "441s the first frame draws every part the flight will (" + primed.of + "), and its canvases keep one size to the end: " + [primed, ...legs].map(l => l.size).join());
+const held = new Map(primed.sizes), sizesOf = l => l.sizes.map(s => s[1]).join("+");
+check(primed.of === "lines own 0.98, solid own 0.01, solid ink 0.01" && primed.ok && held.size === 3 && legs.every(l => l.sizes.every(([c, w]) => held.get(c) === w)),
+  "441s the first frame draws every part the flight will (" + primed.of + "), and its three canvases each keep one size to the end: " + [primed, ...legs].map(sizesOf).join());
 
 const sl = makeLab(), slow = sl.logo.flightMark("desk"), under2 = new sl.Canvas().getContext();
-const at = (w, gap) => { sl.paints = []; slow(under2, { x: 0, y: 0, w, h: w, turn: 0, alpha: 1, ink: ["#ffffff", "#ffffff"], inked: 0, ratio: 1.5, gap }); return sl.paints.map(p => p.kind + " " + p.px).join(); };
+const at = (w, gap) => { sl.paints = []; slow(under2, { x: 0, y: 0, w, h: w, turn: 0, alpha: 1, ink: ["#ffffff", "#ffffff"], inked: 0, ratio: 1.5, gap }); return sl.paints.map(p => p.kind + " " + Math.round(p.m[0] * 100)).join(); };
 at(450, 16);   // the first frame draws every part, as 441s says
 const pace = [...Array(7).fill(60), 16, ...Array(8).fill(60), 16].map(gap => at(450, gap)).concat(at(60, 60));
 check(pace.slice(0, 15).every(p => p === "lines 450") && pace.slice(15).join() === "lines 300,lines 300,solid 60",
@@ -220,6 +222,19 @@ check(pace.slice(0, 15).every(p => p === "lines 450") && pace.slice(15).join() =
 const nearly = shot(24.002, 1);
 check(fl.paints.length === 1 && fl.paints[0].px === 24 && nearly.ok,
   "441t a hair above the corner's size the flight is drawn as the corner is, by whole pixels: the drawing's margin changes at 24, and a corner of 24 would grow at the hand-over: " + fl.paints.map(p => p.px).join());
+
+/* The size the lines are painted at, in real pixels, and how much of them is the larger picture: one under a pixel wide is paler. */
+const pictureOn = [...held.keys()].reduce((a, c) => held.get(c) > held.get(a) ? c : a), sizes = [], slowSizes = [];
+const falls = Array.from({ length: 85 }, (_, i) => 450 * Math.pow(0.98, i)).filter(w => w > 81).map(w => {
+  shot(w, 0);
+  sizes.push(...fl.paints.filter(p => p.kind === "lines").map(p => Math.round(p.m[0] * 100)));
+  return fl.laid.filter(l => l.from === pictureOn).reduce((a, l) => a + l.share, 0) / Math.min(1, Math.log(w / 80) / Math.log(3));
+});
+for (const w of [400, 320, 250, 180, 120, 82]) slowSizes.push(...at(w, 60).split(",").filter(p => p.startsWith("lines")).map(p => +p.split(" ")[1]));
+const jump = Math.max(...falls.slice(1).map((f, i) => Math.abs(f - falls[i])));
+check(sizes.length && slowSizes.length && Math.min(...sizes) >= 215 && Math.min(...slowSizes) >= 215 && falls[0] === 0 && Math.abs(falls[falls.length - 1] - 1) < 1e-9 && jump < 0.07,
+  "441u the flight's lines are never painted on a mark under 215 pixels, where each is thinner than a pixel and all pale at once (least " + Math.min(...sizes) + ", on a slow computer " + Math.min(...slowSizes)
+  + "), and pass to one larger picture by shares: two per cent of size moves them " + jump.toFixed(3) + " of the way at most, in " + sizes.length + " drawings over " + falls.length + " frames");
 
 /* The page: one header mark, the still marks where they belong, and nothing left of a mark drawn in markup. */
 createRequire(import.meta.url)("./engine.js").ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */

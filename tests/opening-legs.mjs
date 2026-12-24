@@ -241,7 +241,17 @@ const deltaE = (a, b) => { const p = cieLab(a), q = cieLab(b); return Math.hypot
 /* press is a key or a click, when "landed" (just after the landing), "stretch" (as soon as the mark is wholly inside
    the band's strip) or "early" (1.5 s in, where the cut lands at once and only its timing is read). The corner has
    landed when the hand-over class is on or, once the opening has ended, its canvas has gone. */
-async function blendRun(browser, decoder, theme, press, when) {
+/* A step is judged over three late frames at most, so a run that left out more and reads red is taken again, up to BLEND_READS
+   times: what the opening does itself is red each time, and the last reading stands. */
+const BLEND_READS = 3;
+async function blendRun(browser, decoder, theme, press, when, css) {
+  for (let n = 1; ; n++) {
+    const r = await blendOnce(browser, decoder, theme, press, when, css);
+    if (!r.why.length || !(r.late > 3.5 * 16.7) || n === BLEND_READS) return r;
+    console.log("       read again, a frame came " + Math.round(r.late) + " ms after the one before: " + theme + (press ? ", a " + press : "") + ": " + r.why.join("; "));
+  }
+}
+async function blendOnce(browser, decoder, theme, press, when, css) {
   const page = await browser.newPage();
   await page.setViewport({ width: 1024, height: 700 });
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: theme }]);
@@ -277,6 +287,7 @@ async function blendRun(browser, decoder, theme, press, when) {
   });
   await cdp.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
   await page.goto("file://" + ENGINE_HTML);
+  if (css) await page.addStyleTag({ content: css });
   const why = [];
   if (press) {
     const t0 = Date.now();
@@ -309,6 +320,7 @@ async function blendRun(browser, decoder, theme, press, when) {
   await page.close();
   const landing = (log.find(e => e.landed) || {}).t || 0;
   if (!landing) { why.push("no landing was read"); return { why }; }
+  const late = Math.max(0, ...log.map((e, i) => i && e.t >= landing - BLEND_FROM && e.t <= landing + 300 ? e.t - log[i - 1].t : 0));
   /* a cut: the window is usable (no veil, no launch class) within BLEND_USABLE of the press, and early in the flight
      the corner lands within BLEND_LANDS of it */
   let usable = null;
@@ -318,7 +330,7 @@ async function blendRun(browser, decoder, theme, press, when) {
     if (usable > BLEND_USABLE) why.push("the window is usable " + Math.round(usable) + " ms after the press");
     if (when === "early") {
       if (landing - pressed > BLEND_LANDS) why.push("the corner lands " + Math.round(landing - pressed) + " ms after the press");
-      return { why, usable, lands: landing - pressed };
+      return { why, usable, lands: landing - pressed, late };
     }
   }
   // the box stops short of the wordmark, which arrives with the window on a cut; the band is read left of the tile
@@ -379,7 +391,8 @@ async function blendRun(browser, decoder, theme, press, when) {
       }
       if (m.t > -50 && m.t <= 100) {
         let s = 0; for (let k = 0; k < m.px.length; k++) s += Math.abs(prev.px[k] - m.px[k]);
-        step("hand", s / m.px.length, BLEND_HAND, "the corner steps across the hand-over");
+        // by the clock as the others are: after a late frame a step of the blend itself is shown this near the landing
+        step("hand", s / m.px.length * per, BLEND_HAND, "the corner steps across the hand-over");
       }
     }
     prev = m;
@@ -396,7 +409,7 @@ async function blendRun(browser, decoder, theme, press, when) {
     const fast = ph[i - 1].t >= landing - BLEND_TURNED && dp > SEAM_W0 * Math.max(dt, SEAM_LATE) * 1.5 + 1e-6;
     if (dp < -1e-9 || fast) { why.push("the phase steps by " + dp.toFixed(5) + " rad in " + Math.round(dt * 1000) + " ms"); break; }
   }
-  return { why, worst, floor, inside, usable, frames: rows.length };
+  return { why, worst, floor, inside, usable, frames: rows.length, late };
 }
 
 /* THE BAND AND THE MARK FROM THE FIRST FRAME TO THE LAST, in device pixels: the browser itself runs at the display scale
@@ -1025,6 +1038,10 @@ async function run() {
       check(blends.every(([, r]) => !r.why.length), "1071o13 the flight becomes the corner mark by degrees: no frame steps the mark's colour or the band's by more than "
         + BLEND_DE + " (CIE76), its place by " + BLEND_PX + " px or its size by " + (100 * BLEND_SIZE) + " per cent, its phase never back or fast after the turn, the mark "
         + BLEND_FLOOR + " or more from its ground, the hand-over under " + BLEND_HAND + " levels (" + blends.map(([k, r]) => k + ": " + told(r)).join("; ") + ")");
+      if (process.env.ETIUDA_PLANTS !== "off") {
+        const p = await blendRun(browser, decoder, "light", null, "landed", ".brand-tile{opacity:.85}");
+        check(p.why.some(w => w.startsWith("the corner steps across the hand-over")), "1071o13 plant: a corner that stands paler than the flight left it is caught (" + p.why.join("; ") + ")");
+      }
       const cutsIn = [];
       for (const [theme, press, when] of [["light", "key", "stretch"], ["dark", "click", "stretch"], ["dark", "key", "stretch"], ["light", "click", "stretch"],
         ["light", "key", "early"], ["dark", "click", "early"]]) {
