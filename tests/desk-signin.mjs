@@ -7269,11 +7269,13 @@ const outside = outsideNames(MAIN);
    at a team's door taken back lets an administrator's order go on (signinOrderNow, endRefusedRelay).
    And the start reads the sign-in's file before anything acts on it, waiting while another program holds it (startReads); and a relay
    channel not made, its record held, lets go of the seat's mark as any channel that ends does (relayRun).
+   And a quit finishes a sign-out already pressed, which decides nothing (before-quit; tests/desk-store-shell.mjs so2).
    And while machine policy is not read a team kept goes on only where the desk works (pinGoesOn, pinnedLeadKeys): policy's gate, lifted by it. */
 const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorNamed", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow",
   "signinApart", "signinApart", "signinOrderNow", "signinOrderNow",
   "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState", "signinState", "signinState",
-  "signinState", "signinState", "signinState", "signinState", "signinWrote", "signinRelaySeatIo", "signinRelaySeatIo"];
+  "signinState", "signinState", "signinState", "signinState", "signinWrote", "signinRelaySeatIo", "signinRelaySeatIo",
+  "signinOutPress", "signinOutPress"];
 check(outside.slice().sort().join() === expectOutside.slice().sort().join(),
   "ds5a nothing local is gated: outside its section the shell names the sign-in only to require its loopback, to arm the renewal, to write the seat after a join, to refuse a Reset signed out: " + outside.join(" "));
 const modules = fs.readdirSync(path.join(ROOT, "src", "modules")).filter(n => n.endsWith(".js"));

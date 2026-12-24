@@ -2051,7 +2051,7 @@ try {
     fs.writeFileSync(file, JSON.stringify(env), "utf8");
     /* Admitted before the team's file has arrived, then closed. */
     const admitted = await loadDesk(D.ud, null, { relayChannel: stand }).join("state");
-    const mirror = path.join(D.ud, "relay", relayHex.h32);
+    const mirror = JSON.parse(fs.readFileSync(file, "utf8")).teamShown[relayTeam].folder;
     fs.mkdirSync(mirror, { recursive: true });
     put(mirror, "board.ec", P.sealCatalog(openKey, relayTeam, 1, A1));
     const after = await loadDesk(D.ud, null, { relayChannel: stand }).join("state");
