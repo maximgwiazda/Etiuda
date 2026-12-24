@@ -114,7 +114,7 @@ async function launchDeskPage(browser, cfg) {
     };
     if (c.update) window.E_HOST.updateState = () => c.update;
     if (c.check != null) window.E_HOST.signinCheck = () => { window.__checks++; return new Promise(r => setTimeout(() => r(window.__signinState), c.check)); };
-    if (c.out != null) window.E_HOST.signinOut = now => { if (now === "look") return Promise.resolve(Object.assign({}, window.__signinState, window.__look === null ? { signedIn: "" } : { unsent: window.__look || window.__unsent || c.unsent })); window.__outs++; (window.__outNow = window.__outNow || []).push(now === true); return new Promise(r => setTimeout(() => r(c.unsent && now !== true ? Object.assign({ unsent: window.__unsent || c.unsent }, window.__signinState) : window.__signinState), c.out)); };
+    if (c.out != null) window.E_HOST.signinOut = now => { if (now === "look" && window.__look === "held") return new Promise(r => { window.__release = () => r(Object.assign({ sent: true }, window.__signinState)); }); if (now === "look") return Promise.resolve(Object.assign({}, window.__signinState, window.__look === "sent" ? { sent: true } : { unsent: window.__look || window.__unsent || c.unsent })); window.__outs++; (window.__outNow = window.__outNow || []).push(now === true); return new Promise(r => setTimeout(() => r(c.unsent && now !== true ? Object.assign({ unsent: window.__unsent || c.unsent }, window.__signinState) : window.__signinState), c.out)); };
   }, cfg, seat);
   await page.goto(cfg.url || ENGINE_URL, { waitUntil: "load", timeout: 30000 });
   await page.waitForFunction(() => !!document.getElementById("settingsBtn"), { timeout: 15000 });
@@ -234,7 +234,17 @@ try {
     await page.evaluate(() => { window.__look = { team: 1, own: 0 }; }); await sleep(1600);
     const now = await bub();
     got.follows = now ? now.said[0].replace(/\u00a0/g, " ") : "";
-    await page.evaluate(() => { window.__look = null; }); await sleep(1600);
+    /* An answer already on its way when Cancel is pressed signs nothing out. */
+    await page.evaluate(() => { window.__look = "held"; });
+    await page.waitForFunction(() => !!window.__release, { timeout: 8000 }).catch(() => null);
+    await page.evaluate(() => { const b = document.querySelector('#eSignOutAsk [data-signout="stay"]'); if (b) b.click(); if (window.__release) window.__release(); });
+    await sleep(400);
+    got.late = await calls();
+    /* Told that everything was sent while the question stands, the page signs out by itself. */
+    await page.evaluate(() => { window.__look = undefined; });
+    await ask();
+    await page.evaluate(() => { window.__look = "sent"; }); await sleep(1800);
+    got.sent = await calls();
     got.gone = await bub();
     await ctx.close();
     const words = [];
@@ -255,7 +265,8 @@ try {
     check(!!got.first && got.first.said[0].replace(/\u00a0/g, " ") === "2 changes have not been sent to the team leader yet."
       && got.first.said[1] === "Unsent changes stay on this computer and are sent when this account signs in here again."
       && got.first.acts.join() === "Sign out,Cancel" && got.first.filled === "Cancel" && got.first.focus === "Cancel" && !got.escaped && !!got.again && !got.beside && got.stayed === "false,false"
-      && got.done === "false,false,false,true" && !got.closed && got.follows === "1 change has not been sent to the team leader yet." && !got.gone
+      && got.done === "false,false,false,true" && !got.closed && got.follows === "1 change has not been sent to the team leader yet."
+      && got.late === "false,false,false,true,false" && got.sent === "false,false,false,true,false,false,true" && !got.gone
       && words.join(" | ") === ["1 change has not been sent to the team leader yet.", "1 change has not been sent to your other computers yet.",
         "2 changes have not been sent to the team leader or your other computers yet.",
         "Changes on this computer may not have reached your other computers yet.", "2 changes have not been sent to the team leader yet.", "1 zmiana nie została jeszcze wysłana do lidera zespołu.",

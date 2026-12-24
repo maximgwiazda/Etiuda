@@ -47,7 +47,7 @@ const ASIDE = {
   "15ep": offWindows("15ep", "15em stands aside off Windows, so lifting plant:w2-folder-not-writable has no green leg there to turn"),
 };
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 104; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it, and retired b3a2-p1: - 1); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
+const EXPECTED = 105; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it, and retired b3a2-p1: - 1); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -4220,6 +4220,35 @@ try {
       cutOff.deskB = false;
       await dB.api.teamSendWithin(8000);
       check(unread.length === 1, "1013t3 where what the relay took is not known, a file waiting counts as one change: " + JSON.stringify(unread));
+    }
+
+    /* 1013t4: while the Sign out question stands, a count goes to none only where the team took what was counted. */
+    {
+      const p = c => dB.api.peek(c), t = JSON.stringify(TEAM_S);
+      const stem = "lamp-shop-" + crypto.createHash("sha256").update("lamp-shop").digest("hex").slice(0, 8);
+      p("signinOutAsked = 'x'; globalThis.__real = [storeSeatedWho, signinView, signinOutNow]; storeSeatedWho = () => 'x'; signinView = () => ({}); signinOutNow = () => ({ out: true })");
+      cutOff.deskB = true;
+      await dB.ask("etiuda:branch-write", stem, JSON.stringify({ format: 2, kind: "etiuda-catalog", id: dB.me.id + "-" + stem.slice(-8), rev: 0,
+        langs: shareCat.langs, tags: shareCat.tags, cards: [Object.assign({}, sharedCard, { id: "u:late" })],
+        desk: { id: dB.me.id, key: dB.me.key, box: dB.me.box }, grew: { id: "lamp-shop", rev: 1, sha: dB.api.signedSha(shareCat) } }),
+        { key: "ePack", pack: JSON.stringify({ overrides: {}, custom: [{ id: "u:late" }] }), flags: [] });
+      const asked = (p("signinOutWaiting()") || {}).team, look = () => p("signinOutLook()");
+      p("teamRelayGone[" + t + "] = true");
+      const refused = look();
+      p("delete teamRelayGone[" + t + "]");
+      /* The files a look reads, held for a moment. */
+      const mirror = p("relayChannel.mirror"), held = [mirror + ".sent.json", path.join(mirror, "desks", dB.me.id, stem + ".ec")];
+      for (const f of held) fs.renameSync(f, f + ".held");
+      const away = look();
+      for (const f of held) fs.renameSync(f + ".held", f);
+      cutOff.deskB = false;
+      await dB.api.teamSendWithin(8000);
+      const sent = look();
+      p("signinOutAsked = ''; [storeSeatedWho, signinView, signinOutNow] = globalThis.__real");
+      const kept = v => !!v && !v.sent && !v.out && !!v.unsent && v.unsent.team === asked;
+      check(asked > 0 && kept(refused) && kept(away) && !!sent && sent.sent === true && !sent.unsent && !sent.out,
+        "1013t4 while the question stands a team that cannot be asked or a file held keeps the number, and only a send the team took answers sent: "
+        + JSON.stringify({ asked, refused, away, sent }));
     }
 
     const loadFromCopy = async (tag, baseUd, src) => {

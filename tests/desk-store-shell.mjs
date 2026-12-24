@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 362;
+const EXPECTED = 363;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -3890,27 +3890,45 @@ async function signoutUnknownScene(src) {
   return { ok: !!res.first && res.first.team === 0 && res.first.own === null && res.held && !res.second && res.out, detail: brief(res) };
 }
 
-/* (so6) WHILE THE QUESTION STANDS, a look answers what still waits, and signs out once nothing does; unasked, a look does nothing. */
+/* (so6) WHILE THE QUESTION STANDS a look counts and signs nothing out: the number follows, and once everything was taken it says sent. */
 async function signoutLooksScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world;
   T.patchDesk(JSON.stringify({ ePack: packText("a1"), eTheme: "dark" }));
   await roundOf(T);
-  const say = now => r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT, now), left = v => (v && v.unsent) || null;
+  const say = now => r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT, now), of = v => ({ left: (v && v.unsent) || null, sent: !!v && v.sent === true });
   await say("look");
   const res = { unasked: !!T.signinState().held };
   w.relayDown = true;
   T.patchDesk(JSON.stringify({ ePack: packText("a1", "late"), eTheme: "light" }));
-  res.asked = left(await say());
+  res.asked = of(await say()).left;
   T.patchDesk(JSON.stringify({ eTheme: "dark" }));
-  res.looked = left(await say("look"));
-  res.stays = !!T.signinState().held;
+  res.looked = of(await say("look"));
   w.relayDown = false;
   await roundOf(T);
-  res.after = left(await say("look"));
-  res.out = !T.signinState().held;
+  res.after = of(await say("look"));
+  res.held = !!T.signinState().held;
   const s = T.get().storeSyncing;
   if (s) s.stop();
-  return { ok: res.unasked && !!res.asked && res.asked.own === 2 && !!res.looked && res.looked.own === 1 && res.stays && !res.after && res.out, detail: brief(res) };
+  return { ok: res.unasked && !!res.asked && res.asked.own === 2 && !!res.looked.left && res.looked.left.own === 1 && !res.looked.sent
+    && res.after.sent && !res.after.left && res.held, detail: brief(res) };
+}
+
+/* (so9) SYNC TURNED OFF WHILE THE QUESTION STANDS leaves it with its last number: nothing was sent. */
+async function signoutOffScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  await roundOf(T);
+  const say = now => r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT, now);
+  w.relayDown = true;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1", "late") }));
+  const asked = await say();
+  await T.storeSetNow("here");
+  const looked = await say("look");
+  const res = { asked: (asked && asked.unsent) || null, looked: (looked && looked.unsent) || null, sent: !!looked && looked.sent === true, held: !!T.signinState().held };
+  w.relayDown = false;
+  const s = T.get().storeSyncing;
+  if (s) s.stop();
+  return { ok: !!res.asked && res.asked.own === 1 && !!res.looked && res.looked.own === 1 && !res.sent && res.held, detail: brief(res) };
 }
 
 /* (so7) THE QUESTION'S SIGN OUT SIGNS OUT while a sign-in is under way: the sign-in is cancelled first. */
@@ -5158,9 +5176,10 @@ const LEGS = [
   ["so3", signoutKeepsScene, "what a sign-out could not send stays for that account while another is seated, and its next sign-in here sends it"],
   ["so4", signoutAsksScene, "a Sign out whose send failed asks first with the number of changes that wait, a quit leaves the account signed in, and once they are sent nothing more is asked"],
   ["so5", signoutUnknownScene, "with sync on and what waits unknown Sign out asks without a number, and with sync off it asks nothing"],
-  ["so6", signoutLooksScene, "while the Sign out question stands the number follows what waits, and once nothing waits the sign-out goes ahead"],
+  ["so6", signoutLooksScene, "while the Sign out question stands a look signs nothing out: the number follows, and once everything was taken it answers sent"],
   ["so7", signoutBusyScene, "the Sign out question's Sign out signs out while a sign-in is under way"],
   ["so8", signoutFirstBusyScene, "a first press of Sign out while a sign-in is under way cancels it and then does as any press"],
+  ["so9", signoutOffScene, "sync turned off while the Sign out question stands keeps its last number and signs nothing out"],
   ["rs6", offCopyScene, "sync turned off on the person's only computer keeps its work in reach: on again here as the same one place, on a new computer, and here after a Reset; where another holds everything, this one leaves the relay's list"],
   ["rs7", offUnreadScene, "a computer whose own place cannot be read, or whose catalog the other only names, stays on the relay's list as sync turns off"],
   ["rs10", comeBackScene, "a computer that left the relay's list and came back sends its place again, so with the other turned off a new one still finds everything"],
@@ -5354,11 +5373,12 @@ const PLANTS = [
   ["rs4", swap("  if (left === null || storeAsides(storeSeatedWho()).held || (held.indexOf(\"f:\") >= 0 && here.some(n => !isTheSample(path.join(raw, n))))) return \"unknown\"; /* plant:reset-unknown-waits */\n", ""), "not being able to tell taken as nothing waiting"],
   ["rs4", swap("  if (storeSyncing) await storeSyncing.send(Math.max(0, end - Date.now())); /* plant:reset-sends */\n", ""), "what waits not sent before it is judged"],
   ["so1", swap("    sync && (left() === null || left().length) ? storeSendWithin(SIGNOUT_SEND_MS) : null, /* plant:signout-sends */\n", "    null,\n"), "a press of Sign out leaving what has not synced unsent"],
-  ["so6", swap("  return left ? Object.assign({}, signinView(), { unsent: left }) : signinOutNow();\n", "  return signinView();\n"), "a look while the question stands never signs out"],
+  ["so6", swap("  return Object.assign({}, signinView(), waits ? { unsent: waits } : { sent: true });\n", "  return waits ? Object.assign({}, signinView(), { unsent: waits }) : signinOutNow();\n"), "a look signs out by itself"],
+  ["so9", swap("  return Object.assign({}, signinView(), waits ? { unsent: waits } : { sent: true });\n", "  return Object.assign({}, signinView(), { sent: true });\n"), "a look says sent where nothing was"],
   ["so7", swap("  await signinEndBusy(); /* plant:out-ends-signin */\n", ""), "the question's Sign out left waiting on a sign-in"],
   ["so8", swap("  if (!signinOutPress && signinBusy) return signinEndBusy().then(signinOutPressed); /* plant:out-first-busy */\n", ""), "a first press of Sign out doing nothing while a sign-in is under way"],
-  ["so4", swap("  return team.length || !own || own.length ? { team: team.length, own: own && own.length } : null; /* plant:signout-asks */\n", "  return null;\n"), "a sign-out whose send failed asks nothing"],
-  ["so5", swap("  return team.length || !own || own.length ?", "  return team.length || (own && own.length) ?"), "an unknown count of what waits is taken for none"],
+  ["so4", swap("  return q.team || q.own !== 0 ? { team: q.team, own: q.own } : null; /* plant:signout-asks */\n", "  return null;\n"), "a sign-out whose send failed asks nothing"],
+  ["so5", swap("  return q.team || q.own !== 0 ?", "  return q.team || q.own ?"), "an unknown count of what waits is taken for none"],
   ["so2", swap("  if (signinOutPress) signinOutPress.end(); /* plant:out-at-quit */\n", ""), "a quit while a sign-out sends cancels it"],
   ["rs4", swap("read === true && !!who && resetRead === who", "read === true"), "a Confirm taken as read though the shell said nothing of what waits"],
   ["rs6", swap(" return { said: \"stays\" }; /* plant:leave-judged */", " { /* plant:leave-judged */ }"), "sync turned off taking the only copy off the list"],

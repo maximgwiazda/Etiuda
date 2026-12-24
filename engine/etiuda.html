@@ -37986,7 +37986,10 @@ What is typed here stays in this browser.`;
     addEventListener("keydown", onEsc, true);
     look = setInterval(() => signinCall("signinOut", "look").then((v) => {
       if (!v || !look) return;
-      if (v.unsent) b.wrap.querySelector("h3").textContent = signOutAskHead(v.unsent);
+      if (v.sent) {
+        b.close();
+        signinOutPress(true);
+      } else if (v.unsent) b.wrap.querySelector("h3").textContent = signOutAskHead(v.unsent);
       else if (!signinRead(v).signedIn) {
         signinChanged(v, false);
         signinOutRepaint();

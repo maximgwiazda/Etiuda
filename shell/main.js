@@ -13723,16 +13723,28 @@ async function resetLeaveSend() {
 }
 /* WHAT OF THE PERSON'S FOR THE TEAM LEADER THE RELAY HAS NOT TAKEN: the changes each file of this desk's place in the team's mirror
    carries, and an answer to a request for the catalog. */
-function teamWaiting() {
+function teamWaiting() { const now = teamWaitingNow(); return now ? now.items : []; }
+/* The items, the files that hold them and their mirror, or null where nothing can be sent to a team leader. */
+function teamWaitingNow() {
   const ch = relayChannel, me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "", here = relayWorks();
-  if (!ch || !me || typeof ch.tookOf !== "function") return [];
+  if (!ch || !me || typeof ch.tookOf !== "function") return null;
   /* Only what a send would take: the test a reply shared with a teammate passes. */
-  if (!here || here.joining || !teamPinStands(here.team) || ch.mirror !== relayMirrorOf(here.rt)) return [];
-  const L = SyncLib(), file = ch.mirror + ".sent.json", place = "desks/" + me + "/", out = new Set();
+  if (!here || here.joining || !teamPinStands(here.team) || ch.mirror !== relayMirrorOf(here.rt)) return null;
+  const L = SyncLib(), file = ch.mirror + ".sent.json", place = "desks/" + me + "/", out = new Set(), rels = [];
   const read = rel => { try { return fs.readFileSync(path.join(ch.mirror, rel), "utf8"); } catch { return null; } };
-  for (const rel of new Set(Object.keys(L.versionsRead(file)).filter(r => r.startsWith(place)).concat(place + ANSWER_STEM + ".ec")))
-    for (const item of L.waitingItems(file, rel, read(rel), ch.tookOf(rel), null)) out.add(item);
-  return [...out];
+  for (const rel of new Set(Object.keys(L.versionsRead(file)).filter(r => r.startsWith(place)).concat(place + ANSWER_STEM + ".ec"))) {
+    const waits = L.waitingItems(file, rel, read(rel), ch.tookOf(rel), null);
+    if (waits.length) rels.push(rel);
+    for (const item of waits) out.add(item);
+  }
+  return { items: [...out], rels, mirror: ch.mirror };
+}
+/* The relay holds this file of the team's mirror as it is here now, or has its deletion. */
+function teamTook(rel) {
+  const took = relayChannel && relayChannel.tookOf(rel);
+  if (!took || took.owe === true) return false;
+  try { return took.del !== true && took.sha === sha256Hex(fs.readFileSync(path.join(relayChannel.mirror, rel))); }
+  catch (e) { return took.del === true && e.code === "ENOENT"; }
 }
 /* What waits for the team leader, sent now for `ms` at most: cycles of the channel until nothing waits or one takes nothing more. */
 async function teamSendWithin(ms) {
@@ -13756,11 +13768,17 @@ async function teamSendWithin(ms) {
 const SIGNOUT_SEND_MS = 6000;
 let signinOutPress = null, signinOutAsked = "";
 function signinOutSync() { return storeMine() && storeView().on === true ? storeSyncOf() : null; }
-/* What of the person's still waits, `own` null where it cannot be told; null where nothing does. */
+/* What of the person's waits, as the question holds it: the numbers, `own` null where it cannot be told, and the team's items and files. */
+let signinOutStands = null;
+function signinOutCounts() {
+  const q = signinOutStands;
+  return q.team || q.own !== 0 ? { team: q.team, own: q.own } : null; /* plant:signout-asks */
+}
 function signinOutWaiting() {
-  const sync = signinOutSync(), team = teamWaiting(), waits = sync ? sync.waiting() : [];
-  const own = waits && waits.filter(item => team.indexOf(item) < 0);
-  return team.length || !own || own.length ? { team: team.length, own: own && own.length } : null; /* plant:signout-asks */
+  const sync = signinOutSync(), team = teamWaitingNow() || { items: [], rels: [], mirror: "" }, waits = sync ? sync.waiting() : [];
+  const own = waits && waits.filter(item => team.items.indexOf(item) < 0);
+  signinOutStands = { team: team.items.length, own: own && own.length, items: team.items, rels: team.rels, mirror: team.mirror };
+  return signinOutCounts();
 }
 async function signinOutSends() {
   if (signinBusy || !signinState().held || signinAccountKept(signinState()) || resetOthersHere()) return null;
@@ -13794,11 +13812,21 @@ function signinOutPressed() {
   }
   return signinOutPress.said;
 }
-/* While the question stands: what still waits, or the sign-out once nothing does, for the account that was asked. */
+/* While the question stands a look counts and signs nothing out. A number goes to none only where its destination took what was
+   counted; where it cannot be asked or told, the last true number stays. `sent` says every destination took it. */
 function signinOutLook() {
-  if (!signinOutAsked || storeSeatedWho() !== signinOutAsked || signinBusy) return signinView();
-  const left = signinOutWaiting();
-  return left ? Object.assign({}, signinView(), { unsent: left }) : signinOutNow();
+  const q = signinOutStands;
+  if (!q || !signinOutAsked || storeSeatedWho() !== signinOutAsked || signinBusy) return signinView();
+  const team = teamWaitingNow();
+  if (team && (!q.team || team.mirror === q.mirror)) {
+    if (team.items.length) Object.assign(q, { team: team.items.length, items: team.items, rels: [...new Set(q.rels.concat(team.rels))], mirror: team.mirror });
+    else if (q.rels.every(teamTook)) Object.assign(q, { team: 0, items: [], rels: [] }); /* plant:look-team-took */
+  }
+  const sync = signinOutSync(), left = sync ? sync.unsent() : null;
+  if (left && !left.length) q.own = 0;
+  else if (left) q.own = (sync.waiting() || []).filter(item => q.items.indexOf(item) < 0).length || q.own;
+  const waits = signinOutCounts();
+  return Object.assign({}, signinView(), waits ? { unsent: waits } : { sent: true });
 }
 /* A sign-in under way is cancelled, as Cancel does; one past cancelling is waited for this long at most, and then takes nothing. A
    turn of the desk's sets it has begun is let finish. */

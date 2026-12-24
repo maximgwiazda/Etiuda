@@ -1370,7 +1370,7 @@ function signinOutPress(now){
   });
 }
 /* A SIGN OUT WHOSE SEND FAILED ASKS FIRST, at the button pressed, with how many changes wait and for whom; Cancel, Escape and a click
-   beside the question stay signed in. While it stands the number follows what goes through, and the sign-out goes ahead once nothing waits. */
+   beside the question stay signed in. While it stands the number follows what goes through; told that everything was sent, it signs out. */
 const SIGNOUT_ASK="eSignOutAsk", SIGNOUT_LOOK_MS=1000;
 function signOutAskHead(u){
   const team=u.team|0, own=u.own|0;
@@ -1394,8 +1394,10 @@ function signOutAsk(u){
   if(!b) return;
   addEventListener("keydown",onEsc,true);
   look=setInterval(()=>signinCall("signinOut","look").then(v=>{
+    /* An answer that arrives after the question has gone does nothing. */
     if(!v || !look) return;
-    if(v.unsent) b.wrap.querySelector("h3").textContent=signOutAskHead(v.unsent);
+    if(v.sent){ b.close(); signinOutPress(true); }
+    else if(v.unsent) b.wrap.querySelector("h3").textContent=signOutAskHead(v.unsent);
     else if(!signinRead(v).signedIn){ signinChanged(v, false); signinOutRepaint(); }
   }), SIGNOUT_LOOK_MS);
   b.wrap.querySelector('[data-signout="out"]').onclick=()=>{ b.close(); signinOutPress(true); };
