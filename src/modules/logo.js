@@ -17,6 +17,7 @@
      lines to the solid between CROSS_FROM and LINES_TURN, so no frame changes the drawing at once. */
   const LINES_STILL = 200, LINES_TURN = Mark.LINES_FROM, CROSS_FROM = 3 * LINES_TURN;
   const TURN_RATE = 2 * Math.PI * 0.007, MAX_STEP = 1 / 30, PAINT_MS = 50, BOX = 100;
+  const SLOW_MS = 35, SLOW_FRAMES = 3;
 
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const onDark = () => document.documentElement.getAttribute("data-theme") === "dark";
@@ -37,21 +38,23 @@
   }
 
   /* A CANVAS HOLDS THE DEVICE PIXELS OF ITS OWN BOX, as the browser snaps it, and is empty until they are known. It is painted
-     again when they change, and when the theme, a class on the root or the body, or forced colours do. */
+     again when they change, when the theme, a class on the root or the body, or forced colours do, and when a lost context comes
+     back (`again` is then told so). */
   const kept = new Map();
   let watched = false;
   function keep(canvas, again) {
     canvas.width = 0;
     const ro = new ResizeObserver((all) => {
-      const e = all[all.length - 1], real = e.devicePixelContentBoxSize[0], css = e.contentBoxSize[0], r = devicePixelRatio || 1;
-      // a ratio a browser only emulates is missing from its device pixels: more than a snap away, the page's own ratio counts
-      const px = (d, c) => Math.abs(d - c * r) > 1 ? Math.round(c * r) : d;
-      const w = px(real.inlineSize, css.inlineSize), h = px(real.blockSize, css.blockSize);
+      const e = all[all.length - 1], real = (e.devicePixelContentBoxSize || [])[0], css = e.contentBoxSize[0], r = devicePixelRatio || 1;
+      // a ratio a browser only emulates is missing from its device pixels: more than a snap away, or with none given, the page's own ratio counts
+      const px = (side) => real && Math.abs(real[side] - css[side] * r) <= 1 ? real[side] : Math.round(css[side] * r);
+      const w = px("inlineSize"), h = px("blockSize");
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
       again();
     });
-    ro.observe(canvas, { box: "device-pixel-content-box" });
+    try { ro.observe(canvas, { box: "device-pixel-content-box" }); } catch (e) { ro.observe(canvas, { box: "content-box" }); }
+    canvas.oncontextrestored = () => again(true);
     kept.set(canvas, { ro, again });
     if (watched) return;
     watched = true;
@@ -69,24 +72,31 @@
   /* ---- the one clock: the turn starts at rest and advances one capped step a frame, so a window that was hidden goes on
      from where it stopped ---- */
   const clock = { turn: 0, last: null, set: false };
-  let turns = false;
+  let turns = false, held = false, showHeader = () => {};
   const markTurn = () => clock.turn;
   const markTurns = () => turns;
-  /** A turn set from outside is painted as it is on the next frame, not after the repaint's interval and not turned on first. */
-  function setMarkTurn(turn) { clock.turn = turn; clock.last = null; clock.set = true; }
+  /** A turn set from outside is painted on the next frame, not after the repaint's interval: as it is, or turned on by the time since
+      `ms`, the frame it was set for. */
+  function setMarkTurn(turn, ms) { clock.turn = turn; clock.last = ms == null ? null : ms; clock.set = true; }
+  /** Under the opening the header's mark is not seen: held, it asks for no frame and paints nothing, and let go it is painted at once. */
+  function holdHeader(on) { if (held !== !!on) { held = !!on; showHeader(); } }
   function tick(ms) {
-    const dt = clock.set ? 0 : clock.last === null ? 1 / 60 : (ms - clock.last) / 1000;
+    const dt = clock.last !== null ? (ms - clock.last) / 1000 : clock.set ? 0 : 1 / 60;
     clock.turn += TURN_RATE * Math.max(0, Math.min(MAX_STEP, dt));
     clock.last = ms;
   }
 
   /* THE HEADER'S MARK: the solid in the band's ink, turning on the page's frames and repainted every PAINT_MS, only while the
-     page is shown and `still` answers false. Its ink is read when something could have changed it, never in a repaint. */
+     page is shown and `still` answers false. Its ink is read when something could have changed it, never in a repaint. A browser
+     that gives no context shows `picture` in white in its place, standing. */
   function wireHeaderMark(o) {
     const canvas = o.canvas, g = canvas && canvas.getContext ? canvas.getContext("2d") : null;
-    if (!g) return;
+    if (!g) {
+      if (canvas && o.picture) canvas.style.cssText += ';background:url("' + o.picture + '") center/contain no-repeat;filter:brightness(0) invert(1)';
+      return;
+    }
     let ink = null, raf = 0, painted = -Infinity;
-    const draw = () => { if (canvas.width && canvas.height && ink) paint(g, canvas.width, canvas.height, { kind: "solid", turn: clock.turn, colours: ink }); };
+    const draw = () => { if (!held && canvas.width && canvas.height && ink) paint(g, canvas.width, canvas.height, { kind: "solid", turn: clock.turn, colours: ink }); };
     const frame = (ms) => {
       raf = requestAnimationFrame(frame);
       tick(ms);
@@ -98,12 +108,13 @@
     };
     function sync() {
       const still = o.still();
-      turns = !still && !document.hidden;
-      if (turns && !raf) { clock.last = null; raf = requestAnimationFrame(frame); }
+      turns = !still && !document.hidden && !held;
+      if (turns && !raf) { if (!clock.set) clock.last = null; raf = requestAnimationFrame(frame); }
       if (!turns && raf) { cancelAnimationFrame(raf); raf = 0; }
       if (still) { clock.turn = 0; clock.last = null; }
       draw();
     }
+    showHeader = sync;
     document.addEventListener("visibilitychange", sync);
     keep(canvas, () => { ink = inkOf(canvas); sync(); });
   }
@@ -117,9 +128,11 @@
       connectedCallback() {
         const g = this.getContext("2d");
         let was = "";
-        keep(this, () => {
+        if (!g) return;
+        keep(this, (lost) => {
           const w = this.width, h = this.height, dark = onDark(), sys = forced(), now = [w, h, dark, sys].join();
-          if (!w || !h || (now === was && !sys)) return;
+          if (!w || !h) { was = ""; return; }   // hidden, its bitmap is gone: the same size again is painted again
+          if (now === was && !sys && !lost) return;
           was = now;
           paint(g, w, h, { kind: w >= LINES_STILL ? "lines" : "solid", colours: sys ? inkOf(this) : COLOURS[program][dark ? "dark" : "light"], dark });
         });
@@ -129,15 +142,19 @@
   }
 
   /** THE MARK IN THE FLIGHT, over what `ctx` holds. at: x, y, w, h in real pixels, turn, alpha, ink (the header's, as inkOf answers)
-      and inked, 0 to 1, how far the program's colours have become it. */
+      and inked, 0 to 1, how far the program's colours have become it; ratio, the screen's pixels to a point, and gap, the time since the
+      frame before. Once SLOW_FRAMES in a row come later than SLOW_MS the lines are drawn at one pixel a point, for good. */
   function flightMark(program) {
     const one = document.createElement("canvas").getContext("2d"), sum = document.createElement("canvas").getContext("2d");
+    let slow = 0;
     return function (ctx, at) {
-      const x = Math.floor(at.x) - 1, y = Math.floor(at.y) - 1, side = Math.ceil((Math.max(at.w, at.h) + 3) / 64) * 64;
+      if (slow < SLOW_FRAMES) slow = at.gap > SLOW_MS ? slow + 1 : 0;
+      const k = slow >= SLOW_FRAMES && at.w > LINES_TURN && at.ratio > 1 ? 1 / at.ratio : 1;
+      const x = Math.floor(at.x) - 1, y = Math.floor(at.y) - 1, side = Math.ceil((k * Math.max(at.w, at.h) + 3) / 64) * 64;
       for (const g of [one, sum]) if (g.canvas.width !== side) g.canvas.width = g.canvas.height = side;
-      const u = clamp(Math.log(at.w / LINES_TURN) / Math.log(CROSS_FROM / LINES_TURN)), lines = u * u * (3 - 2 * u), dark = onDark(), own = COLOURS[program][dark ? "dark" : "light"];
+      const lines = clamp(Math.log(at.w / LINES_TURN) / Math.log(CROSS_FROM / LINES_TURN)), dark = onDark(), own = COLOURS[program][dark ? "dark" : "light"];
       const parts = [["lines", own, lines * (1 - at.inked)], ["solid", own, (1 - lines) * (1 - at.inked)], ["solid", at.ink, at.inked]].filter((p) => p[2] > 0);
-      const draw = (p) => paint(one, at.w, at.h, { kind: p[0], colours: p[1], turn: at.turn, dark }, at.x - x, at.y - y);
+      const draw = (p) => paint(one, k * at.w, k * at.h, { kind: p[0], colours: p[1], turn: at.turn, dark }, k * (at.x - x), k * (at.y - y));
       let from = one;
       if (parts.length === 1) draw(parts[0]);
       else {
@@ -152,10 +169,10 @@
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = at.alpha;
-      ctx.drawImage(from.canvas, x, y);
+      ctx.drawImage(from.canvas, x, y, side / k, side / k);
       ctx.restore();
     };
   }
 
-  return { TURN_RATE, inkOf, markTurn, markTurns, setMarkTurn, wireHeaderMark, stillMarkHtml, wireStillMarks, flightMark };
+  return { TURN_RATE, inkOf, markTurn, markTurns, setMarkTurn, holdHeader, wireHeaderMark, stillMarkHtml, wireStillMarks, flightMark };
 });

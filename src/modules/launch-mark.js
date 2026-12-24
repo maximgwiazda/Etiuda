@@ -24,9 +24,6 @@ const TIMING = {
 /* THE PAGE IS NEVER LEFT HIDDEN: whatever happens to the frames or to the page's
    ready, the window is given way 1.5 s after the opening would have arrived. A page shown before ready beats one never shown. */
 const FAILSAFE_MS = Math.round(TIMING.ARRIVE * 1000) + 1500;
-/* A gap shorter than a 240 Hz frame is a repeated stamp, not a display frame: counted, it would cap every later
-   step at a few milliseconds and the opening would crawl to the failsafe. */
-const SHORTEST_FRAME_MS = 1000 / 240;
 
 const rgb = (c) => "rgb(" + c.join(",") + ")";
 const cl = (x) => Math.max(0, Math.min(1, x));
@@ -165,14 +162,6 @@ function launchMark(opts) {
   let openingMs = 0;
   let lastFrameTime = t0;
   let framed = false;
-  let frameGap = 1000 / 60;
-  /* The median of the last five counted gaps, from a 60 Hz start. A stall is longer than
-     two of these and longer than a 60 Hz frame, so it is not a sample: sampling it would lift the two-frame cap. */
-  const gapSamples = [frameGap, frameGap, frameGap, frameGap, frameGap];
-  const medianGap = () => {
-    const s = gapSamples.slice().sort((a, b) => a - b);
-    return s[(s.length - 1) >> 1];
-  };
 
   const off = [];
   const on = (el, ev, fn, opt) => {
@@ -215,11 +204,11 @@ function launchMark(opts) {
   }
   // The corner's own ink, which the flight's colours turn into, read once.
   let ink = null, markOn = null;
-  function drawMark(fig, dpr) {
+  function drawMark(fig, dpr, gap) {
     if (!ink) { const tile = brandTile(); ink = tile ? logo.inkOf(tile) : ["#ffffff", "#ffffff"]; }
     if (!markOn) markOn = logo.flightMark(o.app);
     markOn(ctx, { x: (fig.cx - fig.w / 2) * dpr, y: (fig.cy - fig.h / 2) * dpr, w: fig.w * dpr, h: fig.h * dpr,
-      turn: fig.phi, alpha: fig.alpha, ink, inked: fig.ink });
+      turn: fig.phi, alpha: fig.alpha, ink, inked: fig.ink, ratio: dpr, gap });
   }
 
   /* The hand-over (the sheet's e-launch-landed): the veil leaves the band's strip, so from this frame the corner mark
@@ -234,6 +223,7 @@ function launchMark(opts) {
       if (veil.style.removeProperty) veil.style.removeProperty("background-color");
     }
     if (body && body.classList) body.classList.add("e-launch-landed");
+    logo.holdHeader(false);
     if (ctx && canvas && ctx.clearRect) ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
 
@@ -263,6 +253,7 @@ function launchMark(opts) {
     landed = true;
     if (canvas && canvas.remove) canvas.remove();
     if (body && body.classList) body.classList.remove("e-launch-finishing");
+    logo.holdHeader(false);
     lmLanded();
   }
 
@@ -298,9 +289,9 @@ function launchMark(opts) {
       ? 0
       : (currentOpeningFig ? currentOpeningFig.phi : 0);
 
-    logo.setMarkTurn(finalPhi);
+    logo.setMarkTurn(finalPhi, isStillMotion ? null : lastFrameTime);
     const quick = reason === "key" || reason === "click" || reason === "wheel";
-    if (!(quick && finishOnCorner())) landOnCorner();
+    if (!(quick && finishOnCorner())) { landOnCorner(); logo.holdHeader(false); }
 
     const outMs = quick ? LAUNCH_QUICK_MS : (isStillMotion || reason === "still" ? 0 : 350);
     if (outMs === 0) {
@@ -481,19 +472,15 @@ function launchMark(opts) {
     }
   }
 
+  /* TIME DECIDES THE FRAME: after the first each stands where the time does, so a slow computer leaves frames out and
+     never plays the opening slower, into its failsafe. */
   function drawFrame(now) {
     if (state.ended && !finishing) return;
     if (!launchStateRecord.first) launchStateRecord.first = now;
-    const dt = Math.max(0, now - lastFrameTime);
-    if (framed && dt >= SHORTEST_FRAME_MS && dt <= Math.max(2 * frameGap, 1000 / 60) + 1e-4) {
-      gapSamples.push(dt);
-      gapSamples.shift();
-      frameGap = medianGap();
-    }
-    const step = Math.min(dt, 2 * frameGap);
+    const dt = Math.min(Math.max(0, now - lastFrameTime), framed ? Infinity : 1000 / 60);
     framed = true;
     lastFrameTime = Math.max(lastFrameTime, now);
-    openingMs += step;
+    openingMs += dt;
     if (lmK) lmK.ms = openingMs;
     const t = openingMs / 1000;
     const curW = (win && win.innerWidth) || 1280;
@@ -501,7 +488,8 @@ function launchMark(opts) {
     const fig = figureAt(t, curW, curH);
     currentOpeningFig = fig;
 
-    if (t >= TIMING.TURN) logo.setMarkTurn(fig.phi);
+    // landed, the corner turns on by itself on the same frames
+    if (t >= TIMING.TURN && !landed) logo.setMarkTurn(fig.phi, lastFrameTime);
     if (t >= TIMING.LAND) {
       if (finishing) { finished(); return; }
       landOnCorner();
@@ -533,7 +521,7 @@ function launchMark(opts) {
         ctx.globalAlpha = 1;
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawMark(fig, dpr);
+      drawMark(fig, dpr, dt);
     }
 
     if (t >= TIMING.ARRIVE && !state.ended) {
@@ -563,6 +551,7 @@ function launchMark(opts) {
       rafId = win.requestAnimationFrame(renderFrame);
     }
   }
+  logo.holdHeader(true);
   startOpening();
 
   return {

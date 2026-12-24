@@ -3823,7 +3823,7 @@ function launchLab(o) {
   sb.window = sb;
   /* logo.js in the drawing's place: the turn it is handed, and each mark the flight asks for */
   const flown = [];
-  sb.logo = { TURN_RATE: 2 * Math.PI * 0.007, setMarkTurn: turn => { sb.lastTurn = turn; }, inkOf: () => ["#ffffff", "#ffffff"],
+  sb.logo = { TURN_RATE: 2 * Math.PI * 0.007, setMarkTurn: turn => { sb.lastTurn = turn; }, holdHeader: () => {}, inkOf: () => ["#ffffff", "#ffffff"],
     flightMark: app => (c, at) => flown.push(Object.assign({ app }, at)) };
   if (o.open) {
     sb.ssGet = () => null;
@@ -3918,21 +3918,17 @@ function launchMarkTests() {
     got, [["time", 3267], ["time", 3500], ["failsafe", 4750]]);
 
   try {
-    /* A BUSY PAGE GIVES FEW FRAMES: each moves the arrival on by at most two display frames. */
-    const starve = every => {
-      const L = launchLab(), h = L.launch(); L.frame(0); L.timersTo(50); L.ready();
-      let most = 0;
-      for (let t = 10; t <= 3000 && !h.reason; t += 10) {
-        const was = L.k() ? L.k().ms : 0;
-        if (t % every < 10) L.frame(t); else L.timersTo(t);
-        if (was < 2900 && L.k()) most = Math.max(most, L.k().ms - was);
-      }
-      return most;
+    /* TIME DECIDES THE FRAME: a slow computer leaves frames out and never plays the flight slower. */
+    const runs = every => {
+      const L = launchLab(), h = L.launch(); L.ready();
+      let off = 0;
+      for (let t = 0; t <= 6000 && !h.ended; t += every) { L.frame(t); if (L.k() && L.k().ms < 2900) off = Math.max(off, Math.abs(L.k().ms - t)); }
+      return [h.reason, off < 1e-6, L.now() <= 3250 + every];
     };
-    got = [starve(300) <= 2000 / 60 + 1e-9, starve(1000 / 60) <= 2000 / 60 + 1e-9];
+    got = [runs(1000 / 60), runs(64), runs(300)];
   } catch (e) { got = "the lab threw: " + e.message; }
-  eq("with a frame only every 300 ms each frame moves the flight on by at most two display frames",
-    got, [true, true]);
+  eq("the opening takes its real time at 60 frames a second, at a frame every 64 ms and at one every 300 ms, and ends by its clock, never by the failsafe",
+    got, [["time", true, true], ["time", true, true], ["time", true, true]]);
 
   try {
     const L = launchLab(); L.timersTo(300);
@@ -3941,13 +3937,13 @@ function launchMarkTests() {
     const first = k.ms;
     L.frame(800);
     const after = k.ms;
-    got = [first, after <= 2000 / 60 + 1e-9];
+    got = [first, after];
   } catch (e) { got = "the lab threw: " + e.message; }
-  eq("a first frame stamped before the launch with a stall behind it carries the flight no further than two display frames",
-    got, [0, true]);
+  eq("the clock starts with the first frame, one stamped before the launch at the launch, and the frame after a stall stands where the time does",
+    got, [0, 500]);
 
   try {
-    /* A MACHINE WITH STALLS: landing comes later than 2.90 s wall clock and still sits on the header's mark (centre within 1 px). */
+    /* A MACHINE WITH STALLS: the landing keeps its time, 2.90 s, and sits on the header's mark (centre within 1 px). */
     const L = launchLab();
     const brand = L.el("canvas", { left: 14, top: 6, width: 25, height: 25 }); brand.className = "brand-tile";
     L.doc.body.appendChild(brand);
@@ -3959,18 +3955,12 @@ function launchMarkTests() {
     L.play(2000);
     L.frame(2400);
     L.play(2900);
-    const stateAt2900 = L.sb.window.__launchOpeningState ? L.sb.window.__launchOpeningState() : null;
-    const distAt2900 = stateAt2900 ? Math.hypot(stateAt2900.cx - target.cx, stateAt2900.cy - target.cy) : 0;
-    const notLandedYet = distAt2900 > 1.0;
-    while (!h.reason && L.k() && L.k().ms < 2900 && L.now() < 5000) {
-      L.frame(L.now() + 1000 / 60);
-    }
-    const landWallTime = L.now();
-    const stateAtLand = L.sb.window.__launchOpeningState ? L.sb.window.__launchOpeningState() : null;
-    const distAtLand = stateAtLand ? Math.hypot(stateAtLand.cx - target.cx, stateAtLand.cy - target.cy) : 999;
-    got = [notLandedYet, landWallTime > 2900, distAtLand <= 1.0];
+    const at = () => { const s = L.sb.window.__launchOpeningState(); return Math.hypot(s.cx - target.cx, s.cy - target.cy); };
+    const before = at();
+    L.frame(2901);
+    got = [Math.abs(L.k().ms - 2901) < 1e-6, before > 0, at() <= 1];
   } catch (e) { got = "the lab threw: " + e.message; }
-  eq("the landing on the header's mark on a machine with stalls (the landing comes later and still sits on the mark, centre within 1 px)",
+  eq("the landing on the header's mark on a machine with stalls (it comes at its time and sits on the mark, centre within 1 px)",
     got, [true, true, true]);
 
   try {

@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const EXPECTED = 15;
+const EXPECTED = 20;
 const DT = 1000 / 60, SETTLE = 400, WINDOW = 1700;
 
 let asserted = 0, failed = 0;
@@ -59,7 +59,7 @@ function makeLab(theme) {
     requestAnimationFrame: fn => { frames.push({ id: ++seq, fn }); return seq; },
     cancelAnimationFrame: id => { frames = frames.filter(f => f.id !== id); },
     MutationObserver: class { constructor(cb) { this.cb = cb; } observe(t, o) { lab.mos.push({ cb: this.cb, t, names: o.attributeFilter }); } disconnect() {} },
-    ResizeObserver: class { constructor(cb) { this.cb = cb; } observe(t, o) { lab.ros.push({ cb: this.cb, t, box: o && o.box, me: this }); } disconnect() { lab.ros = lab.ros.filter(r => r.me !== this); } }
+    ResizeObserver: class { constructor(cb) { this.cb = cb; } observe(t, o) { if (lab.refuses && o && o.box === "device-pixel-content-box") throw new TypeError("not a box"); lab.ros.push({ cb: this.cb, t, box: o && o.box, me: this }); } disconnect() { lab.ros = lab.ros.filter(r => r.me !== this); } }
   };
   sb.self = sb;
   sb.EtiudaMark = { LINES_FROM: 80, paintMark: (g, o) => lab.paints.push(Object.assign({ m: g.m, on: g.canvas, at: sb.EtiudaLogo.markTurn(), t: lab.t }, o)) };
@@ -161,6 +161,38 @@ small.disconnectedCallback(); big.disconnectedCallback();
 check(under === "solid" && from === "lines" && wide.join() === "lines,280" && st.ros.length === 0,
   "441l it is fine lines from 200 real pixels and the solid under them, counted in real pixels, and lets its box go when it leaves the page");
 
+const gone = makeLab();
+gone.logo.wireStillMarks("studio");
+const seen = gone.make(); gone.box(seen, 200, 200); gone.box(seen, 0, 0); gone.zero();
+gone.box(seen, 200, 200);
+const back = gone.paints.length;
+if (seen.oncontextrestored) seen.oncontextrestored();
+check(back === 1 && gone.paints.length === 2 && last(gone).kind === "lines",
+  "441n a still mark hidden and shown again at the size it had is painted again (" + back + "), and once more when a lost context comes back (" + gone.paints.length + ")");
+
+const old = makeLab(); old.refuses = true; old.sb.devicePixelRatio = 1.5;
+let threw = "";
+try { old.logo.wireHeaderMark({ canvas: old.canvas, still: () => true }); } catch (e) { threw = e.message; }
+old.ros.forEach(r => r.cb([{ contentBoxSize: [{ inlineSize: 25, blockSize: 25 }] }]));
+check(!threw && old.ros.length === 1 && old.ros[0].box === "content-box" && old.canvas.w === 38 && last(old).px === 38,
+  "441o a browser that refuses the device pixels' box gives the plain one, and the bitmap is that at the page's own ratio: " + (threw || old.canvas.w));
+
+const kept = headerLab();
+kept.logo.holdHeader && kept.logo.holdHeader(true);
+kept.zero();
+for (let i = 1; i <= 30; i++) { kept.logo.setMarkTurn(i / 100, kept.t); kept.play(DT); }
+kept.attr(kept.body, "class");
+const under0 = [kept.paints.length, kept.waiting()];
+kept.logo.holdHeader && kept.logo.holdHeader(false);
+const handed = [kept.paints.length, last(kept).turn];
+kept.play(DT); const next = kept.logo.markTurn() - 0.3;
+check(under0.join() === "0,0" && handed.join() === "1,0.3" && Math.abs(next - 2 * Math.PI * 0.007 * 2 * DT / 1000) < 1e-9,
+  "441p under the opening the header's mark paints nothing and asks for no frame (" + under0 + "), and the hand-over paints it at once at the turn it was given, which goes on by the time that passed");
+
+const none = makeLab(), blind = Object.assign(new none.Canvas(), { style: { cssText: "" }, getContext: () => null });
+none.logo.wireHeaderMark({ canvas: blind, still: () => false, picture: "data:image/svg+xml,x" });
+check(blind.style.cssText.includes('url("data:image/svg+xml,x")') && none.waiting() === 0, "441q with no drawing context the header's mark is the picture it was given, standing");
+
 /* The flight, a frame at each size: what is drawn, at what share, and how the shares are laid together. */
 const fl = makeLab(), fly = fl.logo.flightMark("desk"), onto = new fl.Canvas().getContext();
 const shot = (w, inked) => {
@@ -175,6 +207,12 @@ const legs = [shot(450, 0), shot(240, 0), shot(80 * Math.sqrt(3), 0), shot(80, 0
 check(legs.map(l => l.of).join(" | ") === "lines own 1 | lines own 1 | lines own 0.5, solid own 0.5 | solid own 1 | solid own 0.75, solid ink 0.25 | solid ink 1" && legs.every(l => l.ok),
   "441m in the flight the mark is fine lines from 240 real pixels, the solid under 80, both by shares between, and becomes the header's ink by shares, added up on a canvas its own size: "
   + legs.map(l => l.of).join(" | "));
+
+const sl = makeLab(), slow = sl.logo.flightMark("desk"), under2 = new sl.Canvas().getContext();
+const at = (w, gap) => { sl.paints = []; slow(under2, { x: 0, y: 0, w, h: w, turn: 0, alpha: 1, ink: ["#ffffff", "#ffffff"], inked: 0, ratio: 1.5, gap }); return sl.paints.map(p => p.kind + " " + p.px).join(); };
+const pace = [at(450, 60), at(450, 60), at(450, 16), at(450, 60), at(450, 60), at(450, 60), at(450, 16), at(60, 60)];
+check(pace.join(" | ") === "lines 450 | lines 450 | lines 450 | lines 450 | lines 450 | lines 300 | lines 300 | solid 60",
+  "441r after three frames in a row over 35 ms the flight's lines are drawn at one pixel a point, and the solid stays at the screen's own: " + pace.join(" | "));
 
 /* The page: one header mark, the still marks where they belong, and nothing left of a mark drawn in markup. */
 createRequire(import.meta.url)("./engine.js").ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */

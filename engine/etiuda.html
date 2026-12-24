@@ -6147,6 +6147,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
         };
         const LINES_STILL = 200, LINES_TURN = Mark.LINES_FROM, CROSS_FROM = 3 * LINES_TURN;
         const TURN_RATE = 2 * Math.PI * 7e-3, MAX_STEP = 1 / 30, PAINT_MS = 50, BOX = 100;
+        const SLOW_MS = 35, SLOW_FRAMES = 3;
         const clamp = (x) => Math.max(0, Math.min(1, x));
         const onDark = () => document.documentElement.getAttribute("data-theme") === "dark";
         const forced = () => typeof matchMedia === "function" && matchMedia("(forced-colors: active)").matches;
@@ -6166,14 +6167,19 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
         function keep(canvas, again) {
           canvas.width = 0;
           const ro = new ResizeObserver((all2) => {
-            const e = all2[all2.length - 1], real = e.devicePixelContentBoxSize[0], css = e.contentBoxSize[0], r = devicePixelRatio || 1;
-            const px2 = (d, c) => Math.abs(d - c * r) > 1 ? Math.round(c * r) : d;
-            const w = px2(real.inlineSize, css.inlineSize), h = px2(real.blockSize, css.blockSize);
+            const e = all2[all2.length - 1], real = (e.devicePixelContentBoxSize || [])[0], css = e.contentBoxSize[0], r = devicePixelRatio || 1;
+            const px2 = (side) => real && Math.abs(real[side] - css[side] * r) <= 1 ? real[side] : Math.round(css[side] * r);
+            const w = px2("inlineSize"), h = px2("blockSize");
             if (canvas.width !== w) canvas.width = w;
             if (canvas.height !== h) canvas.height = h;
             again();
           });
-          ro.observe(canvas, { box: "device-pixel-content-box" });
+          try {
+            ro.observe(canvas, { box: "device-pixel-content-box" });
+          } catch (e) {
+            ro.observe(canvas, { box: "content-box" });
+          }
+          canvas.oncontextrestored = () => again(true);
           kept.set(canvas, { ro, again });
           if (watched) return;
           watched = true;
@@ -6188,25 +6194,35 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
           kept.delete(canvas);
         }
         const clock = { turn: 0, last: null, set: false };
-        let turns = false;
+        let turns = false, held2 = false, showHeader = () => {
+        };
         const markTurn = () => clock.turn;
         const markTurns = () => turns;
-        function setMarkTurn(turn) {
+        function setMarkTurn(turn, ms) {
           clock.turn = turn;
-          clock.last = null;
+          clock.last = ms == null ? null : ms;
           clock.set = true;
         }
+        function holdHeader(on) {
+          if (held2 !== !!on) {
+            held2 = !!on;
+            showHeader();
+          }
+        }
         function tick2(ms) {
-          const dt = clock.set ? 0 : clock.last === null ? 1 / 60 : (ms - clock.last) / 1e3;
+          const dt = clock.last !== null ? (ms - clock.last) / 1e3 : clock.set ? 0 : 1 / 60;
           clock.turn += TURN_RATE * Math.max(0, Math.min(MAX_STEP, dt));
           clock.last = ms;
         }
         function wireHeaderMark(o) {
           const canvas = o.canvas, g = canvas && canvas.getContext ? canvas.getContext("2d") : null;
-          if (!g) return;
+          if (!g) {
+            if (canvas && o.picture) canvas.style.cssText += ';background:url("' + o.picture + '") center/contain no-repeat;filter:brightness(0) invert(1)';
+            return;
+          }
           let ink = null, raf = 0, painted = -Infinity;
           const draw = () => {
-            if (canvas.width && canvas.height && ink) paint(g, canvas.width, canvas.height, { kind: "solid", turn: clock.turn, colours: ink });
+            if (!held2 && canvas.width && canvas.height && ink) paint(g, canvas.width, canvas.height, { kind: "solid", turn: clock.turn, colours: ink });
           };
           const frame = (ms) => {
             raf = requestAnimationFrame(frame);
@@ -6219,9 +6235,9 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
           };
           function sync() {
             const still = o.still();
-            turns = !still && !document.hidden;
+            turns = !still && !document.hidden && !held2;
             if (turns && !raf) {
-              clock.last = null;
+              if (!clock.set) clock.last = null;
               raf = requestAnimationFrame(frame);
             }
             if (!turns && raf) {
@@ -6234,6 +6250,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
             }
             draw();
           }
+          showHeader = sync;
           document.addEventListener("visibilitychange", sync);
           keep(canvas, () => {
             ink = inkOf(canvas);
@@ -6247,9 +6264,14 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
             connectedCallback() {
               const g = this.getContext("2d");
               let was = "";
-              keep(this, () => {
+              if (!g) return;
+              keep(this, (lost) => {
                 const w = this.width, h = this.height, dark = onDark(), sys = forced(), now = [w, h, dark, sys].join();
-                if (!w || !h || now === was && !sys) return;
+                if (!w || !h) {
+                  was = "";
+                  return;
+                }
+                if (now === was && !sys && !lost) return;
                 was = now;
                 paint(g, w, h, { kind: w >= LINES_STILL ? "lines" : "solid", colours: sys ? inkOf(this) : COLOURS[program][dark ? "dark" : "light"], dark });
               });
@@ -6261,12 +6283,15 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
         }
         function flightMark(program) {
           const one = document.createElement("canvas").getContext("2d"), sum = document.createElement("canvas").getContext("2d");
+          let slow = 0;
           return function(ctx, at) {
-            const x = Math.floor(at.x) - 1, y = Math.floor(at.y) - 1, side = Math.ceil((Math.max(at.w, at.h) + 3) / 64) * 64;
+            if (slow < SLOW_FRAMES) slow = at.gap > SLOW_MS ? slow + 1 : 0;
+            const k = slow >= SLOW_FRAMES && at.w > LINES_TURN && at.ratio > 1 ? 1 / at.ratio : 1;
+            const x = Math.floor(at.x) - 1, y = Math.floor(at.y) - 1, side = Math.ceil((k * Math.max(at.w, at.h) + 3) / 64) * 64;
             for (const g of [one, sum]) if (g.canvas.width !== side) g.canvas.width = g.canvas.height = side;
-            const u = clamp(Math.log(at.w / LINES_TURN) / Math.log(CROSS_FROM / LINES_TURN)), lines = u * u * (3 - 2 * u), dark = onDark(), own = COLOURS[program][dark ? "dark" : "light"];
+            const lines = clamp(Math.log(at.w / LINES_TURN) / Math.log(CROSS_FROM / LINES_TURN)), dark = onDark(), own = COLOURS[program][dark ? "dark" : "light"];
             const parts2 = [["lines", own, lines * (1 - at.inked)], ["solid", own, (1 - lines) * (1 - at.inked)], ["solid", at.ink, at.inked]].filter((p) => p[2] > 0);
-            const draw = (p) => paint(one, at.w, at.h, { kind: p[0], colours: p[1], turn: at.turn, dark }, at.x - x, at.y - y);
+            const draw = (p) => paint(one, k * at.w, k * at.h, { kind: p[0], colours: p[1], turn: at.turn, dark }, k * (at.x - x), k * (at.y - y));
             let from = one;
             if (parts2.length === 1) draw(parts2[0]);
             else {
@@ -6284,11 +6309,11 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
             ctx.save();
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.globalAlpha = at.alpha;
-            ctx.drawImage(from.canvas, x, y);
+            ctx.drawImage(from.canvas, x, y, side / k, side / k);
             ctx.restore();
           };
         }
-        return { TURN_RATE, inkOf, markTurn, markTurns, setMarkTurn, wireHeaderMark, stillMarkHtml, wireStillMarks, flightMark };
+        return { TURN_RATE, inkOf, markTurn, markTurns, setMarkTurn, holdHeader, wireHeaderMark, stillMarkHtml, wireStillMarks, flightMark };
       });
     }
   });
@@ -38204,7 +38229,6 @@ What is typed here stays in this browser.`;
     ARRIVE: 3.25
   };
   var FAILSAFE_MS = Math.round(TIMING.ARRIVE * 1e3) + 1500;
-  var SHORTEST_FRAME_MS = 1e3 / 240;
   var rgb = (c) => "rgb(" + c.join(",") + ")";
   var cl = (x) => Math.max(0, Math.min(1, x));
   var ease = (x) => {
@@ -38332,12 +38356,6 @@ What is typed here stays in this browser.`;
     let openingMs = 0;
     let lastFrameTime = t0;
     let framed = false;
-    let frameGap = 1e3 / 60;
-    const gapSamples = [frameGap, frameGap, frameGap, frameGap, frameGap];
-    const medianGap = () => {
-      const s = gapSamples.slice().sort((a, b) => a - b);
-      return s[s.length - 1 >> 1];
-    };
     const off = [];
     const on = (el, ev, fn, opt) => {
       if (el && el.addEventListener) {
@@ -38374,7 +38392,7 @@ What is typed here stays in this browser.`;
       return onPixel(stripAt);
     }
     let ink = null, markOn = null;
-    function drawMark(fig, dpr) {
+    function drawMark(fig, dpr, gap2) {
       if (!ink) {
         const tile = brandTile();
         ink = tile ? logo.inkOf(tile) : ["#ffffff", "#ffffff"];
@@ -38388,7 +38406,9 @@ What is typed here stays in this browser.`;
         turn: fig.phi,
         alpha: fig.alpha,
         ink,
-        inked: fig.ink
+        inked: fig.ink,
+        ratio: dpr,
+        gap: gap2
       });
     }
     let landed = false;
@@ -38401,6 +38421,7 @@ What is typed here stays in this browser.`;
         if (veil.style.removeProperty) veil.style.removeProperty("background-color");
       }
       if (body && body.classList) body.classList.add("e-launch-landed");
+      logo.holdHeader(false);
       if (ctx && canvas && ctx.clearRect) ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
     let finishing = false;
@@ -38426,6 +38447,7 @@ What is typed here stays in this browser.`;
       landed = true;
       if (canvas && canvas.remove) canvas.remove();
       if (body && body.classList) body.classList.remove("e-launch-finishing");
+      logo.holdHeader(false);
       lmLanded();
     }
     function giveWay(reason) {
@@ -38455,9 +38477,12 @@ What is typed here stays in this browser.`;
         rafId = 0;
       }
       const finalPhi = isStillMotion ? 0 : currentOpeningFig ? currentOpeningFig.phi : 0;
-      logo.setMarkTurn(finalPhi);
+      logo.setMarkTurn(finalPhi, isStillMotion ? null : lastFrameTime);
       const quick = reason === "key" || reason === "click" || reason === "wheel";
-      if (!(quick && finishOnCorner())) landOnCorner();
+      if (!(quick && finishOnCorner())) {
+        landOnCorner();
+        logo.holdHeader(false);
+      }
       const outMs = quick ? LAUNCH_QUICK_MS : isStillMotion || reason === "still" ? 0 : 350;
       if (outMs === 0) {
         if (body && body.classList) {
@@ -38664,23 +38689,17 @@ What is typed here stays in this browser.`;
     function drawFrame(now) {
       if (state.ended && !finishing) return;
       if (!launchStateRecord.first) launchStateRecord.first = now;
-      const dt = Math.max(0, now - lastFrameTime);
-      if (framed && dt >= SHORTEST_FRAME_MS && dt <= Math.max(2 * frameGap, 1e3 / 60) + 1e-4) {
-        gapSamples.push(dt);
-        gapSamples.shift();
-        frameGap = medianGap();
-      }
-      const step = Math.min(dt, 2 * frameGap);
+      const dt = Math.min(Math.max(0, now - lastFrameTime), framed ? Infinity : 1e3 / 60);
       framed = true;
       lastFrameTime = Math.max(lastFrameTime, now);
-      openingMs += step;
+      openingMs += dt;
       if (lmK) lmK.ms = openingMs;
       const t2 = openingMs / 1e3;
       const curW = win && win.innerWidth || 1280;
       const curH = win && win.innerHeight || 880;
       const fig = figureAt(t2, curW, curH);
       currentOpeningFig = fig;
-      if (t2 >= TIMING.TURN) logo.setMarkTurn(fig.phi);
+      if (t2 >= TIMING.TURN && !landed) logo.setMarkTurn(fig.phi, lastFrameTime);
       if (t2 >= TIMING.LAND) {
         if (finishing) {
           finished();
@@ -38710,7 +38729,7 @@ What is typed here stays in this browser.`;
           ctx.globalAlpha = 1;
         }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawMark(fig, dpr);
+        drawMark(fig, dpr, dt);
       }
       if (t2 >= TIMING.ARRIVE && !state.ended) {
         waitReady.then(() => giveWay("time"));
@@ -38739,6 +38758,7 @@ What is typed here stays in this browser.`;
         rafId = win.requestAnimationFrame(renderFrame);
       }
     }
+    logo.holdHeader(true);
     startOpening();
     return {
       giveWay,
@@ -53989,7 +54009,7 @@ What is typed here stays in this browser.`;
     watchSystemTheme();
     watchSystemGlass();
     wireStill();
-    logo.wireHeaderMark({ canvas: document.querySelector(".brand-tile"), still: mgReduceMotion });
+    logo.wireHeaderMark({ canvas: document.querySelector(".brand-tile"), still: mgReduceMotion, picture: (document.querySelector('link[rel="icon"]') || {}).href });
     logo.wireStillMarks("desk");
     try {
       fillProseIcons(document);

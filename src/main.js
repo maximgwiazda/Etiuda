@@ -331,7 +331,7 @@ function boot(){
   // The quiet switch on the root, and the watch on the system's own
   motion.wireStill();
   // The header's mark turns unless a quiet switch holds it, and the marks that stand still paint themselves
-  theLogo.logo.wireHeaderMark({canvas:document.querySelector(".brand-tile"), still:motion.mgReduceMotion});
+  theLogo.logo.wireHeaderMark({canvas:document.querySelector(".brand-tile"), still:motion.mgReduceMotion, picture:(document.querySelector('link[rel="icon"]')||{}).href});
   theLogo.logo.wireStillMarks("desk");
 
   // Fills the icon slots in the document's static prose.
