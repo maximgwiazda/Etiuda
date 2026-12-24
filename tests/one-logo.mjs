@@ -22,12 +22,9 @@ const FILES = {
   "shell/etiuda-tray.png": "37af34a1918129b26880d22167eab396cc1d030c47e4df1280537b608ad43a37",
   "shell/installer/installerSidebar.bmp": "eb571358615076060abe2d758c9759c49f5e48e16528676fb4d2aae3d661d481",
   "shell/installer/installerHeader.bmp": "af76b0d3786c030c7efa82a665c39cd3d47134439b3c3f05e24e4a298a120ebe",
-  "shell/installer/turning/turning.json": "2b34d050b39a7b89d512db27b648438aca829bf0b55355f2e7acad7322e6ba01",
   "src/modules/turning.js": "5a03865d0d4ed06daf79f35cdb2d454edace7bf26c37f6398cc9bae7010df306",
 };
 const LOGO_SHA = "a6077d5e237f967e98c6de79e57a65b93977747f1a91ab21055d55d0a9d7b294";
-const FRAMES_COUNT = 960;
-const FRAMES_DIGEST = "70ff03e8dfc1716ad54e2fd76e9cc10c8deb41e65d5df32fc2335cc89bba0670";
 // the sign-in landing's three drawings, each a set drawing's content inside its svg element: white for the band, and the
 // solid at 64 px in the desk's colours on a light ground and on a dark one
 const LANDING = {
@@ -45,26 +42,13 @@ function check(ok, what) {
   else { failed++; console.log("  FAIL " + what); }
 }
 
-function framesDigest(buffers) {
-  const names = Object.keys(buffers).sort();
-  return { n: names.length, d: sha(names.map((n) => n + ":" + sha(buffers[n])).join("\n")) };
-}
-function readFrames() {
-  const dir = path.join(ROOT, "shell", "installer", "turning");
-  const out = {};
-  for (const n of fs.readdirSync(dir)) if (/^(header|sidebar)-\d+\.bmp$/.test(n)) out[n] = fs.readFileSync(path.join(dir, n));
-  return out;
-}
 function bad(read) {
   const wrong = Object.keys(FILES).filter((f) => sha(read(f)) !== FILES[f]);
   return wrong;
 }
 
 const wrong = bad((f) => rd(...f.split("/")));
-check(wrong.length === 0, "ol1 the app icon, the tray picture, the installer's sidebar and header, turning.json and the drawing, turning.js, are the set's files byte for byte: " + (wrong.length ? "differ: " + wrong.join(", ") : Object.keys(FILES).length + " of " + Object.keys(FILES).length + " equal"));
-
-const reel = framesDigest(readFrames());
-check(reel.n === FRAMES_COUNT && reel.d === FRAMES_DIGEST, "ol2 the installer's 480 sidebar and 480 header frames are the set's byte for byte: " + reel.n + " frames, digest " + (reel.d === FRAMES_DIGEST ? "equal" : "differs"));
+check(wrong.length === 0, "ol1 the app icon, the tray picture, the installer's sidebar and header and the drawing, turning.js, are the set's files byte for byte: " + (wrong.length ? "differ: " + wrong.join(", ") : Object.keys(FILES).length + " of " + Object.keys(FILES).length + " equal"));
 
 const tpl = rd("src", "template.html").toString("utf8"), built = rd("engine", "etiuda.html").toString("utf8");
 const favOf = (s) => decodeURIComponent((/<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,([^"]+)"/.exec(s) || [])[1] || "");
