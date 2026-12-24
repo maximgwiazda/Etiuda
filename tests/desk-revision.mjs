@@ -251,7 +251,7 @@ async function flagRuns() {
   await load(page, without(catalog(13, { "c-a": [THEIRS, BASE["c-a"][1]] }, ["c-w"])));
   await settle();
   const first = await said(), line = await page.evaluate(() => Array.from(document.querySelectorAll("#eRevNews .e-rv-lost")).map(n => n.textContent));
-  check(JSON.stringify(line) === JSON.stringify(["Removed, and flagged by you: \u201cReply c-n\u201d."]),
+  check(JSON.stringify(line) === JSON.stringify(["Removed replies you had flagged: \u201cReply c-n\u201d."]),
     "f1 the bubble names the flagged reply the revision removed, and not the one it only retired", { first, line });
   await page.evaluate(() => { document.querySelector('#eRevNews [data-rv-act="0"]').click(); });
   await load(page, without(catalog(14, { "c-a": [THEIRS2, BASE["c-a"][1]] }, ["c-w"])));

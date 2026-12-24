@@ -94,7 +94,7 @@ function rowsHtml(news,card,live,o){
       +(mine ? "<small>"+esc(t("Your own wording stays in use."))+"</small>" : "")+"</"+(go ? "button" : "div")+"></li>";
   };
   return '<ul class="e-rv-list">'+list.map(row).join("")+"</ul>"
-    +named(t("Withdrawn, and used here: {NAMES}."),lost)+named(t("Removed, and flagged by you: {NAMES}."),flagged);
+    +named(t("Withdrawn, and used here: {NAMES}."),lost)+named(t("Removed replies you had flagged: {NAMES}."),flagged);
 }
 /* What this desk keeps of the agent's own, and only where there is something to keep. */
 function keptHtml(){

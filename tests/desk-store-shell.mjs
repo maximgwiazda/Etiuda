@@ -2625,13 +2625,13 @@ async function conflictOpenedScene(src) {
   if (typeof told !== "function" || !sync) return { ok: false, detail: brief({ channel: typeof told, sync: !!sync }) };
   const C1 = "k:e3f9a1~Pack#edits/c1", keptDir = path.join(UD, "store", "kept");
   const entry = t => keptEntry(UD, sync, C1, t, "the earlier " + t);
-  entry(1);
+  const one = entry(1), drawn = [{ item: C1, by: one.by, t: 1 }];
   const copy = path.join(keptDir, fs.readdirSync(keptDir)[0]), was = fs.readFileSync(copy, "utf8");
   const first = T.storeView().line;
   const other = { returnValue: "unset", senderFrame: { parent: null, url: "https://elsewhere.test/" } };
-  told(other, [{ item: C1, t: 1 }]);
+  told(other, drawn);
   const stranger = T.storeView().line;
-  told(e, [{ item: C1, t: 1 }]);
+  told(e, drawn);
   const after = T.storeView().line;
   let disk = null;
   try { disk = JSON.parse(fs.readFileSync(path.join(UD, "store", "sync.json"), "utf8")); } catch { disk = null; }

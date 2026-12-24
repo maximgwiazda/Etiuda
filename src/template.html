@@ -5082,7 +5082,9 @@ button.e-rv-row:hover,button.e-rv-row:focus-visible{background:rgba(0,0,0,.16);o
 .e-sync-what{flex:1 1 auto;min-width:0}
 .e-sync-kept .e-sync-name{display:block;overflow:hidden;white-space:nowrap;font-size:13.5px;color:var(--bub-ink)}
 .e-sync-note{display:block;font-size:13px;color:var(--bub-dim)}
-.e-sync-kept .btn{flex:none;white-space:nowrap}
+.e-sync-kept .btn{flex:none;white-space:nowrap;display:grid;justify-items:center}
+.e-sync-kept .btn>span{grid-area:1/1}
+.e-sync-kept .btn>.e-sync-off{visibility:hidden}
 .e-offer .ec-what{margin:0 0 8px;font-size:13.5px;color:var(--bub-ink)}
 .e-offer .ec-counts{font:12px var(--mono);color:var(--bub-dim);margin-top:2px}
 .e-offer .ec-ed{font-size:12px;color:var(--bub-dim)}

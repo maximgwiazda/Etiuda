@@ -153,8 +153,10 @@ function entryOf(e) {
   if (!plain(e) || !(e.h === null || HEX64.test(String(e.h))) || !ID_RE.test(String(e.by)) || !Number.isSafeInteger(e.t) || e.t < 0) return null;
   const seen = {};
   for (const k of Object.keys(plain(e.seen) ? e.seen : {})) if (ID_RE.test(k) && Number.isSafeInteger(e.seen[k])) seen[k] = e.seen[k];
-  return { h: e.h, by: e.by, t: e.t, seen };
+  return Object.assign({ h: e.h, by: e.by, t: e.t, seen }, picked(e));
 }
+/* An entry a press made says whether it put an older version in use or the newest one; a write says nothing. */
+const picked = e => (e.pick === "older" || e.pick === "newer" ? { pick: e.pick } : {});
 /* Another computer's sync file as read from the mirror, or null: {by, items: {item: entry with v for a key}}. */
 function syncRead(text, by) {
   let j = null;
@@ -177,7 +179,7 @@ function syncText(me, ledger, local) {
   const items = {};
   for (const item of Object.keys(ledger).sort()) {
     const e = ledger[item];
-    items[item] = Object.assign({ h: e.h, by: e.by, t: e.t, seen: e.seen }, item.startsWith("k:") && e.h !== null && has(local, item) ? { v: local[item] } : {});
+    items[item] = Object.assign({ h: e.h, by: e.by, t: e.t, seen: e.seen }, picked(e), item.startsWith("k:") && e.h !== null && has(local, item) ? { v: local[item] } : {});
   }
   return JSON.stringify({ kind: SYNC_KIND, format: 1, by: me, items });
 }
@@ -354,7 +356,7 @@ function mergeOnce(o) {
       if (v === undefined) continue; /* its bytes have not arrived yet: the next merge takes it, and lets go what it overtakes */
       if (v !== null && clash(item)) { keepAside(item, win, v); continue; } /* plant:fold-kept */
       settled(item, win); /* plant:settled-arrived */
-      ledger[item] = { h: win.h, by: win.by, t: win.t, seen: maxSeen(unionSeen(...all.filter(e => !same(e, win) && e.by !== win.by)), win.seen) }; /* plant:seen-max */
+      ledger[item] = Object.assign({ h: win.h, by: win.by, t: win.t, seen: maxSeen(unionSeen(...all.filter(e => !same(e, win) && e.by !== win.by)), win.seen) }, picked(win)); /* plant:seen-max */
       put(item, v);
       continue;
     }
@@ -365,7 +367,7 @@ function mergeOnce(o) {
       const v = valueOf(stay, item);
       if (v === undefined) continue;
       if (v !== null && clash(item)) { keepAside(item, stay, v); continue; }
-      ledger[item] = { h: stay.h, by: stay.by, t: stay.t, seen: Object.assign({}, stay.seen) };
+      ledger[item] = Object.assign({ h: stay.h, by: stay.by, t: stay.t, seen: Object.assign({}, stay.seen) }, picked(stay));
       put(item, v);
     }
     /* A version kept before is let go once its own writer has overtaken it (or this computer took it), so a conflict renewed round after
@@ -671,7 +673,7 @@ function createStoreSync(o) {
         const doc = JSON.parse(place[syncRel(o.me.id)]);
         for (const i of pending) {
           const e = ownDoc.items[i];
-          doc.items[i] = Object.assign({ h: e.h, by: e.by, t: e.t, seen: e.seen }, typeof e.v === "string" ? { v: e.v } : {});
+          doc.items[i] = Object.assign({ h: e.h, by: e.by, t: e.t, seen: e.seen }, picked(e), typeof e.v === "string" ? { v: e.v } : {});
           const b = i.startsWith("f:") ? look(io, fileRel(o.me.id, i)) : null;
           if (b) place[fileRel(o.me.id, i)] = b.toString("utf8");
         }
@@ -841,15 +843,22 @@ function createStoreSync(o) {
   }
   /* A version chosen (resolve, above) is put in place before it is recorded, so the next merge does not read the one that stood as a newer
      change; where the desk could not put it in place nothing is recorded. A layer field goes in as its whole key, as a merge's patch does. */
-  function choose(item, value, replaced) {
+  function choose(item, value, replaced, from) {
     const local = o.local();
     if (!local || !follows(item)) return false;
     const key = layerOf(item), after = Object.assign({}, local);
     if (value === null) delete after[item]; else after[item] = value;
     const failed = o.apply(key ? { ["k:" + key]: layerText(after, key) } : { [item]: value }, replaced ? [replaced] : []); /* plant:choose-applied */
     if (Array.isArray(failed) && failed.length) return false;
+    /* A press leaves the item's other kept versions on offer: they stand beside the choice now, as the version it replaces does. */
+    const others = replaced ? state.kept.filter(k => k.item === item && k !== from && k.gave === standing(state.ledger, item)) : [];
     state = Object.assign({ rt: state.rt }, resolve(state, o.me.id, item, value, o.now()));
-    if (replaced) state.kept = state.kept.concat({ item, by: replaced.by, t: replaced.t, h: replaced.h, since: state.ledger[item].t, gave: standing(state.ledger, item), back: replaced.back });
+    if (replaced) {
+      const e = state.ledger[item], beside = { since: e.t, gave: e.h };
+      e.pick = from.back ? "newer" : "older";
+      state.kept = state.kept.concat(others.filter(k => k.h !== e.h && k.h !== replaced.h).map(k => Object.assign({}, k, beside)), /* plant:kept-beside */
+        Object.assign({ item, by: replaced.by, t: replaced.t, h: replaced.h, back: replaced.back, used: e.t }, beside));
+    }
     o.save(state);
     merge();
     return true;
@@ -862,16 +871,20 @@ function createStoreSync(o) {
     if (k.h === null) return j.value === null ? null : undefined;
     return typeof j.value === "string" && sha(j.value) === k.h ? j.value : undefined;
   }
-  /* The versions kept that the person has not seen off and whose item still stands as what they gave way to, the latest of each item:
-     {item, by, t, value, removed, newer}, a catalog's text left out; `newer` where a press put it out of use for an older one. */
+  /* Which of two kept versions is offered first: one no press has put out of use, the later written; else the one out of use longest. */
+  const sooner = (a, b) => (a.used || b.used ? (a.used || 0) < (b.used || 0) : a.t > b.t); /* plant:kept-next */
+  /* One version to offer for each item, of those the person has not seen off whose item still stands as what they gave way to:
+     {item, by, t, value, removed, newer, older, elsewhere}, a catalog's text left out. `newer`: it is the newest change, put out of use
+     by a press. `older`: a press put an older one in use. `elsewhere`: that press was another computer's. */
   function versions() {
     const out = new Map();
     for (const k of state.kept) {
-      if (k.opened || k.gave !== standing(state.ledger, k.item) || (out.has(k.item) && out.get(k.item).t > k.t)) continue; /* plant:kept-written-over */
-      const value = keptValue(k);
-      if (value !== undefined) out.set(k.item, { item: k.item, by: k.by, t: k.t, value: k.item.startsWith("f:") ? null : value, removed: k.h === null, newer: k.back === true });
+      if (k.opened || k.gave !== standing(state.ledger, k.item) || (out.has(k.item) && !sooner(k, out.get(k.item).k))) continue; /* plant:kept-written-over */
+      const value = keptValue(k), e = state.ledger[k.item] || {};
+      if (value !== undefined) out.set(k.item, { k, v: { item: k.item, by: k.by, t: k.t, value: k.item.startsWith("f:") ? null : value, removed: k.h === null,
+        newer: k.back === true, older: e.pick === "older", elsewhere: !!e.pick && e.by !== o.me.id } });
     }
-    return [...out.values()].sort((a, b) => (a.item < b.item ? -1 : 1));
+    return [...out.values()].map(x => x.v).sort((a, b) => (a.item < b.item ? -1 : 1));
   }
   /* The person takes a kept version: it is chosen over the one in use, which is kept in its place, so taking that one goes back. False
      where the version has been let go or written over, its copy does not read, or nothing could be put in place. */
@@ -884,7 +897,7 @@ function createStoreSync(o) {
     const now = has(local, item) ? local[item] : null, h = now === null ? null : sha(now), e = state.ledger[item];
     if (h !== k.gave) return false; /* plant:press-written-over */
     const was = e && e.h === h ? e : { by: o.me.id, t: Math.floor(o.now()) - 1 };
-    return choose(item, value, { item, by: was.by, t: was.t, h, value: now, back: !k.back });
+    return choose(item, value, { item, by: was.by, t: was.t, h, value: now, back: !(e && e.pick === "older") }, k);
   }
   /* What a merge took from another computer and put on the desk, written over since by the page from a copy that never held it: each
      item's entry stands again as it stood before the take (`pre` {item: entry, or null for none}), so the next merge takes it again
@@ -918,10 +931,9 @@ function createStoreSync(o) {
     const whole = (i, e) => e.h === null || (i.startsWith("f:") ? list.some(q => { const f = io.read(fileRel(q.by, i)); return !!f && sha(f.toString("utf8")) === e.h; }) : typeof e.v === "string");
     return !!own && Object.keys(own.items).every(i => list.some(t => has(t.items, i) && (same(t.items[i], own.items[i]) || over(t.items[i], own.items[i])) && whole(i, t.items[i])));
   }
-  /* The person has closed the notice: what it drew (`drawn` [{item, t}]) and the earlier versions of those items are marked seen, and
-     nothing else is; the copies stay. */
+  /* The person has closed the notice: the versions it drew (`drawn` [{item, by, t}]) are marked seen and no other; the copies stay. */
   function opened(drawn) {
-    const seen = k => !k.opened && (Array.isArray(drawn) ? drawn : []).some(d => d && d.item === k.item && d.t >= k.t); /* plant:seen-drawn */
+    const seen = k => !k.opened && (Array.isArray(drawn) ? drawn : []).some(d => d && d.item === k.item && d.by === k.by && d.t === k.t); /* plant:seen-drawn */
     if (!state.kept.some(seen)) return false;
     state = Object.assign({}, state, { kept: state.kept.map(k => (seen(k) ? Object.assign({}, k, { opened: true }) : k)) });
     o.save(state);

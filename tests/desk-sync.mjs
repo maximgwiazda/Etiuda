@@ -14,7 +14,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const { rowStand } = require("./store-keys-stand.cjs"); /* the person's row at the licence service, every computer's the same */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-sync-"));
-const EXPECTED = 110;
+const EXPECTED = 112;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -381,10 +381,63 @@ async function main() {
     const { a, card, file } = await twoKept("c8s");
     a.sync().opened([]);
     const none = a.sync().versions().length;
-    a.sync().opened([{ item: card.item, t: card.t }]);
+    a.sync().opened([{ item: card.item, by: card.by, t: card.t }]);
     const rest = a.sync().versions().map(v => v.item);
     const ok = none === 2 && JSON.stringify(rest) === JSON.stringify([file.item]);
     return { ok, detail: brief({ none, rest }) };
+  }
+  /* Three computers change one reply offline, so one of them keeps two versions: a press offers the next and drops none, and closing marks
+     only the one drawn. */
+  async function threeScene() {
+    const { w, a, b } = await twoOn("c8t"), c = computer(w, "c"), all = [a, b, c];
+    const lc = await c.look();
+    if (lc.state !== "on") throw new Error("the third computer did not come on: " + lc.state);
+    await a.look(); await b.look();
+    const L = "e3f9a1~Pack", C1 = "k:" + L + "#edits/c1";
+    const put = (x, text) => { x.desk.keys[L] = JSON.stringify({ edits: { c1: text } }); x.edit(); };
+    put(a, "from a");
+    await settle(...all);
+    for (const x of all) x.down.on = true;
+    for (const x of all) { w.R.clock.now += MIN; put(x, x.label === "a" ? "a2" : "from " + x.label); }
+    for (const x of all) x.down.on = false;
+    await settle(...all);
+    const x = all.find(q => q.sync().state().kept.filter(k => k.item === C1).length === 2);
+    if (!x) return { ok: false, detail: brief({ kept: all.map(q => q.sync().state().kept.length) }) };
+    const offer = () => x.sync().versions().filter(v => v.item === C1).map(v => [JSON.parse(v.value), v.newer === true, v.older === true]);
+    const inUse = () => all.map(q => JSON.parse(q.desk.keys[L]).edits.c1);
+    const steps = [[inUse(), offer()]];
+    for (let i = 0; i < 3; i++) {
+      w.R.clock.now += MIN;
+      const v = x.sync().versions().find(q => q.item === C1);
+      const took = !!v && x.sync().other(v.item, v.by, v.t);
+      await settle(...all);
+      steps.push([inUse(), offer(), took]);
+    }
+    const drawn = x.sync().versions().find(q => q.item === C1);
+    x.sync().opened([drawn]);
+    const after = offer();
+    const same = v => [v, v, v];
+    const want = [[same("from c"), [["from b", false, false]]], [same("from b"), [["a2", false, true]], true], [same("a2"), [["from c", true, true]], true],
+      [same("from c"), [["from b", false, false]], true]];
+    const ok = JSON.stringify(steps) === JSON.stringify(want) && JSON.stringify(after) === '[["a2",false,false]]';
+    return { ok, detail: brief({ on: x.label, steps, after }) };
+  }
+  /* A version chosen on another computer stands over an edit made meanwhile here: this computer's list says the older one is in use, chosen
+     elsewhere. */
+  async function elsewhereScene() {
+    const { w, a, b, L, here } = await conflictOn("c8u");
+    b.down.on = true;
+    w.R.clock.now += MIN;
+    b.desk.keys[L] = JSON.stringify({ edits: { c1: "newest" } });
+    b.edit();
+    w.R.clock.now += MIN;
+    const v = a.sync().versions()[0], took = !!v && a.sync().other(v.item, v.by, v.t);
+    b.down.on = false;
+    await settle(a, b);
+    const of = c => c.sync().versions().map(q => [JSON.parse(q.value), q.older === true, q.elsewhere === true]);
+    const got = { took, at: [here(a), here(b)], a: of(a), b: of(b) };
+    const ok = JSON.stringify(got) === JSON.stringify({ took: true, at: ["older", "older"], a: [["newest", true, false]], b: [["newest", true, true]] });
+    return { ok, detail: brief(got) };
   }
   /* C8f: two computers offline change different cards of one catalog's layer, and one adds a card of its own: every change stands on both,
      the layer whole, and no version is kept, since no card was changed on both. */
@@ -1252,6 +1305,8 @@ async function main() {
     ["C8l", staleScene, "a kept version whose copy is gone is not offered, and one whose reply was written again since leaves the new words"],
     ["C8m", overtakenScene, "a kept version whose reply or catalog file was changed again on another computer is offered no more, and a press on it writes nothing over the newer change"],
     ["C8s", noticeSeenScene, "closing the notice marks as seen what it drew and nothing else"],
+    ["C8t", threeScene, "where one reply has two kept versions, a press offers the next and drops none, the older version said to be in use, and closing marks only the one drawn"],
+    ["C8u", elsewhereScene, "a version chosen on another computer is said here to be the older one in use, chosen elsewhere"],
     ["C8f", fieldsScene, "different cards of one catalog changed on two computers offline, and a card added on one: every change stands on both and no version is kept"],
     ["C8h", hiddenScene, "a different card hidden on each computer offline: both end hidden on both with no version kept, and a card shown again on one is shown again on both"],
     ["C8o", ownScene, "an own card added on each computer offline: both kept on both with no version kept, and one deleted on one is gone from both"],

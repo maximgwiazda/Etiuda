@@ -5082,7 +5082,9 @@ button.e-rv-row:hover,button.e-rv-row:focus-visible{background:rgba(0,0,0,.16);o
 .e-sync-what{flex:1 1 auto;min-width:0}
 .e-sync-kept .e-sync-name{display:block;overflow:hidden;white-space:nowrap;font-size:13.5px;color:var(--bub-ink)}
 .e-sync-note{display:block;font-size:13px;color:var(--bub-dim)}
-.e-sync-kept .btn{flex:none;white-space:nowrap}
+.e-sync-kept .btn{flex:none;white-space:nowrap;display:grid;justify-items:center}
+.e-sync-kept .btn>span{grid-area:1/1}
+.e-sync-kept .btn>.e-sync-off{visibility:hidden}
 .e-offer .ec-what{margin:0 0 8px;font-size:13.5px;color:var(--bub-ink)}
 .e-offer .ec-counts{font:12px var(--mono);color:var(--bub-dim);margin-top:2px}
 .e-offer .ec-ed{font-size:12px;color:var(--bub-dim)}
@@ -9841,7 +9843,7 @@ What is typed here stays in this browser.`;
     "withdrawn": "wycofana",
     "Your own wording stays in use.": "W użyciu zostaje własna treść.",
     "Withdrawn, and used here: {NAMES}.": "Wycofane, a używane: {NAMES}.",
-    "Removed, and flagged by you: {NAMES}.": "Usunięte, a zgłoszone przez Ciebie: {NAMES}.",
+    "Removed replies you had flagged: {NAMES}.": "Usunięte odpowiedzi zgłoszone przez Ciebie: {NAMES}.",
     "{N} edit": "zmiany: {N}",
     "{N} edits": "zmiany: {N}",
     "few␟{N} edits": "zmiany: {N}",
@@ -11070,10 +11072,11 @@ What is typed here stays in this browser.`;
     "Use the other version": "Użyj drugiej wersji",
     "Use the newer version": "Użyj nowszej wersji",
     "Changed on two computers.": "Zmieniono na dwóch komputerach.",
-    "Older version in use": "W użyciu jest starsza wersja",
-    "Using it removes the reply.": "Po użyciu odpowiedź zostanie usunięta.",
-    "Using it removes the scenario.": "Po użyciu sytuacja zostanie usunięta.",
-    "Using it removes the catalog.": "Po użyciu katalog zostanie usunięty.",
+    "Older version in use": "W użyciu jest starsza wersja",
+    "Using it removes the reply.": "Druga wersja usunie odpowiedź.",
+    "Using it removes the scenario.": "Druga wersja usunie sytuację.",
+    "Using it removes the category.": "Druga wersja usunie kategorię.",
+    "Using it removes the catalog.": "Druga wersja usunie katalog.",
     "The other version could not be used.": "Nie udało się użyć drugiej wersji.",
     "Other changes": "Inne zmiany",
     "Catalog: {CATALOG}": "Katalog: {CATALOG}",
@@ -22105,7 +22108,7 @@ What is typed here stays in this browser.`;
       const mine = live ? hasChoice(x.id) : !!x.own && !taken(x.id);
       return '<li data-ec-id="' + esc(x.id) + '"><' + (go ? 'button type="button" data-rv-go="' + esc(x.id) + '"' : "div") + ' class="e-rv-row"><b>' + esc(cardTitle(shown2 || x.card || {})) + "</b>" + tagHtml(x, older) + (x.commitment ? "<small>" + esc(t(PLEDGE[x.stamp] || "commits the firm in new words")) + "</small>" : "") + (words ? '<span class="e-rv-x">' + opsHtml(words) + "</span>" : "") + (mine ? "<small>" + esc(t("Your own wording stays in use.")) + "</small>" : "") + "</" + (go ? "button" : "div") + "></li>";
     };
-    return '<ul class="e-rv-list">' + list2.map(row2).join("") + "</ul>" + named2(t("Withdrawn, and used here: {NAMES}."), lost) + named2(t("Removed, and flagged by you: {NAMES}."), flagged2);
+    return '<ul class="e-rv-list">' + list2.map(row2).join("") + "</ul>" + named2(t("Withdrawn, and used here: {NAMES}."), lost) + named2(t("Removed replies you had flagged: {NAMES}."), flagged2);
   }
   function keptHtml() {
     const ov = pack.overrides || {}, edits = Object.keys(ov).filter((id) => Object.keys(ov[id]).some((k) => k !== "changedAt")).length, own = (pack.custom || []).length;
@@ -38423,7 +38426,7 @@ What is typed here stays in this browser.`;
   function syncOpened(drawn2) {
     const h = eHost();
     try {
-      if (h && typeof h.storeOpened === "function") h.storeOpened((drawn2 || []).map((v) => ({ item: v.item, t: v.t })));
+      if (h && typeof h.storeOpened === "function") h.storeOpened((drawn2 || []).map((v) => ({ item: v.item, by: v.by, t: v.t })));
     } catch (e) {
     }
   }
@@ -49658,54 +49661,81 @@ What is typed here stays in this browser.`;
     }
     return [own, mine, copy2 && (copy2.cards || []).find((c) => c && c.id === id)].map((c) => c ? cardTitle(c) : "").find(Boolean) || "";
   }
+  function syncCategoryName(ns, k, own) {
+    const here = ns === eLayer();
+    if (here && CATS[k]) return CATS[k];
+    let mine = "";
+    try {
+      const p = JSON.parse(lsGet(ns + "Pack") || "{}");
+      mine = (p.customCats || {})[k] || (p.catLabels || {})[k];
+    } catch (e) {
+    }
+    const r = here ? null : listKept().find((x) => eNsFor(x.id) === ns);
+    const base = here ? uiLang() === "pl" && CAT_LABELS_PL[k] || BASE_CATS[k] : r && (r.catalog.categories || {})[k];
+    return [own, mine, base].find((x) => typeof x === "string" && x) || "";
+  }
   function syncKeptName(v) {
     const item = String(v.item);
     if (item.startsWith("f:")) return { key: item, name: item.slice(2).replace(/\.ec$/i, ""), removes: v.removed ? "catalog" : "" };
     const at = item.indexOf("#"), rest = at < 0 ? "" : item.slice(at + 1);
-    const k = /^(e(?:[0-9a-z]+~)?)(Pack|CatOrder|IntentOrder)$/.exec(item.slice(2, at < 0 ? item.length : at));
+    const k = /^(e(?:[0-9a-z]+~)?)(Pack|CatOrder|IntentOrder|LinksAside)$/.exec(item.slice(2, at < 0 ? item.length : at));
     if (!k) return null;
     const ns = k[1], away = ns !== eLayer();
-    const got = (key, name2, removes) => name2 ? { key: ns + key, name: name2, ns: away ? ns : "", removes: removes || "" } : null;
+    const got = (key, name2, removes) => ({ key: ns + key, name: name2 || "", ns: away ? ns : "", removes: removes || "" });
     if (k[2] === "CatOrder") return got("cats", t("The order of categories"));
     if (k[2] === "IntentOrder") return got("scenarios", t("The order of scenarios"));
-    if (rest === "facts") return got("facts", t("Quick facts"));
-    if (rest === "cardOrder") return got("order", t("The order of replies"));
-    const m = /^(overrides\/|custom\[\]|hidden\[\]|favourites\[\]|removed\[\]|intentOverrides\/|intentCustom\[\]|intentHidden\[\]|intentFavourites\[\]|intentRemoved\[\])(.+)$/.exec(rest);
-    if (!m) return null;
-    const id = m[2], scenario = m[1].startsWith("intent");
-    const gone = /removed\[\]$/i.test(m[1]) ? !v.removed : /custom\[\]$/i.test(m[1]) && v.removed;
     let val = null;
     try {
       val = JSON.parse(v.value);
     } catch (e) {
     }
-    const own = val && typeof val === "object" && (val.id === void 0 || val.id === id) ? val : null;
+    const own = (id2) => val && typeof val === "object" && (val.id === void 0 || val.id === id2) ? val : null;
+    const reply = (id2) => {
+      const card = away ? null : findCard(id2) || baseCard(id2) || own(id2);
+      return away ? syncAwayName(ns, id2, false, own(id2)) : card ? cardTitle(card) : "";
+    };
+    if (k[2] === "LinksAside") return rest ? got("c:" + rest, reply(rest)) : null;
+    if (rest === "facts") return got("facts", t("Quick facts"));
+    if (rest === "cardOrder") return got("order", t("The order of replies"));
+    const c = /^(?:(catLabels(?:Pl|:[^\/]+)?|catIcons|catColors|catRoles|customCats)\/|removedCats\[\])(.+)$/.exec(rest);
+    if (c) {
+      const gone2 = c[1] === void 0 ? !v.removed : c[1] === "customCats" && v.removed;
+      return got("cat:" + c[2], syncCategoryName(ns, c[2], /^(customCats|catLabels)/.test(c[1] || "") ? val : ""), gone2 ? "category" : "");
+    }
+    const m = /^(overrides\/|editBases\/|unanswered\/|custom\[\]|hidden\[\]|favourites\[\]|removed\[\]|intentOverrides\/|intentCustom\[\]|intentHidden\[\]|intentFavourites\[\]|intentRemoved\[\])(.+)$/.exec(rest);
+    if (!m) return null;
+    const id = m[2], scenario = m[1].startsWith("intent");
+    const gone = /removed\[\]$/i.test(m[1]) ? !v.removed : /custom\[\]$/i.test(m[1]) && v.removed;
     let name = "";
-    if (away) name = syncAwayName(ns, id, scenario, own);
-    else if (scenario) {
-      const i = intentIdxOfId(id);
-      name = i >= 0 ? intentNavName(i) : own ? [uiLang()].concat(CONTENT_LANGS).map((l) => own[intentFieldKey("topic", l)] || own[intentFieldKey("clause", l)]).find(Boolean) || "" : "";
-    } else {
-      const card = findCard(id) || baseCard(id) || own;
-      name = card ? cardTitle(card) : "";
+    if (!scenario) name = reply(id);
+    else if (away) name = syncAwayName(ns, id, true, own(id));
+    else {
+      const i = intentIdxOfId(id), mine = own(id);
+      name = i >= 0 ? intentNavName(i) : mine ? [uiLang()].concat(CONTENT_LANGS).map((l) => mine[intentFieldKey("topic", l)] || mine[intentFieldKey("clause", l)]).find(Boolean) : "";
     }
     return got((scenario ? "s:" : "c:") + id, name, gone ? scenario ? "scenario" : "reply" : "");
   }
   function syncKeptLines() {
-    const h = eHost(), lines = /* @__PURE__ */ new Map();
+    const h = eHost(), lines = /* @__PURE__ */ new Map(), named2 = [], unnamed = [];
     let list2 = [];
     try {
       list2 = h && typeof h.storeKept === "function" && h.storeKept() || [];
     } catch (e) {
     }
     list2.forEach((v) => {
-      const got = syncKeptName(v) || { key: "other", name: t("Other changes") };
+      const got = syncKeptName(v) || { key: "other", name: "" };
       let line = lines.get(got.key);
-      if (!line) lines.set(got.key, line = { key: got.key, name: got.name, ns: got.ns || "", removes: "", of: [] });
+      if (!line) lines.set(got.key, line = { key: got.key, name: "", ns: got.ns || "", removes: "", of: [] });
+      line.name = line.name || got.name;
       line.removes = line.removes || got.removes || "";
       line.of.push(v);
     });
-    return [...lines.values()];
+    lines.forEach((line) => {
+      if (line.name) named2.push(line);
+      else unnamed.push(...line.of);
+    });
+    if (unnamed.length) named2.push({ key: "other", name: t("Other changes"), ns: "", removes: "", of: unnamed, other: true });
+    return named2;
   }
   var syncDrawn = [];
   var syncRefused = null;
@@ -49715,9 +49745,9 @@ What is typed here stays in this browser.`;
     if (!all.length) return;
     const ul = document.createElement("ul"), files = [];
     ul.className = "e-sync-kept";
-    const newer = (line) => line.of.some((v) => v.newer);
+    const older = (line) => line.of.some((v) => v.older);
     const heading = () => {
-      head.textContent = syncKeptLines().some(newer) ? t("Changed on two computers.") : reason;
+      head.textContent = syncKeptLines().some((line) => line.of.some((v) => v.older || v.elsewhere)) ? t("Changed on two computers.") : reason;
     };
     const fade = () => ul.classList.toggle("eh-more", ul.scrollTop + ul.clientHeight < ul.scrollHeight - 1);
     const paint = (li, line) => {
@@ -49729,8 +49759,8 @@ What is typed here stays in this browser.`;
       const catalog = line.ns ? syncCatalogName(line.ns, files) : "";
       [
         catalog ? t("Catalog: {CATALOG}").split("{CATALOG}").join(catalog) : "",
-        newer(line) ? t("Older version in use") : "",
-        line.removes === "reply" ? t("Using it removes the reply.") : line.removes === "scenario" ? t("Using it removes the scenario.") : line.removes === "catalog" ? t("Using it removes the catalog.") : "",
+        older(line) ? t("Older version in use") : "",
+        line.removes === "reply" ? t("Using it removes the reply.") : line.removes === "scenario" ? t("Using it removes the scenario.") : line.removes === "category" ? t("Using it removes the category.") : line.removes === "catalog" ? t("Using it removes the catalog.") : "",
         syncRefused && syncRefused.key === line.key ? t("The other version could not be used.") : ""
       ].forEach((words) => {
         if (!words) return;
@@ -49740,11 +49770,18 @@ What is typed here stays in this browser.`;
         what.appendChild(note);
       });
       li.replaceChildren(what);
-      if (line.of.length) {
+      syncDrawn.push(...line.of);
+      if (line.of.length && !line.other) {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "btn";
-        b.textContent = newer(line) ? t("Use the newer version") : t("Use the other version");
+        const newest = line.of.some((v) => v.newer);
+        [[t("Use the other version"), !newest], [t("Use the newer version"), newest]].forEach(([words, on]) => {
+          const s = document.createElement("span");
+          s.textContent = words;
+          if (!on) s.className = "e-sync-off";
+          b.appendChild(s);
+        });
         b.onclick = (ev) => {
           if (ev.detail > 1) return;
           const h = eHost();
@@ -49766,7 +49803,6 @@ What is typed here stays in this browser.`;
           fade();
         };
         li.appendChild(b);
-        syncDrawn.push(...line.of);
       }
       markCut(name);
     };

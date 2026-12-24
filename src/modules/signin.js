@@ -1686,7 +1686,7 @@ function signoutTabsWords(){
 /* The person has closed the conflict's notice: the shell stops counting the versions it drew; they stay kept. */
 function syncOpened(drawn){
   const h=eHost();
-  try{ if(h && typeof h.storeOpened==="function") h.storeOpened((drawn||[]).map(v=>({item:v.item, t:v.t}))); }catch(e){ /* the shell has gone */ }
+  try{ if(h && typeof h.storeOpened==="function") h.storeOpened((drawn||[]).map(v=>({item:v.item, by:v.by, t:v.t}))); }catch(e){ /* the shell has gone */ }
 }
 const syncTellers=[];
 function syncOnChange(fn){ if(typeof fn==="function") syncTellers.push(fn); }
