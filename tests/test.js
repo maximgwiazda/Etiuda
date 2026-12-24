@@ -3922,17 +3922,36 @@ function launchMarkTests() {
     got, [["time", 3267], ["time", 3500], ["failsafe", 4750]]);
 
   try {
-    /* TIME DECIDES THE FRAME: a slow computer leaves frames out and never plays the flight slower. */
-    const runs = every => {
+    /* TIME DECIDES THE FRAME: a slow computer leaves frames out and never plays the flight slower. Only the first four frames, where
+       each comes over 100 ms late, are the first drawing's wait, and each counts for one: 283 ms are left out of a gap of 300. */
+    const runs = (every, wait) => {
       const L = launchLab(), h = L.launch(); L.ready();
       let off = 0;
-      for (let t = 0; t <= 6000 && !h.ended; t += every) { L.frame(t); if (L.k() && L.k().ms < 2900) off = Math.max(off, Math.abs(L.k().ms - t)); }
-      return [h.reason, off < 1e-6, L.now() <= 3250 + every];
+      for (let t = 0; t <= 6000 && !h.ended; t += every) { L.frame(t); if (L.k() && t > 4 * every && L.k().ms < 2900) off = Math.max(off, Math.abs(L.k().ms + wait - t)); }
+      return [h.reason, off < 1e-6, L.now() <= 3250 + wait + every];
     };
-    got = [runs(1000 / 60), runs(64), runs(300)];
+    got = [runs(1000 / 60, 0), runs(64, 0), runs(300, 3400 / 3)];
   } catch (e) { got = "the lab threw: " + e.message; }
-  eq("the opening takes its real time at 60 frames a second, at a frame every 64 ms and at one every 300 ms, and ends by its clock, never by the failsafe",
+  eq("the opening takes its real time at 60 frames a second, at a frame every 64 ms and at one every 300 ms once its first drawing is there, and ends by its clock, never by the failsafe",
     got, [["time", true, true], ["time", true, true], ["time", true, true]]);
+
+  try {
+    /* THE FIRST DRAWING CAN HOLD THE SCREEN for most of a second, a few frames in: the clock waits for it, so the fade is seen from its start. */
+    const start = stamps => { const L = launchLab(), h = L.launch(); L.ready(); stamps.forEach(t => L.frame(t)); return Math.round(L.k().ms); };
+    const steady = [0, 8, 16, 24, 32];
+    got = [start([0, 4, 804, 808, 988, 1138]), start(steady), start([0, 60, 120, 180]), start([0, 50, 100, 150, 550])];
+  } catch (e) { got = "the lab threw: " + e.message; }
+  eq("the opening's clock waits for the first drawing: gaps of 800, 180 and 150 ms among the first frames count for a frame each, while a frame every 8 or 60 ms counts whole, and so does a stall once the mark is coming up",
+    got, [58, 32, 180, 550]);
+
+  try {
+    /* THE FAILSAFE COUNTS ON THE OPENING'S CLOCK; a first frame that never comes is given up on 4.75 s from the launch. */
+    const from = (first, ready) => { const L = launchLab(), h = L.launch(); if (ready) L.ready(); if (first == null) { L.timersTo(9900); return [h.reason, h.ms]; }
+      for (let t = first; t <= 9900 && !h.ended; t += 1000 / 60) L.frame(t); L.timersTo(9900); return [h.reason, h.ms > first + 3200 && h.ms < first + (ready ? 3300 : 4760)]; };
+    got = [from(2500, true), from(4000, true), from(2500, false), from(null, true)];
+  } catch (e) { got = "the lab threw: " + e.message; }
+  eq("a first frame 2.5 or 4 s late still plays the whole opening, a page never ready is shown 1.5 s after the arrival by the same clock, and with no frame at all the window comes 4.75 s from the launch",
+    got, [["time", true], ["time", true], ["failsafe", true], ["failsafe", 4750]]);
 
   try {
     const L = launchLab(); L.timersTo(300);
@@ -3940,11 +3959,13 @@ function launchMarkTests() {
     L.frame(400, 30); L.ready();
     const first = k.ms;
     L.frame(800);
-    const after = k.ms;
-    got = [first, after];
+    const drawn = Math.round(k.ms);
+    [880, 960, 1460].forEach(t => L.frame(t));
+    const after = Math.round(k.ms);
+    got = [first, drawn, after];
   } catch (e) { got = "the lab threw: " + e.message; }
-  eq("the clock starts with the first frame, one stamped before the launch at the launch, and the frame after a stall stands where the time does",
-    got, [0, 500]);
+  eq("the clock starts with the first frame, one stamped before the launch at the launch, waits for its drawing, and the frame after a later stall stands where the time does",
+    got, [0, 17, 677]);
 
   try {
     /* A MACHINE WITH STALLS: the landing keeps its time, 2.90 s, and sits on the header's mark (centre within 1 px). */
@@ -4033,7 +4054,7 @@ function launchMarkTests() {
     /* THE FAILSAFE FIRING MID-FLIGHT cuts cleanly to the end state with the corner mark at the flight's phase. */
     const L = launchLab();
     const h = L.launch();
-    for (let t = 0; t <= 4700; t += 300) L.frame(t);
+    for (let t = 0; t <= 4700; t += 90) L.frame(t);
     const flightPhaseBefore = L.sb.window.__launchOpeningState().phase;
     L.timersTo(4750);
     const phi = L.sb.lastTurn;

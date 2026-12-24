@@ -361,8 +361,9 @@ async function blendRun(browser, decoder, theme, press, when) {
   const worst = { ink: 0, band: 0, place: 0, size: 0, hand: 0 };
   let floor = Infinity, prev = null;
   /* Time decides the frame, so after one the computer left out the mark steps by the clock's whole gap, and a picture may show it
-     up to three frames late: a step is held to the longest gap of the page's own frames just before its picture. */
-  const gapAt = t => Math.max(16.7, ...log.map((e, i) => i && e.t - landing > t - 60 && e.t - landing <= t + 1 ? e.t - log[i - 1].t : 0));
+     up to three frames late: a step is held to the longest gap of the page's own frames just before its picture, three frames at
+     most, or a snap would pass behind a long stall. */
+  const gapAt = t => Math.min(3 * 16.7, Math.max(16.7, ...log.map((e, i) => i && e.t - landing > t - 60 && e.t - landing <= t + 1 ? e.t - log[i - 1].t : 0)));
   for (const m of rows) {
     if (m.inside) floor = Math.min(floor, deltaE(m.ink, m.ground));
     if (prev && m.t - prev.t >= 4) {

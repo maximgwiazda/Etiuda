@@ -38341,7 +38341,6 @@ What is typed here stays in this browser.`;
     whenLaunchLanded: () => whenLaunchLanded
   });
   var LAUNCH_QUICK_MS = 140;
-  var LAUNCH_MAX_MS = 4e3;
   var BIG = 300;
   var TIMING = {
     FADE_IN: 0.45,
@@ -38356,6 +38355,9 @@ What is typed here stays in this browser.`;
     ARRIVE: 3.25
   };
   var FAILSAFE_MS = Math.round(TIMING.ARRIVE * 1e3) + 1500;
+  var START_MS = 120;
+  var LATE_MS = 100;
+  var START_LATES = 4;
   var rgb = (c) => "rgb(" + c.join(",") + ")";
   var cl = (x) => Math.max(0, Math.min(1, x));
   var ease = (x) => {
@@ -38450,7 +38452,7 @@ What is typed here stays in this browser.`;
       }
     };
     lmLandWait.push(once);
-    setTimeout(once, LAUNCH_MAX_MS);
+    setTimeout(once, 2 * FAILSAFE_MS);
   }
   var currentOpeningFig = null;
   var launchStateRecord = { reason: "", ms: 0, first: 0 };
@@ -38482,7 +38484,7 @@ What is typed here stays in this browser.`;
     let ctx = null;
     let openingMs = 0;
     let lastFrameTime = t0;
-    let framed = false;
+    let framed = false, lates = 0;
     const off = [];
     const on = (el, ev, fn, opt) => {
       if (el && el.addEventListener) {
@@ -38649,9 +38651,10 @@ What is typed here stays in this browser.`;
       }
       if (!finishing) lmLanded();
     }
-    const armFailsafe = () => {
+    const armFailsafe = (ms) => {
       if (typeof setTimeout === "function") {
-        failsafeTimer = setTimeout(() => giveWay("failsafe"), FAILSAFE_MS);
+        if (failsafeTimer) clearTimeout(failsafeTimer);
+        failsafeTimer = setTimeout(() => giveWay("failsafe"), ms);
       }
     };
     const waitReady = win && win.__stubNoFramesAndNeverReady ? new Promise(() => {
@@ -38777,7 +38780,7 @@ What is typed here stays in this browser.`;
         }
       });
     }
-    armFailsafe();
+    armFailsafe(FAILSAFE_MS);
     if (isStillMotion) {
       const stillVeil = doc && doc.createElement ? doc.createElement("div") : null;
       waitReady.then(() => giveWay("still"));
@@ -38816,10 +38819,12 @@ What is typed here stays in this browser.`;
     function drawFrame(now) {
       if (state.ended && !finishing) return;
       if (!launchStateRecord.first) launchStateRecord.first = now;
-      const dt = Math.min(Math.max(0, now - lastFrameTime), framed ? Infinity : 1e3 / 60);
+      const gap2 = Math.max(0, now - lastFrameTime), waited = !framed || openingMs < START_MS && gap2 > LATE_MS && lates++ < START_LATES;
+      const dt = waited ? Math.min(gap2, 1e3 / 60) : gap2;
       framed = true;
       lastFrameTime = Math.max(lastFrameTime, now);
       openingMs += dt;
+      if (waited) armFailsafe(FAILSAFE_MS - openingMs);
       if (lmK) lmK.ms = openingMs;
       const t2 = openingMs / 1e3;
       const curW = win && win.innerWidth || 1280;
