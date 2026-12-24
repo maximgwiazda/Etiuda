@@ -7,9 +7,9 @@ import { $ as $dom } from "./dom.js";
 const $=s=>typeof document==="undefined" ? null : $dom(s);
 import { eHost } from "./host.js";
 import { esc } from "./esc.js";
-import { t, uiLang, dateWords, hugDottedGround } from "./ui-lang.js";
+import { t, uiLang, dateWords, hugDottedGround, counted } from "./ui-lang.js";
 import { agentName, accountName, accountAddress } from "./agent.js";
-import { teamLeads, teamNameOf, teamDefaultName, teamSaid, isDefaultName, openTeamBubble, openInviteConfirm, leavesSaid, ownLeavesSaid, keepsOwnCatalog } from "./team-join.js";
+import { teamLeads, teamNameOf, teamDefaultName, teamSaid, isDefaultName, openTeamBubble, closeTeamBubble, openInviteConfirm, leavesSaid, ownLeavesSaid, keepsOwnCatalog } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
@@ -1311,6 +1311,7 @@ function deskChangedHands(){
 function signinChanged(v, answered){
   if(deskLeaving) return; /* plant:another-leaving */
   signinV=signinRead(v);
+  if(!signinV.signedIn) closeTeamBubble("eSignOutAsk");
   signinHasView=true;
   /* The door stays up until the page has gone: the shell says a sign-in more than once. */
   if(deskChangedHands() && typeof hooks.startForAnother==="function"){ deskLeaving=true; hooks.startForAnother(); return; } /* plant:another-person */
@@ -1348,20 +1349,51 @@ function signinCopied(btn){
 }
 /* SIGN OUT may first send what has not synced: its label says so while the shell is at it, and a second press does nothing. */
 let signinOutBusy=false;
+const SIGNOUT_WRITE_MS=2000;
 function signinOutRepaint(){
   if(signinOpen) paintSigninPanel();
   signinTell();
 }
-function signinOutPress(){
+function signinOutPress(now){
   if(signinOutBusy) return;
   signinOutBusy=true;
   signinOutRepaint();
+  closeTeamBubble(SIGNOUT_ASK);
   try{ eDeskFlush(); }catch(e){}
-  signinCall("signinOut").then(v=>{
+  /* The file for the team leader is written first, so a change just made is sent with the rest, or counted; Sign out never waits on it for long. */
+  const written=new Promise(done=>{ done(typeof hooks.writeDeskBranch==="function" ? hooks.writeDeskBranch() : null); }).catch(()=>{});
+  Promise.race([written, new Promise(done=>setTimeout(done, SIGNOUT_WRITE_MS))]).then(()=>signinCall("signinOut", now===true)).then(v=>{
     signinOutBusy=false;
     if(v) signinChanged(v, false);
     signinOutRepaint();
+    if(v && v.unsent) signOutAsk(v.unsent);
   });
+}
+/* A SIGN OUT WHOSE SEND FAILED ASKS FIRST, at the button pressed, with how many changes wait and for whom; Escape and a click beside
+   the question stay signed in. */
+const SIGNOUT_ASK="eSignOutAsk";
+function signOutAskHead(u){
+  const team=u.team|0, own=u.own|0;
+  if(team && own) return counted(team+own,"{N} changes have not been sent to the team leader or your other computers yet.",
+    "{N} changes have not been sent to the team leader or your other computers yet.");
+  return team ? counted(team,"{N} change has not been sent to the team leader yet.","{N} changes have not been sent to the team leader yet.")
+    : counted(own,"{N} change has not been sent to your other computers yet.","{N} changes have not been sent to your other computers yet.");
+}
+function signOutAsk(u){
+  const origin=()=>Array.from(document.querySelectorAll('[data-signin-act="out"]')).find(el=>el.getClientRects().length) || $("#signinBtn");
+  /* Escape is taken on the window, ahead of a screen's own on the document. */
+  const onEsc=e=>{ if(e.key!=="Escape") return; e.preventDefault(); e.stopPropagation(); closeTeamBubble(SIGNOUT_ASK); };
+  const b=openTeamBubble({id:SIGNOUT_ASK, labelId:SIGNOUT_ASK+"H", dismissOnOutside:true, origin:origin, onClose:()=>removeEventListener("keydown",onEsc,true),
+    html:'<h3 id="'+SIGNOUT_ASK+'H">'+esc(signOutAskHead(u))+'</h3><p class="ec-sub">'
+      +esc(t("What has not been sent stays on this computer for this account and is sent when the account signs in here again."))+'</p>'
+      +'<div class="tour-actions"><button type="button" class="btn primary" data-signout="out">'+esc(t("Sign out"))+'</button>'
+      +'<button type="button" class="btn" data-signout="stay">'+esc(t("Stay signed in"))+'</button></div>'});
+  if(!b) return;
+  addEventListener("keydown",onEsc,true);
+  b.wrap.querySelector('[data-signout="out"]').onclick=()=>{ b.close(); signinOutPress(true); };
+  const stay=b.wrap.querySelector('[data-signout="stay"]');
+  stay.onclick=()=>b.close();
+  stay.focus();
 }
 /* One act of the door or of Account, by its data-signin-act; `btn` the button pressed. */
 function signinAct(act, btn){

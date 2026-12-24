@@ -445,10 +445,10 @@ function eOnTeamSaid(fn){
   const h=eHost();
   if(h && typeof h.onTeamSaid==="function") h.onTeamSaid(fn);
 }
-function eWriteBranch(stem,text){
+function eWriteBranch(stem,text,marks){
   if(!eHasBranch()) return Promise.resolve({ok:false});
   try{
-    return Promise.resolve(eHost().writeBranch(String(stem||""),String(text||"")))
+    return Promise.resolve(eHost().writeBranch(String(stem||""),String(text||""),marks||null))
       .then(v=>({ok:!!(v&&v.ok)}))
       .catch(()=>({ok:false}));
   }catch(e){ return Promise.resolve({ok:false}); }

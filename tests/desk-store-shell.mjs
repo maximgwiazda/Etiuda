@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 356;
+const EXPECTED = 358;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -3752,8 +3752,13 @@ async function signoutSendsScene(src) {
     const r = await renewScene(src), T = r.shell.T;
     T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
     await roundOf(T);
-    const press = () => r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT);
-    const out = async () => { const t0 = Date.now(); await press(); return { ms: Date.now() - t0, held: !!T.signinState().held }; };
+    const press = now => r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT, now);
+    /* What the press answers, and, where it asks first, the Sign out of its question. */
+    const out = async () => {
+      const t0 = Date.now(), said = await press(), ms = Date.now() - t0, asked = (said && said.unsent) || null;
+      if (asked) await press(true);
+      return { ms: ms, asked: asked, held: !!T.signinState().held };
+    };
     return { T, w: r.world, UD: r.shell.UD, press, out };
   };
   const stop = x => { const s = x.T.get().storeSyncing; if (s) s.stop(); clearTimeout(x.T.get().storeSyncTimer); };
@@ -3785,8 +3790,9 @@ async function signoutSendsScene(src) {
   x.w.fetch = (u, init) => (String(u).indexOf("/relay/") >= 0 ? new Promise(() => {}) : answers(u, init)); edit(x);
   res.silent = Object.assign(await x.out(), { here: cardsOf(x.UD) === "a1,late" });
   stop(x);
-  const ok = !res.sent.held && res.sent.outs === 1 && res.sent.there && !res.nothing.held && res.nothing.ms < 2000
-    && !res.offline.held && res.offline.ms < 2000 && res.offline.here && !res.silent.held && res.silent.ms >= 4000 && res.silent.ms < 9000 && res.silent.here;
+  const ok = !res.sent.held && res.sent.outs === 1 && res.sent.there && !res.nothing.held && res.nothing.ms < 2000 && !res.nothing.asked
+    && !res.offline.held && res.offline.ms < 2000 && !!res.offline.asked && res.offline.here
+    && !res.silent.held && res.silent.ms >= 4000 && res.silent.ms < 9000 && !!res.silent.asked && res.silent.here;
   return { ok, detail: brief(res) };
 }
 
@@ -3824,16 +3830,47 @@ async function signoutKeepsScene(src) {
   w.relayDown = true;
   T.patchDesk(JSON.stringify({ ePack: packText("a1", "late") }));
   await r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT);
+  await r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT, true);
   const out = !T.signinState().held;
   w.relayDown = false;
   await seatOf(T, w, B, UD);
   await roundOf(T2);
   const meanwhile = cardsOf(two.UD);
+  /* The second account's own press has nothing of the first's to count. */
+  const said = await r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT), other = (said && said.unsent) || null;
   await seatOf(T, w, A, UD);
   await roundOf(T); await T2.storeTurn(); for (let i = 0; i < 3; i++) await roundOf(T2);
-  const res = { out, meanwhile, here: cardsOf(UD), there: cardsOf(two.UD) };
+  const res = { out, meanwhile, other, here: cardsOf(UD), there: cardsOf(two.UD) };
   for (const x of [T, T2]) { const s = x.get().storeSyncing; if (s) s.stop(); }
-  return { ok: out && meanwhile === "a1" && res.here === "a1,late" && res.there === "a1,late", detail: brief(res) };
+  return { ok: out && meanwhile === "a1" && !other && res.here === "a1,late" && res.there === "a1,late", detail: brief(res) };
+}
+
+/* (so4) A SIGN OUT WHOSE SEND FAILED ASKS FIRST, counting the changes that wait; a quit meanwhile leaves the account signed in,
+   and once they are sent the question's Sign out, or a new press, asks nothing more. */
+async function signoutAsksScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1"), eTheme: "dark" }));
+  await roundOf(T);
+  const press = now => r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT, now);
+  w.relayDown = true;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1", "late"), eTheme: "light" }));
+  const first = await press();
+  const res = { first: (first && first.unsent) || null, held: !!T.signinState().held };
+  for (const fn of r.shell.appOn["before-quit"] || []) fn({ preventDefault() {} });
+  res.afterQuit = !!boot(src, { ud: UD, world: w, lab: labOf() }).T.signinState().held;
+  /* Two changes to one item are one change, and an undone one none. */
+  T.patchDesk(JSON.stringify({ eTheme: "auto" }));
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  const second = await press();
+  res.second = (second && second.unsent) || null;
+  w.relayDown = false;
+  const third = await press();
+  res.third = (third && third.unsent) || null;
+  res.out = !T.signinState().held;
+  const s = T.get().storeSyncing;
+  if (s) s.stop();
+  return { ok: !!res.first && res.first.team === 0 && res.first.own === 2 && res.held && res.afterQuit
+    && !!res.second && res.second.own === 1 && !res.third && res.out, detail: brief(res) };
 }
 
 /* (sa13) THE DESK'S OWN FOLDER NEVER HOLDS TWO ACCOUNTS' CATALOGS: what A left in it before choosing another goes aside with the rest, B turning
@@ -5035,6 +5072,7 @@ const LEGS = [
   ["so1", signoutSendsScene, "a press of Sign out sends what has not synced first, for six seconds at most where nothing answers, and waits for nothing with no network or nothing to send; two presses sign out once"],
   ["so2", signoutQuitScene, "a quit while a sign-out still sends finishes the sign-out at once, and the next start is signed out"],
   ["so3", signoutKeepsScene, "what a sign-out could not send stays for that account while another is seated, and its next sign-in here sends it"],
+  ["so4", signoutAsksScene, "a Sign out whose send failed asks first with the number of changes that wait, a quit leaves the account signed in, and once they are sent nothing more is asked"],
   ["rs6", offCopyScene, "sync turned off on the person's only computer keeps its work in reach: on again here as the same one place, on a new computer, and here after a Reset; where another holds everything, this one leaves the relay's list"],
   ["rs7", offUnreadScene, "a computer whose own place cannot be read, or whose catalog the other only names, stays on the relay's list as sync turns off"],
   ["rs10", comeBackScene, "a computer that left the relay's list and came back sends its place again, so with the other turned off a new one still finds everything"],
@@ -5228,6 +5266,7 @@ const PLANTS = [
   ["rs4", swap("  if (left === null || storeAsides(storeSeatedWho()).held || (held.indexOf(\"f:\") >= 0 && here.some(n => !isTheSample(path.join(raw, n))))) return \"unknown\"; /* plant:reset-unknown-waits */\n", ""), "not being able to tell taken as nothing waiting"],
   ["rs4", swap("  if (storeSyncing) await storeSyncing.send(Math.max(0, end - Date.now())); /* plant:reset-sends */\n", ""), "what waits not sent before it is judged"],
   ["so1", swap("  await storeSendWithin(SIGNOUT_SEND_MS); /* plant:signout-sends */\n", ""), "a press of Sign out leaving what has not synced unsent"],
+  ["so4", swap("  return team.length || own.length ? { team: team.length, own: own.length } : null; /* plant:signout-asks */\n", "  return null;\n"), "a sign-out whose send failed asks nothing"],
   ["so2", swap("  if (signinOutPress) signinOutPress.end(); /* plant:out-at-quit */\n", ""), "a quit while a sign-out sends cancels it"],
   ["rs4", swap("read === true && !!who && resetRead === who", "read === true"), "a Confirm taken as read though the shell said nothing of what waits"],
   ["rs6", swap(" return { said: \"stays\" }; /* plant:leave-judged */", " { /* plant:leave-judged */ }"), "sync turned off taking the only copy off the list"],

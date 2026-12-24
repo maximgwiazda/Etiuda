@@ -47,7 +47,7 @@ const ASIDE = {
   "15ep": offWindows("15ep", "15em stands aside off Windows, so lifting plant:w2-folder-not-writable has no green leg there to turn"),
 };
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 101; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it, and retired b3a2-p1: - 1); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
+const EXPECTED = 102; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it, and retired b3a2-p1: - 1); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -72,7 +72,7 @@ const SRC = shellText(APP);
 const EXPOSE = ["sealCatalog", "wrapTeamKey", "joinCommit", "joinGenuine", "joinOpening", "joinsSignedBytes", "joinSignedBytes",
   "branchSignedBytes", "deskFileGenuine", "readCatalog", "catalogLeadOk", "catalogChanged", "isCatalogName", "JOINS_NAME",
   "folderHost", "signedSha", "relayRun", "askSignedBytes", "rawCatalogFolder",
-  "sealCardTo", "openCardFrom", "relayChannel", "relayMirrorOf"];
+  "sealCardTo", "openCardFrom", "relayChannel", "relayMirrorOf", "teamWaiting", "teamSendWithin"];
 const noop = () => {};
 const inert = new Proxy(function () {}, { get: () => inert, set: () => true, apply: () => undefined });
 const ENGINE_FRAME = { parent: null, url: "file:///C:/lab/engine/etiuda.html" };
@@ -3995,6 +3995,7 @@ try {
     shareCat.sig.value = crypto.sign(null, Buffer.from(V2.v2SignedBytes(shareCat)), sLead.privateKey).toString("hex");
     const sealedShareCat = D1.api.sealCatalog(KEY_S, TEAM_S, 1, JSON.stringify(shareCat, null, 1) + "\n");
 
+    const cutOff = {};
     const loadShareDesk = async (name, shareDir, src) => {
       const ud = path.join(LAB, "share-" + name);
       fs.mkdirSync(ud, { recursive: true });
@@ -4019,7 +4020,8 @@ try {
       let d;
       try {
         d = loadDesk(ud, src || SRC, {
-          net: { fetch: (url, init) => labFetch(url, init, R.clock.now) || relayFetchS(url, init) },
+          net: { fetch: (url, init) => (cutOff[name] && String(url).indexOf("relay.test") >= 0 ? Promise.reject(new Error("cut off"))
+            : labFetch(url, init, R.clock.now) || relayFetchS(url, init)) },
           session: directSession,
           shell: labShell,
           relayChannel: chanWrap,
@@ -4174,6 +4176,30 @@ try {
     check(!!refRem && refRem.ok === false && refRem.reason === "not-on-team"
       && !!refBig && refBig.ok === false && refBig.reason === "too-large",
       "1013s6 share-to refuses off-roster desk with not-on-team and oversized card with too-large: " + JSON.stringify({ refRem, refBig }));
+
+    /* 1013t1: what of dB's own file the relay has not taken is counted by the person's changes, not by files, and sent when asked. */
+    {
+      const stem = "lamp-shop-" + crypto.createHash("sha256").update("lamp-shop").digest("hex").slice(0, 8);
+      const own = (n, flags) => dB.ask("etiuda:branch-write", stem, JSON.stringify({ format: 2, kind: "etiuda-catalog",
+        id: dB.me.id + "-" + stem.slice(-8), rev: 0, langs: shareCat.langs, tags: shareCat.tags,
+        cards: Array.from({ length: n }, (_, i) => Object.assign({}, sharedCard, { id: "u:own-" + i })),
+        desk: { id: dB.me.id, key: dB.me.key, box: dB.me.box }, grew: { id: "lamp-shop", rev: 1, sha: dB.api.signedSha(shareCat) } }),
+        { key: "ePack", pack: JSON.stringify({ overrides: {}, custom: Array.from({ length: n }, (_, i) => ({ id: "u:own-" + i })), favourites: ["u:own-0"], editBases: { x: {} } }), flags: flags });
+      await own(1, []);
+      const made = dB.api.teamWaiting().length;
+      await dB.api.teamSendWithin(5000);
+      const sent = dB.api.teamWaiting().length;
+      cutOff.deskB = true;
+      await own(2, [{ card: "u:own-0", r: "stale", lang: "en", seen: "" }]);
+      await dB.api.teamSendWithin(1500);
+      const kept = dB.api.teamWaiting().slice().sort();
+      cutOff.deskB = false;
+      await dB.api.teamSendWithin(8000);
+      const after = dB.api.teamWaiting().length;
+      check(made === 1 && sent === 0 && kept.join() === "flag:u:own-0|stale|en,k:ePack#custom[]u:own-1" && after === 0,
+        "1013t1 what the relay has not taken for the team leader is counted by the person's changes and sent when asked: "
+        + JSON.stringify({ made, sent, kept, after }));
+    }
 
     const loadFromCopy = async (tag, baseUd, src) => {
       const ud = path.join(LAB, "share-" + tag);

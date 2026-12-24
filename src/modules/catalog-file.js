@@ -447,7 +447,9 @@ function writeDeskBranch(){
            grew read before. A catalog with no id keeps the empty desk's layer, so the loose case is asked apart. */
         if(!who || branchLeft || eLayer()!==layer || (loose && catalogLoaded())) return {ok:false};
         if(!origin) origin=looseOrigin(true);
-        return origin ? eWriteBranch(stemOf(origin),JSON.stringify(undatedBranch(catalogToV2(branchCatalog(who,origin))))) : {ok:false};
+        /* Beside the file, what of the person's it carries, by which the shell counts what still waits for the team leader. */
+        const marks={key:layer+"Pack", pack:lsGet(layer+"Pack")||"", flags:flagFileList()};
+        return origin ? eWriteBranch(stemOf(origin),JSON.stringify(undatedBranch(catalogToV2(branchCatalog(who,origin)))),marks) : {ok:false};
       })
     : eWriteBranch(origin ? stemOf(origin) : "","");
   branchBusy=own().then(r=>!!(r&&r.ok),()=>false).then(ok=>{

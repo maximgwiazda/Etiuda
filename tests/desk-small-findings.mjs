@@ -27,7 +27,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SF11_SETTINGS_GAP = 28, SF11_LIBRARY_GAP = 28;
-const EXPECTED = 73;   /* All sections' columns and the found block's name: 64 before; the shield: fh42e retired, 65 before;  before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
+const EXPECTED = 74;   /* All sections' columns and the found block's name: 64 before; the shield: fh42e retired, 65 before;  before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -114,7 +114,7 @@ async function launchDeskPage(browser, cfg) {
     };
     if (c.update) window.E_HOST.updateState = () => c.update;
     if (c.check != null) window.E_HOST.signinCheck = () => { window.__checks++; return new Promise(r => setTimeout(() => r(window.__signinState), c.check)); };
-    if (c.out != null) window.E_HOST.signinOut = () => { window.__outs++; return new Promise(r => setTimeout(() => r(window.__signinState), c.out)); };
+    if (c.out != null) window.E_HOST.signinOut = now => { window.__outs++; (window.__outNow = window.__outNow || []).push(now === true); return new Promise(r => setTimeout(() => r(c.unsent && now !== true ? Object.assign({ unsent: window.__unsent || c.unsent }, window.__signinState) : window.__signinState), c.out)); };
   }, cfg, seat);
   await page.goto(cfg.url || ENGINE_URL, { waitUntil: "load", timeout: 30000 });
   await page.waitForFunction(() => !!document.getElementById("settingsBtn"), { timeout: 15000 });
@@ -203,6 +203,56 @@ try {
     const after = await read();
     await ctx.close();
     check(during.label === "Signing out…" && during.n === 1 && after.label === "Sign out", "sf9d Sign out in Account reads Signing out while the shell is at it, and a second press asks nothing more", { during, after });
+  }
+
+  /* sf9e: a Sign out whose send failed asks first, at the button pressed; Escape and a click beside it stay signed in. */
+  {
+    const { ctx, page } = await launchDeskPage(browser, { out: 100, unsent: { team: 2, own: 0 } });
+    await page.evaluate(() => { hooks.openSettings("account"); });
+    await sleep(350);
+    const out = '#screenHost [data-signin-act="out"]';
+    const bub = () => page.evaluate(() => {
+      const b = document.querySelector("#eSignOutAsk:not(.e-gone)");
+      return b ? { said: [...b.querySelectorAll("h3,p")].map(p => p.textContent), acts: [...b.querySelectorAll("button")].map(x => x.textContent) } : null;
+    });
+    const ask = async () => { await page.click(out); await sleep(500); return bub(); };
+    const calls = () => page.evaluate(() => window.__outNow.join());
+    const got = { first: await ask() };
+    await page.keyboard.press("Escape"); await sleep(400);
+    got.escaped = await bub();
+    got.again = await ask();
+    await page.mouse.click(5, 850); await sleep(400);
+    got.beside = await bub();
+    got.stayed = await calls();
+    await ask();
+    await page.evaluate(() => { const b = document.querySelector('#eSignOutAsk [data-signout="out"]'); if (b) b.click(); }); await sleep(400);
+    got.done = await calls();
+    got.closed = await bub();
+    await ctx.close();
+    const words = [];
+    for (const [lang, list] of [["en", [[1, 0], [0, 1], [1, 1]]], ["pl", [[1, 0], [2, 0], [0, 5], [3, 2]]]]) {
+      const other = await launchDeskPage(browser, { out: 50, unsent: { team: 1, own: 0 }, desk: { eUiLang: lang } });
+      await other.page.evaluate(() => { hooks.openSettings("account"); });
+      await sleep(350);
+      for (const [team, own] of list) {
+        await other.page.evaluate(u => { window.__unsent = u; }, { team, own });
+        await other.page.click(out);
+        await sleep(400);
+        words.push(await other.page.evaluate(() => { const p = document.querySelector("#eSignOutAsk:not(.e-gone) h3"); return p ? p.textContent.replace(/\u00a0/g, " ") : ""; }));
+        await other.page.keyboard.press("Escape");
+        await sleep(400);
+      }
+      await other.ctx.close();
+    }
+    check(!!got.first && got.first.said[0].replace(/\u00a0/g, " ") === "2 changes have not been sent to the team leader yet."
+      && got.first.said[1] === "What has not been sent stays on this computer for this account and is sent when the account signs in here again."
+      && got.first.acts.join() === "Sign out,Stay signed in" && !got.escaped && !!got.again && !got.beside && got.stayed === "false,false"
+      && got.done === "false,false,false,true" && !got.closed
+      && words.join(" | ") === ["1 change has not been sent to the team leader yet.", "1 change has not been sent to your other computers yet.",
+        "2 changes have not been sent to the team leader or your other computers yet.", "1 zmiana nie została jeszcze wysłana do lidera zespołu.",
+        "2 zmiany nie zostały jeszcze wysłane do lidera zespołu.", "5 zmian nie zostało jeszcze wysłanych na pozostałe komputery.",
+        "5 zmian nie zostało jeszcze wysłanych do lidera zespołu ani na pozostałe komputery."].join(" | "),
+      "sf9e a Sign out whose send failed asks first with what waits and for whom; Escape and a click beside it stay signed in, and its Sign out signs out", { got, words });
   }
 
   /* sf11: Maintenance loses its bottom bar and its Eject catalog; Copy report stands at the foot of its left panel; Settings and the

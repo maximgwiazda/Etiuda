@@ -3465,8 +3465,19 @@ function branchSealStep(doc, toLead, root) {
    are two files. An empty text takes every file of that id away. Anything else is a catalog the page
    built, which the desk signs only when it names this desk, and writes by replacement with the edition
    raised from the highest it knows (the envelope keeps it past a removal), then the other files of that id go. */
-function writeBranch(stem, text) {
+const branchMarks = new Map();                  // stem -> what of the person's the page's last file for it carries (markItems)
+/* A file for the team leader as written, noted beside the team's mirror, so what still waits is counted in the person's changes. */
+function branchNote(root, dest, stem, text) {
+  const marks = branchMarks.get(stem), mirror = path.resolve(root);
+  if (!marks || !mirror.startsWith(path.resolve(app.getPath("userData"), "relay") + path.sep)) return;
+  const rel = path.relative(mirror, dest).split(path.sep).join("/"), ch = relayChannel;
+  const took = ch && typeof ch.tookOf === "function" && path.resolve(ch.mirror) === mirror ? ch.tookOf(rel) : null;
+  const L = SyncLib();
+  L.versionNote(mirror + ".sent.json", rel, L.sha(text), L.markItems(marks), took && took.sha);
+}
+function writeBranch(stem, text, marks) {
   stem = String(stem || ""); text = String(text || "");
+  if (marks && typeof marks === "object") branchMarks.set(stem, marks);
   const tail = /-([0-9a-f]{8})$/.exec(stem);
   if (!tail || !branchStemOk(stem) || text.length > BRANCH_TEXT_MAX) return { ok: false };
   if (deskKeys === undefined) deskKeys = readDesk();
@@ -3515,6 +3526,7 @@ function writeBranch(stem, text) {
     if (!toLead && had && was.sealed === (seal ? seal.team + "|" + seal.epoch : "") && branchGenuine(had) && branchContent(had) === branchContent(doc)) {
       tidy();
       heldBranch.delete(stem);
+      branchNote(at.root, at.dest, stem, fs.readFileSync(at.dest, "utf8"));
       return { ok: true, unchanged: true, rev: +had.rev || 0 };
     }
     doc.rev = lastRev + 1;
@@ -3542,6 +3554,7 @@ function writeBranch(stem, text) {
     const keptText = toLead ? signed : written;
     const prior = historyRead().versions.some(v => v.path === path.resolve(at.dest)) ? { none: true } : historyKeepFile(at.dest);
     if (!prior || (Buffer.byteLength(keptText, "utf8") <= BRANCH_TEXT_MAX && !historyKeep(at.dest, keptText, true))) return branchHold(stem, text); /* plant:branch-keeps-first */
+    branchNote(at.root, at.dest, stem, written);
     writeReplacing(at.dest, written);
     tidy();
     branchRevs[id] = doc.rev;
@@ -9641,7 +9654,7 @@ ipcMain.handle("etiuda:stats-close", (e, text) => {
 });
 /* The desk's branch: its public identity, and the write of its own file. See writeBranch. */
 ipcMain.handle("etiuda:branch-identity", (e, make) => (fromEngine(e) ? branchIdentity(make === false ? false : true) : null));
-ipcMain.handle("etiuda:branch-write", (e, stem, text) => (fromEngine(e) ? writeBranch(stem, text) : { ok: false }));
+ipcMain.handle("etiuda:branch-write", (e, stem, text, marks) => (fromEngine(e) ? writeBranch(stem, text, marks) : { ok: false }));
 ipcMain.on("etiuda:branch-reach", (e) => {
   if (!fromEngine(e)) { e.returnValue = false; return; }
   e.returnValue = branchReach(); /* plant:flag-reach */
@@ -13691,34 +13704,75 @@ async function resetLeaveSend() {
   resetLeaveWrite(now);
   return !now.some(x => x.out || x.store || x.teams.some(w => !w.waits));
 }
-/* A PRESS OF SIGN OUT first sends what of the person's has not synced, for SIGNOUT_SEND_MS at most and only where there is a network, then
-   signs out whatever came of it. A sign-out ordered from elsewhere, or a certificate that ended, does not come here and waits for nothing. */
-const SIGNOUT_SEND_MS = 6000;
-let signinOutPress = null;
-async function signinOutSends() {
-  if (signinBusy || !signinState().held || signinAccountKept(signinState()) || !signinOnlineNow() || resetOthersHere() || !resetSyncOn()) return;
-  const sync = storeMine() ? storeSyncOf() : null, left = sync ? sync.unsent() : null;
-  if (!left || !left.length) return;
-  await storeSendWithin(SIGNOUT_SEND_MS); /* plant:signout-sends */
+/* WHAT OF THE PERSON'S FOR THE TEAM LEADER THE RELAY HAS NOT TAKEN: the changes each file of this desk's place in the team's mirror
+   carries, and an answer to a request for the catalog. */
+function teamWaiting() {
+  const ch = relayChannel, me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "";
+  if (!ch || !me || typeof ch.tookOf !== "function") return [];
+  const L = SyncLib(), file = ch.mirror + ".sent.json", place = "desks/" + me + "/", out = new Set();
+  const read = rel => { try { return fs.readFileSync(path.join(ch.mirror, rel), "utf8"); } catch { return null; } };
+  for (const rel of new Set(Object.keys(L.versionsRead(file)).filter(r => r.startsWith(place)).concat(place + ANSWER_STEM + ".ec")))
+    for (const item of L.waitingItems(file, rel, read(rel), ch.tookOf(rel), null)) out.add(item);
+  return [...out];
 }
-/* A second press is the same sign-out; `end` signs out at once, for the send's end or the app's. An account no longer the one that pressed is left as it is. */
+/* What waits for the team leader, sent now for `ms` at most: cycles of the channel until nothing waits or one takes nothing more. */
+async function teamSendWithin(ms) {
+  const end = Date.now() + ms;
+  let was = "";
+  relayRun();
+  while (relayChannel && Date.now() < end) {
+    const now = teamWaiting().join();
+    if (!now || now === was) return;
+    was = now;
+    let timer = null;
+    relayChannel.kick();
+    await Promise.race([relayChannel.idle(), new Promise(r => { timer = setTimeout(r, end - Date.now()); })]);
+    clearTimeout(timer);
+  }
+}
+/* A PRESS OF SIGN OUT first sends what of the person's has not reached the team leader or their other computers, for SIGNOUT_SEND_MS at
+   most and only where there is a network. Where some still waits it signs nothing out and answers how many changes, for the page to ask.
+   A sign-out ordered from elsewhere, or a certificate that ended, does not come here and waits for nothing. */
+const SIGNOUT_SEND_MS = 6000;
+let signinOutPress = null, signinOutAsked = "";
+async function signinOutSends() {
+  if (signinBusy || !signinState().held || signinAccountKept(signinState()) || resetOthersHere()) return null;
+  const sync = resetSyncOn() && storeMine() ? storeSyncOf() : null;
+  if (signinOnlineNow()) await Promise.all([
+    sync && (sync.unsent() || []).length ? storeSendWithin(SIGNOUT_SEND_MS) : null, /* plant:signout-sends */
+    teamWaiting().length ? teamSendWithin(SIGNOUT_SEND_MS) : null,
+  ]);
+  const team = teamWaiting(), own = (sync ? sync.waiting() : []).filter(item => team.indexOf(item) < 0);
+  return team.length || own.length ? { team: team.length, own: own.length } : null; /* plant:signout-asks */
+}
+/* A second press is the same sign-out; `end` with nothing waiting signs out at once, for the send's end or the app's. An account no
+   longer the one that pressed is left as it is. */
 function signinOutPressed() {
   if (!signinOutPress) {
     const who = storeSeatedWho(), press = signinOutPress = {};
+    signinOutAsked = "";
     press.said = new Promise((done, failed) => {
-      press.end = () => {
+      press.end = left => {
         if (signinOutPress !== press) return;
         signinOutPress = null;
-        try { done(storeSeatedWho() === who ? signinOutNow() : signinView()); } catch (e) { failed(e); }
+        try {
+          if (storeSeatedWho() !== who) done(signinView());
+          else if (left) { signinOutAsked = who; done(Object.assign({}, signinView(), { unsent: left })); }
+          else done(signinOutNow());
+        } catch (e) { failed(e); }
       };
     });
-    signinOutSends().catch(e => console.error("etiuda: what had not synced could not be sent - " + e.message)).then(press.end);
+    signinOutSends().then(press.end, e => { console.error("etiuda: what had not synced could not be sent - " + e.message); press.end(null); });
   }
   return signinOutPress.said;
 }
-ipcMain.handle("etiuda:signin-out", (e) => {
+/* The question's own Sign out: at once, whatever waits, for the account that was asked. */
+function signinOutConfirmed() {
+  return signinOutAsked && storeSeatedWho() === signinOutAsked ? signinOutNow() : signinView();
+}
+ipcMain.handle("etiuda:signin-out", (e, now) => {
   if (!fromEngine(e)) return null;
-  return signinOutPressed();
+  return now === true ? signinOutConfirmed() : signinOutPressed();
 });
 /* Check now: one renewal at once, at most once per SIGNIN_CHECK_GAP_MS. */
 ipcMain.handle("etiuda:signin-check", async (e) => {
