@@ -14224,7 +14224,6 @@ What is typed here stays in this browser.`;
     eCatalogFileAct: () => eCatalogFileAct,
     eCatalogFiles: () => eCatalogFiles,
     eCatalogFolder: () => eCatalogFolder,
-    eCatalogFolderPinned: () => eCatalogFolderPinned,
     eCatalogFolderShort: () => eCatalogFolderShort,
     eCatalogIn: () => eCatalogIn,
     eCatalogLeads: () => eCatalogLeads,
@@ -19386,12 +19385,7 @@ What is typed here stays in this browser.`;
   function eCatalogFolder() {
     const h = eHost();
     if (!h) return "";
-    if (h.catalogFolderPolicy) return String(h.catalogFolderPolicy);
     return String(lsGet(E_CATALOG_FOLDER_KEY) || h.catalogFolder || "");
-  }
-  function eCatalogFolderPinned() {
-    const h = eHost();
-    return !!(h && h.catalogFolderPolicy);
   }
   function eCatalogFolderShort(dir) {
     const full = dir == null ? eCatalogFolder() : String(dir);
@@ -19612,7 +19606,6 @@ What is typed here stays in this browser.`;
     return eCatalogAccepted(eCatalog()) ? eCatalogFile() : "";
   }
   function eChooseCatalogFolder(title) {
-    if (eCatalogFolderPinned()) return Promise.resolve("");
     return ePickCatalogFolder(title).then((dir) => {
       if (dir && dir.refused) {
         toastRefusal(dir.refused === "program" ? t("That folder is inside Etiuda Desk's program folder, which an uninstall deletes, so nothing was changed.") : t("That folder is inside Etiuda Desk's data folder, which an uninstall can delete, so nothing was changed."));
@@ -47244,7 +47237,7 @@ What is typed here stays in this browser.`;
   function catalogFolderRow() {
     const dir = eCatalogFolder();
     const path = '<code class="open-folder" id="mgCatFolderPath" role="button" tabindex="0" title="' + esc(dir) + '" aria-label="' + esc(t("Open this folder")) + ": " + esc(dir) + '">' + esc(dir) + "</code>";
-    return '<div class="set-row ec-place" data-row="folder">' + ICON_FOLDER.replace('class="ic"', 'class="ic sx-ic"') + '<div class="set-label">' + esc(t("Catalog folder")) + "<small>" + path + '</small></div><div class="set-ctl"><button type="button" class="btn" id="mgCatOpen">' + esc(t("Open folder")) + "</button>" + (eCatalogFolderPinned() ? "" : '<button type="button" class="btn ec-where-edit" id="mgCatFolder">' + esc(t("Change folder…")) + "</button>") + "</div></div>";
+    return '<div class="set-row ec-place" data-row="folder">' + ICON_FOLDER.replace('class="ic"', 'class="ic sx-ic"') + '<div class="set-label">' + esc(t("Catalog folder")) + "<small>" + path + '</small></div><div class="set-ctl"><button type="button" class="btn" id="mgCatOpen">' + esc(t("Open folder")) + '</button><button type="button" class="btn ec-where-edit" id="mgCatFolder">' + esc(t("Change folder…")) + "</button></div></div>";
   }
   function mgSec(key, title, body, count) {
     return '<details class="manage-sec" data-mg="' + esc(key) + '"' + (mgOpen.has(key) ? " open" : "") + '><summary><span class="acc-tw" aria-hidden="true">' + ICON_CHEVRON_R + "</span><h3>" + esc(title) + "</h3>" + (count != null ? '<span class="mg-count">' + esc(String(count)) + "</span>" : "") + '</summary><div class="manage-secbody">' + body + "</div></details>";

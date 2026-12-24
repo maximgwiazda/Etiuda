@@ -5685,7 +5685,7 @@ CASES.doorRule = async (s, page, kdSwap) => {
     const fsEl = { hidden: true, innerHTML: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, contains: () => false, querySelector: () => null };
     globalThis.document = { body: { classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) } },
       activeElement: null, querySelector: sel => (sel === "#firstSignin" ? fsEl : null) };
-    globalThis.window = { E_HOST: { catalogFolderPolicy: "C:\\Policy\\Team", signinState: () => cur } };
+    globalThis.window = { E_HOST: { signinState: () => cur } };
     /* A host, before any view is read: not due. */
     const hostNoView = pg.firstSigninDue() === false;
     pg.signinNow();

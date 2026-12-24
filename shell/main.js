@@ -8161,8 +8161,8 @@ function rememberFolder(senderId, folder) {
 function offeredFolder(senderId, folder) {
   return typeof folder === "string" && folder !== "" && folderOffered.get(senderId) === folder;
 }
-/* The page may set the catalog folder to the path the picker returned, the one already stored, or the
-   one machine policy names. Anything else is left out of the write, so it is never stated or opened. */
+/* The page may set the catalog folder to the path the picker returned or the one already stored.
+   Anything else is left out of the write, so it is never stated or opened. */
 function catalogFolderAllowed(next, senderId) {
   if (typeof next !== "string" || next === "") return false;
   if (deskKeys && deskKeys[CATALOG_FOLDER_KEY] === next) return true;
