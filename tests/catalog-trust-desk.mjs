@@ -1536,8 +1536,9 @@ async function parent() {
       const pr = pRow.ok ? run(lab75, ["desk", "rows"], true, { modRoot: pRow.copy }) : null;
       check(!!pr && (pr.rows[0] || []).some(r => r.works > 0 || r.acts.includes("Work from this file")),
         "1016w1 lifting the plant on the colleague's row draws Work from this file again (FAIL 1016a): " + (pr ? JSON.stringify((pr.rows[0] || []).map(r => r.acts.join("/"))) : "plant line absent"));
-      const pLook = plantedSrc(lab75, "edition-panel.js", `(desk?'':'<button type="button" class="btn primary" id="edLoad">`,
-        `('<button type="button" class="btn primary" id="edLoad">`);
+      const keepOnly = `actions:desk ? '<button type="button" class="btn" id="edKeep">'+esc(desk.keep)+'</button>'`;
+      const pLook = plantedSrc(lab75, "edition-panel.js", keepOnly,
+        keepOnly + `+'<button type="button" class="btn primary" id="edLoad">'+esc(t("Load the new revision"))+'</button>'`);
       const pl = pLook.ok ? run(lab75, ["desk", "rows", "look:" + olaRow.at, "edback2"], true, { card: "c-warm", modRoot: pLook.copy }) : null;
       check(!!pl && (rd(pl, "look").ways || []).includes("edLoad"),
         "1016w2 lifting the plant on the Look panel draws its primary button again (FAIL 1016b): " + (pl ? JSON.stringify(rd(pl, "look").ways) : "plant line absent"));
@@ -2534,7 +2535,8 @@ async function parent() {
       + JSON.stringify({ title: fo82.title || "", yes: fo82.yes || "", no: fo82.no || "", trust: fo82.trust || null, started: F82.reloaded, errors: errs82(...f82.setup, F82) }));
     /* 82p: each deciding line lifted in a copy of src/ turns its own check red. */
     const lift82 = (lab, mark, line, rel) => {
-      fs.cpSync(path.join(ROOT, "src"), path.join(lab, "src"), { recursive: true });
+      // Copied once, so a second lift in the same lab keeps the first.
+      if (!fs.existsSync(path.join(lab, "src"))) fs.cpSync(path.join(ROOT, "src"), path.join(lab, "src"), { recursive: true });
       const file = path.join(lab, "src", "modules", rel || "catalog-offer.js");
       const lines = fs.readFileSync(file, "utf8").split("\n"), at = lines.findIndex(l => l.indexOf("plant:" + mark) >= 0);
       if (at < 0) return false;
@@ -2753,10 +2755,12 @@ async function parent() {
       check(!!P4 && P4.reloaded === true,
         "82p4 lifting plant:lead-next-team loads a file from outside the team unasked (FAIL 82e): " + (P4 ? JSON.stringify({ started: P4.reloaded }) : "plant line absent"));
       const p5 = teamEdition(["catalogs/lamp-b.ec", bend(sign(ed2()))]);
-      const p5ok = lift82(p5.lab, "lead-next-verified", "      const ours=true;");
+      // Two guards refuse a failed signature, the second as the revision loads: both are lifted, the second of its signature alone.
+      const p5ok = lift82(p5.lab, "lead-next-verified", "      const ours=true;")
+        && lift82(p5.lab, "lead-still-due", "  return !!w && !!held && heldFromLead() && eCatalogSignature(held)!==eCatalogSignature(w.c) && isCatalogUpdate(w.c,held) && leadDue(w.c,held);");
       const P5 = p5ok ? run(p5.lab, ["desk", "wire", "watch:catalogs/lamp-b.ec", "settle", "offer", "wait:2600"], false, { modRoot: p5.lab }) : null;
       check(!!P5 && P5.reloaded === true,
-        "82p5 lifting plant:lead-next-verified loads a file whose signature fails unasked (FAIL 82f): " + (P5 ? JSON.stringify({ started: P5.reloaded }) : "plant line absent"));
+        "82p5 lifting plant:lead-next-verified and the signature clause of plant:lead-still-due loads a file whose signature fails unasked (FAIL 82f): " + (P5 ? JSON.stringify({ started: P5.reloaded }) : "plant line absent"));
       const p6 = teamEdition(ed2Signed());
       const p6ok = lift82(p6.lab, "lead-press", "    loadNow:()=>{},");
       const P6 = p6ok ? run(p6.lab, ["desk", "boot", "settle", "wait:2600", "readwait", "reopen", "loadnow", "settle"], false, Object.assign({ modRoot: p6.lab, busy: true }, BAND)) : null;
