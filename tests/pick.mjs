@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 231 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
+const EXPECTED = 239 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 18);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -967,7 +967,10 @@ try {
     const workingUnchanged = pw.visible === true && pw.calls.slice(workAt).length === 0;
     const visAt = pw.calls.length;
     desk.calls.length = 0;
+    const toldAt = pw.sent.length;
     await deskAdapter.ask("etiuda:signin-out");
+    check(pw.sent.slice(toldAt).some(a => a[0] === "etiuda:pick-open" && a[1] === '{"forget":true}'),
+      "2g3 a sign-out tells the picker to forget what was typed into it");
     const visCalls = pw.calls.slice(visAt);
     const visHidden = pw.visible === false && visCalls.join(" ") === "hide" && desk.calls.indexOf("focus") < 0;
     const afterFind = JSON.parse(await pickerPage.E_PICK.find("lamp"));
@@ -1733,6 +1736,16 @@ try {
     check(empty.got === false && empty.clip.length === 0 && empty.runs.filter(r => r !== "selection").length === 0
       && off.offered === null && off.got === false && off.clip.length === 0,
       "7rw4 with no result kept nothing is written or pressed, and without a configuration the foot is not offered: " + JSON.stringify({ empty, off: off.offered }));
+    {
+      const first = await putRun(RW_SEL, "a customer's message", RW_OUT);   /* put on the clipboard, not pasted */
+      const second = await putRun(null, null, "");
+      const again = await pickerPage.E_PICK.put(RW_OUT);
+      await tick(30);
+      const other = await pickerPage.E_PICK.put("Text the shell never made.");
+      check(first.got === false && second.got === false && again === false && clip[clip.length - 1] === SH.pickClipText(RW_OUT, process.platform)
+        && other === false && clip.indexOf("Text the shell never made.") < 0,
+        "7rw8 a result not yet pasted is the shell's to put from a later opening that shows it, and no other text is: " + JSON.stringify({ first: first.clip, again }));
+    }
     if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  7rw5 plant:reword-put-same (ETIUDA_PLANTS=off)");
     else {
       /* The handler alone, sliced from shell/main.js and run on stand-ins, with the same-words test rewritten to always. */
@@ -1743,10 +1756,10 @@ try {
         const ran = [];
         const fn = new Function("e", "fromPicker", "pickerWorks", "pickReworded", "pickClipText", "pickSelectedNow", "pickTarget", "clipboard", "hidePicker",
           "showPickNote", "REWORD_PUT_WAIT_MS", "caretSelection", "caretPaste", "pickPress", "pickStands", "pickCopyOut", "pickPasted", "holdPasted", "CARET_SELECTION_MS", "CARET_FREE_MS",
-          "clipTake", "pickRewordN", "pickSaid", src);
+          "clipTake", "pickRewordN", "pickSaid", "shown", "pickKeptOut", src);
         const got = await fn({}, () => true, () => true, RW_OUT, t => t, RW_SEL, "4242", { writeText: () => ran.push("write") }, () => ran.push("hide"),
           p => ran.push("note " + p), 1, () => Promise.resolve({ words: "a customer's message" }), () => ran.push("paste"), 1, () => true, 0, Promise.resolve(), () => () => {}, 1, 1,
-          () => Promise.resolve(true), 0, null);
+          () => Promise.resolve(true), 0, null, RW_OUT, "");
         return { got, ran };
       };
       const lines = body.split("\n").filter(l => l.indexOf("plant:reword-put-same") >= 0);
@@ -2201,6 +2214,57 @@ try {
     c20.E.who.value = "Marek"; c20.key("who", "Enter"); const c20name = busy(c20); c20.key("q", "Enter");
     check(c20shut === true && c20free === false && c20name === false && J5(c20.calls.slice(1)) === J5(["who Marek", 'copy {"id":"new-1","vi":0}']),
       "cr20 the name field takes no typing while the conversation changes and is free at its answer; a name, Enter and Enter still copy at once: " + J5({ shut: c20shut, free: c20free, calls: c20.calls }));
+
+    /* dr1 to dr6: WHAT WAS TYPED INTO THE BOX AND NOT PASTED, with the paraphrase made of it, is back at the next opening with nothing
+       new selected, for ten minutes. */
+    const draftRun = () => {
+      const L = {}, calls = [];
+      let onOpen = null, put = false;
+      const el = () => ({ value: "", placeholder: "", title: "", textContent: "", innerHTML: "", hidden: false, scrollTop: 0,
+        focus() {}, setAttribute() {}, querySelectorAll: () => [], querySelector: () => null, addEventListener() {} });
+      const E = {};
+      ["q", "rows", "rw", "rwr"].forEach(n => { E[n] = Object.assign(el(), { addEventListener: (t, fn) => { L[n + ":" + t] = fn; } }); });
+      const out = el();
+      E.rwr.querySelector = s => (s === ".rw-out" ? Object.assign(out, { classList: { toggle() {} } }) : null);
+      const D = { getElementById: id => E[id] || null, documentElement: { style: { setProperty() {} }, dataset: {}, classList: { toggle() {} }, lang: "" } };
+      new Function("window", "document", script)({ E_PICK: { find: () => Promise.resolve(J5({ rows: [R("a")] })), who: () => Promise.resolve("{}"),
+        copy: w => { calls.push("copy " + w); return Promise.resolve(put); }, put: t => { calls.push("put " + t); return Promise.resolve(put); },
+        reword: () => Promise.resolve({ ok: true, text: "A better sentence." }), close() {}, ready() {}, onOpen: fn => { onOpen = fn; } } }, D);
+      const key = k => L["q:keydown"]({ key: k, code: k, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, preventDefault() {} });
+      return { E, calls, out, key, pasted: v => { put = v; },
+        open: async o => { onOpen(J5(Object.assign({ rows: [R("a")], words: { rwSpelling: "Fix spelling" }, chords: {}, lang: "en", langs: 1 }, o || {}))); await tick(2); },
+        type: async text => { E.q.value = text; L["q:input"](); await tick(2); },
+        spell: async () => { L["rw:click"]({ target: { closest: () => ({ getAttribute: () => "0" }) } }); await tick(2); } };
+    };
+    const HOST = { reword: { host: "ai.example" } };
+    const d1 = draftRun();
+    await d1.open(); await d1.type("sorry for the wait"); await d1.open();
+    const d1back = d1.E.q.value;
+    await d1.open({ selected: "where is my lamp" });
+    const d1sel = d1.E.q.value;
+    await d1.open();
+    check(d1back === "sorry for the wait" && d1sel === "where is my lamp" && d1.E.q.value === "sorry for the wait",
+      "dr1 what was typed is back at the next opening with nothing selected, a new selection taking the box meanwhile: " + J5([d1back, d1sel, d1.E.q.value]));
+    await d1.type(""); await d1.open();
+    check(d1.E.q.value === "", "dr2 cleared by the agent, it does not come back: " + J5(d1.E.q.value));
+    const d3 = draftRun(), now = Date.now;
+    await d3.open(); await d3.type("sorry for the wait");
+    Date.now = () => now() + 10 * 60 * 1000 + 1;
+    let late = "";
+    try { await d3.open(); late = d3.E.q.value; } finally { Date.now = now; }
+    check(late === "", "dr3 after ten minutes it does not come back: " + J5(late));
+    const d4 = draftRun();
+    await d4.open(); await d4.type("lamp"); d4.pasted(true); d4.key("Enter"); await tick(2); await d4.open();
+    check(d4.E.q.value === "", "dr4 once a reply was pasted from it, it does not come back: " + J5({ box: d4.E.q.value, calls: d4.calls }));
+    const d5 = draftRun();
+    await d5.open(HOST); await d5.type("sory for the wait"); await d5.spell(); await d5.open(HOST);
+    const d5face = { box: d5.E.q.value, out: d5.out.textContent };
+    d5.pasted(true); d5.key("Enter"); await tick(2); await d5.open(HOST);
+    check(J5(d5face) === J5({ box: "sory for the wait", out: "A better sentence." }) && d5.calls.indexOf("put A better sentence.") > -1 && d5.E.q.value === "",
+      "dr5 the correction made of it comes back with it, is put by Enter, and once pasted neither returns: " + J5({ d5face, calls: d5.calls, after: d5.E.q.value }));
+    const d6 = draftRun();
+    await d6.open(); await d6.type("sorry for the wait"); await d6.open({ forget: true }); await d6.open();
+    check(d6.E.q.value === "", "dr6 told to forget, as at a sign-out, it lets it go: " + J5(d6.E.q.value));
   }
 
   /* cr29: AFTER A REFUSAL THE LIST IS THE ONE THAT STOOD, DRAWN AGAIN: at rest, a search, the resting list behind selected words, or a suggestion's
@@ -2362,6 +2426,7 @@ try {
     return Promise.resolve(JSON.stringify({ rows: pRows, count: "4 replies", picked: [id] }));
   };
   pcalls.length = 0;
+  pOpen(JSON.stringify({ forget: true })); /* what earlier checks typed would otherwise be back in the box */
   pOpen(JSON.stringify({ rows: pRows, suggest: [{ id: "t:wick", name: "lantern", score: 4 }], words: { suggest: "Suggested", suggestTip: "tip" } }));
   const sgText = sgHost.el ? sgHost.el.children.map(c => c.textContent).join(" ") : "";
   check(!!sgHost.el && sgHost.el.id === "sg" && /lantern/.test(sgText),
@@ -2661,7 +2726,7 @@ try {
   const writes = shellCode.match(/clipboard\s*\.\s*write\w*\s*\(/g) || [];
   /* Two places: the write that is read back, for every copy of a reply, and Copy the path on a catalog's row, which writes the
      path of a file in the catalog folder. */
-  const putSite = /const text=pickClipText\(pickReworded,process\.platform\),was=pickSelectedNow,target=pickTarget,kept=pickReworded,n=pickRewordN;const press=pickPress;if\(!pickStands\(press\)\|\|pickCopyOut===press\)return false;pickReworded="";pickCopyOut=press;return pickPasted\.then\(async\(\)=>\{if\(!pickStands\(press\)\)return false;const held=await clipTake\(text,/.test(shellCode);
+  const putSite = /const text=pickClipText\(kept,process\.platform\),was=pickSelectedNow,target=pickTarget,n=pickRewordN;const press=pickPress;if\(!pickStands\(press\)\|\|pickCopyOut===press\)return false;pickReworded="";pickCopyOut=press;return pickPasted\.then\(async\(\)=>\{if\(!pickStands\(press\)\)return false;const held=await clipTake\(text,/.test(shellCode);
   const pathSite = /const file=path\.join\(catalogFolder\(\),base\);[^]*?else clipboard\.writeText\(file\);/.test(shellCode);
   check(writes.length === 2 && /const held=await clipTake\(pickClipText\(v\.text,\s*process\.platform\),/.test(shellCode) && putSite && pathSite
     && (shellBare.match(/clipboard\.writeText\(/g) || []).length === 2,
@@ -2942,7 +3007,7 @@ try {
   const pasteNames = (shellBare.match(/\bcaretPaste\b/g) || []).length;
   const pasteAfterWrite = /const held=await clipTake\(pickClipText\(v\.text,process\.platform\),\(\)=>pickStands\(press\)\);if\(!pickStands\(press\)\)return false;if\(!held\)return\{say:String\(pickSaid&&pickSaid\.refused\|\|""\)\};if\(v\.took\)askDesk\("took",v\.took\);caretPaste\(pickTarget,showPickNote\);hidePicker\(true\);/.test(shellCode);
   /* And Enter after a reword, only once the selection read again is the opening's. */
-  const pasteAfterSame = /const same=!!\(got&&got\.words\)&&now===target&&lf\(got\.words\)===lf\(was\);if\(same\)caretPaste\(target,pasted=>\{free\(\);showPickNote\(pasted\)\}\);else\{free\(\);showPickNote\(false\)\}/.test(shellCode);
+  const pasteAfterSame = /const same=!!\(got&&got\.words\)&&now===target&&lf\(got\.words\)===lf\(was\);if\(same\)\{pickKeptOut="";caretPaste\(target,pasted=>\{free\(\);showPickNote\(pasted\)\}\)\}else\{free\(\);showPickNote\(false\)\}/.test(shellCode);
   check(pasteNames === 3 && pasteAfterWrite && pasteAfterSame,
     "5g the caret helper's paste is started from two places: the copy, right after its clipboard write and before the picker hides, and Enter after a reword once the selection read again is the opening's, in the opening's window: "
     + pasteNames + " mention(s) of caretPaste, " + (pasteAfterWrite ? "after the write" : "NOT after the write"));
@@ -3696,6 +3761,7 @@ try {
   deskOf(TWO_LANG);
   AS.putLang("en");
   const openAns7 = pickAnswer("open");
+  open7(JSON.stringify({ forget: true }));
   open7(JSON.stringify(openAns7));
   const openLangOk = openAns7 && openAns7.lang === "en" && openAns7.langs === 2;
   const badgeBefore = [els7.lang.hidden, els7.lang.textContent];
@@ -3729,7 +3795,7 @@ try {
   deskOf([{ id: "c-par", c: "orders", t: "Parcel", en: "Parcel for {NAME} leaves today.", pl: "Dla {NAME} paczka rusza dzisiaj." }]);
   pickAnswer("who", { name: "Anna Nowak" });
   pickAnswer("copy", { id: "c-par", vi: 0 });
-  els7.q.value = "";
+  open7(JSON.stringify({ forget: true }));
   open7(JSON.stringify(pickAnswer("open")));
   const againRow = () => (/<span class="x">([^<]*)/.exec(els7.rows.innerHTML.split("</li>").find(li => li.indexOf('title="The reply copied last"') > -1) || "") || [])[1] || "none";
   const again21 = [againRow()];

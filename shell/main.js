@@ -13490,6 +13490,7 @@ function signinLeave(s, me, sent) {
   }
   s.held = null;
   if (typeof storeTabsTurn === "function") storeTabsTurn(); /* before another account's sign-in goes on */
+  if (typeof pickForget === "function") pickForget();
   if (typeof signinNameForget === "function") signinNameForget(); /* plant:name-forget-leave */
   if (typeof signinPictureKeep === "function") signinPictureKeep(null); /* plant:picture-forget-leave */
   delete s.pictureSent; delete s.pictureWait;
@@ -16575,6 +16576,8 @@ function rewordSwitch() {
 /* The picker's foot, offered at an opening only while a configuration is in force; the opening's selection and the last
    result asked in it are kept here for Enter's put, numbered so an answer overtaken by a later press is not the one put. */
 let pickRewordOn = false, pickSelectedNow = "", pickReworded = "", pickRewordN = 0;
+/* The last result not yet pasted: a later opening whose page shows it again may put it. */
+let pickKeptOut = "";
 ipcMain.handle("etiuda:pick-reword", (e, a) => {
   if (!fromPicker(e)) return { ok: false, why: "off" };
   if (!pickerWorks()) return { ok: false, why: "unavailable" };
@@ -16582,6 +16585,7 @@ ipcMain.handle("etiuda:pick-reword", (e, a) => {
   const n = ++pickRewordN;
   return deskReword.ask(rewordArg(a)).then(rewordShown).then(r => {
     if (n === pickRewordN) pickReworded = r && r.ok ? r.text : "";
+    if (n === pickRewordN && r && r.ok) pickKeptOut = r.text;
     return r;
   });
 });
@@ -16590,10 +16594,11 @@ ipcMain.handle("etiuda:pick-reword", (e, a) => {
    the result waits on the clipboard and the note says so. It keeps the copy's rules (THE COPY below): it waits for the last paste,
    belongs to its opening, and holds the clipboard from its write until its own paste has answered; a newer opening ends it unpasted. */
 const REWORD_PUT_WAIT_MS = 150;
-ipcMain.handle("etiuda:pick-put", (e) => {
-  if (!fromPicker(e) || !pickReworded) return false;
+ipcMain.handle("etiuda:pick-put", (e, shown) => {
+  const kept = fromPicker(e) ? pickReworded || (shown && shown === pickKeptOut ? pickKeptOut : "") : "";
+  if (!kept) return false;
   if (!pickerWorks()) { pickReworded = ""; return false; }
-  const text = pickClipText(pickReworded, process.platform), was = pickSelectedNow, target = pickTarget, kept = pickReworded, n = pickRewordN;
+  const text = pickClipText(kept, process.platform), was = pickSelectedNow, target = pickTarget, n = pickRewordN;
   const press = pickPress;
   if (!pickStands(press) || pickCopyOut === press) return false;
   pickReworded = "";
@@ -16611,11 +16616,16 @@ ipcMain.handle("etiuda:pick-put", (e) => {
     return new Promise(done => setTimeout(done, REWORD_PUT_WAIT_MS)).then(() => caretSelection(w => { now = w; })).then(got => {
       if (press !== pickPress) { free(); return false; }
       const same = !!(got && got.words) && now === target && lf(got.words) === lf(was); /* plant:reword-put-same */
-      if (same) caretPaste(target, pasted => { free(); showPickNote(pasted); }); else { free(); showPickNote(false); }
+      if (same) { pickKeptOut = ""; caretPaste(target, pasted => { free(); showPickNote(pasted); }); } else { free(); showPickNote(false); }
       return same;
     });
   }).finally(() => { if (pickCopyOut === press) pickCopyOut = 0; });
 });
+/* At a sign-out: what was typed into the picker, and made of it, goes. */
+function pickForget() {
+  pickReworded = ""; pickKeptOut = ""; pickRewordN++;
+  if (pickWin && !pickWin.isDestroyed()) pickWin.webContents.send("etiuda:pick-open", JSON.stringify({ forget: true }));
+}
 /* A BUBBLE OF THE ROW IN THE PICKER'S OWN WINDOW: while it stands the window is taller by what it needs, under the row or above it
    (shell/picker-host.cjs pickerBubblePlan), and back to the bounds it had when it closes or the picker hides. The page's measures arrive
    in its own pixels; focus and the paste back are not touched. */
@@ -16657,7 +16667,7 @@ ipcMain.on("etiuda:reword-set", (e, on) => {
   rewordOffNow = !on;
   try { writeReplacing(deskAiPath(DESK_REWORD_FILE), JSON.stringify({ format: 1, kind: DESK_REWORD_KIND, off: !on }) + "\n"); }
   catch (x) { saveRefusedBy(x); e.returnValue = false; if (on) rewordOffNow = wasOff; }
-  if (!on) { pickReworded = ""; pickRewordN++; }
+  if (!on) { pickReworded = ""; pickKeptOut = ""; pickRewordN++; }
 });
 /* An agent's key, click, wheel or scroll in each window, counted, so an order that comes after one is dropped. */
 let deskTouches = 0, pickTouches = 0;
