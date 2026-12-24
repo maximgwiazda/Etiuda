@@ -258,8 +258,6 @@ function render(){
     const catHit=cardHitsAlwaysCat(m);
     const fav=isFavourite(m.id);
     const band=displayBandKey(m);
-    /* Under its own category's heading, which carries the glyph already, the card's title goes without it. */
-    const own=groupList && !soloCat && !inIntentBand(m) && !(favBlockOn() && fav);
     let sepH="";
     /* The list is sorted 0 then 1 on whichever key sepGroup picks, so there is exactly
        one transition. Sits between cards and takes no part in drag or focus logic - card
@@ -311,11 +309,11 @@ function render(){
       return {sepH:sepH, id:null};
     /* Built only when asked: a card the pool keeps needs its markup only for a badge it gains. */
     let built=null;
-    const body=()=>built||(built=cardBodyHtml(m,i,{hit:hit,catHit:catHit,fav:fav,band:band,own:own,other:other,dragTip:dragTip}));
+    const body=()=>built||(built=cardBodyHtml(m,i,{hit:hit,catHit:catHit,fav:fav,band:band,other:other,dragTip:dragTip}));
     return {sepH:sepH, body:body, id:m.id,
       sig:ePackEpoch+"|"+renderKey+"|"+cardFillKey(m)
         +"|"+(entrySel&&entrySel.id===m.id?entrySel.vi:-1)+"|"+editionMarkSig(m.id)+"|"+flagSig(String(m.id||""))+"|"+rewordSig(m.id)+"|"+shareSig(m)+"|"+cardFoldSig(m.id),
-      hit:hit, catHit:catHit, hidden:!!m._hidden, folded:isCardFolded(m.id), rw:!isCardFolded(m.id) && !!rewordShown(m), busy:!isCardFolded(m.id) && (rewordRun(m.id)||{}).state==="wait", i:i, band:band, own:own,
+      hit:hit, catHit:catHit, hidden:!!m._hidden, folded:isCardFolded(m.id), rw:!isCardFolded(m.id) && !!rewordShown(m), busy:!isCardFolded(m.id) && (rewordRun(m.id)||{}).state==="wait", i:i, band:band,
       dragging:!!(cardDrag&&cardDrag.moved&&cardDrag.key===m.id),
       dragTip:dragTip};
   });

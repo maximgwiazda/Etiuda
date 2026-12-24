@@ -419,7 +419,7 @@ async function main() {
   {
     const r = await markerTyped("etiuda.html");
     check(markerHeld(r), "plain-marker a marker line in a reply of one text is not saved and is named, its typing kept, and an ordinary line in brackets is saved", r);
-    await pagePlant(goneLab, "v2PlainMarker(alt, text[", "v2PlainMarker(true, text[",
+    await pagePlant(goneLab, "line: v2PlainMarker(alt, ", "line: v2PlainMarker(true, ",
       markerTyped, r => !markerHeld(r), "p plain-marker taken as typed (card-editor.js meSave) turns it red");
     const a = await markerApproved("etiuda.html");
     check(approvedHeld(a), "plain-marker a paraphrase holding a marker line, approved for a reply of one text, is not stored and stays with the line named; without the line it is stored", a);

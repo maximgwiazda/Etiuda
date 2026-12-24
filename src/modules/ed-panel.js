@@ -1,6 +1,6 @@
 /* THE EDITOR WITH A SECTION PANEL, the part both programs share: sections in a panel at the left, the chosen one at the right, a
    mark on each section holding unsaved work, a refused save opening the section that needs the person, and where the showcase of
-   minimised editors stands. It imports nothing, stores nothing and speaks no language of its own: the host passes every word,
+   the open editors stands. It imports nothing, stores nothing and speaks no language of its own: the host passes every word,
    already escaped where it is markup, and keeps its own saving. Its sheet is the EDPANEL span of src/template.html. */
 
 /* The designer's line icons, on a 20 by 20 field, for the kinds, the sections and the row controls. */
@@ -200,7 +200,7 @@ function edPanelUnmiss(root, field){
   edPanelDraw(p);
 }
 
-/* ---- The showcase of `n` minimised editors, each `w` by `h` at full size, in a window `W` by `H` with `top` kept clear. One row
+/* ---- The showcase of `n` open editors, each `w` by `h` at full size, in a window `W` by `H` with `top` kept clear. One row
    while it shows them at a third of full size or more, else two rows. Answers {scale, spots:[{x,y}]}, in the order given. */
 function edShowSpots(o){
   const n=o.n, w=o.w, h=o.h, gap=o.gap, edge=o.edge, most=o.most, floor=o.top||edge;

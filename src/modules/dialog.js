@@ -558,15 +558,17 @@ function wireModalBody(){
 var modalOpener=null, modalOpenerKbd=false, modalOpenerKey=null;
 /* THE DIALOG'S LEAVE: what it holds moves into a copy of its frame, which fades on the dismiss tier,
    and the dialog itself closes at once as it always has. Moved rather than cloned, so what was
-   typed, drawn and scrolled leaves as it stood. */
-function leaveModal(){
+   typed, drawn and scrolled leaves as it stood. `stays` says the shared window's own dim stays up, so the copy brings none:
+   two would darken the page for as long as it fades. */
+function leaveModal(stays){
   if(modalEl.hidden || !modalCard.firstChild || mgReduceMotion()) return;
   const g=document.createElement("div"), bg=document.createElement("div"), c=document.createElement("div");
   g.className=modalEl.classList.contains("ed-placed") ? "modal ed-placed" : "modal"; bg.className="modal-bg";
   c.className=modalCard.className; c.style.cssText=modalCard.style.cssText;
   const kept=Array.prototype.filter.call(modalCard.querySelectorAll("*"),x=>x.scrollTop>0).map(x=>[x,x.scrollTop]);
   while(modalCard.firstChild) c.appendChild(modalCard.firstChild);
-  g.appendChild(bg); g.appendChild(c);
+  if(!stays) g.appendChild(bg);
+  g.appendChild(c);
   document.body.appendChild(g);
   kept.forEach(k=>{ k[0].scrollTop=k[1]; });
   dismissNode(g);
@@ -579,23 +581,29 @@ function closeModal(){
   edSaidGone();
   scStopCapture();
   modalBack=null;
-  if(edHeld){ leaveModal(); edRestore(); return; }
+  if(edHeld){ leaveModal(true); edRestore(); return; }
   if(edActiveWin && edWins.length>1){
-    const gone=edActiveWin;
+    const gone=edActiveWin, from=edFabRect();
     edWins=edWins.filter(r=>r!==gone);
     edHist=edHist.filter(r=>r!==gone);
-    leaveModal();
+    leaveModal(true);
     edActiveWin=null;
     edWinClear();
     edUnstand();
-    /* The most recent still showing comes forward; where every other is minimised, the desk does. */
-    const next=edHist.filter(r=>!r.min).pop()||edHist[edHist.length-1]||edWins[edWins.length-1];
+    /* Where nothing stands and nothing went for want of room, the desk comes in front. */
+    const next=edNextUp()||edHist[edHist.length-1]||edWins[edWins.length-1];
+    const back=next.min && next.room;
+    if(back) edStand(next);
     edUnshelve(next);
     edFrontHist(next);
     edMulti();
     edDropOffer();
     if(next.min && !edRest) edRestStart();
-    else if(!edRest) edFocusOn((edEdFocus && modalCard.contains(edEdFocus)) ? edEdFocus : modalCard);
+    else if(!edRest){
+      edSettle();
+      edFocusOn((edEdFocus && modalCard.contains(edEdFocus)) ? edEdFocus : modalCard);
+      if(back) edFlyIn(modalCard, from);
+    }
     return;
   }
   edWins=[]; edHist=[]; edActiveWin=null; edEntry=null; edRefresh=null;
@@ -624,10 +632,10 @@ function closeModal(){
   }
 }
 /* ---- THE EDITORS PLACE THEMSELVES, and nobody drags them (board 1018). The card, intent and category editors showing stand
-   side by side, tops level, ED_GAP apart and centred as a group, while the window holds them all; else in a stack, the one in
-   hand in front and the others' heads ED_HEAD apart above it, the most recent nearest. One alone stands centred, as every other
-   dialog does. */
-const ED_EDGE=8, ED_GAP=24, ED_HEAD=34, ED_SHOW_S=0.5, ED_SHOW_GAP=28;
+   side by side, tops level, ED_GAP apart and centred as a group; one alone stands centred, as every other dialog does. No window
+   lies behind another: what does not fit waits at the action button (edSettle). ED_STILL is how long the width stands still, in
+   ms, before one comes back. */
+const ED_EDGE=8, ED_GAP=24, ED_SHOW_S=0.5, ED_SHOW_GAP=28, ED_STILL=250;
 let edPlaceKind=null, edShowRows=1;
 /* The round buttons stand over an editor, so nothing pressable of its may lie under them: the lowest y an editor whose right
    edge is `right` may reach, H-ED_EDGE where it stays clear of them. */
@@ -668,18 +676,64 @@ function edPutCard(left, top, room){
 }
 function edUnstand(){
   if(!modalEl || !modalEl.classList.contains("ed-placed")) return;
-  modalEl.classList.remove("ed-placed","ed-stack");
-  ["top","left","--ed-room","transform-origin","z-index"].forEach(k=>modalCard.style.removeProperty(k));
+  modalEl.classList.remove("ed-placed");
+  ["top","left","--ed-room","transform-origin"].forEach(k=>modalCard.style.removeProperty(k));
 }
-/* `back` stands a shell behind the one in front: its depth and its step smaller. */
-function edPutShell(sh, left, top, w, room, back){
+function edPutShell(sh, left, top, w, room){
   sh.style.left=Math.round(left)+"px"; sh.style.top=Math.round(top)+"px"; sh.style.width=Math.round(w)+"px";
   sh.style.maxHeight=Math.max(0, Math.round(room))+"px";
-  sh.classList.toggle("ed-back", !!back);
-  if(back){ sh.style.setProperty("--ed-z", String(back.z)); sh.style.setProperty("scale", String(back.s)); }
-  else { sh.style.removeProperty("--ed-z"); sh.style.removeProperty("scale"); }
 }
 function edElOf(r){ return r===edActiveWin ? (edHeld ? null : modalCard) : r.shell; }
+/* ---- WHICH EDITORS STAND. What the program put away for want of room (`room`) comes back by itself once there is room; what the
+   person put away (`min` alone) stays away. Asked after every open, bring-up, close, minimise and change of the window's width. */
+function edFitCount(){
+  const W=modalEl.clientWidth, w=edCardWidth(W);
+  return w>0 ? Math.max(1, Math.floor((W-2*ED_EDGE+ED_GAP)/(w+ED_GAP))) : 1;
+}
+function edPutAway(r, room){
+  if(!r.min && !r.scrolls) r.scrolls=edScrolls(edElOf(r));
+  r.min=true; r.room=!!room;
+}
+function edStand(r){ r.min=false; r.room=false; }
+/* A part taken out of the page, or moved while out of sight, loses its scroll. What was taken (`scrolls`) goes back once its editor
+   stands in its place at its size: a card taller for a moment would cut it short. */
+function edScrollsBack(){
+  edWins.forEach(r=>{
+    if(r.min || !r.scrolls || !edElOf(r)) return;
+    r.scrolls.forEach(k=>{ k[0].scrollTop=k[1]; });
+    r.scrolls=null;
+  });
+}
+/* Who is in hand once `gone` is not: the most recent still standing, else the most recent put away for want of room. */
+function edNextUp(gone){
+  const rest=edHist.filter(r=>r!==gone);
+  return rest.filter(r=>!r.min).pop() || rest.filter(r=>r.room).pop() || null;
+}
+/* `goOnly` sends away what no longer fits and brings nothing back, as while the width is still changing. One that comes back
+   stands beside the one in hand and leaves it the keyboard. */
+function edSettle(goOnly){
+  if(!edPlaceKind || modalEl.hidden || edShow || edRest){ edPlaceSync(); return; }
+  const n=edFitCount(), from=edFabRect(), up=edHist.filter(r=>!r.min), due=edHist.filter(r=>r.room);
+  const go=up.filter(r=>r!==edActiveWin).slice(0, Math.max(0, up.length-n));
+  const back=goOnly ? [] : due.slice(Math.max(0, due.length-Math.max(0, n-up.length)));
+  const flying=edGhosts(go);
+  go.forEach(r=>edPutAway(r, true));
+  back.forEach(edStand);
+  edPlaceSync();
+  edFlyOut(flying);
+  back.forEach(r=>edFlyIn(edElOf(r), from));
+}
+/* What no longer fits goes at once, since nothing may overlap or be cut; what would fit again waits until the width is still. */
+let edWidth=0, edStillTimer=null;
+function edResized(){
+  const W=modalEl.clientWidth;
+  if(W!==edWidth){
+    edWidth=W;
+    clearTimeout(edStillTimer);
+    edStillTimer=setTimeout(()=>{ if(edPlaceKind) edSettle(); }, ED_STILL);
+  }
+  edSettle(true);
+}
 /* Every render asks again, and so do a resize, the card's own change of size and every change of what is showing. */
 function placeDialog(kind){
   edPlaceKind=kind||null;
@@ -691,39 +745,28 @@ function edPlaceSync(){
   if(!edPlaceKind || modalEl.hidden){ edUnstand(); edClearCorner(); return; }
   if(edShow){ edShowLay(); return; }
   const up=edWins.filter(r=>!r.min).sort((a,b)=>a.seq-b.seq);
-  if(edRest || up.length<2){ edUnstand(); edClearCorner(); return; }
+  if(edRest || up.length<2){ edUnstand(); edClearCorner(); edScrollsBack(); return; }
   edClearCornerOff();
+  if(up.length>edFitCount()) return;   // edSettle comes next: each stays where it stood, so one that goes leaves from there
   const W=modalEl.clientWidth, H=modalEl.clientHeight, w=modalCard.offsetWidth, floor=edBand()+ED_EDGE;
-  const row=up.length*w+(up.length-1)*ED_GAP;
-  if(row<=W-2*ED_EDGE){
-    const foot=edFoot(Math.round((W-row)/2)+row, H);
-    modalEl.classList.remove("ed-stack");
-    modalCard.style.removeProperty("z-index");
-    /* Measured uncapped: a stack's cap would otherwise set the row's top. */
-    up.forEach(r=>{ if(r.shell) r.shell.style.maxHeight=Math.max(0, foot-floor)+"px"; });
-    const tall=Math.max.apply(null, up.map(r=>edElOf(r).offsetHeight));
-    const top=Math.max(floor, Math.round((H-tall)/2)), x0=Math.round((W-row)/2);
-    up.forEach((r,i)=>{
-      const x=x0+i*(w+ED_GAP);
-      if(r===edActiveWin) edPutCard(x, top, foot-top); else edPutShell(r.shell, x, top, w, foot-top, null);
-    });
-    return;
-  }
-  const behind=edHist.filter(r=>!r.min && r!==edActiveWin).reverse();
-  const foot=edFoot(Math.round((W-w)/2)+w, H);
-  const maxRise=Math.max(ED_HEAD, foot-floor-320);
-  const head=behind.length && behind.length*ED_HEAD>maxRise ? Math.max(8, Math.floor(maxRise/behind.length)) : ED_HEAD;
-  const top=floor+behind.length*head, left=Math.round((W-w)/2);
-  modalEl.classList.add("ed-stack");
-  if(behind.length>=9) modalCard.style.setProperty("z-index", String(behind.length+1));
-  else modalCard.style.removeProperty("z-index");
-  edPutCard(left, top, foot-top);
-  const h=modalCard.offsetHeight;
-  behind.forEach((r,i)=>edPutShell(r.shell, left, top-(i+1)*head, w, h+(i+1)*head,
-    {z:behind.length-i, s:Math.max(0.7, Math.round((1-0.03*(i+1))*100)/100)}));
+  const row=up.length*w+(up.length-1)*ED_GAP, x0=Math.round((W-row)/2), foot=edFoot(x0+row, H);
+  /* Measured uncapped, or a cap left from a lower window sets the row's top. The taller card cuts the scroll short, so it is taken first. */
+  up.forEach(r=>{
+    if(!r.shell) return;
+    if(!r.scrolls) r.scrolls=edScrolls(r.shell);
+    r.shell.style.maxHeight=Math.max(0, foot-floor)+"px";
+  });
+  /* The one in hand may still wear no cap: held to the same room, one placing gives what the next would. */
+  const tall=Math.min(foot-floor, Math.max.apply(null, up.map(r=>edElOf(r).offsetHeight)));
+  const top=Math.max(floor, Math.round((H-tall)/2));
+  up.forEach((r,i)=>{
+    const x=x0+i*(w+ED_GAP);
+    if(r===edActiveWin) edPutCard(x, top, foot-top); else edPutShell(r.shell, x, top, w, foot-top);
+  });
+  edScrollsBack();
 }
 function wireEditorPlace(){
-  addEventListener("resize", edPlaceSync);
+  addEventListener("resize", edResized);
   if(typeof ResizeObserver==="function") new ResizeObserver(edPlaceSync).observe(modalCard);
   /* Typing shows at once as the head's dot. */
   if(modalEl.addEventListener){ modalEl.addEventListener("input", edMarks); modalEl.addEventListener("change", edMarks); }
@@ -733,9 +776,10 @@ function wireEditorPlace(){
   });
 }
 /* ---- MINIMISED, AND THE DESK IN FRONT. An editor's minimise button sends it to the one action button in the floating stack; a
-   click on the dimmed desk, or F6 past the last editor, sends every one there, and the desk is in front (edRest). A minimised
-   editor keeps its nodes whole, typing and all. The button's digit is how many wait, amber while one of them holds unsaved work:
-   one comes straight back, two or more are shown side by side at ED_SHOW_S to pick from (the showcase). */
+   click on the dimmed desk, or F6 past the last editor, sends every one there, and the desk is in front (edRest); one that does
+   not fit goes there by itself. A minimised editor keeps its nodes whole, typing, scroll and all. The button's digit is how many
+   wait, amber while one of them holds unsaved work: one comes straight back, two or more come back together where every open
+   editor fits, else every open one is shown at ED_SHOW_S to pick from (the showcase). */
 let edRest=false, edEdFocus=null, edDeskFocus=null, edHeld=null, edAgain=null, edStepping=false, edInPlace=false, edShow=false, edShowAt=0;
 function edResting(){ return edRest; }
 /* A dialog the keyboard belongs to: any dialog, an editor only while one is showing. */
@@ -748,7 +792,7 @@ function edFocusOn(el){
 function edRestEnd(){
   if(!edRest) return;
   edRest=false;
-  if(edActiveWin && !edHeld) edActiveWin.min=false;
+  if(edActiveWin && !edHeld) edStand(edActiveWin);
   modalEl.classList.remove("ed-rest");
   modalCard.setAttribute("aria-modal","true");
   edPlaceSync();
@@ -770,7 +814,7 @@ function edToDesk(){
   const at=edFieldIn(modalCard, document.activeElement);
   edEdFocus=(at && modalCard.contains(at) && at!==modalCard) ? at : null;
   const flying=edGhosts(edWins.filter(r=>!r.min));
-  edWins.forEach(r=>{ r.min=true; });
+  edWins.forEach(r=>edPutAway(r, false));
   edRestStart();
   edFlyOut(flying); /* plant:fly-out */
   return true;
@@ -791,8 +835,9 @@ function edFabRect(){
   const b=fab && !fab.hidden && typeof fab.getBoundingClientRect==="function" ? fab.getBoundingClientRect() : null;
   return b && b.width>0 ? b : null;
 }
+let edStill=false;   // several editors opened in one go: none has been seen where it stands, so none flies
 function edGhosts(recs){
-  if(typeof Element==="undefined" || !Element.prototype.animate) return [];
+  if(edStill || typeof Element==="undefined" || !Element.prototype.animate) return [];
   const out=[];
   recs.forEach(r=>{
     const el=edElOf(r);
@@ -801,7 +846,7 @@ function edGhosts(recs){
     const g=el.cloneNode(true);
     g.removeAttribute("id");
     Array.prototype.forEach.call(g.querySelectorAll("[id]"), n=>n.removeAttribute("id"));
-    g.classList.remove("ed-min","ed-shell","ed-back","ed-off","ed-pick");
+    g.classList.remove("ed-min","ed-shell","ed-pick");
     g.classList.add("ed-ghost");
     g.setAttribute("aria-hidden","true");
     g.inert=true;
@@ -839,7 +884,7 @@ function edFlyOut(ghosts){
   if(to) setTimeout(edRing, arrive); /* plant:fly-ring */
 }
 function edFlyIn(el, from){
-  if(!el || !from || !el.animate) return;
+  if(edStill || !el || !from || !el.animate) return;
   const b=el.getBoundingClientRect();
   if(!(b.width>0)) return;
   if(mgReduceMotion()){ el.animate([{opacity:0},{opacity:1}],{duration:M_MS.reveal, easing:E_EASE, fill:"backwards"}); return; }
@@ -847,13 +892,19 @@ function edFlyIn(el, from){
   el.animate([{transform:pose, opacity:0, transformOrigin:"0 0"},{opacity:1, offset:.45},{transform:"none", opacity:1, transformOrigin:"0 0"}],
     {duration:M_MS.fly, easing:E_EASE, fill:"backwards"});
 }
-/* The editor in hand to the button; the most recent still showing comes forward, else the desk does. */
+/* `run` opens editors one after another; at its end those that fit stand and the rest wait at the button. */
+function edAtOnce(run){
+  const was=edStill;
+  edStill=true;
+  try{ run(); if(edPlaceKind) edSettle(); }finally{ edStill=was; }
+}
+/* The editor in hand to the button; the next one comes forward (edNextUp), else the desk does. */
 function edMinimise(){
   if(!edActiveWin || !edPlaceKind || modalEl.hidden || edRest || edShow || edHeld) return false;
-  const next=edHist.filter(r=>r!==edActiveWin && !r.min).pop();
+  const next=edNextUp(edActiveWin);
   if(!next) return edToDesk();
   const flying=edGhosts([edActiveWin]);
-  edActiveWin.min=true;
+  edPutAway(edActiveWin, false);
   edActivate(next, true);
   edFlyOut(flying);
   return true;
@@ -871,12 +922,10 @@ function edToFront(){
   edFlyIn(modalCard, from); /* plant:fly-in */
   return true;
 }
-/* One minimised editor shown again, the others left where they are. */
+/* One editor brought to hand, from the button or from beside; the others are left to edSettle. */
 function edBringUp(rec){
   if(!rec || edWins.indexOf(rec)<0) return false;
-  const from=edFabRect();
-  rec.min=false;
-  if(rec!==edActiveWin){ edActivate(rec, true); edFlyIn(modalCard, from); return true; }
+  if(rec!==edActiveWin){ edActivate(rec, true); return true; }
   if(edRest) return edToFront();
   edPlaceSync();
   return true;
@@ -888,10 +937,7 @@ function edCardWidth(W){
   return Math.min(mw>0 ? mw : 760, Math.max(0, W-32));
 }
 function edCanFitAll(){
-  const n=edWins.length;
-  if(n<2 || !modalEl) return false;
-  const W=modalEl.clientWidth, w=edCardWidth(W);
-  return w>0 && n*w+(n-1)*ED_GAP<=W-2*ED_EDGE;
+  return !!modalEl && edWins.length>=2 && edFitCount()>=edWins.length;
 }
 /* Every minimised editor shown again side by side, the most recent among them in hand. */
 function edBringAllUp(list){
@@ -900,7 +946,7 @@ function edBringAllUp(list){
   const at=document.activeElement;
   if(edRest && at && at!==document.body && !modalEl.contains(at)) edDeskFocus=at;
   const last=edHist.filter(r=>r.min).pop()||list[list.length-1];
-  list.forEach(r=>{ r.min=false; });
+  list.forEach(edStand);
   if(last && last!==edActiveWin){
     edActivate(last, true);
   } else {
@@ -943,7 +989,7 @@ function edMarks(){
     fab.classList.toggle("unsaved", up && unsaved);
     const b=fab.querySelector(".fab-badge");
     if(b) b.textContent=up ? String(n) : "";
-    const say=t(n===1 ? "Bring back the minimised editor" : edCanFitAll() ? "Bring back the minimised editors" : "Choose a minimised editor")
+    const say=t(n===1 ? "Bring back the minimised editor" : edCanFitAll() ? "Bring back the minimised editors" : "Choose an editor")
       +(unsaved ? ". "+t(n===1 ? "Its unsaved changes are kept" : "Unsaved changes in them are kept") : "");
     fab.title=say;
     fab.setAttribute("aria-label", say);
@@ -962,33 +1008,35 @@ function syncCornerClass(){
   body.classList.toggle("corner-2", n===2);
   if(cornerN!==n){ cornerN=n; statusPlace(); } /* a line standing at the foot ends short of the buttons as they now are */
 }
-/* ---- THE SHOWCASE: every minimised editor at ED_SHOW_S, side by side over the dim, the last used ringed, the ones showing hidden
-   meanwhile. A press on one, its digit, or Enter on the ringed one brings that one back; a short Esc or a press on the dim leaves. */
+/* ---- THE SHOWCASE: every open editor at ED_SHOW_S, side by side over the dim, the standing ones too, the last used of those away
+   ringed. A press on one, its digit, or Enter on the ringed one brings that one back; on the one in hand it closes the showcase
+   and no more, as a short Esc and a press on the dim do. */
+const edShowList=()=>edWins.slice().sort((a,b)=>a.seq-b.seq);
 function edShowOpen(){
-  const list=edMinList();
-  if(list.length<2 || modalEl.hidden || edHeld) return false;
-  const last=edHist.filter(r=>r.min).pop();
-  edShowAt=Math.max(0, list.indexOf(last));
+  if(edMinList().length<2 || modalEl.hidden || edHeld) return false;
+  edShowAt=Math.max(0, edShowList().indexOf(edHist.filter(r=>r.min).pop()));
   const at=document.activeElement;
-  if(at && at!==document.body && !(modalEl.contains && modalEl.contains(at))) edDeskFocus=at;
+  if(edRest && at && at!==document.body && !(modalEl.contains && modalEl.contains(at))) edDeskFocus=at;
+  if(!edRest){ const f=edFieldIn(modalCard, at); if(f && f!==modalCard && modalCard.contains(f)) edEdFocus=f; }
   edShow=true;
   edClearCornerOff();
   modalEl.classList.add("ed-show");
   if(at && at!==document.body && typeof at.blur==="function") at.blur();
+  /* A flight still under way ends here: it would move the editor the showcase has just placed. */
+  edWins.forEach(r=>{ const el=edElOf(r); if(el && el.getAnimations) el.getAnimations().forEach(a=>a.finish()); });
   edPlaceSync();
   return true;
 }
 function edShowLay(){
-  const list=edMinList(), n=list.length;
+  const list=edShowList(), n=list.length;
   const W=modalEl.clientWidth, H=modalEl.clientHeight, w=modalCard.offsetWidth;
   const tall=Math.max.apply(null, list.map(r=>edElOf(r).offsetHeight));
   const at=edShowSpots({n:n, W:W, H:H, w:w, h:tall, gap:ED_SHOW_GAP, edge:ED_EDGE, most:ED_SHOW_S, top:edBand()+ED_EDGE});
   const s=at.scale;
   edShowRows=at.rows;
-  edWins.forEach(r=>{ const el=edElOf(r); if(el) el.classList.toggle("ed-off", !r.min); });
   list.forEach((r,i)=>{
     const el=edElOf(r), x=at.spots[i].x, top=at.spots[i].y, room=at.rows>1 ? tall : (H-ED_EDGE-top)/s;
-    if(r===edActiveWin) edPutCard(x, top, room); else edPutShell(r.shell, x, top, w, room, null);
+    if(r===edActiveWin) edPutCard(x, top, room); else edPutShell(r.shell, x, top, w, room);
     el.style.setProperty("scale", String(s));
     el.style.setProperty("--ed-show-s", String(s));
     el.classList.toggle("ed-pick", i===edShowAt);
@@ -1037,18 +1085,25 @@ function edShowEnd(){
   edWins.forEach(r=>{
     const el=edElOf(r);
     if(!el) return;
-    el.classList.remove("ed-off","ed-pick");
+    el.classList.remove("ed-pick");
     el.style.removeProperty("scale");
     el.style.removeProperty("--ed-show-s");
     const x=el.querySelector(":scope > .ed-show-x");
     if(x) x.remove();
     Array.prototype.forEach.call(el.children||[], c=>{ c.inert=false; });
   });
-  edPlaceSync();
+  edSettle();
   edReopenDue();
   return true;
 }
+/* Left with nothing picked: the keyboard goes back where it was, in the one in hand or on the desk. */
+function edShowLeave(){
+  if(!edShowEnd()) return;
+  if(!edRest) edFocusOn((edEdFocus && modalCard.contains(edEdFocus)) ? edEdFocus : modalCard);
+  else if(edDeskFocus && document.contains(edDeskFocus)) edFocusOn(edDeskFocus);
+}
 function edShowPick(rec){
+  if(rec===edActiveWin && !rec.min){ edShowLeave(); return; }
   edShowEnd();
   edBringUp(rec);
 }
@@ -1060,13 +1115,8 @@ function edKeys(e){
   if(!e || !modalEl || modalEl.hidden || !edWins.length) return false;
   if(e.key==="Escape" && e.repeat){ e.preventDefault(); closeAllDialogs(); return true; }
   if(!edShow) return false;
-  const list=edMinList();
-  if(e.key==="Escape"){
-    e.preventDefault();
-    edShowEnd();
-    if(edRest && edDeskFocus && document.contains(edDeskFocus)) edFocusOn(edDeskFocus);
-    return true;
-  }
+  const list=edShowList();
+  if(e.key==="Escape"){ e.preventDefault(); edShowLeave(); return true; }
   const d=/^[1-9]$/.test(e.key||"") ? Number(e.key) : 0;
   if(d && d<=list.length){ e.preventDefault(); edShowPick(list[d-1]); return true; }
   if(e.key==="ArrowRight" || e.key==="ArrowLeft"){
@@ -1109,7 +1159,7 @@ function edAfterOpen(cfg){
   if(place){
     const entry=cfg.entry==null ? null : cfg.entry;
     if(!edActiveWin){
-      edActiveWin={kind:cfg.place, entry:entry, seq:++edSeq, shell:null, state:null, cause:"", min:false};
+      edActiveWin={kind:cfg.place, entry:entry, seq:++edSeq, shell:null, state:null, cause:"", min:false, room:false, scrolls:null};
       edWins.push(edActiveWin);
     }
     edActiveWin.kind=cfg.place;
@@ -1126,6 +1176,7 @@ function edAfterOpen(cfg){
   }
   if(!edStepping) edRestEnd();   // the editor redrawing itself keeps the desk in front
   placeDialog(cfg.place);
+  if(place && !edStepping) edSettle();
   if(edPlaceKind && edBaseline===null) edMarkClean();
   edSubjectOpen(cfg);
   edDropOffer();   // drawn again in place, the panel the offer was made in is gone
@@ -1165,6 +1216,7 @@ function edHold(){
   if(wrap) at=wrap.querySelector(":scope > button")||at;
   edHeld=Object.assign(edWinState(), {kids:Array.prototype.slice.call(modalCard.childNodes), css:modalCard.style.cssText,
     rest:edRest, dirty:edDirty(), typed:edTyped(), view:edViewOf(modalCard, at), desk:edRest ? at : edDeskFocus});
+  if(edActiveWin && !edActiveWin.min) edActiveWin.scrolls=edScrolls(modalCard);
   edHeld.kids.forEach(k=>modalCard.removeChild(k));
   edPlaceKind=null;
   modalEl.classList.remove("ed-win");
@@ -1186,12 +1238,12 @@ function edRestore(quiet){
   refreshDialogReset();
   if(h.rest){
     edRest=true;
-    if(edActiveWin) edActiveWin.min=true;
+    if(edActiveWin) edPutAway(edActiveWin, false);
     modalEl.classList.add("ed-rest");
     modalCard.removeAttribute("aria-modal");
   }
   if(quiet) return;
-  edPlaceSync();
+  edSettle();   // the width may have changed while it was held
   if(edRest) edFocusOn((h.desk && document.contains(h.desk)) ? h.desk : null);
   else edFocusOn((h.focus && modalCard.contains(h.focus)) ? h.focus : modalCard);
   edReopenDue();
@@ -1220,7 +1272,7 @@ function wireEditorRest(){
      the showcase it only leaves the showcase. */
   if(bg) bg.addEventListener("pointerdown",e=>{
     if(e.button!==0) return;
-    if(edShow){ e.preventDefault(); edShowEnd(); return; }
+    if(edShow){ e.preventDefault(); edShowLeave(); return; }
     if(!edToDesk()) return;
     e.preventDefault();
   });
@@ -1374,7 +1426,7 @@ function edCarryToNew(){
 /* ---- SEVERAL EDITORS: one window per entry, of any kind, any number open or minimised. The one in hand is #modalCard; the
    others stand as shells inside #modal above the scrim, each holding its editor's nodes and state with its ids shelved into
    data-ed-id so two of one kind never share an id, and the one brought forward is swapped back into #modalCard. Only the desk
-   dims. Where each stands is edPlaceSync's. */
+   dims. Which of them stand is edSettle's, where each stands edPlaceSync's. */
 let edWins=[], edHist=[], edActiveWin=null, edSeq=0, edEntry=null, edRefresh=null;
 function edWinEntry(r){ return r===edActiveWin ? edEntry : (r.state ? r.state.entry : r.entry); }
 function edWinOf(kind, entry){
@@ -1439,7 +1491,6 @@ function edShelve(){
     if(rec.shell!==sh) return;
     if(edShow && e.target && e.target.closest && e.target.closest(".ed-show-x")) return;
     if(edShow){
-      if(!rec.min) return;
       if(e.preventDefault) e.preventDefault();
       if(e.stopPropagation) e.stopPropagation();
       edShowPick(rec);
@@ -1457,7 +1508,7 @@ function edShelve(){
 }
 function edUnshelve(rec){
   const sh=rec.shell, st=rec.state;
-  const kept=edScrolls(sh);
+  const kept=rec.scrolls||edScrolls(sh);
   modalCard.innerHTML="";
   modalCard.className=st.cls;
   sh.querySelectorAll("[data-ed-id]").forEach(el=>{ el.id=el.getAttribute("data-ed-id"); el.removeAttribute("data-ed-id"); });
@@ -1469,6 +1520,7 @@ function edUnshelve(rec){
   edActiveWin=rec;
   edPlaceSync();
   kept.forEach(k=>{ k[0].scrollTop=k[1]; });
+  rec.scrolls=kept.length ? kept : null;   // and once more where the caller's edSettle puts it
   refreshDialogReset();
   /* What changed while it stood aside: what it shows of other entries, then its own entry. */
   edRefreshNow();
@@ -1482,21 +1534,23 @@ function edActivate(rec, keys){
   if(!rec || rec===edActiveWin || !rec.shell) return;
   const at=document.activeElement;
   if(edRest && at && at!==document.body && !modalEl.contains(at)) edDeskFocus=at;
-  rec.min=false;
+  const from=rec.min ? edFabRect() : null;
+  edStand(rec);
   edShelve();
   edUnshelve(rec);
   edFrontHist(rec);
   edMulti();
   edRestEnd();
-  edPlaceSync();
+  edSettle();
   if(keys) edFocusOn((edEdFocus && modalCard.contains(edEdFocus)) ? edEdFocus : modalCard);
+  edFlyIn(modalCard, from);
 }
-/* F6: each editor showing in the order it was opened, then the desk with every editor minimised; from the desk, what the
-   action button does. */
+/* F6: each editor standing or away for want of room, in the order it was opened, then the desk with every editor minimised; from
+   the desk, what the action button does. One the person minimised is passed over. */
 function edF6(){
   if(modalEl.hidden || !edActiveWin || edHeld || edShow) return false;
   if(edRest) return edFabPress();
-  const list=edWins.filter(r=>!r.min).sort((a,b)=>a.seq-b.seq);
+  const list=edWins.filter(r=>!r.min || r.room).sort((a,b)=>a.seq-b.seq);
   const i=list.indexOf(edActiveWin);
   if(i>=0 && i<list.length-1){ edActivate(list[i+1],true); return true; }
   return edToDesk();
@@ -1525,6 +1579,9 @@ function edDrawAgain(inHand){
   const typed=edDirty() ? edTyped() : null, base=edBaseTyped, edition=edEditionReset;
   const view=edViewOf(modalCard, inHand ? edFieldIn(modalCard, document.activeElement) : edEdFocus);
   const note=modalCard.querySelector(":scope > .modal-note");
+  /* Each scrolled part by its kind and its place among them, since the redraw makes every part anew. */
+  const win=edActiveWin, like=el=>Array.prototype.filter.call(modalCard.querySelectorAll(el.tagName), x=>x.className===el.className);
+  const parts=(win.scrolls||edScrolls(modalCard)).map(([el, top])=>{ const i=like(el).indexOf(el); return ()=>[like(el)[i], top]; });
   edSelfRedraw(again);
   if(typed) edPutBack(typed, base);
   edViewBack(view);
@@ -1532,6 +1589,7 @@ function edDrawAgain(inHand){
   const panel=modalCard.querySelector(".edp");
   if(panel){ panel.edLastField=edEdFocus; panel.edNoCaret=!inHand; }   // the opener's own first field gives way
   if(note){ modalCard.querySelector(":scope > h2").after(note); translateTree(note); }
+  win.scrolls=parts.map(part=>part()).filter(k=>k[0]);
   edEditionReset=edition;
   refreshDialogReset();
 }
@@ -1546,12 +1604,13 @@ function edRelang(){
   edShowEnd();
   const at=document.activeElement, inFront=!!at && modalCard.contains(at);
   const outside=at && !inFront ? at : null;
-  const mins=edWins.map(r=>r.min);
+  const mins=edWins.map(r=>r.min), hist=edHist.slice();
   const others=due.filter(r=>r!==front);
   others.forEach(r=>{ edShelve(); edUnshelve(r); edDrawAgain(false); });
   if(others.length){ edShelve(); edUnshelve(front); }
   if(due.indexOf(front)>-1) edDrawAgain(inFront);
   edWins.forEach((r,i)=>{ r.min=mins[i]; });
+  edHist=hist;   // drawn again is not used again
   edPlaceSync();
   if(outside && document.contains(outside)) edFocusOn(outside);
 }
@@ -1654,7 +1713,7 @@ function edParkedBack(open){
    marked as waiting, for the next switch or start. */
 function edTypingBack(list, open){
   const waits=[];
-  (Array.isArray(list) ? list : []).forEach(h=>{
+  edAtOnce(()=>(Array.isArray(list) ? list : []).forEach(h=>{
     if(!h || !open || typeof open[h.kind]!=="function" || !h.typed || !Array.isArray(h.typed.fields)) return;
     const later=()=>{ h.waits=true; waits.push(h); };
     if(h.at!==eLayer()){ later(); return; }
@@ -1671,7 +1730,7 @@ function edTypingBack(list, open){
     edViewBack(h.view);
     const now=edSubjectNow();
     if(h.sig!=null && now!=null && now!==h.sig && under!==false){ edSayLine(edActiveWin.lines.elsewhere); refreshDialogReset(); }
-  });
+  }));
   return waits;
 }
 function edDirtyWins(){
@@ -1693,12 +1752,12 @@ function edDirtyWins(){
 }
 function edBringBack(kept){
   if(hooks.tourActive && hooks.tourActive() && hooks.endTour) hooks.endTour(false);
-  kept.forEach(k=>{
+  edAtOnce(()=>kept.forEach(k=>{
     const step=edStepping;
     edStepping=true;
     try{ k.again(); }finally{ edStepping=step; }
     edRetype(k.typed);
-  });
+  }));
 }
 /* THE CARD IS THE WHOLE KEYBOARD while it is up: the markup says aria-modal, and the scrim
    takes the mouse, but Tab walked off the card and into the header behind it - reachable and

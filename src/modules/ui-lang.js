@@ -1310,7 +1310,7 @@ UI_STRINGS.pl={
   "Minimise this editor":"Zminimalizuj ten edytor",
   "Bring back the minimised editor":"Przywróć zminimalizowany edytor",
   "Bring back the minimised editors":"Przywróć zminimalizowane edytory",
-  "Choose a minimised editor":"Wybierz zminimalizowany edytor",
+  "Choose an editor":"Wybierz edytor",
   "Its unsaved changes are kept":"Jego niezapisane zmiany są zachowane",
   "Unsaved changes in them are kept":"Niezapisane zmiany w nich są zachowane",
   "Back":"Wstecz",
