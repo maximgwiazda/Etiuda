@@ -13761,6 +13761,7 @@ async function signinOutSends() {
 /* A second press is the same sign-out; `end` with nothing waiting signs out at once, for the send's end or the app's. An account no
    longer the one that pressed is left as it is. */
 function signinOutPressed() {
+  if (!signinOutPress && signinBusy) return signinEndBusy().then(signinOutPressed); /* plant:out-first-busy */
   if (!signinOutPress) {
     const who = storeSeatedWho(), press = signinOutPress = {};
     signinOutAsked = "";
@@ -13785,19 +13786,23 @@ function signinOutLook() {
   const left = signinOutWaiting();
   return left ? Object.assign({}, signinView(), { unsent: left }) : signinOutNow();
 }
-/* The question's own Sign out: whatever waits, for the account that was asked. A sign-in under way is cancelled first; one past
-   cancelling is waited for this long at most, and then takes nothing. */
+/* A sign-in under way is cancelled, as Cancel does; one past cancelling is waited for this long at most, and then takes nothing. A
+   turn of the desk's sets it has begun is let finish. */
+async function signinEndBusy() {
+  const run = signinBusy;
+  if (!run) return;
+  if (run.loop) { if (typeof run.loop.cancel === "function") run.loop.cancel(); else run.loop.close(); }
+  let timer = null;
+  await Promise.race([run.done, new Promise(r => { timer = setTimeout(r, SIGNOUT_SEND_MS); })]);
+  clearTimeout(timer);
+  await run.turning;
+  if (signinBusy === run) { run.dropped = true; signinBusy = null; }
+}
+/* The question's own Sign out: whatever waits, for the account that was asked. */
 async function signinOutConfirmed() {
   if (!signinOutAsked || storeSeatedWho() !== signinOutAsked) return signinView();
-  const run = signinBusy;
-  if (run) {
-    if (run.loop) { if (typeof run.loop.cancel === "function") run.loop.cancel(); else run.loop.close(); }
-    let timer = null;
-    await Promise.race([run.done, new Promise(r => { timer = setTimeout(r, SIGNOUT_SEND_MS); })]);
-    clearTimeout(timer);
-    if (signinBusy === run) { run.dropped = true; signinBusy = null; }
-  }
-  return signinOutNow(); /* plant:out-ends-signin */
+  await signinEndBusy(); /* plant:out-ends-signin */
+  return signinOutNow();
 }
 ipcMain.handle("etiuda:signin-out", (e, now) => {
   if (!fromEngine(e)) return null;
