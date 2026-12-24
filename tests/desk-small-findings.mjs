@@ -704,6 +704,7 @@ try {
 
   /* sf12c: on a narrow window the row's cells give way as they did: the name keeps its room (the key beside the switch must wrap under it
      where the cell is short, not squeeze the name to nothing). The rows stand in their panel (ecPanelHtml), which stacks them under 720px. */
+  /* Under 520px of list a second rule stacks the row by itself, so the 330px list alone cannot see the stacking rule of 520 to 719px. */
   const sf12narrow = async url => {
     const { ctx, page } = await launchDeskPage(browser, { url, width: 600 });
     await page.evaluate(() => { openManage(); });
@@ -713,13 +714,15 @@ try {
       const team = '<span class="ec-team"><span>Team catalog</span></span>';
       const rows = [{ name: "Returns and refunds.ec", teamHtml: team, trust: "valid", print: "0123456789abcdef", team: true, ed: "rev 14", cnt: "96 cards 31 intents" },
         { name: "Gift orders.ec", teamHtml: sw, trust: "valid", print: "0123456789abcdef", ed: "rev 1", cnt: "248 cards 75 intents" }];
-      const box = document.createElement("div");
-      box.id = "mgCatList"; box.className = "ec-list"; box.style.cssText = "position:fixed;left:260px;top:80px;width:330px;z-index:9999";
-      box.innerHTML = ecPanelHtml("Personal catalogs", rows.map(o => ecRowHtml(o)), true);
-      document.body.appendChild(box);
-      const out = [...box.querySelectorAll(".ec-row")].map(row => ({ name: Math.round(row.querySelector(".ec-name").getBoundingClientRect().width), h: Math.round(row.getBoundingClientRect().height) }));
-      box.remove();
-      return out;
+      return [330, 600].flatMap(width => {
+        const box = document.createElement("div");
+        box.id = "mgCatList"; box.className = "ec-list"; box.style.cssText = "position:fixed;left:0;top:80px;width:" + width + "px;z-index:9999";
+        box.innerHTML = ecPanelHtml("Personal catalogs", rows.map(o => ecRowHtml(o)), true);
+        document.body.appendChild(box);
+        const out = [...box.querySelectorAll(".ec-row")].map(row => ({ width, name: Math.round(row.querySelector(".ec-name").getBoundingClientRect().width), h: Math.round(row.getBoundingClientRect().height) }));
+        box.remove();
+        return out;
+      });
     });
     await ctx.close();
     return r;
@@ -727,7 +730,7 @@ try {
   const sf12narrowOk = r => r.every(x => x.name >= 60 && x.h <= 200);
   {
     const r = await sf12narrow();
-    check(sf12narrowOk(r), "sf12c at 600 px a row's name keeps 60 px or more and the row stays under 200 px tall, the key wrapping under the switch", r);
+    check(sf12narrowOk(r), "sf12c at 600 px, in a list 330 px wide and in one 600 px wide, a row's name keeps 60 px or more and the row stays under 200 px tall", r);
   }
   /* MOVED with the panels: the sentence was "sf12d lifting plant:ec-whose-wrap turns sf12c red" (the whose cell stacking under 1100px of
      window); the panel's stacking rule now gives the name its room. */
@@ -803,7 +806,8 @@ try {
       /* Each catalog panel's acts: per row, the left edge of its first shown button and the right edge of its last, and how many it holds. */
       const acts = [...sec.querySelectorAll("#mgCatList .ec-pn")].map(pn => [...pn.querySelectorAll(".ec-row .ec-acts")].map(a => {
         const bs = [...a.querySelectorAll("button")].map(x => x.getBoundingClientRect()).filter(q => q.width > 0);
-        return bs.length ? [Math.min(...bs.map(q => q.left)), Math.max(...bs.map(q => q.right)), bs.length] : null;
+        const beside = a.getBoundingClientRect().left >= a.closest(".ec-row").querySelector(".ec-name").getBoundingClientRect().right;
+        return bs.length ? [Math.min(...bs.map(q => q.left)), Math.max(...bs.map(q => q.right)), bs.length, beside] : null;
       }).filter(Boolean));
       return { panels: sec.querySelectorAll(".ec-pn").length, rows: sec.querySelectorAll(".ec-row").length, out, name: names.length ? Math.min(...names) : null, acts,
         doc: [root.scrollWidth, root.clientWidth], pane: [pane.scrollWidth, pane.clientWidth], cols };
@@ -817,8 +821,10 @@ try {
   {
     const narrow = [];
     for (const kase of ["team", "alone", "empty"]) for (const theme of ["dark", "light"]) narrow.push([kase + " " + theme, await catDataRun("", kase, theme, 546)]);
+    /* At 820 px the list is 520 to 719px wide, where the panel's own stacking rule alone gives the name its room. */
+    for (const kase of ["team", "full"]) narrow.push([kase + " dark 820", await catDataRun("", kase, "dark", 820)]);
     check(narrow.every(([, r]) => catDataNarrowOk(r)),
-      "sf30a at 546 px Catalog & data is drawn as panels, every control stays inside its panel, every catalog's name keeps 120 px or more, and neither the document nor the page pane scrolls sideways, on a team, alone and with nothing loaded, dark and light",
+      "sf30a at 546 and 820 px Catalog & data is drawn as panels, every control stays inside its panel, every catalog's name keeps 120 px or more, and neither the document nor the page pane scrolls sideways, on a team, alone and with nothing loaded, dark and light",
       narrow.filter(([, r]) => !catDataNarrowOk(r)));
     const wide = await catDataRun("", "team", "dark", 1280);
     check(catDataColsOk(wide), "sf31a at 1280 px each catalog panel's column headings start where that column's cells start in every row, on a team", wide.cols);
@@ -827,7 +833,7 @@ try {
      where they stand under it. Read on the fullest page (Export and Eject, teammates' See what changed, Load, Load and Remove
      from list), English and Polish, dark and light, at 1280 and at 546. */
   const actsLine = r => !r.missing && r.acts.length >= 2 && r.acts.some(p => p.some(a => a[2] >= 2)) && r.acts.every(p => p.length < 2
-    || p.every(a => Math.abs(a[1] - p[0][1]) <= 0.5) || p.every(a => Math.abs(a[0] - p[0][0]) <= 0.5));
+    || p.every(a => a[3] === p[0][3] && Math.abs(a[a[3] ? 1 : 0] - p[0][a[3] ? 1 : 0]) <= 0.5));
   {
     const seen = [];
     for (const lang of ["en", "pl"]) for (const theme of ["dark", "light"]) for (const w of [1280, 546]) seen.push([lang + " " + theme + " " + w, await catDataRun("", "full", theme, w, lang)]);
@@ -843,7 +849,7 @@ try {
   domPlants.push(["sf30b lifting plant:ec-panel-fold turns sf30a red", async lab => {
     const htmlPath = path.join(lab, "ec-panel-fold.html");
     if (await buildLiftedHtml("src/template.html", "ec-panel-fold", htmlPath) < 0) return false;
-    return !catDataNarrowOk(await catDataRun("file:///" + htmlPath.replace(/\\/g, "/"), "team", "dark", 546));
+    return !catDataNarrowOk(await catDataRun("file:///" + htmlPath.replace(/\\/g, "/"), "team", "dark", 820));
   }]);
 
   /* fh: the small findings of the first hour (23, 34, 42, 5, 46). Each plant is the old code put back in place of the new, by an
@@ -1093,8 +1099,8 @@ try {
     check(fhSame(r), "fh42b the top bar and the Library's row name the catalog in use the same way", r);
     check(fhSigOk(r), "fh42c the Library's row of a catalog with no signature, a person's own, says nothing and draws no mark (MOVED: it said Unsigned in words beside the key)", r);
   }
-  fhPlant("fh42d putting the stripped name back turns fh42a red", "src/modules/catalog-offer.js", "'<div class=\"ec-what\"><b>'+esc(catalogShownName(String(src.file||\"\"))||t(\"Unnamed catalog\"))+'</b>'",
-    "'<div class=\"ec-what\"><b>'+esc(catalogNameOfFile(String(src.file||\"\"))||t(\"Catalog\"))+'</b>'", fhNameOk, url => fhNames(url, "en"));
+  fhPlant("fh42d putting the stripped name back turns fh42a red", "src/modules/catalog-offer.js", "const shownName=catalogShownName(String(src.file||\"\"))||t(\"Unnamed catalog\");",
+    "const shownName=catalogNameOfFile(String(src.file||\"\"))||t(\"Catalog\");", fhNameOk, url => fhNames(url, "en"));
   /* RETIRED, the Library's shield: fh42e, "putting the lone key back turns fh42c red", the plant of the word Unsigned beside a person's own catalog's key; nothing says that now. */
 
   /* fh5: a reply that names a role while none is chosen is held where it is: the clipboard keeps what it held, and the toast says what to do. */
