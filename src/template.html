@@ -5018,15 +5018,20 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .bub-ask b{color:var(--bub-ink);font-weight:600}
 .bub-ask code{font:12px var(--mono);color:var(--bub-ink);overflow-wrap:anywhere}
 /* THE REVISION'S BUBBLE: a title, who sent it, their note, the replies this desk uses with the words that moved, and what stays. */
-.bub-ask.e-rv{width:380px;max-width:calc(100vw - 24px);max-height:calc(100vh - 120px);display:flex;flex-direction:column}
+/* In a very low window the height limit keeps a floor, one that still hangs below the catalog's name. */
+.bub-ask.e-rv{width:380px;max-width:calc(100vw - 24px);max-height:max(100vh - 120px, min(120px, 100vh - 64px));display:flex;flex-direction:column}
 /* The part between the heading and the buttons scrolls, never the bubble, which would clip its own pointer. It runs
-   to the bubble's edges so no ring is cut at a side, and its last margin stands for the buttons' own. */
-.e-rv>h3,.e-rv>.tour-actions{flex:none}
-.e-rv>.tour-actions{margin-top:0}
+   to the bubble's edges so no ring is cut at a side, and its last margin stands for the buttons' own. Where even the
+   heading and the buttons do not fit (.e-rv-tight), everything inside the bubble scrolls as one. */
+.e-rv-all{display:flex;flex-direction:column;min-height:0;margin:-12px -14px;padding:12px 14px;border-radius:inherit;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.45) transparent}
+.e-rv-all>h3,.e-rv-all>.tour-actions{flex:none}
+.e-rv-all>.tour-actions{margin-top:0}
 .e-rv-body{flex:0 1 auto;min-height:0}
+.e-rv-tight .e-rv-body{flex:none}
 .e-rv-body,.e-rv .e-rv-body>.ec-change{margin-top:-2px;margin-left:-14px;margin-right:-14px;padding:2px 14px 0;overflow-x:hidden;overflow-y:auto;
   overscroll-behavior:contain;scroll-padding-bottom:26px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.45) transparent}
-.e-rv-body:focus-visible,.e-rv .e-rv-body>.ec-change:focus-visible{outline:2px solid var(--bub-ink);outline-offset:-2px}
+.e-rv-all:focus-visible,.e-rv-body:focus-visible,.e-rv .e-rv-body>.ec-change:focus-visible{outline:2px solid var(--bub-ink);outline-offset:-2px}
 .e-rv h3{text-wrap:balance}
 .bub-ask .e-rv-sub,.bub-ask .e-rv-what{margin:0 0 10px;font-size:13px;line-height:18px;color:var(--bub-dim);text-wrap:wrap}
 .bub-ask .e-rv-what{color:var(--bub-ink);margin-top:-6px}
