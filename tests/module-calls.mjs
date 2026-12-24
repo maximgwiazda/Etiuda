@@ -3613,7 +3613,7 @@ const CARD_B = {
         getElementById: () => null, addEventListener() {}, body: { classList: { contains: () => false } },
         createElement: () => ({ getContext: () => ({}) }), createRange: () => ({}) };
       Dom.grabDom();
-      check("card-chain.js", "814Ra a save that changed the list keeps the stored links to replies not there to be drawn, in their places, and Back to the catalog's keeps only the catalog's",
+      check("card-chain.js", "814Ra a save that changed the list keeps the stored links to replies not there to be drawn, in their places, a list put back in the catalog's order is the catalog's again, and Back to the catalog's keeps only the catalog's",
         () => {
           AS.setCards([{ id: "c-a" }, { id: "c-b" }, { id: "c-d" }, { id: "c-self" }, { id: "u:1" }]);
           const open = (card, bs, ov) => { on = {}; const nx = CH.nextReplies(card, bs, ov); nx.wire(); return nx; };
@@ -3626,12 +3626,15 @@ const CARD_B = {
           const ov = { next: to("c-gone", "c-a"), nextWas: ["c-a"] };
           nx = open(Object.assign({}, b, ov), b, ov); pick("c-a", "c-d"); const mine = saved(nx);
           nx = open(Object.assign({}, b, ov), b, ov); pick("c-a"); const likeCatalog = saved(nx);
+          const b2 = base(to("c-a", "c-catalog-gone", "c-b"));
+          const theirs = { next: to("c-b", "c-gone", "c-a"), nextWas: ["c-a", "c-b"] };
+          nx = open(Object.assign({}, b2, theirs), b2, theirs); pick("c-a", "c-b"); const putBack = saved(nx);
           nx = open(Object.assign({}, b, ov), b, ov);
           on["root.click"]({ target: { closest: s => (s === ".nx-back" ? {} : null) } });
           const back = JSON.stringify(M.overrideAgainstBase(b, Object.assign({}, b, nx.fields())));
           pick("c-a", "c-d"); const backThenAdded = saved(nx);
-          return eq([moved, added, mine, likeCatalog, back, backThenAdded].join(" | "),
-            "c-b,c-a,c-retired | c-a,c-retired,c-b,c-d | c-gone,c-a,c-d was c-a,c-catalog-gone | c-gone,c-a was c-a,c-catalog-gone | {} | c-a,c-catalog-gone,c-d was c-a,c-catalog-gone");
+          return eq([moved, added, mine, likeCatalog, putBack, back, backThenAdded].join(" | "),
+            "c-b,c-a,c-retired | c-a,c-retired,c-b,c-d | c-gone,c-a,c-d was c-a,c-catalog-gone |  |  | {} | c-a,c-catalog-gone,c-d was c-a,c-catalog-gone");
         });
     } finally {
       if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
