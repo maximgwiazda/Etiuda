@@ -27,6 +27,7 @@
  *   fc37           a picked catalog file refused for its replies told why through parseCatalogFile, English and Polish
  *   ep01 to ep06   the empty place a copy refuses: where a missing name falls out and where it is a hole, the scenario, the agent's
  *                  name, the role, an open gender, and a team's variable
+ *   ep07           the action inside a team's variable
  *   sn01           the surname a team's title goes before: several words kept, Jr, an initial and a second given name left out
  *   mx, gv, em, tt, pt, gr, vd, tg, bl, st   names as pasted (mixed case, titles, SURNAME, FIRST, particles), a team's greeting, emoji, a
  *                  title's full stop, and the marks kept off the clipboard
@@ -136,7 +137,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 89;
+const EXPECTED = 90;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -494,6 +495,13 @@ eq("ep06", [copyOf("{SIGN}", "en", { agent: "", vars: own("SIGN", "Regards, {@ag
   copyOf("{BYE}", "en", { pax: "", vars: own("BYE", "See you, {@first}") })],
   ["!agent", "!scenario", "Reply due.", "About your request.", "!name"],
   "a team's variable is a hole where the words it uses have nothing behind them, and not where it writes its own");
+
+const doneIn = (de, L, over) => copyOf("Before {DONE} after.", L, Object.assign({ langs: ["en", "pl", "de"],
+  vars: { list: [{ name: "DONE", rules: [{ when: [], write: { en: "{@action}", de } }] }] } }, over));
+eq("ep07", [doneIn("{@action}", "de", {}), doneIn("{@action}", "de", { intents: [mail] }), doneIn("erledigt", "de", {}), doneIn("", "de", {}),
+  doneIn("{@action}", "en", { intents: [mail] })],
+  ["!actionNone", "!action", "Before erledigt after.", "Before  after.", "Before mail answered after."],
+  "an action a team's variable writes is a hole in a language with no words for it, and not where the team writes its own or leaves it empty");
 
 /* ---- the surname a title goes before ----------------------------------------------------------------------------------------------- */
 const titled = { list: [{ name: "NAME_VOCATIVE", rules: [{ when: [], write: { en: "Mx {@surname}", pl: "Mx {@surname}" } }] }] };

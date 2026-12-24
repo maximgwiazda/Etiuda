@@ -263,6 +263,7 @@ function noteBlankWords(token,words,F,X){
     else if(k==="role") noteBlank("ROLE",false,X);
     else if(k==="intent" || k==="intents"){ if(!F.intentWords) noteBlank("SCENARIO_INSTRUMENTAL",false,X); }
     else if(k==="topic"){ if(!F.topic) noteBlank("SCENARIO_NOMINATIVE",false,X); }
+    else if(k==="action"){ if(!F.action) gap(X.intents.length ? "action" : "actionNone"); }
     else if(["first","first-voc","first-gen","surname","name"].includes(k) && !F.name && !NAME_TOKEN_NAMES.includes(token)) gap("name");
     return raw;
   });
