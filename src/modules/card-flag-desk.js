@@ -1,6 +1,6 @@
 /* THE FLAG ON THE DESK: the card's own button, its blue bubbles and the line under the reply. card-flag.js keeps
    the facts and decides them; this file draws them and answers the clicks. */
-import { flagOffered, flagCard, flagNote, unflagCard, cardFlag, flagSeen, flagEndedIds, flagFileList } from "./card-flag.js";
+import { flagOffered, flagCard, flagNote, unflagCard, cardFlag, flagSeen, flagEndedIds, flagIds } from "./card-flag.js";
 import { ICON_FLAG } from "./icons.js";
 import { hangBubble } from "./bubble.js";
 import { dismissNode, cutLeaves } from "./motion.js";
@@ -217,7 +217,7 @@ function flagFrame(){
   let ended=[];
   try{
     ended=flagEndedIds();
-    flagged=new Set(flagFileList().map(f=>f.card).concat(ended));
+    flagged=new Set(flagIds().concat(ended));
   }catch(e){ flagged=null; }
   if(goneAsked) return;
   const gone=ended.filter(id=>{ const f=cardFlag(id); return f && f.outcome==="gone"; });

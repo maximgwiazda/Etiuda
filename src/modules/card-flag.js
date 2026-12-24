@@ -217,6 +217,8 @@ function flagFileList(){
   return inFile(readFlags()).map(copyFlag).sort(byCardThenR); /* plant:flag-sort */
 }
 function flagHolds(){ return readFlags().length>0; }
+/* Every card with a flag, the ones the file leaves out included: each keeps its line. */
+function flagIds(){ return readFlags().map(f=>f.card); }
 /* A well-formed answered list, or null where the whole list is ignored. An entry is {f, o} and
    nothing else: f is 64 lower-case hex, o is changed or kept. */
 function answeredMap(list){
@@ -305,6 +307,7 @@ export {
   flagEndedIds,
   flagFileList,
   flagHolds,
+  flagIds,
   settleFlags,
   settleSaid,
   flagWordsHash,

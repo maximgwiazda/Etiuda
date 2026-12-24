@@ -26,7 +26,7 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 100;
+const EXPECTED = 101;
 const PLANT_CHECKS = 13;
 const VECTORS = path.join(ROOT, "tests", "card-flag-vectors.json");
 
@@ -538,6 +538,10 @@ try {
     "a flag on a reply in the Archive does not count, is kept, and the file never carries more than 100", [room, away.length, oldest, back.length]);
   check(oldest.waits === true && !newest.waits && back.indexOf(many[0].id) < 0 && back.indexOf(many[100].id) > -1,
     "past 100 the newest go in the file, and one left out waits to be sent", [oldest, newest]);
+  const FD = await import(mod("card-flag-desk.js"));
+  FD.flagFrame();
+  const line = String(FD.flagLineHtml(many[0].id));
+  check(line.indexOf("unflag") > -1, "a flag that waits to be sent keeps its line, with the way to take it back", line.slice(0, 80));
   ST.setLayer(layer); wipe();
   AS.setCards((stored && stored.cards) || []);
 
