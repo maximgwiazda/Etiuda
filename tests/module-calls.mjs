@@ -4785,7 +4785,7 @@ const CARD_B = {
   const fillSrc = fs.readFileSync(join(MODDIR, "intent-text.js"), "utf8");
   const body = fillSrc.slice(fillSrc.indexOf("function fill("), fillSrc.indexOf("function escFilled("));
   const zLine = (fillSrc.match(/const Z_TOKEN=.*$/m) || [""])[0];
-  const bare = [...new Set([...(body + zLine).matchAll(/\\\{([A-Z_]+)\\\}/g)].map(m => m[1]))].sort().join(",");
+  const bare = [...new Set([...(body + zLine).matchAll(/\\\{([A-Z_]+)\\\}|\bput\("([A-Z_]+)"/g)].map(m => m[1] || m[2]))].sort().join(",");
   const inline = (fillSrc.match(/const VAR_INLINE_BUILTIN=\/\^\(([A-Z_|]+)\)\$\//) || ["", ""])[1].split("|");
   const args = [...new Set(inline.concat([...body.matchAll(/\\\{([A-Z_]+):/g)].map(m => m[1])))].sort().join(",");
   check("card-margin.js", "1007mg1 the margin knows exactly the fields fill() writes, bare and with words of their own, the kept ones included",
