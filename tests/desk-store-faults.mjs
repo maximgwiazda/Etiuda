@@ -101,7 +101,7 @@ function failingFs(test) {
 const RT = "a1b2c3d4e5f60718";
 const STORE_KEYS = { s: crypto.randomBytes(32).toString("hex"), k: crypto.randomBytes(32).toString("hex") };
 function channelStandIn(c) {
-  return Object.assign({}, CHANNEL, { createChannel: opts => { c.onHere = opts.onHere; return { program: { loadTeamFile() {} }, start() {}, kick() {}, stop: async () => {}, idle: async () => {} }; } });
+  return Object.assign({}, CHANNEL, { createChannel: opts => { c.onHere = opts.onHere; return { program: { loadTeamFile() {}, state: () => ({ sent: {} }) }, start() {}, kick() {}, stop: async () => {}, idle: async () => {} }; } });
 }
 function computer(name, o) {
   const c = { name, ud: (o && o.ud) || fs.mkdtempSync(path.join(WORK, name + "-")), fsWrap: o && o.fsWrap };

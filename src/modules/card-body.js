@@ -43,7 +43,7 @@ function cardBodyHtml(m,i,ctx){
     /* data-i18n-skip: a card title is the employer's content, and so is the name on the mark's
        slot. Nothing sweeps the card list today, but the marker travels with the markup. A card
        has exactly one category, so the mark is simply its own - no counting, unlike a rail row. */
-    cardH+=catMarkHtml(m.c)+'<span class="ctitle" data-i18n-skip>'+esc(cardTitle(m))+'</span>'+(cardCommits(m)?stampHtml("cstamp"):"");
+    cardH+=catMarkHtml(m.c,t("No category"))+'<span class="ctitle" data-i18n-skip>'+esc(cardTitle(m))+'</span>'+(cardCommits(m)?stampHtml("cstamp"):"");
     /* Captured rather than appended inline: a kept card has its badges added and removed by
        patchCard(), and they must be the same bytes a rebuild would have written. */
     const hitBadge='<span class="cbadge hit" title="'+esc(t("Linked to the selected scenario"))+'">'+esc(t("Linked"))+'</span>';

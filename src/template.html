@@ -3645,7 +3645,7 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
 .bub-ask.eh-bub{--bub-fit:0;max-width:none;display:flex;flex-direction:column;box-sizing:border-box}
 .eh-scroll{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:2px -14px 0;padding:0 14px 6px;scroll-padding-bottom:26px;
   scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.45) transparent}
-.eh-scroll.eh-more,.e-rv .eh-more{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+.eh-scroll.eh-more,.e-rv .eh-more,.e-sync-kept.eh-more{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
 /* The foot of a focused part's ring stays through the fade. */
 .e-rv .eh-more:focus-visible{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent calc(100% - 2px),#000 calc(100% - 2px));mask-image:linear-gradient(#000 calc(100% - 26px),transparent calc(100% - 2px),#000 calc(100% - 2px))}
 .eh-head{display:flex;align-items:baseline;gap:8px;margin:14px 0 2px;font-size:13.5px;min-width:0}
@@ -5061,6 +5061,17 @@ button.e-rv-row:hover,button.e-rv-row:focus-visible{background:rgba(0,0,0,.16);o
 .e-rv-part[aria-expanded=true] .e-rv-chev{transform:rotate(180deg)}
 .bub-ask:has(input,textarea,select){--bub-fit:0;width:min(340px,calc(100vw - 24px));max-width:none}
 .e-sync-said p{overflow-wrap:anywhere}
+/* The versions a sync conflict kept: a name, cut by its fade, and the button that takes it. */
+.bub-ask:has(.e-sync-kept){--bub-fit:0;width:min(340px,calc(100vw - 24px));max-width:none}
+.e-sync-kept{list-style:none;margin:0;padding:0;max-height:min(46vh,340px);overflow-y:auto;overscroll-behavior:contain}
+.e-sync-kept li.tour-actions{flex-wrap:nowrap;margin:0;padding-top:8px}
+.e-sync-kept li+li.tour-actions{border-top:0;padding-top:6px}
+.e-sync-what{flex:1 1 auto;min-width:0}
+.e-sync-kept .e-sync-name{display:block;overflow:hidden;white-space:nowrap;font-size:13.5px;color:var(--bub-ink)}
+.e-sync-note{display:block;font-size:13px;color:var(--bub-dim)}
+.e-sync-kept .btn{flex:none;white-space:nowrap;display:grid;justify-items:center}
+.e-sync-kept .btn>span{grid-area:1/1}
+.e-sync-kept .btn>.e-sync-off{visibility:hidden}
 .e-offer .ec-what{margin:0 0 8px;font-size:13.5px;color:var(--bub-ink)}
 .e-offer .ec-counts{font:12px var(--mono);color:var(--bub-dim);margin-top:2px}
 .e-offer .ec-ed{font-size:12px;color:var(--bub-dim)}

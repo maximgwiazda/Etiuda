@@ -224,7 +224,7 @@ function nextReplies(card,base,ov){
     if(typed && marked<0 && hits.length) marked=0;
     box.innerHTML=hits.map((m,i)=>'<div class="nx-hit'+(i===marked?" on":"")+'" role="option" id="meNextHit'+i+'"'
       +' aria-selected="'+(i===marked?"true":"false")+'" data-to="'+esc(m.id)+'">'+edpIcon("plus")+'<span>'+nextHitHtml(cardTitle(m),typed)+'</span>'
-      +'<small>'+esc(CATS[m.c]||"")+'</small></div>').join("")
+      +'<small>'+esc(CATS[m.c]||t("No category"))+'</small></div>').join("")
       +(typed && !hits.length ? '<p class="edp-none">'+esc(t("No reply has that title."))+'</p>' : "");
     markCutText(box);
     q.setAttribute("aria-expanded",hits.length?"true":"false");

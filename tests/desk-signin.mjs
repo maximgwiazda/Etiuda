@@ -54,7 +54,7 @@ const PLANTS = 452; /* 450 + dsp41b, dsp41c (the service names the person at the
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 7, TRACE_PLANTS = 6;
-const EXPECTED = 261 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
+const EXPECTED = 262 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -7230,9 +7230,56 @@ const outNow = tryDecl("function signinOutNow(");
 /* Sign out's own work is signinLeave (ds51b). */
 const leaveFn = tryDecl("function signinLeave(") || outNow;
 const outHandler = (() => { const a = at(WIRING, 'ipcMain.handle("etiuda:signin-out",'); return a < 0 ? "" : WIRING.slice(a, WIRING.indexOf("\n});", a)); })();
-check(!!outHandler && /^ipcMain\.handle\("etiuda:signin-out", \(e\) => \{\n  if \(!fromEngine\(e\)\) return null;\n  return signinOutPressed\(\);/.test(outHandler) && /\bsigninOutNow\(\)/.test(tryDecl("function signinOutPressed("))
+check(!!outHandler && /^ipcMain\.handle\("etiuda:signin-out", \(e, now\) => \{\n  if \(!fromEngine\(e\)\) return null;\n  return now === true \? signinOutConfirmed\(\) : now === "look" \? signinOutLook\(\) : signinOutPressed\(\);/.test(outHandler) && /\bsigninOutNow\(\)/.test(tryDecl("function signinOutPressed("))
   && at(leaveFn, "signinOutSend(") > 0 && at(leaveFn, "signinOutSend(") < at(leaveFn, "s.held = null;"),
   "ds9f Sign out is answered for the engine's own frame alone, and the desk's place is freed at the service before the sign-in is cleared");
+/* (ds9g) A SIGN-IN A SIGN OUT GAVE UP WAITING FOR writes nothing more, whichever wait it stands at, and lets the place it took go.
+   The handler and the sign-out's own wait, sliced; every step stood in and written down, the one named held until the wait has ended. */
+async function droppedAt(point) {
+  const did = [];
+  let release = null, me = { id: "d1", key: "K1" };
+  const step = (name, value) => () => { did.push(name); if (name !== point) return Promise.resolve(value); return new Promise(r => { release = () => r(value); }); };
+  const note = name => () => { did.push(name); };
+  const state = { held: point === "signinSwitchOut" ? { provider: "microsoft" } : null }, handle = {}, on = {};
+  const got = { ok: true, sub: "s", idToken: "t", turn: point === "signinSeat" || point === "deskSetTurn" ? { key: "K2", sign: () => "" } : null };
+  const vals = {
+    ipcMain: { on: (ch, fn) => { on[ch] = fn; }, handle: (ch, fn) => { handle[ch] = fn; } }, fromEngine: () => true, LINK_CLICK_MS: 2000, SIGNOUT_SEND_MS: 20,
+    signinState: () => state, signinOffered: () => [{ id: "microsoft" }], signinPreviewing: () => false, signinKnown: () => true, signinView: () => ({}),
+    net: { fetch: () => {} }, keyringAbsent: () => false, sealsForReal: () => true, safeStorage: {}, signinIdentity: () => me, signinIo: () => ({}),
+    signinAccessFor: () => null, signinRun: step("signinRun", got), signinOtherHeld: () => false, deskTurnFor: () => null, storeWhoOf: () => "who",
+    signinHeldIs: () => false, signinSwitchOut: step("signinSwitchOut", true), signinLeave: note("signinLeave"), signinSave: note("signinSave"),
+    tellSignin: () => {}, signinOutSend: step("signinOutSend", true), leavesFirst: step("leavesFirst"),
+    resetLeaveClaim: step("resetLeaveClaim", point === "resetLeaveClaim" ? { desk: "K1" } : null), resetLeaveAdd: note("resetLeaveAdd"),
+    signinSeat: step("signinSeat", { ok: true, cert: "c" }), signinSeatAccess: step("signinSeatAccess"), deskSetTurn: step("deskSetTurn", true),
+    deskOwned: note("deskOwned"), signinTake: note("signinTake"), signinFlush: note("signinFlush"), signinNameTake: note("signinNameTake"),
+    signinPictureTake: () => Promise.resolve(), storeEndAgain: () => Promise.resolve(), storeLeaveNow: note("storeLeaveNow"),
+    storeStartSeated: step("storeStartSeated"), leaveSends: note("leaveSends"), resetLeaveRead: () => [], signinOrderNow: note("signinOrderNow"),
+    teamKeyTake: note("teamKeyTake"), storeTurn: note("storeTurn"), signinLanding: () => "done", signoutAsk: (io, key) => { did.push("freed " + key); return Promise.resolve(true); },
+  };
+  const names = Object.keys(vals);
+  const endBusy = (() => { try { return decl(MAIN, "async function signinEndBusy("); } catch { return ""; } })();
+  const body = "let signinClick = null, signinBusy = null, signinSaid = \"\", signinOutFlight = null, signinPictureOff = 0;\n" + endBusy + "\n"
+    + ipcSlice('ipcMain.on("etiuda:signin-click"') + "\n" + ipcSlice('ipcMain.handle("etiuda:signin",') + "\nreturn typeof signinEndBusy === \"function\" ? signinEndBusy : null;";
+  const end = new Function(...names, body)(...names.map(n => vals[n]));
+  if (!end) return "no wait to end";
+  on["etiuda:signin-click"]({ returnValue: undefined }, "microsoft");
+  const press = handle["etiuda:signin"]({}, "microsoft");
+  for (let i = 0; i < 50 && !release; i++) await tick(2);
+  if (!release) return "never held";
+  let ended = false;
+  const ending = end().then(() => { ended = true; });
+  await tick(60);
+  /* A turn of the desk's sets under way is let finish before the wait ends. */
+  if (point === "deskSetTurn") { const waited = !ended; release(); await press; await ending; return waited ? "" : "did not wait"; }
+  release(); await press; await ending;
+  return did.slice(did.lastIndexOf(point) + 1).join();
+}
+const droppedWant = { signinRun: "", signinSwitchOut: "", leavesFirst: "", resetLeaveClaim: "resetLeaveAdd", signinSeat: "freed K2", storeStartSeated: "", deskSetTurn: "" };
+const droppedGot = {};
+for (const point of Object.keys(droppedWant)) droppedGot[point] = await droppedAt(point).catch(e => "threw " + e.message);
+const droppedOk = JSON.stringify(droppedGot) === JSON.stringify(droppedWant);
+if (!droppedOk) console.log("  " + JSON.stringify(droppedGot));
+check(droppedOk, "ds9g a sign-in a Sign out gave up waiting for writes nothing more at any of its waits, and lets the place it took go");
 check(!!handler && at(handler, "/* plant:signin-click */") > 0 && at(handler, "/* plant:signin-offered */") > at(handler, "/* plant:signin-click */")
   && at(handler, "signinRun(") > at(handler, "/* plant:signin-offered */") && /signinOffered\(\)\.find\(x => x\.id === id\)/.test(handler)
   && at(handler, "signinSeat(") > at(handler, "signinRun("),

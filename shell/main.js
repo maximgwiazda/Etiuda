@@ -3465,8 +3465,19 @@ function branchSealStep(doc, toLead, root) {
    are two files. An empty text takes every file of that id away. Anything else is a catalog the page
    built, which the desk signs only when it names this desk, and writes by replacement with the edition
    raised from the highest it knows (the envelope keeps it past a removal), then the other files of that id go. */
-function writeBranch(stem, text) {
+const branchMarks = new Map();                  // stem -> what of the person's the page's last file for it carries (markItems)
+/* A file for the team leader as written, noted beside the team's mirror, so what still waits is counted in the person's changes. */
+function branchNote(root, dest, stem, text) {
+  const marks = branchMarks.get(stem), mirror = path.resolve(root);
+  if (!marks || !mirror.startsWith(path.resolve(app.getPath("userData"), "relay") + path.sep)) return;
+  const rel = path.relative(mirror, dest).split(path.sep).join("/"), ch = relayChannel;
+  const took = ch && typeof ch.tookOf === "function" && path.resolve(ch.mirror) === mirror ? ch.tookOf(rel) : null;
+  const L = SyncLib();
+  L.versionNote(mirror + ".sent.json", rel, L.sha(text), L.markItems(marks), took && took.sha);
+}
+function writeBranch(stem, text, marks) {
   stem = String(stem || ""); text = String(text || "");
+  if (marks && typeof marks === "object") branchMarks.set(stem, marks);
   const tail = /-([0-9a-f]{8})$/.exec(stem);
   if (!tail || !branchStemOk(stem) || text.length > BRANCH_TEXT_MAX) return { ok: false };
   if (deskKeys === undefined) deskKeys = readDesk();
@@ -3515,6 +3526,7 @@ function writeBranch(stem, text) {
     if (!toLead && had && was.sealed === (seal ? seal.team + "|" + seal.epoch : "") && branchGenuine(had) && branchContent(had) === branchContent(doc)) {
       tidy();
       heldBranch.delete(stem);
+      branchNote(at.root, at.dest, stem, fs.readFileSync(at.dest, "utf8"));
       return { ok: true, unchanged: true, rev: +had.rev || 0 };
     }
     doc.rev = lastRev + 1;
@@ -3542,6 +3554,7 @@ function writeBranch(stem, text) {
     const keptText = toLead ? signed : written;
     const prior = historyRead().versions.some(v => v.path === path.resolve(at.dest)) ? { none: true } : historyKeepFile(at.dest);
     if (!prior || (Buffer.byteLength(keptText, "utf8") <= BRANCH_TEXT_MAX && !historyKeep(at.dest, keptText, true))) return branchHold(stem, text); /* plant:branch-keeps-first */
+    branchNote(at.root, at.dest, stem, written);
     writeReplacing(at.dest, written);
     tidy();
     branchRevs[id] = doc.rev;
@@ -9641,7 +9654,7 @@ ipcMain.handle("etiuda:stats-close", (e, text) => {
 });
 /* The desk's branch: its public identity, and the write of its own file. See writeBranch. */
 ipcMain.handle("etiuda:branch-identity", (e, make) => (fromEngine(e) ? branchIdentity(make === false ? false : true) : null));
-ipcMain.handle("etiuda:branch-write", (e, stem, text) => (fromEngine(e) ? writeBranch(stem, text) : { ok: false }));
+ipcMain.handle("etiuda:branch-write", (e, stem, text, marks) => (fromEngine(e) ? writeBranch(stem, text, marks) : { ok: false }));
 ipcMain.on("etiuda:branch-reach", (e) => {
   if (!fromEngine(e)) { e.returnValue = false; return; }
   e.returnValue = branchReach(); /* plant:flag-reach */
@@ -13387,6 +13400,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
   let me = was;
   if (!me) { signinSaid = "signin-none"; return signinView(); }
   const run = { loop: null, provider: p.id, url: "" }, io = signinIo(run);
+  run.done = new Promise(r => { run.ended = r; });
   io.pictureOff = st.pictureOff > 0 && Date.now() - st.pictureOff < PICTURE_OFF_MS; /* plant:picture-off-read */
   /* A managed computer's other account is refused below, so it is sent nowhere and makes no key. */
   io.turnFor = sub => (managed && signinOtherHeld(st, sub) ? null : deskTurnFor(storeWhoOf(p.id, sub)));
@@ -13394,36 +13408,55 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
   signinSaid = "";
   tellSignin();
   let landing = "appfail";
+  /* A Sign out that gave up waiting for this run (signinEndBusy): after each wait, nothing more is written. */
+  const dropped = () => { if (run.dropped) landing = "cancelled"; return run.dropped === true; };
   try {
     /* What is asked is the account signed in to's, which nothing knows yet: machine policy's path or today's, never the held account's. */
     const access = signinAccessFor(p, managed, null); /* plant:access-not-held */
     let got = await signinRun(io, p, me.key, Date.now, access || undefined);
+    if (dropped()) return signinView();
     if (got.ok && managed && signinOtherHeld(st, got.sub)) got = { ok: false, reason: "signin-other" }; /* plant:managed-same */
     /* Another account than the one held: the desk leaves that one as Sign out does, whatever this one's answer, once the service has
        answered a call of this switch: the held account's signout/desk where one is sent, else this account's signin/desk. Not
        answered, the switch is not made and the desk stays with the account it had, nothing owed. */
     const other = got.ok && !!st.held && !signinHeldIs(st.held, p.id, got.sub);
     const out = other ? await signinSwitchOut(st, me) : null;
+    if (dropped()) return signinView();
     if (out === false) got = { ok: false, reason: "signin-switch-unmade" }; /* plant:switch-unanswered */
     if (out === "stale") got = { ok: false, reason: "stale" };
     if (out === true) { signinLeave(st, me, true); signinSave(); tellSignin(); } /* plant:switch-leaves */
     /* signout/desk frees this desk key's place whoever held it, so one still out is taken before this sign-in's signin/desk. */
     if (got.ok && signinOutFlight) await signinOutFlight; /* plant:out-before-signin */
+    if (dropped()) return signinView();
     /* One still owed and not in flight goes first too: after this sign-in's signin/desk it would free this account's place instead. */
     if (got.ok && !signinOutFlight && !st.held && !!me && st.out === me.key) await signinOutSend(st.out); /* plant:owed-before-signin */
+    if (dropped()) return signinView();
     if (got.ok) {
       /* From here the account's own key is the one asked for and signed with; it takes its place on the desk once the service has answered. */
       const own = got.turn || null;
       if (own) { me = own; io.sign = own.sign; }
       if (typeof leavesFirst === "function") await leavesFirst();
+      if (dropped()) return signinView();
       const owedOut = await resetLeaveClaim(me.key);
+      if (dropped()) { if (owedOut) resetLeaveAdd(owedOut); return signinView(); }
       let ans = await signinSeat(io, p.id, me.key, got.idToken, got.seed, Date.now, got.accessToken, got.sub);
       let took = !!access;
       if (!access && !ans.ok && ans.reason === "access-token") { const m = await signinSeatAccess(io, p, me.key, got, got.seed, Date.now); ans = m.ans; got = m.got; took = m.access; }
+      if (dropped()) {
+        /* A place taken is let go, signed by the key that took it, unless that account is signed in here again, or anybody is under the
+           same key: signout/desk would free their place. Under the key here it is owed as Sign out's is, where the service does not answer. */
+        const now = signinState(), here = signinIdentity(false), mine = !!here && here.key === me.key;
+        if (ans.ok && !(now.held && (mine || signinHeldIs(now.held, p.id, got.sub)))) { /* plant:late-seat-held */
+          if (mine) { now.out = me.key; signinSave(); signinOutSend(me.key); }
+          else await signoutAsk(io, me.key, Date.now);
+        }
+        if (!ans.ok && owedOut) resetLeaveAdd(owedOut);
+        return signinView();
+      }
       if (other && out === null && (ans.ok || ans.reason !== "unreached")) { signinLeave(st, was, true); signinSave(); } /* plant:switch-leaves-after */
       const seated = ans.ok || ans.reason === "full";
       if (!seated && owedOut) resetLeaveAdd(owedOut);
-      if (seated && own && !(await deskSetTurn(own))) ans = { ok: false, reason: "signin-state" }; /* plant:turn-after-answer */
+      if (seated && own && !(await (run.turning = deskSetTurn(own)))) ans = { ok: false, reason: "signin-state" }; /* plant:turn-after-answer */
       else if (seated && !own) deskOwned(storeWhoOf(p.id, got.sub)); /* plant:owner-named */
       signinTake(p.id, got, ans, Date.now(), took);
       if (got.pictureDropped) { signinState().pictureOff = Date.now(); signinSave(); } /* plant:picture-off-keep */
@@ -13434,6 +13467,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       if (ans.ok && ans.cert) {
         storeEndAgain().catch(() => false); storeLeaveNow(null);
         await storeStartSeated(); /* plant:start-before-told */
+        if (dropped()) return signinView();
         /* A leaving kept for this account's sign-in here is told now. */
         if (typeof leaveSends === "function" && resetLeaveRead().some(x => x.desk === me.key && x.teams.length)) leaveSends();
         /* Before the key: a join the key begins by itself is no order's. */
@@ -13446,9 +13480,10 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       if (out === true && !ans.ok && ans.reason === "unreached") signinSaid = "signin-switch-out"; /* plant:switch-out-said */
       landing = signinLanding(got, ans, managed);
     } else { signinSaid = got.reason; landing = signinLanding(got, undefined, managed); }
-  } catch { signinSaid = "unreached"; }
+  } catch { if (!run.dropped) signinSaid = "unreached"; }
   finally {
-    signinBusy = null;
+    if (signinBusy === run) signinBusy = null;
+    run.ended();
     /* The browser's landing page, held at the loopback until now, says how it ended. */
     if (run.loop && typeof run.loop.land === "function") run.loop.land(landing); /* plant:land-wired */
   }
@@ -13698,34 +13733,138 @@ async function resetLeaveSend() {
   resetLeaveWrite(now);
   return !now.some(x => x.out || x.store || x.teams.some(w => !w.waits));
 }
-/* A PRESS OF SIGN OUT first sends what of the person's has not synced, for SIGNOUT_SEND_MS at most and only where there is a network, then
-   signs out whatever came of it. A sign-out ordered from elsewhere, or a certificate that ended, does not come here and waits for nothing. */
-const SIGNOUT_SEND_MS = 6000;
-let signinOutPress = null;
-async function signinOutSends() {
-  if (signinBusy || !signinState().held || signinAccountKept(signinState()) || !signinOnlineNow() || resetOthersHere() || !resetSyncOn()) return;
-  const sync = storeMine() ? storeSyncOf() : null, left = sync ? sync.unsent() : null;
-  if (!left || !left.length) return;
-  await storeSendWithin(SIGNOUT_SEND_MS); /* plant:signout-sends */
+/* WHAT OF THE PERSON'S FOR THE TEAM LEADER THE RELAY HAS NOT TAKEN: the changes each file of this desk's place in the team's mirror
+   carries, and an answer to a request for the catalog. */
+function teamWaiting() { const now = teamWaitingNow(); return now ? now.items : []; }
+/* The items, the files that hold them and their mirror, or null where nothing can be sent to a team leader. */
+function teamWaitingNow() {
+  const ch = relayChannel, me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "", here = relayWorks();
+  if (!ch || !me || typeof ch.tookOf !== "function") return null;
+  /* Only what a send would take: the test a reply shared with a teammate passes. */
+  if (!here || here.joining || !teamPinStands(here.team) || ch.mirror !== relayMirrorOf(here.rt)) return null;
+  const L = SyncLib(), file = ch.mirror + ".sent.json", place = "desks/" + me + "/", out = new Set(), rels = [];
+  const read = rel => { try { return fs.readFileSync(path.join(ch.mirror, rel), "utf8"); } catch { return null; } };
+  for (const rel of new Set(Object.keys(L.versionsRead(file)).filter(r => r.startsWith(place)).concat(place + ANSWER_STEM + ".ec"))) {
+    const waits = L.waitingItems(file, rel, read(rel), ch.tookOf(rel), null);
+    if (waits.length) rels.push(rel);
+    for (const item of waits) out.add(item);
+  }
+  return { items: [...out], rels, mirror: ch.mirror };
 }
-/* A second press is the same sign-out; `end` signs out at once, for the send's end or the app's. An account no longer the one that pressed is left as it is. */
+/* The relay holds this file of the team's mirror as it is here now, or has its deletion. */
+function teamTook(rel) {
+  const took = relayChannel && relayChannel.tookOf(rel);
+  if (!took || took.owe === true) return false;
+  try { return took.del !== true && took.sha === sha256Hex(fs.readFileSync(path.join(relayChannel.mirror, rel))); }
+  catch (e) { return took.del === true && e.code === "ENOENT"; }
+}
+/* What waits for the team leader, sent now for `ms` at most: cycles of the channel until nothing waits or one takes nothing more. */
+async function teamSendWithin(ms) {
+  const end = Date.now() + ms;
+  let was = "";
+  relayRun();
+  while (relayChannel && Date.now() < end) {
+    const now = teamWaiting().join();
+    if (!now || now === was) return;
+    was = now;
+    let timer = null;
+    relayChannel.kick();
+    await Promise.race([relayChannel.idle(), new Promise(r => { timer = setTimeout(r, end - Date.now()); })]);
+    clearTimeout(timer);
+  }
+}
+/* A PRESS OF SIGN OUT first sends what of the person's has not reached the team leader or their other computers, for SIGNOUT_SEND_MS at
+   most and only where there is a network. Where some still waits, or with sync on that cannot be told, it signs nothing out and answers
+   how many changes, `own` null where unknown, for the page to ask.
+   A sign-out ordered from elsewhere, or a certificate that ended, does not come here and waits for nothing. */
+const SIGNOUT_SEND_MS = 6000;
+let signinOutPress = null, signinOutAsked = "";
+function signinOutSync() { return storeMine() && storeView().on === true ? storeSyncOf() : null; }
+/* What of the person's waits, as the question holds it: the numbers, `own` null where it cannot be told, and the team's items and files. */
+let signinOutStands = null;
+function signinOutCounts() {
+  const q = signinOutStands;
+  return q.team || q.own !== 0 ? { team: q.team, own: q.own } : null; /* plant:signout-asks */
+}
+function signinOutWaiting() {
+  const sync = signinOutSync(), team = teamWaitingNow() || { items: [], rels: [], mirror: "" }, waits = sync ? sync.waiting() : [];
+  const own = waits && waits.filter(item => team.items.indexOf(item) < 0);
+  signinOutStands = { team: team.items.length, own: own && own.length, items: team.items, rels: team.rels, mirror: team.mirror };
+  return signinOutCounts();
+}
+async function signinOutSends() {
+  if (signinBusy || !signinState().held || signinAccountKept(signinState()) || resetOthersHere()) return null;
+  /* The person's switch, not the Reset's test: a computer that never reached the synced copy has it on too. */
+  const sync = signinOutSync(), left = () => (sync ? sync.unsent() : []);
+  if (signinOnlineNow()) await Promise.all([
+    sync && (left() === null || left().length) ? storeSendWithin(SIGNOUT_SEND_MS) : null, /* plant:signout-sends */
+    teamWaiting().length ? teamSendWithin(SIGNOUT_SEND_MS) : null,
+  ]);
+  return signinOutWaiting();
+}
+/* A second press is the same sign-out; `end` with nothing waiting signs out at once, for the send's end or the app's. An account no
+   longer the one that pressed is left as it is. */
 function signinOutPressed() {
+  if (!signinOutPress && signinBusy) {
+    const who = storeSeatedWho();
+    return signinEndBusy().then(() => (storeSeatedWho() === who ? signinOutPressed() : signinView())); /* plant:out-first-busy */
+  }
   if (!signinOutPress) {
     const who = storeSeatedWho(), press = signinOutPress = {};
+    signinOutAsked = "";
     press.said = new Promise((done, failed) => {
-      press.end = () => {
+      press.end = left => {
         if (signinOutPress !== press) return;
         signinOutPress = null;
-        try { done(storeSeatedWho() === who ? signinOutNow() : signinView()); } catch (e) { failed(e); }
+        try {
+          if (storeSeatedWho() !== who) done(signinView());
+          else if (left) { signinOutAsked = who; done(Object.assign({}, signinView(), { unsent: left })); }
+          else done(signinOutNow());
+        } catch (e) { failed(e); }
       };
     });
-    signinOutSends().catch(e => console.error("etiuda: what had not synced could not be sent - " + e.message)).then(press.end);
+    signinOutSends().then(press.end, e => { console.error("etiuda: what had not synced could not be sent - " + e.message); press.end(null); });
   }
   return signinOutPress.said;
 }
-ipcMain.handle("etiuda:signin-out", (e) => {
+/* While the question stands a look counts and signs nothing out. A number goes to none only where its destination took what was
+   counted; where it cannot be asked or told, the last true number stays. `sent` says every destination took it. */
+function signinOutLook() {
+  const q = signinOutStands;
+  if (!q || !signinOutAsked || storeSeatedWho() !== signinOutAsked || signinBusy) return signinView();
+  const team = teamWaitingNow();
+  if (team && (!q.team || team.mirror === q.mirror)) {
+    if (team.items.length) Object.assign(q, { team: team.items.length, items: team.items, rels: [...new Set(q.rels.concat(team.rels))], mirror: team.mirror });
+    else if (q.rels.every(teamTook)) Object.assign(q, { team: 0, items: [], rels: [] }); /* plant:look-team-took */
+  }
+  const sync = signinOutSync(), left = sync ? sync.unsent() : null;
+  if (left && !left.length) q.own = 0;
+  else if (left) q.own = (sync.waiting() || []).filter(item => q.items.indexOf(item) < 0).length || q.own;
+  const waits = signinOutCounts();
+  return Object.assign({}, signinView(), waits ? { unsent: waits } : { sent: true });
+}
+/* A sign-in under way is cancelled, as Cancel does; one past cancelling is waited for this long at most, and then takes nothing. A
+   turn of the desk's sets it has begun is let finish. */
+async function signinEndBusy() {
+  const run = signinBusy;
+  if (!run) return;
+  if (run.loop) { if (typeof run.loop.cancel === "function") run.loop.cancel(); else run.loop.close(); }
+  let timer = null;
+  await Promise.race([run.done, new Promise(r => { timer = setTimeout(r, SIGNOUT_SEND_MS); })]);
+  clearTimeout(timer);
+  await Promise.resolve(run.turning).catch(() => {});
+  if (signinBusy === run) { run.dropped = true; signinBusy = null; }
+}
+/* The question's own Sign out: whatever waits, for the account that was asked, as it still is once a sign-in under way has ended. */
+async function signinOutConfirmed() {
+  const who = signinOutAsked;
+  if (!who || storeSeatedWho() !== who) return signinView();
+  await signinEndBusy(); /* plant:out-ends-signin */
+  return storeSeatedWho() === who ? signinOutNow() : signinView(); /* plant:out-asked-still */
+}
+ipcMain.handle("etiuda:signin-out", (e, now) => {
   if (!fromEngine(e)) return null;
-  return signinOutPressed();
+  return now === true ? signinOutConfirmed() : now === "look" ? signinOutLook() : signinOutPressed();
 });
 /* Check now: one renewal at once, at most once per SIGNIN_CHECK_GAP_MS. */
 ipcMain.handle("etiuda:signin-check", async (e) => {
@@ -14700,8 +14839,11 @@ async function storeOffOvertaken(what, at, ended, left) {
 ipcMain.on("etiuda:store-state", (e) => { e.returnValue = fromEngine(e) ? storeView() : null; });
 ipcMain.handle("etiuda:store-set", (e, what) => (fromEngine(e) ? storeSetNow(String(what || "")) : null));
 ipcMain.on("etiuda:store-said", (e) => { e.returnValue = null; if (fromEngine(e)) { storeSay = ""; storeAsideSay = ""; } });
-/* The page showed the row's conflict line: the versions kept so far are no longer counted, and stay where they are. */
-ipcMain.on("etiuda:store-opened", (e) => { e.returnValue = null; if (fromEngine(e) && storeSyncing) storeSyncing.opened(); });
+/* The versions the conflict's notice names, and the person's press on one. */
+ipcMain.on("etiuda:store-kept", (e) => { e.returnValue = fromEngine(e) && storeSyncing ? storeSyncing.versions() : []; });
+ipcMain.on("etiuda:store-other", (e, item, by, t) => { e.returnValue = fromEngine(e) && storeTakeOther(item, by, t); });
+/* The person closed the conflict's notice: the versions it drew are no longer counted, and stay where they are. */
+ipcMain.on("etiuda:store-opened", (e, drawn) => { e.returnValue = null; if (fromEngine(e) && storeSyncing) storeSyncing.opened(drawn); });
 
 /* The folder for an earlier account's content is created under Previous account with a dated name. */
 
@@ -15600,6 +15742,7 @@ function storeSyncMake() {
     local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, waits: storeSyncWaits, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
     saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : storeFileSaved(item)), /* plant:saved-at-given */
     fold: process.platform === "win32" || process.platform === "darwin", /* plant:fold-given */
+    copyOf: k => readOwnJson(storeKeptCopy(k)),
     pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
   });
   return storeSyncing;
@@ -15704,6 +15847,12 @@ function storeSyncMovedTaken(items) {
   storeSyncFolderKeep(rec);
   storeSyncMoved = storeSyncMoved.filter(i => items.indexOf(i) < 0);
 }
+/* A kept version's copy. Named by the item's hash as well, since one computer's write at one time may give way for several items,
+   two removals alike. */
+function storeKeptCopy(c) {
+  const itemTag = crypto.createHash("sha256").update(Buffer.from(String(c.item), "utf8")).digest("hex").slice(0, 16); /* plant:kept-item-name */
+  return storeSyncDir("kept", c.by + "-" + c.t + "-" + itemTag + "-" + (c.h ? c.h.slice(0, 16) : "removed") + ".txt");
+}
 /* The merge's patch and copies put in place; answers the items that could not be, so the sync takes none of them as taken (sync.cjs
    unapplied). */
 function storeSyncApply(patch, copies) {
@@ -15713,9 +15862,7 @@ function storeSyncApply(patch, copies) {
   for (const c of copies) {
     try {
       fs.mkdirSync(storeSyncDir("kept"), { recursive: true });
-      /* Named by the item's hash as well, since one computer's write at one time may give way for several items, two removals alike. */
-      const itemTag = crypto.createHash("sha256").update(Buffer.from(String(c.item), "utf8")).digest("hex").slice(0, 16); /* plant:kept-item-name */
-      writeReplacing(storeSyncDir("kept", c.by + "-" + c.t + "-" + itemTag + "-" + (c.h ? c.h.slice(0, 16) : "removed") + ".txt"), JSON.stringify({ item: c.item, by: c.by, t: c.t, value: c.value }));
+      writeReplacing(storeKeptCopy(c), JSON.stringify({ item: c.item, by: c.by, t: c.t, value: c.value }));
     } catch (e) {
       const at = c.item.indexOf("#");
       blocked.add(c.item.startsWith("k:") && at > 0 ? c.item.slice(0, at) : c.item);
@@ -15788,8 +15935,14 @@ function storeSyncWaits(e) {
   storeSyncSoon(HELD_AGAIN_MS);
 }
 function storeSyncCalm() { clearTimeout(storeSyncTimer); storeSyncTimer = null; }
+/* The person's press on a kept version (sync.cjs other): false where none is seated, the store is held, or it could not be put in use. */
+function storeTakeOther(item, by, t) {
+  if (!storeSyncMay() || storeHeld()) return false;
+  try { return storeSyncing.other(String(item), String(by), Number(t)); }
+  catch (e) { console.error("etiuda: the kept version could not be put in use - " + e.message); return false; }
+}
 /* What the Account row reads: how many versions are kept here whose notice the person has not opened (etiuda:store-opened). */
-function storeSyncView() { return { kept: storeSyncing ? storeSyncing.state().kept.filter(k => !k.opened).length : 0 }; } /* plant:store-kept-opened */
+function storeSyncView() { return { kept: storeSyncing ? storeSyncing.versions().length : 0 }; } /* plant:store-kept-opened */
 
 /* An IPC message is answered only for the engine's own top frame. Nothing else can reach these
    channels today, since navigation is refused and no other frame is created; this is the line
@@ -16210,11 +16363,33 @@ function sizeScaled(o) {
   const f = sizeNow() / 100;
   return { width: Math.round(o.width * f), height: Math.round(o.height * f) };
 }
+/* The desk window's least width in shell pixels: MIN_WIDTH, or where that is less MIN_PAGE page pixels at the size `pct` held to half
+   the work area, so it is whole wherever there is room and still stands at half a screen. Never more than the work area. */
+const MIN_WIDTH = 546;
+const MIN_PAGE = 480;
+function minWidthFor(pct, areaWidth) {
+  const whole = Math.ceil(MIN_PAGE * sizeSnap(pct) / 100);
+  const w = Math.max(MIN_WIDTH, areaWidth > 0 ? Math.min(whole, Math.floor(areaWidth / 2)) : whole);
+  return areaWidth > 0 ? Math.min(w, areaWidth) : w;
+}
+/* Puts the least width on the desk window for the screen it is on. One narrower widens at once without leaving that screen;
+   a maximised, minimised or full screen window is not moved. */
+function minSizeApply(win) {
+  try {
+    if (!win || win.isDestroyed()) return;
+    const b = win.getBounds(), area = screen.getDisplayMatching(b).workArea;
+    const w = minWidthFor(sizeNow(), area.width);
+    win.setMinimumSize(w, 0);
+    if (b.width >= w || win.isMaximized() || win.isMinimized() || win.isFullScreen()) return;
+    win.setBounds({ x: Math.max(area.x, Math.min(b.x, area.x + area.width - w)), y: b.y, width: w, height: b.height });
+  } catch { /* the window has gone */ }
+}
 /* A key's move is told to the page (tell), which shows its note; the page's own asks are answered and not echoed. */
 function sizeSet(pct, tell) {
   const to = sizeSnap(pct), win = deskWindow();
   if (to !== sizeNow()) patchWindowMeta({ size: to }); /* plant:size-keep */
   for (const w of sizeWindows()) sizeApply(w); /* plant:size-windows */
+  minSizeApply(win);
   try { if (tell && win && win.webContents && typeof win.webContents.send === "function") win.webContents.send("etiuda:size", sizeNow()); } catch { /* the page has gone */ }
   return sizeNow();
 }
@@ -16980,7 +17155,7 @@ function createWindow() {
   const at = full || (place ? { x: place.x, y: place.y, width: place.width, height: place.height } : null);
   const win = new BrowserWindow({
     ...(at || OPEN_SIZE),
-    minWidth: 546,
+    minWidth: MIN_WIDTH,
     show: false,
     /* frame:false, not titleBarStyle 'hidden' with titleBarOverlay. The overlay is drawn by the
        system on top of the page, and a backdrop shows only where the window leaves pixels
@@ -17018,6 +17193,7 @@ function createWindow() {
     if (got.width !== want.width || got.height !== want.height)
       win.setBounds(Object.assign({}, want, { width: 2 * want.width - got.width, height: 2 * want.height - got.height }));
   }
+  minSizeApply(win);
   const built = full ? win.getBounds() : null;
 
   /* showInactive, not show: value 2 wants a window with a rectangle and not the focus of
@@ -17061,7 +17237,7 @@ function createWindow() {
     if (!restoreTo || win.isDestroyed()) return;
     const to = restoreTo, b = win.getBounds();
     restoreTo = null;
-    if (b.x === built.x && b.y === built.y && b.width === built.width && b.height === built.height) win.setBounds(to);
+    if (b.x === built.x && b.y === built.y && b.width === built.width && b.height === built.height) { win.setBounds(to); minSizeApply(win); }
   };
   const tellMaximized = () => {
     if (!win.isDestroyed()) win.webContents.send("etiuda:maximized", win.isMaximized());
@@ -17070,6 +17246,10 @@ function createWindow() {
   win.on("maximize", tellMaximized);
   win.on("unmaximize", restoreHeld);
   win.on("unmaximize", tellMaximized);
+  win.on("moved", () => { minSizeApply(win); }); /* another screen, another work area */
+  /* A window restored keeps the bounds it had before, which a size chosen meanwhile may be under. */
+  win.on("unmaximize", () => { minSizeApply(win); });
+  win.on("leave-full-screen", () => { minSizeApply(win); });
   win.on("moved", keepPlace);
   win.on("resized", keepPlace);
   wireHold(win, () => {

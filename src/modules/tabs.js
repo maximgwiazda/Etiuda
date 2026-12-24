@@ -1926,12 +1926,19 @@ function drawTabList(preserveFocus){
     if(target && typeof target.focus==="function") try{ target.focus({preventScroll:true}); }catch(_){ target.focus(); }
   }
 }
+// The menu hangs from its button's right edge: where the button stands too far left, it moves right by what the window would cut.
+function placeTabList(m){
+  m.style.right="";
+  const over=8-m.getBoundingClientRect().left;
+  if(over>0) m.style.right=-Math.ceil(over)+"px";
+}
 /** Keep #tabsListMenu synchronised with strip overflow and open tabs. */
 function syncTabList(){
   const m=$("#tabsListMenu"), wrap=$("#tabsWrap");
   if(!m||m.hidden) return;
   if(!wrap||!wrap.classList.contains("tabs-over")){ closeTabList(false); return; } // plant:tab-list-overflow
   drawTabList(true);
+  placeTabList(m);
 }
 /** Open the all-open-tabs menu; keyboard opens with focus on the active tab row. */
 function openTabList(byKey){
@@ -1940,6 +1947,7 @@ function openTabList(byKey){
   if(beforeTabListOpen) beforeTabListOpen();
   drawTabList(false);
   m.hidden=false;
+  placeTabList(m);
   b.classList.add("on");
   b.setAttribute("aria-expanded","true");
   const activeItem=m.querySelector(".tabs-list-row.on .tabs-list-item");

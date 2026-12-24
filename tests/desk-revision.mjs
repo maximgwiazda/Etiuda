@@ -19,7 +19,9 @@
  *   b5  a desk that needs updating says so beside the name, once in the bubble
  *   b6  a long revision scrolls between the heading and the buttons in a low window, the bubble and its pointer unclipped
  *   b7  in a window too low for the heading and the buttons, the whole scrolls inside the bubble and nothing spills
+ *   f1  a flagged reply the revision removes is named once in the bubble; one only retired is not said to be removed
  *   m1  a reply's new words stay marked until it is next copied, over a later revision that left it alone
+ *   s1  a reply filed in a category this desk does not know reads No category, its stored key kept, and is back in it when it returns
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -38,7 +40,7 @@ const check = (ok, what, detail) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 34;
+const EXPECTED = 39;
 
 const reply = (id, en, pl) => ({ id, shelf: "t-a", title: { en: "Reply " + id, pl: "Odpowiedź " + id }, body: { en, pl }, bodyShape: "plain" });
 const BASE = {
@@ -252,6 +254,74 @@ async function languageRuns() {
     "r8 an answer is for the language on screen: the other keeps its words, its question and the mark, and taken alternatives copy one at a time", { en, blocks, s, pl, kept, plKept, done });
 }
 
+/* The flags are written as card-flag.js keeps them; c-n leaves the file, c-w is only retired. */
+async function flagRuns() {
+  const page = await desk();
+  await page.evaluate(() => {
+    bumpUseCount("c-a", "en", 0);
+    lsSet(eLayer() + "Flags", JSON.stringify(["c-n", "c-w"].map((card, i) => ({ card, lang: "en", seen: "x", r: String(i) }))));
+  });
+  await endTalk(page);
+  const without = doc => Object.assign(doc, { cards: doc.cards.filter(c => c.id !== "c-n") });
+  const said = async () => { const up = await bubbles(page); return up.length === 1 && up[0].id === "eRevNews" ? up[0].text : ""; };
+  await load(page, without(catalog(13, { "c-a": [THEIRS, BASE["c-a"][1]] }, ["c-w"])));
+  await settle();
+  const first = await said(), line = await page.evaluate(() => Array.from(document.querySelectorAll("#eRevNews .e-rv-lost")).map(n => n.textContent));
+  check(JSON.stringify(line) === JSON.stringify(["Removed replies you had flagged: \u201cReply c-n\u201d."]),
+    "f1 the bubble names the flagged reply the revision removed, and not the one it only retired", { first, line });
+  await page.evaluate(() => { document.querySelector('#eRevNews [data-rv-act="0"]').click(); });
+  await load(page, without(catalog(14, { "c-a": [THEIRS2, BASE["c-a"][1]] }, ["c-w"])));
+  await settle();
+  const next = await said();
+  check(next.indexOf("Rev 14") === 0 && next.indexOf("flagged by you") < 0, "f1 the next revision does not say it again", next);
+  await page.browserContext().close();
+}
+
+/* Two replies filed in categories this desk has never heard of, as a merge can leave them. */
+async function strayRuns() {
+  const page = await desk();
+  await page.evaluate(() => {
+    ["uc_gone", "uc_also"].forEach((c, i) => {
+      const m = Object.assign({}, cards[0], { id: "u:s" + (i + 1), c });
+      Object.keys(m).filter(k => k[0] === "_").forEach(k => { delete m[k]; });
+      pack.custom.push(m);
+    });
+    savePack(); rebuildCards();
+  });
+  const seen = () => page.evaluate(() => {
+    const el = document.querySelector('#list .card[data-id="u:s1"]'), slot = el && el.querySelector(".cat-slot");
+    return { heads: Array.from(document.querySelectorAll('#list .e-catsep span[data-k]')).filter(s => s.getAttribute("data-k") !== "t-a")
+        .map(s => [s.getAttribute("data-k"), s.textContent, !!s.querySelector("svg"), s.getAttribute("data-ec")]),
+      mark: slot && [el.getAttribute("data-ec"), slot.getAttribute("title"), slot.innerHTML],
+      stored: pack.custom.filter(m => m.id.indexOf("u:s") === 0).map(m => m.c) };
+  });
+  const editorSays = id => page.evaluate(async id => {
+    openCardEditor(id);
+    await new Promise(r => setTimeout(r, 400));
+    const s = document.querySelector('.edp-s[data-sec="cat"] .edp-says'), said = s && s.textContent;
+    closeModal(); await new Promise(r => setTimeout(r, 300));
+    return said;
+  }, id);
+  const en = await seen(), out = await page.evaluate(() => currentCatalog({ asIs: true }).cards.filter(m => m.id.indexOf("u:s") === 0).map(m => m.c));
+  const held = await editorSays("u:s1"), fresh = await editorSays();
+  check(JSON.stringify(en.heads) === JSON.stringify([["", "No category", false, null]]) && JSON.stringify(en.mark) === JSON.stringify([null, "No category", ""])
+    && en.stored.join() === "uc_gone,uc_also" && out.join() === "uc_gone,uc_also" && held === "No category" && fresh === "none yet",
+    "s1 a reply of an unknown category reads No category on the list, the card and the editor, with no mark or colour, and keeps its stored key", { en, out, held, fresh });
+  await page.evaluate(() => { setUiLang("pl"); }); await sleep(600);
+  const pl = await seen(), heldPl = await editorSays("u:s1");
+  check(JSON.stringify(pl.heads) === JSON.stringify([["", "Bez kategorii", false, null]]) && pl.mark && pl.mark[1] === "Bez kategorii" && heldPl === "Bez kategorii",
+    "s1 in Polish it reads Bez kategorii", { pl, heldPl });
+  await page.evaluate(() => { setUiLang("en"); }); await sleep(600);
+  await load(page, catalog(13));
+  await settle();
+  const after = await page.evaluate(() => Object.keys(pack.customCats || {}));
+  await page.evaluate(() => { pack.customCats.uc_gone = "Gone shelf"; savePack(); rebuildCards(); });
+  const back = await seen();
+  check(after.length === 0 && back.heads.some(h => h[0] === "uc_gone" && h[1] === "Gone shelf") && back.mark && back.mark[1] === "Gone shelf",
+    "s1 a revision makes no category out of the key, and the reply is back under its category when that returns", { after, back });
+  await page.browserContext().close();
+}
+
 try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   const page = await desk();
@@ -329,6 +399,8 @@ try {
   await bubbleRuns();
   await languageRuns();
   await lowRuns();
+  await flagRuns();
+  await strayRuns();
 } catch (e) {
   check(false, "the run finished", String(e && e.stack || e).slice(0, 600));
 } finally {

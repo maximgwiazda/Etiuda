@@ -14,7 +14,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const { rowStand } = require("./store-keys-stand.cjs"); /* the person's row at the licence service, every computer's the same */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-sync-"));
-const EXPECTED = 106;
+const EXPECTED = 115;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -154,6 +154,7 @@ function computer(world, label) {
       /* The catalog files that are the shipped sample byte for byte, as the shell judges them (shell/main.js isTheSample). */
       pristine: () => Object.keys(desk.files).filter(n => desk.files[n] === SAMPLE).map(n => "f:" + n),
       /* What the desk refuses to take (desk.refuse) is answered as not put in place, as the shell answers a failed write or patch. */
+      copyOf: k => (desk.lost ? null : kept.filter(c => c.item === k.item && c.by === k.by && c.t === k.t).pop() || null),
       apply: (patch, copies) => {
         const failed = [];
         for (const item of Object.keys(patch)) {
@@ -295,6 +296,209 @@ async function main() {
       && !a.sync().state().kept.length && !b.sync().state().kept.length;
     const ok = shared && kept && newerInPlace && oneSide && later && chosen;
     return { ok, detail: brief({ shared, kept, newerInPlace, oneSide, later, chosen, a: [here(a, C1), a.desk.files[F]], b: [here(b, C1), b.desk.files[F]], keptA: a.kept.length, keptB: b.kept.length }) };
+  }
+  /* C8k: the version a conflict kept is taken by its record, the one it replaces kept in its place, so it can be taken back. */
+  async function conflictOn(name) {
+    const { w, a, b } = await twoOn(name);
+    const C1 = "k:e3f9a1~Pack#edits/c1", L = "e3f9a1~Pack";
+    a.desk.keys[L] = JSON.stringify({ edits: { c1: "first" } });
+    await settle(a, b);
+    a.down.on = true; b.down.on = true;
+    w.R.clock.now += MIN;
+    a.desk.keys[L] = JSON.stringify({ edits: { c1: "older" } });
+    a.edit();
+    w.R.clock.now += MIN;
+    b.desk.keys[L] = JSON.stringify({ edits: { c1: "newer" } });
+    b.edit();
+    a.down.on = false; b.down.on = false;
+    await settle(a, b);
+    const here = c => JSON.parse(c.desk.keys[L]).edits.c1;
+    const rows = () => a.sync().versions().map(v => [v.item === C1, JSON.parse(v.value), v.newer === true]);
+    const press = async v => { w.R.clock.now += MIN; const took = !!v && a.sync().other(v.item, v.by, v.t); await settle(a, b); return took; };
+    return { w, a, b, L, here, rows, press };
+  }
+  async function takeScene() {
+    const { a, b, here, rows, press } = await conflictOn("c8k");
+    const start = { a: here(a), b: here(b), rows: rows() };
+    const first = a.sync().versions()[0], took = await press(first);
+    const taken = { took, a: here(a), b: here(b), rows: rows() };
+    const again = await press(a.sync().versions()[0]);
+    const back = { again, a: here(a), b: here(b), rows: rows() };
+    const want = (x, y) => JSON.stringify([x, y]);
+    const ok = want(start.a, start.b) === want("newer", "newer") && JSON.stringify(start.rows) === '[[true,"older",false]]'
+      && taken.took && want(taken.a, taken.b) === want("older", "older") && JSON.stringify(taken.rows) === '[[true,"newer",true]]'
+      && back.again && want(back.a, back.b) === want("newer", "newer") && JSON.stringify(back.rows) === '[[true,"older",false]]';
+    return { ok, detail: brief({ start, taken, back }) };
+  }
+  /* A copy gone offers nothing; a reply written again since the notice keeps the new words, whatever is pressed. */
+  async function staleScene() {
+    const { w, a, b, L, here, rows, press } = await conflictOn("c8l");
+    const v = a.sync().versions()[0];
+    a.desk.lost = true;
+    const gone = { rows: rows().length, took: await press(v), a: here(a) };
+    a.desk.lost = false;
+    w.R.clock.now += MIN;
+    a.desk.keys[L] = JSON.stringify({ edits: { c1: "written since" } });
+    const late = { took: await press(v), a: here(a), b: here(b), rows: rows().length };
+    const ok = !!v && gone.rows === 0 && !gone.took && gone.a === "newer" && !late.took && late.a === "written since" && late.b === "written since" && late.rows === 0;
+    return { ok, detail: brief({ gone, late }) };
+  }
+  /* A reply and a whole catalog file, each changed on both computers offline. */
+  async function twoKept(name) {
+    const scene = await conflictOn(name), { w, a, b, L } = scene, F = "team.ec";
+    a.desk.files[F] = "{\"v\":\"first\"}";
+    await settle(a, b);
+    a.down.on = true; b.down.on = true;
+    w.R.clock.now += MIN;
+    a.desk.files[F] = "{\"v\":\"older\"}";
+    a.edit();
+    w.R.clock.now += MIN;
+    b.desk.files[F] = "{\"v\":\"newer\"}";
+    b.edit();
+    a.down.on = false; b.down.on = false;
+    await settle(a, b);
+    const all = a.sync().versions();
+    return Object.assign(scene, { F, card: all.find(v => v.item === "k:" + L + "#edits/c1"), file: all.find(v => v.item === "f:" + F) });
+  }
+  /* A version that gave way to one since written over, on either computer, is offered no more and its press is refused. */
+  async function overtakenScene() {
+    const { w, a, b, L, F, here, card, file } = await twoKept("c8m");
+    w.R.clock.now += MIN;
+    b.desk.keys[L] = JSON.stringify({ edits: { c1: "newest" } });
+    b.desk.files[F] = "{\"v\":\"newest\"}";
+    b.edit();
+    await settle(a, b);
+    const offered = a.sync().versions().length;
+    w.R.clock.now += MIN;
+    const took = [card, file].map(v => !!v && a.sync().other(v.item, v.by, v.t));
+    await settle(a, b);
+    const at = [here(a), here(b), a.desk.files[F], b.desk.files[F]];
+    const ok = !!card && !!file && offered === 0 && !took[0] && !took[1] && JSON.stringify(at) === JSON.stringify(["newest", "newest", "{\"v\":\"newest\"}", "{\"v\":\"newest\"}"]);
+    return { ok, detail: brief({ offered, took, at }) };
+  }
+  /* The notice closed marks what it drew and no other: none for an empty list, the drawn item alone for one. */
+  async function noticeSeenScene() {
+    const { a, card, file } = await twoKept("c8s");
+    a.sync().opened([]);
+    const none = a.sync().versions().length;
+    a.sync().opened([{ item: card.item, by: card.by, t: card.t }]);
+    const rest = a.sync().versions().map(v => v.item);
+    const ok = none === 2 && JSON.stringify(rest) === JSON.stringify([file.item]);
+    return { ok, detail: brief({ none, rest }) };
+  }
+  /* Three computers change one reply offline, so one of them keeps two versions: a press offers the next and drops none, and closing marks
+     only the one drawn. */
+  async function threeScene() {
+    const { w, a, b } = await twoOn("c8t"), c = computer(w, "c"), all = [a, b, c];
+    const lc = await c.look();
+    if (lc.state !== "on") throw new Error("the third computer did not come on: " + lc.state);
+    await a.look(); await b.look();
+    const L = "e3f9a1~Pack", C1 = "k:" + L + "#edits/c1";
+    const put = (x, text) => { x.desk.keys[L] = JSON.stringify({ edits: { c1: text } }); x.edit(); };
+    put(a, "from a");
+    await settle(...all);
+    for (const x of all) x.down.on = true;
+    for (const x of all) { w.R.clock.now += MIN; put(x, x.label === "a" ? "a2" : "from " + x.label); }
+    for (const x of all) x.down.on = false;
+    await settle(...all);
+    const x = all.find(q => q.sync().state().kept.filter(k => k.item === C1).length === 2);
+    if (!x) return { ok: false, detail: brief({ kept: all.map(q => q.sync().state().kept.length) }) };
+    const offer = () => x.sync().versions().filter(v => v.item === C1).map(v => [JSON.parse(v.value), v.newer === true, v.older === true]);
+    const inUse = () => all.map(q => JSON.parse(q.desk.keys[L]).edits.c1);
+    const steps = [[inUse(), offer()]];
+    for (let i = 0; i < 3; i++) {
+      w.R.clock.now += MIN;
+      const v = x.sync().versions().find(q => q.item === C1);
+      const took = !!v && x.sync().other(v.item, v.by, v.t);
+      await settle(...all);
+      steps.push([inUse(), offer(), took]);
+    }
+    const drawn = x.sync().versions().find(q => q.item === C1);
+    x.sync().opened([drawn]);
+    const after = offer();
+    const same = v => [v, v, v];
+    const want = [[same("from c"), [["from b", false, false]]], [same("from b"), [["a2", false, true]], true], [same("a2"), [["from c", true, true]], true],
+      [same("from c"), [["from b", false, false]], true]];
+    const ok = JSON.stringify(steps) === JSON.stringify(want) && JSON.stringify(after) === '[["a2",false,false]]';
+    return { ok, detail: brief({ on: x.label, steps, after }) };
+  }
+  /* A version chosen on another computer stands over an edit made meanwhile here: this computer's list says the older one is in use, chosen
+     elsewhere. */
+  async function elsewhereScene() {
+    const { w, a, b, L, here } = await conflictOn("c8u");
+    b.down.on = true;
+    w.R.clock.now += MIN;
+    b.desk.keys[L] = JSON.stringify({ edits: { c1: "newest" } });
+    b.edit();
+    w.R.clock.now += MIN;
+    const v = a.sync().versions()[0], took = !!v && a.sync().other(v.item, v.by, v.t);
+    b.down.on = false;
+    await settle(a, b);
+    const of = c => c.sync().versions().map(q => [JSON.parse(q.value), q.older === true, q.elsewhere === true]);
+    const got = { took, at: [here(a), here(b)], a: of(a), b: of(b) };
+    const ok = JSON.stringify(got) === JSON.stringify({ took: true, at: ["older", "older"], a: [["newest", true, false]], b: [["newest", true, true]] });
+    return { ok, detail: brief(got) };
+  }
+  /* A newer edit arrives after a press: it is offered as the newer one, and put in use it is not called the older one. */
+  async function onwayScene() {
+    const { w, a, b, L, here } = await conflictOn("c8v");
+    b.down.on = true;
+    w.R.clock.now += MIN;
+    b.desk.keys[L] = JSON.stringify({ edits: { c1: "onway" } });
+    b.edit();
+    const offered = () => a.sync().versions()[0];
+    const press = () => { w.R.clock.now += MIN; const v = offered(); return !!v && a.sync().other(v.item, v.by, v.t); };
+    const took = [press()];
+    b.down.on = false;
+    await settle(a, b);
+    const v = offered(), before = v && [JSON.parse(v.value), v.newer === true, v.older === true];
+    took.push(press());
+    await settle(a, b);
+    const older = c => c.sync().versions().filter(q => q.older === true).length;
+    const got = { took, before, at: [here(a), here(b)], older: [older(a), older(b)] };
+    const ok = JSON.stringify(got) === JSON.stringify({ took: [true, true], before: ["onway", true, true], at: ["onway", "onway"], older: [0, 0] });
+    return { ok, detail: brief(got) };
+  }
+  /* A layer of one computer changed by `f` and recorded. */
+  const layerPut = (c, L, f) => { const p = c.desk.keys[L] ? JSON.parse(c.desk.keys[L]) : {}; f(p); c.desk.keys[L] = JSON.stringify(p); c.edit(); };
+  const layerOn = (c, L) => JSON.parse(c.desk.keys[L]);
+  /* Both computers offline: `first` on one, then `later` on the other. */
+  async function apart(w, a, b, first, later) {
+    a.down.on = true; b.down.on = true;
+    w.R.clock.now += MIN;
+    first();
+    w.R.clock.now += MIN;
+    later();
+    a.down.on = false; b.down.on = false;
+    await settle(a, b);
+  }
+  async function strandScene() {
+    const { w, a, b } = await twoOn("c8w"), L = "e3f9a1~Pack";
+    layerPut(a, L, p => { p.customCats = { uc_1: "Shelf", keep: "Keep" }; });
+    await settle(a, b);
+    await apart(w, a, b, () => layerPut(a, L, p => { delete p.customCats.uc_1; }),
+      () => layerPut(b, L, p => { p.customCats.uc_1 = "Renamed"; p.custom = [{ id: "r1", c: "uc_1", t: "reply" }]; }));
+    w.R.clock.now += MIN;
+    const v = a.sync().versions().find(x => x.removed), took = !!v && a.sync().other(v.item, v.by, v.t);
+    await settle(a, b);
+    const got = { offered: !!v, took, a: layerOn(a, L).customCats.uc_1, b: layerOn(b, L).customCats.uc_1 };
+    const ok = got.offered && !got.took && got.a === "Renamed" && got.b === "Renamed";
+    return { ok, detail: brief(got) };
+  }
+  async function wholeScene() {
+    const { w, a, b } = await twoOn("c8z"), L = "e3f9a1~Pack";
+    layerPut(a, L, p => { p.customCats = { uc_2: "Bench" }; p.catColors = { uc_2: 3 }; p.catIcons = { uc_2: "star" }; });
+    await settle(a, b);
+    await apart(w, a, b, () => layerPut(b, L, p => { p.customCats.uc_2 = "Counter"; }),
+      () => layerPut(a, L, p => { delete p.customCats.uc_2; delete p.catColors.uc_2; delete p.catIcons.uc_2; }));
+    const of = c => { const p = layerOn(c, L); return [(p.customCats || {}).uc_2, (p.catColors || {}).uc_2, (p.catIcons || {}).uc_2]; };
+    const gone = [of(a), of(b)];
+    w.R.clock.now += MIN;
+    const v = b.sync().versions()[0], took = !!v && b.sync().other(v.item, v.by, v.t);
+    await settle(a, b);
+    const got = { gone, took, a: of(a), b: of(b) };
+    const ok = got.took && JSON.stringify(got.a) === '["Counter",3,"star"]' && JSON.stringify(got.b) === '["Counter",3,"star"]' && JSON.stringify(got.gone) === "[[null,null,null],[null,null,null]]";
+    return { ok, detail: brief(got) };
   }
   /* C8f: two computers offline change different cards of one catalog's layer, and one adds a card of its own: every change stands on both,
      the layer whole, and no version is kept, since no card was changed on both. */
@@ -1158,6 +1362,15 @@ async function main() {
     ["S1", followsScene, "a setting, an edit over a catalog and a catalog file changed on one computer reach the other through the relay, nothing of them in the clear"],
     ["C7", staysScene, "a team key, a team mirror's file, a sign-in token and the desk's identity key on the desk reach neither the computer's place, nor the relay, nor the folder's file"],
     ["C8", bothScene, "the same edit and catalog changed on two computers offline: the later write in place on both and the earlier kept aside on both; one side's change and a setting's later write merge without a copy; a version chosen by its value alone is put in place and stands on both"],
+    ["C8k", takeScene, "the version kept of a reply is taken by its record and stands on both computers, and the one it replaced is kept in its place, so a second press takes it back"],
+    ["C8l", staleScene, "a kept version whose copy is gone is not offered, and one whose reply was written again since leaves the new words"],
+    ["C8m", overtakenScene, "a kept version whose reply or catalog file was changed again on another computer is offered no more, and a press on it writes nothing over the newer change"],
+    ["C8s", noticeSeenScene, "closing the notice marks as seen what it drew and nothing else"],
+    ["C8t", threeScene, "where one reply has two kept versions, a press offers the next and drops none, the older version said to be in use, and closing marks only the one drawn"],
+    ["C8u", elsewhereScene, "a version chosen on another computer is said here to be the older one in use, chosen elsewhere"],
+    ["C8v", onwayScene, "an edit arriving after a press is offered as the newer one, and put in use it is not said to be the older"],
+    ["C8w", strandScene, "a category's removal is not put in use while a reply stands in that category"],
+    ["C8z", wholeScene, "a press that brings a category back brings its name, colour and icon together"],
     ["C8f", fieldsScene, "different cards of one catalog changed on two computers offline, and a card added on one: every change stands on both and no version is kept"],
     ["C8h", hiddenScene, "a different card hidden on each computer offline: both end hidden on both with no version kept, and a card shown again on one is shown again on both"],
     ["C8o", ownScene, "an own card added on each computer offline: both kept on both with no version kept, and one deleted on one is gone from both"],
@@ -1240,7 +1453,7 @@ async function main() {
     ["one item added", "C7", swap("return SETTINGS.indexOf(s.slice(2)) >= 0 || LAYER_RE.test(s.slice(2)); /* plant:follows */", "return SETTINGS.indexOf(s.slice(2)) >= 0 || LAYER_RE.test(s.slice(2)) || s === \"k:eTeamKeys\"; /* plant:follows */"), "a team's keys follow"],
     ["later stands", "C8", swap("const stay = top.reduce(", "const stay = mine && top.some(e => same(e, mine)) ? mine : top.reduce("), "each computer keeps its own in place, so where its own was the earlier the newer change is not in use"],
     ["own unkept", "C8", swap(" ? ownOf(e, item) : valueOf(e, item); /* plant:keep-own */", " ? undefined : valueOf(e, item); /* plant:keep-own */"), "a computer's own earlier version not kept aside where the later one replaces it"],
-    ["choice unapplied", "C8", swap("const failed = o.apply(key ? { [\"k:\" + key]: layerText(after, key) } : { [item]: value }, []); /* plant:choose-applied */", "const failed = []; /* plant:choose-applied */"), "a choice recorded without its value put in place, so the version that stood is read as a newer change"],
+    ["choice unapplied", "C8", swap("const failed = o.apply(key ? { [\"k:\" + key]: layerText(after, key) } : { [item]: value }, replaced ? [replaced] : []); /* plant:choose-applied */", "const failed = []; /* plant:choose-applied */"), "a choice recorded without its value put in place, so the version that stood is read as a newer change"],
     ["last-write-wins", "C8", swap("if (isSetting(item)) top = [", "if (true) top = ["), "a conflict is settled by the later write, the earlier version lost"],
     ["keep-both", "C8", lift("keep-both"), "the other side of a conflict is not kept"],
     ["whole keys", "C8f", swap("const parts = LAYER_RE.test(k) ? fieldsOf(v) : null; /* plant:fields */", "const parts = null; /* plant:fields */"), "a layer merged as one item, so two cards changed on two computers are a conflict"],

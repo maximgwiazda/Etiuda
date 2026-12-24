@@ -3526,7 +3526,7 @@ function markLab(o) {
     sb.paintSigninButton = () => {}; sb.paintFirstSignin = () => {}; sb.signinTell = () => {};
     sb.signinShown = () => false; sb.paintSigninPanel = () => {}; sb.signinOpen = false;
     sb.signinCall = () => {}; sb.$ = () => null;
-    sb.signinLeftSay = () => {}; sb.tabsRemovedSay = () => {}; /* the left-team line and the removal's notice are drawn outside what this lab asks */
+    sb.signinLeftSay = () => {}; sb.tabsRemovedSay = () => {}; sb.closeTeamBubble = () => {}; /* the left-team line and the removal's notice are drawn outside what this lab asks */
     /* a question over the screen, a recording and whose desk it was are tests/desk-first-signin.mjs's */
     sb.doorAsk = () => null; sb.doorKeys = () => {}; sb.doorWatch = () => {}; sb.doorWatching = null; sb.scCaptureId = "";
     sb.deskLeaving = false; sb.deskChangedHands = () => false; sb.hooks = {};
