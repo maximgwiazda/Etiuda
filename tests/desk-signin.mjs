@@ -87,7 +87,7 @@ function decl(src, start) {
   return src.slice(at + 1, end + 2);
 }
 /* signin.json's one reader, which signinState and the clock both go through, with the read of a held file under it. */
-const FILE_NOW = ["const RENAME_BUSY =", "const RENAME_WAIT_MS =", "function readOwn(", "function signinFileNow("].map(d => decl(MAIN, d)).join("\n") + "\nlet readTries = 1, signinTextKept;\n";
+const FILE_NOW = ["const RENAME_BUSY =", "const RENAME_WAIT_MS =", "const READ_SHORT =", "const DAMAGED_TRIES =", "const stuckDamaged =", "function readOwn(", "function readWaits(", "function ownToSetAside(", "function setDamagedAside(", "function signinFileNow("].map(d => decl(MAIN, d)).join("\n") + "\nlet readTries = 1, signinTextKept;\n";
 /* THE ROOT A CERTIFICATE TRACES TO (ds22): the slice is given a root of this run's own in NOTE_ROOT's place, so a certificate signed
    here under its delegation is a genuine one; ds22d holds the shipped NOTE_ROOT to the relay's ROOT_PUB. */
 const ROOT_KEY = crypto.generateKeyPairSync("ed25519"), SERVICE_KEY = crypto.generateKeyPairSync("ed25519");
