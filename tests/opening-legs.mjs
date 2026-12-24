@@ -814,7 +814,8 @@ async function run() {
       const page = await browser.newPage();
       await seatPage(page);
       await page.goto("file://" + ENGINE_HTML);
-      await sleep(3500); // Wait for opening to finish
+      await page.waitForFunction(() => window.__launchOpeningState && window.__launchOpeningState().ended && !!document.querySelector(".empty-desk #emptyLoad"), { timeout: 20000 }).catch(() => {});
+      await sleep(500);
 
       const testMiddle = async (theme) => {
         return await page.evaluate((th) => {
@@ -884,7 +885,8 @@ async function run() {
         && light.folderBranchPresent && dark.folderBranchPresent
         && light.orLinkPresent && dark.orLinkPresent;
 
-      check(ok5, "957o5 the empty desk's middle in both themes: the figure absent, the column's order, the button filled in the ink with readable text (contrast measured), no folder line and no add-a-card line");
+      check(ok5, "957o5 the empty desk's middle in both themes: the figure absent, the column's order, the button filled in the ink with readable text (contrast measured), no folder line and no add-a-card line"
+        + (ok5 ? "" : ": " + JSON.stringify({ light, dark, lightContrast, darkContrast })));
       await page.close();
     }
 
