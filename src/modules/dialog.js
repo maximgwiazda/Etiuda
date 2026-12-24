@@ -989,7 +989,7 @@ function edMarks(){
     fab.classList.toggle("unsaved", up && unsaved);
     const b=fab.querySelector(".fab-badge");
     if(b) b.textContent=up ? String(n) : "";
-    const say=t(n===1 ? "Bring back the minimised editor" : edCanFitAll() ? "Bring back the minimised editors" : "Choose a minimised editor")
+    const say=t(n===1 ? "Bring back the minimised editor" : edCanFitAll() ? "Bring back the minimised editors" : "Choose an editor")
       +(unsaved ? ". "+t(n===1 ? "Its unsaved changes are kept" : "Unsaved changes in them are kept") : "");
     fab.title=say;
     fab.setAttribute("aria-label", say);

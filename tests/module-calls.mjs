@@ -10311,7 +10311,7 @@ const CARD_B = {
         scrim();
         const two = [badge.textContent, fab.classList.contains("unsaved"), fab.title, globalThis.document.body.classList.contains("ed-up")].join("|");
         return eq([none, clean, dot, one, two].join(" || "),
-          "category+intent (1)|true || true|true|true|false|3|false|Choose a minimised editor|false || true|false || 1|true|Bring back the minimised editor. Its unsaved changes are kept|true|true || 2|true|Bring back the minimised editors. Unsaved changes in them are kept|false");
+          "category+intent (1)|true || true|true|true|false|3|false|Choose an editor|false || true|false || 1|true|Bring back the minimised editor. Its unsaved changes are kept|true|true || 2|true|Bring back the minimised editors. Unsaved changes in them are kept|false");
       });
 
     check("dialog.js", "1018e with two or more away and no room for all, the button opens a showcase of every open editor, the one in hand too: each at half size side by side over the dim, the last used of those away ringed; a press on one brings it back, on the one in hand only closes the showcase; a digit picks too, the arrows move the ring, and a short Esc or a press on the dim leaves it with nothing closed",
@@ -10375,7 +10375,7 @@ const CARD_B = {
           ".modal.ed-show .modal-card:not(.ed-ghost){display:flex;transform-origin:0 0;animation:none}",
           ".fab-eds.unsaved .fab-badge{background:var(--flag);color:#fff}", "body.ed-up .fab-stack{z-index:201}"];
         const fabFirst = /<div id="fabStack" class="fab-stack">\n<button type="button" id="edFab" class="fab fab-eds" hidden>/.test(tpl);
-        const words = ["Minimise this editor", "Bring back the minimised editor", "Bring back the minimised editors", "Choose a minimised editor", "Its unsaved changes are kept", "Unsaved changes in them are kept"];
+        const words = ["Minimise this editor", "Bring back the minimised editor", "Bring back the minimised editors", "Choose an editor", "Its unsaved changes are kept", "Unsaved changes in them are kept"];
         const missing = lines.filter(l => tpl.indexOf(l) < 0), pl = words.filter(w => ul.indexOf(JSON.stringify(w) + ":") < 0);
         const old = ["ed-stack", "ed-back", "ed-off", "--ed-z"].filter(w => tpl.indexOf(w) >= 0 || fs.readFileSync(join(MODDIR, "dialog.js"), "utf8").indexOf(w) >= 0);
         return eq(["missing " + missing.concat(old).join(" ; "), fabFirst, "Polish missing " + pl.join(" ; ")].join(" | "), "missing  | true | Polish missing ");
