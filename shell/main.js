@@ -13707,8 +13707,10 @@ async function resetLeaveSend() {
 /* WHAT OF THE PERSON'S FOR THE TEAM LEADER THE RELAY HAS NOT TAKEN: the changes each file of this desk's place in the team's mirror
    carries, and an answer to a request for the catalog. */
 function teamWaiting() {
-  const ch = relayChannel, me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "";
+  const ch = relayChannel, me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "", here = relayWorks();
   if (!ch || !me || typeof ch.tookOf !== "function") return [];
+  /* Only what a send would take: the test a reply shared with a teammate passes. */
+  if (!here || here.joining || !teamPinStands(here.team) || ch.mirror !== relayMirrorOf(here.rt)) return []; /* plant:signout-team-sends */
   const L = SyncLib(), file = ch.mirror + ".sent.json", place = "desks/" + me + "/", out = new Set();
   const read = rel => { try { return fs.readFileSync(path.join(ch.mirror, rel), "utf8"); } catch { return null; } };
   for (const rel of new Set(Object.keys(L.versionsRead(file)).filter(r => r.startsWith(place)).concat(place + ANSWER_STEM + ".ec")))

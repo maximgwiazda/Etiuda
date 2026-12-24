@@ -47,7 +47,7 @@ const ASIDE = {
   "15ep": offWindows("15ep", "15em stands aside off Windows, so lifting plant:w2-folder-not-writable has no green leg there to turn"),
 };
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 102; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it, and retired b3a2-p1: - 1); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
+const EXPECTED = 103; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it, and retired b3a2-p1: - 1); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -134,7 +134,7 @@ function loadDesk(ud, src, opts) {
     shellMain((src || SRC) + "\nreturn { " + EXPOSE.join(", ")
       + ", doorYes: d => { const keepS = signinState, keepD = signinDoorsShown; signinState = () => ({ held: { doors: [d] } }); signinDoorsShown = () => [{ n: 0 }]; try { return signinDoorJoin(0); } finally { signinState = keepS; signinDoorsShown = keepD; } }"
       + ", keepKey: (team, epoch, key) => { const kept = teamKeys[team] || {}; kept[epoch] = safeStorage.encryptString(key.toString('base64')).toString('base64'); teamKeys[team] = kept; ecFactsRead.clear(); teamStamp = ''; persistDeskEnvelope(); heedTeam(); }"
-      + ", setDown: d => { folderDown = d; }, setFolder: v => { if (deskKeys === undefined) deskKeys = readDesk(); deskKeys[CATALOG_FOLDER_KEY] = v; teamStamp = ''; try { const p = path.join(ud, 'desk.json'); const doc = JSON.parse(fs.readFileSync(p, 'utf8')); doc.keys = doc.keys || {}; doc.keys[CATALOG_FOLDER_KEY] = v; fs.writeFileSync(p, JSON.stringify(doc), 'utf8'); } catch {} } };"))(
+      + ", peek: c => eval(c), setDown: d => { folderDown = d; }, setFolder: v => { if (deskKeys === undefined) deskKeys = readDesk(); deskKeys[CATALOG_FOLDER_KEY] = v; teamStamp = ''; try { const p = path.join(ud, 'desk.json'); const doc = JSON.parse(fs.readFileSync(p, 'utf8')); doc.keys = doc.keys || {}; doc.keys[CATALOG_FOLDER_KEY] = v; fs.writeFileSync(p, JSON.stringify(doc), 'utf8'); } catch {} } };"))(
     shellRequire(n => {
       if (n === "electron") return electron;
       if (opts && opts.relayChannel && n.endsWith(path.join("relay", "channel.cjs"))) return opts.relayChannel;
@@ -4193,6 +4193,19 @@ try {
       await own(2, [{ card: "u:own-0", r: "stale", lang: "en", seen: "" }]);
       await dB.api.teamSendWithin(1500);
       const kept = dB.api.teamWaiting().slice().sort();
+      /* The same unsent changes, for a team that nothing would be sent to. */
+      const t = JSON.stringify(TEAM_S), counted = () => dB.api.teamWaiting().length, without = (set, back) => {
+        const was = dB.api.peek(set); const n = counted(); dB.api.peek(back)(was); return n;
+      };
+      const before = counted();
+      const gone = without("teamRelayGone[" + t + "] = true", "() => { delete teamRelayGone[" + t + "]; }");
+      const off = without("(() => { const r = teamRoster[" + t + "], d = r.desks; r.desks = []; return d; })()", "d => { teamRoster[" + t + "].desks = d; }");
+      const door = without("(() => { const k = [teamJoin, teamPinFrom[" + t + "]]; teamPinFrom[" + t + "] = 'invite'; teamJoin = { team: " + t + ", invite: { relay: { rt: teamChannel[" + t + "].rt, url: teamChannel[" + t + "].url } } }; return k; })()",
+        "k => { teamJoin = k[0]; teamPinFrom[" + t + "] = k[1]; }");
+      const read = without("(() => { const k = relayFollowed; relayFollowed = () => false; return k; })()", "k => { relayFollowed = k; }");
+      check(before === 2 && gone === 0 && off === 0 && door === 0 && read === 0 && counted() === 2,
+        "1013t2 nothing is counted for a team that refuses this desk, has taken it off, is only read or has not yet accepted it: "
+        + JSON.stringify({ before, gone, off, door, read }));
       cutOff.deskB = false;
       await dB.api.teamSendWithin(8000);
       const after = dB.api.teamWaiting().length;
