@@ -8,7 +8,7 @@ import { esc } from "./esc.js";
 import { cssEsc } from "./css-esc.js";
 import { replyText } from "./reply-line.js";
 import { t, toast, toastRefusal, dateWords, offerUndo } from "./ui-lang.js";
-import { eDeskFlush, eSaveTrouble } from "./storage.js";
+import { eDeskFlush, eSaveTrouble, lsGet, lsSet } from "./storage.js";
 import { hooks } from "./hooks.js";
 import { pack, savePack, packSnapshot, packUndoFor } from "./pack.js";
 import { CONTENT_LANGS, CATS } from "./content-model.js";
@@ -375,6 +375,13 @@ async function keepShared(cur, say){
   return ()=>{ back(); savePack([entry.id]); hooks.rebuildCards(); try{ hooks.writeDeskBranch(); }catch(_){} };
 }
 
+/* A DECLINE IS KEPT HERE: a drop the service never heard leaves the reply waiting there, so it is not offered and is dropped again. */
+const DECLINED="eShareDeclined", DECLINED_CAP=200;
+function declined(){
+  try{ const v=JSON.parse(lsGet(DECLINED)||"[]"); return Array.isArray(v) ? v : []; }catch(e){ return []; }
+}
+function keepDeclined(id){ lsSet(DECLINED, JSON.stringify(declined().concat(id).slice(-DECLINED_CAP))); eDeskFlush(); }
+
 /* An answer's Undo takes it back and shows the reply again; once the Undo has passed, `gone` tells the service. */
 function answered(cur, said, takeBack, gone){
   answeredIds.add(cur.id);
@@ -457,7 +464,7 @@ function openInboxBubble(){
     later.onclick=()=>close();
     decline.onclick=()=>{
       why="";
-      answered(cur, "Declined: {TITLE}", ()=>{}, async ()=>{ inboxItems=inboxItems.filter(x=>x.id!==cur.id); await shareDropItem(cur.id); });
+      answered(cur, "Declined: {TITLE}", ()=>{}, async ()=>{ keepDeclined(cur.id); inboxItems=inboxItems.filter(x=>x.id!==cur.id); await shareDropItem(cur.id); });
       renderItem();
     };
     keep.onclick=async ()=>{
@@ -536,7 +543,9 @@ function refreshShareInbox(){
   shareInboxList().then(r=>{
     inboxLoading=false;
     if(!r || !r.ok || !Array.isArray(r.items)) return;
-    inboxItems=r.items.slice();
+    const no=declined();
+    inboxItems=r.items.filter(x=>no.indexOf(x.id)<0);
+    r.items.filter(x=>no.indexOf(x.id)>=0).forEach(x=>shareDropItem(x.id));
     paintShareMark();
     hooks.render();
     scheduleInboxOpen();

@@ -24595,6 +24595,20 @@ What is typed here stays in this browser.`;
       }
     };
   }
+  var DECLINED = "eShareDeclined";
+  var DECLINED_CAP = 200;
+  function declined() {
+    try {
+      const v = JSON.parse(lsGet(DECLINED) || "[]");
+      return Array.isArray(v) ? v : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function keepDeclined(id) {
+    lsSet(DECLINED, JSON.stringify(declined().concat(id).slice(-DECLINED_CAP)));
+    eDeskFlush();
+  }
   function answered(cur, said2, takeBack, gone) {
     answeredIds.add(cur.id);
     const lapse = async () => {
@@ -24691,6 +24705,7 @@ What is typed here stays in this browser.`;
         why = "";
         answered(cur, "Declined: {TITLE}", () => {
         }, async () => {
+          keepDeclined(cur.id);
           inboxItems = inboxItems.filter((x) => x.id !== cur.id);
           await shareDropItem(cur.id);
         });
@@ -24784,7 +24799,9 @@ What is typed here stays in this browser.`;
     shareInboxList().then((r) => {
       inboxLoading = false;
       if (!r || !r.ok || !Array.isArray(r.items)) return;
-      inboxItems = r.items.slice();
+      const no = declined();
+      inboxItems = r.items.filter((x) => no.indexOf(x.id) < 0);
+      r.items.filter((x) => no.indexOf(x.id) >= 0).forEach((x) => shareDropItem(x.id));
       paintShareMark();
       hooks.render();
       scheduleInboxOpen();

@@ -20,7 +20,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 55;
+const EXPECTED = 56;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -185,6 +185,7 @@ async function boot(pageUrl, { lang = "en", theme = "light", onTeam = true, inbo
           return Promise.resolve({ ok: true });
         }
         if (op === "share-drop") {
+          if (window.__dropMode === "offline") return Promise.resolve({ ok: false, reason: "network" });
           window.__inbox = window.__inbox.filter((x) => x.id !== a);
           return Promise.resolve({ ok: true });
         }
@@ -694,10 +695,10 @@ try {
         await p.waitForSelector(".e-share-in-bub", { timeout: 5000 });
         await p.evaluate(() => { window.__writes.length = 0; });
         await p.click('.e-share-in-bub [data-share-in="keep"]');
-        await sleep(100);
+        await p.waitForFunction(() => !!(document.querySelector(".e-share-in-why") || {}).textContent || (pack.custom || []).length > 0, { timeout: 5000 }).catch(() => {});
         said.push(await p.evaluate(() => ({ why: (document.querySelector(".e-share-in-why") || {}).textContent || "",
-          kept: (pack.custom || []).length, writes: window.__writes.length })));
-        if (i + 1 < n) { await p.click('.e-share-in-bub [data-share-in="decline"]'); await sleep(100); }
+          kept: (pack.custom || []).length, writes: window.__writes.filter((w) => w.text).length })));
+        if (i + 1 < n) await p.click('.e-share-in-bub [data-share-in="decline"]');
       }
       return said;
     } finally { await closePage(p); }
@@ -706,6 +707,23 @@ try {
     const said = await keepRefused(url, lang);
     check(said.length === 2 && said.every((x, i) => x.why === KEEP_REFUSED[lang][i] && x.kept === 0 && x.writes === 0),
       "1013ur (" + lang + ") Keep on a reply writing a former spelling keeps nothing and says one line: Decline it and ask its sender, by name where the item names them", said);
+  }
+
+  /* A Decline the service never heard of: the reply is not offered again, and is let go when the service answers. */
+  {
+    const one = retiredInbox().slice(0, 1);
+    const p = await boot(url, { onTeam: true, inbox: one });
+    try {
+      await p.waitForSelector(".e-share-in-bub", { timeout: 5000 });
+      await p.evaluate(() => { window.__dropMode = "offline"; });
+      await p.click('.e-share-in-bub [data-share-in="decline"]');
+      await p.click("#eUndoX");
+      await p.waitForFunction(() => window.__calls.some((c) => c.op === "share-drop"), { timeout: 5000 });
+      await p.reload({ waitUntil: "load", timeout: 60000 });
+      await p.waitForFunction(() => !!document.querySelector(".e-share-in-bub") || (!!window.__calls && window.__calls.some((c) => c.op === "share-drop")), { timeout: 30000 }).catch(() => {});
+      const again = await p.evaluate(() => ({ offered: !!document.querySelector(".e-share-in-bub"), dropped: window.__calls.filter((c) => c.op === "share-drop").map((c) => c.a) }));
+      check(!again.offered && again.dropped.join() === one[0].id, "a declined reply the service was not told of is not offered again, and is dropped at the next start", again);
+    } finally { await closePage(p); }
   }
 
   /* 4c. A shared reply with next links: Keep carries the ones the recipient's catalog has and drops the rest; a Keep that fails leaves
