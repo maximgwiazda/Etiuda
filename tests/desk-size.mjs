@@ -83,12 +83,12 @@ const shellOf = (src, meta) => {
   const log = { patches: [], zoom: [], sent: [], others: [], bubble: [], least: [], bounds: [] };
   const other = { isDestroyed: () => false, webContents: { setZoomFactor: f => log.others.push(f) } };
   const bubble = { isDestroyed: () => false, webContents: { setZoomFactor: f => log.bubble.push(f) } };
-  const at = { x: 683, y: 0, width: 600, height: 700 };
+  const at = { x: 766, y: 0, width: 600, height: 700 };
   const win = { isDestroyed: () => false, webContents: { setZoomFactor: f => log.zoom.push(f), send: (ch, v) => log.sent.push([ch, v]) },
     getBounds: () => Object.assign({}, at), setBounds: b => { log.bounds.push(b); Object.assign(at, b); }, setMinimumSize: (w, h) => log.least.push([w, h]),
     isMaximized: () => false, isMinimized: () => false, isFullScreen: () => false };
   const screen = { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1366, height: 728 } }) };
-  const body = ["const SIZE_STEPS = " + STEPS + ";", (/^const MIN_WIDTH = \d+;/m.exec(mainText) || [""])[0], ...["sizeSnap", "sizeMove", "sizeKeyDir", "sizeNow", "sizeApply", "sizeWindows", "sizePx", "sizeScaled", "sizeSet", "minWidthFor", "minSizeApply"].map(n => fnOf(src, n)),
+  const body = ["const SIZE_STEPS = " + STEPS + ";", (mainText.match(/^const MIN_(?:WIDTH|PAGE) = \d+;/gm) || []).join("\n"), ...["sizeSnap", "sizeMove", "sizeKeyDir", "sizeNow", "sizeApply", "sizeWindows", "sizePx", "sizeScaled", "sizeSet", "minWidthFor", "minSizeApply"].map(n => fnOf(src, n)),
     "return { least: typeof minWidthFor === 'function' ? minWidthFor : () => 0, snap: sizeSnap, move: sizeMove, key: sizeKeyDir, now: sizeNow, apply: sizeApply, set: sizeSet, scaled: sizeScaled, px: sizePx };"].join("\n");
   const made = new Function("readWindowMeta", "patchWindowMeta", "deskWindow", "pickWin", "pickNoteWin", "bubbleWin", "screen", body)(
     () => meta, x => { log.patches.push(JSON.stringify(x)); Object.assign(meta, x); }, () => win, other, other, bubble, screen);
@@ -186,11 +186,11 @@ try {
 
   {
     const { made, log } = shellOf(mainText, {});
-    const got = [[75, 1366], [100, 1366], [110, 1366], [125, 1366], [150, 1366], [150, 683], [150, 0]].map(([p, a]) => made.least(p, a));
+    const got = [[75, 1366], [100, 1366], [110, 1366], [125, 1366], [150, 1366], [150, 1920], [150, 500], [150, 0]].map(([p, a]) => made.least(p, a));
     made.set(150);
-    check(say(got) === say([410, 546, 601, 683, 819, 683, 819]) && say(log.least) === "[[819,0]]" && say(log.bounds) === say([{ x: 547, y: 0, width: 819, height: 700 }])
-      && /minSizeApply\(win\)/.test(fnOf(mainText, "createWindow")),
-      "ds25 the desk window's least width is 546 times the size and never more than the work area; a change of size puts it on, a narrower window widening inside the screen", { got, least: log.least, bounds: log.bounds });
+    check(say(got) === say([546, 546, 546, 600, 683, 720, 500, 720]) && say(log.least) === "[[683,0]]" && say(log.bounds) === say([{ x: 683, y: 0, width: 683, height: 700 }])
+      && /minSizeApply\(win\)/.test(fnOf(mainText, "createWindow")) && ["unmaximize", "leave-full-screen"].every(n => fnOf(mainText, "createWindow").includes('win.on("' + n + '", () => { minSizeApply(win); });')),
+      "ds25 the desk window's least width is the larger of 546 and the smaller of 480 times the size and half the work area, never more than the work area; a change of size puts it on, a narrower window widening inside the screen, and again once no longer maximised or full screen", { got, least: log.least, bounds: log.bounds });
   }
 
   /* ds15 and ds16: the Quick replies window and its note take the size too, and a window made later takes the kept one */

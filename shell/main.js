@@ -16207,10 +16207,13 @@ function sizeScaled(o) {
   const f = sizeNow() / 100;
   return { width: Math.round(o.width * f), height: Math.round(o.height * f) };
 }
-/* The desk window's least width in shell pixels: MIN_WIDTH page pixels at the size `pct`, never more than the work area's width. */
+/* The desk window's least width in shell pixels: MIN_WIDTH, or where that is less MIN_PAGE page pixels at the size `pct` held to half
+   the work area, so it is whole wherever there is room and still stands at half a screen. Never more than the work area. */
 const MIN_WIDTH = 546;
+const MIN_PAGE = 480;
 function minWidthFor(pct, areaWidth) {
-  const w = Math.ceil(MIN_WIDTH * sizeSnap(pct) / 100);
+  const whole = Math.ceil(MIN_PAGE * sizeSnap(pct) / 100);
+  const w = Math.max(MIN_WIDTH, areaWidth > 0 ? Math.min(whole, Math.floor(areaWidth / 2)) : whole);
   return areaWidth > 0 ? Math.min(w, areaWidth) : w;
 }
 /* Puts the least width on the desk window for the screen it is on. One narrower widens at once without leaving that screen;
@@ -17049,6 +17052,9 @@ function createWindow() {
   win.on("unmaximize", restoreHeld);
   win.on("unmaximize", tellMaximized);
   win.on("moved", () => { minSizeApply(win); }); /* another screen, another work area */
+  /* A window restored keeps the bounds it had before, which a size chosen meanwhile may be under. */
+  win.on("unmaximize", () => { minSizeApply(win); });
+  win.on("leave-full-screen", () => { minSizeApply(win); });
   win.on("moved", keepPlace);
   win.on("resized", keepPlace);
   wireHold(win, () => {
