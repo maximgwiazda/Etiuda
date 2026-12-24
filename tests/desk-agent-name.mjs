@@ -28,7 +28,7 @@ const UI_LANG = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"),
 const SETTINGS_SRC = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 54; /* 48, an5k with its three plants (an5l to an5n), the account's address, and an5q */
+const EXPECTED = 56; /* 48, an5k with its three plants (an5l to an5n), the account's address, and an5q */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -85,6 +85,9 @@ function loadShell(swap, opt) {
     "function signinAgentAutoRead(",
     "function signinCanFillAgentName(",
     "function signinNameTake(",
+    "const ACCOUNT_KEYS =",
+    "function signinNameForgetDesk(",
+    "function signinNameForgetBackups(",
     "function signinNameForget(",
     "function deskTitle(",
   ];
@@ -103,13 +106,14 @@ function loadShell(swap, opt) {
     + body + "\n"
     + "return { signinClaims, signinAgentNameFromClaims, signinAccountNameFromClaims, signinAccountAddressFromClaims, signinCanFillAgentName, signinNameTake, signinNameForget, deskTitle, "
     + "getDesk: () => deskKeys, setDesk: d => { deskKeys = d; } };";
-  const fn = new Function("readDesk", "saveDeskFile", "deskText", "deskSyncedTell", "console", code);
+  const fn = new Function("readDesk", "saveDeskFile", "deskText", "deskSyncedTell", "console", "fs", "DESK_BACKUPS", "deskBackup", "readOwn", "writeReplacing", code);
   const api = fn(
     () => Object.assign({}, st.deskKeys),
     txt => { st.saves++; st.deskKeys = JSON.parse(txt); },
     keys => JSON.stringify(keys),
     (keys, pre) => { st.tells.push({ keys, pre }); },
-    { error() {} }
+    { error() {} },
+    fs, o.backups ? 3 : 0, n => path.join(o.backups, "desk.bak" + n + ".json"), (f, enc) => fs.readFileSync(f, enc), (f, text) => fs.writeFileSync(f, text)
   );
   return { api, st };
 }
@@ -347,6 +351,22 @@ const parse = c => (sh ? sh.api.signinAgentNameFromClaims(c) : null);
   check(!!s && !("eAccountName" in d) && d.eAgent === "Marek Z." && !!told && told.eAccountName === null,
     "an5e leaving the account forgets its full name and leaves the reply name", { d, told });
 }
+
+/* The backups a Desk falls back on: true where leaving the account took the name and the address out of each, a sound one keeping the rest
+   and one that is no desk left as it was. */
+function backupsForget(swap) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-name-backups-")), at = n => path.join(dir, "desk.bak" + n + ".json");
+  const keys = { eAgent: "Marek Z.", eAccountName: "Marek Zieli\u0144ski", eAccountAddress: "marek@harbour.example" };
+  try {
+    fs.writeFileSync(at(1), JSON.stringify({ kind: "k", schema: 1, desk: "d", keys }));
+    fs.writeFileSync(at(3), "{ torn");
+    loadShell(swap, { desk: {}, backups: dir }).api.signinNameForget();
+    const doc = JSON.parse(fs.readFileSync(at(1), "utf8"));
+    return JSON.stringify(doc) === JSON.stringify({ kind: "k", schema: 1, desk: "d", keys: { eAgent: "Marek Z." } })
+      && !fs.existsSync(at(2)) && fs.readFileSync(at(3), "utf8") === "{ torn";
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+check(!!sh && backupsForget(null), "an5bk leaving the account takes its name and address out of the desk's backups too, even where the desk holds neither any more");
 
 /* The account's own address, kept beside its full name for Account's card: the token's email, else Microsoft's preferred_username where it is
    an address; nothing that is not a plain address; and leaving the account forgets it with the name. */
@@ -685,6 +705,8 @@ try {
       p.api.signinNameForget();
       return "eAccountAddress" in p.api.getDesk();
     }],
+    ["an5bk plant account-backup-forget turns the backups red", () =>
+      !backupsForget(["for (const k of had) delete keys[k]; /* plant:account-backup-forget */", ""])],
     ["an5j plant name-forget-leave turns the account's departure red", () => {
       const at = MAIN.indexOf("function signinLeave(");
       const body = MAIN.slice(at, MAIN.indexOf("\n}", at));

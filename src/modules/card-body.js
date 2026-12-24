@@ -34,7 +34,7 @@ function cardBodyHtml(m,i,ctx){
   let cardH="";
     const foldOn=cardFoldOffered(m.id), folded=foldOn && isCardFolded(m.id);
     const rw=folded?null:rewordShown(m), run=folded?null:rewordRun(m.id), busy=!!run && run.state==="wait";
-    cardH+='<div class="card'+(m._hidden?" is-hidden":"")+(folded?" is-folded":"")+(rw?" rw-on":"")+(busy?" rw-busy":"")+(hit?" intent-hit":"")+(catHit?" cat-hit":"")+(ctx.own?" in-own":"")
+    cardH+='<div class="card'+(m._hidden?" is-hidden":"")+(folded?" is-folded":"")+(rw?" rw-on":"")+(busy?" rw-busy":"")+(hit?" intent-hit":"")+(catHit?" cat-hit":"")
       +(cardDrag&&cardDrag.moved&&cardDrag.key===m.id?" dragging":"")
       +'" data-i="'+i+'" data-id="'+esc(m.id||'')+'" data-rank="'+esc(band)+'"'
       +(catSlot(m.c)>=0?' data-ec="'+catSlot(m.c)+'"':'')

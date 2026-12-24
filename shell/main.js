@@ -3024,7 +3024,7 @@ function branchSealable() {
   }
   if (!ok && !plainSaid && process.platform === "linux") {
     plainSaid = true;
-    console.error("etiuda: no keyring answers on this desk, so no private key is kept and the desk's own file is not written;"
+    console.error("etiuda: no keyring answers on this desk, so no private key is kept;"
       + " to have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and open the desk");
   }
   return ok;
@@ -14209,10 +14209,28 @@ function signinNameTake(idToken) {
     return false;
   }
 }
-/* Leaving an account takes its full name and address off the desk, so the next account never shows them; the reply name is the agent's own and stays. */
+/* Leaving an account takes its full name and address off the desk and its backups, so the next account never shows them; the reply name is the agent's own and stays. */
+const ACCOUNT_KEYS = ["eAccountName", "eAccountAddress"];
 function signinNameForget() {
+  try { signinNameForgetDesk(); } finally { signinNameForgetBackups(); /* after the save, which makes a backup of its own */ }
+}
+/* A backup that cannot be read as a desk opens as none, so it is left as it is. */
+function signinNameForgetBackups() {
+  for (let n = 1; n <= DESK_BACKUPS; n++) {
+    const file = deskBackup(n);
+    try {
+      if (!fs.existsSync(file)) continue;
+      const doc = JSON.parse(readOwn(file, "utf8")), keys = doc && doc.keys;
+      const had = keys && typeof keys === "object" ? ACCOUNT_KEYS.filter(k => Object.prototype.hasOwnProperty.call(keys, k)) : [];
+      if (!had.length) continue;
+      for (const k of had) delete keys[k]; /* plant:account-backup-forget */
+      writeReplacing(file, JSON.stringify(doc));
+    } catch (e) { console.error("etiuda: the account's name could not be taken out of desk backup " + n + " - " + e.message); }
+  }
+}
+function signinNameForgetDesk() {
   if (deskKeys === undefined) deskKeys = readDesk();
-  const had = ["eAccountName", "eAccountAddress"].filter(k => Object.prototype.hasOwnProperty.call(deskKeys, k));
+  const had = ACCOUNT_KEYS.filter(k => Object.prototype.hasOwnProperty.call(deskKeys, k));
   if (!had.length) return;
   const next = Object.assign({}, deskKeys);
   for (const k of had) delete next[k]; /* plant:account-address-forget */
