@@ -373,12 +373,6 @@ function ecEmptyHtml(){
     +'<span class="ec-acts"><button type="button" class="btn primary" data-ec-import="1">'+esc(t("Load catalog file…"))+'</button>'
     +(dir?'<button type="button" class="btn" data-ec-folder="1">'+esc(t("Open folder"))+'</button>':'')+'</span></section>';
 }
-function loadedTickHtml(){
-  const name=esc(t("Loaded"));
-  return ICON_SUCCESS.replace('class="ic"','class="ic ec-tick"')
-    .replace(' aria-hidden="true"',' role="img" aria-label="'+name+'"')
-    .replace('><path','><title>'+name+'</title><path');
-}
 /* THE EDITION AND THEN THE SAME FIVE COUNTS THE LOADED ROW CARRIES, in that order and in those
    words: one list says one thing about a catalog, whether it is in use or sitting in the folder.
    The numbers are the host's, read off the file, and the rule behind each is written at ecCounts

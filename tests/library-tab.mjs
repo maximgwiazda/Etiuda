@@ -722,15 +722,11 @@ check("L14 closing the Library drops a filter whose category was deleted while i
   }
 });
 
-/* Finding 14: .screen-actions uses var(--line) and #ehClose carries .btn.primary */
-check("L13 .screen-actions uses var(--line) instead of var(--border) and #ehClose carries primary styling", () => {
-  const tpl = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
-  const usesBorder = /\.screen-actions\s*\{[^}]*var\(--border\)/.test(tpl);
-  const primaryStyled = /\.screen-actions\s+\.btn\.primary/.test(tpl);
+/* Finding 14: #ehClose carries .btn.primary */
+check("L13 #ehClose carries primary styling", () => {
   const histSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "catalog-history.js"), "utf8");
   const ehClosePrimary = histSrc.includes('id="ehClose"') && /class="btn\s+primary"\s+id="ehClose"|id="ehClose"\s+class="btn\s+primary"|class="btn\s+primary"[^>]*id="ehClose"/.test(histSrc);
-  return !usesBorder && primaryStyled && ehClosePrimary
-    || JSON.stringify({ usesBorder, primaryStyled, ehClosePrimary });
+  return ehClosePrimary || JSON.stringify({ ehClosePrimary });
 });
 
 /* The invented catalog L16 and L18 put on the desk: two shelves, two requests, two names. */

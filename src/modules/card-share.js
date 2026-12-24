@@ -103,11 +103,6 @@ function initialsOf(name){
 const cardSel=id=>'#list .card[data-id="'+cssEsc(id)+'"]';
 const shareBtnOf=id=>document.querySelector(cardSel(id)+' > .chead .cacts [data-act="share"]');
 
-function closeShareBubbles(back){
-  if(closeShareOut) closeShareOut(back?"back":undefined);
-  if(closeShareIn) closeShareIn();
-}
-
 function wholeRefusalLine(reason){
   if(reason==="too-large") return t("This reply is too large to share, so nothing was sent.");
   if(reason==="seat-lapsed") return t("This desk has no current seat, so nothing was sent; sharing works again once it has one.");

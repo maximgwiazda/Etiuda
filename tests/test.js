@@ -902,7 +902,7 @@ function tourActTests() {
   });
   let T = null;
   try {
-    T = new Function("scope", "with(scope){\n" + ["function hasChatTab(", "function chatTabTarget(", "function openChatTab(", "function tourPress(", "function tourPressRow(", "function shutTourWindow(",
+    T = new Function("scope", "with(scope){\n" + ["function chatTabTarget(", "function openChatTab(", "function tourPress(", "function tourPressRow(", "function shutTourWindow(",
       "let tourPicks=", "function tourHeardPick(", "function tourPickBubble(", "function tourPickGo(",
       "function loadStepBody(", "function tabInFront(", "function chatDetour(", "function libraryFirstRow(", "const TOUR_STEPS=", "function stepOn(", "function onFrom(", "function nextHeld(", "function syncTourNext(",
       "let tourTrail=", "const tourStepNo=", "function tourTrailTo(", "function tourToCome(", "function tourCountOf(",

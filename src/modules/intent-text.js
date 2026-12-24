@@ -135,7 +135,6 @@ function joinTopics(list,l){
   try{ if(Intl.ListFormat.supportedLocalesOf(l).length) return new Intl.ListFormat(l,{type:"conjunction"}).format(list); }catch(e){}
   return list.join(", ");
 }
-function cmtAt(i,l){ return intentFieldAt(i,"cmt",l); }
 /* {ACTION} in the CARD's language, the shape commentPartTopic already uses. A comma list
    reads as a log, which is right here - "refund requested, name changed" is a record of
    what was done, where {SCENARIO_NOMINATIVE} reaches a customer and takes a conjunction. */

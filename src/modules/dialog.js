@@ -109,11 +109,6 @@ function wireFolds(scope, sel, accSel, before, after){
     });
   });
 }
-function wireAcc(root, onToggle){
-  wireFolds(root,"details.acc","details.acc",
-    d=>{ const k=d.getAttribute("data-acc"); if(d.open) accOpen.add(k); else accOpen.delete(k); },
-    onToggle ? d=>onToggle(d.getAttribute("data-acc"), d.open) : null);
-}
 /* ---- ONE OPENER FOR EVERY DIALOG. The WINDOW was always shared; what each dialog
    repeated was the four lines that OPEN it, and anything added to the opening sequence
    had to be added four times - the fourth gets forgotten. Focus handling, a modifier
@@ -1735,7 +1730,7 @@ export {
   modalOpen, modalTabTarget, tabTargetIn, openCover, mountModalBody, modalResize, dismissModal, closeModal,
   edOpenNow, wireModalX, wireModalBody, wireFocusModality, wireEditorPlace, wireEditorRest, modalFront, edResting, edToDesk, edToFront, edF6, edAlreadyOpen, closeAllDialogs, edSubjectSoon, edSubjectCheck, edCatalogTaken, edParkedBack, edCanSave,
   edMinimise, edFabPress, edShowing, syncCornerClass, edKeys, edReopen, edReopenHere,
-  accOpen, accHtml, mfSec, askDetails, catToggle, wireFolds, wireAcc,
+  accOpen, accHtml, mfSec, askDetails, catToggle, wireFolds,
   openDialog, refreshDialogName, refreshDialogChrome, edRelang,
   dressDialogInputs,
   edNavHtml, edWireNav, edKept, edSaving, edBringNode, edFocusUnless, edMarkClean, edDirty, edUnsaved, edWaiting, edTypingNow, edTypingBack, edStepLang,

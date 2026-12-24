@@ -236,7 +236,6 @@ UI_STRINGS.pl={
   "No invitation yet? The team leader sends one.":"Nie ma jeszcze zaproszenia? Wysyła je lider zespołu.",
   "Working on your own?":"Praca bez zespołu?",
   "Catalog files":"Pliki katalogów",
-  "Loaded":"Wczytany",
   "Newer":"Nowszy",
   "Written after the catalog you have":"Zapisany później niż wczytany katalog",
   "Open this folder":"Otwórz ten folder",

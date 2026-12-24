@@ -310,16 +310,8 @@ function varAddressOf(def){
   return null;
 }
 
-/* ---- WHAT A CARD ASKS FOR. Every token in a text, bare or inline, in order of first use. */
+/* ---- A TOKEN IN A TEXT, bare or inline. */
 const VAR_TOKEN_RE=/\{([A-Z][A-Z0-9_]*)(?::([^{}]*))?\}/g;
-function varTokensIn(text){
-  const out=[], seen={};
-  varText(text).replace(VAR_TOKEN_RE,(raw,name,arg)=>{
-    if(!seen[raw]){ seen[raw]=1; out.push({raw, name, parts:arg==null?null:arg.split("|")}); }
-    return raw;
-  });
-  return out;
-}
 
 export {
   VAR_NAME_RE, VAR_FACTS, VAR_FACT_GROUPS, VAR_OPS, VAR_DAYPARTS, VAR_GENDERS, VAR_WORD_FACT,
@@ -327,5 +319,5 @@ export {
   VAR_ADDRESS_PL, VAR_ADDRESS_EN, VAR_TOKEN_RE, VAR_WORD_RE,
   varMinutes, varClock, setCatalogVariables, catalogVariables, catalogVariable, varHours, varDayPart,
   nameGender, condHolds, ruleHolds, varRuleAt, varWordsOf, varFillWords, varResolve, varInlinePick,
-  varBuiltin, varAddressRules, varAddressOf, varTokensIn
+  varBuiltin, varAddressRules, varAddressOf
 };

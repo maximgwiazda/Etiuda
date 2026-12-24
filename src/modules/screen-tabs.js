@@ -55,10 +55,6 @@ export function setPrevTabId(id) {
   if (id && !screens.includes(id)) prevTabId = id;
 }
 
-export function isScreenOn() {
-  return Boolean(screenOn);
-}
-
 export function openScreenTab(id) {
   if (!screens.includes(id)) {
     screens.push(id);

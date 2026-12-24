@@ -278,7 +278,6 @@ function closeCtxMenu(giveBack){
   const to=ctxBack; ctxBack=null;
   if(giveBack && to && typeof to.focus==="function" && document.contains(to)) try{ to.focus({preventScroll:true}); }catch(_){}
 }
-function ctxMenuOpen(){ return !!ctxEl; }
 /* `owner`, where given, is the row the menu was asked on, marked ctx-on while the menu stands. */
 function openCtxMenu(rows, x, y, byKey, over, owner){
   closeCtxMenu(false);
@@ -369,5 +368,4 @@ export {
   ctxRowsFor,
   openCtxMenu,
   closeCtxMenu,
-  ctxMenuOpen
 };
