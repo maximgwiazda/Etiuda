@@ -37,7 +37,6 @@ import { scrollPageTop } from "./page-scroll.js";
 import { edSubjectSoon } from "./dialog.js";
 import { scheduleCutScan } from "./cut-text.js";
 import { markSearchHits } from "./search-marks.js";
-import { syncEmptyMark } from "./empty-mark.js";
 import { closeNotePane } from "./note-pane.js";
 import { cards, intentIdxs, setShown, shown, cats, setPendingScrollHit, putEntrySel, lang, entrySel, pendingScrollHit, semiKind, cardCounts, wholeThingEmpty } from "./app-state.js";
 import { hooks } from "./hooks.js";
@@ -208,7 +207,6 @@ function render(){
     setPendingScrollHit(false);
     putEntrySel(null);
     markSearchHits(terms);
-    syncEmptyMark(null);
     hugDottedGround(list);
     return;
   }
@@ -376,7 +374,6 @@ function render(){
      the card it sits in has been laid out. */
   scheduleCutScan();
   markSearchHits(terms);
-  syncEmptyMark(null);
   hugDottedGround(list);
 }
 export {

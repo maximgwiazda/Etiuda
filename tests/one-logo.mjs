@@ -2,8 +2,8 @@
  *
  *   node tests/one-logo.mjs
  *
- * The set is the logo repository at 3e58382 (the desk's c-open figure at 90 degrees, in the desk's colours). Its files are
- * pinned here by sha256, so the gate needs nothing outside this tree.
+ * The files are the logo set's own, pinned here by sha256, so the gate needs nothing outside this tree. turning.js draws every
+ * mark a page shows; it and logo.js, the program's part, are the same bytes in Studio, which pins the same two hashes.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -18,18 +18,25 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 const rd = (...p) => fs.readFileSync(path.join(ROOT, ...p));
 
 const FILES = {
-  "shell/etiuda.ico": "ca8c72041e726a7ac3c0237731ce53ade04257424b6e357a3c0362eda37dda63",
-  "shell/etiuda-tray.png": "dba922ab8a73c3fc2192d6cad039eea4486fe68a76429b164acb1d30d1ebf93a",
-  "shell/installer/installerSidebar.bmp": "4f70a26227543fa741cacfaebc7df583fdbc6ddca32e41c88b59406269449eaf",
-  "shell/installer/installerHeader.bmp": "6193de1ccb1dbd0a06a76deced44645411bde68b7cfab0efcb31a89113b26114",
+  "shell/etiuda.ico": "10a0435ce9bb7845006149e5575248e419ef8cb05afdbfc6b0e2959a10e90c4c",
+  "shell/etiuda-tray.png": "37af34a1918129b26880d22167eab396cc1d030c47e4df1280537b608ad43a37",
+  "shell/installer/installerSidebar.bmp": "eb571358615076060abe2d758c9759c49f5e48e16528676fb4d2aae3d661d481",
+  "shell/installer/installerHeader.bmp": "af76b0d3786c030c7efa82a665c39cd3d47134439b3c3f05e24e4a298a120ebe",
   "shell/installer/turning/turning.json": "2b34d050b39a7b89d512db27b648438aca829bf0b55355f2e7acad7322e6ba01",
+  "src/modules/turning.js": "b6a3b47ec861d292dc78cde22048507c0579b91acbd04b80d85d3bbe4f9830d1",
 };
+const LOGO_SHA = "04928c88cf4e62e3dbd8f76b17e898caae96071ecf75cb3c8ef638a2693e901a";
 const FRAMES_COUNT = 960;
 const FRAMES_DIGEST = "70ff03e8dfc1716ad54e2fd76e9cc10c8deb41e65d5df32fc2335cc89bba0670";
-// the set's etiuda-app.svg from its defs to the end of its group, whitespace between tags dropped, fill currentColor
-const MARK_SHA = "abae675a710e80f6a85fe3c06d602849dd12addb650488ae9a38baf182f04648";
+// the sign-in landing's three drawings, each a set drawing's content inside its svg element: white for the band, and the
+// solid at 64 px in the desk's colours on a light ground and on a dark one
+const LANDING = {
+  band: "eec4a8de7ddc1d8b7b2fb74ff03faceb25f95bd14bbbf2f6a03de8c0269714a6",
+  light: "8f5bb6c9be02cf633edc33cae58955ff8570695541fb1e1d338ed4ce83cbb4ae",
+  dark: "d305278f918bb7c312638d49f576f9eeccd3bb1cde965a832d0812c5c4244630",
+};
 // the set's etiuda-app-favicon.svg with its leading comment removed
-const FAV_SHA = "9d3ead7034549eab9205bc1a4cec073433ba3c34424384ab30e1e9df8fbaa57c";
+const FAV_SHA = "cdc9bf3e526599ff45daaa791ba93d73e7e97f7c6e0b758e11a24ce9957d5eec";
 
 let checks = 0, failed = 0;
 function check(ok, what) {
@@ -54,7 +61,7 @@ function bad(read) {
 }
 
 const wrong = bad((f) => rd(...f.split("/")));
-check(wrong.length === 0, "ol1 the app icon, the tray picture, the installer's sidebar and header and turning.json are the set's files byte for byte: " + (wrong.length ? "differ: " + wrong.join(", ") : Object.keys(FILES).length + " of " + Object.keys(FILES).length + " equal"));
+check(wrong.length === 0, "ol1 the app icon, the tray picture, the installer's sidebar and header, turning.json and the drawing, turning.js, are the set's files byte for byte: " + (wrong.length ? "differ: " + wrong.join(", ") : Object.keys(FILES).length + " of " + Object.keys(FILES).length + " equal"));
 
 const reel = framesDigest(readFrames());
 check(reel.n === FRAMES_COUNT && reel.d === FRAMES_DIGEST, "ol2 the installer's 480 sidebar and 480 header frames are the set's byte for byte: " + reel.n + " frames, digest " + (reel.d === FRAMES_DIGEST ? "equal" : "differs"));
@@ -63,22 +70,13 @@ const tpl = rd("src", "template.html").toString("utf8"), built = rd("engine", "e
 const favOf = (s) => decodeURIComponent((/<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,([^"]+)"/.exec(s) || [])[1] || "");
 check(sha(favOf(tpl)) === FAV_SHA && sha(favOf(built)) === FAV_SHA, "ol3 the tab icon, in the source and in the built page, is the set's favicon with its leading comment removed");
 
-const about = rd("src", "modules", "about.js").toString("utf8"), main = shellText(ROOT);
-const asAbout = (m) => m.split('"depth"').join('"depth-about"').split("#depth)").join("#depth-about)");
-const MARK = (() => {
-  const m = /<span class="brand-tile"[^>]*><svg viewBox="[^"]+"[^>]*>([\s\S]*?)<\/svg><\/span>/.exec(tpl);
-  return m ? m[1] : "";
-})();
-const marks = {
-  header: sha(MARK) === MARK_SHA,
-  built: built.includes(MARK),
-  about: about.includes(asAbout(MARK)),
-  landing: main.includes("const SIGNIN_LANDING_MARK = '" + MARK + "'"),
-};
-check(Object.values(marks).every(Boolean), "ol4 the header's mark, About's (mask id depth-about) and the sign-in landing's are the set's app figure, and the built page holds the header's: " + JSON.stringify(marks));
+const main = shellText(ROOT);
+const drawn = (kind) => sha((new RegExp("\\n  " + kind + ": '([^'\\n]*)',\\n").exec((/const SIGNIN_LANDING_MARKS = [\s\S]*?\n\}/.exec(main) || [""])[0]) || [])[1] || "");
+const off = Object.keys(LANDING).filter((k) => drawn(k) !== LANDING[k]);
+check(off.length === 0, "ol4 the sign-in landing's three marks, white on the band and the desk's colours for each ground, are the set's drawings: " + (off.length ? "differ: " + off.join(", ") : "3 of 3 equal"));
 
-const launch = rd("src", "modules", "launch-mark.js").toString("utf8");
-check(/const PHI_ICON = 90 \* Math\.PI \/ 180;/.test(launch), "ol5 the launch opening draws the figure at 90 degrees, the set's c-open");
+const logoAt = sha(rd("src", "modules", "logo.js"));
+check(logoAt === LOGO_SHA, "ol5 logo.js is the bytes Studio holds too; a change is made in both trees and their two pins together: " + logoAt.slice(0, 16));
 
 if (PLANTS_OFF) console.log("  NOT RUN ol6, the plant proof (ETIUDA_PLANTS=off)");
 else {

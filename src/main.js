@@ -56,7 +56,7 @@ import * as paint from "./modules/paint.js";
 import * as searchMarks from "./modules/search-marks.js";
 import * as emptyMark from "./modules/empty-mark.js";
 import * as launchMarkMod from "./modules/launch-mark.js";
-import * as fifth from "./modules/fifth.js";
+import * as theLogo from "./modules/the-logo.js";
 import * as dialog from "./modules/dialog.js";
 import * as headerMenus from "./modules/header-menus.js";
 import * as cardScore from "./modules/card-score.js";
@@ -139,7 +139,7 @@ import * as orgModelMod from "./modules/org-model.js";
 import * as proxyAsk from "./modules/proxy-ask.js";
 import * as signin from "./modules/signin.js";
 import * as typingAside from "./modules/typing-aside.js";
-Object.assign(globalThis, bubble, icons, stock, polish, contentModel, words, greeting, cardFields, cardFlag, cardFlagDesk, cardShare, catRoles, env, cardModel, cardBlocks, storage, columns, spell, scoring, affinity, intentText, maintenance, shortcuts, cardOrder, catalog, catalogV2, collapse, tour, editors, catalogFile, cardCarry, langTabs, cardEditor, cardMargin, cardChain, macrosJson, tabs, motion, fifth, manage, settings, cardSearch, listPointer, facts, uiLang, railList, personalPack, shed, favourites, railPanel, paint, searchMarks, emptyMark, launchMarkMod, dialog, headerMenus, cardScore, searchBox, keydown, catalogOffer, catalogHistory, teamJoin, editionChangesMod, editionPanel, deskLook, catalogTrustMod, pops, recency, onOpen, localMemory, shortcutsList, pillState, catIdentity, catRelevance, about, pillNavPeek, cardIntent, pageScroll, entryWalk, intentId, cssEsc, pillWalk, catalogBoot, catSet, esc, copyEntry, cardNode, intentClear, escapeLadder, cardBody, pool, roleDrum, roleTurn, variables, genderDrum, genderTurn, fieldClear, cutText, dom, theme, cardCounts, rebuild, render, mark, intentPick, notePane, cardReword, deck, pillsBar, langSeg, repaint, pillsBox, agent, ids, browserSuggest, runShortcut, appState, host, hookSlots, restart, pick, nextDock, lanes, editionMarksMod, screenTabs, searchMeaning, orgModelMod, proxyAsk, statusText, typingAside, choices, replyLine, revision, revisionNews);
+Object.assign(globalThis, bubble, icons, stock, polish, contentModel, words, greeting, cardFields, cardFlag, cardFlagDesk, cardShare, catRoles, env, cardModel, cardBlocks, storage, columns, spell, scoring, affinity, intentText, maintenance, shortcuts, cardOrder, catalog, catalogV2, collapse, tour, editors, catalogFile, cardCarry, langTabs, cardEditor, cardMargin, cardChain, macrosJson, tabs, motion, theLogo, manage, settings, cardSearch, listPointer, facts, uiLang, railList, personalPack, shed, favourites, railPanel, paint, searchMarks, emptyMark, launchMarkMod, dialog, headerMenus, cardScore, searchBox, keydown, catalogOffer, catalogHistory, teamJoin, editionChangesMod, editionPanel, deskLook, catalogTrustMod, pops, recency, onOpen, localMemory, shortcutsList, pillState, catIdentity, catRelevance, about, pillNavPeek, cardIntent, pageScroll, entryWalk, intentId, cssEsc, pillWalk, catalogBoot, catSet, esc, copyEntry, cardNode, intentClear, escapeLadder, cardBody, pool, roleDrum, roleTurn, variables, genderDrum, genderTurn, fieldClear, cutText, dom, theme, cardCounts, rebuild, render, mark, intentPick, notePane, cardReword, deck, pillsBar, langSeg, repaint, pillsBox, agent, ids, browserSuggest, runShortcut, appState, host, hookSlots, restart, pick, nextDock, lanes, editionMarksMod, screenTabs, searchMeaning, orgModelMod, proxyAsk, statusText, typingAside, choices, replyLine, revision, revisionNews);
 
 /* These are replaced wholesale rather than filled in place, so the monolith has to read the
    binding rather than the copy taken above, before any catalog existed. A name mutated in place
@@ -330,8 +330,9 @@ function boot(){
   theme.watchSystemGlass();
   // The quiet switch on the root, and the watch on the system's own
   motion.wireStill();
-  // The header's mark turns with the fifth, unless a quiet switch holds it
-  fifth.wireFifth({still:motion.mgReduceMotion});
+  // The header's mark turns unless a quiet switch holds it, and the marks that stand still paint themselves
+  theLogo.logo.wireHeaderMark({canvas:document.querySelector(".brand-tile"), still:motion.mgReduceMotion});
+  theLogo.logo.wireStillMarks("desk");
 
   // Fills the icon slots in the document's static prose.
   try{ icons.fillProseIcons(document); }catch(e){}

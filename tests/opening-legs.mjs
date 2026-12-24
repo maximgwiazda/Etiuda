@@ -4,7 +4,7 @@
  *
  * Measures what the eye sees (headless, never a window):
  *   957o1 the work hidden until the opening lands: at frames before the landing, the band, the search bar and the panes are not visible (computed opacity or visibility, and their boxes not painted), and they are after it
- *   957o2 the landing on the corner mark: the drawn mark's last frame of the flight sits on the .brand svg's box (centre within 1 px, size within 2 per cent), and the hand-over shows no jump in the corner mark's phase
+ *   957o2 the landing on the corner mark: the drawn mark's last frame of the flight sits on the header mark's box (centre within 1 px, size within 2 per cent), and the hand-over shows no jump in the corner mark's phase
  *   957o3 a key, a click and the wheel each end the opening at once, the window shown
  *   957o4 reduced motion: no opening, the window shown as soon as the page is ready, its corner mark still
  *   957o5 the empty desk's middle in both themes: the figure absent, the column's order, the button filled in the ink with readable text (contrast measured), no add-a-card line and no folder line (the old sentences: the add-a-card line present, the catalog-folder line present byte for byte)
@@ -108,7 +108,7 @@ async function seamRun(browser, decoder, theme, press, when) {
       setTimeout(() => {
         const s = window.__launchOpeningState ? window.__launchOpeningState() : null;
         if (s) window.__seam.log.push({ t: performance.timeOrigin + ts, cx: s.cx, cy: s.cy, size: s.size, ended: s.ended,
-          phase: typeof window.fifthPhase === "function" ? window.fifthPhase() : null });
+          phase: window.logo ? window.logo.markTurn() : null });
       }, 0);
       requestAnimationFrame(tick);
     };
@@ -129,13 +129,8 @@ async function seamRun(browser, decoder, theme, press, when) {
   const readLog = () => page.evaluate(() => window.__seam.log.slice());
   const landedIn = (log, c) => log.find(e => Math.abs(e.cx - c.cx) < 0.01 && Math.abs(e.cy - c.cy) < 0.01 && Math.abs(e.size - c.size) < 0.01);
   const corner = () => page.evaluate(() => {
-    const svg = document.querySelector(".brand-tile svg"), r = svg.getBoundingClientRect();
-    const vb = (svg.getAttribute("viewBox") || "0 0 256 256").trim().split(/[\s,]+/).map(Number);
-    const p = svg.querySelector("path"), tr = (p && p.parentElement && p.parentElement.getAttribute("transform")) || "";
-    const sc = +((/scale\(\s*([-\d.]+)/.exec(tr) || [])[1] || 1), tm = /translate\(\s*([-\d.]+)[\s,]+([-\d.]+)/.exec(tr) || [0, 0, 0];
-    const u = r.width / vb[2];
-    return { cx: r.left + (128 * sc + +tm[1] - vb[0]) * u, cy: r.top + (128 * sc + +tm[2] - vb[1]) * (r.height / vb[3]),
-      size: u * sc / (150 / 212) * 256 };
+    const r = document.querySelector(".brand-tile").getBoundingClientRect();
+    return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, size: r.width };
   });
   const why = [];
   if (press) {
@@ -258,7 +253,7 @@ async function blendRun(browser, decoder, theme, press, when) {
         if (s) window.__blend.push({ t: performance.timeOrigin + ts,
           landed: b.contains("e-launch-landed") || (s.ended && !document.querySelector("canvas.e-opening")),
           held: !!document.querySelector(".e-launch-veil") || b.contains("e-launch"),
-          phase: !s.ended ? s.phase : (typeof window.fifthPhase === "function" ? window.fifthPhase() : null) });
+          phase: !s.ended ? s.phase : (window.logo ? window.logo.markTurn() : null) });
       }, 0);
       requestAnimationFrame(tick);
     };
@@ -286,7 +281,7 @@ async function blendRun(browser, decoder, theme, press, when) {
         if (when === "early") return log.length > 0 && log[log.length - 1].t - log[0].t >= 1500;
         if (when === "landed") return log.some(e => e.landed);
         const row = document.querySelector(".row");
-        return !!(s && !s.ended && s.size && row && s.cy + s.size * 75 / 256 <= row.getBoundingClientRect().bottom);
+        return !!(s && !s.ended && s.size && row && s.cy + s.size / 2 <= row.getBoundingClientRect().bottom);
       }, when);
       if (!go) await sleep(5);
     }
@@ -672,9 +667,9 @@ async function run() {
       // Check the opening landing state at 2.90s (last frame of flight)
       await sleep(2900);
       const landing = await page.evaluate(() => {
-        const brandSvg = document.querySelector(".brand-tile svg");
-        if (!brandSvg) return { found: false };
-        const bRect = brandSvg.getBoundingClientRect();
+        const tile = document.querySelector(".brand-tile");
+        if (!tile) return { found: false };
+        const bRect = tile.getBoundingClientRect();
         const brandCenter = { x: bRect.left + bRect.width / 2, y: bRect.top + bRect.height / 2 };
 
         // The opening state and corner mark phase
@@ -682,17 +677,11 @@ async function run() {
         if (!state) return { found: false, oldLaunch: true };
 
         const dist = Math.hypot(state.cx - brandCenter.x, state.cy - brandCenter.y);
-        // the flight is drawn at the turn's fit (150 of the figure's 212); the mark stands at the figure's own size,
-        // placed by its viewBox and group transform
-        const vb = (brandSvg.getAttribute("viewBox") || "0 0 256 256").trim().split(/[\s,]+/).map(Number);
-        const markPath = brandSvg.querySelector("path");
-        const tr = (markPath && markPath.parentElement && markPath.parentElement.getAttribute("transform")) || "";
-        const sc = +((/scale\(\s*([-\d.]+)/.exec(tr) || [])[1] || 1);
-        const expectedSize = bRect.width / vb[2] * sc / (150 / 212) * 256;
+        const expectedSize = bRect.width;
         const sizeDiffRatio = Math.abs(state.size - expectedSize) / expectedSize;
 
         // Header corner mark phase
-        const headerPhase = window.fifthPhase ? window.fifthPhase() : null;
+        const headerPhase = window.logo ? window.logo.markTurn() : null;
         const phaseJump = headerPhase != null ? Math.abs(state.phase - headerPhase) : 999;
 
         return {
@@ -707,7 +696,7 @@ async function run() {
       });
 
       const ok2 = landing.found && landing.centreWithin1px && landing.sizeWithin2pct && landing.noPhaseJump;
-      check(ok2, "957o2 the landing on the corner mark: the drawn mark's last frame of the flight sits on the .brand svg's box (centre within 1 px, size within 2 per cent), and the hand-over shows no jump in the corner mark's phase");
+      check(ok2, "957o2 the landing on the corner mark: the drawn mark's last frame of the flight sits on the header mark's box (centre within 1 px, size within 2 per cent), and the hand-over shows no jump in the corner mark's phase");
       await page.close();
     }
 
@@ -724,11 +713,10 @@ async function run() {
       await sleep(200);
       const keySkipped = await pageKey.evaluate(() => {
         const state = window.__launchOpeningState ? window.__launchOpeningState() : null;
-        const brandTile = document.querySelector(".brand-tile");
         return !document.body.classList.contains("e-launch")
           && !document.querySelector(".e-launch-veil")
           && state != null && state.skipped === true
-          && brandTile && brandTile.classList.contains("brand-turning");
+          && window.logo.markTurns();
       });
       await pageKey.close();
 
@@ -779,12 +767,11 @@ async function run() {
       await sleep(250);
       const rm = await page.evaluate(() => {
         const state = window.__launchOpeningState ? window.__launchOpeningState() : null;
-        const brandTile = document.querySelector(".brand-tile");
         const veil = document.querySelector(".e-launch-veil");
         return {
           launchGone: !document.body.classList.contains("e-launch"),
           veilGone: !veil,
-          headerMarkStill: brandTile ? !brandTile.classList.contains("brand-turning") : false,
+          headerMarkStill: !window.logo.markTurns() && window.logo.markTurn() === 0,
           stateStill: state ? state.isStill : false
         };
       });
@@ -810,9 +797,7 @@ async function run() {
           if (!emptyDesk) return { found: false };
 
           // 1. Figure absent
-          const canvas = emptyDesk.querySelector("canvas.e-fifth");
-          const spot = emptyDesk.querySelector(".e-fifth-spot");
-          const figureAbsent = !canvas && !spot;
+          const figureAbsent = !emptyDesk.querySelector("canvas");
 
           // 2. Column's order
           const h2 = emptyDesk.querySelector("h2");
@@ -986,8 +971,8 @@ async function run() {
         const gone = await waitLaunchGone(page);
         await sleep(400);
         const m = await page.evaluate(() => {
-          const tile = document.querySelector(".brand-tile"), cv = tile && tile.querySelector("canvas.brand-fifth");
-          if (!cv || getComputedStyle(cv).display === "none") return { why: "no turning canvas" };
+          const cv = document.querySelector("canvas.brand-tile");
+          if (!cv || !cv.width || !window.logo.markTurns()) return { why: "no turning canvas" };
           const r = cv.getBoundingClientRect(), d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
           let x1 = Infinity, y1 = Infinity, x2 = -1, y2 = -1;
           for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) {

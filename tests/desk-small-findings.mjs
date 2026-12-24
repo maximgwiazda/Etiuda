@@ -447,7 +447,7 @@ try {
       const folds = box ? [...box.querySelectorAll("details")].map(d => ({ label: (d.querySelector("summary") || {}).textContent.trim(), open: d.open })) : [];
       const see = host.querySelector("#setUpdateSee"), num = box && box.querySelector(".about-num");
       return {
-        here: !!box, mark: !!(box && box.querySelector(".about-tile svg")), name: txt(".about-name"), version: txt(".about-num"), cap: txt(".about-cap"),
+        here: !!box, mark: !!(box && box.querySelector("canvas.about-mark")), name: txt(".about-name"), version: txt(".about-num"), cap: txt(".about-cap"),
         newHead: txt(".about-h"), news: box ? box.querySelectorAll(".about-new li").length : 0, folds,
         credit: txt(".about-credit"), stardust: !!(box && box.querySelector(".about-credit a[href]")),
         tour: !!host.querySelector("#setTour") || /Show tour/.test(host.textContent), maint: !!host.querySelector("#setMaint") || !!host.querySelector('[data-row="maintenance"]'),

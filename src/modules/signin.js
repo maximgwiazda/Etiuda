@@ -7,6 +7,7 @@ import { $ as $dom } from "./dom.js";
 const $=s=>typeof document==="undefined" ? null : $dom(s);
 import { eHost } from "./host.js";
 import { esc } from "./esc.js";
+import { logo } from "./the-logo.js";
 import { t, uiLang, dateWords, hugDottedGround } from "./ui-lang.js";
 import { agentName, accountName, accountAddress } from "./agent.js";
 import { teamLeads, teamNameOf, teamDefaultName, teamSaid, isDefaultName, openTeamBubble, openInviteConfirm, leavesSaid, ownLeavesSaid } from "./team-join.js";
@@ -263,15 +264,6 @@ function tellFirstSigninClosed(){
   tabsRemovedSay();
 }
 function firstSigninOpenNow(){ return !!firstSigninOpen; }
-function firstSigninMarkHtml(){
-  const svg=typeof document!=="undefined" ? document.querySelector(".brand-tile svg") : null;
-  if(!svg) return "";
-  /* The header's mark under a mask id of its own. The header's id is read from its mask and never written here, so the
-     page holds that id once (tests/mark-layout.mjs counts it), and a second mark can never answer for the first's mask. */
-  const mask=svg.querySelector("mask"), was=mask ? mask.id : "", own=was+"-first-signin";
-  const html=was ? svg.outerHTML.split('id="'+was+'"').join('id="'+own+'"').split("url(#"+was+")").join("url(#"+own+")") : svg.outerHTML;
-  return '<div class="fs-mark" aria-hidden="true">'+html+'</div>';
-}
 /* Which control holds the focus inside the door, as a selector that finds it again after a repaint; "" where none does. */
 function doorFocusKey(el){
   const a=typeof document!=="undefined" ? document.activeElement : null;
@@ -718,7 +710,7 @@ const DOOR_AGAIN_GLYPH=DOOR_GLYPH+'<path d="M10.5 6.5h-4a2 2 0 0 0-2 2v10a2 2 0 
 const DOOR_COPY_GLYPH=DOOR_GLYPH+'<path class="tt-a" stroke-width="2.1" d="M8.5 8.15v-1.65a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-1.65"/><rect x="4.5" y="8.5" width="12" height="12" rx="2"/></svg>';
 function doorScreen(leftBody, rightInner, foot){
   return '<div class="fs-grid"><div class="fs-left"><div class="fs-left-in"><div class="fs-body">'
-    +firstSigninMarkHtml()+leftBody+'</div>'+(foot||"")+'</div></div>'
+    +logo.stillMarkHtml("fs-mark")+leftBody+'</div>'+(foot||"")+'</div></div>'
     +'<div class="fs-right"><div class="fs-right-in">'+rightInner+'</div></div></div>';
 }
 /* A plain browser build has no desk: the door says so, with the way out held inert (there is no host to save through). */
