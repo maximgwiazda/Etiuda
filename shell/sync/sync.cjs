@@ -785,10 +785,10 @@ function createStoreSync(o) {
     return out;
   }
   /* What waits here by the person's changes: the items this computer wrote that the relay has not taken, or the files that wait
-     where no item does. */
+     where no item does. Null where that cannot be told: the store never reached, or a file unreadable. */
   function waiting() {
     const left = unsent();
-    if (!left || !left.length) return [];
+    if (!left || !left.length) return left && [];
     const rt = state.rt, io = o.io(mirrorOf(rt)), rel = syncRel(o.me.id), bytes = io.read(rel);
     const doc = bytes ? syncRead(String(bytes), o.me.id) : null;
     const names = waitingItems(mirrorOf(rt) + ".sent.json", rel, bytes, (tookOf(rt) || {})[rel], state.before)

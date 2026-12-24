@@ -13733,19 +13733,22 @@ async function teamSendWithin(ms) {
   }
 }
 /* A PRESS OF SIGN OUT first sends what of the person's has not reached the team leader or their other computers, for SIGNOUT_SEND_MS at
-   most and only where there is a network. Where some still waits it signs nothing out and answers how many changes, for the page to ask.
+   most and only where there is a network. Where some still waits, or with sync on that cannot be told, it signs nothing out and answers
+   how many changes, `own` null where unknown, for the page to ask.
    A sign-out ordered from elsewhere, or a certificate that ended, does not come here and waits for nothing. */
 const SIGNOUT_SEND_MS = 6000;
 let signinOutPress = null, signinOutAsked = "";
 async function signinOutSends() {
   if (signinBusy || !signinState().held || signinAccountKept(signinState()) || resetOthersHere()) return null;
-  const sync = resetSyncOn() && storeMine() ? storeSyncOf() : null;
+  /* The person's switch, not the Reset's test: a computer that never reached the synced copy has it on too. */
+  const sync = storeMine() && storeView().on === true ? storeSyncOf() : null, left = () => (sync ? sync.unsent() : []);
   if (signinOnlineNow()) await Promise.all([
-    sync && (sync.unsent() || []).length ? storeSendWithin(SIGNOUT_SEND_MS) : null, /* plant:signout-sends */
+    sync && (left() === null || left().length) ? storeSendWithin(SIGNOUT_SEND_MS) : null, /* plant:signout-sends */
     teamWaiting().length ? teamSendWithin(SIGNOUT_SEND_MS) : null,
   ]);
-  const team = teamWaiting(), own = (sync ? sync.waiting() : []).filter(item => team.indexOf(item) < 0);
-  return team.length || own.length ? { team: team.length, own: own.length } : null; /* plant:signout-asks */
+  const team = teamWaiting(), waits = sync ? sync.waiting() : [];
+  const own = waits && waits.filter(item => team.indexOf(item) < 0);
+  return team.length || !own || own.length ? { team: team.length, own: own && own.length } : null; /* plant:signout-asks */
 }
 /* A second press is the same sign-out; `end` with nothing waiting signs out at once, for the send's end or the app's. An account no
    longer the one that pressed is left as it is. */

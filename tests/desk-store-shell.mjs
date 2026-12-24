@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 358;
+const EXPECTED = 359;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -94,7 +94,7 @@ function worldOf(o) {
   const opt = o || {};
   const R = S.relayEnv({ roots: K.ROOTS, limits: opt.limits });
   R.clock.now = Date.now();
-  const w = { R, grantDown: !!opt.grantDown, forms: [], keys: [], keyBodies: [], rev: 1, service: [], relay: [], pictures: [], sent: [], other: [], relayAt: [], file: null, codes: {} };
+  const w = { R, grantDown: !!opt.grantDown, relayDown: !!opt.relayDown, forms: [], keys: [], keyBodies: [], rev: 1, service: [], relay: [], pictures: [], sent: [], other: [], relayAt: [], file: null, codes: {} };
   const json = (status, o) => new Response(Buffer.from(JSON.stringify(o)), { status, headers: { "content-type": "application/json" } });
   w.fetch = async (url, init) => {
     const u = String(url), method = String(init && init.method || "GET"), headers = (init && init.headers) || {};
@@ -3873,6 +3873,23 @@ async function signoutAsksScene(src) {
     && !!res.second && res.second.own === 1 && !res.third && res.out, detail: brief(res) };
 }
 
+/* (so5) WHAT WAITS AND CANNOT BE COUNTED is asked about without a number, the synced copy never reached; sync off asks nothing. */
+async function signoutUnknownScene(src) {
+  const r = await renewScene(src, { relayDown: true }), T = r.shell.T, w = r.world;
+  T.patchDesk(JSON.stringify({ ePack: packText("a1") }));
+  const press = () => r.shell.ipc.handle["etiuda:signin-out"](PAGE_EVENT);
+  const first = await press();
+  const res = { first: (first && first.unsent) || null, held: !!T.signinState().held };
+  await T.storeSetNow("here");
+  const second = await press();
+  res.second = (second && second.unsent) || null;
+  res.out = !T.signinState().held;
+  w.relayDown = false;
+  const s = T.get().storeSyncing;
+  if (s) s.stop();
+  return { ok: !!res.first && res.first.team === 0 && res.first.own === null && res.held && !res.second && res.out, detail: brief(res) };
+}
+
 /* (sa13) THE DESK'S OWN FOLDER NEVER HOLDS TWO ACCOUNTS' CATALOGS: what A left in it before choosing another goes aside with the rest, B turning
    to it finds none of it, A back finds each catalog in its own folder, and a Reset by B leaves A's and takes B's. */
 async function ownFolderScene(src) {
@@ -5073,6 +5090,7 @@ const LEGS = [
   ["so2", signoutQuitScene, "a quit while a sign-out still sends finishes the sign-out at once, and the next start is signed out"],
   ["so3", signoutKeepsScene, "what a sign-out could not send stays for that account while another is seated, and its next sign-in here sends it"],
   ["so4", signoutAsksScene, "a Sign out whose send failed asks first with the number of changes that wait, a quit leaves the account signed in, and once they are sent nothing more is asked"],
+  ["so5", signoutUnknownScene, "with sync on and what waits unknown Sign out asks without a number, and with sync off it asks nothing"],
   ["rs6", offCopyScene, "sync turned off on the person's only computer keeps its work in reach: on again here as the same one place, on a new computer, and here after a Reset; where another holds everything, this one leaves the relay's list"],
   ["rs7", offUnreadScene, "a computer whose own place cannot be read, or whose catalog the other only names, stays on the relay's list as sync turns off"],
   ["rs10", comeBackScene, "a computer that left the relay's list and came back sends its place again, so with the other turned off a new one still finds everything"],
@@ -5265,8 +5283,9 @@ const PLANTS = [
   ["rs4", swap("  if (waits) return { ok: false, reason: \"unsent\", waits: waits }; /* plant:reset-hold */\n", ""), "the Reset going on at the first Confirm with something still waiting"],
   ["rs4", swap("  if (left === null || storeAsides(storeSeatedWho()).held || (held.indexOf(\"f:\") >= 0 && here.some(n => !isTheSample(path.join(raw, n))))) return \"unknown\"; /* plant:reset-unknown-waits */\n", ""), "not being able to tell taken as nothing waiting"],
   ["rs4", swap("  if (storeSyncing) await storeSyncing.send(Math.max(0, end - Date.now())); /* plant:reset-sends */\n", ""), "what waits not sent before it is judged"],
-  ["so1", swap("    sync && (sync.unsent() || []).length ? storeSendWithin(SIGNOUT_SEND_MS) : null, /* plant:signout-sends */\n", "    null,\n"), "a press of Sign out leaving what has not synced unsent"],
-  ["so4", swap("  return team.length || own.length ? { team: team.length, own: own.length } : null; /* plant:signout-asks */\n", "  return null;\n"), "a sign-out whose send failed asks nothing"],
+  ["so1", swap("    sync && (left() === null || left().length) ? storeSendWithin(SIGNOUT_SEND_MS) : null, /* plant:signout-sends */\n", "    null,\n"), "a press of Sign out leaving what has not synced unsent"],
+  ["so4", swap("  return team.length || !own || own.length ? { team: team.length, own: own && own.length } : null; /* plant:signout-asks */\n", "  return null;\n"), "a sign-out whose send failed asks nothing"],
+  ["so5", swap("  return team.length || !own || own.length ?", "  return team.length || (own && own.length) ?"), "an unknown count of what waits is taken for none"],
   ["so2", swap("  if (signinOutPress) signinOutPress.end(); /* plant:out-at-quit */\n", ""), "a quit while a sign-out sends cancels it"],
   ["rs4", swap("read === true && !!who && resetRead === who", "read === true"), "a Confirm taken as read though the shell said nothing of what waits"],
   ["rs6", swap(" return { said: \"stays\" }; /* plant:leave-judged */", " { /* plant:leave-judged */ }"), "sync turned off taking the only copy off the list"],
