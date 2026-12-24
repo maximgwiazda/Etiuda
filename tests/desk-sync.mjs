@@ -14,7 +14,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const { rowStand } = require("./store-keys-stand.cjs"); /* the person's row at the licence service, every computer's the same */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-sync-"));
-const EXPECTED = 108;
+const EXPECTED = 110;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -313,7 +313,7 @@ async function main() {
     a.down.on = false; b.down.on = false;
     await settle(a, b);
     const here = c => JSON.parse(c.desk.keys[L]).edits.c1;
-    const rows = () => a.sync().versions().map(v => [v.item === C1, JSON.parse(v.value)]);
+    const rows = () => a.sync().versions().map(v => [v.item === C1, JSON.parse(v.value), v.newer === true]);
     const press = async v => { w.R.clock.now += MIN; const took = !!v && a.sync().other(v.item, v.by, v.t); await settle(a, b); return took; };
     return { w, a, b, L, here, rows, press };
   }
@@ -325,9 +325,9 @@ async function main() {
     const again = await press(a.sync().versions()[0]);
     const back = { again, a: here(a), b: here(b), rows: rows() };
     const want = (x, y) => JSON.stringify([x, y]);
-    const ok = want(start.a, start.b) === want("newer", "newer") && JSON.stringify(start.rows) === '[[true,"older"]]'
-      && taken.took && want(taken.a, taken.b) === want("older", "older") && JSON.stringify(taken.rows) === '[[true,"newer"]]'
-      && back.again && want(back.a, back.b) === want("newer", "newer") && JSON.stringify(back.rows) === '[[true,"older"]]';
+    const ok = want(start.a, start.b) === want("newer", "newer") && JSON.stringify(start.rows) === '[[true,"older",false]]'
+      && taken.took && want(taken.a, taken.b) === want("older", "older") && JSON.stringify(taken.rows) === '[[true,"newer",true]]'
+      && back.again && want(back.a, back.b) === want("newer", "newer") && JSON.stringify(back.rows) === '[[true,"older",false]]';
     return { ok, detail: brief({ start, taken, back }) };
   }
   /* A copy gone offers nothing; a reply written again since the notice keeps the new words, whatever is pressed. */
@@ -342,6 +342,49 @@ async function main() {
     const late = { took: await press(v), a: here(a), b: here(b), rows: rows().length };
     const ok = !!v && gone.rows === 0 && !gone.took && gone.a === "newer" && !late.took && late.a === "written since" && late.b === "written since" && late.rows === 0;
     return { ok, detail: brief({ gone, late }) };
+  }
+  /* A reply and a whole catalog file, each changed on both computers offline. */
+  async function twoKept(name) {
+    const scene = await conflictOn(name), { w, a, b, L } = scene, F = "team.ec";
+    a.desk.files[F] = "{\"v\":\"first\"}";
+    await settle(a, b);
+    a.down.on = true; b.down.on = true;
+    w.R.clock.now += MIN;
+    a.desk.files[F] = "{\"v\":\"older\"}";
+    a.edit();
+    w.R.clock.now += MIN;
+    b.desk.files[F] = "{\"v\":\"newer\"}";
+    b.edit();
+    a.down.on = false; b.down.on = false;
+    await settle(a, b);
+    const all = a.sync().versions();
+    return Object.assign(scene, { F, card: all.find(v => v.item === "k:" + L + "#edits/c1"), file: all.find(v => v.item === "f:" + F) });
+  }
+  /* A version that gave way to one since written over, on either computer, is offered no more and its press is refused. */
+  async function overtakenScene() {
+    const { w, a, b, L, F, here, card, file } = await twoKept("c8m");
+    w.R.clock.now += MIN;
+    b.desk.keys[L] = JSON.stringify({ edits: { c1: "newest" } });
+    b.desk.files[F] = "{\"v\":\"newest\"}";
+    b.edit();
+    await settle(a, b);
+    const offered = a.sync().versions().length;
+    w.R.clock.now += MIN;
+    const took = [card, file].map(v => !!v && a.sync().other(v.item, v.by, v.t));
+    await settle(a, b);
+    const at = [here(a), here(b), a.desk.files[F], b.desk.files[F]];
+    const ok = !!card && !!file && offered === 0 && !took[0] && !took[1] && JSON.stringify(at) === JSON.stringify(["newest", "newest", "{\"v\":\"newest\"}", "{\"v\":\"newest\"}"]);
+    return { ok, detail: brief({ offered, took, at }) };
+  }
+  /* The notice closed marks what it drew and no other: none for an empty list, the drawn item alone for one. */
+  async function noticeSeenScene() {
+    const { a, card, file } = await twoKept("c8s");
+    a.sync().opened([]);
+    const none = a.sync().versions().length;
+    a.sync().opened([{ item: card.item, t: card.t }]);
+    const rest = a.sync().versions().map(v => v.item);
+    const ok = none === 2 && JSON.stringify(rest) === JSON.stringify([file.item]);
+    return { ok, detail: brief({ none, rest }) };
   }
   /* C8f: two computers offline change different cards of one catalog's layer, and one adds a card of its own: every change stands on both,
      the layer whole, and no version is kept, since no card was changed on both. */
@@ -1207,6 +1250,8 @@ async function main() {
     ["C8", bothScene, "the same edit and catalog changed on two computers offline: the later write in place on both and the earlier kept aside on both; one side's change and a setting's later write merge without a copy; a version chosen by its value alone is put in place and stands on both"],
     ["C8k", takeScene, "the version kept of a reply is taken by its record and stands on both computers, and the one it replaced is kept in its place, so a second press takes it back"],
     ["C8l", staleScene, "a kept version whose copy is gone is not offered, and one whose reply was written again since leaves the new words"],
+    ["C8m", overtakenScene, "a kept version whose reply or catalog file was changed again on another computer is offered no more, and a press on it writes nothing over the newer change"],
+    ["C8s", noticeSeenScene, "closing the notice marks as seen what it drew and nothing else"],
     ["C8f", fieldsScene, "different cards of one catalog changed on two computers offline, and a card added on one: every change stands on both and no version is kept"],
     ["C8h", hiddenScene, "a different card hidden on each computer offline: both end hidden on both with no version kept, and a card shown again on one is shown again on both"],
     ["C8o", ownScene, "an own card added on each computer offline: both kept on both with no version kept, and one deleted on one is gone from both"],

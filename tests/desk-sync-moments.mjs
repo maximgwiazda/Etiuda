@@ -4,8 +4,9 @@
  *
  * Headless Chrome on the built engine page and the shipped sample, under a stand-in host that answers the sign-in and the store's
  * view as the shell would (shell/sync/store.cjs storeRow), and keeps what was said; node for the shell's pure halves.
- *   c8p the conflict's notice names each reply the sync kept a version of, a button on each that takes it, a long name cut by a fade
- *   c8q from eight, six are named and the rest counted
+ *   c8p the conflict's notice names each reply the sync kept a version of, a button on each that takes it and then says which is in use, a long name cut by a fade
+ *   c8q every version kept has its line, in a list that scrolls
+ *   c8r a refused press, a removal, a catalog not loaded and what has no name each say so; the notice closed tells what it drew
  *   c9a the first sign-in that made the store: one bubble, from the account button, in the copywriter's words, asking nothing; told
  *       to the shell once; never again, after more views or after Dismiss
  *   c9b the same while the account panel is open: nothing until the panel closes, then the one bubble
@@ -48,7 +49,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 48;
+const EXPECTED = 49;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const STORE = path.join(E.ROOT, "shell", "sync", "store.cjs");
 const sha = f => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
@@ -82,10 +83,12 @@ async function boot({ lang = "en", theme = "light", page: name = "etiuda.html", 
       onSignin: fn => { window.__sgnTell = fn; },
       storeState: () => window.__st.view,
       storeSaid: () => { window.__st.said++; window.__st.view = Object.assign({}, window.__st.view, { say: "", aside: "" }); },
-      storeOpened: () => { window.__st.opened = (window.__st.opened || 0) + 1; },
+      storeOpened: drawn => { window.__st.opened = (window.__st.opened || 0) + 1; window.__st.drawn = drawn; },
+      catalogFiles: async () => window.__st.files || [],
       storeKept: () => JSON.parse(JSON.stringify(window.__st.kept || [])),
       /* The shell's answer to a press: the version it replaced is the one listed from now. */
-      storeOther: (item, by, t) => { (window.__st.others = window.__st.others || []).push([item, by, t]); (window.__st.kept || []).forEach(v => { if (v.item === item) v.t = t + 1; }); return true; },
+      storeOther: (item, by, t) => { (window.__st.others = window.__st.others || []).push([item, by, t]); if (window.__st.refuse) return false;
+        (window.__st.kept || []).forEach(v => { if (v.item === item) { v.t = t + 1; v.newer = !v.newer; } }); return true; },
       storeSet: async w => { window.__st.sets.push(w); return null; },
       openSetAside: async (...args) => { window.__st.openAsideCalls.push(args); return window.__st.openAsideResult; },
       signIn: async id => { window.__st.sets.push("signin:" + id); return null; },
@@ -525,50 +528,83 @@ async function main() {
     check(!bad.length, "c9s an aside start or kept shows no bubble and tells the shell it was handled (storeSaid called)", bad.length ? bad : undefined);
   }
 
-  /* c8p and c8q: the lines under the conflict's sentence, one for each reply, from the versions the shell lists. */
-  const noticeWith = async count => {
+  /* c8p, c8q and c8r: the lines under the conflict's sentence, from the versions the shell lists. */
+  const noticeOf = async (make, arg) => {
     const p = await boot({ view: Object.assign({}, ON, { line: "conflict" }) });
-    const names = await p.evaluate(n => {
-      const ids = cards.slice(0, n).map(c => c.id), at = "k:" + eLayer() + "Pack#";
-      window.__st.kept = ids.map((id, i) => ({ item: at + "overrides/" + id, by: "k-a", t: 10 + i, value: JSON.stringify({ en: "older" }) }));
-      findCard(ids[0]).t = "A title long enough to run well past the width that any bubble of this program is ever given on screen";
-      openSettings("account");
-      return ids.map(id => cardTitle(findCard(id)));
-    }, count);
+    const made = await p.evaluate("(" + make + ")(" + JSON.stringify(arg === undefined ? null : arg) + ")");
+    await p.evaluate(() => openSettings("account"));
     await sleep(120);
     await p.click('#setBody [data-sync-act="why"]');
     await sleep(350);
     const read = () => p.evaluate(() => {
       const b = document.getElementById("eSyncWhy");
       if (!b) return null;
-      return { names: [...b.querySelectorAll(".e-sync-name")].map(n => n.textContent), buttons: [...b.querySelectorAll("li button")].map(x => x.textContent),
-        more: (b.querySelector(".e-sync-more") || {}).textContent || "", cut: (b.querySelector(".e-sync-name") || { classList: { contains: () => false } }).classList.contains("is-cut"),
+      const ul = b.querySelector(".e-sync-kept");
+      return { head: b.querySelector("p").textContent, names: [...b.querySelectorAll(".e-sync-name")].map(n => n.textContent), buttons: [...b.querySelectorAll("li button")].map(x => x.textContent),
+        notes: [...b.querySelectorAll("li")].map(li => [...li.querySelectorAll(".e-sync-note")].map(n => n.textContent).join(" | ")),
+        cut: (b.querySelector(".e-sync-name") || { classList: { contains: () => false } }).classList.contains("is-cut"),
+        scrolls: !!ul && ul.scrollHeight > ul.clientHeight + 1, fades: !!ul && ul.classList.contains("eh-more"),
         others: window.__st.others || [], opened: window.__st.opened || 0 };
     });
-    return { p, names, read };
+    return { p, made, read };
   };
+  const replies = n => {
+    const ids = cards.slice(0, n).map(c => c.id), at = "k:" + eLayer() + "Pack#";
+    window.__st.kept = ids.map((id, i) => ({ item: at + "overrides/" + id, by: "k-a", t: 10 + i, value: JSON.stringify({ en: "older" }) }));
+    findCard(ids[0]).t = "A title long enough to run well past the width that any bubble of this program is ever given on screen";
+    return ids.map(id => cardTitle(findCard(id)));
+  };
+  const USE = "Use the other version", BACK = "Use the newer version", SAID = "Changed on two computers. The newer change is in use.";
   {
-    const { p, names, read } = await noticeWith(2);
+    const { p, made: names, read } = await noticeOf(String(replies), 2);
     const shown = await read();
-    let pressed = null, again = null;
+    let pressed = null, twice = null;
     if (shown && shown.buttons.length === 2) {
-      const press = () => p.click("#eSyncWhy li:nth-child(2) button");
-      await press(); await sleep(200); pressed = await read();
-      await press(); await sleep(200); again = await read();
+      const at = "#eSyncWhy li:nth-child(2) button";
+      await p.click(at); await sleep(200); pressed = await read();
+      await p.click(at, { count: 2 }); await sleep(200); twice = await read();
     }
     await p.close();
     const ts = o => (o ? o.others.map(x => x[2]).join() : "");
-    check(!!shown && JSON.stringify(shown.names) === JSON.stringify(names) && shown.buttons.join() === "Use the other version,Use the other version" && shown.cut
-      && ts(pressed) === "11" && ts(again) === "11,12" && again.names.length === 2,
-      "c8p the conflict's notice names each reply with its own button, a long name cut by a fade; a press takes that one's version and the line stays to take it back", { shown, pressed, again });
+    check(!!shown && JSON.stringify(shown.names) === JSON.stringify(names) && shown.buttons.join() === USE + "," + USE && shown.cut && shown.head.startsWith(SAID) && shown.notes.join("") === ""
+      && ts(pressed) === "11" && pressed.buttons.join() === USE + "," + BACK && pressed.notes[1] === "Older version in use" && pressed.notes[0] === "" && pressed.head === "Changed on two computers."
+      && ts(twice) === "11,12" && twice.buttons.join() === USE + "," + USE && twice.notes[1] === "" && twice.head.startsWith(SAID),
+      "c8p the conflict's notice names each reply with its own button, a long name cut by a fade; a press takes that one's version, the line says the older is in use and offers the newer; a double click presses once", { shown, pressed, twice });
   }
   {
-    const few = await noticeWith(7), seven = await few.read();
-    await few.p.close();
-    const many = await noticeWith(8), eight = await many.read();
+    const many = await noticeOf(String(replies), 14), got = await many.read();
     await many.p.close();
-    check(!!seven && seven.names.length === 7 && !seven.more && !!eight && eight.names.length === 6 && eight.more === "and 2 more",
-      "c8q seven replies are each named; of eight, six are named and two counted", { seven: seven && [seven.names.length, seven.more], eight: eight && [eight.names.length, eight.more] });
+    check(!!got && got.names.length === 14 && got.buttons.length === 14 && got.scrolls && got.fades,
+      "c8q fourteen replies each have their line and button, in a list that scrolls and fades while more is below", got && { names: got.names.length, buttons: got.buttons.length, scrolls: got.scrolls, fades: got.fades });
+  }
+  {
+    const { p, made, read } = await noticeOf(String(() => {
+      const c = cards[0], away = eNsFor("away-id");
+      window.__st.files = [{ id: "away-id", name: "billing.ec" }];
+      window.__st.kept = [
+        { item: "k:" + eLayer() + "Pack#custom[]" + c.id, by: "k-a", t: 1, value: null, removed: true },
+        { item: "k:" + away + "Pack#overrides/away-card", by: "k-a", t: 2, value: JSON.stringify(Object.assign({}, c, { id: "away-card" })) },
+        { item: "k:" + eLayer() + "LinksAside", by: "k-a", t: 3, value: "{}" },
+        { item: "k:" + eLayer() + "Pack#catIcons/x", by: "k-a", t: 4, value: "\"y\"" },
+      ];
+      return cardTitle(c);
+    }));
+    await sleep(200);
+    const shown = await read();
+    await p.evaluate(() => { window.__st.refuse = true; });
+    await p.click("#eSyncWhy li:nth-child(1) button"); await sleep(200);
+    const refused = await read();
+    await p.evaluate(() => { window.__st.kept = window.__st.kept.slice(1); });
+    await p.click("#eSyncWhy li:nth-child(1) button"); await sleep(200);
+    const gone = await read();
+    await p.keyboard.press("Escape"); await sleep(150);
+    const drawn = await p.evaluate(() => [...new Set((window.__st.drawn || []).map(v => v.t))].sort().join());
+    await p.close();
+    const NO = "The other version could not be used.", RM = "Using it removes the reply.";
+    check(!!shown && JSON.stringify(shown.names) === JSON.stringify([made, made, "Other changes"]) && JSON.stringify(shown.notes) === JSON.stringify([RM, "Catalog: billing.ec", ""]) && shown.buttons.length === 3
+      && refused.notes[0] === RM + " | " + NO && refused.buttons.length === 3 && refused.head.startsWith(SAID)
+      && gone.notes[0] === NO && gone.buttons.length === 2 && drawn === "1,2,3,4",
+      "c8r a removal says so, a reply of a catalog not loaded is named with its catalog, what has no name shares one line; a refused press says so; closing tells what was drawn", { shown, refused, gone, drawn });
   }
 
   /* c8o: the conflict's notice ends once opened and closed. Account painted with the row on, or with the conflict row painted and its reason not opened, tells
@@ -797,7 +833,7 @@ async function main() {
   }
   if (PLANTS_OFF) skip("p c8o the page's word that the conflict line was opened taken out turns c8o red");
   else {
-    const OPENED_PLANT = ['if (s.line === "conflict" && again !== true) syncOpened();', 'if (s.line === "conflict" && again !== true) void 0;'];
+    const OPENED_PLANT = ["syncOpened(syncDrawn);", "void 0;"];
     const n = PAGE.split(OPENED_PLANT[0]).length - 1;
     let detail = "the plant's anchor is there " + n + " times";
     if (n === 1) {

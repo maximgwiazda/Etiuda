@@ -337,7 +337,7 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   storeState: () => ipcRenderer.sendSync("etiuda:store-state"),
   storeSet: (what) => ipcRenderer.invoke("etiuda:store-set", String(what || "")),
   storeSaid: () => ipcRenderer.sendSync("etiuda:store-said"),
-  storeOpened: () => ipcRenderer.sendSync("etiuda:store-opened"),
+  storeOpened: drawn => ipcRenderer.sendSync("etiuda:store-opened", drawn),
   storeKept: () => ipcRenderer.sendSync("etiuda:store-kept"),
   storeOther: (item, by, t) => ipcRenderer.sendSync("etiuda:store-other", String(item), String(by), Number(t)),
   onStore: (fn) => ipcRenderer.on("etiuda:store", () => { try { fn(); } catch { /* the page has gone */ } }),

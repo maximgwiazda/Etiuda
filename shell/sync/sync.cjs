@@ -196,7 +196,10 @@ const unionSeen = (...es) => {
   return out;
 };
 
-/* ONE MERGE. `state` {ledger: {item: entry}, kept: [{item, by, t, h}]} is this computer's, kept between runs whatever store it
+/* The hash of what stands for `item` in `ledger`: null for a removal or nothing. */
+const standing = (ledger, item) => (ledger[item] ? ledger[item].h : null);
+
+/* ONE MERGE. `state` {ledger: {item: entry}, kept: [{item, by, t, h, gave}]} is this computer's, kept between runs whatever store it
    syncs to, so a computer that moves to another store carries every edit there. `local` its items now (localItems), `theirs` the
    other computers' sync files (syncRead) with fileOf(by, item) answering a catalog's text from their place. Answers {state, patch,
    copies, own}: patch {item: value, or null to remove} to apply here; copies the other side of each item both changed, to keep for
@@ -390,7 +393,7 @@ function mergeOnce(o) {
     ledger[item] = { h: null, by: me, t: Math.max(now, was.t + 1), seen: was.by === me ? Object.assign({}, was.seen) : unionSeen(was) };
     patch[item] = null;
   }
-  for (const c of copies) kept.push({ item: c.item, by: c.by, t: c.t, h: c.h });
+  for (const c of copies) kept.push({ item: c.item, by: c.by, t: c.t, h: c.h, gave: standing(ledger, c.item) }); /* `gave`: what it gave way to */
   for (const item of Object.keys(patch)) if (patch[item] === null && !has(local, item)) unseen.add(item); /* plant:unseen-taken */
   for (const item of [...unseen]) if (!ledger[item] || ledger[item].h !== null || ledger[item].by === me) unseen.delete(item);
   const after = Object.assign({}, local);
@@ -846,7 +849,7 @@ function createStoreSync(o) {
     const failed = o.apply(key ? { ["k:" + key]: layerText(after, key) } : { [item]: value }, replaced ? [replaced] : []); /* plant:choose-applied */
     if (Array.isArray(failed) && failed.length) return false;
     state = Object.assign({ rt: state.rt }, resolve(state, o.me.id, item, value, o.now()));
-    if (replaced) state.kept = state.kept.concat({ item, by: replaced.by, t: replaced.t, h: replaced.h, since: state.ledger[item].t });
+    if (replaced) state.kept = state.kept.concat({ item, by: replaced.by, t: replaced.t, h: replaced.h, since: state.ledger[item].t, gave: standing(state.ledger, item), back: replaced.back });
     o.save(state);
     merge();
     return true;
@@ -859,18 +862,19 @@ function createStoreSync(o) {
     if (k.h === null) return j.value === null ? null : undefined;
     return typeof j.value === "string" && sha(j.value) === k.h ? j.value : undefined;
   }
-  /* The versions kept that the person has not seen off, the latest of each item: {item, by, t, value}, a catalog's text left out. */
+  /* The versions kept that the person has not seen off and whose item still stands as what they gave way to, the latest of each item:
+     {item, by, t, value, removed, newer}, a catalog's text left out; `newer` where a press put it out of use for an older one. */
   function versions() {
     const out = new Map();
     for (const k of state.kept) {
-      if (k.opened || (out.has(k.item) && out.get(k.item).t > k.t)) continue;
+      if (k.opened || k.gave !== standing(state.ledger, k.item) || (out.has(k.item) && out.get(k.item).t > k.t)) continue; /* plant:kept-written-over */
       const value = keptValue(k);
-      if (value !== undefined) out.set(k.item, { item: k.item, by: k.by, t: k.t, value: k.item.startsWith("f:") ? null : value });
+      if (value !== undefined) out.set(k.item, { item: k.item, by: k.by, t: k.t, value: k.item.startsWith("f:") ? null : value, removed: k.h === null, newer: k.back === true });
     }
     return [...out.values()].sort((a, b) => (a.item < b.item ? -1 : 1));
   }
   /* The person takes a kept version: it is chosen over the one in use, which is kept in its place, so taking that one goes back. False
-     where the version has been let go, its copy does not read, or nothing could be put in place. */
+     where the version has been let go or written over, its copy does not read, or nothing could be put in place. */
   function other(item, by, t) {
     merge(); /* an edit made here a moment ago is recorded first, and lets go a version it stands over */
     const k = state.kept.find(x => x.item === item && x.by === by && x.t === t);
@@ -878,8 +882,9 @@ function createStoreSync(o) {
     const local = value === undefined ? null : o.local();
     if (!local || (typeof o.held === "function" && heldBy(o.held(), item))) return false;
     const now = has(local, item) ? local[item] : null, h = now === null ? null : sha(now), e = state.ledger[item];
+    if (h !== k.gave) return false; /* plant:press-written-over */
     const was = e && e.h === h ? e : { by: o.me.id, t: Math.floor(o.now()) - 1 };
-    return choose(item, value, { item, by: was.by, t: was.t, h, value: now });
+    return choose(item, value, { item, by: was.by, t: was.t, h, value: now, back: !k.back });
   }
   /* What a merge took from another computer and put on the desk, written over since by the page from a copy that never held it: each
      item's entry stands again as it stood before the take (`pre` {item: entry, or null for none}), so the next merge takes it again
@@ -913,10 +918,12 @@ function createStoreSync(o) {
     const whole = (i, e) => e.h === null || (i.startsWith("f:") ? list.some(q => { const f = io.read(fileRel(q.by, i)); return !!f && sha(f.toString("utf8")) === e.h; }) : typeof e.v === "string");
     return !!own && Object.keys(own.items).every(i => list.some(t => has(t.items, i) && (same(t.items[i], own.items[i]) || over(t.items[i], own.items[i])) && whole(i, t.items[i])));
   }
-  /* The person has opened the notice of the versions kept: each kept now is marked so, and only the desk counts it; the copies stay. */
-  function opened() {
-    if (!state.kept.some(k => !k.opened)) return false;
-    state = Object.assign({}, state, { kept: state.kept.map(k => (k.opened ? k : Object.assign({}, k, { opened: true }))) });
+  /* The person has closed the notice: what it drew (`drawn` [{item, t}]) and the earlier versions of those items are marked seen, and
+     nothing else is; the copies stay. */
+  function opened(drawn) {
+    const seen = k => !k.opened && (Array.isArray(drawn) ? drawn : []).some(d => d && d.item === k.item && d.t >= k.t); /* plant:seen-drawn */
+    if (!state.kept.some(seen)) return false;
+    state = Object.assign({}, state, { kept: state.kept.map(k => (seen(k) ? Object.assign({}, k, { opened: true }) : k)) });
     o.save(state);
     return true;
   }

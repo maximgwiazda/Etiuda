@@ -14687,8 +14687,8 @@ ipcMain.on("etiuda:store-said", (e) => { e.returnValue = null; if (fromEngine(e)
 /* The versions the conflict's notice names, and the person's press on one. */
 ipcMain.on("etiuda:store-kept", (e) => { e.returnValue = fromEngine(e) && storeSyncing ? storeSyncing.versions() : []; });
 ipcMain.on("etiuda:store-other", (e, item, by, t) => { e.returnValue = fromEngine(e) && storeTakeOther(item, by, t); });
-/* The person closed the conflict's notice: the versions kept so far are no longer counted, and stay where they are. */
-ipcMain.on("etiuda:store-opened", (e) => { e.returnValue = null; if (fromEngine(e) && storeSyncing) storeSyncing.opened(); });
+/* The person closed the conflict's notice: the versions it drew are no longer counted, and stay where they are. */
+ipcMain.on("etiuda:store-opened", (e, drawn) => { e.returnValue = null; if (fromEngine(e) && storeSyncing) storeSyncing.opened(drawn); });
 
 /* The folder for an earlier account's content is created under Previous account with a dated name. */
 
@@ -15786,7 +15786,7 @@ function storeTakeOther(item, by, t) {
   catch (e) { console.error("etiuda: the kept version could not be put in use - " + e.message); return false; }
 }
 /* What the Account row reads: how many versions are kept here whose notice the person has not opened (etiuda:store-opened). */
-function storeSyncView() { return { kept: storeSyncing ? storeSyncing.state().kept.filter(k => !k.opened).length : 0 }; } /* plant:store-kept-opened */
+function storeSyncView() { return { kept: storeSyncing ? storeSyncing.versions().length : 0 }; } /* plant:store-kept-opened */
 
 /* An IPC message is answered only for the engine's own top frame. Nothing else can reach these
    channels today, since navigation is refused and no other frame is created; this is the line
