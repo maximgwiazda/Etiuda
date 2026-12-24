@@ -24343,9 +24343,9 @@ What is typed here stays in this browser.`;
     el.setAttribute("data-side", "none");
     el.setAttribute("aria-labelledby", "eShareT");
     const rowsHtml2 = () => {
-      const q = query.trim().toLowerCase();
+      const q = foldAccents(query.trim());
       const listed = out.size ? mates.filter((x) => out.has(x.id) || selected.has(x.id)) : mates;
-      return listed.filter((x) => !q || x.name.toLowerCase().indexOf(q) >= 0).map((mate) => {
+      return listed.filter((x) => !q || foldAccents(x.name).indexOf(q) >= 0).map((mate) => {
         const came = out.get(mate.id), on = selected.has(mate.id);
         return '<button type="button" role="checkbox" class="e-share-row" aria-checked="' + on + '" data-mate="' + esc(mate.id) + '"' + (sending2 || came && came !== "failed" ? " disabled" : "") + '><i aria-hidden="true"></i><span class="e-share-av" aria-hidden="true">' + esc(initialsOf(mate.name)) + '</span><span class="e-share-who"><span class="e-share-name" data-i18n-skip>' + esc(mate.name) + "</span>" + (came ? "<small>" + esc(t(SHARE_SAID[came])) + "</small>" : "") + "</span></button>";
       }).join("") || "<p>" + esc(t("Nobody by this name")) + "</p>";
@@ -40403,6 +40403,7 @@ What is typed here stays in this browser.`;
     deskName: () => deskName,
     deskTakeNew: () => deskTakeNew,
     forgetLookEdits: () => forgetLookEdits,
+    lkOptions: () => lkOptions,
     openDeskLook: () => openDeskLook
   });
 
@@ -40781,8 +40782,8 @@ What is typed here stays in this browser.`;
   var lkDrag = null;
   var lkDragged = false;
   function lkOptions(hers, it, q) {
-    const h = cardIn(hers, it.id), hc = herCat(hers, h ? h.c : ""), want = String(q || "").trim().toLowerCase();
-    const fits = (n) => !want || String(n).toLowerCase().indexOf(want) > -1;
+    const h = cardIn(hers, it.id), hc = herCat(hers, h ? h.c : ""), want = foldAccents(String(q || "").trim());
+    const fits = (n) => !want || foldAccents(n).indexOf(want) > -1;
     const mine = catOrder.filter((k) => CATS[k] && fits(CATS[k])).map((k) => ({ to: k, name: deskCatName(k) }));
     return herCatHere(hc) ? mine : mine.concat(fits(hc.name) ? [{ to: "", name: hc.name, add: true }] : []);
   }
@@ -43334,6 +43335,7 @@ What is typed here stays in this browser.`;
     CARD_KIND: () => CARD_KIND,
     ensureCustomCat: () => ensureCustomCat,
     hideCard: () => hideCard,
+    meFindScenario: () => meFindScenario,
     openCardEditor: () => openCardEditor,
     syncAddFab: () => syncAddFab
   });
@@ -43720,11 +43722,11 @@ What is typed here stays in this browser.`;
   function meFindScenario(root) {
     const box = edScopeEl(root, "meIntents"), find = edScopeEl(root, "meFindScn");
     if (!box || !find) return;
-    const q = String(find.value || "").trim().toLowerCase();
+    const q = foldAccents(String(find.value || "").trim());
     let shownRows = 0;
     box.querySelectorAll(".me-tick").forEach((row2) => {
       const name = row2.querySelector(".ip-t");
-      row2.hidden = !!q && !String(name ? name.textContent : "").toLowerCase().includes(q);
+      row2.hidden = !!q && !foldAccents(name ? name.textContent : "").includes(q);
       if (!row2.hidden) shownRows++;
     });
     const none = edScopeEl(root, "meNoScn");

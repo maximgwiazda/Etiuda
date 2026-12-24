@@ -12,6 +12,7 @@ import { eDeskFlush, eSaveTrouble } from "./storage.js";
 import { hooks } from "./hooks.js";
 import { pack, savePack, packSnapshot, packUndoFor } from "./pack.js";
 import { CONTENT_LANGS, CATS } from "./content-model.js";
+import { foldAccents } from "./words.js";
 import { catMarkHtml } from "./cat-identity.js";
 import { escFilled, fill } from "./intent-text.js";
 import { ICON_LINT_WARNING } from "./icons.js";
@@ -157,9 +158,9 @@ function sharePressed(id, fallbackOrigin){
   el.setAttribute("aria-labelledby","eShareT");
 
   const rowsHtml=()=>{
-    const q=query.trim().toLowerCase();
+    const q=foldAccents(query.trim());
     const listed=out.size ? mates.filter(x=>out.has(x.id) || selected.has(x.id)) : mates;
-    return listed.filter(x=>!q || x.name.toLowerCase().indexOf(q)>=0).map(mate=>{
+    return listed.filter(x=>!q || foldAccents(x.name).indexOf(q)>=0).map(mate=>{
       const came=out.get(mate.id), on=selected.has(mate.id);
       return '<button type="button" role="checkbox" class="e-share-row" aria-checked="'+on+'" data-mate="'+esc(mate.id)+'"'
         +(sending || (came && came!=="failed") ? " disabled" : "")+'><i aria-hidden="true"></i>'

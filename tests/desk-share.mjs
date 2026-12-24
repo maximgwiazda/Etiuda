@@ -20,7 +20,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 54;
+const EXPECTED = 55;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -787,6 +787,38 @@ try {
     await sleep(200);
     const pressed = await p.evaluate(() => ({ bub: !!document.querySelector(".e-share-in-bub:not(.e-gone)"), account: !!document.getElementById("signinPanel") }));
     check(!pressed.bub && pressed.account, "1013ab a press on the button while the reply is up closes it and opens the account", pressed);
+    await closePage(p);
+  }
+
+  /* The three name filters fold accents, as the search does: a plain "lukasz" or "lodz" finds the name written with its letters. */
+  {
+    const p = await boot(url, { onTeam: true });
+    await p.evaluate((shelf) => {
+      pack.custom.push({ id: "u:own-fold", c: shelf, t: "Own", en: "Own body." });
+      savePack();
+      rebuildCards();
+      for (let i = 0; i < 6; i++) window.__shareState.teammates.push({ id: "k-" + String(i + 4).repeat(16), name: i ? "Mate " + i : "Łukasz Żak" });
+      const st = Object.assign({}, window.__shareState);
+      window.__joinCb({ sealed: null, join: null, leads: [], share: st });
+    }, FIRST_SHELF);
+    await p.hover('.card[data-id="u:own-fold"]');
+    await p.click('.card[data-id="u:own-fold"] .cacts button[data-act="share"]');
+    await p.waitForSelector(".e-share-find", { timeout: 5000 });
+    await p.type(".e-share-find", "lukasz");
+    const got = await p.evaluate(() => {
+      const mates = [...document.querySelectorAll(".e-share-name")].map((n) => n.textContent);
+      const root = document.createElement("div");
+      root.innerHTML = '<input id="meFindScn" value="lodz"><div id="meIntents"><label class="me-tick"><span class="ip-t">Łódź</span></label></div><p id="meNoScn" hidden></p>';
+      meFindScenario(root);
+      CATS.zzfold = "Łódź";
+      catOrder.push("zzfold");
+      const cats = lkOptions({ cards: [], categories: {} }, { id: "none" }, "lodz").map((o) => o.to);
+      catOrder.pop();
+      delete CATS.zzfold;
+      return { mates, scenario: !root.querySelector(".me-tick").hidden, cats };
+    });
+    check(got.mates.join() === "Łukasz Żak" && got.scenario && got.cats.indexOf("zzfold") >= 0,
+      "the teammate, scenario and category filters find a name by its letters without their accents", got);
     await closePage(p);
   }
 
