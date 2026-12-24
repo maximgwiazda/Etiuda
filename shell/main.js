@@ -16618,7 +16618,7 @@ function keepOrgRows(rows) {
   for (const r of Array.isArray(rows) ? rows : []) {
     if (!r || typeof r.text !== "string" || (r.surface !== "card" && r.surface !== "intent")) continue;
     const k = r.surface + ":" + String(r.id);
-    by.set(k, by.has(k) ? by.get(k) + " / " + r.text : r.text);
+    if (by.has(k)) by.get(k).push(r.text); else by.set(k, [r.text]); /* a language each, cut apart (desk-ai.cjs) */
   }
   orgRows = by;
   orgSearchAsked = "";
