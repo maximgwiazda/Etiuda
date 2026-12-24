@@ -286,7 +286,7 @@ try {
       s.id = "themeTestStyle";
       document.head.appendChild(s);
     }
-    s.textContent = "#dotField, .dotfield, .brand-tile, .brand-fifth { display: none !important; }";
+    s.textContent = "#dotField, .dotfield, .brand-tile { display: none !important; }";
   });
   await page.waitForFunction(() => document.getAnimations().length === 0, { timeout: 30000 });
   const dotFieldOff = await runPaces("Dot field off");

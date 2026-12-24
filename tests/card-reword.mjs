@@ -39,7 +39,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHOTS = process.env.CARD_SHOTS || "";
-const EXPECTED = 40;
+const EXPECTED = 41;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -640,18 +640,43 @@ try {
     await p.close();
   }
 
+  /* cr18: each language of a reply holds its own unsaved paraphrase. */
+  {
+    const p = await desk({});
+    /* The card repaints when the machine lets it: the wait is for the paraphrase expected, three seconds at most. */
+    const face = async (l, want) => { await p.evaluate(l => window.setLang(l), l);
+      for (let k = 0; ; k++) { await sleep(200); const f = await cardFace(p, PLAIN);
+        const now = !!(f && f.on) && ["Zephyrquill", "Wrzosopis"].filter(w => f.text.indexOf(w) > -1).join() || "none";
+        if (now === want || k === 14) return now; } };
+    await openMenu(p, PLAIN);
+    await press(p, "shorter", { ok: true, text: rewordOf(await raw(p, PLAIN)) });
+    const seen = { en: await face("en", MARK) };
+    await p.evaluate(() => window.setLang("pl"));
+    /* the list repaints when the machine lets it: the card pressed next is one that has stood for 400 ms */
+    await p.evaluate(async () => { let was = null, n = 0; for (let k = 0; k < 40 && n < 4; k++) { await new Promise(r => setTimeout(r, 100)); const c = document.querySelector("#list .card"); n = c && c === was ? n + 1 : 0; was = c; } });
+    const plBody = await p.evaluate(id => window.findCard(id).pl, PLAIN);
+    await openMenu(p, PLAIN);
+    await press(p, "shorter", { ok: true, text: "Wrzosopis " + plBody });
+    seen.pl = await face("pl", "Wrzosopis");
+    seen.enAfter = await face("en", MARK);
+    seen.plAfter = await face("pl", "Wrzosopis");
+    check(JSON.stringify(seen) === JSON.stringify({ en: MARK, pl: "Wrzosopis", enAfter: MARK, plAfter: "Wrzosopis" }),
+      "cr18 a paraphrase in the other language leaves the first one standing, each shown in its own", seen);
+    await p.close();
+  }
+
   /* cr10 the plants, on copies of the built page */
   const plants = [
     ["names", "if (!String(to || \"\").trim() || rewordTokens(from) !== rewordTokens(to)) return false;", "if (!String(to || \"\").trim()) return false;"],
     ["parts", "    if (a.length !== b.length) return false;\n", "\n"],
     ["filled", "const L = cardLang(m), from = cardText(m, \"body\", L);", "const L = cardLang(m), from = fill(cardText(m, \"body\", L), m, false, L);"],
-    ["stored", "rwKept.set(rwAt(id, conv), Object.assign({}, r, { n: ++rewordN }));", "rwKept.set(rwAt(id, conv), Object.assign({}, r, { n: ++rewordN })); lsSet(\"eRewordPlant\", JSON.stringify(r));"],
+    ["stored", "rwKept.set(rwAt(id, conv, r.L), Object.assign({}, r, { n: ++rewordN }));", "rwKept.set(rwAt(id, conv, r.L), Object.assign({}, r, { n: ++rewordN })); lsSet(\"eRewordPlant\", JSON.stringify(r));"],
     ["patched", "(it.rw ? \" rw-on\" : \"\")", "\"\""],
     ["rim", ":root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}", ""],
     ["words", "[\"The paraphrasing service did not answer.\", true]", "[\"No answer.\", true]"],
     ["line", "choiceHtml(m, _L) + rewordLineHtml(m)", "choiceHtml(m, _L)"],
-    ["natural", "[\"natural\", \"More natural\"], ", ""],
-    ["compass", "[\"compassionate\", \"More compassionate\"], ", ""],
+    ["natural", "[\"natural\", \"More natural\", \"Making it more natural…\"],", ""],
+    ["compass", "[\"compassionate\", \"More compassionate\", \"Making it more compassionate…\"],", ""],
     ["held", ",.card:has([data-act=reword][aria-expanded=true])>.chead .cacts", ""],
   ];
   for (const [name, from, to] of plants) {

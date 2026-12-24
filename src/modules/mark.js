@@ -43,9 +43,16 @@ function copy(text,msg,stamped,took){
   noteCopy();
   const tab=getActiveTabId();
   const done=()=>{ if(took) took(tab); toast(msg,0,false,stamped); };
-  if(navigator.clipboard && window.isSecureContext){
+  const h=eHost();
+  /* In the desktop app the shell writes and reads back: the page's own write can fail without a word. */
+  if(h && typeof h.copyText==="function") h.copyText(text).then(ok=>{ if(ok) done(); else if(ok!==null) refused(); }, refused); // null: a newer copy ended this one
+  else if(navigator.clipboard && window.isSecureContext){
     navigator.clipboard.writeText(text).then(done,()=>fallback(text,done));
   } else fallback(text,done);
+}
+function refused(){
+  toast(eHost() ? t("Selecting the text on the reply and pressing Ctrl+C copies this one; the clipboard would not take it just now.")
+    : t("Selecting the text on the reply and pressing Ctrl+C copies this one; the browser kept the clipboard closed."),TOAST_HAND_MS);
 }
 function fallback(text,cb){
   const ta=document.createElement("textarea");
@@ -56,8 +63,7 @@ function fallback(text,cb){
   try{ ok=document.execCommand("copy")===true; }catch(e){}
   ta.remove();
   if(ok) cb();
-  else toast(eHost() ? t("Selecting the text on the reply and pressing Ctrl+C copies this one; the clipboard would not take it just now.")
-    : t("Selecting the text on the reply and pressing Ctrl+C copies this one; the browser kept the clipboard closed."),TOAST_HAND_MS);
+  else refused();
 }
 function setEntrySel(id, vi, opts){
   opts=opts||{};

@@ -7,7 +7,7 @@ import { catalogLoaded } from "./catalog-boot.js";
 import { agentName } from "./agent.js";
 import { catalogToV2, v2SignedBytes, v2CatKey } from "./catalog-v2.js";
 import { STARTER_CATS, CATS, intentArr, intentFieldKey, intentCount, catalogLangs, CONTENT_LANGS, tagChangedAt } from "./content-model.js";
-import { eHost, eCatalogTaken, eCatalogDeclined, eHasCatalogPicker, ePickCatalogFile, eHasCatalogSaver, eSaveCatalogFile, eHasOwnSaver, eSaveOwnFiles, eLoadedCatalogFile, eHasBranch, eBranchIdentity, eWriteBranch } from "./host.js";
+import { eHost, eCatalogTaken, eCatalogDeclined, eHasCatalogPicker, ePickCatalogFile, eHasCatalogSaver, eSaveCatalogFile, eHasOwnSaver, eSaveOwnFiles, eLoadedCatalogFile, eHasBranch, eBranchIdentity, eWriteBranch, eUnlisted } from "./host.js";
 import { CAT_LABELS_PL, CAT_LABELS_BY_LANG } from "./icons.js";
 import { fill } from "./intent-text.js";
 import { cardToExportPlain } from "./macros-json.js";
@@ -605,12 +605,17 @@ function keptWrite(all){
   const s=JSON.stringify(all);
   return lsSet(KEPT_KEY,s,true) && lsGet(KEPT_KEY)===s;
 }
+/* True where the catalog in use came from a file the Library no longer lists, as on a team, whose folder is listed alone; never for an untouched sample. */
+function fileUnlisted(){
+  const held=storedCatalog();
+  return !!(held && held.id && nsGet("CatalogFile") && eUnlisted(String(held.id))) && !(nsGet("Sample")==="1" && sampleUntouched());
+}
 /* The catalog in use, kept before another takes its place: true where nothing needs keeping or it is kept, false where it could not be.
-   A file's name is no reason to keep nothing where its folder is no longer the one listed: at an order's take-over (`always`), and once
+   A file's name is a reason to keep nothing only while the Library lists the file, and not at an order's take-over (`always`) or once
    the desk was taken off a team. */
 function keepOutgoing(always){
   const held=storedCatalog(), id=held ? String(held.id||"") : "", keep=always===true || teamLeads().some(l=>l.removed || l.off);
-  if(!id || (nsGet("CatalogFile") && !keep)) return true; /* plant:kept-decide */
+  if(!id || (nsGet("CatalogFile") && !keep && !fileUnlisted())) return true; /* plant:kept-decide */
   const off=heldOff(), all=keptStore();
   if(!all) return false;
   const left=off || (all[id] && all[id].left);
@@ -1181,6 +1186,7 @@ async function saveOwnWork(){
 export {
   heldOff,
   keepOutgoing,
+  fileUnlisted,
   wireCatalogDrop,
   catalogMacroCount,
   catalogIntentCount,

@@ -24,7 +24,7 @@ import { CONTENT_LANGS, intentCount, nextContentLang } from "./content-model.js"
 import { intentIdAt, intentIdxOfId, intentIsAway } from "./intent-id.js";
 import { pickIntent } from "./intent-pick.js";
 import { buildSuggestModel } from "./clip-suggest.js";
-import { activeTabName, frontConversation, stepConversation, withConversation } from "./tabs.js";
+import { activeConv, activeTabName, frontConversation, getActiveTabId, stepConversation, withConversation } from "./tabs.js";
 import { tourHeardPick, tourPickBubble, tourPickGo } from "./tour.js";
 import { hooks } from "./hooks.js";
 import { dockNow } from "./next-dock.js";
@@ -249,6 +249,7 @@ function pickWords(){
           empty:wholeThingEmpty() ? t("Etiuda Desk is ready for its first replies.") : t("Nothing here yet."),
           who:t("Etiuda fills the reply in for this conversation"),
           langTitle:t("Click to switch replies to the next language"),
+          refused:t("Selecting the text on the reply and pressing Ctrl+C copies this one; the clipboard would not take it just now."),
           keyCopy:t("{KEY} takes it"), keyOther:other ? t("{KEY}: {LANG}").split("{LANG}").join(other) : "",
           keyClose:t("{KEY} closes"), pasted:t("Pasted"), copied:t("Copied, press Ctrl+V"),
           selected:t("The words you selected. Type to change them."),
@@ -271,8 +272,8 @@ function pickWords(){
           rwModel:t("The organisation's model is no longer set, so nothing was sent. Your words are as you wrote them."),
           rwUnavail:t("Paraphrasing and translation are not available just now, so nothing was sent. Your words are as you wrote them.")};
 }
-/* THE TEXT THE DESK'S OWN COPY WOULD MAKE, counted as the desk counts a copy: the fill of the block
-   in the card's language, for the chat tab in front. The shell writes it to the clipboard. A reply
+/* THE TEXT THE DESK'S OWN COPY WOULD MAKE, the fill of the block in the card's language for the chat tab in front, with `took`, what
+   the shell hands back once the clipboard holds the text, and only then is the copy counted (pickTook). A reply
    signing with a name never given, or naming a role with none chosen, is handed back as `ask`, since the question needs the desk. `other` is the desk's
    Shift+Enter: the next language, at the same block or its last where that language has fewer (copyEntrySel). */
 function pickBlocks(m,other){
@@ -313,19 +314,25 @@ function pickCopy(id,vi,other,of,mark){
   if(!ps.length) return {say:t("No {LANG} version for this reply").replace("{LANG}",l.toUpperCase())};
   if(vi<0) return null;
   if(wantsAgentName(ps[vi]) || wantsRole(ps[vi])) return pickAskFor(m,vi,other,of);
-  let text=null, refused="";
+  let text=null, took=null, refused="";
   withAgentName(ps[vi],()=>{
     const r=underSuggestion(of,()=>fillForCopy(ps[vi],m,l));
     if(r==null) return;
     if(r.gap){ refused=r.gap; return; }
     text=r.text;
-    bumpUseCount(m.id,l,vi);
-    eNoteRecent(m.id,vi);
-    noteCopy();
+    took={id:m.id, l:l, vi:vi, tab:getActiveTabId()};
   },null);
   /* The gender is set in the desk's window, as the role is, so the refusal is said there. */
   if(refused) return refused==="gender" ? pickAskFor(m,vi,other,of) : {say:notReadyMsg(m,refused,l)};
-  return text==null ? null : {text:text};
+  return text==null ? null : {text:text, took:took};
+}
+/* The copy the picker made, counted: its clipboard holds it. */
+function pickTook(a){
+  if(!findCard(String(a.id))) return null;
+  bumpUseCount(a.id,a.l,a.vi|0,a.tab);
+  eNoteRecent(a.id,a.vi);
+  noteCopy();
+  return {ok:1};
 }
 /* In the desk's window, which the shell has just focused: the desk's own question, then its own copy. */
 function pickAsk(id,vi,other,of){
@@ -456,7 +463,7 @@ function pickOp(op,a){
     try{ tourHeardPick(); }catch(e){}
     const paxVal=pickDeskPax();
     const curEpoch = suggestEpoch();
-    const out=Object.assign({look:pickLook(), words:pickWords(), chords:pickChords(), last:pickLastRow(), who:activeTabName(), name:paxVal, lang:lang, langs:CONTENT_LANGS.length, picked:intentIdxs.map(i=>intentIdAt(i)), epoch:curEpoch, ai:eAiOn()}, pickFound(""));
+    const out=Object.assign({look:pickLook(), words:pickWords(), chords:pickChords(), last:pickLastRow(), who:activeTabName(), conv:activeConv(), name:paxVal, lang:lang, langs:CONTENT_LANGS.length, picked:intentIdxs.map(i=>intentIdAt(i)), epoch:curEpoch, ai:eAiOn()}, pickFound(""));
     const tour=tourPickBubble();
     if(tour) out.tour=tour;
     if(a.profiles || (a.epoch !== undefined && a.epoch !== curEpoch)){
@@ -486,7 +493,7 @@ function pickOp(op,a){
     if(!isSelected){ bumpSuggest(pack); saveStats(); }
     const paxVal=pickDeskPax();
     const picked=intentIdxs.map(i=>intentIdAt(i));
-    return withIndex(Object.assign({who:activeTabName(), name:paxVal, lang:lang, langs:CONTENT_LANGS.length, last:pickLastRow(), picked:picked}, pickFound("")), "");
+    return withIndex(Object.assign({who:activeTabName(), conv:activeConv(), name:paxVal, lang:lang, langs:CONTENT_LANGS.length, last:pickLastRow(), picked:picked}, pickFound("")), "");
   }
   /* THE REPLIES OF A SUGGESTION, LOOKED AT AND NOT TAKEN: the rows the window would show once it were taken, found
      with the intent borrowed for the length of the lookup and given back as it was. Nothing is picked, selected,
@@ -498,24 +505,25 @@ function pickOp(op,a){
   }
   if(op==="tab"){
     const paxVal=pickDeskPax();
-    const out=Object.assign({words:pickWords(), who:activeTabName(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound(""));
+    const out=Object.assign({words:pickWords(), who:activeTabName(), conv:activeConv(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound(""));
     if(a.id==="tabNew") out.fresh=true;
     return withIndex(out, "");
   }
   if(op==="who"){
     const paxVal=pickDeskPax(String(a.name==null?"":a.name));
-    return withIndex(Object.assign({who:activeTabName(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound(a.q)), a.q);
+    return withIndex(Object.assign({who:activeTabName(), conv:activeConv(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound(a.q)), a.q);
   }
   if(op==="lang"){
     if(CONTENT_LANGS.length>1) setLang(nextContentLang(lang));
     const paxVal=pickDeskPax();
-    return withIndex(Object.assign({words:pickWords(), who:activeTabName(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound("")), "");
+    return withIndex(Object.assign({words:pickWords(), who:activeTabName(), conv:activeConv(), name:paxVal, last:pickLastRow(), lang:lang, langs:CONTENT_LANGS.length}, pickFound("")), "");
   }
   if(op==="tour"){ try{ tourPickGo(String(a.go||"")); }catch(e){} return {ok:1}; }
   if(op==="find") return pickFound(a.q);
   /* The main search, asked by the shell for the head of its list and then given an order of it. */
   if(op==="search-shortlist") return searchShortlist(String(a.q==null?"":a.q));
   if(op==="search-reorder") return searchReorder(a);
+  if(op==="took") return pickTook(a);
   if(op==="copy"){
     if(!a.last) return pickCopy(a.id,a.vi,a.other,a.of,a.mark);
     const r=eLastRecent()||{};

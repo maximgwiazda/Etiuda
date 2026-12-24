@@ -7,9 +7,10 @@ import { $ as $dom } from "./dom.js";
 const $=s=>typeof document==="undefined" ? null : $dom(s);
 import { eHost } from "./host.js";
 import { esc } from "./esc.js";
+import { logo } from "./the-logo.js";
 import { t, uiLang, dateWords, hugDottedGround } from "./ui-lang.js";
 import { agentName, accountName, accountAddress } from "./agent.js";
-import { teamLeads, teamNameOf, teamDefaultName, teamSaid, isDefaultName, openTeamBubble, openInviteConfirm, leavesSaid, ownLeavesSaid } from "./team-join.js";
+import { teamLeads, teamNameOf, teamDefaultName, teamSaid, isDefaultName, openTeamBubble, openInviteConfirm, leavesSaid, ownLeavesSaid, keepsOwnCatalog } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
@@ -263,15 +264,6 @@ function tellFirstSigninClosed(){
   tabsRemovedSay();
 }
 function firstSigninOpenNow(){ return !!firstSigninOpen; }
-function firstSigninMarkHtml(){
-  const svg=typeof document!=="undefined" ? document.querySelector(".brand-tile svg") : null;
-  if(!svg) return "";
-  /* The header's mark under a mask id of its own. The header's id is read from its mask and never written here, so the
-     page holds that id once (tests/mark-layout.mjs counts it), and a second mark can never answer for the first's mask. */
-  const mask=svg.querySelector("mask"), was=mask ? mask.id : "", own=was+"-first-signin";
-  const html=was ? svg.outerHTML.split('id="'+was+'"').join('id="'+own+'"').split("url(#"+was+")").join("url(#"+own+")") : svg.outerHTML;
-  return '<div class="fs-mark" aria-hidden="true">'+html+'</div>';
-}
 /* Which control holds the focus inside the door, as a selector that finds it again after a repaint; "" where none does. */
 function doorFocusKey(el){
   const a=typeof document!=="undefined" ? document.activeElement : null;
@@ -477,6 +469,7 @@ function signinSay(reason, v, p){
         : [t("No seat is free on the organisation's licence just now."), t("Signed in. This computer takes a seat automatically when one is free.")];
     case "asklead":
       return [t("The organisation's Etiuda licence gives a seat to each person its team leaders add."),
+        signinManaged(v) && keepsOwnCatalog() ? t("Signed in. No team has accepted this account yet. Once a team leader accepts it, Etiuda Desk asks whether to load the team's catalog.") :
         signinManaged(v) ? t("Signed in. No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.") /* plant:asklead-line-managed */
           : t("The team leader invites this account by its email address. The invitation appears here.")];
     case "nolicence":
@@ -684,6 +677,7 @@ function doorBandState(v){
 let signinCheckState="", signinCheckTimer=0;
 const SIGNIN_CHECK_SHOWN_MS=700, SIGNIN_CHECKED_MS=4000;
 function signinCheckWords(act, label){
+  if(act==="out") return signinOutBusy ? t("Signing out…") : label;
   return act==="check" ? (signinCheckState==="busy" ? t("Checking…") : signinCheckState==="done" ? t("Checked") : label) : label;
 }
 function signinCheckSet(state){
@@ -718,7 +712,7 @@ const DOOR_AGAIN_GLYPH=DOOR_GLYPH+'<path d="M10.5 6.5h-4a2 2 0 0 0-2 2v10a2 2 0 
 const DOOR_COPY_GLYPH=DOOR_GLYPH+'<path class="tt-a" stroke-width="2.1" d="M8.5 8.15v-1.65a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-1.65"/><rect x="4.5" y="8.5" width="12" height="12" rx="2"/></svg>';
 function doorScreen(leftBody, rightInner, foot){
   return '<div class="fs-grid"><div class="fs-left"><div class="fs-left-in"><div class="fs-body">'
-    +firstSigninMarkHtml()+leftBody+'</div>'+(foot||"")+'</div></div>'
+    +logo.stillMarkHtml("fs-mark")+leftBody+'</div>'+(foot||"")+'</div></div>'
     +'<div class="fs-right"><div class="fs-right-in">'+rightInner+'</div></div></div>';
 }
 /* A plain browser build has no desk: the door says so, with the way out held inert (there is no host to save through). */
@@ -743,7 +737,8 @@ function doorPoints(v){
   return [t("The sign-in is checked at etiuda.dev."),
     t("The licence's owner and administrators, and the leader of a team this account joins or asks to join, see its name, email address and picture. Other team leaders and people on the same team see the name only."),
     t("If the account has no licence, signing in starts a 14-day trial."),
-    t("A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically.")];
+    keepsOwnCatalog() ? t("A team leader's invitation appears here. If the account is already on a team, Etiuda Desk asks whether to load its catalog.")
+      : t("A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically.")];
 }
 function doorMoreLabel(open){ return esc(open ? t("Show less") : t("What signing in does"))+(open ? DOOR_LESS_GLYPH : DOOR_MORE_GLYPH); }
 function doorLeftFirst(v){
@@ -1343,6 +1338,23 @@ function signinCopied(btn){
   clearTimeout(btn.sgnCopied);
   btn.sgnCopied=setTimeout(()=>btn.classList.remove("sgn-done"), SIGNIN_COPIED_MS);
 }
+/* SIGN OUT may first send what has not synced: its label says so while the shell is at it, and a second press does nothing. */
+let signinOutBusy=false;
+function signinOutRepaint(){
+  if(signinOpen) paintSigninPanel();
+  signinTell();
+}
+function signinOutPress(){
+  if(signinOutBusy) return;
+  signinOutBusy=true;
+  signinOutRepaint();
+  try{ eDeskFlush(); }catch(e){}
+  signinCall("signinOut").then(v=>{
+    signinOutBusy=false;
+    if(v) signinChanged(v, false);
+    signinOutRepaint();
+  });
+}
 /* One act of the door or of Account, by its data-signin-act; `btn` the button pressed. */
 function signinAct(act, btn){
   signinDoorRefused=false;
@@ -1388,7 +1400,7 @@ function signinAct(act, btn){
   if(act==="stop"){ signinCall("signinStop"); return; }
   if(act==="again"){ signinCall("signinAgain"); return; }
   if(act==="check"){ signinCheckPress(); return; }
-  if(act==="out"){ signinCall("signinOut").then(v=>{ if(v) signinChanged(v, false); }); return; }
+  if(act==="out"){ signinOutPress(); return; }
   if(act==="door"){
     const n=Number(btn && btn.getAttribute ? btn.getAttribute("data-signin-door") : NaN);
     if(!Number.isInteger(n)) return;

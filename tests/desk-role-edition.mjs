@@ -17,6 +17,7 @@
  *       name, a search typed or a pick (a role alone is none), and no screen is in front; a conversation closed makes the gap
  * ntr9  and no dialog or editor is open, a minimised editor included
  * ntr10 and no tab's name is being typed and the list of open tabs is not standing
+ * ntr11 and no conversation holds an unsaved paraphrase it can still use, or waits for one
  *
  * Every check has a plant (the deciding line put back as it was, in a scratch copy of the tree) that turns it red.
  * Exit code is the number of failed checks.
@@ -116,8 +117,8 @@ const el = (extra) => {
   }, extra || {});
 };
 
-const [H, AS, Dom, ST, STK, T, STAB, SC, RD, AG, UI] = await Promise.all(["hooks.js", "app-state.js", "dom.js", "storage.js", "stock.js", "tabs.js",
-  "screen-tabs.js", "shortcuts.js", "role-drum.js", "agent.js", "ui-lang.js"].map((n) => import(MOD(n))));
+const [H, AS, Dom, ST, STK, T, STAB, SC, RD, AG, UI, CM] = await Promise.all(["hooks.js", "app-state.js", "dom.js", "storage.js", "stock.js", "tabs.js",
+  "screen-tabs.js", "shortcuts.js", "role-drum.js", "agent.js", "ui-lang.js", "card-model.js"].map((n) => import(MOD(n))));
 
 const STUBS = ["applyLangUI", "updateIntentPlaceholder", "drawPillsCore", "drawIntentRail", "render", "scheduleRailGeometry", "segFolded",
   "syncRailGeometry", "rebuildCards", "syncSampleMark", "markEntrySel", "railDecorate", "runShortcut", "openManage", "openSettings", "shedWordmarkW", "tourActive"];
@@ -354,6 +355,32 @@ async function ntr10() {
     "ntr10 a tab's name being typed is no gap, nor the list of open tabs standing, and either ended gives the gap back", a);
 }
 if (want("ntr10")) { EXPECTED += 1; await ntr10(); }
+
+/* ---- ntr11 ---------------------------------------------------------------------------------------------------------------------- */
+async function ntr11() {
+  const card = { id: "c-r", t: "A reply", en: "The parcel leaves today." };
+  AS.setCards([card]);
+  start(SEVERAL, [["t-a", "", ""], ["t-b", "", ""]], "t-a");
+  const conv = tabOf("t-b").conv, kept = { L: "en", from: card.en, text: "Your parcel leaves today.", act: "shorter", at: ST.eLayer() };
+  const before = T.betweenConversations();
+  CM.rewordRunKeep("c-r", { act: "shorter", how: "", state: "wait" }, conv, "en");
+  const asked = T.betweenConversations();
+  CM.rewordRunKeep("c-r", { act: "shorter", how: "", state: "fail", why: ["", true] }, conv, "en");
+  const failed = T.betweenConversations();
+  CM.rewordRunDrop("c-r", conv, "en");
+  CM.rewordKeep("c-r", kept, conv);
+  const unsaved = T.betweenConversations();
+  AS.setCards([Object.assign({}, card, { en: "Another text altogether." })]);
+  const stale = T.betweenConversations();
+  AS.setCards([card]);
+  CM.rewordHand(conv);
+  CM.REWORDED.delete("c-r", "en");
+  const putBack = T.betweenConversations();
+  const a = { before, asked, failed, unsaved, stale, putBack };
+  check(before === true && asked === false && failed === true && unsaved === false && stale === true && putBack === true,
+    "ntr11 a paraphrase not yet saved, or one still waited for, in any conversation is no gap; a refused request, one whose reply has changed since and one put back are", a);
+}
+if (want("ntr11")) { EXPECTED += 1; await ntr11(); }
 
 /* ---- plants: the deciding line put back as it was, in a scratch copy, and the check named red ----------------------------------- */
 const PLANTS = [

@@ -13,7 +13,7 @@ import { eCatalogFile, eCatalogFiles, eCatalogFolder, eCatalogFolderShort,
   eOpenedRefused, eReadCatalogFile, eOnCatalogListing, eOnTeamSaid, eBranchIdentity, eNotify, noteCatalogFolderHold, eCatalogAdopted, eOpenCatalogFolder, eDeleteCatalogFile, eCatalogFileAct } from "./host.js";
 import { settleSaid } from "./card-flag.js";
 import { ejectCatalog, putCatalogDown } from "./local-memory.js";
-import { lsGet, nsGet, nsSet, eDeskFileShown } from "./storage.js";
+import { lsGet, lsSet, nsGet, nsSet, eDeskFileShown } from "./storage.js";
 import { tourDueAtBoot, afterTour } from "./tour.js";
 import { doorHolds, whenDoorLowers } from "./signin.js";
 import { placeBubble, hangBubble } from "./bubble.js";
@@ -29,14 +29,14 @@ import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
 import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC, ICON_TRASH } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
-import { teamOrder, orderRowName, orderJoinTitle, onHeldOff, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onJoinPainted, leadsNow, teamLeads, teamsUnheard, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
+import { teamOrder, orderRowName, orderJoinTitle, onHeldOff, orderJoinNote, orderLeavingNote, onTeamArrived, teamArrivedTold, onTeamComes, onJoinPainted, leadsNow, teamLeads, teamsUnheard, teamNameOf, leadFull, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
 import { V2_SIG_VALID, v2BracketLines, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
 import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows } from "./edition-panel.js";
 import { editionMarksFrom, keepEditionMarks, putEditionMarksBack, editionSay } from "./edition-marks.js";
 import { leadNoteFound, leadNoteLoads, leadNotesAsked } from "./lead-notes.js";
 import { newsFrom, joinNews, keepNews, putNewsBack, newsFor } from "./revision-news.js";
-import { wireRevision, paintRevisionName, revisionBlocked, revisionLanded, offerNewsHtml } from "./revision.js";
+import { wireRevision, paintRevisionName, revisionBlocked, revisionLanded, offerNewsHtml, wireScrolls, paintScrolls } from "./revision.js";
 import { closeModal } from "./dialog.js";
 import { teamTextTaken } from "./card-carry.js";
 import { focusRingOn, originOf } from "./dom.js";
@@ -725,6 +725,12 @@ function lookAtDesk(f,files,held){
   const name=shownCatalogName(catalogShownName(!base ? f.name : base.held ? catalogFileName() : base.file.name));
   openDeskLook(f,base,name,()=>{ closeModal(); hooks.openManage(); });
 }
+// A line that arrives after the offer stands goes last, above the buttons: inside the scrolled part where there is one.
+function addOfferLine(wrap,html){
+  const body=wrap.querySelector(".e-rv-body");
+  if(body) body.insertAdjacentHTML("beforeend",html);
+  else wrap.querySelector(".tour-actions").insertAdjacentHTML("beforebegin",html);
+}
 /* A CATALOG SIGNED BY A KEY OTHER THAN THE TEAM LEAD'S says it is not the team leader's, once its signature has
    verified under the key the ring names for it: the key is told from the lead's by the print of that public, never by the
    file's keyId, which any writer of the share chooses. The ring only names the key here and trusts nothing,
@@ -743,8 +749,7 @@ function noteForeignSigner(c,wrap,place){
         if(!print || prints.indexOf(print)>=0 || !wrap.isConnected || wrap.querySelector(".ec-signer")) return;
         const line=t("This file is not signed by the team leader.");
         wrap.querySelectorAll(".ec-trust").forEach(n=>n.remove());
-        wrap.querySelector(".tour-actions").insertAdjacentHTML("beforebegin",
-          '<p class="ec-signer">'+esc(line)+'</p>');
+        addOfferLine(wrap,'<p class="ec-signer">'+esc(line)+'</p>');
         if(place) place();
       });
     }).catch(()=>{});
@@ -904,20 +909,21 @@ function eOfferCatalogDialog(c,src){
     const where=[esc(shownName.replace(/\.ec$/i,""))].concat(day ? [esc(editionDay(day))] : []).join(", ")
       +(src.asked && folder ? esc(t(", in"))+" "+folder : "");
     const have=yours.e ? t("You have rev {R} from {DATE}.").split("{DATE}").join(editionDay(yours.e)) : t("You have rev {R}.");
-    wrap.innerHTML='<h3 id="ecTitle">'+esc(t(revOlder ? "Older than yours: rev {R}" : "Rev {R} is ready to load").split("{R}").join(String(c.rev)))+'</h3>'
+    wrap.innerHTML='<div class="e-rv-all"><h3 id="ecTitle">'+esc(t(revOlder ? "Older than yours: rev {R}" : "Rev {R} is ready to load").split("{R}").join(String(c.rev)))+'</h3>'
+      +'<div class="e-rv-body">'
       +'<p class="e-rv-sub">'+where+'. '+esc(have.split("{R}").join(String(active.rev)))+'</p>'
       +'<p class="e-rv-what">'+esc(news.what)+'</p>'
       +'<div class="ec-change">'+news.box+'</div>'
       +(changes.items.length ? '<button type="button" class="e-rv-link" id="ecDiff">'+esc(changes.items.length<2 ? t("Compare the texts") : t("Show all: {N}").split("{N}").join(String(changes.items.length)))+'</button>' : '')
       +trustLines+news.kept
-      +'<div class="tour-actions">'
+      +'</div><div class="tour-actions">'
       /* Over an older file the filled button is the one that keeps the newer revision. */
       +(revOlder
         ? '<button type="button" class="btn" id="ecYes">'+esc(t("Load rev {R}").split("{R}").join(String(c.rev)))+'</button>'
           +'<button type="button" class="btn primary" id="ecNo">'+esc(t("Keep rev {R}").split("{R}").join(String(active.rev)))+'</button>'
         : '<button type="button" class="btn" id="ecNo">'+esc(t(replacing && !fresh ? "Keep current" : "Not now"))+'</button>'
           +'<button type="button" class="btn primary" id="ecYes">'+esc(t("Load rev {R}").split("{R}").join(String(c.rev)))+'</button>')
-      +'</div>';
+      +'</div></div>';
   } else
   wrap.innerHTML=
     /* REPLACING IS THE MIRROR OF LOADING, ruled 2026-09-17: one catalog is being put down and
@@ -964,21 +970,29 @@ function eOfferCatalogDialog(c,src){
        and ends above the round buttons: 10 is bubble.js's gap below a target, 76 the buttons' row with the
        same gap over it (bottom 22, height 44), and one more for its strict test. */
     const box=wrap.querySelector(".ec-change");
+    // Measured with the middle as the scrolled part; paintScrolls decides again below.
+    wrap.classList.remove("e-rv-tight");
     if(box){
       box.style.maxHeight="";
-      const over=(r && r.width) ? wrap.offsetHeight-(innerHeight-Math.ceil(r.bottom)-87) : 0;
+      // What the bubble's scrolled part hides counts too: the list gives way before that part scrolls.
+      const body=wrap.querySelector(".e-rv-body"), hid=()=>body ? body.scrollHeight-body.clientHeight||0 : 0;
+      const over=(r && r.width) ? wrap.offsetHeight+hid()-(innerHeight-Math.ceil(r.bottom)-87) : 0;
       if(over>0) box.style.maxHeight=Math.max(96,box.offsetHeight-over)+"px";
+      // The bubble's own height limit may be the lower one.
+      if(hid()>0) box.style.maxHeight=Math.max(96,box.offsetHeight-hid())+"px";
     }
     placeBubble(wrap, (r && r.width) ? {top:r.top, left:r.left, width:r.width, height:r.height}
       : {top:0, left:innerWidth-24, width:0, height:40}, {width:dressed ? 380 : 340});
+    paintScrolls(wrap);
   };
   place();
+  wireScrolls(wrap);
   addEventListener("resize",place);
   // A verification still running when the bubble opened adds its line once it has an answer.
   if(!wrap.querySelector(".ec-trust")) catalogTrust(c).then(state=>{
     const line=trustOfferLine(state,updating,trustLed(c));
     if(!line || !wrap.isConnected || wrap.querySelector(".ec-trust") || wrap.querySelector(".ec-signer")) return;
-    wrap.querySelector(".tour-actions").insertAdjacentHTML("beforebegin",trustHtml(line));
+    addOfferLine(wrap,trustHtml(line));
     place();
   });
   noteForeignSigner(c,wrap,place);
@@ -1028,6 +1042,7 @@ function eOfferCatalogDialog(c,src){
     if(src.refusedKey){ nsSet(src.refusedKey,sig); nsSet(src.refusedKey+"At",String(Date.now())); }
     // A file somebody pointed at is told declined, so the shell lets go of a file this launch was opened with.
     if(src.asked) tellDeclined(c);
+    if(src.declined) src.declined();
     close();
   };
   /* THE PANEL STANDS IN FOR THE BUBBLE while it is open: its two answers are the bubble's own, and
@@ -1139,6 +1154,65 @@ function tryArrive(){
   });
 }
 onTeamArrived(teamArrived);
+/* THE JOINED TEAM'S CATALOG, WHERE ANOTHER STAYS IN USE, is offered by the Replace question between conversations, once for that team.
+   The store holds {team: file} while the question is owed, so a desk closed first asks at its next start, and {team: ""} once answered,
+   for as long as that membership lasts. */
+const ASK_KEY="eTeamCatalogAsk";
+const askedNow=new Set();
+let askTimer=0, askBusy=false;
+function askStore(){
+  try{ const v=JSON.parse(lsGet(ASK_KEY)||"{}"); return v && typeof v==="object" && !Array.isArray(v) ? v : {}; }catch(e){ return {}; }
+}
+function askNote(team,file){ const all=askStore(); all[team]=file; lsSet(ASK_KEY,JSON.stringify(all)); }
+/* `on` is the teams this desk is on, or null where the view does not say. */
+function teamCatalogComes(c,on){
+  const all=askStore(), gone=on ? Object.keys(all).filter(k=>!on.includes(k)) : [];
+  if(gone.length){ for(const k of gone){ delete all[k]; askedNow.delete(k); } lsSet(ASK_KEY,JSON.stringify(all)); } /* plant:ask-membership */
+  if(c && all[c.team]!=="" && all[c.team]!==c.file) askNote(c.team,c.file);
+  if(!askTimer) askTeamCatalog();
+}
+function askLater(ms){
+  clearTimeout(askTimer);
+  askTimer=setTimeout(()=>{ askTimer=0; askTeamCatalog(); },ms);
+  if(askTimer && askTimer.unref) askTimer.unref();
+}
+/* The file as it stands now. The listing is asked for with it: what is kept when this one is taken is judged by it. */
+function askRead(file){
+  return Promise.all([eReadCatalogFile(file,"",false,true), eCatalogFiles()])
+    .then(([got])=>({got:got, c:got && got.text ? parseCatalogFile(got.text) : null})).catch(()=>({got:null, c:null}));
+}
+/* An open Library lists it with its own Load. */
+function askWaits(){ return !atGap() || offerUp() || !!document.getElementById("mgCatList"); }
+function askTeamCatalog(){
+  const all=askStore(), team=Object.keys(all).find(k=>all[k] && !askedNow.has(k) && teamLeads().some(l=>l.team===k && !l.removed && !l.off));
+  if(!team || askBusy) return;
+  if(askWaits()){ askLater(GAP_EVERY_MS); return; }
+  const file=all[team], done=()=>askNote(team,""), again=()=>{ askedNow.delete(team); askLater(GAP_EVERY_MS); };
+  askBusy=true;
+  askRead(file).then(({c})=>{
+    askBusy=false;
+    if(!c){ askLater(ARRIVE_AGAIN_MS); return; }
+    const held=storedCatalog();
+    if(held && c.id && String(held.id||"")===String(c.id)){ done(); return; }
+    if(askWaits()){ askLater(GAP_EVERY_MS); return; }
+    askedNow.add(team);
+    /* A newer revision may come under the question: the Yes loads the file read then. */
+    const load=()=>askRead(file).then(({got, c:now})=>{
+      if(!now){ toastRefusal(fileReadLine(file, fileReadCode(got))); again(); return; }
+      const sig=eCatalogSignature(now);
+      catalogTrust(now);
+      return whenTrusted(now).then(()=>{
+        if(!activateCatalog(now,{sig:sig, file:file, fileAt:0})) return;
+        done();
+        if(sig!==eCatalogSignature(c)) leadNotesAsked(now);
+      });
+    });
+    const shown=eOfferCatalogDialog(c,{file:file, foundHtml:eFoundHtml(file,""), located:true, refusedKey:"CatalogNo", force:true, fromList:true,
+      declined:done, dropped:again, accept:load}); /* plant:ask-reads */
+    if(!shown) done();
+  });
+}
+onTeamComes(teamCatalogComes);
 onHeldOff(heldOff,heldPrintKnown);
 onJoinPainted(()=>{ paintCatNow(); paintCatalogList(); });
 /* The picker standing, as the shell says: a copy from it names a reply by its id alone, so a revision loaded under it would paste words
@@ -1350,9 +1424,10 @@ function listingHolds(c, file, files){
 function dropOffersLeft(all){
   const files=(all||[]).filter(f=>f && !f.desk && !f.builtIn);
   if(offerShown && offerShown.src && offerShown.src.fromList && !listingHolds(offerShown.c, offerShown.src.file, files)){
-    const close=offerShown.close;
+    const close=offerShown.close, dropped=offerShown.src.dropped;
     offerShown=null;
     if(typeof close==="function") close();
+    if(dropped) dropped();
   }
   if(edWaiting && edWaiting.src && edWaiting.src.fromList && !listingHolds(edWaiting.c, edWaiting.src.file, files)){
     edWaiting=null;

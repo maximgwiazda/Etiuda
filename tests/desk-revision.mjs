@@ -17,6 +17,8 @@
  *   b3  it comes back after a restart until it has been read
  *   b4  while a conversation is open it does not open; it does once that ends
  *   b5  a desk that needs updating says so beside the name, once in the bubble
+ *   b6  a long revision scrolls between the heading and the buttons in a low window, the bubble and its pointer unclipped
+ *   b7  in a window too low for the heading and the buttons, the whole scrolls inside the bubble and nothing spills
  *   m1  a reply's new words stay marked until it is next copied, over a later revision that left it alone
  */
 import fs from "node:fs";
@@ -36,7 +38,7 @@ const check = (ok, what, detail) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 31;
+const EXPECTED = 34;
 
 const reply = (id, en, pl) => ({ id, shelf: "t-a", title: { en: "Reply " + id, pl: "Odpowiedź " + id }, body: { en, pl }, bodyShape: "plain" });
 const BASE = {
@@ -176,6 +178,56 @@ async function bubbleRuns() {
   check((await nameAt(page)).chip === "update needed" && (await bubbles(page)).length === 0, "b5 closed, the word stays", await nameAt(page));
 }
 
+/* The bubble in a window 500px high: what it draws, what scrolls, and whether the arrow keys reach the rest. */
+const shape = (page, id) => page.evaluate(id => {
+  const el = document.getElementById(id), body = el.querySelector(".e-rv-body"), box = el.getBoundingClientRect();
+  const part = body && (body.querySelector(".ec-change") || body);
+  const seen = sel => { const r = el.querySelector(sel).getBoundingClientRect(); return r.top >= box.top && r.bottom <= box.bottom + 0.5 && r.bottom <= innerHeight; };
+  const by = part && document.getElementById(part.getAttribute("aria-labelledby"));
+  return { role: part && part.getAttribute("role"), named: !!by && by === el.querySelector("h3"), own: getComputedStyle(el).overflowY, side: el.getAttribute("data-side"), seen: seen("h3") && seen(".tour-actions"),
+    scrolls: !!part && part.scrollHeight > part.clientHeight + 1, outer: !!body && body.scrollHeight > body.clientHeight + 1,
+    stop: !!part && part.getAttribute("tabindex") === "0", fades: !!part && part.classList.contains("eh-more"),
+    wide: !!body && [body, part].some(n => n.scrollWidth > n.clientWidth) };
+}, id);
+async function arrowsReach(page, sel) {
+  await page.focus(sel);
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
+  await sleep(400);
+  return page.$eval(sel, n => n.scrollTop);
+}
+async function lowRuns() {
+  const page = await desk();
+  await page.setViewport({ width: 1280, height: 500 });
+  await page.evaluate(() => { bumpUseCount("c-a", "en", 0); });
+  await endTalk(page);
+  const long = Array.from({ length: 60 }, (_, i) => "Line " + (i + 1) + " of what changed this week.").join(" ");
+  const next = rev => Object.assign(catalog(rev, { "c-a": [rev % 2 ? THEIRS : THEIRS2, BASE["c-a"][1]] }), { notes: { en: rev === 13 ? "Slower." : long } });
+  await load(page, next(13));
+  await settle();
+  let got = await shape(page, "eRevNews");
+  check(got.own === "visible" && !got.scrolls && !got.stop && !got.role && !got.fades && got.seen, "b6 a short revision has nothing that scrolls or takes a tab stop", got);
+  await page.click('#eRevNews [data-rv-act="0"]');
+  await load(page, next(14));
+  await settle();
+  got = await shape(page, "eRevNews");
+  const moved = got.scrolls ? await arrowsReach(page, "#eRevNews .e-rv-body") : 0;
+  check(got.own === "visible" && got.side === "below" && got.seen && got.scrolls && got.stop && got.role === "group" && got.named && got.fades && !got.wide && moved > 0,
+    "b6 a long one scrolls between the heading and the buttons, by the arrow keys too, and the pointer stands", { got, moved });
+  await page.setViewport({ width: 1280, height: 180 });
+  await sleep(600);
+  const low = () => page.evaluate(() => {
+    const el = document.getElementById("eRevNews"), all = el.querySelector(".e-rv-all"), box = el.getBoundingClientRect();
+    const inside = sel => { const r = el.querySelector(sel).getBoundingClientRect(); return r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5 && r.bottom <= innerHeight; };
+    return { side: el.getAttribute("data-side"), box: box.bottom <= innerHeight, head: inside("h3"), acts: inside(".tour-actions"),
+      stop: !!all && all.getAttribute("tabindex") === "0" && all.getAttribute("role") === "group" };
+  });
+  const top = await low();
+  if (top.stop) { await page.focus("#eRevNews .e-rv-all"); await page.keyboard.press("End"); await sleep(900); }
+  const end = await low();
+  check(top.side === "below" && top.box && top.head && top.stop && end.acts,
+    "b7 the heading stands inside the bubble and the End key brings the buttons there, the pointer kept", { top, end });
+}
+
 /* Two languages reworded and both changed by the revision: an answer is for the one on screen, and the other is asked about there. */
 async function languageRuns() {
   const page = await desk(), MY = ["My own words.", "Moja własna treść."], PL45 = "Zwroty są bezpłatne przez 45 dni.";
@@ -276,6 +328,7 @@ try {
   check(n.text === "Ash now, all of it." && n.offered === "", "r7 new words after the team's own raise no old question", n);
   await bubbleRuns();
   await languageRuns();
+  await lowRuns();
 } catch (e) {
   check(false, "the run finished", String(e && e.stack || e).slice(0, 600));
 } finally {

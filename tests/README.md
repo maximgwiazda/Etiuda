@@ -876,15 +876,14 @@ second start with `--pick` each show one more window named Etiuda and a second o
 away. It needs `npm ci` on the Linux machine. 23 checks. Where the kernel runs no
 AppArmor it says the profile was NOT RUN.
 
-## The mark's path
+## The logo
 
-    node tests/mark-path.mjs                  no fixtures, no browser
+    node tests/mark-layout.mjs                no fixtures, no browser
+    node tests/one-logo.mjs                   no fixtures, no browser
 
-The header tile, the tab icon and the About tile each carry the mark's path. `tests/mark-path.mjs`
-holds those three, and any other path of 500 characters or more in `src/` or `shell/`, to the path
-in `tests/mark-path.json`. That file names the commit the path was taken from. `ETIUDA_MARK_SET`,
-when it names a checkout, is read at that commit and a fixture that disagrees is refused. With the
-variable unset the checkout is not read. Four checks, well under a second, in `npm test`.
+`tests/one-logo.mjs` holds every logo file in the tree, and `src/modules/turning.js` that draws the marks in the page, to the
+logo set's bytes by sha256. `tests/mark-layout.mjs` runs `src/modules/logo.js` with a recorder in the drawing's place: when a
+mark is painted, at what size, in which drawing and ink. Both under a second, in `npm test`.
 
 `tests/test.js` `[2c/5]` holds `shell/etiuda.ico` to the hash and the frame list of the icon.
 The frames are 16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 128 and 256.

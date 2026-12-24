@@ -27,7 +27,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SF11_SETTINGS_GAP = 28, SF11_LIBRARY_GAP = 28;
-const EXPECTED = 72;   /* All sections' columns and the found block's name: 64 before; the shield: fh42e retired, 65 before;  before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
+const EXPECTED = 73;   /* All sections' columns and the found block's name: 64 before; the shield: fh42e retired, 65 before;  before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -91,7 +91,7 @@ async function buildPatchedHtml(relMod, anchor, put, outPath) {
 
 
 /* A seated desk page with a stub host; `cfg.desk` is its stored keys, `cfg.signin` what the shell says of the sign-in, `cfg.url` a
-   lifted build, `cfg.check` how long the stub's Check now takes (null where it is not stubbed). */
+   lifted build, `cfg.check` how long the stub's Check now takes and `cfg.out` its Sign out (null where not stubbed). */
 async function launchDeskPage(browser, cfg) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
@@ -102,6 +102,7 @@ async function launchDeskPage(browser, cfg) {
     window.__deskStore = Object.assign({ eTourDone_v3: "1", eTourInvite_v3: "1", eFirstSigninSeen: "1", eUiLang: "en" }, c.desk || {});
     window.__signinState = Object.assign({}, seat, c.signin || {});
     window.__checks = 0;
+    window.__outs = 0;
     window.E_HOST = {
       shown: true,
       lang: "en",
@@ -113,6 +114,7 @@ async function launchDeskPage(browser, cfg) {
     };
     if (c.update) window.E_HOST.updateState = () => c.update;
     if (c.check != null) window.E_HOST.signinCheck = () => { window.__checks++; return new Promise(r => setTimeout(() => r(window.__signinState), c.check)); };
+    if (c.out != null) window.E_HOST.signinOut = () => { window.__outs++; return new Promise(r => setTimeout(() => r(window.__signinState), c.out)); };
   }, cfg, seat);
   await page.goto(cfg.url || ENGINE_URL, { waitUntil: "load", timeout: 30000 });
   await page.waitForFunction(() => !!document.getElementById("settingsBtn"), { timeout: 15000 });
@@ -184,6 +186,24 @@ try {
       if (await buildLiftedHtml("src/modules/signin.js", tag, htmlPath) < 0) return false;
       return !sf9ok(await sf9run("file:///" + htmlPath.replace(/\\/g, "/")));
     }]);
+
+  /* sf9d: Sign out may first send what has not synced: the button says it is under way, and a second press asks nothing more. */
+  {
+    const { ctx, page } = await launchDeskPage(browser, { out: 900 });
+    await page.evaluate(() => { hooks.openSettings("account"); });
+    await sleep(350);
+    const out = '#screenHost [data-signin-act="out"]';
+    const read = () => page.evaluate(s => ({ label: document.querySelector(s).textContent, n: window.__outs }), out);
+    await page.click(out);
+    await sleep(100);
+    await page.click(out);
+    await sleep(100);
+    const during = await read();
+    await sleep(1200);
+    const after = await read();
+    await ctx.close();
+    check(during.label === "Signing out…" && during.n === 1 && after.label === "Sign out", "sf9d Sign out in Account reads Signing out while the shell is at it, and a second press asks nothing more", { during, after });
+  }
 
   /* sf11: Maintenance loses its bottom bar and its Eject catalog; Copy report stands at the foot of its left panel; Settings and the
      Library cross-link in the place Maintenance's button held (finding 11). */
@@ -447,7 +467,7 @@ try {
       const folds = box ? [...box.querySelectorAll("details")].map(d => ({ label: (d.querySelector("summary") || {}).textContent.trim(), open: d.open })) : [];
       const see = host.querySelector("#setUpdateSee"), num = box && box.querySelector(".about-num");
       return {
-        here: !!box, mark: !!(box && box.querySelector(".about-tile svg")), name: txt(".about-name"), version: txt(".about-num"), cap: txt(".about-cap"),
+        here: !!box, mark: !!(box && box.querySelector("canvas.about-mark")), name: txt(".about-name"), version: txt(".about-num"), cap: txt(".about-cap"),
         newHead: txt(".about-h"), news: box ? box.querySelectorAll(".about-new li").length : 0, folds,
         credit: txt(".about-credit"), stardust: !!(box && box.querySelector(".about-credit a[href]")),
         tour: !!host.querySelector("#setTour") || /Show tour/.test(host.textContent), maint: !!host.querySelector("#setMaint") || !!host.querySelector('[data-row="maintenance"]'),

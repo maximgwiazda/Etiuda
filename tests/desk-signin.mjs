@@ -4306,17 +4306,18 @@ CASES.landWords = s => {
   return bad.length === 0 && kinds.length === 7 && landIs(s.signinLandingHtml("nothing-known", "en"), "appfail", "en")
     && landIs(s.signinLandingHtml("seat", "de"), "seat", "en");
 };
-/* Every landing is one response: the mark's symbol and its mask each once, every id on the page once, the mark drawn twice by
-   reference to that symbol, the icon data: and nothing else that could make the browser ask for anything. */
+/* Every landing is one response: three marks drawn whole in it, the band's and one for each ground, every id once and every
+   reference to one of them, the icon data: and nothing else that could make the browser ask for anything. */
 CASES.landMark = s => {
   const bad = [];
   for (const lang of ["en", "pl"]) for (const k of Object.keys(LAND_WORDS.en).filter(x => x !== "foot")) {
     const page = s.signinLandingHtml(k, lang), ids = [...page.matchAll(/\sid="([^"]*)"/g)].map(m => m[1]);
     const once = re => (page.match(re) || []).length === 1;
     const refs = [...page.matchAll(/(?:href|xlink:href)="([^"]*)"|url\(([^)]*)\)/g)].map(m => m[1] || m[2]);
-    if (!(once(/<symbol id="m" /g) && once(/<mask /g) && once(/<mask id="[^"]+"/g) && new Set(ids).size === ids.length && ids.indexOf("m") >= 0
-      && (page.match(/<use href="#m"\/>/g) || []).length === 2 && refs.every(r => r === "data:," || (r.charAt(0) === "#" && ids.indexOf(r.slice(1)) >= 0))
-      && once(/<link /g) && once(/<link rel="icon" href="data:,">/g) && !/<(script|img|iframe|object|embed|image|audio|video|source|font|base|meta http-equiv)\b/i.test(page)
+    if (!((page.match(/<svg[^>]* viewBox="0 0 256 256"/g) || []).length === 3 && once(/<div class="band"><svg viewBox="0 0 256 256"/g) && once(/<svg class="m on-light"/g) && once(/<svg class="m on-dark"/g)
+      && page.includes(".m.on-dark{display:none}") && page.includes("@media (prefers-color-scheme:dark){.m.on-light{display:none}.m.on-dark{display:block}}")
+      && ids.length > 0 && new Set(ids).size === ids.length && refs.every(r => r === "data:," || (r.charAt(0) === "#" && ids.indexOf(r.slice(1)) >= 0))
+      && once(/<link /g) && once(/<link rel="icon" href="data:,">/g) && !/<(script|img|iframe|object|embed|image|audio|video|source|font|base|use|meta http-equiv)\b/i.test(page)
       && !/\ssrc=|\sstyle=|@import|https?:/i.test(page) && page.length > 60000 && page.length < 100000)) bad.push(lang + ":" + k);
   }
   if (bad.length) console.log("  (pages that fetch or repeat: " + bad.join(", ") + ")");
@@ -6927,7 +6928,7 @@ const LEGS = [
   ["ds25d", "revokedLapse", "a seat under a listed key reads as the calm lapse in the view and on the page, and no door is offered, no knock sent, no request or seat.json written; under another key all stand"],
   ["ds25e", "revokedMend", "the next sign-in mends it: a certificate under a key the list does not name ends the lapse, the list kept"],
   ["ds25f", "revokedSurvives", "the list is kept beside held in signin.json and outlives a sign-out: a sign-in afterwards, as this account or another, starts from it, so an older list in the answer is refused; with none kept, the answer's list is taken"],
-  ["ds24j", "landMark", "every landing is one response that fetches nothing: the mark defined once in one symbol, its mask once with an id no other element has, drawn twice by use; the icon data:, no script, style attribute, address or outside reference"],
+  ["ds24j", "landMark", "every landing is one response that fetches nothing: the band's mark and one for each ground, only one of the two shown, every id once and every reference to one of them; the icon data:, no script, style attribute, address or outside reference"],
   ["ds24g", "landWords", "every landing in English and Polish carries the copywriter's headline, line, tab title and foot, no script, no address and nothing a keyboard cannot type; an unknown kind is the could-not-finish page"],
   ["ds24h", "landWired", "the press lands the loopback once with how it ended, after the service's answer: a seat, no seat yet, the service away, the person's Cancel at the provider"],
   ["ds24i", "landAddress", "over real HTTP, following the provider's 302 and the loopback's 303 as a browser does, the page's address is the loopback's own path with no code, no state and no query, and the page is the seat's"],
@@ -7229,7 +7230,7 @@ const outNow = tryDecl("function signinOutNow(");
 /* Sign out's own work is signinLeave (ds51b). */
 const leaveFn = tryDecl("function signinLeave(") || outNow;
 const outHandler = (() => { const a = at(WIRING, 'ipcMain.handle("etiuda:signin-out",'); return a < 0 ? "" : WIRING.slice(a, WIRING.indexOf("\n});", a)); })();
-check(!!outHandler && /^ipcMain\.handle\("etiuda:signin-out", \(e\) => \{\n  if \(!fromEngine\(e\)\) return null;\n  return signinOutNow\(\);/.test(outHandler)
+check(!!outHandler && /^ipcMain\.handle\("etiuda:signin-out", \(e\) => \{\n  if \(!fromEngine\(e\)\) return null;\n  return signinOutPressed\(\);/.test(outHandler) && /\bsigninOutNow\(\)/.test(tryDecl("function signinOutPressed("))
   && at(leaveFn, "signinOutSend(") > 0 && at(leaveFn, "signinOutSend(") < at(leaveFn, "s.held = null;"),
   "ds9f Sign out is answered for the engine's own frame alone, and the desk's place is freed at the service before the sign-in is cleared");
 check(!!handler && at(handler, "/* plant:signin-click */") > 0 && at(handler, "/* plant:signin-offered */") > at(handler, "/* plant:signin-click */")
@@ -7269,11 +7270,13 @@ const outside = outsideNames(MAIN);
    at a team's door taken back lets an administrator's order go on (signinOrderNow, endRefusedRelay).
    And the start reads the sign-in's file before anything acts on it, waiting while another program holds it (startReads); and a relay
    channel not made, its record held, lets go of the seat's mark as any channel that ends does (relayRun).
+   And a quit finishes a sign-out already pressed, which decides nothing (before-quit; tests/desk-store-shell.mjs so2).
    And while machine policy is not read a team kept goes on only where the desk works (pinGoesOn, pinnedLeadKeys): policy's gate, lifted by it. */
 const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorNamed", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow",
   "signinApart", "signinApart", "signinOrderNow", "signinOrderNow",
   "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState", "signinState", "signinState",
-  "signinState", "signinState", "signinState", "signinState", "signinWrote", "signinRelaySeatIo", "signinRelaySeatIo"];
+  "signinState", "signinState", "signinState", "signinState", "signinWrote", "signinRelaySeatIo", "signinRelaySeatIo",
+  "signinOutPress", "signinOutPress"];
 check(outside.slice().sort().join() === expectOutside.slice().sort().join(),
   "ds5a nothing local is gated: outside its section the shell names the sign-in only to require its loopback, to arm the renewal, to write the seat after a join, to refuse a Reset signed out: " + outside.join(" "));
 const modules = fs.readdirSync(path.join(ROOT, "src", "modules")).filter(n => n.endsWith(".js"));
@@ -7795,7 +7798,7 @@ if (!PLANTS_OFF) {
     check(r.red, "dsp119a plant:account-desk-only makes ds22j fail" + said(r));
   }
   /* The page the browser lands on (ds24). */
-  await plant("dsp129", ["mark(\"m\") + \"<div class=\\\"hd\\\">\"", "mark(\"m\").replace(\"<use href=\\\"#m\\\"/>\", SIGNIN_LANDING_MARK) + \"<div class=\\\"hd\\\">\""], "landMark");
+  await plant("dsp129", ["mark(\"m on-dark\", SIGNIN_LANDING_MARKS.dark)", "mark(\"m on-dark\", SIGNIN_LANDING_MARKS.light)"], "landMark");
   await plant("dsp120", ["res.writeHead(303, Object.assign({ location: clean, \"content-length\": 0 }, SIGNIN_LOOP_HEADERS)); /* plant:land-redirect */",
     "res.writeHead(303, Object.assign({ location: clean + \"?\" + query, \"content-length\": 0 }, SIGNIN_LOOP_HEADERS));"], "landSeat");
   await plant("dsp121", ["if (clean && !served && req.method === \"GET\" && u === clean) { /* plant:land-once */", "if (clean && req.method === \"GET\" && u === clean) {"], "landOnce");

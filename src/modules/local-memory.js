@@ -1,5 +1,5 @@
 import { E_CATALOG_KEY, E_CATALOG_STORE, catalogStoreRefusal, storedCatalog } from "./catalog.js";
-import { heldOff, keepOutgoing, tellTaken } from "./catalog-file.js";
+import { heldOff, fileUnlisted, keepOutgoing, tellTaken } from "./catalog-file.js";
 import { eCatalogEject, eHasBranch } from "./host.js";
 import { esc } from "./esc.js";
 import { dismissNode } from "./motion.js";
@@ -203,8 +203,9 @@ function ejectKeys(){ return catalogKeep().concat([nsKey("CatalogNo"),nsKey("Cat
 function ejectCatalog(e){
   const at=e && e.currentTarget && e.currentTarget.nodeType===1 ? e.currentTarget : null;
   const from=originOf(at, ()=>document.getElementById("catNow"));
-  /* The catalog of a team this desk was taken off may be the only copy, and its Undo does not last: on the list first, or not ejected. */
-  if(typeof heldOff==="function" && heldOff() && !keepOutgoing(true)){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return; }
+  /* The catalog of a team this desk was taken off may be the only copy, and one whose file is not listed has no other row, and the Undo
+     does not last: on the list first, or not ejected. */
+  if(((typeof heldOff==="function" && heldOff()) || (typeof fileUnlisted==="function" && fileUnlisted())) && !keepOutgoing(true)){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return; }
   /* Counted before the restart takes them, and said after it, in the language the desk then stands in. */
   snapshotActiveTab();
   const gone=tabs.filter(tabHasWork).length;

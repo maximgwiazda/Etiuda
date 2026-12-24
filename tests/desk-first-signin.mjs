@@ -745,18 +745,9 @@ try {
         sideBySide: !!lRect && !!rRect && Math.abs(lRect.y - rRect.y) < 4 && rRect.left >= lRect.right - 2 && lRect.width > 300 && rRect.width > 300,
         dotted: !!lStyle && lStyle.backgroundImage.includes("radial-gradient"),
         markSize: mRect ? { w: Math.round(mRect.width), h: Math.round(mRect.height) } : null,
-        markHasSvg: !!(mark && mark.querySelector("svg")),
-        /* The screen's mark is the header's under a mask id of its own: the header's id stays the only one of its name in
-           the document, and the screen's mark is cut through its own mask. */
-        markOwnMask: (() => {
-          const hm = document.querySelector(".brand-tile svg mask"), fm = mark && mark.querySelector("mask");
-          if (!hm || !fm || !hm.id || !fm.id || fm.id === hm.id) return false;
-          const through = [...mark.querySelectorAll("*")].some(e => ["mask", "fill"].some(a => e.getAttribute(a) === "url(#" + fm.id + ")"));
-          const stray = [...mark.querySelectorAll("*")].some(e => ["mask", "fill"].some(a => e.getAttribute(a) === "url(#" + hm.id + ")"));
-          return document.querySelectorAll('[id="' + hm.id + '"]').length === 1 && through && !stray;
-        })(),
-        /* was: mark.parentElement.querySelectorAll("svg").length === 1; the rule's glyph and the press's chevron stand beside it now */
-        noWave: !waveLike && (mark ? [...mark.parentElement.querySelectorAll("svg")].filter(v => !v.closest(".dz-rule, .dz-more")).length === 1 : false),
+        markPainted: !!mark && mark.tagName === "CANVAS" && mark.width > 0 && mark.getContext("2d").getImageData(0, 0, mark.width, mark.height).data.some((v, i) => i % 4 === 3 && v > 200),
+        /* the rule's glyph and the press's chevron stand beside the mark */
+        noWave: !waveLike && (mark ? [...mark.parentElement.querySelectorAll("svg")].every(v => v.closest(".dz-rule, .dz-more")) : false),
         firstFocus: document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.eProvider || "" : "",
         listHidden: !!(scr && scr.querySelector("#fsMore") && scr.querySelector("#fsMore").hidden),
         bandVisible: !!bRect && bRect.height > 20,
@@ -775,8 +766,8 @@ try {
     });
     check(ui.hasScr && ui.sideBySide && ui.dotted && ui.chromeHidden && ui.bandVisible && ui.hasBrand,
       "fs3a two-half layout under blue band with dotted left ground and no rail/tabs/search/pills");
-    check(ui.markHasSvg && ui.markSize && ui.markSize.w === 52 && ui.markSize.h === 52 && ui.noWave && ui.markOwnMask,
-      "fs3a 52px mark present with no wavy underline, cut through a mask id of its own while the header's id stands once in the document");
+    check(ui.markPainted && ui.markSize && ui.markSize.w === 52 && ui.markSize.h === 52 && ui.noWave,
+      "fs3a the 52px mark is painted, with no wavy underline");
     /* As designed (the sign-in screens): the heading, the one line, the rule, the press, the providers and the account kinds; the steps, the
        foot and the privacy line are gone from the first sight, the points behind the press. Was: "Etiuda Desk starts with a sign-in.", row 1's line,
        the three steps, "No licence key to keep", "Signing in", the providers and the short privacy line present, "Sign in to Etiuda" and

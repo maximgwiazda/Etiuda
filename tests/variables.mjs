@@ -82,7 +82,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 107;
+const EXPECTED = 109;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -469,6 +469,42 @@ try {
   check(I.fill("Dzień dobry, {NAME_VOCATIVE}.", vocCard, false, "pl") === "Dzień dobry, Panie Kowalski."
     && I.fill("Dzień dobry, {PAX}.", both, false, "pl") === "Dzień dobry, Panie Kowalski.",
     "14b a catalog's NAME_VOCATIVE variable rules fill both {NAME_VOCATIVE} and legacy {PAX}");
+  /* 14t: a name typed with its title, under a team address that adds one. */
+  const addressed = (rules, name, L, hand) => {
+    V.setCatalogVariables({ list: [{ name: "NAME_VOCATIVE", rules: rules }] });
+    A.putLang(L);
+    world({ name: name });
+    if (hand) G.setHandGender(hand);
+    const got = I.fill("{NAME_VOCATIVE}", card("{NAME_VOCATIVE}"), false, L);
+    G.putHandGender(null);
+    A.putLang("en");
+    return got;
+  };
+  const FIRST = V.varAddressRules("titleFirst", "first"), SUR = V.varAddressRules("titleSurname", "titleSurname");
+  const OWN = [{ when: [], write: { pl: "{GENDER:Panie|Pani} {@first-voc}", en: "Dear {GENDER:Mr|Ms} {@surname}" } }];
+  const seen14c = [addressed(FIRST, "Pan Jan", "pl"), addressed(FIRST, "Pani Anna", "pl"), addressed(FIRST, "p. Jan", "pl", "m"), addressed(SUR, "Pan Kowalski", "pl"),
+    addressed(FIRST, "Pan Kowalski", "pl"), addressed(SUR, "Mr Kowalski", "en"), addressed(SUR, "Ms Nowak", "en"), addressed(SUR, "Pan i Pani Kowalscy", "pl"),
+    addressed(SUR, "Mr and Mrs Smith", "en"), addressed(FIRST, "Państwo Kowalscy", "pl"), addressed(OWN, "Pan Jan", "pl"), addressed(OWN, "Jan Kowalski", "en")];
+  check(seen14c.join("|") === "Panie Jan|Pani Anna|Panie Jan|Panie Kowalski|Panie Kowalski|Mr Kowalski|Ms Nowak|Pan i Pani Kowalscy|Mr and Mrs Smith|Państwo Kowalscy|Panie Jan|Dear Mr Kowalski",
+    "14t where the team's address adds a title and the typed name opens with one, it stands once, and a couple keeps its own: " + JSON.stringify(seen14c));
+  /* 14v: a title the reply itself writes before the name. */
+  const written = (text, name, L, rules, mark) => {
+    V.setCatalogVariables(rules ? { list: [{ name: "NAME_VOCATIVE", rules: rules }] } : null);
+    A.putLang(L);
+    world({ name: name });
+    const got = I.fill(text, card(text), !!mark, L);
+    A.putLang("en");
+    return got;
+  };
+  const marked = written("{GENDER:Panie|Pani} {NAME_VOCATIVE}", "Pan Jan", "pl", null, true);
+  const seen14v = [written("Panie {NAME_VOCATIVE},", "Pan Jan", "pl"), written("Panie {PAX},", "Pan Jan", "pl", FIRST),
+    written("Szanowny Panie {NAME_VOCATIVE},", "Jan", "pl", FIRST), written("Dear Mr {NAME},", "Mr Kowalski", "en"),
+    written("Dla Pana {NAME_GENITIVE}.", "Pan Jan", "pl"), written("Witam Pana {NAME_VOCATIVE}.", "Pan i Pani Nowak", "pl"),
+    written("Witaj {NAME_VOCATIVE}.", "Pan Jan", "pl"), marked.replace(/[\u0001-\u0004]/g, "")];
+  const fences = [marked.split("\u0001").length, marked.split("\u0002").length];
+  check(seen14v.join("|") === "Panie Jan,|Panie Jan,|Szanowny Panie Janie,|Dear Mr Kowalski,|Dla Pana Jan.|Witam Pan i Pani Nowak.|Witaj Panie Jan.|Panie Jan"
+    && fences[0] === fences[1],
+    "14v a title the reply writes right before the name stands once, as in the team's address, and the marks stay paired: " + JSON.stringify([seen14v, fences]));
   V.setCatalogVariables({ list: [{ name: "PAX", rules: V.varAddressRules("titleSurname", "titleSurname") }] });
   world({ name: "Anna Kowalska" });
   const genPl = I.fill("Pytanie od {NAME_GENITIVE}.", card("Question from {NAME_GENITIVE}."), false, "pl");

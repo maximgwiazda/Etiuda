@@ -3,7 +3,7 @@ import { intentArr, intentCount, CONTENT_LANGS, commentLang } from "./content-mo
 import { esc } from "./esc.js";
 import { dayPart, noActionText, greeting, greetTable, GREET_WORDS } from "./greeting.js";
 import { BLOCK_TAGS, zForm, plVocative, plGenitive, plFirstName } from "./polish.js";
-import { formatPaxName, paxFirstName, paxSurname } from "./pax-name.js";
+import { formatPaxName, paxCouple, paxFirstName, paxSaidOff, paxSurname } from "./pax-name.js";
 import { uiLang, t } from "./ui-lang.js";
 import { isIntentFavourite, pack } from "./pack.js";
 import { foldDiacritics, splitWords } from "./words.js";
@@ -13,7 +13,7 @@ import { pax, roleSel } from "./dom.js";
 import { agentName, agentParts } from "./agent.js";
 import { lang, intentIdxs, intentText, cards } from "./app-state.js";
 import { catalogVariables, catalogVariable, varBuiltin, varResolve, varInlinePick, varWordsOf, varRuleAt, VAR_TOKEN_RE,
-  VAR_WORD_RE, VAR_DAYPARTS } from "./variables.js";
+  VAR_WORD_RE, VAR_DAYPARTS, varPutName } from "./variables.js";
 import { custGender } from "./gender-drum.js";
 
 // The instrumental for a card: a chip selection is an index (the form follows the language
@@ -188,7 +188,8 @@ function paxNameFacts(full,L,gender){
   const first=(L==="pl"&&typed)?plFirstName(typed,gender):typed; /* plant:fc-facts-letters */
   const firstVoc=(L==="pl"&&first)?plVocative(first,gender):first; /* plant:fc-facts-gender */
   const firstGen=(L==="pl"&&first)?plGenitive(first,gender):first;
-  return { name:full, first:first, surname:surname, surnameOr:surname||firstVoc, firstVoc:firstVoc, firstGen:firstGen };
+  return { name:full, first:first, surname:surname, surnameOr:surname||firstVoc, firstVoc:firstVoc, firstGen:firstGen,
+    couple:paxCouple(typed), untitled:paxSaidOff };
 }
 function varFacts(m,L,X){
   const a=agentParts(X.agent), c=X.clock;
@@ -444,7 +445,9 @@ function fill(s,m,mark,inL,X){
     s=r.s;
     if(r.hole && nameless) gap("name");
   };
-  if(!nameless) s=s.replace(/\{NAME\}/g, ()=>M(formatPaxName(X.pax),t("customer's name")));
+  const named=()=>{ const full=formatPaxName(X.pax); return { couple:paxCouple(paxFirstName(full)), untitled:paxSaidOff }; };
+  const put=(token,value,label)=>{ s=varPutName(s,token,value,named(),v=>M(v,label)); };
+  if(!nameless) put("NAME",formatPaxName(X.pax),t("customer's name"));
   else if(mark) s=s.replace(/\{NAME\}/g, ()=>MISS(t("customer's name")));
   else without("NAME");
   s=s.replace(/\{GREET\}/g, ()=>M(hello,varMark("GREET")));
@@ -481,10 +484,10 @@ function fill(s,m,mark,inL,X){
     return L==="pl" ? plVocative(first,X.gender) : first; /* plant:fc-voc-gender */
   };
   const nPax=address("PAX","NAME_VOCATIVE"); /* plant:fc-legacy */
-  if(nPax) s=s.replace(/\{PAX\}/g, ()=>M(nPax,t("customer's name")));
+  if(nPax) put("PAX",nPax,t("customer's name"));
   else without("PAX",t("customer's name"));
   const nVoc=address("NAME_VOCATIVE","PAX");
-  if(nVoc) s=s.replace(/\{NAME_VOCATIVE\}/g, ()=>M(nVoc,t("customer's name")));
+  if(nVoc) put("NAME_VOCATIVE",nVoc,t("customer's name"));
   else without("NAME_VOCATIVE",t("customer's name"));
   let nGen=paxFirstName(X.pax);
   if(nGen && s.includes("{NAME_GENITIVE}")){
@@ -492,7 +495,7 @@ function fill(s,m,mark,inL,X){
     if(gdef) nGen=varWritten(gdef,m,L,facts(),X);
     else if(L==="pl") nGen=plGenitive(nGen,X.gender); /* plant:fc-gen-gender */
   }
-  if(nGen) s=s.replace(/\{NAME_GENITIVE\}/g, ()=>M(nGen,t("customer's name (genitive)")));
+  if(nGen) put("NAME_GENITIVE",nGen,t("customer's name (genitive)"));
   else without("NAME_GENITIVE",t("customer's name (genitive)"));
   /* The first name alone and undeclined, beside {NAME}, which is the full name. */
   let nNom=paxFirstName(X.pax); /* plant:fc-nominative */
@@ -501,7 +504,7 @@ function fill(s,m,mark,inL,X){
     if(ndef) nNom=varWritten(ndef,m,L,facts(),X);
     else if(L==="pl") nNom=plFirstName(nNom,X.gender); /* plant:fc-letters */
   }
-  if(nNom) s=s.replace(/\{NAME_NOMINATIVE\}/g, ()=>M(nNom,t("customer's name (nominative)")));
+  if(nNom) put("NAME_NOMINATIVE",nNom,t("customer's name (nominative)"));
   else without("NAME_NOMINATIVE",t("customer's name (nominative)"));
   const a=agentParts(X.agent); /* plant:fc-agent */
   if(a.display){
