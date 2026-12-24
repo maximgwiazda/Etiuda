@@ -97,6 +97,8 @@ async function waitLaunchGone(page) {
    the summed colour distance, its place the distance-weighted centre, its size the weighted spread, its colour the mean
    of its strongest pixels. The reference is the corner after the opening has gone. */
 const SEAM_W0 = 2 * Math.PI * 0.007;
+/* One late frame turns the mark by its whole length while the page's stamps say a frame: up to 100 ms of turning, a quarter of a degree. */
+const SEAM_LATE = 1 / 15;
 const SEAM_BY_MS = 100;    // the corner must stand as it will within this long of the landing or the give-way
 async function seamRun(browser, decoder, theme, press, when) {
   const page = await browser.newPage();
@@ -214,7 +216,7 @@ async function seamRun(browser, decoder, theme, press, when) {
   const after = seam.log.filter(e => e.t >= event && e.phase != null);
   for (let i = 1; i < after.length; i++) {
     const dp = after[i].phase - after[i - 1].phase, dt = (after[i].t - after[i - 1].t) / 1000;
-    if (dp < -1e-9 || dp > SEAM_W0 * Math.max(dt, 1 / 30) * 1.5 + 1e-6) { why.push("the corner's phase steps by " + dp.toFixed(5) + " rad in " + Math.round(dt * 1000) + " ms"); break; }
+    if (dp < -1e-9 || dp > SEAM_W0 * Math.max(dt, SEAM_LATE) * 1.5 + 1e-6) { why.push("the corner's phase steps by " + dp.toFixed(5) + " rad in " + Math.round(dt * 1000) + " ms"); break; }
   }
   if (after.length < 10) why.push("only " + after.length + " phases read after the event");
   return { why, frames: rows.length, first: first < 0 ? null : Math.round(rows[first].t - event) };
@@ -391,7 +393,7 @@ async function blendRun(browser, decoder, theme, press, when) {
   if (!ph.some(e => e.t > landing - BLEND_TURNED)) why.push("no phase was read after the turn");
   for (let i = 1; i < ph.length; i++) {
     const dp = ph[i].phase - ph[i - 1].phase, dt = (ph[i].t - ph[i - 1].t) / 1000;
-    const fast = ph[i - 1].t >= landing - BLEND_TURNED && dp > SEAM_W0 * Math.max(dt, 1 / 30) * 1.5 + 1e-6;
+    const fast = ph[i - 1].t >= landing - BLEND_TURNED && dp > SEAM_W0 * Math.max(dt, SEAM_LATE) * 1.5 + 1e-6;
     if (dp < -1e-9 || fast) { why.push("the phase steps by " + dp.toFixed(5) + " rad in " + Math.round(dt * 1000) + " ms"); break; }
   }
   return { why, worst, floor, inside, usable, frames: rows.length };

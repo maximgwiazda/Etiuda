@@ -643,19 +643,23 @@ try {
   /* cr18: each language of a reply holds its own unsaved paraphrase. */
   {
     const p = await desk({});
-    const face = async l => { await p.evaluate(l => window.setLang(l), l); await sleep(200); const f = await cardFace(p, PLAIN);
-      return !!(f && f.on) && ["Zephyrquill", "Wrzosopis"].filter(w => f.text.indexOf(w) > -1).join() || "none"; };
+    /* The card repaints when the machine lets it: the wait is for the paraphrase expected, three seconds at most. */
+    const face = async (l, want) => { await p.evaluate(l => window.setLang(l), l);
+      for (let k = 0; ; k++) { await sleep(200); const f = await cardFace(p, PLAIN);
+        const now = !!(f && f.on) && ["Zephyrquill", "Wrzosopis"].filter(w => f.text.indexOf(w) > -1).join() || "none";
+        if (now === want || k === 14) return now; } };
     await openMenu(p, PLAIN);
     await press(p, "shorter", { ok: true, text: rewordOf(await raw(p, PLAIN)) });
-    const seen = { en: await face("en") };
+    const seen = { en: await face("en", MARK) };
     await p.evaluate(() => window.setLang("pl"));
-    await sleep(200);
+    /* the list repaints when the machine lets it: the card pressed next is one that has stood for 400 ms */
+    await p.evaluate(async () => { let was = null, n = 0; for (let k = 0; k < 40 && n < 4; k++) { await new Promise(r => setTimeout(r, 100)); const c = document.querySelector("#list .card"); n = c && c === was ? n + 1 : 0; was = c; } });
     const plBody = await p.evaluate(id => window.findCard(id).pl, PLAIN);
     await openMenu(p, PLAIN);
     await press(p, "shorter", { ok: true, text: "Wrzosopis " + plBody });
-    seen.pl = await face("pl");
-    seen.enAfter = await face("en");
-    seen.plAfter = await face("pl");
+    seen.pl = await face("pl", "Wrzosopis");
+    seen.enAfter = await face("en", MARK);
+    seen.plAfter = await face("pl", "Wrzosopis");
     check(JSON.stringify(seen) === JSON.stringify({ en: MARK, pl: "Wrzosopis", enAfter: MARK, plAfter: "Wrzosopis" }),
       "cr18 a paraphrase in the other language leaves the first one standing, each shown in its own", seen);
     await p.close();
