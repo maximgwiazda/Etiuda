@@ -9,7 +9,7 @@ import { eHost } from "./host.js";
 import { esc } from "./esc.js";
 import { t, uiLang, dateWords, hugDottedGround } from "./ui-lang.js";
 import { agentName, accountName, accountAddress } from "./agent.js";
-import { teamLeads, teamNameOf, teamDefaultName, teamSaid, isDefaultName, openTeamBubble, openInviteConfirm, leavesSaid, ownLeavesSaid } from "./team-join.js";
+import { teamLeads, teamNameOf, teamDefaultName, teamSaid, isDefaultName, openTeamBubble, openInviteConfirm, leavesSaid, ownLeavesSaid, keepsOwnCatalog } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
@@ -477,6 +477,7 @@ function signinSay(reason, v, p){
         : [t("No seat is free on the organisation's licence just now."), t("Signed in. This computer takes a seat automatically when one is free.")];
     case "asklead":
       return [t("The organisation's Etiuda licence gives a seat to each person its team leaders add."),
+        signinManaged(v) && keepsOwnCatalog() ? t("Signed in. No team has accepted this account yet. Once a team leader accepts it, Etiuda Desk asks whether to load the team's catalog.") :
         signinManaged(v) ? t("Signed in. No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.") /* plant:asklead-line-managed */
           : t("The team leader invites this account by its email address. The invitation appears here.")];
     case "nolicence":
