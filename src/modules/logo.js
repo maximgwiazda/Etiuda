@@ -21,9 +21,9 @@
   /* Under a pixel wide, on a mark of 212, all its lines pale at once on a computer without a graphics side. So the flight's pass by
      shares, from LINES_MORE to LINES_LEAST, to one larger picture of them laid to size, drawn again only when it is PICTURE_MOST times
      the mark or the mark has turned by PICTURE_TURN: drawn so large in every frame, they cost such a computer a third of its frames. */
-  const LINES_LEAST = 220, LINES_MORE = 300, PICTURE = 2, PICTURE_MOST = 3, PICTURE_TURN = 0.01;
+  const LINES_LEAST = 220, LINES_MORE = 420, PICTURE = 2, PICTURE_MOST = 3, PICTURE_TURN = 0.01;
 
-  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const clamp = (x) => Math.max(0, Math.min(1, x)), ease = (x) => x * x * (3 - 2 * x);
   const onDark = () => document.documentElement.getAttribute("data-theme") === "dark";
   const forced = () => typeof matchMedia === "function" && matchMedia("(forced-colors: active)").matches;
   /** An element's own colour as the drawing's stops; white where it cannot be read. */
@@ -152,7 +152,7 @@
   function flightMark(program) {
     const one = document.createElement("canvas").getContext("2d"), sum = document.createElement("canvas").getContext("2d");
     const picture = document.createElement("canvas").getContext("2d");
-    let was = 0, shrinks = false, pictured = null;   // the picture's own scale, size, turn and theme
+    let was = 0, from = 0, pictured = null;   // the picture's own scale, size, turn and theme
     /* The graphics side stops for up to half a second at a drawing it has not made before, and at a canvas of a new size: so the first
        frame, all but invisible, draws every part the flight will, and the canvases take the size the flight needs once. */
     let slow = 0, first = true;
@@ -162,12 +162,12 @@
       const k = slow >= SLOW_FRAMES && at.ratio > 1 ? 1 / at.ratio : 1;   // the lines' own scale
       const w = Math.max(at.w, at.h), x = Math.floor(at.x) - 1, y = Math.floor(at.y) - 1, side = (px) => Math.ceil((px + 3) / 64) * 64;
       const fit = (g, px) => { if (g.canvas.width < side(px)) g.canvas.width = g.canvas.height = side(1.25 * px); };
-      const lines = clamp(Math.log(at.w / LINES_TURN) / Math.log(CROSS_FROM / LINES_TURN)), dark = onDark(), own = COLOURS[program][dark ? "dark" : "light"];
+      const lines = ease(clamp(Math.log(at.w / LINES_TURN) / Math.log(CROSS_FROM / LINES_TURN))), dark = onDark(), own = COLOURS[program][dark ? "dark" : "light"];
       const shares = first ? [0.98, 0.01, 0.01] : [lines * (1 - at.inked), (1 - lines) * (1 - at.inked), at.inked];
-      // not while the mark stands or grows: there it turns fast, and the picture would be drawn in every frame
-      shrinks = shrinks || (!first && at.w < was);
+      // from the size it shrinks from, and not while it stands or grows: there it turns fast, and the picture would be drawn in every frame
+      if (!from && !first && at.w < was) from = Math.max(1.1 * LINES_LEAST, Math.min(LINES_MORE, k * was));
       was = at.w;
-      const far = first ? 0.01 : !shrinks ? 0 : clamp(Math.log(LINES_MORE / (k * at.w)) / Math.log(LINES_MORE / LINES_LEAST));
+      const far = first ? 0.01 : !from ? 0 : clamp(Math.log(from / (k * at.w)) / Math.log(from / LINES_LEAST));
       const parts = [["lines", own, shares[0] * (1 - far), k], ["picture", own, shares[0] * far], ["solid", own, shares[1], 1], ["solid", at.ink, shares[2], 1]].filter((p) => p[2] > 0);
       // px in whole pixels: the drawing's margin changes at a size, and a corner of just that size must be met before the hand-over
       const draw = (g, kind, colours, s, left, top) => paint(g, s * at.w, s * at.h, { kind, colours, turn: at.turn, dark, px: Math.round(at.w) }, left, top);

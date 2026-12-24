@@ -224,15 +224,16 @@ check(fl.paints.length === 1 && fl.paints[0].px === 24 && nearly.ok,
   "441t a hair above the corner's size the flight is drawn as the corner is, by whole pixels: the drawing's margin changes at 24, and a corner of 24 would grow at the hand-over: " + fl.paints.map(p => p.px).join());
 
 /* The size the lines are painted at, in real pixels, and how much of them is the larger picture: one under a pixel wide is paler. */
+const linesShare = w => { const x = Math.min(1, Math.log(w / 80) / Math.log(3)); return x * x * (3 - 2 * x); };
 const pictureOn = [...held.keys()].reduce((a, c) => held.get(c) > held.get(a) ? c : a), sizes = [], slowSizes = [];
 const falls = Array.from({ length: 85 }, (_, i) => 450 * Math.pow(0.98, i)).filter(w => w > 81).map(w => {
   shot(w, 0);
   sizes.push(...fl.paints.filter(p => p.kind === "lines").map(p => Math.round(p.m[0] * 100)));
-  return fl.laid.filter(l => l.from === pictureOn).reduce((a, l) => a + l.share, 0) / Math.min(1, Math.log(w / 80) / Math.log(3));
+  return fl.laid.filter(l => l.from === pictureOn).reduce((a, l) => a + l.share, 0) / linesShare(w);
 });
 for (const w of [400, 320, 250, 180, 120, 82]) slowSizes.push(...at(w, 60).split(",").filter(p => p.startsWith("lines")).map(p => +p.split(" ")[1]));
 const jump = Math.max(...falls.slice(1).map((f, i) => Math.abs(f - falls[i])));
-check(sizes.length && slowSizes.length && Math.min(...sizes) >= 215 && Math.min(...slowSizes) >= 215 && falls[0] === 0 && Math.abs(falls[falls.length - 1] - 1) < 1e-9 && jump < 0.07,
+check(sizes.length && slowSizes.length && Math.min(...sizes) >= 215 && Math.min(...slowSizes) >= 215 && falls[0] === 0 && Math.abs(falls[falls.length - 1] - 1) < 1e-9 && jump < 0.04,
   "441u the flight's lines are never painted on a mark under 215 pixels, where each is thinner than a pixel and all pale at once (least " + Math.min(...sizes) + ", on a slow computer " + Math.min(...slowSizes)
   + "), and pass to one larger picture by shares: two per cent of size moves them " + jump.toFixed(3) + " of the way at most, in " + sizes.length + " drawings over " + falls.length + " frames");
 

@@ -6131,8 +6131,8 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
         const LINES_STILL = 200, LINES_TURN = Mark.LINES_FROM, CROSS_FROM = 3 * LINES_TURN;
         const TURN_RATE = 2 * Math.PI * 7e-3, MAX_STEP = 1 / 30, PAINT_MS = 50, BOX = 100;
         const SLOW_MS = 35, SLOW_FRAMES = 8;
-        const LINES_LEAST = 220, LINES_MORE = 300, PICTURE = 2, PICTURE_MOST = 3, PICTURE_TURN = 0.01;
-        const clamp = (x) => Math.max(0, Math.min(1, x));
+        const LINES_LEAST = 220, LINES_MORE = 420, PICTURE = 2, PICTURE_MOST = 3, PICTURE_TURN = 0.01;
+        const clamp = (x) => Math.max(0, Math.min(1, x)), ease2 = (x) => x * x * (3 - 2 * x);
         const onDark = () => document.documentElement.getAttribute("data-theme") === "dark";
         const forced = () => typeof matchMedia === "function" && matchMedia("(forced-colors: active)").matches;
         function inkOf(el) {
@@ -6268,7 +6268,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
         function flightMark(program) {
           const one = document.createElement("canvas").getContext("2d"), sum = document.createElement("canvas").getContext("2d");
           const picture = document.createElement("canvas").getContext("2d");
-          let was = 0, shrinks = false, pictured = null;
+          let was = 0, from = 0, pictured = null;
           let slow = 0, first = true;
           one.canvas.width = sum.canvas.width = picture.canvas.width = 0;
           return function(ctx, at) {
@@ -6278,11 +6278,11 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
             const fit = (g, px2) => {
               if (g.canvas.width < side(px2)) g.canvas.width = g.canvas.height = side(1.25 * px2);
             };
-            const lines = clamp(Math.log(at.w / LINES_TURN) / Math.log(CROSS_FROM / LINES_TURN)), dark = onDark(), own = COLOURS[program][dark ? "dark" : "light"];
+            const lines = ease2(clamp(Math.log(at.w / LINES_TURN) / Math.log(CROSS_FROM / LINES_TURN))), dark = onDark(), own = COLOURS[program][dark ? "dark" : "light"];
             const shares = first ? [0.98, 0.01, 0.01] : [lines * (1 - at.inked), (1 - lines) * (1 - at.inked), at.inked];
-            shrinks = shrinks || !first && at.w < was;
+            if (!from && !first && at.w < was) from = Math.max(1.1 * LINES_LEAST, Math.min(LINES_MORE, k * was));
             was = at.w;
-            const far = first ? 0.01 : !shrinks ? 0 : clamp(Math.log(LINES_MORE / (k * at.w)) / Math.log(LINES_MORE / LINES_LEAST));
+            const far = first ? 0.01 : !from ? 0 : clamp(Math.log(from / (k * at.w)) / Math.log(from / LINES_LEAST));
             const parts2 = [["lines", own, shares[0] * (1 - far), k], ["picture", own, shares[0] * far], ["solid", own, shares[1], 1], ["solid", at.ink, shares[2], 1]].filter((p) => p[2] > 0);
             const draw = (g, kind2, colours, s, left, top) => paint(g, s * at.w, s * at.h, { kind: kind2, colours, turn: at.turn, dark, px: Math.round(at.w) }, left, top);
             const lay = (g, p, left, top) => {
