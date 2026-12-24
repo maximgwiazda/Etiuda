@@ -1805,21 +1805,41 @@ function renamePatiently(from, to, tries = RENAME_RETRIES) {
     }
   }
 }
-/* A FILE THAT CANNOT BE READ IS NEITHER A DAMAGED ONE NOR A MISSING ONE. Only "no such file" is missing, thrown as it came. Every other failure
-   is thrown with `held` set, one of RENAME_BUSY's codes (another program holds it) after half a second of asking: a store that meets it writes
-   nothing over the file and decides nothing on an empty answer. Every store of the desk's own reads through here. */
+/* A FILE THAT CANNOT BE READ IS NOT A MISSING ONE. "No such file" is thrown as it came. One of RENAME_BUSY's codes is another program holding
+   it: after half a second of asking it is thrown with `held` set, and a store that meets it writes nothing over the file and decides nothing.
+   Any other failure, asked as long, is a damaged file: one of the desk's own is renamed aside (setDamagedAside), one elsewhere or read with
+   `stays` is left and thrown as it came. Every store of the desk's own reads through here. */
 const READ_TRIES = 10;
 const HELD_AGAIN_MS = 5000;                    // what waits on a held file asks for it again after this
 let readTries = READ_TRIES;                    // one while the start waits, which asks again by itself (startWaits)
-function readOwn(file, enc) {
+function readOwn(file, enc, stays) {
   for (let i = 1; ; i++) {
     try { return fs.readFileSync(file, enc); }
     catch (e) {
       if (e.code === "ENOENT" || e.code === "ENOTDIR") throw e; /* plant:read-held */
-      if (i >= readTries || RENAME_BUSY.indexOf(e.code) < 0) { e.held = true; throw e; }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAIT_MS);
+      if (i < readTries) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAIT_MS); continue; }
+      if (RENAME_BUSY.indexOf(e.code) >= 0) { e.held = true; throw e; }
+      if (stays || !ownToSetAside(file)) throw e;
+      throw setDamagedAside(file, e);
     }
   }
+}
+/* The relay's mirror is not: a file gone from it reads as one deleted, which the team would be sent. */
+function ownToSetAside(file) {
+  const under = path.relative(app.getPath("userData"), file);
+  return !!under && !under.startsWith("..") && !path.isAbsolute(under) && under.split(path.sep)[0] !== "relay";
+}
+/* THE ERROR TO THROW for a damaged file: renamed aside, never written over or deleted, it is missing from then on and `aside` says where it
+   went. Where it cannot be renamed either it is held, under its own name. */
+function setDamagedAside(file, e) {
+  const ext = path.extname(file), to = file.slice(0, file.length - ext.length) + ".unread-" + crypto.randomBytes(6).toString("hex") + ext;
+  try { renamePatiently(file, to); }
+  catch (r) {
+    console.error("etiuda: " + file + " does not read - " + e.code + " - and cannot be kept aside - " + r.message);
+    return Object.assign(e, { held: true, path: file });
+  }
+  console.error("etiuda: " + file + " does not read - " + e.code + " - and is kept aside as " + path.basename(to));
+  return Object.assign(e, { code: "ENOENT", aside: to });
 }
 /* The JSON in it, null where there is none or it does not parse; thrown while it cannot be read. */
 function readOwnJson(file) {
@@ -7464,7 +7484,7 @@ function historyEntryOk(v) {
 }
 /* The text a kept version holds, and a blob that does not match its own name throws. */
 function historyText(sha) {
-  const buf = zlib.gunzipSync(readOwn(historyBlob(sha)));
+  const buf = zlib.gunzipSync(readOwn(historyBlob(sha), undefined, true));
   if (sha256Hex(buf) !== sha) throw new Error("the kept copy does not match its name");
   return buf.toString("utf8");
 }
@@ -7491,7 +7511,8 @@ function historyRebuilt() {
 function historyRead() {
   const dir = historyDir();
   if (historyIndex && historyIndexDir === dir) return historyIndex;
-  const doc = readOwnJson(path.join(dir, HISTORY_INDEX)); /* plant:history-held */
+  let doc = null; /* a damaged index is made again, moved aside or not: it holds no save */
+  try { doc = readOwnJson(path.join(dir, HISTORY_INDEX)); } catch (e) { if (RENAME_BUSY.indexOf(e.code) >= 0) throw e; } /* plant:history-held */
   const versions = doc && doc.kind === HISTORY_KIND && Array.isArray(doc.versions) ? doc.versions.filter(historyEntryOk) : historyRebuilt();
   historyIndexDir = dir;
   historyIndex = { versions: versions };
@@ -7537,7 +7558,7 @@ function historySave(idx, now) {
   try { names = fs.readdirSync(historyDir()); } catch { return; }
   names.forEach(n => {
     const m = /^([0-9a-f]{64})\.gz$/.exec(n);
-    if (m && !live.has(m[1])) { try { fs.unlinkSync(historyBlob(m[1])); } catch { /* held open; the next sweep */ } }
+    if (m && !live.has(m[1])) { try { fs.readFileSync(historyBlob(m[1])); fs.unlinkSync(historyBlob(m[1])); } catch { /* held or unreadable: it stays */ } }
   });
 }
 /* Keeps these bytes as a version of `file`, and answers its entry, or null where nothing was kept. A file Etiuda ships,
@@ -7721,7 +7742,7 @@ let restoredUnread = "";                       // the copy this run kept of a re
 function deskRestoredKept() {
   const file = storeSyncDir("restored.json");
   let buf;
-  try { buf = readOwn(file); } catch (e) { if (e.held) throw e; return null; } /* plant:restored-held */
+  try { buf = readOwn(file); } catch (e) { if (e.held) throw e; if (e.aside) restoredUnread = e.aside; return null; } /* plant:restored-held */
   let v = null;
   try { v = JSON.parse(buf.toString("utf8")); } catch { v = null; }
   const items = v && v.kind === DESK_RESTORED_KIND && v.format === 1 && v.items && typeof v.items === "object" && !Array.isArray(v.items) ? v.items : null;
@@ -7782,7 +7803,7 @@ function settleRefused(refused, live, doc) {
     doc.refused.forEach(r => { if (r && typeof r.kept === "string" && r.kept) noteRefused(r.kept, String(r.restored || ""), r.restore === true); });
   deskUnkept = "";
   for (const r of refused) {
-    try { noteRefused(keepAside(r.buf), deskRestored); }
+    try { noteRefused(r.kept || keepAside(r.buf), deskRestored); }
     catch (e) {
       console.error("etiuda: " + r.file + " could not be kept aside - " + e.message);
       if (r.file === live) deskUnkept = live;
@@ -7813,6 +7834,7 @@ function deskFilesRead(written) {
     try { buf = file === tried[0] && typeof written === "string" ? Buffer.from(written, "utf8") : readOwn(file); }
     catch (e) {
       if (e.held) throw e; /* plant:desk-held */
+      if (e.aside) refused.push({ file: file, kept: e.aside });
       continue;
     }
     let keys = null, doc = null;
@@ -12121,10 +12143,12 @@ function signinFileNow() {
   const at = path.join(app.getPath("userData"), SIGNIN_FILE);
   try {
     let within = true;
-    within = fs.statSync(at).size <= SIGNIN_FILE_MAX; /* plant:file-max */
+    try { within = fs.statSync(at).size <= SIGNIN_FILE_MAX; } /* plant:file-max */
+    catch (e) { if (e.code === "ENOENT" || e.code === "ENOTDIR") throw e; /* readOwn says the rest */ }
     signinTextKept = within ? readOwn(at, "utf8") : "";
   } catch (e) {
-    const gone = e.code === "ENOENT" || e.code === "ENOTDIR";
+    /* One just kept aside leaves what was last read standing. */
+    const gone = (e.code === "ENOENT" || e.code === "ENOTDIR") && !(e.aside && signinTextKept !== undefined);
     if (!gone && signinTextKept === undefined) { e.held = true; throw e; } /* plant:signin-held */
     if (gone) signinTextKept = "";
   }
@@ -14863,8 +14887,9 @@ function storeBringBack(who) {
    catalog folder it names. */
 function storeAsideDesk(dir) {
   let text = "";
-  try { text = readOwn(path.join(dir, "desk.json"), "utf8"); } catch (e) { if (e.code !== "ENOENT") throw e; }
-  let doc = null, keys = text ? null : {};
+  let damaged = false;
+  try { text = readOwn(path.join(dir, "desk.json"), "utf8"); } catch (e) { if (e.aside) damaged = true; else if (e.code !== "ENOENT") throw e; }
+  let doc = null, keys = text || damaged ? null : {};
   if (text) try { doc = JSON.parse(text); keys = migrateDesk(doc, DESK_MIGRATIONS, DESK_SCHEMA); } catch { keys = null; }
   const set = keys && keys[CATALOG_FOLDER_KEY];
   return { doc: doc || {}, keys: keys, raw: path.resolve(typeof set === "string" && set.trim() ? set.trim() : defaultCatalogFolder()) };
@@ -15584,7 +15609,7 @@ function storeSyncLocal() {
     try {
       const f = path.join(dir, n), st = fs.statSync(f);
       if (st.isFile()) found.push(n);
-      if (st.isFile() && st.size <= L.CATALOG_MAX) { files[n] = readOwn(f, "utf8"); if (isTheSample(f)) pristine.push("f:" + n); } /* plant:sync-pristine */
+      if (st.isFile() && st.size <= L.CATALOG_MAX) { files[n] = readOwn(f, "utf8", true); if (isTheSample(f)) pristine.push("f:" + n); } /* plant:sync-pristine */
       else if (st.isFile()) held.push("f:" + n);
     } catch (e) { if (e.held) storeSyncWaits(e); return null; }
   }

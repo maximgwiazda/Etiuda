@@ -34,6 +34,9 @@ const brief = o => JSON.stringify(o);
 let folders = 0;
 const scratch = name => { const d = path.join(WORK, name + "-" + (++folders)); fs.mkdirSync(d, { recursive: true }); return d; };
 const bytesOf = f => { try { return REAL.readFileSync(f, "utf8"); } catch (e) { return "(" + e.code + ")"; } };
+/* The files kept aside beside `file` and what each holds; a folder kept aside reads as its code. */
+const asideOf = file => { const ext = path.extname(file), stem = path.basename(file, ext) + ".unread-";
+  return fs.readdirSync(path.dirname(file)).filter(n => n.startsWith(stem) && n.endsWith(ext)).map(n => bytesOf(path.join(path.dirname(file), n))); };
 
 /* THE HOLD: hold(file, code, times) refuses that many reads of the file, for good where none is said; let it go with release(). `reads`
    counts what was asked while it was held. `ops` what is refused, where it is not a read: a program that shares reading alone refuses a delete
@@ -42,7 +45,7 @@ const READS = ["readFileSync", "copyFileSync"], REAL = Object.fromEntries(READS.
 const cjsFs = nodeRequire("node:fs");
 const holds = new Map();
 const refusal = (op, f) => {
-  const h = typeof f === "string" ? holds.get(path.resolve(f)) : null;
+  const h = typeof f === "string" && fs.existsSync(f) ? holds.get(path.resolve(f)) : null;
   if (!h || h.left <= 0 || !h.ops.includes(op)) return null;
   h.left--; h.reads++;
   return Object.assign(new Error(h.code + ": resource busy or locked, open '" + f + "'"), { code: h.code, syscall: "open", path: f });
@@ -62,7 +65,7 @@ function channelLeg() {
     open(dir).program.setSeq(41);
     return dir;
   };
-  for (const code of ["EBUSY", "EPERM", "EACCES", "EIO"]) {
+  for (const code of ["EBUSY", "EPERM", "EACCES"]) {
     const dir = seeded(), file = path.join(dir, RT + ".json"), was = bytesOf(file);
     hold(file, code);
     let err = null;
@@ -71,6 +74,14 @@ function channelLeg() {
     check(!!err && err.code === code && err.held === true && bytesOf(file) === was, "a channel's record held (" + code + ") opens no channel and is not written over: "
       + brief({ threw: err && err.code, whole: bytesOf(file) === was }));
     check(open(dir).program.state().seq === 41, "let go, the record opens the channel where it stood (" + code + ")");
+  }
+  for (const what of ["EIO", "a folder"]) {
+    const dir = seeded(), file = path.join(dir, RT + ".json"), was = bytesOf(file);
+    if (what === "EIO") hold(file, what); else { fs.unlinkSync(file); fs.mkdirSync(file); }
+    let seq = null;
+    try { seq = open(dir).program.state().seq; } catch (e) { seq = e.code; }
+    release();
+    check(seq === 0 && asideOf(file).join() === (what === "EIO" ? was : "(EISDIR)"), "a channel's record that never reads (" + what + ") is kept aside and the channel starts afresh: " + brief({ seq, kept: asideOf(file).length }));
   }
   const dir = seeded(), file = path.join(dir, RT + ".json");
   hold(file, "EBUSY", 3);
@@ -110,6 +121,11 @@ function channelLeg() {
   try { io.look(rel); } catch (e) { looked = e; }
   const read = io.read(rel);
   release();
+  hold(at, "EIO");
+  let other = "";
+  try { other = io.look(rel); } catch (e) { other = e.code; }
+  release();
+  check(other === null && bytesOf(at) === "changed here", "a mirror's file that fails to read otherwise is a damaged one and stays where it is: " + brief({ other }));
   check(!!looked && looked.held === true && read === null && String(io.look(rel)) === "changed here" && io.look("catalogs/none.ec") === null,
     "a mirror's look says a file is held where its read says nothing: " + brief({ looked: looked && looked.code, read }));
 }
@@ -175,8 +191,42 @@ async function startLeg() {
   { const d = deskSeeded(), t = Date.now(), S = boot(d.ud, { start: true });
     await until(() => S.opened());
     check(S.opened() === 1 && S.T.keys().ePack === "newer" && S.asked.length === 0 && Date.now() - t < 3000, "a start with nothing held opens at once: " + brief({ ms: Date.now() - t })); }
-  /* Held for a moment. A read that fails for any reason but "no such file" is no more an empty file than a held one. */
-  for (const code of ["EBUSY", "EPERM", "EACCES", "EIO"]) {
+  /* A file that never reads is a damaged one: the desk opens without it, the file kept aside and said. */
+  for (const what of ["EIO", "a folder"]) {
+    const d = deskSeeded();
+    if (what === "EIO") hold(d.file, what); else { fs.unlinkSync(d.file); fs.mkdirSync(d.file); }
+    const S = boot(d.ud, { start: true });
+    await until(() => S.opened(), reds ? 1000 : 3000);
+    release();
+    const said = S.T.refused(), kept = said.length ? said[0].kept : "";
+    check(S.opened() === 1 && S.asked.length === 0 && !!S.T.keys() && S.T.keys().ePack === "older" && said.length === 1 && /desk\.unread-/.test(kept) && bytesOf(kept) === (what === "EIO" ? d.was : "(EISDIR)"),
+      "a desk file that never reads (" + what + ") is kept aside and said, and the backup opens: " + brief({ opened: S.opened(), asked: S.asked.length, pack: S.T.keys() && S.T.keys().ePack, said: said.length }));
+    S.on["before-quit"] && S.on["before-quit"]({ preventDefault() {} });
+  }
+  for (const name of ["store.json", "signin.json"]) {
+    const d = deskSeeded(), at = path.join(d.ud, name);
+    fs.rmSync(at, { force: true });
+    fs.mkdirSync(at);
+    const S = boot(d.ud, { start: true });
+    await until(() => S.opened(), reds ? 1000 : 3000);
+    check(S.opened() === 1 && S.asked.length === 0 && S.T.keys().ePack === "newer" && asideOf(at).join() === "(EISDIR)", "a folder in the place of " + name + " is kept aside and the desk opens: " + brief({ opened: S.opened(), asked: S.asked.length, kept: asideOf(at).length }));
+    S.on["before-quit"] && S.on["before-quit"]({ preventDefault() {} });
+  }
+  /* Where it cannot be kept aside either, the window asks and names it. */
+  for (const what of ["EIO", "a folder"]) {
+    const d = deskSeeded();
+    if (what !== "EIO") { fs.unlinkSync(d.file); fs.mkdirSync(d.file); }
+    hold(d.file, "EIO", Infinity, what === "EIO" ? READS.concat("renameSync") : ["renameSync"]);
+    const S = boot(d.ud, { start: true });
+    await until(() => S.asked.length > 0, reds ? 1000 : 3000);
+    const page = S.asked.length ? S.asked[0].page : "";
+    if (S.asked[0]) S.asked[0].choose(1);
+    await until(() => S.quits.length, 1000);
+    release();
+    check(S.opened() === 0 && page.includes(d.file.replace(/&/g, "&amp;")), "a desk file that neither reads nor moves (" + what + ") is named in the window: " + brief({ opened: S.opened(), asked: S.asked.length }));
+  }
+  /* Held for a moment. */
+  for (const code of ["EBUSY", "EPERM", "EACCES"]) {
     const d = deskSeeded();
     hold(d.file, code);
     const S = boot(d.ud, { start: true });
@@ -603,6 +653,22 @@ function historyLeg() {
     const there = fs.existsSync(blob);
     S.T.keep(file, "third");
     check(there && fs.existsSync(blob) && S.T.versions().some(v => v.sha === e.sha), "a kept copy held as a damaged index is made again is neither left out nor swept away: " + brief({ there, listed: S.T.versions().some(v => v.sha === e.sha) })); }
+  { const ud = scratch("history"), A = desk(ud), e = A.T.keep(file, "first"), at = path.join(A.T.dir(), "index.json"), was = bytesOf(at), S = desk(ud);
+    hold(at, "EIO");
+    const kept = S.T.keep(file, "second");
+    release();
+    check(!!kept && asideOf(at).join() === was && S.T.versions().length === 2, "a history index that never reads is kept aside and made again, and the save is kept: " + brief({ kept: !!kept, aside: asideOf(at).length })); }
+  for (const moves of [true, false]) {
+    const ud = scratch("history"), A = desk(ud), e = A.T.keep(file, "first"), dir = A.T.dir(), blob = path.join(dir, e.sha + ".gz"), S = desk(ud), index = path.join(dir, "index.json");
+    fs.writeFileSync(index, "{\"ver");
+    hold(blob, "EIO", Infinity, moves ? READS : READS.concat("renameSync"));
+    let kept = null;
+    try { kept = S.T.keep(file, "second"); } catch (x) { kept = null; }
+    const there = fs.existsSync(blob);
+    desk(ud).T.keep(file, "third"); /* another run sweeps once */
+    release();
+    check(!!kept && there && fs.existsSync(blob), "a kept copy that never reads holds no save and is not swept, in this run or the next: " + brief({ kept: !!kept, there, later: fs.existsSync(blob) }));
+  }
   { const ud = scratch("history"), S = desk(ud), base = path.join(ud, "marks"), at = path.join(base, "scoped.json");
     fs.mkdirSync(base, { recursive: true });
     fs.writeFileSync(at, JSON.stringify({ format: 1, loose: WHO_A }));
@@ -685,8 +751,8 @@ async function storesLeg() {
     try { T.T.leaveAdd({ desk: "b".repeat(64), priv: "p2", out: true, store: "" }); } catch { threw++; }
     try { T.T.named(); } catch { threw++; }
     release();
-    const whole = [at, leave, named].map(bytesOf).join() === was.join();
-    check(threw === 2 && whole, "a read that fails for another reason writes nothing over a store: " + brief({ threw, whole })); }
+    const kept = [at, leave, named].map((f, i) => asideOf(f).join() === was[i]);
+    check(kept.join() === "true,true,true", "a store that never reads is kept aside before anything is written in its place: " + brief({ threw, kept })); }
   { const ud = scratch("stores"), S = desk(ud), note = { version: "9.0.0", released: "2026-12-01", serial: 5 };
     S.T.note(note);
     const at = S.T.noteAt();
@@ -738,7 +804,12 @@ async function resetLeg() {
     hold(d.desk, "EIO");
     const r = M.honourPendingReset(d.o);
     release();
-    check(said(r, "desk.json") && fs.existsSync(d.desk), "a Reset does not judge by an older copy where the desk's file fails to read: " + brief({ r })); }
+    check(r.ok === true && !fs.existsSync(d.desk) && !fs.existsSync(d.mark), "a Reset is a way out of a desk file that never reads: " + brief({ r })); }
+  { const d = staged(WHO_A, WHO_A);
+    hold(d.desk, "EIO", Infinity, READS.concat("renameSync"));
+    const r = M.honourPendingReset(d.o);
+    release();
+    check(said(r, "desk.json") && fs.existsSync(d.desk), "a Reset waits where the file neither reads nor moves: " + brief({ r })); }
   /* A later pass of a Reset that has taken part keeps what it still owes. */
   { const d = staged(WHO_A, WHO_A), stuck = path.join(d.ud, "stuck.txt"), doc = JSON.parse(bytesOf(d.mark));
     fs.writeFileSync(stuck, "x");
