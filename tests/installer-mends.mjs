@@ -1934,8 +1934,7 @@ check(!chosenHolds(NSH.replace("    Goto unChosenRead\n", "")).ok, "im15g contro
 const flagHolds = nsh => {
   const create = code(fnIn(nsh, "un.RemoveDataCreate")).join("\n");
   const skips = create.includes("${If} $RemoveDataAsked == \"1\"\nAbort\n${EndIf}");
-  const init = code(macro(nsh, "customUnInit")), end = init.indexOf("${IfNot} ${Silent}");
-  const body = init.slice(0, end < 0 ? 0 : end).join("\n").replace("${GetParameters} $R0", "StrCpy $R0 $etiudaCmd").replace(/\$\\t/g, "\t")
+  const body = code(macro(nsh, "customUnInit")).join("\n").replace("${GetParameters} $R0", "StrCpy $R0 $etiudaCmd").replace(/\$\\t/g, "\t")
     .replace(/^\$\{IfNot\} \$\{Errors\}$/m, "IfErrors unLogicEnd").replace(/^\$\{EndIf\}$/m, "unLogicEnd:")
     .replace(/\$RemoveMyData/g, "$etiudaRemove").replace(/\$UninstallerFrom/g, "$etiudaFrom").replace(/\$OUTDIR/g, "$etiudaOut");
   const asks = params => { const R = { $R0: "r0", $R1: "r1", $R2: "r2", $R3: "r3", $R4: "r4" };
@@ -2021,7 +2020,7 @@ const fromKept = nsh => {
   const hook = code(macro(nsh, "customUnInit")), kept = hook.indexOf("StrCpy $UninstallerFrom $OUTDIR");
   return init[0] === "SetOutPath $INSTDIR" && init.filter(l => /SetOutPath|\$OUTDIR/.test(l)).length === 1 && init.indexOf("!insertmacro initMultiUser") > 0
     && init.indexOf("!insertmacro customUnInit") > init.indexOf("!insertmacro initMultiUser") && !/SetOutPath|\$OUTDIR/.test(mode)
-    && mode.includes("StrCpy $INSTDIR $perUserInstallationFolder") && kept > -1 && kept < hook.findIndex(l => /^SetOutPath\b/.test(l))
+    && mode.includes("StrCpy $INSTDIR $perUserInstallationFolder") && kept > -1 && !hook.slice(0, kept).some(l => /^SetOutPath\b/.test(l))
     && (nsh.match(/StrCpy \$UninstallerFrom\b/g) || []).length === 1;
 };
 const pairHolds = nsh => {
