@@ -26,7 +26,8 @@ const PAUSE_MS = 60000;
 /* While the service is slow, one ask in this long at most: enough to keep its times current and to notice it recover, and
    no query's text sent where its order would come too late to be used. */
 const SLOW_ASK_MS = 60000;
-/* What one ask sends at most: rows of the shortlist, characters of the query and of each row, and the request's bytes. */
+/* What one ask sends at most: rows of the shortlist, characters of the query and of each row, and the request's bytes. A row given as
+   its languages' texts has ITEM_CHARS for each of the first three, and shares three of them among more. */
 const SHORTLIST_MAX = 12;
 const QUERY_CHARS = 1500;
 const ITEM_CHARS = 400;
@@ -95,10 +96,15 @@ function admitted(url) {
 function clean(s, max) {
   return String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 }
+/* A row's text: one string, or its languages' texts, none of which is cut away by another's length. */
+function itemText(t) {
+  const parts = [].concat(t), each = Math.min(ITEM_CHARS, Math.floor(3 * ITEM_CHARS / parts.length));
+  return parts.map(p => clean(p, each)).join(" / ");
+}
 /** The user's turn: the query, then the shortlist numbered from 1, each a JSON string under its label, so text pasted from a
  *  customer cannot close its quotes and pass for an item, a label or the instruction. */
 function orderText(query, items) {
-  const rows = (Array.isArray(items) ? items : []).slice(0, SHORTLIST_MAX).map((t, i) => (i + 1) + ". " + JSON.stringify(clean(t, ITEM_CHARS)));
+  const rows = (Array.isArray(items) ? items : []).slice(0, SHORTLIST_MAX).map((t, i) => (i + 1) + ". " + JSON.stringify(itemText(t)));
   return "Query (data): " + JSON.stringify(clean(query, QUERY_CHARS)) + "\n\nItems (data):\n" + rows.join("\n");
 }
 

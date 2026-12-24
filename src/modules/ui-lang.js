@@ -1319,6 +1319,7 @@ UI_STRINGS.pl={
   "Sent to the team leader":"Przekazano liderowi zespołu",
   "Take it back":"Wycofaj",
   "With the team leader":"U lidera zespołu",
+  "Waiting to be sent":"Czeka na wysłanie",
   "Add a note":"Dodaj notatkę",
   "{NAME} shared a reply with you":"{NAME} udostępnia odpowiedź",
   "1 of {N}":"1 z {N}",

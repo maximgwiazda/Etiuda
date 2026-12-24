@@ -124,16 +124,20 @@ function refused(detail, userData, roots, keep) {
   };
 }
 
-/* A file this pass judges by, asked for again for a short while where another program holds it, then thrown with `held` its path: nothing is
-   removed on a guess of what it says. */
+/* A file this pass judges by. "No such file" is thrown as it came. One another program holds is thrown with `held` its path after a short while
+   of asking: nothing is removed on a guess of what it says. Any other failure is a damaged file, renamed aside and thrown as missing, so a
+   Reset is a way out; held where it cannot be renamed. */
 const READ_TRIES = 10, HELD_CODES = ["EPERM", "EACCES", "EBUSY"];
 function readHeld(file, enc) {
   for (let i = 1; ; i++) {
     try { return fs.readFileSync(file, enc); }
     catch (e) {
-      if (HELD_CODES.indexOf(e.code) < 0) throw e; /* plant:reset-read-held */
-      if (i >= READ_TRIES) { e.held = file; throw e; }
-      pause();
+      if (e.code === "ENOENT" || e.code === "ENOTDIR") throw e; /* plant:reset-read-held */
+      if (i < READ_TRIES) { pause(); continue; }
+      if (HELD_CODES.indexOf(e.code) >= 0) { e.held = file; throw e; }
+      const ext = path.extname(file), to = file.slice(0, file.length - ext.length) + ".unread-" + crypto.randomBytes(6).toString("hex") + ext;
+      try { fs.renameSync(file, to); } catch { e.held = file; throw e; }
+      throw Object.assign(e, { code: "ENOENT", aside: to });
     }
   }
 }

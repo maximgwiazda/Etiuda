@@ -26,7 +26,7 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 98;
+const EXPECTED = 100;
 const PLANT_CHECKS = 13;
 const VECTORS = path.join(ROOT, "tests", "card-flag-vectors.json");
 
@@ -368,14 +368,14 @@ async function runPlants() {
   const strangerReach = planted ? planted.sync("etiuda:branch-reach", { parent: null, url: "https://example.com/etiuda.html" }) : null;
   check(reached === true && strangerReach === false, "plant:flag-reach the channel answers true off a team, and a stranger is still refused", reachErr);
 
-  const Full = await loadFlag("plant:flag-full", (l) => l.replace("list.length>=FLAG_CAP", "false"));
+  const Full = await loadFlag("plant:flag-full", (l) => l.replace("inUse(list).length>=FLAG_CAP", "false"));
   St0.setLayer("efull~");
   const crowd = [];
   for (let i = 0; i < 101; i++) crowd.push({ id: "n-" + i, t: "T", en: "B" });
   As0.setCards(crowd);
   let last = null;
   for (let i = 0; i < 101; i++) last = Full.flagCard(crowd[i].id);
-  check(!!(last && last.r) && Full.flagFileList().length === 101, "plant:flag-full the 101st flag is kept");
+  check(!!(last && last.r) && (Full.cardFlag(crowd[100].id) || {}).state === "sent", "plant:flag-full the 101st flag is kept");
 
   const Rand = await loadFlag("plant:flag-random", (l) => l.replace("crypto.getRandomValues(b);", "b.fill(4);"));
   St0.setLayer("erand~");
@@ -529,6 +529,15 @@ try {
   for (let i = 0; i < 100; i++) F.flagCard(many[i].id);
   const full = F.flagCard(many[100].id);
   check(full && full.refused === "full" && F.flagFileList().length === 100, "the 101st flag is refused");
+  /* The first reply goes to the Archive: it leaves the list in use, and comes back. */
+  AS.setCards(many.slice(1));
+  const room = F.flagCard(many[100].id), away = F.flagFileList().map((f) => f.card);
+  AS.setCards(many);
+  const back = F.flagFileList().map((f) => f.card), oldest = F.cardFlag(many[0].id) || {}, newest = F.cardFlag(many[100].id) || {};
+  check(!!(room && room.r) && away.length === 100 && away.indexOf(many[0].id) < 0 && oldest.state === "sent" && back.length === 100,
+    "a flag on a reply in the Archive does not count, is kept, and the file never carries more than 100", [room, away.length, oldest, back.length]);
+  check(oldest.waits === true && !newest.waits && back.indexOf(many[0].id) < 0 && back.indexOf(many[100].id) > -1,
+    "past 100 the newest go in the file, and one left out waits to be sent", [oldest, newest]);
   ST.setLayer(layer); wipe();
   AS.setCards((stored && stored.cards) || []);
 

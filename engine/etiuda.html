@@ -10429,6 +10429,7 @@ What is typed here stays in this browser.`;
     "Sent to the team leader": "Przekazano liderowi zespołu",
     "Take it back": "Wycofaj",
     "With the team leader": "U lidera zespołu",
+    "Waiting to be sent": "Czeka na wysłanie",
     "Add a note": "Dodaj notatkę",
     "{NAME} shared a reply with you": "{NAME} udostępnia odpowiedź",
     "1 of {N}": "1 z {N}",
@@ -20279,6 +20280,11 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
+  var inUse = (list2) => list2.filter((f) => findCard(f.card));
+  function inFile(all) {
+    const first = inUse(all).reverse();
+    return first.concat(all.filter((f) => first.indexOf(f) < 0).reverse()).slice(0, FLAG_CAP);
+  }
   function flagOffered() {
     return eHasBranch() && eBranchReach();
   }
@@ -20290,7 +20296,7 @@ What is typed here stays in this browser.`;
     const list2 = readFlags();
     const had = list2.filter((f) => f.card === id)[0];
     if (had) return copyFlag(had);
-    if (list2.length >= FLAG_CAP) return { refused: "full" };
+    if (inUse(list2).length >= FLAG_CAP) return { refused: "full" };
     const code = cardLang(card);
     const rec = { card: id, lang: code, seen: flagWordsHash(card, code), r: flagHex(flagRandomBytes()) };
     list2.push(rec);
@@ -20338,8 +20344,13 @@ What is typed here stays in this browser.`;
   }
   function cardFlag(cardId) {
     const id = String(cardId == null ? "" : cardId);
-    const rec = readFlags().filter((f) => f.card === id)[0];
-    if (rec) return { state: "sent", note: typeof rec.note === "string" ? rec.note : "", passed: withAuthor().has(flagDigest(rec.r)) };
+    const all = readFlags(), rec = all.filter((f) => f.card === id)[0];
+    if (rec) return {
+      state: "sent",
+      note: typeof rec.note === "string" ? rec.note : "",
+      passed: withAuthor().has(flagDigest(rec.r)),
+      waits: all.length > FLAG_CAP && inFile(all).indexOf(rec) < 0
+    };
     const end = readEnds()[id];
     if (end && (end.outcome === "changed" || end.outcome === "gone" || end.outcome === "kept" || end.outcome === "unlisted"))
       return { state: "answered", outcome: end.outcome, at: end.at, author: end.by === "author" };
@@ -20358,7 +20369,7 @@ What is typed here stays in this browser.`;
     return Object.keys(readEnds());
   }
   function flagFileList() {
-    return readFlags().map(copyFlag).sort(byCardThenR);
+    return inFile(readFlags()).map(copyFlag).sort(byCardThenR);
   }
   function flagHolds() {
     return readFlags().length > 0;
@@ -20510,7 +20521,7 @@ What is typed here stays in this browser.`;
   }
   function flagSig(id) {
     const f = flagState(id);
-    return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.author ? "a" : "") + (f.passed ? "p" : "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
+    return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.author ? "a" : "") + (f.passed ? "p" : "") + (f.waits ? "w" : "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
   }
   function flagButtonHtml(id) {
     if (!flagOfferedNow()) return "";
@@ -20524,7 +20535,7 @@ What is typed here stays in this browser.`;
     if (f.passed) return replyLine("e-line-flag", ICON_FLAG + esc(t("The team leader has passed this on to the catalog's author.")) + (f.note ? " <q>" + esc(f.note) + "</q>" : ""), lineAct("unflag", t("Take it back")));
     if (f.state === "sent") return replyLine(
       "e-line-flag",
-      ICON_FLAG + esc(t("With the team leader")) + (f.note ? ": <q>" + esc(f.note) + "</q>" : ""),
+      ICON_FLAG + esc(f.waits ? t("Waiting to be sent") : t("With the team leader")) + (f.note ? ": <q>" + esc(f.note) + "</q>" : ""),
       lineAct("note", f.note ? t("Change the note") : t("Add a note")) + lineAct("unflag", t("Take it back"))
     );
     return replyLine("e-line-ans", ICON_FLAG + esc(f.outcome === "changed" ? f.author ? t("The catalog's author has changed this reply.") : t("The team leader has corrected this reply.") : f.outcome === "unlisted" ? t("The team no longer uses this catalog, so this will not be answered.") : f.author ? t("The catalog's author has looked and left it as it is.") : t("The team leader has looked and left it as it is.")), lineShut("seen"));
@@ -24274,9 +24285,9 @@ What is typed here stays in this browser.`;
     el.setAttribute("data-side", "none");
     el.setAttribute("aria-labelledby", "eShareT");
     const rowsHtml2 = () => {
-      const q = query.trim().toLowerCase();
+      const q = foldAccents(query.trim());
       const listed = out.size ? mates.filter((x) => out.has(x.id) || selected.has(x.id)) : mates;
-      return listed.filter((x) => !q || x.name.toLowerCase().indexOf(q) >= 0).map((mate) => {
+      return listed.filter((x) => !q || foldAccents(x.name).indexOf(q) >= 0).map((mate) => {
         const came = out.get(mate.id), on = selected.has(mate.id);
         return '<button type="button" role="checkbox" class="e-share-row" aria-checked="' + on + '" data-mate="' + esc(mate.id) + '"' + (sending2 || came && came !== "failed" ? " disabled" : "") + '><i aria-hidden="true"></i><span class="e-share-av" aria-hidden="true">' + esc(initialsOf(mate.name)) + '</span><span class="e-share-who"><span class="e-share-name" data-i18n-skip>' + esc(mate.name) + "</span>" + (came ? "<small>" + esc(t(SHARE_SAID[came])) + "</small>" : "") + "</span></button>";
       }).join("") || "<p>" + esc(t("Nobody by this name")) + "</p>";
@@ -24524,6 +24535,20 @@ What is typed here stays in this browser.`;
       }
     };
   }
+  var DECLINED = "eShareDeclined";
+  var DECLINED_CAP = 200;
+  function declined() {
+    try {
+      const v = JSON.parse(lsGet(DECLINED) || "[]");
+      return Array.isArray(v) ? v : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function keepDeclined(id) {
+    lsSet(DECLINED, JSON.stringify(declined().concat(id).slice(-DECLINED_CAP)));
+    eDeskFlush();
+  }
   function answered(cur, said2, takeBack, gone) {
     answeredIds.add(cur.id);
     const lapse = async () => {
@@ -24620,6 +24645,7 @@ What is typed here stays in this browser.`;
         why = "";
         answered(cur, "Declined: {TITLE}", () => {
         }, async () => {
+          keepDeclined(cur.id);
           inboxItems = inboxItems.filter((x) => x.id !== cur.id);
           await shareDropItem(cur.id);
         });
@@ -24713,7 +24739,9 @@ What is typed here stays in this browser.`;
     shareInboxList().then((r) => {
       inboxLoading = false;
       if (!r || !r.ok || !Array.isArray(r.items)) return;
-      inboxItems = r.items.slice();
+      const no = declined();
+      inboxItems = r.items.filter((x) => no.indexOf(x.id) < 0);
+      r.items.filter((x) => no.indexOf(x.id) >= 0).forEach((x) => shareDropItem(x.id));
       paintShareMark();
       hooks.render();
       scheduleInboxOpen();
@@ -40274,6 +40302,7 @@ What is typed here stays in this browser.`;
     deskName: () => deskName,
     deskTakeNew: () => deskTakeNew,
     forgetLookEdits: () => forgetLookEdits,
+    lkOptions: () => lkOptions,
     openDeskLook: () => openDeskLook
   });
 
@@ -40481,11 +40510,11 @@ What is typed here stays in this browser.`;
   function deskBase(f, files, held2) {
     const g = f && f.grew;
     if (!g) return null;
-    const inUse = !!held2 && String(held2.id || "") === g.id;
-    if (inUse && held2.pin === g.sha) return { held: true };
+    const inUse2 = !!held2 && String(held2.id || "") === g.id;
+    if (inUse2 && held2.pin === g.sha) return { held: true };
     const exact = files.find((x) => x.id === g.id && x.sha === g.sha);
     if (exact) return { file: exact };
-    if (inUse) return { held: true };
+    if (inUse2) return { held: true };
     const any = files.find((x) => x.id === g.id);
     return any ? { file: any } : null;
   }
@@ -40652,8 +40681,8 @@ What is typed here stays in this browser.`;
   var lkDrag = null;
   var lkDragged = false;
   function lkOptions(hers, it, q) {
-    const h = cardIn(hers, it.id), hc = herCat(hers, h ? h.c : ""), want = String(q || "").trim().toLowerCase();
-    const fits = (n) => !want || String(n).toLowerCase().indexOf(want) > -1;
+    const h = cardIn(hers, it.id), hc = herCat(hers, h ? h.c : ""), want = foldAccents(String(q || "").trim());
+    const fits = (n) => !want || foldAccents(n).indexOf(want) > -1;
     const mine = catOrder.filter((k) => CATS[k] && fits(CATS[k])).map((k) => ({ to: k, name: deskCatName(k) }));
     return herCatHere(hc) ? mine : mine.concat(fits(hc.name) ? [{ to: "", name: hc.name, add: true }] : []);
   }
@@ -40822,7 +40851,7 @@ What is typed here stays in this browser.`;
         toastRefusal(fileReadLine(String(f.name || ""), deskFail.has(at) ? deskFail.get(at) : ""));
         return false;
       }
-      const inUse = !!(base && base.held), changes = editionChanges(s.team, s.hers, inUse ? pack : null, true);
+      const inUse2 = !!(base && base.held), changes = editionChanges(s.team, s.hers, inUse2 ? pack : null, true);
       if (!changes.items.length) {
         toast(t("That team member's replies match the team's revision."));
         return false;
@@ -40843,12 +40872,12 @@ What is typed here stays in this browser.`;
           was: t("In the team's revision"),
           now: t("At {DESK}").split("{DESK}").join(who),
           keep: t("Back to the Library"),
-          take: inUse ? t("Take this text").split("{DESK}").join(who) : "",
+          take: inUse2 ? t("Take this text").split("{DESK}").join(who) : "",
           taken: (it) => deskTaken(it, s.hers),
           toggle: (it) => deskToggle(it, s.hers),
-          place: inUse ? (it) => deskPlaceHtml(it, s.hers) : null,
-          wirePlace: inUse ? (pane, it, done) => wireDeskPlace(pane, it, s.hers, done) : null,
-          sub: (it) => it.kind === "changed" && inUse && deskTaken(it, s.hers) ? t("Now in your edits") : it.kind === "new" && inUse ? deskNewSub(it, s.hers) : it.own ? t("you have your own version") : ""
+          place: inUse2 ? (it) => deskPlaceHtml(it, s.hers) : null,
+          wirePlace: inUse2 ? (pane, it, done) => wireDeskPlace(pane, it, s.hers, done) : null,
+          sub: (it) => it.kind === "changed" && inUse2 && deskTaken(it, s.hers) ? t("Now in your edits") : it.kind === "new" && inUse2 ? deskNewSub(it, s.hers) : it.own ? t("you have your own version") : ""
         }
       });
       return true;
@@ -43205,6 +43234,7 @@ What is typed here stays in this browser.`;
     CARD_KIND: () => CARD_KIND,
     ensureCustomCat: () => ensureCustomCat,
     hideCard: () => hideCard,
+    meFindScenario: () => meFindScenario,
     openCardEditor: () => openCardEditor,
     syncAddFab: () => syncAddFab
   });
@@ -43591,11 +43621,11 @@ What is typed here stays in this browser.`;
   function meFindScenario(root) {
     const box = edScopeEl(root, "meIntents"), find = edScopeEl(root, "meFindScn");
     if (!box || !find) return;
-    const q = String(find.value || "").trim().toLowerCase();
+    const q = foldAccents(String(find.value || "").trim());
     let shownRows = 0;
     box.querySelectorAll(".me-tick").forEach((row2) => {
       const name = row2.querySelector(".ip-t");
-      row2.hidden = !!q && !String(name ? name.textContent : "").toLowerCase().includes(q);
+      row2.hidden = !!q && !foldAccents(name ? name.textContent : "").includes(q);
       if (!row2.hidden) shownRows++;
     });
     const none = edScopeEl(root, "meNoScn");
@@ -46305,8 +46335,8 @@ What is typed here stays in this browser.`;
   }
   function ownCatalogs(held2, files, kept) {
     const lo = held2 ? null : looseOrigin(false);
-    const inUse = held2 ? String(held2.id || "") : lo ? lo.id : "";
-    const out = inUse ? [{ id: inUse, title: shownCatalogName(catalogNameOfFile(catalogFileName())) }] : [];
+    const inUse2 = held2 ? String(held2.id || "") : lo ? lo.id : "";
+    const out = inUse2 ? [{ id: inUse2, title: shownCatalogName(catalogNameOfFile(catalogFileName())) }] : [];
     (files || []).forEach((f) => {
       if (f && f.id && !f.desk) out.push({ id: String(f.id), title: catalogNameOfFile(f.name) });
     });

@@ -128,6 +128,13 @@ function tell(undrawn){
   try{ hooks.scheduleDeskBranch(); }catch(e){}
   if(!undrawn) try{ hooks.rebuildCards(); }catch(e){}
 }
+/* The flags on replies in use. One in the Archive waits without counting, since its reply may come back. */
+const inUse=list=>list.filter(f=>findCard(f.card));
+/* What the desk file carries, FLAG_CAP at most since a reader refuses a longer list whole: replies in use first, the newest first. */
+function inFile(all){
+  const first=inUse(all).reverse();
+  return first.concat(all.filter(f=>first.indexOf(f)<0).reverse()).slice(0,FLAG_CAP);
+}
 function flagOffered(){
   return eHasBranch()&&eBranchReach();
 }
@@ -139,7 +146,7 @@ function flagCard(cardId){
   const list=readFlags();
   const had=list.filter(f=>f.card===id)[0];
   if(had) return copyFlag(had);
-  if(list.length>=FLAG_CAP) return {refused:"full"}; /* plant:flag-full */
+  if(inUse(list).length>=FLAG_CAP) return {refused:"full"}; /* plant:flag-full */
   const code=cardLang(card); /* plant:flag-shown-lang */
   const rec={card:id, lang:code, seen:flagWordsHash(card,code), r:flagHex(flagRandomBytes())};
   list.push(rec);
@@ -185,8 +192,9 @@ function withAuthor(){
 }
 function cardFlag(cardId){
   const id=String(cardId==null?"":cardId);
-  const rec=readFlags().filter(f=>f.card===id)[0];
-  if(rec) return {state:"sent", note:typeof rec.note==="string"?rec.note:"", passed:withAuthor().has(flagDigest(rec.r))};
+  const all=readFlags(), rec=all.filter(f=>f.card===id)[0];
+  if(rec) return {state:"sent", note:typeof rec.note==="string"?rec.note:"", passed:withAuthor().has(flagDigest(rec.r)),
+    waits:all.length>FLAG_CAP && inFile(all).indexOf(rec)<0};
   const end=readEnds()[id];
   if(end&&(end.outcome==="changed"||end.outcome==="gone"||end.outcome==="kept"||end.outcome==="unlisted"))
     return {state:"answered", outcome:end.outcome, at:end.at, author:end.by==="author"};
@@ -206,7 +214,7 @@ function flagEndedIds(){ return Object.keys(readEnds()); }
 /* The header list the desk file writes. Sorted by card id, then by r, so the order names neither
    which flag was made first. */
 function flagFileList(){
-  return readFlags().map(copyFlag).sort(byCardThenR); /* plant:flag-sort */
+  return inFile(readFlags()).map(copyFlag).sort(byCardThenR); /* plant:flag-sort */
 }
 function flagHolds(){ return readFlags().length>0; }
 /* A well-formed answered list, or null where the whole list is ignored. An entry is {f, o} and
