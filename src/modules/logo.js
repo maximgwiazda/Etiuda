@@ -15,7 +15,7 @@
   };
   /* Real pixels: a still mark is fine lines from LINES_STILL up, a moving one from LINES_TURN; the flight crosses from its
      lines to the solid between CROSS_FROM and LINES_TURN, so no frame changes the drawing at once. */
-  const LINES_STILL = 200, LINES_TURN = Mark.LINES_FROM, CROSS_FROM = 2 * LINES_TURN;
+  const LINES_STILL = 200, LINES_TURN = Mark.LINES_FROM, CROSS_FROM = 3 * LINES_TURN;
   const TURN_RATE = 2 * Math.PI * 0.007, MAX_STEP = 1 / 30, PAINT_MS = 50, BOX = 100;
 
   const clamp = (x) => Math.max(0, Math.min(1, x));
@@ -135,7 +135,7 @@
     return function (ctx, at) {
       const x = Math.floor(at.x) - 1, y = Math.floor(at.y) - 1, side = Math.ceil((Math.max(at.w, at.h) + 3) / 64) * 64;
       for (const g of [one, sum]) if (g.canvas.width !== side) g.canvas.width = g.canvas.height = side;
-      const u = clamp((at.w - LINES_TURN) / (CROSS_FROM - LINES_TURN)), lines = u * u * (3 - 2 * u), dark = onDark(), own = COLOURS[program][dark ? "dark" : "light"];
+      const u = clamp(Math.log(at.w / LINES_TURN) / Math.log(CROSS_FROM / LINES_TURN)), lines = u * u * (3 - 2 * u), dark = onDark(), own = COLOURS[program][dark ? "dark" : "light"];
       const parts = [["lines", own, lines * (1 - at.inked)], ["solid", own, (1 - lines) * (1 - at.inked)], ["solid", at.ink, at.inked]].filter((p) => p[2] > 0);
       const draw = (p) => paint(one, at.w, at.h, { kind: p[0], colours: p[1], turn: at.turn, dark }, at.x - x, at.y - y);
       let from = one;

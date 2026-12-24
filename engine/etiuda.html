@@ -6145,7 +6145,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
           desk: { light: ["#0a5fd6", "#1f7df0", "#38a0ff"], dark: ["#2b86f5", "#409afc", "#6cbcff"] },
           studio: { light: ["#6a2be0", "#8148f0", "#a56bff"], dark: ["#8c5bff", "#a78bfa", "#c9a9ff"] }
         };
-        const LINES_STILL = 200, LINES_TURN = Mark.LINES_FROM, CROSS_FROM = 2 * LINES_TURN;
+        const LINES_STILL = 200, LINES_TURN = Mark.LINES_FROM, CROSS_FROM = 3 * LINES_TURN;
         const TURN_RATE = 2 * Math.PI * 7e-3, MAX_STEP = 1 / 30, PAINT_MS = 50, BOX = 100;
         const clamp = (x) => Math.max(0, Math.min(1, x));
         const onDark = () => document.documentElement.getAttribute("data-theme") === "dark";
@@ -6264,7 +6264,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
           return function(ctx, at) {
             const x = Math.floor(at.x) - 1, y = Math.floor(at.y) - 1, side = Math.ceil((Math.max(at.w, at.h) + 3) / 64) * 64;
             for (const g of [one, sum]) if (g.canvas.width !== side) g.canvas.width = g.canvas.height = side;
-            const u = clamp((at.w - LINES_TURN) / (CROSS_FROM - LINES_TURN)), lines = u * u * (3 - 2 * u), dark = onDark(), own = COLOURS[program][dark ? "dark" : "light"];
+            const u = clamp(Math.log(at.w / LINES_TURN) / Math.log(CROSS_FROM / LINES_TURN)), lines = u * u * (3 - 2 * u), dark = onDark(), own = COLOURS[program][dark ? "dark" : "light"];
             const parts2 = [["lines", own, lines * (1 - at.inked)], ["solid", own, (1 - lines) * (1 - at.inked)], ["solid", at.ink, at.inked]].filter((p) => p[2] > 0);
             const draw = (p) => paint(one, at.w, at.h, { kind: p[0], colours: p[1], turn: at.turn, dark }, at.x - x, at.y - y);
             let from = one;

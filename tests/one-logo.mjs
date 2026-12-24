@@ -25,7 +25,7 @@ const FILES = {
   "shell/installer/turning/turning.json": "2b34d050b39a7b89d512db27b648438aca829bf0b55355f2e7acad7322e6ba01",
   "src/modules/turning.js": "5a03865d0d4ed06daf79f35cdb2d454edace7bf26c37f6398cc9bae7010df306",
 };
-const LOGO_SHA = "04928c88cf4e62e3dbd8f76b17e898caae96071ecf75cb3c8ef638a2693e901a";
+const LOGO_SHA = "a6077d5e237f967e98c6de79e57a65b93977747f1a91ab21055d55d0a9d7b294";
 const FRAMES_COUNT = 960;
 const FRAMES_DIGEST = "70ff03e8dfc1716ad54e2fd76e9cc10c8deb41e65d5df32fc2335cc89bba0670";
 // the sign-in landing's three drawings, each a set drawing's content inside its svg element: white for the band, and the
