@@ -5,7 +5,7 @@
  * Under reduced motion: no opening; window shows as soon as ready, corner mark still. A key, click or wheel skips it. */
 import { logo } from "./the-logo.js";
 
-const LAUNCH_QUICK_MS = 140, LAUNCH_MAX_MS = 4000;
+const LAUNCH_QUICK_MS = 140;
 const BIG = 300; // the mark's box in the window's middle, in CSS pixels
 
 const TIMING = {
@@ -21,9 +21,13 @@ const TIMING = {
   ARRIVE: 3.25
 };
 
-/* THE PAGE IS NEVER LEFT HIDDEN: whatever happens to the frames or to the page's
-   ready, the window is given way 1.5 s after the opening would have arrived. A page shown before ready beats one never shown. */
+/* THE PAGE IS NEVER LEFT HIDDEN: whatever happens to the frames or to the page's ready, the window is given way 1.5 s after the
+   opening would have arrived, on the opening's own clock, or from the launch while no first frame has come. A page shown before
+   ready beats one never shown. */
 const FAILSAFE_MS = Math.round(TIMING.ARRIVE * 1000) + 1500;
+/* THE FIRST DRAWING CAN HOLD THE SCREEN for most of a second, and shows as late frames a few frames in. While the mark is still coming
+   up, at most START_LATES gaps over LATE_MS count for one frame each, so the opening is seen from its beginning. */
+const START_MS = 120, LATE_MS = 100, START_LATES = 4;
 
 const rgb = (c) => "rgb(" + c.join(",") + ")";
 const cl = (x) => Math.max(0, Math.min(1, x));
@@ -121,7 +125,7 @@ function whenLaunchLanded(fn) {
   let done = false;
   const once = () => { if (!done) { done = true; fn(); } };
   lmLandWait.push(once);
-  setTimeout(once, LAUNCH_MAX_MS);
+  setTimeout(once, 2 * FAILSAFE_MS); // the opening gives way before this, however late its first frame
 }
 
 /* ---- The opening launch ---- */
@@ -161,7 +165,7 @@ function launchMark(opts) {
 
   let openingMs = 0;
   let lastFrameTime = t0;
-  let framed = false;
+  let framed = false, lates = 0;
 
   const off = [];
   const on = (el, ev, fn, opt) => {
@@ -334,9 +338,10 @@ function launchMark(opts) {
     if (!finishing) lmLanded();
   }
 
-  const armFailsafe = () => {
+  const armFailsafe = (ms) => {
     if (typeof setTimeout === "function") {
-      failsafeTimer = setTimeout(() => giveWay("failsafe"), FAILSAFE_MS);
+      if (failsafeTimer) clearTimeout(failsafeTimer);
+      failsafeTimer = setTimeout(() => giveWay("failsafe"), ms);
     }
   };
 
@@ -436,7 +441,7 @@ function launchMark(opts) {
     });
   }
 
-  armFailsafe();
+  armFailsafe(FAILSAFE_MS);
 
   if (isStillMotion) {
     /* NO OPENING UNDER REDUCED MOTION: nothing is drawn over the
@@ -472,15 +477,17 @@ function launchMark(opts) {
     }
   }
 
-  /* TIME DECIDES THE FRAME: after the first each stands where the time does, so a slow computer leaves frames out and
-     never plays the opening slower, into its failsafe. */
+  /* TIME DECIDES THE FRAME: once the first drawing is there each stands where the time does, so a slow computer leaves frames
+     out and never plays the opening slower. Time the clock leaves out the failsafe leaves out too. */
   function drawFrame(now) {
     if (state.ended && !finishing) return;
     if (!launchStateRecord.first) launchStateRecord.first = now;
-    const dt = Math.min(Math.max(0, now - lastFrameTime), framed ? Infinity : 1000 / 60);
+    const gap = Math.max(0, now - lastFrameTime), waited = !framed || (openingMs < START_MS && gap > LATE_MS && lates++ < START_LATES);
+    const dt = waited ? Math.min(gap, 1000 / 60) : gap;
     framed = true;
     lastFrameTime = Math.max(lastFrameTime, now);
     openingMs += dt;
+    if (waited) armFailsafe(FAILSAFE_MS - openingMs);
     if (lmK) lmK.ms = openingMs;
     const t = openingMs / 1000;
     const curW = (win && win.innerWidth) || 1280;
