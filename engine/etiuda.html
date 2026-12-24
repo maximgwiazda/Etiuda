@@ -3662,7 +3662,9 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
 .bub-ask.eh-bub{--bub-fit:0;max-width:none;display:flex;flex-direction:column;box-sizing:border-box}
 .eh-scroll{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:2px -14px 0;padding:0 14px 6px;scroll-padding-bottom:26px;
   scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.45) transparent}
-.eh-scroll.eh-more{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+.eh-scroll.eh-more,.e-rv .eh-more{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+/* The foot of a focused part's ring stays through the fade. */
+.e-rv .eh-more:focus-visible{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent calc(100% - 2px),#000 calc(100% - 2px));mask-image:linear-gradient(#000 calc(100% - 26px),transparent calc(100% - 2px),#000 calc(100% - 2px))}
 .eh-head{display:flex;align-items:baseline;gap:8px;margin:14px 0 2px;font-size:13.5px;min-width:0}
 .eh-head b{min-width:0;overflow:hidden;white-space:nowrap;font-weight:600;color:var(--bub-ink)}
 .eh-head small{flex:0 0 auto;color:var(--bub-dim);font-size:12px}
@@ -5016,7 +5018,15 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .bub-ask b{color:var(--bub-ink);font-weight:600}
 .bub-ask code{font:12px var(--mono);color:var(--bub-ink);overflow-wrap:anywhere}
 /* THE REVISION'S BUBBLE: a title, who sent it, their note, the replies this desk uses with the words that moved, and what stays. */
-.bub-ask.e-rv{width:380px;max-width:calc(100vw - 24px);max-height:calc(100vh - 120px);overflow-y:auto}
+.bub-ask.e-rv{width:380px;max-width:calc(100vw - 24px);max-height:calc(100vh - 120px);display:flex;flex-direction:column}
+/* The part between the heading and the buttons scrolls, never the bubble, which would clip its own pointer. It runs
+   to the bubble's edges so no ring is cut at a side, and its last margin stands for the buttons' own. */
+.e-rv>h3,.e-rv>.tour-actions{flex:none}
+.e-rv>.tour-actions{margin-top:0}
+.e-rv-body{flex:0 1 auto;min-height:0}
+.e-rv-body,.e-rv .e-rv-body>.ec-change{margin-top:-2px;margin-left:-14px;margin-right:-14px;padding:2px 14px 0;overflow-x:hidden;overflow-y:auto;
+  overscroll-behavior:contain;scroll-padding-bottom:26px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.45) transparent}
+.e-rv-body:focus-visible,.e-rv .e-rv-body>.ec-change:focus-visible{outline:2px solid var(--bub-ink);outline-offset:-2px}
 .e-rv h3{text-wrap:balance}
 .bub-ask .e-rv-sub,.bub-ask .e-rv-what{margin:0 0 10px;font-size:13px;line-height:18px;color:var(--bub-dim);text-wrap:wrap}
 .bub-ask .e-rv-what{color:var(--bub-ink);margin-top:-6px}
@@ -5965,7 +5975,10 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
     const cs = getComputedStyle(el), natural = el.offsetWidth, tall = el.offsetHeight;
     if (!natural || typeof document.createRange !== "function") return;
     const k = el.getBoundingClientRect().width / natural || 1;
-    const edge = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+    let edge = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+    let bar = 0;
+    for (const c of el.querySelectorAll("*")) if (c.scrollHeight > c.clientHeight + 1) bar = Math.max(bar, c.offsetWidth - c.clientWidth || 0);
+    edge += bar;
     const blocks2 = /* @__PURE__ */ new Map(), walk = document.createTreeWalker(el, 4);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const at = n.parentNode;
@@ -20825,12 +20838,14 @@ What is typed here stays in this browser.`;
     editionBarHtml: () => editionBarHtml,
     offerNewsHtml: () => offerNewsHtml,
     paintRevisionName: () => paintRevisionName,
+    paintScrolls: () => paintScrolls,
     refreshEditionBar: () => refreshEditionBar,
     revisionBlocked: () => revisionBlocked,
     revisionDue: () => revisionDue,
     revisionLanded: () => revisionLanded,
     showWaiting: () => showWaiting,
-    wireRevision: () => wireRevision
+    wireRevision: () => wireRevision,
+    wireScrolls: () => wireScrolls
   });
 
   // src/modules/revision-news.js
@@ -22078,7 +22093,25 @@ What is typed here stays in this browser.`;
     const what = older ? put(counted(all, "It differs from yours in {N} reply.", "It differs from yours in {N} replies."), {}) : !all ? t("It changes no reply.") : counted(all, "It changes {N} reply", "It changes {N} replies") + (used && used < all ? put(t(", {M} of them in use here."), { M: used }) : ".");
     return { what, box: noteHtml(note ? [note] : [], t("Note for this revision")) + rowsHtml(news2, (id) => now.get(id), false, { older, taken }), kept: keptHtml() };
   }
-  function open(of, html, acts, byPress, shutAct) {
+  function paintScrolls(el) {
+    [".e-rv-body", ".e-rv-body>.ec-change"].forEach((sel) => {
+      const p = el.querySelector(sel);
+      if (!p) return;
+      p.classList.toggle("eh-more", p.scrollTop + p.clientHeight < p.scrollHeight - 1);
+      if (p.scrollHeight > p.clientHeight + 1) p.setAttribute("tabindex", "0");
+      else p.removeAttribute("tabindex");
+    });
+  }
+  function wireScrolls(el) {
+    el.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || !/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(e.key)) return;
+      if (e.target.getAttribute("tabindex") === "0") e.stopPropagation();
+    });
+    el.addEventListener("scroll", () => paintScrolls(el), { capture: true, passive: true });
+    const body = el.querySelector(".e-rv-body");
+    if (body && typeof ResizeObserver === "function") new ResizeObserver(() => paintScrolls(el)).observe(body);
+  }
+  function open(of, title, body, acts, byPress, shutAct) {
     down();
     const el = document.createElement("div");
     el.id = "eRevNews";
@@ -22086,7 +22119,7 @@ What is typed here stays in this browser.`;
     el.setAttribute("role", "status");
     el.setAttribute("data-side", "none");
     el.setAttribute("data-i18n-skip", "");
-    el.innerHTML = html + '<div class="tour-actions">' + acts.map((a, i) => '<button type="button" class="btn' + (a.main ? " primary" : "") + '" data-rv-act="' + i + '">' + esc(a.word) + "</button>").join("") + "</div>";
+    el.innerHTML = "<h3>" + esc(title) + '</h3><div class="e-rv-body">' + body + '</div><div class="tour-actions">' + acts.map((a, i) => '<button type="button" class="btn' + (a.main ? " primary" : "") + '" data-rv-act="' + i + '">' + esc(a.word) + "</button>").join("") + "</div>";
     document.body.appendChild(el);
     bub = el;
     kind = of;
@@ -22107,6 +22140,7 @@ What is typed here stays in this browser.`;
       shell.paint();
     });
     hangBubble(el, () => document.getElementById("catNow"), { width: 380 });
+    wireScrolls(el);
     if (byPress) {
       const b = el.querySelector('[data-rv-act="0"]');
       if (b) b.focus({ preventScroll: true });
@@ -22126,7 +22160,8 @@ What is typed here stays in this browser.`;
     const sub = fromOf(news2);
     open(
       "news",
-      "<h3>" + esc(titleOf(news2)) + "</h3>" + (sub ? '<p class="e-rv-sub">' + esc(sub) + "</p>" : "") + noteHtml(notesNow(news2), t("Note from the team leader")) + rowsHtml(news2, baseCard, true) + (links ? '<div class="e-rv-links">' + links + "</div>" : "") + keptHtml(),
+      titleOf(news2),
+      (sub ? '<p class="e-rv-sub">' + esc(sub) + "</p>" : "") + noteHtml(notesNow(news2), t("Note from the team leader")) + rowsHtml(news2, baseCard, true) + (links ? '<div class="e-rv-links">' + links + "</div>" : "") + keptHtml(),
       [{ word: t("Close"), main: true, run: read3 }],
       byPress,
       read3
@@ -22142,7 +22177,8 @@ What is typed here stays in this browser.`;
     const from = fromOf(news2), note = editionNoteText(c, uiLang());
     open(
       "wait|" + c.rev + "|" + openN,
-      "<h3>" + esc(title) + '</h3><p class="e-rv-sub">' + esc((from ? from + ". " : "") + says) + "</p>" + noteHtml(note ? [note] : [], t("Note from the team leader")) + rowsHtml(news2, (id) => now.get(id), false),
+      title,
+      '<p class="e-rv-sub">' + esc((from ? from + ". " : "") + says) + "</p>" + noteHtml(note ? [note] : [], t("Note from the team leader")) + rowsHtml(news2, (id) => now.get(id), false),
       [{ word: t("Close") }, { word: t("Load now"), main: true, run: shell.loadNow }],
       true
     );
@@ -22165,7 +22201,7 @@ What is typed here stays in this browser.`;
       b.read = true;
       if (b.seen) b.seen();
     };
-    open("block", "<h3>" + esc(w[0]) + "</h3>" + (w[1] ? '<p class="e-rv-sub">' + esc(w[1]) + "</p>" : ""), [{ word: t("Close"), main: true, run: seen }], byPress, seen);
+    open("block", w[0], w[1] ? '<p class="e-rv-sub">' + esc(w[1]) + "</p>" : "", [{ word: t("Close"), main: true, run: seen }], byPress, seen);
   }
   function revisionBlocked(of, state) {
     const was = blocks[of];
@@ -45760,6 +45796,11 @@ What is typed here stays in this browser.`;
       hooks.openManage();
     });
   }
+  function addOfferLine(wrap, html) {
+    const body = wrap.querySelector(".e-rv-body");
+    if (body) body.insertAdjacentHTML("beforeend", html);
+    else wrap.querySelector(".tour-actions").insertAdjacentHTML("beforebegin", html);
+  }
   function noteForeignSigner(c, wrap, place2) {
     const doc = catalogDocOf(c), sig2 = doc && doc.sig, kid = sig2 && sig2.keyId ? String(sig2.keyId) : "";
     if (!kid) return;
@@ -45772,10 +45813,7 @@ What is typed here stays in this browser.`;
         if (!print || prints.indexOf(print) >= 0 || !wrap.isConnected || wrap.querySelector(".ec-signer")) return;
         const line = t("This file is not signed by the team leader.");
         wrap.querySelectorAll(".ec-trust").forEach((n) => n.remove());
-        wrap.querySelector(".tour-actions").insertAdjacentHTML(
-          "beforebegin",
-          '<p class="ec-signer">' + esc(line) + "</p>"
-        );
+        addOfferLine(wrap, '<p class="ec-signer">' + esc(line) + "</p>");
         if (place2) place2();
       });
     }).catch(() => {
@@ -45882,7 +45920,7 @@ What is typed here stays in this browser.`;
       const day = editionNameOf(c).e, yours = editionNameOf(active);
       const where = [esc(shownName.replace(/\.ec$/i, ""))].concat(day ? [esc(editionDay(day))] : []).join(", ") + (src.asked && folder ? esc(t(", in")) + " " + folder : "");
       const have = yours.e ? t("You have rev {R} from {DATE}.").split("{DATE}").join(editionDay(yours.e)) : t("You have rev {R}.");
-      wrap.innerHTML = '<h3 id="ecTitle">' + esc(t(revOlder ? "Older than yours: rev {R}" : "Rev {R} is ready to load").split("{R}").join(String(c.rev))) + '</h3><p class="e-rv-sub">' + where + ". " + esc(have.split("{R}").join(String(active.rev))) + '</p><p class="e-rv-what">' + esc(news2.what) + '</p><div class="ec-change">' + news2.box + "</div>" + (changes.items.length ? '<button type="button" class="e-rv-link" id="ecDiff">' + esc(changes.items.length < 2 ? t("Compare the texts") : t("Show all: {N}").split("{N}").join(String(changes.items.length))) + "</button>" : "") + trustLines + news2.kept + '<div class="tour-actions">' + (revOlder ? '<button type="button" class="btn" id="ecYes">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + '</button><button type="button" class="btn primary" id="ecNo">' + esc(t("Keep rev {R}").split("{R}").join(String(active.rev))) + "</button>" : '<button type="button" class="btn" id="ecNo">' + esc(t(replacing && !fresh ? "Keep current" : "Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + "</button>") + "</div>";
+      wrap.innerHTML = '<h3 id="ecTitle">' + esc(t(revOlder ? "Older than yours: rev {R}" : "Rev {R} is ready to load").split("{R}").join(String(c.rev))) + '</h3><div class="e-rv-body"><p class="e-rv-sub">' + where + ". " + esc(have.split("{R}").join(String(active.rev))) + '</p><p class="e-rv-what">' + esc(news2.what) + '</p><div class="ec-change">' + news2.box + "</div>" + (changes.items.length ? '<button type="button" class="e-rv-link" id="ecDiff">' + esc(changes.items.length < 2 ? t("Compare the texts") : t("Show all: {N}").split("{N}").join(String(changes.items.length))) + "</button>" : "") + trustLines + news2.kept + '</div><div class="tour-actions">' + (revOlder ? '<button type="button" class="btn" id="ecYes">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + '</button><button type="button" class="btn primary" id="ecNo">' + esc(t("Keep rev {R}").split("{R}").join(String(active.rev))) + "</button>" : '<button type="button" class="btn" id="ecNo">' + esc(t(replacing && !fresh ? "Keep current" : "Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + "</button>") + "</div>";
     } else
       wrap.innerHTML = /* REPLACING IS THE MIRROR OF LOADING, ruled 2026-09-17: one catalog is being put down and
          another taken up, which the question asks and no sentence beneath it can improve on. The
@@ -45908,17 +45946,21 @@ What is typed here stays in this browser.`;
       const box = wrap.querySelector(".ec-change");
       if (box) {
         box.style.maxHeight = "";
-        const over = r && r.width ? wrap.offsetHeight - (innerHeight - Math.ceil(r.bottom) - 87) : 0;
+        const body = wrap.querySelector(".e-rv-body"), hid = () => body ? body.scrollHeight - body.clientHeight || 0 : 0;
+        const over = r && r.width ? wrap.offsetHeight + hid() - (innerHeight - Math.ceil(r.bottom) - 87) : 0;
         if (over > 0) box.style.maxHeight = Math.max(96, box.offsetHeight - over) + "px";
+        if (hid() > 0) box.style.maxHeight = Math.max(96, box.offsetHeight - hid()) + "px";
       }
       placeBubble(wrap, r && r.width ? { top: r.top, left: r.left, width: r.width, height: r.height } : { top: 0, left: innerWidth - 24, width: 0, height: 40 }, { width: dressed ? 380 : 340 });
+      paintScrolls(wrap);
     };
     place2();
+    wireScrolls(wrap);
     addEventListener("resize", place2);
     if (!wrap.querySelector(".ec-trust")) catalogTrust(c).then((state) => {
       const line = trustOfferLine(state, updating, trustLed(c));
       if (!line || !wrap.isConnected || wrap.querySelector(".ec-trust") || wrap.querySelector(".ec-signer")) return;
-      wrap.querySelector(".tour-actions").insertAdjacentHTML("beforebegin", trustHtml(line));
+      addOfferLine(wrap, trustHtml(line));
       place2();
     });
     noteForeignSigner(c, wrap, place2);

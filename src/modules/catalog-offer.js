@@ -36,7 +36,7 @@ import { editionOfferHtml, openEditionPanel, repaintEditionRows } from "./editio
 import { editionMarksFrom, keepEditionMarks, putEditionMarksBack, editionSay } from "./edition-marks.js";
 import { leadNoteFound, leadNoteLoads, leadNotesAsked } from "./lead-notes.js";
 import { newsFrom, joinNews, keepNews, putNewsBack, newsFor } from "./revision-news.js";
-import { wireRevision, paintRevisionName, revisionBlocked, revisionLanded, offerNewsHtml } from "./revision.js";
+import { wireRevision, paintRevisionName, revisionBlocked, revisionLanded, offerNewsHtml, wireScrolls, paintScrolls } from "./revision.js";
 import { closeModal } from "./dialog.js";
 import { teamTextTaken } from "./card-carry.js";
 import { focusRingOn, originOf } from "./dom.js";
@@ -725,6 +725,12 @@ function lookAtDesk(f,files,held){
   const name=shownCatalogName(catalogShownName(!base ? f.name : base.held ? catalogFileName() : base.file.name));
   openDeskLook(f,base,name,()=>{ closeModal(); hooks.openManage(); });
 }
+// A line that arrives after the offer stands goes last, above the buttons: inside the scrolled part where there is one.
+function addOfferLine(wrap,html){
+  const body=wrap.querySelector(".e-rv-body");
+  if(body) body.insertAdjacentHTML("beforeend",html);
+  else wrap.querySelector(".tour-actions").insertAdjacentHTML("beforebegin",html);
+}
 /* A CATALOG SIGNED BY A KEY OTHER THAN THE TEAM LEAD'S says it is not the team leader's, once its signature has
    verified under the key the ring names for it: the key is told from the lead's by the print of that public, never by the
    file's keyId, which any writer of the share chooses. The ring only names the key here and trusts nothing,
@@ -743,8 +749,7 @@ function noteForeignSigner(c,wrap,place){
         if(!print || prints.indexOf(print)>=0 || !wrap.isConnected || wrap.querySelector(".ec-signer")) return;
         const line=t("This file is not signed by the team leader.");
         wrap.querySelectorAll(".ec-trust").forEach(n=>n.remove());
-        wrap.querySelector(".tour-actions").insertAdjacentHTML("beforebegin",
-          '<p class="ec-signer">'+esc(line)+'</p>');
+        addOfferLine(wrap,'<p class="ec-signer">'+esc(line)+'</p>');
         if(place) place();
       });
     }).catch(()=>{});
@@ -905,12 +910,13 @@ function eOfferCatalogDialog(c,src){
       +(src.asked && folder ? esc(t(", in"))+" "+folder : "");
     const have=yours.e ? t("You have rev {R} from {DATE}.").split("{DATE}").join(editionDay(yours.e)) : t("You have rev {R}.");
     wrap.innerHTML='<h3 id="ecTitle">'+esc(t(revOlder ? "Older than yours: rev {R}" : "Rev {R} is ready to load").split("{R}").join(String(c.rev)))+'</h3>'
+      +'<div class="e-rv-body">'
       +'<p class="e-rv-sub">'+where+'. '+esc(have.split("{R}").join(String(active.rev)))+'</p>'
       +'<p class="e-rv-what">'+esc(news.what)+'</p>'
       +'<div class="ec-change">'+news.box+'</div>'
       +(changes.items.length ? '<button type="button" class="e-rv-link" id="ecDiff">'+esc(changes.items.length<2 ? t("Compare the texts") : t("Show all: {N}").split("{N}").join(String(changes.items.length)))+'</button>' : '')
       +trustLines+news.kept
-      +'<div class="tour-actions">'
+      +'</div><div class="tour-actions">'
       /* Over an older file the filled button is the one that keeps the newer revision. */
       +(revOlder
         ? '<button type="button" class="btn" id="ecYes">'+esc(t("Load rev {R}").split("{R}").join(String(c.rev)))+'</button>'
@@ -966,19 +972,25 @@ function eOfferCatalogDialog(c,src){
     const box=wrap.querySelector(".ec-change");
     if(box){
       box.style.maxHeight="";
-      const over=(r && r.width) ? wrap.offsetHeight-(innerHeight-Math.ceil(r.bottom)-87) : 0;
+      // What the bubble's scrolled part hides counts too: the list gives way before that part scrolls.
+      const body=wrap.querySelector(".e-rv-body"), hid=()=>body ? body.scrollHeight-body.clientHeight||0 : 0;
+      const over=(r && r.width) ? wrap.offsetHeight+hid()-(innerHeight-Math.ceil(r.bottom)-87) : 0;
       if(over>0) box.style.maxHeight=Math.max(96,box.offsetHeight-over)+"px";
+      // The bubble's own height limit may be the lower one.
+      if(hid()>0) box.style.maxHeight=Math.max(96,box.offsetHeight-hid())+"px";
     }
     placeBubble(wrap, (r && r.width) ? {top:r.top, left:r.left, width:r.width, height:r.height}
       : {top:0, left:innerWidth-24, width:0, height:40}, {width:dressed ? 380 : 340});
+    paintScrolls(wrap);
   };
   place();
+  wireScrolls(wrap);
   addEventListener("resize",place);
   // A verification still running when the bubble opened adds its line once it has an answer.
   if(!wrap.querySelector(".ec-trust")) catalogTrust(c).then(state=>{
     const line=trustOfferLine(state,updating,trustLed(c));
     if(!line || !wrap.isConnected || wrap.querySelector(".ec-trust") || wrap.querySelector(".ec-signer")) return;
-    wrap.querySelector(".tour-actions").insertAdjacentHTML("beforebegin",trustHtml(line));
+    addOfferLine(wrap,trustHtml(line));
     place();
   });
   noteForeignSigner(c,wrap,place);
