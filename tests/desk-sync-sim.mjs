@@ -1185,7 +1185,7 @@ async function plants2(green) {
       const x = swap("  const e = await io.relay.enrol(keys, got.store, on);", "  const e = { ok: true, keys: [], rev: 1 };")(text);
       return x && x.split("\n").filter(l => l.indexOf("/* plant:roster-mine */") < 0).join("\n"); }],
     ["h", "the look's steps asked whatever the switch did (main.js store-look-steps, in the walk's stand-in)", "model:lookOurs"],
-    ["i", "a fresh store never named made", swap("made = keys.rt === fresh.rt; /* plant:made */", "made = false; /* plant:made */")],
+    ["i", "a fresh store never named made", swap("if (!local) made = true; /* plant:made */", "if (!local) { io.keep(mine); made = false; } /* plant:made */")],
   ];
   let n = 0;
   const kept = ST;
