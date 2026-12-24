@@ -423,7 +423,7 @@ function undatedBranch(doc){
   return doc;
 }
 const BRANCH_WAIT_MS=1500;
-let branchTimer=0, branchBusy=null, branchAgain=false, branchLeft=false;
+let branchTimer=0, branchBusy=null, branchNext=null, branchLeft=false;
 /* A CATALOG MADE FROM NOTHING: the empty desk's own catalog id, minted at its first write and kept with the loose layer,
    so a load that erases the layer leaves the file in the share and the desk stops writing it. It stands in for the
    grown-from id, and the file has no grew. Null where none is kept, or where one could not be kept. */
@@ -432,11 +432,11 @@ function looseOrigin(make){
   if(!id && make){ id=newCatalogId(); if(!lySet("LooseId",id,true)) return null; }
   return id ? {id:id, loose:true} : null;
 }
-/* One write at a time, the latest state when it runs. A layer holding nothing an export would carry
+/* One write at a time, the latest state when it runs; asked for while one runs, it answers for the fresh one after it. A layer holding nothing an export would carry
    (deskBranchHolds) takes the file away; a browser, a desk with no pin and a desk whose key cannot be kept write nothing. */
 function writeDeskBranch(){
   if(!eHasBranch()) return Promise.resolve(false);
-  if(branchBusy){ branchAgain=true; return branchBusy; }
+  if(branchBusy) return branchNext||(branchNext=branchBusy.then(()=>{ branchNext=null; return writeDeskBranch(); }));
   const loose=!catalogLoaded(), holds=deskBranchHolds(), layer=eLayer();
   let origin=loose ? looseOrigin(false) : storedCatalog();
   if(loose ? (!origin && !holds) : (!origin || !origin.id || !/^sha256:[0-9a-f]{64}$/.test(String(origin.pin||"")))) return Promise.resolve(false);
@@ -452,15 +452,11 @@ function writeDeskBranch(){
         return origin ? eWriteBranch(stemOf(origin),JSON.stringify(undatedBranch(catalogToV2(branchCatalog(who,origin)))),marks) : {ok:false};
       })
     : eWriteBranch(origin ? stemOf(origin) : "","");
-  branchBusy=own().then(r=>!!(r&&r.ok),()=>false).then(ok=>{
-    branchBusy=null;
-    if(branchAgain){ branchAgain=false; scheduleDeskBranch(); }
-    return ok;
-  });
+  branchBusy=own().then(r=>!!(r&&r.ok),()=>false).then(ok=>{ branchBusy=null; return ok; });
   return branchBusy;
 }
 /* Another account has the desk: a write waiting on its time or on the desk's identity is the last person's, and is not made. */
-eDeskHolds(null, ()=>{ clearTimeout(branchTimer); branchAgain=false; branchLeft=true; });
+eDeskHolds(null, ()=>{ clearTimeout(branchTimer); branchLeft=true; });
 function scheduleDeskBranch(){
   if(!eHasBranch()) return;
   clearTimeout(branchTimer);

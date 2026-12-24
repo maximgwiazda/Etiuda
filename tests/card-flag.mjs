@@ -26,7 +26,7 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 101;
+const EXPECTED = 102;
 const PLANT_CHECKS = 13;
 const VECTORS = path.join(ROOT, "tests", "card-flag-vectors.json");
 
@@ -135,12 +135,13 @@ try { shell = bootShell("desk", shellText(ROOT)); }
 catch (e) { shellErr = e && e.stack ? e.stack : String(e); }
 
 let reachStub = false, writes = 0, sharedAsked = 0;
+let during = null;
 const host = {
   /* A host that still offers the shared catalog's two verbs, as an older shell does: a desk is never to ask them. */
   sharedRead: () => { sharedAsked++; return Promise.resolve(null); },
   sharedWrite: () => { sharedAsked++; return Promise.resolve({ ok: false }); },
   branchIdentity: (make) => Promise.resolve(shell ? shell.ask("etiuda:branch-identity", make !== false) : null),
-  writeBranch: (stem, text) => { writes++; return Promise.resolve(shell ? shell.ask("etiuda:branch-write", stem, text) : { ok: false }); },
+  writeBranch: (stem, text) => { writes++; if (during) { const f = during; during = null; f(); } return Promise.resolve(shell ? shell.ask("etiuda:branch-write", stem, text) : { ok: false }); },
   branchReach: () => {
     if (reachStub) return true;
     return shell ? shell.sync("etiuda:branch-reach") === true : false;
@@ -495,6 +496,14 @@ try {
   const listed = F.flagFileList();
   check(listed.map((f) => f.card).join(",") === "c-a,c-b", "the file list is sorted by card id");
   check(listed.every((f) => !Object.keys(f).some((k) => TIME_KEY.test(k))), "nothing in a flag entry is a time");
+
+  F.unflagCard("c-a");
+  let next = null;
+  during = () => { F.flagCard("c-a"); next = CF.writeDeskBranch(); };
+  await CF.writeDeskBranch();
+  await next;
+  const after = JSON.parse(fs.readFileSync(deskFiles()[0], "utf8")).flags.map((f) => f.card).join(",");
+  check(after === "c-a,c-b", "a write asked for while one runs waits for a fresh one, which holds what changed meanwhile", after);
 
   const goneWrite = F.unflagCard("c-b");
   F.unflagCard("c-a");

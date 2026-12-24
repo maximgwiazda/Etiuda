@@ -13394,6 +13394,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
   let me = was;
   if (!me) { signinSaid = "signin-none"; return signinView(); }
   const run = { loop: null, provider: p.id, url: "" }, io = signinIo(run);
+  run.done = new Promise(r => { run.ended = r; });
   io.pictureOff = st.pictureOff > 0 && Date.now() - st.pictureOff < PICTURE_OFF_MS; /* plant:picture-off-read */
   /* A managed computer's other account is refused below, so it is sent nowhere and makes no key. */
   io.turnFor = sub => (managed && signinOtherHeld(st, sub) ? null : deskTurnFor(storeWhoOf(p.id, sub)));
@@ -13427,6 +13428,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       let ans = await signinSeat(io, p.id, me.key, got.idToken, got.seed, Date.now, got.accessToken, got.sub);
       let took = !!access;
       if (!access && !ans.ok && ans.reason === "access-token") { const m = await signinSeatAccess(io, p, me.key, got, got.seed, Date.now); ans = m.ans; got = m.got; took = m.access; }
+      if (run.dropped) return signinView();
       if (other && out === null && (ans.ok || ans.reason !== "unreached")) { signinLeave(st, was, true); signinSave(); } /* plant:switch-leaves-after */
       const seated = ans.ok || ans.reason === "full";
       if (!seated && owedOut) resetLeaveAdd(owedOut);
@@ -13455,7 +13457,8 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
     } else { signinSaid = got.reason; landing = signinLanding(got, undefined, managed); }
   } catch { signinSaid = "unreached"; }
   finally {
-    signinBusy = null;
+    if (signinBusy === run) signinBusy = null;
+    run.ended();
     /* The browser's landing page, held at the loopback until now, says how it ended. */
     if (run.loop && typeof run.loop.land === "function") run.loop.land(landing); /* plant:land-wired */
   }
@@ -13738,17 +13741,22 @@ async function teamSendWithin(ms) {
    A sign-out ordered from elsewhere, or a certificate that ended, does not come here and waits for nothing. */
 const SIGNOUT_SEND_MS = 6000;
 let signinOutPress = null, signinOutAsked = "";
+function signinOutSync() { return storeMine() && storeView().on === true ? storeSyncOf() : null; }
+/* What of the person's still waits, `own` null where it cannot be told; null where nothing does. */
+function signinOutWaiting() {
+  const sync = signinOutSync(), team = teamWaiting(), waits = sync ? sync.waiting() : [];
+  const own = waits && waits.filter(item => team.indexOf(item) < 0);
+  return team.length || !own || own.length ? { team: team.length, own: own && own.length } : null; /* plant:signout-asks */
+}
 async function signinOutSends() {
   if (signinBusy || !signinState().held || signinAccountKept(signinState()) || resetOthersHere()) return null;
   /* The person's switch, not the Reset's test: a computer that never reached the synced copy has it on too. */
-  const sync = storeMine() && storeView().on === true ? storeSyncOf() : null, left = () => (sync ? sync.unsent() : []);
+  const sync = signinOutSync(), left = () => (sync ? sync.unsent() : []);
   if (signinOnlineNow()) await Promise.all([
     sync && (left() === null || left().length) ? storeSendWithin(SIGNOUT_SEND_MS) : null, /* plant:signout-sends */
     teamWaiting().length ? teamSendWithin(SIGNOUT_SEND_MS) : null,
   ]);
-  const team = teamWaiting(), waits = sync ? sync.waiting() : [];
-  const own = waits && waits.filter(item => team.indexOf(item) < 0);
-  return team.length || !own || own.length ? { team: team.length, own: own && own.length } : null; /* plant:signout-asks */
+  return signinOutWaiting();
 }
 /* A second press is the same sign-out; `end` with nothing waiting signs out at once, for the send's end or the app's. An account no
    longer the one that pressed is left as it is. */
@@ -13771,13 +13779,29 @@ function signinOutPressed() {
   }
   return signinOutPress.said;
 }
-/* The question's own Sign out: at once, whatever waits, for the account that was asked. */
-function signinOutConfirmed() {
-  return signinOutAsked && storeSeatedWho() === signinOutAsked ? signinOutNow() : signinView();
+/* While the question stands: what still waits, or the sign-out once nothing does, for the account that was asked. */
+function signinOutLook() {
+  if (!signinOutAsked || storeSeatedWho() !== signinOutAsked || signinBusy) return signinView();
+  const left = signinOutWaiting();
+  return left ? Object.assign({}, signinView(), { unsent: left }) : signinOutNow();
+}
+/* The question's own Sign out: whatever waits, for the account that was asked. A sign-in under way is cancelled first; one past
+   cancelling is waited for this long at most, and then takes nothing. */
+async function signinOutConfirmed() {
+  if (!signinOutAsked || storeSeatedWho() !== signinOutAsked) return signinView();
+  const run = signinBusy;
+  if (run) {
+    if (run.loop) { if (typeof run.loop.cancel === "function") run.loop.cancel(); else run.loop.close(); }
+    let timer = null;
+    await Promise.race([run.done, new Promise(r => { timer = setTimeout(r, SIGNOUT_SEND_MS); })]);
+    clearTimeout(timer);
+    if (signinBusy === run) { run.dropped = true; signinBusy = null; }
+  }
+  return signinOutNow(); /* plant:out-ends-signin */
 }
 ipcMain.handle("etiuda:signin-out", (e, now) => {
   if (!fromEngine(e)) return null;
-  return now === true ? signinOutConfirmed() : signinOutPressed();
+  return now === true ? signinOutConfirmed() : now === "look" ? signinOutLook() : signinOutPressed();
 });
 /* Check now: one renewal at once, at most once per SIGNIN_CHECK_GAP_MS. */
 ipcMain.handle("etiuda:signin-check", async (e) => {

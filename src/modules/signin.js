@@ -1369,27 +1369,35 @@ function signinOutPress(now){
     if(v && v.unsent) signOutAsk(v.unsent);
   });
 }
-/* A SIGN OUT WHOSE SEND FAILED ASKS FIRST, at the button pressed, with how many changes wait and for whom; Escape and a click beside
-   the question stay signed in. */
-const SIGNOUT_ASK="eSignOutAsk";
+/* A SIGN OUT WHOSE SEND FAILED ASKS FIRST, at the button pressed, with how many changes wait and for whom; Cancel, Escape and a click
+   beside the question stay signed in. While it stands the number follows what goes through, and the sign-out goes ahead once nothing waits. */
+const SIGNOUT_ASK="eSignOutAsk", SIGNOUT_LOOK_MS=1000;
 function signOutAskHead(u){
   const team=u.team|0, own=u.own|0;
   if(team && own) return counted(team+own,"{N} changes have not been sent to the team leader or your other computers yet.",
     "{N} changes have not been sent to the team leader or your other computers yet.");
-  return team ? counted(team,"{N} change has not been sent to the team leader yet.","{N} changes have not been sent to the team leader yet.")
-    : counted(own,"{N} change has not been sent to your other computers yet.","{N} changes have not been sent to your other computers yet.");
+  if(team) return counted(team,"{N} change has not been sent to the team leader yet.","{N} changes have not been sent to the team leader yet.");
+  /* Own changes that cannot be counted have no number. */
+  return own ? counted(own,"{N} change has not been sent to your other computers yet.","{N} changes have not been sent to your other computers yet.")
+    : t("Changes on this computer may not have reached your other computers yet.");
 }
 function signOutAsk(u){
   const origin=()=>Array.from(document.querySelectorAll('[data-signin-act="out"]')).find(el=>el.getClientRects().length) || $("#signinBtn");
   /* Escape is taken on the window, ahead of a screen's own on the document. */
   const onEsc=e=>{ if(e.key!=="Escape") return; e.preventDefault(); e.stopPropagation(); closeTeamBubble(SIGNOUT_ASK); };
-  const b=openTeamBubble({id:SIGNOUT_ASK, labelId:SIGNOUT_ASK+"H", dismissOnOutside:true, origin:origin, onClose:()=>removeEventListener("keydown",onEsc,true),
+  let look=0;
+  const b=openTeamBubble({id:SIGNOUT_ASK, labelId:SIGNOUT_ASK+"H", dismissOnOutside:true, origin:origin, onClose:()=>{ clearInterval(look); look=0; removeEventListener("keydown",onEsc,true); },
     html:'<h3 id="'+SIGNOUT_ASK+'H">'+esc(signOutAskHead(u))+'</h3><p class="ec-sub">'
-      +esc(t("What has not been sent stays on this computer for this account and is sent when the account signs in here again."))+'</p>'
-      +'<div class="tour-actions"><button type="button" class="btn primary" data-signout="out">'+esc(t("Sign out"))+'</button>'
-      +'<button type="button" class="btn" data-signout="stay">'+esc(t("Stay signed in"))+'</button></div>'});
+      +esc(t("Unsent changes stay on this computer and are sent when this account signs in here again."))+'</p>'
+      +'<div class="tour-actions"><button type="button" class="btn" data-signout="out">'+esc(t("Sign out"))+'</button>'
+      +'<button type="button" class="btn primary" data-signout="stay">'+esc(t("Cancel"))+'</button></div>'});
   if(!b) return;
   addEventListener("keydown",onEsc,true);
+  look=setInterval(()=>signinCall("signinOut","look").then(v=>{
+    if(!v || !look) return;
+    if(v.unsent) b.wrap.querySelector("h3").textContent=signOutAskHead(v.unsent);
+    else if(!signinRead(v).signedIn){ signinChanged(v, false); signinOutRepaint(); }
+  }), SIGNOUT_LOOK_MS);
   b.wrap.querySelector('[data-signout="out"]').onclick=()=>{ b.close(); signinOutPress(true); };
   const stay=b.wrap.querySelector('[data-signout="stay"]');
   stay.onclick=()=>b.close();

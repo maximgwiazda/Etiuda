@@ -11100,8 +11100,8 @@ What is typed here stays in this browser.`;
     "Last checked": "Ostatnie sprawdzenie",
     "Sign out": "Wyloguj się",
     "Signing out…": "Wylogowywanie…",
-    "Stay signed in": "Nie wylogowuj się",
-    "What has not been sent stays on this computer for this account and is sent when the account signs in here again.": "To, co nie zostało wysłane, zostaje na tym komputerze dla tego konta i zostanie wysłane, gdy konto ponownie się tu zaloguje.",
+    "Unsent changes stay on this computer and are sent when this account signs in here again.": "Niewysłane zmiany pozostaną na tym komputerze i zostaną wysłane po ponownym zalogowaniu się tutaj na to konto.",
+    "Changes on this computer may not have reached your other computers yet.": "Zmiany z tego komputera mogły jeszcze nie dotrzeć na pozostałe komputery.",
     "{N} change has not been sent to the team leader yet.": "{N} zmiana nie została jeszcze wysłana do lidera zespołu.",
     "few␟{N} changes have not been sent to the team leader yet.": "{N} zmiany nie zostały jeszcze wysłane do lidera zespołu.",
     "many␟{N} changes have not been sent to the team leader yet.": "{N} zmian nie zostało jeszcze wysłanych do lidera zespołu.",
@@ -37950,6 +37950,7 @@ What is typed here stays in this browser.`;
     });
   }
   var SIGNOUT_ASK = "eSignOutAsk";
+  var SIGNOUT_LOOK_MS = 1e3;
   function signOutAskHead(u) {
     const team = u.team | 0, own = u.own | 0;
     if (team && own) return counted(
@@ -37957,7 +37958,8 @@ What is typed here stays in this browser.`;
       "{N} changes have not been sent to the team leader or your other computers yet.",
       "{N} changes have not been sent to the team leader or your other computers yet."
     );
-    return team ? counted(team, "{N} change has not been sent to the team leader yet.", "{N} changes have not been sent to the team leader yet.") : counted(own, "{N} change has not been sent to your other computers yet.", "{N} changes have not been sent to your other computers yet.");
+    if (team) return counted(team, "{N} change has not been sent to the team leader yet.", "{N} changes have not been sent to the team leader yet.");
+    return own ? counted(own, "{N} change has not been sent to your other computers yet.", "{N} changes have not been sent to your other computers yet.") : t("Changes on this computer may not have reached your other computers yet.");
   }
   function signOutAsk(u) {
     const origin = () => Array.from(document.querySelectorAll('[data-signin-act="out"]')).find((el) => el.getClientRects().length) || $2("#signinBtn");
@@ -37967,16 +37969,29 @@ What is typed here stays in this browser.`;
       e.stopPropagation();
       closeTeamBubble(SIGNOUT_ASK);
     };
+    let look = 0;
     const b = openTeamBubble({
       id: SIGNOUT_ASK,
       labelId: SIGNOUT_ASK + "H",
       dismissOnOutside: true,
       origin,
-      onClose: () => removeEventListener("keydown", onEsc, true),
-      html: '<h3 id="' + SIGNOUT_ASK + 'H">' + esc(signOutAskHead(u)) + '</h3><p class="ec-sub">' + esc(t("What has not been sent stays on this computer for this account and is sent when the account signs in here again.")) + '</p><div class="tour-actions"><button type="button" class="btn primary" data-signout="out">' + esc(t("Sign out")) + '</button><button type="button" class="btn" data-signout="stay">' + esc(t("Stay signed in")) + "</button></div>"
+      onClose: () => {
+        clearInterval(look);
+        look = 0;
+        removeEventListener("keydown", onEsc, true);
+      },
+      html: '<h3 id="' + SIGNOUT_ASK + 'H">' + esc(signOutAskHead(u)) + '</h3><p class="ec-sub">' + esc(t("Unsent changes stay on this computer and are sent when this account signs in here again.")) + '</p><div class="tour-actions"><button type="button" class="btn" data-signout="out">' + esc(t("Sign out")) + '</button><button type="button" class="btn primary" data-signout="stay">' + esc(t("Cancel")) + "</button></div>"
     });
     if (!b) return;
     addEventListener("keydown", onEsc, true);
+    look = setInterval(() => signinCall("signinOut", "look").then((v) => {
+      if (!v || !look) return;
+      if (v.unsent) b.wrap.querySelector("h3").textContent = signOutAskHead(v.unsent);
+      else if (!signinRead(v).signedIn) {
+        signinChanged(v, false);
+        signinOutRepaint();
+      }
+    }), SIGNOUT_LOOK_MS);
     b.wrap.querySelector('[data-signout="out"]').onclick = () => {
       b.close();
       signinOutPress(true);
@@ -41506,7 +41521,7 @@ What is typed here stays in this browser.`;
   var BRANCH_WAIT_MS = 1500;
   var branchTimer = 0;
   var branchBusy = null;
-  var branchAgain = false;
+  var branchNext = null;
   var branchLeft = false;
   function looseOrigin(make) {
     let id = String(lyGet("LooseId") || "");
@@ -41518,10 +41533,10 @@ What is typed here stays in this browser.`;
   }
   function writeDeskBranch() {
     if (!eHasBranch()) return Promise.resolve(false);
-    if (branchBusy) {
-      branchAgain = true;
-      return branchBusy;
-    }
+    if (branchBusy) return branchNext || (branchNext = branchBusy.then(() => {
+      branchNext = null;
+      return writeDeskBranch();
+    }));
     const loose = !catalogLoaded(), holds = deskBranchHolds(), layer = eLayer();
     let origin = loose ? looseOrigin(false) : storedCatalog();
     if (loose ? !origin && !holds : !origin || !origin.id || !/^sha256:[0-9a-f]{64}$/.test(String(origin.pin || ""))) return Promise.resolve(false);
@@ -41534,17 +41549,12 @@ What is typed here stays in this browser.`;
     }) : eWriteBranch(origin ? stemOf(origin) : "", "");
     branchBusy = own().then((r) => !!(r && r.ok), () => false).then((ok) => {
       branchBusy = null;
-      if (branchAgain) {
-        branchAgain = false;
-        scheduleDeskBranch();
-      }
       return ok;
     });
     return branchBusy;
   }
   eDeskHolds(null, () => {
     clearTimeout(branchTimer);
-    branchAgain = false;
     branchLeft = true;
   });
   function scheduleDeskBranch() {

@@ -114,7 +114,7 @@ async function launchDeskPage(browser, cfg) {
     };
     if (c.update) window.E_HOST.updateState = () => c.update;
     if (c.check != null) window.E_HOST.signinCheck = () => { window.__checks++; return new Promise(r => setTimeout(() => r(window.__signinState), c.check)); };
-    if (c.out != null) window.E_HOST.signinOut = now => { window.__outs++; (window.__outNow = window.__outNow || []).push(now === true); return new Promise(r => setTimeout(() => r(c.unsent && now !== true ? Object.assign({ unsent: window.__unsent || c.unsent }, window.__signinState) : window.__signinState), c.out)); };
+    if (c.out != null) window.E_HOST.signinOut = now => { if (now === "look") return Promise.resolve(Object.assign({}, window.__signinState, window.__look === null ? { signedIn: "" } : { unsent: window.__look || window.__unsent || c.unsent })); window.__outs++; (window.__outNow = window.__outNow || []).push(now === true); return new Promise(r => setTimeout(() => r(c.unsent && now !== true ? Object.assign({ unsent: window.__unsent || c.unsent }, window.__signinState) : window.__signinState), c.out)); };
   }, cfg, seat);
   await page.goto(cfg.url || ENGINE_URL, { waitUntil: "load", timeout: 30000 });
   await page.waitForFunction(() => !!document.getElementById("settingsBtn"), { timeout: 15000 });
@@ -213,7 +213,8 @@ try {
     const out = '#screenHost [data-signin-act="out"]';
     const bub = () => page.evaluate(() => {
       const b = document.querySelector("#eSignOutAsk:not(.e-gone)");
-      return b ? { said: [...b.querySelectorAll("h3,p")].map(p => p.textContent), acts: [...b.querySelectorAll("button")].map(x => x.textContent) } : null;
+      return b ? { said: [...b.querySelectorAll("h3,p")].map(p => p.textContent), acts: [...b.querySelectorAll("button")].map(x => x.textContent),
+        filled: [...b.querySelectorAll("button.primary")].map(x => x.textContent).join(), focus: document.activeElement.textContent } : null;
     });
     const ask = async () => { await page.click(out); await sleep(500); return bub(); };
     const calls = () => page.evaluate(() => window.__outNow.join());
@@ -228,9 +229,16 @@ try {
     await page.evaluate(() => { const b = document.querySelector('#eSignOutAsk [data-signout="out"]'); if (b) b.click(); }); await sleep(400);
     got.done = await calls();
     got.closed = await bub();
+    /* What goes through while the question stands: the number follows, and once nothing is left it closes. */
+    await ask();
+    await page.evaluate(() => { window.__look = { team: 1, own: 0 }; }); await sleep(1600);
+    const now = await bub();
+    got.follows = now ? now.said[0].replace(/\u00a0/g, " ") : "";
+    await page.evaluate(() => { window.__look = null; }); await sleep(1600);
+    got.gone = await bub();
     await ctx.close();
     const words = [];
-    for (const [lang, list] of [["en", [[1, 0], [0, 1], [1, 1]]], ["pl", [[1, 0], [2, 0], [0, 5], [3, 2]]]]) {
+    for (const [lang, list] of [["en", [[1, 0], [0, 1], [1, 1], [0, null], [2, null]]], ["pl", [[1, 0], [2, 0], [0, 5], [3, 2], [0, null]]]]) {
       const other = await launchDeskPage(browser, { out: 50, unsent: { team: 1, own: 0 }, desk: { eUiLang: lang } });
       await other.page.evaluate(() => { hooks.openSettings("account"); });
       await sleep(350);
@@ -245,13 +253,15 @@ try {
       await other.ctx.close();
     }
     check(!!got.first && got.first.said[0].replace(/\u00a0/g, " ") === "2 changes have not been sent to the team leader yet."
-      && got.first.said[1] === "What has not been sent stays on this computer for this account and is sent when the account signs in here again."
-      && got.first.acts.join() === "Sign out,Stay signed in" && !got.escaped && !!got.again && !got.beside && got.stayed === "false,false"
-      && got.done === "false,false,false,true" && !got.closed
+      && got.first.said[1] === "Unsent changes stay on this computer and are sent when this account signs in here again."
+      && got.first.acts.join() === "Sign out,Cancel" && got.first.filled === "Cancel" && got.first.focus === "Cancel" && !got.escaped && !!got.again && !got.beside && got.stayed === "false,false"
+      && got.done === "false,false,false,true" && !got.closed && got.follows === "1 change has not been sent to the team leader yet." && !got.gone
       && words.join(" | ") === ["1 change has not been sent to the team leader yet.", "1 change has not been sent to your other computers yet.",
-        "2 changes have not been sent to the team leader or your other computers yet.", "1 zmiana nie została jeszcze wysłana do lidera zespołu.",
+        "2 changes have not been sent to the team leader or your other computers yet.",
+        "Changes on this computer may not have reached your other computers yet.", "2 changes have not been sent to the team leader yet.", "1 zmiana nie została jeszcze wysłana do lidera zespołu.",
         "2 zmiany nie zostały jeszcze wysłane do lidera zespołu.", "5 zmian nie zostało jeszcze wysłanych na pozostałe komputery.",
-        "5 zmian nie zostało jeszcze wysłanych do lidera zespołu ani na pozostałe komputery."].join(" | "),
+        "5 zmian nie zostało jeszcze wysłanych do lidera zespołu ani na pozostałe komputery.",
+        "Zmiany z tego komputera mogły jeszcze nie dotrzeć na pozostałe komputery."].join(" | "),
       "sf9e a Sign out whose send failed asks first with what waits and for whom; Escape and a click beside it stay signed in, and its Sign out signs out", { got, words });
   }
 
