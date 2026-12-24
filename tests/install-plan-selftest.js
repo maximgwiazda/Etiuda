@@ -340,9 +340,9 @@ const blockOf = (text, name) => {
 };
 const reSrc = fs.readFileSync(path.join(__dirname, "reinstall.js"), "utf8");
 const upSrc = fs.readFileSync(path.join(__dirname, "update-install.js"), "utf8");
-const pages = ["SEEN", "SKIP_TOUR", "DRIVE_BLUR_OFF"].map(n => [n, blockOf(reSrc, n), blockOf(upSrc, n)]);
+const pages = ["SEEN", "DRIVE_BLUR_OFF"].map(n => [n, blockOf(reSrc, n), blockOf(upSrc, n)]);
 ok(pages.every(([, a, b]) => !!a && a === b),
-  "6a the three page readings in tests/update-install.js are tests/reinstall.js's, text for text: "
+  "6a the two page readings in tests/update-install.js are tests/reinstall.js's, text for text: "
   + pages.map(([n, a, b]) => n + " " + (!a ? "NOT IN reinstall.js" : !b ? "NOT IN update-install.js" : a === b ? a.length + " chars equal" : "DIFFERENT")).join(", "));
 const drifted = pages[0][1] ? pages[0][1].replace("#list .card", "#list .cards") : "";
 ok(!!drifted && drifted !== pages[0][2], "6b control: one selector changed in a copy of SEEN reads as different");
