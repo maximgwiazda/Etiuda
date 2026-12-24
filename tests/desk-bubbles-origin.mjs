@@ -394,6 +394,8 @@ async function runTabCloses(page, label) {
 /* ANOTHER CARD OVER THE TYPING: the second card's editor stands beside the first, both on screen, the first keeping what
    was typed into it, and no Undo is drawn. */
 async function runBeside(page, label) {
+  const size = page.viewport();
+  await page.setViewport({ ...size, width: 1600 });   // the width at which two editors stand side by side
   await page.evaluate(MEASURE);
   const r = await page.evaluate(async () => {
     const ids = [...document.querySelectorAll("#list .card[data-id]")].map(e => e.dataset.id);
@@ -413,6 +415,7 @@ async function runBeside(page, label) {
     return { bad };
   });
   await tidy(page);
+  await page.setViewport(size);
   check(!r.why && !r.bad.length, label, r.why || r.bad);
 }
 /* Which Undos b10 puts away by the close control; every other by Escape. Named, so a case moved in or out moves no other

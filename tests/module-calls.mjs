@@ -9298,7 +9298,7 @@ const CARD_B = {
 
 /* ------------------------------------------------------------------ dialog.js: the editors (boards 983 and 1018)
    Since board 1018 the card, intent and category editors are never dragged: each takes its own place, side by side
-   while the window holds them, else a stack, and minimises to one action button. Every other dialog stays centred.
+   while the window holds them; what does not fit waits at the one action button. Every other dialog stays centred.
    Driven through the real openDialog, wireEditorPlace and closeModal on a modal modelled here: a flex row of the
    window's size with 16 px of padding, the card centred in it, or top-aligned under .ed-placed, offset by its
    relative top and left, its width min(560, W - 32) and its height its content's, capped by min(92vh, 820px) and,
@@ -9802,7 +9802,10 @@ const CARD_B = {
     const titleOf = el => ((el.kids || [])[0] || {}).title || "";
     const openK = (kind, entry, more) => DL.openDialog(Object.assign({ title: "Edit " + kind, place: kind, entry: entry, lines: kindLines(kind),
       wire: () => { modalCard.kids[0].title = "Edit " + kind; modalCard.kids[0].fields = [mkField(kind + " text")]; } }, more || {}));
-    const shellAt = () => modalEl.shells.map(s => [titleOf(s), s.offsetLeft, s.offsetTop].join(" ")).join(" + ");
+    const shellAt = () => modalEl.shells.map(s => (s.classList.contains("ed-min") ? titleOf(s) + " away" : [titleOf(s), s.offsetLeft, s.offsetTop].join(" "))).join(" + ");
+    /* Everything standing, the one in hand first, then what waits at the button. */
+    const stands = () => [modalCard].concat(modalEl.shells).filter(el => !el.classList.contains("ed-min")).map(el => titleOf(el).slice(5)).join("+")
+      + " (" + (fab.hidden ? "" : badge.textContent) + ")";
 
     check("dialog.js", "983w1 another entry opens a window of its own, of another kind or the same kind: the ones standing aside stay whole, typing and all",
       () => {
@@ -9815,8 +9818,7 @@ const CARD_B = {
         return eq([two, modalEl.shells.length, titleOf(modalCard)].join(" || "), "1|true|typed in the card|Edit intent|true || 2 || Edit intent");
       });
 
-    /* moved, board 1018 (fold 125), old and new: 983w2 "from inside an editor the next stands beside it, 12 px apart: right, else left, else slides, else stepped" -> "takes its place by the rule: side by side, 24 px apart, centred, else a stack". */
-    check("dialog.js", "983w2 from inside an editor the next takes its place by the rule: side by side, tops level, 24 px apart and centred as a group while the window holds both, else a stack, the one in hand in front (board 1018)",
+    check("dialog.js", "983w2 from inside an editor the next takes its place by the rule: side by side, tops level, 24 px apart and centred as a group while the window holds both, else alone, the first waiting at the action button",
       () => {
         const beside = W => {
           fresh(); view.W = W; view.H = 900; openK("card", "c1");
@@ -9825,7 +9827,7 @@ const CARD_B = {
           return [from.join(","), at().join(","), shellAt()].join(" > ");
         };
         return eq([beside(1800), beside(1280), beside(1000)].join(" || "),
-          "620,200 > 912,200 > Edit card 328 200 || 360,200 > 652,200 > Edit card 68 200 || 220,200 > 220,78 > Edit card 220 44");
+          "620,200 > 912,200 > Edit card 328 200 || 360,200 > 652,200 > Edit card 68 200 || 220,200 > 220,200 > Edit card away");
       });
 
     /* moved, board 1018 (fold 125), old and new: 983w3 "from the desk a new window stands at its kind's place, stepped" -> "from the desk too a new window takes its place by the rule". */
@@ -9900,10 +9902,18 @@ const CARD_B = {
       });
 
 
-    /* ---- A narrow window: once bars below 800 px (board 983), since board 1018 the stack. */
+    /* ---- A window that holds one: no editor lies behind another. */
     const narrowOpen = () => { fresh(); view.W = 546; view.H = 900; };
+    /* Runs `act` with the waits held, then ends the ones still standing. */
+    const wait250 = act => {
+      const st = globalThis.setTimeout, ct = globalThis.clearTimeout, held = new Map();
+      let n = 0;
+      globalThis.setTimeout = (fn, ms) => { held.set(++n, { fn, ms }); return n; };
+      globalThis.clearTimeout = id => { held.delete(id); };
+      try { act({ left: () => held.size, ms: () => [...held.values()].map(h => h.ms).join() }); [...held.values()].forEach(h => h.fn()); }
+      finally { globalThis.setTimeout = st; globalThis.clearTimeout = ct; }
+    };
 
-    /* moved, board 1018 (fold 125), old and new: 983b1 to b8, the narrow window's bars (40 px bars, stacked 8 px apart, bar X, bar role) -> the narrow window's stack: minimise as in a wide one; two stacked, front a head under; head press and X; three stacked, most recent nearest; the front's room a head shorter per editor behind; crossing the room stacks and unstacks; minimised not modal, back by F6 modal; an X acts on the click. */
     check("dialog.js", "983b1 in a narrow window the desk's click minimises the editor as in a wide one: the scrim gone, the desk whole, nothing typed lost (board 1018)",
       () => {
         narrowOpen(); openK("card", "c1");
@@ -9913,55 +9923,77 @@ const CARD_B = {
           "true|true|false|typed");
       });
 
-    check("dialog.js", "983b2 in a narrow window two editors stack: the one in hand in front, a head's height under the one behind, both centred, its foot 8 px above the window's (board 1018)",
+    check("dialog.js", "983b2 where one fits, the editor opened stands alone at its own place and the earlier one goes to the action button, typing and all, the button amber; nothing stands behind it",
       () => {
-        narrowOpen(); openK("card", "c1"); openK("intent", "i1");
-        return eq([at().join(","), shellAt(), modalCard.style.props["--ed-room"], modalEl.classList.contains("ed-stack")].join(" | "), "16,78 | Edit card 16 44 | 814px | true");
+        narrowOpen(); openK("card", "c1");
+        const kid = modalCard.kids[0]; modalCard.fields()[0].value = "typed";
+        openK("intent", "i1");
+        const sh = modalEl.shells[0];
+        return eq([stands(), at().join(","), placed(), sh.classList.contains("ed-min"), sh.kids[0] === kid, kid.fields[0].value, fab.classList.contains("unsaved"), DL.edResting()].join(" | "),
+          "intent (1) | 16,200 | false | true | true | typed | true | false");
       });
 
-    check("dialog.js", "983b3 in a stack a press on the head behind brings that editor in front with its typing, the other stepping behind; its X closes it, unsaved work left with the Undo, and the other comes forward alone (board 1018)",
+    check("dialog.js", "983b3 with one away the button swaps the two, no showcase; the X of the one in hand closes it, unsaved work left with the Undo, and the one put away for room comes back by itself with the keyboard where it was",
       () => {
         narrowOpen();
         const card = () => openK("card", "c1", { again: card, wire: () => { modalCard.kids[0].title = "Edit card"; modalCard.kids[0].fields = [mkField("card text")]; DL.edWireNav(["c1"], "c1", card); } });
-        card(); openK("intent", "i1");
-        const behind = modalEl.shells[0];
-        behind.kids[0].fields[0].value = "typed";
-        (behind.heard["capture:pointerdown"] || []).forEach(fn => fn({ button: 0 }));
-        const stood = [titleOf(modalCard), modalCard.fields()[0].value, at().join(","), shellAt()].join("|");
+        card(); modalCard.fields()[0].value = "typed"; openK("intent", "i1");
+        const f = modalCard.fields()[0]; f.focus();
+        fabPress();
+        const swapped = [stands(), modalCard.fields()[0].value, DL.edShowing()].join("|");
         const n = bubbles.length;
         const x = { closest: s => (/modalX/.test(s) ? x : null) };
         (heard.click || []).forEach(fn => fn({ target: x, preventDefault() {}, stopPropagation() {} }));
-        return eq([stood, modalEl.shells.length, titleOf(modalCard), at().join(","), bubbles.length - n].join(" || "), "Edit card|typed|16,78|Edit intent 16 44 || 0 || Edit intent || 16,200 || 1");
+        return eq([swapped, stands(), modalEl.shells.length, at().join(","), globalThis.document.activeElement === f, DL.modalFront(), bubbles.length - n].join(" || "),
+          "card (1)|typed|false || intent () || 0 || 16,200 || true || true || 1");
       });
 
-    check("dialog.js", "983b4 three editors in a narrow window stack, the newest in front and the others' heads above it, the most recent nearest and each a step smaller; a press on the farthest head brings it in front (board 1018)",
+    check("dialog.js", "983b4 F6 goes through every editor standing or put away for room, in the order opened, then to the page, which puts all away by the person's hand; one the person minimised is passed over",
       () => {
+        const walk = n => Array.from({ length: n }, () => { DL.edF6(); return DL.edShowing() ? "showcase" : DL.edResting() ? "page" : stands(); }).join(", ");
         narrowOpen(); openK("card", "c1"); openK("intent", "i1"); openK("category", "k1");
-        const back = () => modalEl.shells.map(s => [titleOf(s), s.offsetTop, s.style.props.scale, s.style.props["--ed-z"], s.classList.contains("ed-back")].join(" ")).sort().join(" + ");
-        const three = [titleOf(modalCard), at().join(","), back()].join(" / ");
-        const far = modalEl.shells.filter(s => titleOf(s) === "Edit card")[0];
-        (far.heard["capture:pointerdown"] || []).forEach(fn => fn({ button: 0 }));
-        return eq([three, [titleOf(modalCard), at().join(","), back()].join(" / ")].join(" || "),
-          "Edit category / 16,112 / Edit card 44 0.94 1 true + Edit intent 78 0.97 2 true || Edit card / 16,112 / Edit category 78 0.97 2 true + Edit intent 44 0.94 1 true");
+        fabPress(); DL.edKeys({ key: "1", preventDefault() {} });
+        const all = [stands(), walk(4)].join(": ");
+        narrowOpen(); openK("card", "c1"); openK("intent", "i1"); openK("category", "k1");
+        minPress();
+        fabPress(); DL.edKeys({ key: "1", preventDefault() {} });
+        return eq([all, stands(), walk(2)].join(" || "),
+          "card (2): intent (2), category (2), page, showcase || card (2) || intent (2), page");
       });
 
-    check("dialog.js", "983b5 the editor in front of a stack keeps its foot 8 px above the window's, its room a head shorter for each editor behind it (board 1018)",
+    check("dialog.js", "983b5 what the person put away stays away: minimised, or by the click on the background, no editor comes back by itself when there is room again",
       () => {
-        narrowOpen(); openK("card", "c1"); openK("intent", "i1");
-        const overOne = modalCard.style.props["--ed-room"];
-        openK("category", "k1");
-        return eq([overOne, modalCard.style.props["--ed-room"]].join(" | "), "814px | 780px");
+        fresh(); view.W = 1280; openK("card", "c1"); openK("intent", "i1"); openK("category", "k1");
+        const three = stands();
+        minPress();                                       // the category, by hand: the card comes back beside the intent
+        const back = stands();
+        DL.closeModal();                                  // the intent: room for two, the category stays
+        const left = stands();
+        DL.closeModal();
+        const last = [stands(), DL.edResting()].join("|");
+        fresh(); view.W = 1280; openK("card", "c1"); openK("intent", "i1"); openK("category", "k1");
+        scrim();
+        wait250(() => resize(1920, 800));
+        const rested = [stands(), DL.edResting()].join("|");
+        return eq([three, back, left, last, rested].join(" || "), "category+intent (1) || intent+card (1) || card (1) ||  (1)|true ||  (3)|true");
       });
 
-    check("dialog.js", "983b6 crossing the room two editors need: narrowing stacks them, widening sets them side by side again (board 1018)",
+    check("dialog.js", "983b6 made narrower, the window sends away at once the editor that no longer fits, never the one in hand; made wider, it comes back only when the width has been still for 250 ms, so nothing goes to and fro",
       () => {
         fresh(); view.W = 1280; openK("card", "c1"); openK("category", "k1");
-        const side = () => [modalEl.classList.contains("ed-stack"), at().join(","), shellAt()].join(" / ");
-        const wide = side();
-        resize(1000, 800);
-        const narrow = side();
-        resize(1280, 800);
-        return eq([wide, narrow, side()].join(" || "), "false / 652,150 / Edit card 68 150 || true / 220,78 / Edit card 220 44 || false / 652,150 / Edit card 68 150");
+        const said = [], say = () => said.push(stands() + "@" + at().join(","));
+        say();
+        wait250(run => {
+          resize(1150, 800); say();
+          resize(1170, 800); say();
+          resize(1150, 800); say();
+          resize(1280, 800); say();
+          resize(1280, 700); say();                       // the height alone starts no wait of its own
+          said.push(run.left() + " wait of " + run.ms());
+        });
+        say();
+        return eq([said.join(" || "), shellAt()].join(" || "), "category+card ()@652,150 || category (1)@295,150 || category (1)@305,150 || category (1)@295,150"
+          + " || category (1)@360,150 || category (1)@360,100 || 1 wait of 250 || category+card ()@652,100 || Edit card 68 100");
       });
 
     check("dialog.js", "983b7 minimised, an editor is not modal and is out of sight; brought back by F6 it is a dialog in front, modal again (board 1018)",
@@ -10186,8 +10218,8 @@ const CARD_B = {
         return eq([at()[1], placed(), modalCard.style.transformOrigin].join("|"), "110|false|");
       });
 
-    /* moved, board 1018 (fold 125), old and new: 983j "a moved editor keeps its top and grows downward" -> "an editor alone grows about its centre; the placed rule stays on the sheet for rows and stacks". */
-    check("dialog.js", "983j an editor alone grows about its centre as every dialog does, never placed; the placed rule stays on the sheet for editors side by side or stacked (board 1018)",
+    /* moved, board 1018 (fold 125), old and new: 983j "a moved editor keeps its top and grows downward" -> "an editor alone grows about its centre; the placed rule stays on the sheet for rows". */
+    check("dialog.js", "983j an editor alone grows about its centre as every dialog does, never placed; the placed rule stays on the sheet for editors side by side (board 1018)",
       () => {
         fresh(); open("card");
         drag(600, 160, 600, 100);
@@ -10220,33 +10252,30 @@ const CARD_B = {
       });
 
     /* ---- Board 1018: the desk's editors place themselves. The oracle is the rule as the designer's sheet
-       draws it: 560 wide, 24 px apart, centred as a group with tops level while the window holds them all, else a stack whose
-       heads step up 34 px from 8 px under the band, the one in hand in front; one button with a count; the showcase at half size. */
+       draws it: 560 wide, 24 px apart, centred as a group with tops level; what does not fit waits at the one button with a count, the
+       least recently used first; the showcase at half size. */
     const tplNow = () => fs.readFileSync(join(HERE, "..", "src", "template.html"), "utf8");
     const minEls = () => [modalCard].concat(modalEl.shells).filter(el => el.classList.contains("ed-min"));
 
-    check("dialog.js", "1018a each open editor takes its own place: at 960 two stack, at 1280 two stand side by side and three stack, at 1920 three stand abreast, tops level, 24 px apart, centred as a group",
+    check("dialog.js", "1018a as many editors stand as the window holds, the most recently used ones, tops level, 24 px apart, centred as a group: at 960 one, at 1280 two, at 1920 three",
       () => {
         const lay = (W, kinds) => {
           fresh(); view.W = W; kinds.forEach(k => openK(k, k + "1"));
-          return [modalEl.classList.contains("ed-stack") ? "stack" : "row",
-            [modalCard].concat(modalEl.shells).map(el => [titleOf(el).slice(5), el.offsetLeft, el.offsetTop].join(" ")).sort().join(", ")].join(": ");
+          return [modalCard].concat(modalEl.shells).map(el => [titleOf(el).slice(5)].concat(el.classList.contains("ed-min") ? "away" : [el.offsetLeft, el.offsetTop]).join(" ")).sort().join(", ");
         };
         return eq([lay(960, ["card", "intent"]), lay(1280, ["card", "intent"]), lay(1280, ["card", "intent", "category"]), lay(1920, ["card", "intent", "category"])].join(" || "),
-          "stack: card 200 44, intent 200 78 || row: card 68 150, intent 652 150 || stack: card 360 44, category 360 112, intent 360 78 || row: card 96 150, category 1264 150, intent 680 150");
+          "card away, intent 200 150 || card 68 150, intent 652 150 || card away, category 652 150, intent 68 150 || card 96 150, category 1264 150, intent 680 150");
       });
 
-    check("dialog.js", "1018b a stack shows the heads of the editors behind, each a head higher and a step smaller, their bodies hidden behind the one in front; closing the one in front lets the rest move back side by side",
+    check("dialog.js", "1018b closing or minimising one brings back the most recent put away for room, beside the one now in hand, which keeps the keyboard; it stands in the order opened and is whole",
       () => {
-        fresh(); openK("card", "c1"); openK("intent", "i1"); openK("category", "k1");
-        const heads = modalEl.shells.map(s => [titleOf(s).slice(5), s.offsetTop, s.style.props.scale, s.classList.contains("ed-back")].join(" ")).sort().join(", ");
-        const front = [at().join(","), modalCard.style.props["--ed-room"]].join(" ");
+        fresh(); openK("card", "c1"); modalCard.fields()[0].value = "typed"; const kid = modalCard.kids[0];
+        openK("intent", "i1"); const f = modalCard.fields()[0]; f.focus();
+        openK("category", "k1");
+        const three = [stands(), fab.classList.contains("unsaved")].join("|");
         DL.closeModal();
-        const back = [modalEl.classList.contains("ed-stack"), titleOf(modalCard), at().join(","), shellAt(),
-          modalEl.shells.map(s => [s.style.props.scale || "", s.classList.contains("ed-back")].join(":")).join()].join(" / ");
-        const sheet = tplNow().indexOf(".modal .modal-card.ed-back > :not(h2){visibility:hidden}") >= 0;
-        return eq([heads, front, back, sheet].join(" || "),
-          "card 44 0.94 true, intent 78 0.97 true || 360,112 680px || false / Edit intent / 652,150 / Edit card 68 150 / :false || true");
+        return eq([three, stands(), titleOf(modalCard), at().join(","), shellAt(), globalThis.document.activeElement === f, modalEl.shells[0].kids[0] === kid && kid.fields[0].value].join(" / "),
+          "category+intent (1)|true / intent+card () / Edit intent / 652,150 / Edit card 68 150 / true / typed");
       });
 
     check("dialog.js", "1018c an editor's head carries a minimise button left of its X, no other dialog's does; pressed, the editor goes to the action button with everything typed, the other coming forward alone; one minimised comes back at once from the button, typing and all",
@@ -10270,7 +10299,7 @@ const CARD_B = {
     check("dialog.js", "1018d a click on the background minimises every editor to the one action button, its digit the count; it turns amber only while a minimised editor holds unsaved work, and says so; with editors still showing it stands above their dim; an unsaved editor's head carries the dot",
       () => {
         fresh(); openK("card", "c1"); openK("intent", "i1"); openK("category", "k1");
-        const none = [fab.hidden, globalThis.document.body.classList.contains("ed-up")].join("|");
+        const none = [stands(), globalThis.document.body.classList.contains("ed-up")].join("|");
         scrim();
         const clean = [DL.edResting(), modalCard.classList.contains("ed-min"), modalEl.shells.every(s => s.classList.contains("ed-min")), fab.hidden, badge.textContent,
           fab.classList.contains("unsaved"), fab.title, globalThis.document.body.classList.contains("ed-up")].join("|");
@@ -10282,14 +10311,14 @@ const CARD_B = {
         scrim();
         const two = [badge.textContent, fab.classList.contains("unsaved"), fab.title, globalThis.document.body.classList.contains("ed-up")].join("|");
         return eq([none, clean, dot, one, two].join(" || "),
-          "true|true || true|true|true|false|3|false|Choose a minimised editor|false || true|false || 1|true|Bring back the minimised editor. Its unsaved changes are kept|true|true || 2|true|Bring back the minimised editors. Unsaved changes in them are kept|false");
+          "category+intent (1)|true || true|true|true|false|3|false|Choose a minimised editor|false || true|false || 1|true|Bring back the minimised editor. Its unsaved changes are kept|true|true || 2|true|Bring back the minimised editors. Unsaved changes in them are kept|false");
       });
 
-    check("dialog.js", "1018e with two or more minimised the button opens a showcase: each at half size side by side over the dim, the last used ringed, the ones showing hidden; a press on one brings back that one alone; a digit picks too, the arrows move the ring, and a short Esc or a press on the dim leaves it with nothing closed",
+    check("dialog.js", "1018e with two or more away and no room for all, the button opens a showcase of every open editor, the one in hand too: each at half size side by side over the dim, the last used of those away ringed; a press on one brings it back, on the one in hand only closes the showcase; a digit picks too, the arrows move the ring, and a short Esc or a press on the dim leaves it with nothing closed",
       () => {
         fresh(); openK("card", "c1"); openK("intent", "i1"); openK("category", "k1");
         scrim(); fabPress();
-        const thumbs = () => minEls().map(el => [titleOf(el).slice(5), el.offsetLeft, el.offsetTop, el.style.props.scale, el.classList.contains("ed-pick")].join(" ")).sort().join(", ");
+        const thumbs = () => [modalCard].concat(modalEl.shells).map(el => [titleOf(el).slice(5), el.offsetLeft, el.offsetTop, el.style.props.scale, el.classList.contains("ed-pick")].join(" ")).sort().join(", ");
         const shown = [DL.edShowing(), modalEl.classList.contains("ed-show"), thumbs()].join(" / ");
         DL.edKeys({ key: "ArrowRight", preventDefault() {} });
         const moved = thumbs();
@@ -10298,21 +10327,29 @@ const CARD_B = {
         fabPress(); scrim();
         const dim = [DL.edShowing(), DL.edResting(), minEls().length].join("|");
         fabPress();
-        const intentSh = modalEl.shells.filter(s => titleOf(s) === "Edit intent")[0];
-        (intentSh.heard["capture:pointerdown"] || []).forEach(fn => fn({ button: 0, preventDefault() {}, stopPropagation() {} }));
-        const picked = [DL.edShowing(), titleOf(modalCard), modalCard.classList.contains("ed-min"), minEls().length, at().join(",")].join("|");
+        const press = title => {
+          const ev = { button: 0, preventDefault() {}, stopPropagation() {} };
+          const sh = modalEl.shells.filter(s => titleOf(s) === title)[0];
+          (sh ? sh.heard["capture:pointerdown"] : heard["capture:pointerdown"]).forEach(fn => fn(ev));
+        };
+        press("Edit intent");
+        const picked = [DL.edShowing(), stands(), at().join(",")].join("|");
+        const f = modalCard.fields()[0]; f.focus();
         fabPress();
-        const off = modalCard.classList.contains("ed-off");
-        DL.edKeys({ key: "1", preventDefault() {} });
-        const all = [modalCard].concat(modalEl.shells);
-        const digit = [off, DL.edShowing(), titleOf(modalCard), minEls().length, all.filter(el => !el.classList.contains("ed-min")).length,
-          all.some(el => el.classList.contains("ed-off") || el.classList.contains("ed-pick") || el.style.props.scale)].join("|");
-        return eq([shown, moved, left, dim, picked, digit].join(" || "),
+        const inIt = [thumbs(), DL.edShowing()].join("|");
+        press("Edit intent");
+        const same = [DL.edShowing(), stands(), at().join(","), globalThis.document.activeElement === f].join("|");
+        fabPress(); DL.edKeys({ key: "Escape", repeat: false, preventDefault() {} });
+        const again = globalThis.document.activeElement === f;
+        fabPress(); DL.edKeys({ key: "1", preventDefault() {} });
+        const digit = [DL.edShowing(), stands(), [modalCard].concat(modalEl.shells).some(el => el.classList.contains("ed-pick") || el.style.props.scale)].join("|");
+        return eq([shown, moved, left, dim, picked, inIt, same, again, digit].join(" || "),
           "true / true / card 192 275 0.5 false, category 808 275 0.5 true, intent 500 275 0.5 false || card 192 275 0.5 true, category 808 275 0.5 false, intent 500 275 0.5 false"
-          + " || true|false|true|false|3 || false|true|3 || false|Edit intent|false|2|360,150 || true|false|Edit card|1|2|false");
+          + " || true|false|true|false|3 || false|true|3 || false|intent (2)|360,150 || card 192 275 0.5 false, category 808 275 0.5 true, intent 500 275 0.5 false|true"
+          + " || false|intent (2)|360,150|true || true || false|card+intent (1)|false");
       });
 
-    check("dialog.js", "1018f Esc held closes every editor, the minimised among them, leaving the one Undo for typed work; a short Esc is not the stack's, so the keyboard's X closes only the editor in hand and the next one showing comes forward",
+    check("dialog.js", "1018f Esc held closes every editor, the minimised among them, leaving the one Undo for typed work; a short Esc is not theirs, so the keyboard's X closes only the editor in hand and the next one showing comes forward",
       () => {
         fresh(); openK("card", "c1", { again: () => openK("card", "c1") }); modalCard.fields()[0].value = "typed";
         openK("intent", "i1"); openK("category", "k1");
@@ -10331,20 +10368,20 @@ const CARD_B = {
         return eq([one, all, none, desk, order].join(" || "), "false|Edit card|1|false || true|true|0|1|true || false || true|true|0 || true");
       });
 
-    check("dialog.js", "1018g the sheet and the words: a minimised editor is not drawn, the stack's front stands over the heads, the showcase dims and takes the press, the button sits first in the floating stack and turns amber in the flag's colour and every new line has its Polish",
+    check("dialog.js", "1018g the sheet and the words: a minimised editor is not drawn, no rule is left for one behind another, the showcase dims and takes the press, the button sits first in the floating stack and turns amber in the flag's colour and every new line has its Polish",
       () => {
         const tpl = tplNow(), ul = fs.readFileSync(join(MODDIR, "ui-lang.js"), "utf8");
-        const lines = [".modal .modal-card.ed-min{display:none}", ".modal.ed-stack #modalCard{z-index:9}", ".modal .modal-card.ed-back > :not(h2){visibility:hidden}",
-          ".modal.ed-show{z-index:200;pointer-events:auto}", ".modal.ed-show:not([hidden]) .modal-bg{opacity:1;animation:eModalBgIn var(--m-scrim) ease both}",
-          ".modal.ed-show .modal-card.ed-min{display:flex;transform-origin:0 0;animation:none}", ".modal.ed-show .modal-card.ed-off{visibility:hidden}",
+        const lines = [".modal .modal-card.ed-min{display:none}", ".modal.ed-show{z-index:200;pointer-events:auto}", ".modal.ed-show:not([hidden]) .modal-bg{opacity:1;animation:eModalBgIn var(--m-scrim) ease both}",
+          ".modal.ed-show .modal-card:not(.ed-ghost){display:flex;transform-origin:0 0;animation:none}",
           ".fab-eds.unsaved .fab-badge{background:var(--flag);color:#fff}", "body.ed-up .fab-stack{z-index:201}"];
         const fabFirst = /<div id="fabStack" class="fab-stack">\n<button type="button" id="edFab" class="fab fab-eds" hidden>/.test(tpl);
         const words = ["Minimise this editor", "Bring back the minimised editor", "Bring back the minimised editors", "Choose a minimised editor", "Its unsaved changes are kept", "Unsaved changes in them are kept"];
         const missing = lines.filter(l => tpl.indexOf(l) < 0), pl = words.filter(w => ul.indexOf(JSON.stringify(w) + ":") < 0);
-        return eq(["missing " + missing.join(" ; "), fabFirst, "Polish missing " + pl.join(" ; ")].join(" | "), "missing  | true | Polish missing ");
+        const old = ["ed-stack", "ed-back", "ed-off", "--ed-z"].filter(w => tpl.indexOf(w) >= 0 || fs.readFileSync(join(MODDIR, "dialog.js"), "utf8").indexOf(w) >= 0);
+        return eq(["missing " + missing.concat(old).join(" ; "), fabFirst, "Polish missing " + pl.join(" ; ")].join(" | "), "missing  | true | Polish missing ");
       });
 
-    check("dialog.js", "ed10 several editors of the same kind open side by side or stack, are keyed by entry, minimise together into the action button, and restore on Undo",
+    check("dialog.js", "ed10 several editors of the same kind open, as many standing as fit, are keyed by entry, minimise together into the action button, and restore on Undo",
       () => {
         fresh(); view.W = 1280;
         const n0 = bubbles.length;
@@ -10354,10 +10391,10 @@ const CARD_B = {
         c1();
         const kid1 = modalCard.kids[0]; kid1.fields[0].value = "first card";
         c2();
-        const two = [modalEl.shells.length, bubbles.length - n0, modalEl.classList.contains("ed-stack"), at().join(","), shellAt()].join("|");
+        const two = [modalEl.shells.length, bubbles.length - n0, at().join(","), shellAt()].join("|");
         modalCard.fields()[0].value = "second card";
         c3();
-        const three = [modalEl.shells.length, modalEl.classList.contains("ed-stack"), at().join(",")].join("|");
+        const three = [modalEl.shells.length, minEls().length, at().join(",")].join("|");
         const backC1 = [DL.edAlreadyOpen("card", "c1"), modalCard.kids[0] === kid1, modalCard.fields()[0].value].join("|");
         minPress();
         const minOne = [minEls().length, badge.textContent, fab.hidden].join("|");
@@ -10371,28 +10408,28 @@ const CARD_B = {
         fresh(); openK("card", null); openK("card", null);
         const twoNew = modalEl.shells.length;
         return eq([two, three, backC1, minOne, minAll, undoTwoCards, twoNew].join(" || "),
-          "1|0|false|652,150|Edit card 68 150 || 2|true|360,112 || true|true|first card || 1|1|false || true|3|3|false || 1|1|second card|first card || 1");
+          "1|0|652,150|Edit card 68 150 || 2|1|652,150 || true|true|first card || 1|1|false || true|3|3|false || 1|1|second card|first card || 1");
       });
 
     check("dialog.js", "ed11 clicking the action button opens minimised editors side by side when all fit in normal mode, and opens the reduced-size showcase only when they do not fit",
       () => {
         const layAll = () => [modalCard].concat(modalEl.shells).map(el => [titleOf(el).slice(5), el.offsetLeft, el.offsetTop].join(" ")).sort().join(", ");
         fresh(); view.W = 1280; openK("card", "c1"); openK("intent", "i1"); scrim(); fabPress();
-        const twoFit = [DL.edShowing(), DL.edResting(), minEls().length, modalEl.classList.contains("ed-stack"), fab.hidden, layAll()].join("|");
+        const twoFit = [DL.edShowing(), DL.edResting(), minEls().length, fab.hidden, layAll()].join("|");
         fresh(); view.W = 960; openK("card", "c1"); openK("intent", "i1"); scrim(); fabPress();
         const twoSmall = [DL.edShowing(), modalEl.classList.contains("ed-show"), minEls().length].join("|");
         fresh(); view.W = 1280; openK("card", "c1"); openK("intent", "i1"); openK("category", "k1"); scrim(); fabPress();
         const threeNarrow = [DL.edShowing(), minEls().length].join("|");
         fresh(); view.W = 1920; openK("card", "c1"); openK("intent", "i1"); openK("category", "k1"); scrim(); fabPress();
-        const threeWide = [DL.edShowing(), minEls().length, modalEl.classList.contains("ed-stack"), layAll()].join("|");
+        const threeWide = [DL.edShowing(), minEls().length, layAll()].join("|");
         fresh(); view.W = 1280; openK("card", "c1"); openK("intent", "i1"); openK("category", "k1");
         minPress(); minPress(); fabPress();
         const partialNoFit = [DL.edShowing(), minEls().length].join("|");
         fresh(); view.W = 1920; openK("card", "c1"); openK("intent", "i1"); openK("category", "k1");
         minPress(); minPress(); fabPress();
-        const partialFit = [DL.edShowing(), minEls().length, modalEl.classList.contains("ed-stack")].join("|");
+        const partialFit = [DL.edShowing(), minEls().length].join("|");
         return eq([twoFit, twoSmall, threeNarrow, threeWide, partialNoFit, partialFit].join(" || "),
-          "false|false|0|false|true|card 68 150, intent 652 150 || true|true|2 || true|3 || false|0|false|card 96 150, category 1264 150, intent 680 150 || true|2 || false|0|false");
+          "false|false|0|true|card 68 150, intent 652 150 || true|true|2 || true|3 || false|0|card 96 150, category 1264 150, intent 680 150 || true|2 || false|0");
       });
 
     check("dialog.js", "ed12 minimising and restoring keep the editor's aspect ratio without deforming border-radius into a circle, and honour motion tiers and reduced motion",
@@ -10576,7 +10613,7 @@ const CARD_B = {
   } finally {
     Date.now = hadNow;
     globalThis.getComputedStyle = hadGcs;
-    try { DL.closeModal(); } catch (e) {}
+    try { DL.closeAllDialogs(); } catch (e) {}
     ST.lsDel("eEdPlace");
     if (hadMotion == null) ST.lsDel("eMotionOff"); else ST.lsSet("eMotionOff", hadMotion);
     globalThis.addEventListener = hadAdd;
