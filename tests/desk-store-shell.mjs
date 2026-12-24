@@ -5265,7 +5265,7 @@ const PLANTS = [
   ["rs4", swap("  if (waits) return { ok: false, reason: \"unsent\", waits: waits }; /* plant:reset-hold */\n", ""), "the Reset going on at the first Confirm with something still waiting"],
   ["rs4", swap("  if (left === null || storeAsides(storeSeatedWho()).held || (held.indexOf(\"f:\") >= 0 && here.some(n => !isTheSample(path.join(raw, n))))) return \"unknown\"; /* plant:reset-unknown-waits */\n", ""), "not being able to tell taken as nothing waiting"],
   ["rs4", swap("  if (storeSyncing) await storeSyncing.send(Math.max(0, end - Date.now())); /* plant:reset-sends */\n", ""), "what waits not sent before it is judged"],
-  ["so1", swap("  await storeSendWithin(SIGNOUT_SEND_MS); /* plant:signout-sends */\n", ""), "a press of Sign out leaving what has not synced unsent"],
+  ["so1", swap("    sync && (sync.unsent() || []).length ? storeSendWithin(SIGNOUT_SEND_MS) : null, /* plant:signout-sends */\n", "    null,\n"), "a press of Sign out leaving what has not synced unsent"],
   ["so4", swap("  return team.length || own.length ? { team: team.length, own: own.length } : null; /* plant:signout-asks */\n", "  return null;\n"), "a sign-out whose send failed asks nothing"],
   ["so2", swap("  if (signinOutPress) signinOutPress.end(); /* plant:out-at-quit */\n", ""), "a quit while a sign-out sends cancels it"],
   ["rs4", swap("read === true && !!who && resetRead === who", "read === true"), "a Confirm taken as read though the shell said nothing of what waits"],
