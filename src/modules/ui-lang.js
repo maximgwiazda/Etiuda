@@ -2049,7 +2049,7 @@ UI_STRINGS.pl={
   "This catalog is no longer private: the team leader can now see it, its content and this desk's changes to it.":"Ten katalog nie jest już prywatny: lider zespołu może teraz widzieć ten katalog, jego treść i zmiany wprowadzone w nim na tym stanowisku.",
   "Newest revision {E}, published {WHEN}. Team message: {AGE}.":"Najnowsza wersja {E}, opublikowana {WHEN}. Wiadomość zespołu: {AGE}.",
   "No revision is published for this team yet. The first opens here automatically.":"Ten zespół nie ma jeszcze opublikowanej wersji. Pierwsza otworzy się tu automatycznie.",
-  "No revision is published for this team yet. Etiuda Desk asks whether to load the first one.":"Ten zespół nie ma jeszcze opublikowanej wersji. Etiuda Desk zapyta, czy wczytać pierwszą.",
+  "No revision is published for this team yet. When the first one is published, Etiuda Desk will ask whether to load it.":"Ten zespół nie ma jeszcze opublikowanej wersji. Gdy pojawi się pierwsza, Etiuda Desk zapyta, czy ją wczytać.",
   /* The copywriter's words, board 989: a network that refuses the relay's push socket, on the team's row and its hover. */
   "On this network the team's updates arrive about once a minute, not live.":"W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.",
   "This network blocks the live connection. Etiuda Desk checks for updates about once a minute instead.":"Ta sieć blokuje połączenie na żywo. Etiuda Desk sprawdza aktualizacje mniej więcej co minutę.",

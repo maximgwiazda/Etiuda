@@ -187,7 +187,7 @@ function teamRowHtml(l,status){
     l.otherLead?teamOtherLeadNote() /* plant:other-lead-words */
     :l.policy?t("The organisation's IT sets this desk's team."):""];
   if(l.head) notes.push(teamHeadNote(l.head)); /* plant:head-show */
-  if(l.awaitsEdition) notes.push(keepsOwnCatalog() ? t("No revision is published for this team yet. Etiuda Desk asks whether to load the first one.")
+  if(l.awaitsEdition) notes.push(keepsOwnCatalog() ? t("No revision is published for this team yet. When the first one is published, Etiuda Desk will ask whether to load it.")
     : t("No revision is published for this team yet. The first opens here automatically."));
   if(l.lapse) notes.push(lapseNote(l.lapse)); /* plant:lapse-row */
   if(l.moveHeld) notes.push(moveHeldNote(l.moveHeld)); /* plant:move-held-words */
