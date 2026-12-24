@@ -4,7 +4,7 @@ Stardust Maxim Gwiazda, NIP 5242711262, Polska. Licencja obejmuje Etiudę: jej d
 
 Licencja. Etiuda jest licencjonowana, a nie sprzedawana: to prawo do zainstalowania i używania oprogramowania na warunkach poniżej. Ta licencja reguluje każdy z programów zainstalowany z jego instalatora. Opublikowany kod źródłowy reguluje Licencja Etiuda Source-Available 1.0, a każdy z tych dokumentów zostaje przy swoim.
 
-Stanowiska. Licencja obejmuje jedną wskazaną z imienia i nazwiska osobę oraz do trzech urządzeń, na których ta osoba pracuje. Organizacja ma licencję dla każdej osoby, która korzysta z oprogramowania. Etiuda Studio jest objęta licencją, która ją zawiera, po jednej na każdego autora wskazanego przez organizację.
+Miejsca. Licencja obejmuje jedną wskazaną z imienia i nazwiska osobę i oba programy, jednocześnie na najwyżej trzech komputerach z Etiudą Desk i trzech z Etiudą Studio. Jeśli licencja organizacji obejmuje pulpity z puli, wszystkie, z których korzysta jedna osoba, liczą się jako jeden komputer z Etiudą Desk. Organizacja ma licencję dla każdej osoby, która korzysta z oprogramowania.
 
 Kto potrzebuje licencji. Licencji potrzebuje każda osoba, która korzysta z Etiudy, w pracy i do własnych spraw. Bezpłatny jest tylko okres próbny.
 
