@@ -7238,6 +7238,7 @@ What is typed here stays in this browser.`;
     varHours: () => varHours,
     varInlinePick: () => varInlinePick,
     varMinutes: () => varMinutes,
+    varPutName: () => varPutName,
     varResolve: () => varResolve,
     varRuleAt: () => varRuleAt,
     varWordsOf: () => varWordsOf
@@ -7446,6 +7447,15 @@ What is typed here stays in this browser.`;
       if (F.couple) return varText(k === "name" ? F.name : F.firstVoc);
       return title + gap2 + F.untitled(word("{@" + k + "}", k));
     }).replace(VAR_WORD_RE, word);
+  }
+  function varPutName(s, token, value, F, wrap) {
+    const re = new RegExp("(?:([\\p{L}.]+)((?:[\\u0001\\u0002]|[^\\S\\r\\n])+))?\\{" + token + "\\}", "gu");
+    return varText(s).replace(re, (all, title, gap2) => {
+      const said2 = title ? title + gap2 : "";
+      if (!title || !varIsTitle(title)) return said2 + wrap(value);
+      if (F.couple) return gap2.replace(/[^\u0001\u0002]/g, "") + wrap(value);
+      return said2 + wrap(F.untitled(value));
+    });
   }
   var VAR_NAME_VARS = ["PAX", "NAME", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE"];
   var VAR_ADDRESSING = ["PAX", "NAME_VOCATIVE"];
@@ -18409,7 +18419,14 @@ What is typed here stays in this browser.`;
       s = r.s;
       if (r.hole && nameless) gap("name");
     };
-    if (!nameless) s = s.replace(/\{NAME\}/g, () => M2(formatPaxName(X.pax), t("customer's name")));
+    const named2 = () => {
+      const full = formatPaxName(X.pax);
+      return { couple: paxCouple(paxFirstName(full)), untitled: paxSaidOff };
+    };
+    const put2 = (token, value, label2) => {
+      s = varPutName(s, token, value, named2(), (v) => M2(v, label2));
+    };
+    if (!nameless) put2("NAME", formatPaxName(X.pax), t("customer's name"));
     else if (mark) s = s.replace(/\{NAME\}/g, () => MISS(t("customer's name")));
     else without("NAME");
     s = s.replace(/\{GREET\}/g, () => M2(hello, varMark("GREET")));
@@ -18431,10 +18448,10 @@ What is typed here stays in this browser.`;
       return L === "pl" ? plVocative(first, X.gender) : first;
     };
     const nPax = address("PAX", "NAME_VOCATIVE");
-    if (nPax) s = s.replace(/\{PAX\}/g, () => M2(nPax, t("customer's name")));
+    if (nPax) put2("PAX", nPax, t("customer's name"));
     else without("PAX", t("customer's name"));
     const nVoc = address("NAME_VOCATIVE", "PAX");
-    if (nVoc) s = s.replace(/\{NAME_VOCATIVE\}/g, () => M2(nVoc, t("customer's name")));
+    if (nVoc) put2("NAME_VOCATIVE", nVoc, t("customer's name"));
     else without("NAME_VOCATIVE", t("customer's name"));
     let nGen = paxFirstName(X.pax);
     if (nGen && s.includes("{NAME_GENITIVE}")) {
@@ -18442,7 +18459,7 @@ What is typed here stays in this browser.`;
       if (gdef) nGen = varWritten(gdef, m, L, facts(), X);
       else if (L === "pl") nGen = plGenitive(nGen, X.gender);
     }
-    if (nGen) s = s.replace(/\{NAME_GENITIVE\}/g, () => M2(nGen, t("customer's name (genitive)")));
+    if (nGen) put2("NAME_GENITIVE", nGen, t("customer's name (genitive)"));
     else without("NAME_GENITIVE", t("customer's name (genitive)"));
     let nNom = paxFirstName(X.pax);
     if (nNom && s.includes("{NAME_NOMINATIVE}")) {
@@ -18450,7 +18467,7 @@ What is typed here stays in this browser.`;
       if (ndef) nNom = varWritten(ndef, m, L, facts(), X);
       else if (L === "pl") nNom = plFirstName(nNom, X.gender);
     }
-    if (nNom) s = s.replace(/\{NAME_NOMINATIVE\}/g, () => M2(nNom, t("customer's name (nominative)")));
+    if (nNom) put2("NAME_NOMINATIVE", nNom, t("customer's name (nominative)"));
     else without("NAME_NOMINATIVE", t("customer's name (nominative)"));
     const a = agentParts(X.agent);
     if (a.display) {

@@ -203,6 +203,17 @@ function varFillWords(s,F){
     return title+gap+F.untitled(word("{@"+k+"}",k));
   }).replace(VAR_WORD_RE,word);
 }
+/* The same rule in a reply's own words: `value` put at {token}, and a title written right before it stands once. The fill's marks
+   (U+0001 and U+0002) may stand between the two. `wrap` marks what is put. */
+function varPutName(s,token,value,F,wrap){
+  const re=new RegExp("(?:([\\p{L}.]+)((?:[\\u0001\\u0002]|[^\\S\\r\\n])+))?\\{"+token+"\\}","gu");
+  return varText(s).replace(re,(all,title,gap)=>{
+    const said=title ? title+gap : "";
+    if(!title || !varIsTitle(title)) return said+wrap(value);
+    if(F.couple) return gap.replace(/[^\u0001\u0002]/g,"")+wrap(value);
+    return said+wrap(F.untitled(value));
+  });
+}
 /* The name variables, the two that address the customer, and the title each language puts before a surname. */
 const VAR_NAME_VARS=["PAX","NAME","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE"];
 const VAR_ADDRESSING=["PAX","NAME_VOCATIVE"];
@@ -331,6 +342,6 @@ export {
   VAR_GREETINGS, VAR_HOURS, VAR_BUILTIN_NAMES, VAR_BUILTIN_EDITABLE, VAR_INLINE_ONLY,
   VAR_ADDRESS_PL, VAR_ADDRESS_EN, VAR_TOKEN_RE, VAR_WORD_RE,
   varMinutes, varClock, setCatalogVariables, catalogVariables, catalogVariable, varHours, varDayPart,
-  nameGender, condHolds, ruleHolds, varRuleAt, varWordsOf, varFillWords, varResolve, varInlinePick,
+  nameGender, condHolds, ruleHolds, varRuleAt, varWordsOf, varFillWords, varPutName, varResolve, varInlinePick,
   varBuiltin, varAddressRules, varAddressOf
 };
