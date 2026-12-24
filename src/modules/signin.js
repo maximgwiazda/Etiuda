@@ -685,6 +685,7 @@ function doorBandState(v){
 let signinCheckState="", signinCheckTimer=0;
 const SIGNIN_CHECK_SHOWN_MS=700, SIGNIN_CHECKED_MS=4000;
 function signinCheckWords(act, label){
+  if(act==="out") return signinOutBusy ? t("Signing out…") : label;
   return act==="check" ? (signinCheckState==="busy" ? t("Checking…") : signinCheckState==="done" ? t("Checked") : label) : label;
 }
 function signinCheckSet(state){
@@ -1344,6 +1345,23 @@ function signinCopied(btn){
   clearTimeout(btn.sgnCopied);
   btn.sgnCopied=setTimeout(()=>btn.classList.remove("sgn-done"), SIGNIN_COPIED_MS);
 }
+/* SIGN OUT may first send what has not synced: its label says so while the shell is at it, and a second press does nothing. */
+let signinOutBusy=false;
+function signinOutRepaint(){
+  if(signinOpen) paintSigninPanel();
+  signinTell();
+}
+function signinOutPress(){
+  if(signinOutBusy) return;
+  signinOutBusy=true;
+  signinOutRepaint();
+  try{ eDeskFlush(); }catch(e){}
+  signinCall("signinOut").then(v=>{
+    signinOutBusy=false;
+    if(v) signinChanged(v, false);
+    signinOutRepaint();
+  });
+}
 /* One act of the door or of Account, by its data-signin-act; `btn` the button pressed. */
 function signinAct(act, btn){
   signinDoorRefused=false;
@@ -1389,7 +1407,7 @@ function signinAct(act, btn){
   if(act==="stop"){ signinCall("signinStop"); return; }
   if(act==="again"){ signinCall("signinAgain"); return; }
   if(act==="check"){ signinCheckPress(); return; }
-  if(act==="out"){ signinCall("signinOut").then(v=>{ if(v) signinChanged(v, false); }); return; }
+  if(act==="out"){ signinOutPress(); return; }
   if(act==="door"){
     const n=Number(btn && btn.getAttribute ? btn.getAttribute("data-signin-door") : NaN);
     if(!Number.isInteger(n)) return;

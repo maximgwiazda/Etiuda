@@ -304,7 +304,7 @@ function accountCardHtml(v, you){
     /* The address and the provider on one line under the name. A managed computer offers no other account. */
     let h='<div class="sgn-top"><div class="sgn-top-row">'+signinIdentHtml({initial:p.initial, picture:p.picture, name:p.name, sub:(address && p.sub ? address+" · " : "")+p.sub, off:p.off})
       +(keeps ? '' : '<span class="sgn-acts">'+(managed ? '' : '<button type="button" class="btn" data-signin-act="another">'+esc(t("Use another account"))+'</button>') /* plant:card-keeps */ /* plant:card-managed-another */
-      +'<button type="button" class="btn" data-signin-act="out">'+esc(t("Sign out"))+'</button></span>')+'</div>'+accountManagedHtml(v, true);
+      +'<button type="button" class="btn" data-signin-act="out">'+esc(signinCheckWords("out", t("Sign out")))+'</button></span>')+'</div>'+accountManagedHtml(v, true);
     /* A press that failed is said first, as the door says it; a renewal's refusal where no fresh sign-in is asked. */
     const told=signinTold(v), say=s=>'<p class="sgn-say"><b>'+esc(s[0])+'</b><span>'+esc(s[1])+'</span></p>';
     if(told && told.kind==="pressed") h+=say(told.say)+signinActsHtml(told.acts);

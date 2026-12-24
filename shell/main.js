@@ -9343,17 +9343,22 @@ function resetWaitsNow() {
   if (left === null || storeAsides(storeSeatedWho()).held || (held.indexOf("f:") >= 0 && here.some(n => !isTheSample(path.join(raw, n))))) return "unknown"; /* plant:reset-unknown-waits */
   return "";
 }
+/* What waits to sync, sent for `ms` at most, the sync started first where it is not running. */
+async function storeSendWithin(ms) {
+  const end = Date.now() + ms;
+  if (!storeSyncing || !storeSyncing.running()) {
+    let timer = null;
+    await Promise.race([storeTurn(), new Promise(r => { timer = setTimeout(r, ms); })]);
+    clearTimeout(timer);
+  }
+  if (storeSyncing) await storeSyncing.send(Math.max(0, end - Date.now())); /* plant:reset-sends */
+}
 /* The Reset's Confirm, sync on: what waits is sent for RESET_SEND_MS at most, and the page is told what still does. */
 async function resetSend() {
   resetRead = "";
   if (!signinState().held || resetOthersHere() || !resetSyncOn()) return "";
-  const who = storeSeatedWho(), end = Date.now() + RESET_SEND_MS;
-  if (!storeSyncing || !storeSyncing.running()) {
-    let timer = null;
-    await Promise.race([storeTurn(), new Promise(r => { timer = setTimeout(r, RESET_SEND_MS); })]);
-    clearTimeout(timer);
-  }
-  if (storeSyncing) await storeSyncing.send(Math.max(0, end - Date.now())); /* plant:reset-sends */
+  const who = storeSeatedWho();
+  await storeSendWithin(RESET_SEND_MS);
   const waits = resetWaits();
   if (waits) resetRead = who;
   return waits;
@@ -13683,9 +13688,28 @@ async function resetLeaveSend() {
   resetLeaveWrite(now);
   return !now.some(x => x.out || x.store || x.teams.some(w => !w.waits));
 }
+/* A PRESS OF SIGN OUT first sends what of the person's has not synced, for SIGNOUT_SEND_MS at most and only where there is a network, then
+   signs out whatever came of it. A sign-out ordered from elsewhere, or a certificate that ended, does not come here and waits for nothing. */
+const SIGNOUT_SEND_MS = 6000;
+let signinOutPress = null;
+async function signinOutSends() {
+  if (signinBusy || !signinState().held || signinAccountKept(signinState()) || !signinOnlineNow() || resetOthersHere() || !resetSyncOn()) return;
+  const sync = storeMine() ? storeSyncOf() : null, left = sync ? sync.unsent() : null;
+  if (!left || !left.length) return;
+  await storeSendWithin(SIGNOUT_SEND_MS); /* plant:signout-sends */
+}
+/* A second press is the same sign-out. An account no longer the one that pressed is left as it is. */
+function signinOutPressed() {
+  if (!signinOutPress) {
+    const who = storeSeatedWho();
+    signinOutPress = signinOutSends().catch(e => console.error("etiuda: what had not synced could not be sent - " + e.message))
+      .then(() => { signinOutPress = null; return storeSeatedWho() === who ? signinOutNow() : signinView(); });
+  }
+  return signinOutPress;
+}
 ipcMain.handle("etiuda:signin-out", (e) => {
   if (!fromEngine(e)) return null;
-  return signinOutNow();
+  return signinOutPressed();
 });
 /* Check now: one renewal at once, at most once per SIGNIN_CHECK_GAP_MS. */
 ipcMain.handle("etiuda:signin-check", async (e) => {

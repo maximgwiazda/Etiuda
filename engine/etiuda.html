@@ -11097,6 +11097,7 @@ What is typed here stays in this browser.`;
     "On up to three computers; this is one of them.": "Na najwyżej trzech komputerach; to jeden z nich.",
     "Last checked": "Ostatnie sprawdzenie",
     "Sign out": "Wyloguj się",
+    "Signing out…": "Wylogowywanie…",
     "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name, address and picture. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see all three. Other team leaders and people on the same team see the name only.": "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Usługa licencji przechowuje imię, nazwisko, adres e-mail i zdjęcie z tego konta. Widzą je właściciel i administratorzy licencji oraz lider zespołu, do którego konto należy lub prosi o przyjęcie. Pozostali liderzy i osoby z tego samego zespołu widzą tylko imię i nazwisko.",
     "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence's owner and administrators, and the leader of a team this account joins or asks to join, see the account's name, address and picture. Other team leaders and people on the same team see the name only.": "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Imię, nazwisko, adres e-mail i zdjęcie z tego konta widzą właściciel i administratorzy licencji oraz lider zespołu, do którego konto należy lub prosi o przyjęcie. Pozostali liderzy i osoby z tego samego zespołu widzą tylko imię i nazwisko.",
     "After signing out, open conversations stay on this computer, encrypted, for 30 days, and come back if this account signs in here in that time.": "Po wylogowaniu otwarte rozmowy zostają na tym komputerze w postaci zaszyfrowanej przez 30 dni i wracają, jeśli to konto zaloguje się tu w tym czasie.",
@@ -37201,6 +37202,7 @@ What is typed here stays in this browser.`;
   var SIGNIN_CHECK_SHOWN_MS = 700;
   var SIGNIN_CHECKED_MS = 4e3;
   function signinCheckWords(act, label2) {
+    if (act === "out") return signinOutBusy ? t("Signing out…") : label2;
     return act === "check" ? signinCheckState === "busy" ? t("Checking…") : signinCheckState === "done" ? t("Checked") : label2 : label2;
   }
   function signinCheckSet(state) {
@@ -37899,6 +37901,25 @@ What is typed here stays in this browser.`;
     clearTimeout(btn.sgnCopied);
     btn.sgnCopied = setTimeout(() => btn.classList.remove("sgn-done"), SIGNIN_COPIED_MS);
   }
+  var signinOutBusy = false;
+  function signinOutRepaint() {
+    if (signinOpen) paintSigninPanel();
+    signinTell();
+  }
+  function signinOutPress() {
+    if (signinOutBusy) return;
+    signinOutBusy = true;
+    signinOutRepaint();
+    try {
+      eDeskFlush();
+    } catch (e) {
+    }
+    signinCall("signinOut").then((v) => {
+      signinOutBusy = false;
+      if (v) signinChanged(v, false);
+      signinOutRepaint();
+    });
+  }
   function signinAct(act, btn) {
     signinDoorRefused = false;
     signinJoinRefused = false;
@@ -37992,9 +38013,7 @@ What is typed here stays in this browser.`;
       return;
     }
     if (act === "out") {
-      signinCall("signinOut").then((v) => {
-        if (v) signinChanged(v, false);
-      });
+      signinOutPress();
       return;
     }
     if (act === "door") {
@@ -49353,7 +49372,7 @@ What is typed here stays in this browser.`;
     const p = signinParts(v), choosing = signinChoosingNow();
     if (v.signedIn && !choosing) {
       const keeps = signinKeepsAccount(v), managed = signinManaged(v), address = accountAddress();
-      let h2 = '<div class="sgn-top"><div class="sgn-top-row">' + signinIdentHtml({ initial: p.initial, picture: p.picture, name: p.name, sub: (address && p.sub ? address + " · " : "") + p.sub, off: p.off }) + (keeps ? "" : '<span class="sgn-acts">' + (managed ? "" : '<button type="button" class="btn" data-signin-act="another">' + esc(t("Use another account")) + "</button>") + '<button type="button" class="btn" data-signin-act="out">' + esc(t("Sign out")) + "</button></span>") + "</div>" + accountManagedHtml(v, true);
+      let h2 = '<div class="sgn-top"><div class="sgn-top-row">' + signinIdentHtml({ initial: p.initial, picture: p.picture, name: p.name, sub: (address && p.sub ? address + " · " : "") + p.sub, off: p.off }) + (keeps ? "" : '<span class="sgn-acts">' + (managed ? "" : '<button type="button" class="btn" data-signin-act="another">' + esc(t("Use another account")) + "</button>") + '<button type="button" class="btn" data-signin-act="out">' + esc(signinCheckWords("out", t("Sign out"))) + "</button></span>") + "</div>" + accountManagedHtml(v, true);
       const told = signinTold(v), say = (s) => '<p class="sgn-say"><b>' + esc(s[0]) + "</b><span>" + esc(s[1]) + "</span></p>";
       if (told && told.kind === "pressed") h2 += say(told.say) + signinActsHtml(told.acts);
       if (v.refused === "replaced") h2 += say(signinSay("replaced", v)) + signinProvidersHtml(v.offered, true);
