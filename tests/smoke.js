@@ -4254,6 +4254,8 @@ const t0 = Date.now();
     RUN.drop();
     console.log(errs.length ? "  ALL ERRORS: " + errs.join(" | ") : "  no page or console errors in the whole run");
     console.log("  " + (checks - fails) + "/" + checks + " checks passed in " + Math.round((Date.now() - t0) / 1000) + "s" + (fails ? " - " + fails + " FAILED" : ""));
+    /* The line the runners read (tools/ci-legs.mjs calls a leg without one red). */
+    console.log("#counts checks=" + checks + " failed=" + fails + (EXPECTED[WHICH] === undefined ? "" : " expected=" + EXPECTED[WHICH]));
     /* ONE BODY CALLED TWICE, board item 531. This rule used to live here and nowhere else, and
        tests/shell-smoke.js had no version of it at all; two copies of a rule this small are two
        copies that will differ. E.suiteVerdict holds it now, and tests/engine-selftest.js case 25

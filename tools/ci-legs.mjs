@@ -229,7 +229,7 @@ async function main() {
   const ids = opts.ids;
   if (!ids.length) die("no leg named");
   const unknown = ids.filter(id => !BY_ID.has(id));
-  if (unknown.length) die("unknown leg " + unknown.join(", "));
+  if (unknown.length) die("unknown leg " + unknown.join(", ") + "; the legs are " + [...BY_ID.keys()].join(", "));
   if (opts.electronSkip) {
     const wantsWindow = ids.some(id => BY_ID.get(id).window);
     process.stdout.write("skip=" + (wantsWindow ? "0" : "1") + "\n");
