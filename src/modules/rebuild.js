@@ -70,6 +70,8 @@ function rebuildCards(){
     if(hidden.has(m.id)) c._hidden=1;
     cards.push(c);
   });
+  /* A category this desk does not know reads as none; the stored key is untouched and kept here for an export. */
+  cards.forEach(c=>{ if(c.c && !CATS[c.c]){ c._filed=c.c; c.c=""; } }); /* plant:cat-unknown */
   hooks.syncFavouritesMeta();          // drops dead favourites, then recounts
   /* Every category that exists gets a pill, empty or not - requiring a count made
      Manage list categories the header silently omitted. A 0 badge is honest and gives the

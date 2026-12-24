@@ -14839,8 +14839,11 @@ async function storeOffOvertaken(what, at, ended, left) {
 ipcMain.on("etiuda:store-state", (e) => { e.returnValue = fromEngine(e) ? storeView() : null; });
 ipcMain.handle("etiuda:store-set", (e, what) => (fromEngine(e) ? storeSetNow(String(what || "")) : null));
 ipcMain.on("etiuda:store-said", (e) => { e.returnValue = null; if (fromEngine(e)) { storeSay = ""; storeAsideSay = ""; } });
-/* The page showed the row's conflict line: the versions kept so far are no longer counted, and stay where they are. */
-ipcMain.on("etiuda:store-opened", (e) => { e.returnValue = null; if (fromEngine(e) && storeSyncing) storeSyncing.opened(); });
+/* The versions the conflict's notice names, and the person's press on one. */
+ipcMain.on("etiuda:store-kept", (e) => { e.returnValue = fromEngine(e) && storeSyncing ? storeSyncing.versions() : []; });
+ipcMain.on("etiuda:store-other", (e, item, by, t) => { e.returnValue = fromEngine(e) && storeTakeOther(item, by, t); });
+/* The person closed the conflict's notice: the versions it drew are no longer counted, and stay where they are. */
+ipcMain.on("etiuda:store-opened", (e, drawn) => { e.returnValue = null; if (fromEngine(e) && storeSyncing) storeSyncing.opened(drawn); });
 
 /* The folder for an earlier account's content is created under Previous account with a dated name. */
 
@@ -15739,6 +15742,7 @@ function storeSyncMake() {
     local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, waits: storeSyncWaits, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
     saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : storeFileSaved(item)), /* plant:saved-at-given */
     fold: process.platform === "win32" || process.platform === "darwin", /* plant:fold-given */
+    copyOf: k => readOwnJson(storeKeptCopy(k)),
     pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
   });
   return storeSyncing;
@@ -15843,6 +15847,12 @@ function storeSyncMovedTaken(items) {
   storeSyncFolderKeep(rec);
   storeSyncMoved = storeSyncMoved.filter(i => items.indexOf(i) < 0);
 }
+/* A kept version's copy. Named by the item's hash as well, since one computer's write at one time may give way for several items,
+   two removals alike. */
+function storeKeptCopy(c) {
+  const itemTag = crypto.createHash("sha256").update(Buffer.from(String(c.item), "utf8")).digest("hex").slice(0, 16); /* plant:kept-item-name */
+  return storeSyncDir("kept", c.by + "-" + c.t + "-" + itemTag + "-" + (c.h ? c.h.slice(0, 16) : "removed") + ".txt");
+}
 /* The merge's patch and copies put in place; answers the items that could not be, so the sync takes none of them as taken (sync.cjs
    unapplied). */
 function storeSyncApply(patch, copies) {
@@ -15852,9 +15862,7 @@ function storeSyncApply(patch, copies) {
   for (const c of copies) {
     try {
       fs.mkdirSync(storeSyncDir("kept"), { recursive: true });
-      /* Named by the item's hash as well, since one computer's write at one time may give way for several items, two removals alike. */
-      const itemTag = crypto.createHash("sha256").update(Buffer.from(String(c.item), "utf8")).digest("hex").slice(0, 16); /* plant:kept-item-name */
-      writeReplacing(storeSyncDir("kept", c.by + "-" + c.t + "-" + itemTag + "-" + (c.h ? c.h.slice(0, 16) : "removed") + ".txt"), JSON.stringify({ item: c.item, by: c.by, t: c.t, value: c.value }));
+      writeReplacing(storeKeptCopy(c), JSON.stringify({ item: c.item, by: c.by, t: c.t, value: c.value }));
     } catch (e) {
       const at = c.item.indexOf("#");
       blocked.add(c.item.startsWith("k:") && at > 0 ? c.item.slice(0, at) : c.item);
@@ -15927,8 +15935,14 @@ function storeSyncWaits(e) {
   storeSyncSoon(HELD_AGAIN_MS);
 }
 function storeSyncCalm() { clearTimeout(storeSyncTimer); storeSyncTimer = null; }
+/* The person's press on a kept version (sync.cjs other): false where none is seated, the store is held, or it could not be put in use. */
+function storeTakeOther(item, by, t) {
+  if (!storeSyncMay() || storeHeld()) return false;
+  try { return storeSyncing.other(String(item), String(by), Number(t)); }
+  catch (e) { console.error("etiuda: the kept version could not be put in use - " + e.message); return false; }
+}
 /* What the Account row reads: how many versions are kept here whose notice the person has not opened (etiuda:store-opened). */
-function storeSyncView() { return { kept: storeSyncing ? storeSyncing.state().kept.filter(k => !k.opened).length : 0 }; } /* plant:store-kept-opened */
+function storeSyncView() { return { kept: storeSyncing ? storeSyncing.versions().length : 0 }; } /* plant:store-kept-opened */
 
 /* An IPC message is answered only for the engine's own top frame. Nothing else can reach these
    channels today, since navigation is refused and no other frame is created; this is the line
@@ -16349,11 +16363,33 @@ function sizeScaled(o) {
   const f = sizeNow() / 100;
   return { width: Math.round(o.width * f), height: Math.round(o.height * f) };
 }
+/* The desk window's least width in shell pixels: MIN_WIDTH, or where that is less MIN_PAGE page pixels at the size `pct` held to half
+   the work area, so it is whole wherever there is room and still stands at half a screen. Never more than the work area. */
+const MIN_WIDTH = 546;
+const MIN_PAGE = 480;
+function minWidthFor(pct, areaWidth) {
+  const whole = Math.ceil(MIN_PAGE * sizeSnap(pct) / 100);
+  const w = Math.max(MIN_WIDTH, areaWidth > 0 ? Math.min(whole, Math.floor(areaWidth / 2)) : whole);
+  return areaWidth > 0 ? Math.min(w, areaWidth) : w;
+}
+/* Puts the least width on the desk window for the screen it is on. One narrower widens at once without leaving that screen;
+   a maximised, minimised or full screen window is not moved. */
+function minSizeApply(win) {
+  try {
+    if (!win || win.isDestroyed()) return;
+    const b = win.getBounds(), area = screen.getDisplayMatching(b).workArea;
+    const w = minWidthFor(sizeNow(), area.width);
+    win.setMinimumSize(w, 0);
+    if (b.width >= w || win.isMaximized() || win.isMinimized() || win.isFullScreen()) return;
+    win.setBounds({ x: Math.max(area.x, Math.min(b.x, area.x + area.width - w)), y: b.y, width: w, height: b.height });
+  } catch { /* the window has gone */ }
+}
 /* A key's move is told to the page (tell), which shows its note; the page's own asks are answered and not echoed. */
 function sizeSet(pct, tell) {
   const to = sizeSnap(pct), win = deskWindow();
   if (to !== sizeNow()) patchWindowMeta({ size: to }); /* plant:size-keep */
   for (const w of sizeWindows()) sizeApply(w); /* plant:size-windows */
+  minSizeApply(win);
   try { if (tell && win && win.webContents && typeof win.webContents.send === "function") win.webContents.send("etiuda:size", sizeNow()); } catch { /* the page has gone */ }
   return sizeNow();
 }
@@ -17119,7 +17155,7 @@ function createWindow() {
   const at = full || (place ? { x: place.x, y: place.y, width: place.width, height: place.height } : null);
   const win = new BrowserWindow({
     ...(at || OPEN_SIZE),
-    minWidth: 546,
+    minWidth: MIN_WIDTH,
     show: false,
     /* frame:false, not titleBarStyle 'hidden' with titleBarOverlay. The overlay is drawn by the
        system on top of the page, and a backdrop shows only where the window leaves pixels
@@ -17157,6 +17193,7 @@ function createWindow() {
     if (got.width !== want.width || got.height !== want.height)
       win.setBounds(Object.assign({}, want, { width: 2 * want.width - got.width, height: 2 * want.height - got.height }));
   }
+  minSizeApply(win);
   const built = full ? win.getBounds() : null;
 
   /* showInactive, not show: value 2 wants a window with a rectangle and not the focus of
@@ -17200,7 +17237,7 @@ function createWindow() {
     if (!restoreTo || win.isDestroyed()) return;
     const to = restoreTo, b = win.getBounds();
     restoreTo = null;
-    if (b.x === built.x && b.y === built.y && b.width === built.width && b.height === built.height) win.setBounds(to);
+    if (b.x === built.x && b.y === built.y && b.width === built.width && b.height === built.height) { win.setBounds(to); minSizeApply(win); }
   };
   const tellMaximized = () => {
     if (!win.isDestroyed()) win.webContents.send("etiuda:maximized", win.isMaximized());
@@ -17209,6 +17246,10 @@ function createWindow() {
   win.on("maximize", tellMaximized);
   win.on("unmaximize", restoreHeld);
   win.on("unmaximize", tellMaximized);
+  win.on("moved", () => { minSizeApply(win); }); /* another screen, another work area */
+  /* A window restored keeps the bounds it had before, which a size chosen meanwhile may be under. */
+  win.on("unmaximize", () => { minSizeApply(win); });
+  win.on("leave-full-screen", () => { minSizeApply(win); });
   win.on("moved", keepPlace);
   win.on("resized", keepPlace);
   wireHold(win, () => {

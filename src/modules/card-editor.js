@@ -270,7 +270,7 @@ function meSays(p){
   return {
     content:lack.length ? {text:t("No {L} text").replace("{L}",lack.map(edLangName).join(", ")), warn:true}
       : {text:have.length ? have.map(edLangName).join(", ") : t("not written yet")},
-    cat:{text:cat ? (CATS[cat]||cat) : none},
+    cat:{text:cat ? (CATS[cat]||cat) : (edScopeEl(p,"meCat")||{dataset:{}}).dataset.new==null ? t("No category") : none},
     scn:{text:ids.length ? (first||counted(1,"{N} scenario","{N} scenarios"))+(ids.length>1 ? " "+t("and {N} more").replace("{N}",ids.length-1) : "") : none},
     next:{text:next.length ? counted(next.length,"{N} reply","{N} replies") : none},
     keys:{text:meWords(meValue(p,"me_k")) || none},
@@ -379,7 +379,7 @@ function openCardEditor(id, presetCat, fromManage){
           +'<p class="edp-none" id="meNoScn" hidden>'+esc(t("No scenario has that name."))+'</p>'
           /* The category picked, as a field the unsaved check and the putting back of typing read. It stands after the
              scenarios, since putting it back draws their list again and the ticks have to be back first. */
-          +'<input type="hidden" id="meCat" data-edp-page="cat" value="'+esc(String(m.c||""))+'">'},
+          +'<input type="hidden" id="meCat" data-edp-page="cat"'+(isNew?' data-new':'')+' value="'+esc(String(m.c||""))+'">'},
       {key:"next", label:"Next replies", icon:"next",
         body:meHead(t("Next replies"), t("Offered after this one, in this order. The first four have a key."))+nx.body()},
       {key:"keys", label:"Keywords", icon:"keys",

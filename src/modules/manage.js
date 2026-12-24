@@ -527,7 +527,7 @@ function mgCatTree(){
   };
 
   const groups=known.map(k=>group(k,byCat[k],false,CATS[k])).join("");
-  const stray=orphans.length ? group("__orphan",orphans,true,t("Uncategorised")) : "";
+  const stray=orphans.length ? group("__orphan",orphans,true,t("No category")) : "";
   const treeContent = groups + stray ? mgTreeHeadHtml() + groups + stray : '<div class="manage-empty">'+esc(t("No categories."))+'</div>';
   return '<div class="mg-tree' + (mgDatesOn ? ' has-dates' : '') + '">' + treeContent + '</div>';
 }
@@ -797,7 +797,7 @@ function wireManageDrag(){
       const grp=under.closest(".mg-cat[data-cat]");
       const home=mgDrag.el.closest(".mg-cat[data-cat]");
       const gk=grp?grp.getAttribute("data-cat"):null;
-      // "Uncategorised" is a rendering of cards whose category is gone, not a category - you can
+      // "No category" is a rendering of cards whose category is gone, not a category - you can
       // drag OUT of it, never into it.
       if(grp && home && grp!==home && gk && gk!=="__orphan"){
         if(mgDrag.dropCat!==gk){

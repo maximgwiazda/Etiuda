@@ -3645,7 +3645,7 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
 .bub-ask.eh-bub{--bub-fit:0;max-width:none;display:flex;flex-direction:column;box-sizing:border-box}
 .eh-scroll{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:2px -14px 0;padding:0 14px 6px;scroll-padding-bottom:26px;
   scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.45) transparent}
-.eh-scroll.eh-more,.e-rv .eh-more{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+.eh-scroll.eh-more,.e-rv .eh-more,.e-sync-kept.eh-more{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
 /* The foot of a focused part's ring stays through the fade. */
 .e-rv .eh-more:focus-visible{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent calc(100% - 2px),#000 calc(100% - 2px));mask-image:linear-gradient(#000 calc(100% - 26px),transparent calc(100% - 2px),#000 calc(100% - 2px))}
 .eh-head{display:flex;align-items:baseline;gap:8px;margin:14px 0 2px;font-size:13.5px;min-width:0}
@@ -5061,6 +5061,17 @@ button.e-rv-row:hover,button.e-rv-row:focus-visible{background:rgba(0,0,0,.16);o
 .e-rv-part[aria-expanded=true] .e-rv-chev{transform:rotate(180deg)}
 .bub-ask:has(input,textarea,select){--bub-fit:0;width:min(340px,calc(100vw - 24px));max-width:none}
 .e-sync-said p{overflow-wrap:anywhere}
+/* The versions a sync conflict kept: a name, cut by its fade, and the button that takes it. */
+.bub-ask:has(.e-sync-kept){--bub-fit:0;width:min(340px,calc(100vw - 24px));max-width:none}
+.e-sync-kept{list-style:none;margin:0;padding:0;max-height:min(46vh,340px);overflow-y:auto;overscroll-behavior:contain}
+.e-sync-kept li.tour-actions{flex-wrap:nowrap;margin:0;padding-top:8px}
+.e-sync-kept li+li.tour-actions{border-top:0;padding-top:6px}
+.e-sync-what{flex:1 1 auto;min-width:0}
+.e-sync-kept .e-sync-name{display:block;overflow:hidden;white-space:nowrap;font-size:13.5px;color:var(--bub-ink)}
+.e-sync-note{display:block;font-size:13px;color:var(--bub-dim)}
+.e-sync-kept .btn{flex:none;white-space:nowrap;display:grid;justify-items:center}
+.e-sync-kept .btn>span{grid-area:1/1}
+.e-sync-kept .btn>.e-sync-off{visibility:hidden}
 .e-offer .ec-what{margin:0 0 8px;font-size:13.5px;color:var(--bub-ink)}
 .e-offer .ec-counts{font:12px var(--mono);color:var(--bub-dim);margin-top:2px}
 .e-offer .ec-ed{font-size:12px;color:var(--bub-dim)}
@@ -9409,7 +9420,7 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/cut-text.js
-  var CUT_SEL = ".ctitle,.ccat,.modal-name,.mg-card-lab,.mg-int-t,.mg-count,.acc-note,.mf-sum,#toast,#intentPh,#roleDrum span,.tab-label>span,.fills input,.cat-now .cn-name,.mf input:not([type]),.mf input[type=text],.rail-t,.nx-t,.nx-hit>span,.nd-t,.nd-b,.nd-from,.lw-name .n,.lw-drum span,.lw-drumfield,.lw-ct .t,.lw-c,.lw-date,.mg-cat-fixed,#eTestBand,.screen-head .screen-name,.ec-name b,.eh-head b,.mg-int.chips-open .lw-chip,.lk-t,.e-share-name,.edp-says,.me-vars-menu span,.edp-cut";
+  var CUT_SEL = ".ctitle,.ccat,.modal-name,.mg-card-lab,.mg-int-t,.mg-count,.acc-note,.mf-sum,#toast,#intentPh,#roleDrum span,.tab-label>span,.fills input,.cat-now .cn-name,.mf input:not([type]),.mf input[type=text],.rail-t,.nx-t,.nx-hit>span,.nd-t,.nd-b,.nd-from,.lw-name .n,.lw-drum span,.lw-drumfield,.lw-ct .t,.lw-c,.lw-date,.mg-cat-fixed,.e-sync-name,#eTestBand,.screen-head .screen-name,.ec-name b,.eh-head b,.mg-int.chips-open .lw-chip,.lk-t,.e-share-name,.edp-says,.me-vars-menu span,.edp-cut";
   var CUT_FOOT = ".ln-clamp";
   var CUT_MARGIN = 400;
   var CUT_EPS = 0.01;
@@ -10207,6 +10218,7 @@ What is typed here stays in this browser.`;
     "withdrawn": "wycofana",
     "Your own wording stays in use.": "W użyciu zostaje własna treść.",
     "Withdrawn, and used here: {NAMES}.": "Wycofane, a używane: {NAMES}.",
+    "Removed replies you had flagged: {NAMES}.": "Usunięte odpowiedzi zgłoszone przez Ciebie: {NAMES}.",
     "{N} edit": "zmiany: {N}",
     "{N} edits": "zmiany: {N}",
     "few␟{N} edits": "zmiany: {N}",
@@ -10724,7 +10736,7 @@ What is typed here stays in this browser.`;
     "No categories.": "Brak kategorii.",
     "No scenarios.": "Brak sytuacji.",
     "No scenarios available.": "Brak dostępnych sytuacji.",
-    "Uncategorised": "Bez kategorii",
+    "No category": "Bez kategorii",
     "This version of Etiuda Desk, what is new in it, and its licence": "Ta wersja Etiudy Desk, jej nowości i licencja",
     "Interface language, appearance and keyboard shortcuts": "Język interfejsu, wygląd i skróty klawiszowe",
     "Hide the category bar until Ctrl is held": "Ukryj pasek kategorii do czasu przytrzymania Ctrl",
@@ -11434,6 +11446,20 @@ What is typed here stays in this browser.`;
     "Sync starts after you sign in again in the browser. Changes made here meanwhile are kept, and are sent then.": "Synchronizacja ruszy po ponownym zalogowaniu się w przeglądarce. Zmiany wprowadzone tu w tym czasie zostają i zostaną wtedy wysłane.",
     "The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.": "Klucze do zsynchronizowanej kopii zostały wymienione na innym komputerze. Aby synchronizacja działała dalej, należy zalogować się ponownie w przeglądarce. Zmiany wprowadzone tutaj, a jeszcze niewysłane, zostają i zostaną wysłane po zalogowaniu.",
     "Changed on two computers. The newer change is in use.": "Zmieniono na dwóch komputerach. W użyciu jest nowsza zmiana.",
+    "Use the other version": "Użyj drugiej wersji",
+    "Use the newer version": "Użyj nowszej wersji",
+    "Changed on two computers.": "Zmieniono na dwóch komputerach.",
+    "Older version in use": "W użyciu jest starsza wersja",
+    "Using it removes the reply.": "Druga wersja usunie odpowiedź.",
+    "Using it removes the scenario.": "Druga wersja usunie sytuację.",
+    "Using it removes the category.": "Druga wersja usunie kategorię.",
+    "Using it removes the catalog.": "Druga wersja usunie katalog.",
+    "The other version could not be used.": "Nie udało się użyć drugiej wersji.",
+    "Other changes": "Inne zmiany",
+    "Catalog: {CATALOG}": "Katalog: {CATALOG}",
+    "The order of replies": "Kolejność odpowiedzi",
+    "The order of categories": "Kolejność kategorii",
+    "The order of scenarios": "Kolejność sytuacji",
     "Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.": "Własne katalogi, zmiany i ustawienia będą teraz dostępne na każdym komputerze, na którym nastąpi zalogowanie. Można to wyłączyć w Koncie.",
     "Not available on this account: {REASON}.": "Niedostępna na tym koncie: {REASON}.",
     "Sync across computers is not available on this account: {REASON}.": "Synchronizacja między komputerami jest niedostępna na tym koncie: {REASON}.",
@@ -16116,8 +16142,8 @@ What is typed here stays in this browser.`;
     if (!k || !CAT_ICONS[k]) return "";
     return '<svg class="' + (cls || "cat-ic") + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(k) + "</svg>";
   }
-  function catMarkHtml(id) {
-    const k = id || "", lab = k ? CATS[k] || k : "";
+  function catMarkHtml(id, none) {
+    const k = id || "", lab = k ? CATS[k] || k : none || "";
     return '<span class="cat-slot" data-i18n-skip' + (lab ? ' title="' + esc(lab) + '"' : "") + ">" + (k ? catIconSvg(k, "cat-ic") : "") + "</span>";
   }
 
@@ -20826,8 +20852,8 @@ What is typed here stays in this browser.`;
   function flagHolds() {
     return readFlags().length > 0;
   }
-  function flagIds() {
-    return readFlags().map((f) => f.card);
+  function flagIds(ns) {
+    return readFlags(ns).map((f) => f.card);
   }
   function answeredMap(list2) {
     if (!Array.isArray(list2)) return null;
@@ -21473,12 +21499,15 @@ What is typed here stays in this browser.`;
   var USE_DAYS = 28;
   function newsFrom(held2, c, changes, name) {
     const uses = statsRecentUse(pack, statsYmd(), USE_DAYS, true), was = new Map((held2 && held2.cards || []).map((m) => [String(m.id), m]));
-    const ov = pack.overrides || {};
+    const ov = pack.overrides || {}, flagged2 = new Set(flagIds(layerNsOf(c)));
     const items = (changes && changes.items || []).map((it) => {
       const b = was.get(it.id), gone = it.kind === "retired" || it.kind === "removed", n = uses.get(it.id) || 0;
       const x = { id: it.id, kind: gone ? "gone" : it.kind === "changed" ? "changed" : "new", uses: n, used: n > 0 || !!ov[it.id] || isFavourite(it.id) };
       if (it.kind === "restored") x.again = true;
-      if (it.kind === "removed") x.removed = true;
+      if (it.kind === "removed") {
+        x.removed = true;
+        if (flagged2.has(it.id)) x.flagged = true;
+      }
       if (it.commitment) {
         x.commitment = true;
         x.stamp = it.stamp;
@@ -22172,11 +22201,12 @@ What is typed here stays in this browser.`;
   function keepOwnShelves(cats2) {
     (pack.custom || []).forEach((m) => {
       const k = m && m.c;
-      if (!k || cats2[k] || pack.customCats[k]) return;
-      pack.customCats[k] = pack.catLabels[k] || BASE_CATS[k] || k;
+      const name = pack.catLabels[k] || BASE_CATS[k];
+      if (!k || cats2[k] || pack.customCats[k] || !name) return;
+      pack.customCats[k] = name;
       Object.keys(CAT_LABELS_BY_LANG).forEach((l) => {
-        const name = CAT_LABELS_BY_LANG[l][k], bag = catPackKey(l);
-        if (name && !(pack[bag] || {})[k]) (pack[bag] || (pack[bag] = {}))[k] = name;
+        const name2 = CAT_LABELS_BY_LANG[l][k], bag = catPackKey(l);
+        if (name2 && !(pack[bag] || {})[k]) (pack[bag] || (pack[bag] = {}))[k] = name2;
       });
     });
   }
@@ -22498,14 +22528,16 @@ What is typed here stays in this browser.`;
   }
   function rowsHtml(news2, card, live, o) {
     const older = o && o.older, taken = o && o.taken || (() => false);
-    const left = news2.items.filter((x) => x.kind !== "gone" || older && x.used), first = left.filter((x) => x.used), list2 = (first.length ? first : left).slice(0, ROWS), lost = older ? [] : lostOf(news2);
-    if (!list2.length && !lost.length) return "";
+    const left = news2.items.filter((x) => x.kind !== "gone" || older && x.used), first = left.filter((x) => x.used), list2 = (first.length ? first : left).slice(0, ROWS);
+    const flagged2 = live ? news2.items.filter((x) => x.flagged) : [], lost = older ? [] : lostOf(news2).filter((x) => !(live && x.flagged));
+    if (!list2.length && !lost.length && !flagged2.length) return "";
+    const named2 = (words, of) => of.length ? '<p class="e-rv-lost">' + esc(put(words, { NAMES: quoted(of.map(goneTitle)) })) + "</p>" : "";
     const row2 = (x) => {
       const c = card(x.id), shown2 = live && findCard(x.id) || c, words = rowWords(x, c, lang), go = live && !!c;
       const mine = live ? hasChoice(x.id) : !!x.own && !taken(x.id);
       return '<li data-ec-id="' + esc(x.id) + '"><' + (go ? 'button type="button" data-rv-go="' + esc(x.id) + '"' : "div") + ' class="e-rv-row"><b>' + esc(cardTitle(shown2 || x.card || {})) + "</b>" + tagHtml(x, older) + (x.commitment ? "<small>" + esc(t(PLEDGE[x.stamp] || "commits the firm in new words")) + "</small>" : "") + (words ? '<span class="e-rv-x">' + opsHtml(words) + "</span>" : "") + (mine ? "<small>" + esc(t("Your own wording stays in use.")) + "</small>" : "") + "</" + (go ? "button" : "div") + "></li>";
     };
-    return '<ul class="e-rv-list">' + list2.map(row2).join("") + "</ul>" + (lost.length ? '<p class="e-rv-lost">' + esc(put(t("Withdrawn, and used here: {NAMES}."), { NAMES: quoted(lost.map(goneTitle)) })) + "</p>" : "");
+    return '<ul class="e-rv-list">' + list2.map(row2).join("") + "</ul>" + named2(t("Withdrawn, and used here: {NAMES}."), lost) + named2(t("Removed replies you had flagged: {NAMES}."), flagged2);
   }
   function keptHtml() {
     const ov = pack.overrides || {}, edits = Object.keys(ov).filter((id) => Object.keys(ov[id]).some((k) => k !== "changedAt")).length, own = (pack.custom || []).length;
@@ -29555,7 +29587,7 @@ What is typed here stays in this browser.`;
       hits = typed2 ? nextHits(typed2, self2, taken, NX_FOUND) : (cards || []).filter((m) => m && m.id && m.id !== self2 && !taken.has(m.id)).slice(0, NX_OFFERED);
       if (marked2 >= hits.length) marked2 = 0;
       if (typed2 && marked2 < 0 && hits.length) marked2 = 0;
-      box.innerHTML = hits.map((m, i) => '<div class="nx-hit' + (i === marked2 ? " on" : "") + '" role="option" id="meNextHit' + i + '" aria-selected="' + (i === marked2 ? "true" : "false") + '" data-to="' + esc(m.id) + '">' + edpIcon("plus") + "<span>" + nextHitHtml(cardTitle(m), typed2) + "</span><small>" + esc(CATS[m.c] || "") + "</small></div>").join("") + (typed2 && !hits.length ? '<p class="edp-none">' + esc(t("No reply has that title.")) + "</p>" : "");
+      box.innerHTML = hits.map((m, i) => '<div class="nx-hit' + (i === marked2 ? " on" : "") + '" role="option" id="meNextHit' + i + '" aria-selected="' + (i === marked2 ? "true" : "false") + '" data-to="' + esc(m.id) + '">' + edpIcon("plus") + "<span>" + nextHitHtml(cardTitle(m), typed2) + "</span><small>" + esc(CATS[m.c] || t("No category")) + "</small></div>").join("") + (typed2 && !hits.length ? '<p class="edp-none">' + esc(t("No reply has that title.")) + "</p>" : "");
       markCutText(box);
       q.setAttribute("aria-expanded", hits.length ? "true" : "false");
       if (hits.length && marked2 >= 0) q.setAttribute("aria-activedescendant", "meNextHit" + marked2);
@@ -32148,6 +32180,12 @@ What is typed here stays in this browser.`;
       if (hidden.has(m.id)) c._hidden = 1;
       cards.push(c);
     });
+    cards.forEach((c) => {
+      if (c.c && !CATS[c.c]) {
+        c._filed = c.c;
+        c.c = "";
+      }
+    });
     hooks.syncFavouritesMeta();
     setCatOrder(catOrder.filter((k) => CATS[k]));
     Object.keys(CATS).forEach((k) => {
@@ -34510,7 +34548,7 @@ What is typed here stays in this browser.`;
     const rw = folded ? null : rewordShown(m), run = folded ? null : rewordRun(m.id), busy = !!run && run.state === "wait";
     cardH += '<div class="card' + (m._hidden ? " is-hidden" : "") + (folded ? " is-folded" : "") + (rw ? " rw-on" : "") + (busy ? " rw-busy" : "") + (hit ? " intent-hit" : "") + (catHit ? " cat-hit" : "") + (ctx.own ? " in-own" : "") + (cardDrag && cardDrag.moved && cardDrag.key === m.id ? " dragging" : "") + '" data-i="' + i + '" data-id="' + esc(m.id || "") + '" data-rank="' + esc(band) + '"' + (catSlot(m.c) >= 0 ? ' data-ec="' + catSlot(m.c) + '"' : "") + ' title="' + esc(dragTip) + '">';
     cardH += '<div class="chead">';
-    cardH += catMarkHtml(m.c) + '<span class="ctitle" data-i18n-skip>' + esc(cardTitle(m)) + "</span>" + (cardCommits(m) ? stampHtml("cstamp") : "");
+    cardH += catMarkHtml(m.c, t("No category")) + '<span class="ctitle" data-i18n-skip>' + esc(cardTitle(m)) + "</span>" + (cardCommits(m) ? stampHtml("cstamp") : "");
     const hitBadge = '<span class="cbadge hit" title="' + esc(t("Linked to the selected scenario")) + '">' + esc(t("Linked")) + "</span>";
     const catBadge = '<span class="cbadge cat" title="' + esc(t("In a supporting category, relevant regardless of the scenario")) + '">' + esc(t("Also helps")) + "</span>";
     if (hit) cardH += hitBadge;
@@ -35302,7 +35340,7 @@ What is typed here stays in this browser.`;
           sepH += '<div class="list-sep e-favsep"><span><svg class="e-favstar" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + _STAR + "</svg>" + esc(t("Favourites")) + "</span>" + collapseCtrlHtml(COLLAPSE_FAV, groupN[COLLAPSE_FAV] || 0) + "</div>";
         } else if (!band2 && !fav2 && (!prevM || prevBand || prevFav || prevM.c !== m.c)) {
           const _sl = catSlot(m.c);
-          sepH += '<div class="list-sep e-catsep"><span data-k="' + esc(m.c || "") + '"' + (_sl >= 0 ? ' data-ec="' + _sl + '"' : "") + ">" + catIconSvg(m.c) + esc(CATS[m.c] || m.c || "") + "</span>" + collapseCtrlHtml(String(m.c || ""), groupN[String(m.c || "")] || 0) + "</div>";
+          sepH += '<div class="list-sep e-catsep"><span data-k="' + esc(m.c || "") + '"' + (_sl >= 0 ? ' data-ec="' + _sl + '"' : "") + ">" + catIconSvg(m.c) + esc(CATS[m.c] || t("No category")) + "</span>" + collapseCtrlHtml(String(m.c || ""), groupN[String(m.c || "")] || 0) + "</div>";
         }
       }
       if (groupList && !soloCat && isCollapsed(groupKeyOf(m)))
@@ -37775,10 +37813,10 @@ What is typed here stays in this browser.`;
     const h = signinHost();
     return !h || typeof h.tabsSealed !== "boolean" ? "" : h.tabsSealed ? t("After signing out, open conversations stay on this computer, encrypted, for 30 days, and come back if this account signs in here in that time.") : t("This computer cannot encrypt open conversations. After signing out, they are lost when Etiuda Desk quits or another account signs in.");
   }
-  function syncOpened() {
+  function syncOpened(drawn2) {
     const h = eHost();
     try {
-      if (h && typeof h.storeOpened === "function") h.storeOpened();
+      if (h && typeof h.storeOpened === "function") h.storeOpened((drawn2 || []).map((v) => ({ item: v.item, by: v.by, t: v.t })));
     } catch (e) {
     }
   }
@@ -41105,6 +41143,7 @@ What is typed here stays in this browser.`;
     });
     const list2 = shown2.map((m) => {
       const o = cardToExportPlain(m);
+      if (m._filed) o.c = m._filed;
       const idx = normalizeCardIntents(m).map((id) => intentIdxFromId(id)).filter((i) => i >= 0 && remap[i] != null).map((i) => remap[i]);
       if (idx.length) o.intents = idx;
       else delete o.intents;
@@ -43812,7 +43851,7 @@ What is typed here stays in this browser.`;
     const lock = readMeLockLang(p);
     return {
       content: lack.length ? { text: t("No {L} text").replace("{L}", lack.map(edLangName).join(", ")), warn: true } : { text: have.length ? have.map(edLangName).join(", ") : t("not written yet") },
-      cat: { text: cat ? CATS[cat] || cat : none },
+      cat: { text: cat ? CATS[cat] || cat : (edScopeEl(p, "meCat") || { dataset: {} }).dataset.new == null ? t("No category") : none },
       scn: { text: ids.length ? (first || counted(1, "{N} scenario", "{N} scenarios")) + (ids.length > 1 ? " " + t("and {N} more").replace("{N}", ids.length - 1) : "") : none },
       next: { text: next.length ? counted(next.length, "{N} reply", "{N} replies") : none },
       keys: { text: meWords(meValue(p, "me_k")) || none },
@@ -43922,7 +43961,7 @@ What is typed here stays in this browser.`;
             t("Scenarios"),
             t("What the customer writes about. The reply is offered under each one ticked."),
             '<button type="button" class="btn edp-small" id="meNewScn" data-i18n-skip>' + edpIcon("plus") + esc(t("New scenario")) + "</button>"
-          ) + (intentOrder.filter((i) => !intentIsAway(i)).length > 12 ? '<div class="mf"><input type="text" id="meFindScn" data-ed-skip autocomplete="off" aria-label="' + esc(t("Search scenarios")) + '" placeholder="' + esc(t("Search scenarios")) + '"></div>' : "") + '<div class="intent-pick" id="meIntents">' + intentPickHtml(linked, m.c) + '</div><p class="edp-none" id="meNoScn" hidden>' + esc(t("No scenario has that name.")) + '</p><input type="hidden" id="meCat" data-edp-page="cat" value="' + esc(String(m.c || "")) + '">'
+          ) + (intentOrder.filter((i) => !intentIsAway(i)).length > 12 ? '<div class="mf"><input type="text" id="meFindScn" data-ed-skip autocomplete="off" aria-label="' + esc(t("Search scenarios")) + '" placeholder="' + esc(t("Search scenarios")) + '"></div>' : "") + '<div class="intent-pick" id="meIntents">' + intentPickHtml(linked, m.c) + '</div><p class="edp-none" id="meNoScn" hidden>' + esc(t("No scenario has that name.")) + '</p><input type="hidden" id="meCat" data-edp-page="cat"' + (isNew ? " data-new" : "") + ' value="' + esc(String(m.c || "")) + '">'
         },
         {
           key: "next",
@@ -47695,7 +47734,7 @@ What is typed here stays in this browser.`;
       return '<div class="mg-cat' + (op ? " is-open" : "") + '" data-cat="' + esc(k) + '"><div class="mg-cat-row"' + (k === "__orphan" ? "" : ' data-crow="' + esc(k) + '" title="Drag to reorder"') + '><span class="lw-nm"><button type="button" class="mg-tw" data-toggle="' + esc(key) + '" aria-expanded="' + (op ? "true" : "false") + '" title="' + esc(t(op ? "Collapse" : "Expand")) + '" aria-label="' + esc(t(op ? "Collapse" : "Expand")) + " " + esc(label2) + '">' + ICON_CHEVRON_R + "</button>" + name + '<span class="mg-cat-n" role="img" title="' + nTip + '" aria-label="' + nTip + '">' + n + '</span></span><span class="lw-c op lw-h-op"></span><span class="lw-c lg lw-h-lg"></span><span class="lw-c st lw-h-st"></span><span class="lw-c in lw-h-in">' + (alwaysOn ? '<i class="lw-src">' + esc(t("every scenario")) + "</i>" : "") + '</span><span class="lw-c us lw-h-us"' + catSentTip + ">" + catSentBar + (catSent ? catSent : "") + '</span><span class="lw-c sr lw-h-sr"></span>' + (mgDatesOn ? '<span class="lw-c dt lw-h-dt" data-i18n-skip>' + esc(mgDay(mgCatAt(k, rows))) + "</span>" : "") + '<span class="mg-cat-acts">' + editc + roles + add + x + '</span></div><div class="mg-cat-body"' + (op ? "" : " hidden") + ">" + (n ? order(rows) : '<div class="manage-empty">' + esc(t("Empty.")) + "</div>") + "</div></div>";
     };
     const groups = known.map((k) => group(k, byCat[k], false, CATS[k])).join("");
-    const stray = orphans.length ? group("__orphan", orphans, true, t("Uncategorised")) : "";
+    const stray = orphans.length ? group("__orphan", orphans, true, t("No category")) : "";
     const treeContent = groups + stray ? mgTreeHeadHtml() + groups + stray : '<div class="manage-empty">' + esc(t("No categories.")) + "</div>";
     return '<div class="mg-tree' + (mgDatesOn ? " has-dates" : "") + '">' + treeContent + "</div>";
   }
@@ -49635,15 +49674,225 @@ What is typed here stays in this browser.`;
     return r;
   }
   var syncWhyShut = null;
-  function syncWhyClose() {
+  function syncWhyClose(again) {
     if (syncWhyShut) {
       const f = syncWhyShut;
       syncWhyShut = null;
-      f();
+      f(again);
     }
   }
+  function syncCatalogName(ns, files) {
+    if (ns === E_NS) return t("Your own replies");
+    const r = listKept().find((x) => eNsFor(x.id) === ns), f = (files || []).find((x) => x && x.id && eNsFor(x.id) === ns);
+    const name = r ? r.from : f ? f.name : null;
+    return name === null ? "" : catalogShownName(name) || t("Unnamed catalog");
+  }
+  function syncAwayName(ns, id, scenario, own) {
+    let mine = null, copy2 = null;
+    try {
+      const p = JSON.parse(lsGet(ns + "Pack") || "{}");
+      mine = (scenario ? p.intentCustom : p.custom || []).find((x) => x && x.id === id) || (scenario ? p.intentOverrides : p.overrides)[id] || null;
+    } catch (e) {
+    }
+    const r = listKept().find((x) => eNsFor(x.id) === ns);
+    if (r) copy2 = r.catalog;
+    const langs = [uiLang()].concat(CONTENT_LANGS);
+    if (scenario) {
+      const at = copy2 ? (copy2.intentIds || []).indexOf(id) : -1;
+      const word = (k) => own && own[k] || mine && mine[k] || at > -1 && ((copy2.intents || {})[k] || [])[at] || "";
+      return langs.map((l) => word(intentFieldKey("topic", l)) || word(intentFieldKey("clause", l))).find(Boolean) || "";
+    }
+    return [own, mine, copy2 && (copy2.cards || []).find((c) => c && c.id === id)].map((c) => c ? cardTitle(c) : "").find(Boolean) || "";
+  }
+  function syncCategoryBase(ns, k) {
+    if (ns === eLayer()) return BASE_CATS[k];
+    const r = listKept().find((x) => eNsFor(x.id) === ns);
+    return r ? (r.catalog.categories || {})[k] : void 0;
+  }
+  function syncCategoryName(ns, k, v) {
+    if (ns === eLayer() && CATS[k]) return CATS[k];
+    let mine = "";
+    try {
+      const p = JSON.parse(lsGet(ns + "Pack") || "{}");
+      mine = (p.customCats || {})[k] || (p.catLabels || {})[k];
+    } catch (e) {
+    }
+    const base = ns === eLayer() && uiLang() === "pl" && CAT_LABELS_PL[k] || syncCategoryBase(ns, k);
+    return [v[uiLang() === "pl" ? "catLabelsPl" : "catLabels:" + uiLang()], v.catLabels, v.customCats, mine, base].find((x) => typeof x === "string" && x) || "";
+  }
+  function syncCategoryUsed(ns, k) {
+    if (ns === eLayer()) return !!cardCounts[k];
+    let p = {};
+    try {
+      p = JSON.parse(lsGet(ns + "Pack") || "{}");
+    } catch (e) {
+    }
+    const r = listKept().find((x) => eNsFor(x.id) === ns), gone = new Set(p.removed || []);
+    if (!r && !(p.customCats || {})[k]) return true;
+    return (p.custom || []).filter((m) => m && !gone.has(m.id)).concat(Object.values(p.overrides || {}), r ? r.catalog.cards : []).some((m) => m && m.c === k);
+  }
+  function syncKeptName(v) {
+    const item = String(v.item);
+    if (item.startsWith("f:")) return { key: item, name: item.slice(2).replace(/\.ec$/i, ""), removes: v.removed ? "catalog" : "" };
+    const at = item.indexOf("#"), rest = at < 0 ? "" : item.slice(at + 1);
+    const k = /^(e(?:[0-9a-z]+~)?)(Pack|CatOrder|IntentOrder|LinksAside)$/.exec(item.slice(2, at < 0 ? item.length : at));
+    if (!k) return null;
+    const ns = k[1], away = ns !== eLayer();
+    const got = (key, name2, removes) => ({ key: ns + key, name: name2 || "", ns: away ? ns : "", removes: removes || "" });
+    if (k[2] === "CatOrder") return got("cats", t("The order of categories"));
+    if (k[2] === "IntentOrder") return got("scenarios", t("The order of scenarios"));
+    let val = null;
+    try {
+      val = JSON.parse(v.value);
+    } catch (e) {
+    }
+    const own = (id2) => val && typeof val === "object" && (val.id === void 0 || val.id === id2) ? val : null;
+    const reply = (id2) => {
+      const card = away ? null : findCard(id2) || baseCard(id2) || own(id2);
+      return away ? syncAwayName(ns, id2, false, own(id2)) : card ? cardTitle(card) : "";
+    };
+    if (k[2] === "LinksAside") return rest ? got("c:" + rest, reply(rest)) : null;
+    if (rest === "facts") return got("facts", t("Quick facts"));
+    if (rest === "cardOrder") return got("order", t("The order of replies"));
+    if (rest.startsWith("cat/")) {
+      const cat = rest.slice(4), mine = val && typeof val === "object" ? val : {};
+      const gone2 = mine.removedCats === true || v.removed && syncCategoryBase(ns, cat) === void 0, used = gone2 && syncCategoryUsed(ns, cat);
+      return Object.assign(got("cat:" + cat, syncCategoryName(ns, cat, mine), gone2 && !used ? "category" : ""), { blocked: used });
+    }
+    const m = /^(overrides\/|editBases\/|unanswered\/|custom\[\]|hidden\[\]|favourites\[\]|removed\[\]|intentOverrides\/|intentCustom\[\]|intentHidden\[\]|intentFavourites\[\]|intentRemoved\[\])(.+)$/.exec(rest);
+    if (!m) return null;
+    const id = m[2], scenario = m[1].startsWith("intent");
+    const gone = /removed\[\]$/i.test(m[1]) ? !v.removed : /custom\[\]$/i.test(m[1]) && v.removed;
+    let name = "";
+    if (!scenario) name = reply(id);
+    else if (away) name = syncAwayName(ns, id, true, own(id));
+    else {
+      const i = intentIdxOfId(id), mine = own(id);
+      name = i >= 0 ? intentNavName(i) : mine ? [uiLang()].concat(CONTENT_LANGS).map((l) => mine[intentFieldKey("topic", l)] || mine[intentFieldKey("clause", l)]).find(Boolean) : "";
+    }
+    return got((scenario ? "s:" : "c:") + id, name, gone ? scenario ? "scenario" : "reply" : "");
+  }
+  function syncKeptLines() {
+    const h = eHost(), lines = /* @__PURE__ */ new Map(), named2 = [], unnamed = [];
+    let list2 = [];
+    try {
+      list2 = h && typeof h.storeKept === "function" && h.storeKept() || [];
+    } catch (e) {
+    }
+    list2.forEach((v) => {
+      const got = syncKeptName(v) || { key: "other", name: "" };
+      let line = lines.get(got.key);
+      if (!line) lines.set(got.key, line = { key: got.key, name: "", ns: got.ns || "", removes: "", of: [] });
+      line.name = line.name || got.name;
+      line.removes = line.removes || got.removes || "";
+      line.blocked = line.blocked || got.blocked;
+      line.of.push(v);
+    });
+    lines.forEach((line) => {
+      if (line.name) named2.push(line);
+      else unnamed.push(...line.of);
+    });
+    if (unnamed.length) named2.push({ key: "other", name: t("Other changes"), ns: "", removes: "", of: unnamed, other: true });
+    return named2;
+  }
+  var syncDrawn = [];
+  var syncRefused = null;
+  function syncKeptDraw(el, head, reason) {
+    const all = syncKeptLines();
+    if (syncRefused && !all.some((x) => x.key === syncRefused.key)) all.push(Object.assign({}, syncRefused, { removes: "", of: [] }));
+    if (!all.length) return;
+    const ul = document.createElement("ul"), files = [];
+    ul.className = "e-sync-kept";
+    const older = (line) => line.of.some((v) => v.older);
+    const heading = () => {
+      head.textContent = syncKeptLines().some((line) => line.of.some((v) => v.older || v.elsewhere)) ? t("Changed on two computers.") : reason;
+    };
+    const fade = () => ul.classList.toggle("eh-more", ul.scrollTop + ul.clientHeight < ul.scrollHeight - 1);
+    const paint = (li, line) => {
+      const what = document.createElement("div"), name = document.createElement("span");
+      what.className = "e-sync-what";
+      name.className = "e-sync-name";
+      name.textContent = line.name;
+      what.appendChild(name);
+      const catalog = line.ns ? syncCatalogName(line.ns, files) : "";
+      [
+        catalog ? t("Catalog: {CATALOG}").split("{CATALOG}").join(catalog) : "",
+        older(line) ? t("Older version in use") : "",
+        line.removes === "reply" ? t("Using it removes the reply.") : line.removes === "scenario" ? t("Using it removes the scenario.") : line.removes === "category" ? t("Using it removes the category.") : line.removes === "catalog" ? t("Using it removes the catalog.") : "",
+        syncRefused && syncRefused.key === line.key ? t("The other version could not be used.") : ""
+      ].forEach((words) => {
+        if (!words) return;
+        const note = document.createElement("span");
+        note.className = "e-sync-note";
+        note.textContent = words;
+        what.appendChild(note);
+      });
+      li.replaceChildren(what);
+      syncDrawn.push(...line.of);
+      if (line.of.length && !line.other && !line.blocked) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn";
+        const newest = line.of.some((v) => v.newer);
+        [[t("Use the other version"), !newest], [t("Use the newer version"), newest]].forEach(([words, on]) => {
+          const s = document.createElement("span");
+          s.textContent = words;
+          if (!on) s.className = "e-sync-off";
+          b.appendChild(s);
+        });
+        b.onclick = (ev) => {
+          if (ev.detail > 1) return;
+          const fresh = syncKeptLines().find((x) => x.key === line.key);
+          if (fresh && fresh.blocked) {
+            paint(li, fresh);
+            heading();
+            fade();
+            return;
+          }
+          const h = eHost();
+          let took = true;
+          try {
+            line.of.forEach((v) => {
+              if (!h.storeOther(v.item, v.by, v.t)) took = false;
+            });
+          } catch (e) {
+            took = false;
+          }
+          const now = syncKeptLines().find((x) => x.key === line.key);
+          if (!took) syncRefused = { key: line.key, name: line.name, ns: line.ns };
+          else if (syncRefused && syncRefused.key === line.key) syncRefused = null;
+          paint(li, now || Object.assign({}, line, { removes: "", of: [] }));
+          heading();
+          const again = li.querySelector("button");
+          if (again) again.focus({ preventScroll: true });
+          fade();
+        };
+        li.appendChild(b);
+      }
+      markCut(name);
+    };
+    const rows = all.map((line) => {
+      const li = document.createElement("li");
+      li.className = "tour-actions";
+      ul.appendChild(li);
+      return [li, line];
+    });
+    el.appendChild(ul);
+    rows.forEach(([li, line]) => paint(li, line));
+    heading();
+    ul.addEventListener("scroll", fade, { passive: true });
+    fade();
+    if (all.some((line) => line.ns && !syncCatalogName(line.ns, files))) eCatalogFiles().then((list2) => {
+      if (!ul.isConnected) return;
+      files.push(...list2 || []);
+      rows.forEach(([li, line]) => {
+        if (line.ns) paint(li, syncKeptLines().find((x) => x.key === line.key) || Object.assign({}, line, { of: [] }));
+      });
+      fade();
+    });
+  }
   function syncWhyOpen(btn) {
-    syncWhyClose();
+    syncWhyClose(true);
     const v = signinNow(), s = syncNow(), reason = s.shown ? syncLine(s, v.signedIn) : "";
     if (!btn || !reason) return;
     const el = document.createElement("div");
@@ -49654,8 +49903,9 @@ What is typed here stays in this browser.`;
     p.textContent = reason;
     el.appendChild(p);
     document.body.appendChild(el);
+    if (s.line === "conflict") syncKeptDraw(el, p, reason);
     btn.setAttribute("aria-expanded", "true");
-    const drop = hangBubble(el, () => document.querySelector('#setBody [data-sync-act="why"]'), { leave: syncWhyClose });
+    const drop = hangBubble(el, () => document.querySelector('#setBody [data-sync-act="why"]'), { leave: () => syncWhyClose() });
     const onDown = (e) => {
       if (!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-sync-act="why"]'))) syncWhyClose();
     };
@@ -49668,15 +49918,19 @@ What is typed here stays in this browser.`;
     };
     addEventListener("pointerdown", onDown, true);
     addEventListener("keydown", onEsc, true);
-    syncWhyShut = () => {
+    syncWhyShut = (again) => {
       removeEventListener("pointerdown", onDown, true);
       removeEventListener("keydown", onEsc, true);
       drop();
       el.remove();
       const b = document.querySelector('#setBody [data-sync-act="why"]');
       if (b) b.setAttribute("aria-expanded", "false");
+      if (s.line === "conflict" && again !== true) {
+        syncOpened(syncDrawn);
+        syncDrawn = [];
+        syncRefused = null;
+      }
     };
-    if (s.line === "conflict") syncOpened();
   }
   function askSyncDelete() {
     const was = document.getElementById("eSyncDelete");
@@ -50326,7 +50580,7 @@ What is typed here stays in this browser.`;
     const host = settingsHost(), box = host && host.querySelector("#setBody");
     if (!box) return;
     const whyWas = !!syncWhyShut;
-    syncWhyClose();
+    syncWhyClose(true);
     box.innerHTML = settingsPageHtml(sxOn, sxQuery);
     paintKeysInline();
     wireHotkeyRow(box);
@@ -52662,7 +52916,7 @@ What is typed here stays in this browser.`;
         cancelLangChunks();
         list.querySelectorAll(".list-sep.e-catsep span[data-k]").forEach((sp) => {
           const k = sp.getAttribute("data-k");
-          sp.innerHTML = catIconSvg(k) + esc(CATS[k] || k || "");
+          sp.innerHTML = catIconSvg(k) + esc(CATS[k] || t("No category"));
         });
         const vh = (window.innerHeight || 900) + 240;
         const els = list.querySelectorAll(".card[data-id]");
