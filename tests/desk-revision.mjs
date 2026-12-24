@@ -18,6 +18,7 @@
  *   b4  while a conversation is open it does not open; it does once that ends
  *   b5  a desk that needs updating says so beside the name, once in the bubble
  *   b6  a long revision scrolls between the heading and the buttons in a low window, the bubble and its pointer unclipped
+ *   f1  a flagged reply the revision removes is named once in the bubble; one only retired is not said to be removed
  *   m1  a reply's new words stay marked until it is next copied, over a later revision that left it alone
  */
 import fs from "node:fs";
@@ -37,7 +38,7 @@ const check = (ok, what, detail) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 33;
+const EXPECTED = 35;
 
 const reply = (id, en, pl) => ({ id, shelf: "t-a", title: { en: "Reply " + id, pl: "Odpowiedź " + id }, body: { en, pl }, bodyShape: "plain" });
 const BASE = {
@@ -237,6 +238,29 @@ async function languageRuns() {
     "r8 an answer is for the language on screen: the other keeps its words, its question and the mark, and taken alternatives copy one at a time", { en, blocks, s, pl, kept, plKept, done });
 }
 
+/* The flags are written as card-flag.js keeps them; c-n leaves the file, c-w is only retired. */
+async function flagRuns() {
+  const page = await desk();
+  await page.evaluate(() => {
+    bumpUseCount("c-a", "en", 0);
+    lsSet(eLayer() + "Flags", JSON.stringify(["c-n", "c-w"].map((card, i) => ({ card, lang: "en", seen: "x", r: String(i) }))));
+  });
+  await endTalk(page);
+  const without = doc => Object.assign(doc, { cards: doc.cards.filter(c => c.id !== "c-n") });
+  const said = async () => { const up = await bubbles(page); return up.length === 1 && up[0].id === "eRevNews" ? up[0].text : ""; };
+  await load(page, without(catalog(13, { "c-a": [THEIRS, BASE["c-a"][1]] }, ["c-w"])));
+  await settle();
+  const first = await said(), line = await page.evaluate(() => Array.from(document.querySelectorAll("#eRevNews .e-rv-lost")).map(n => n.textContent));
+  check(JSON.stringify(line) === JSON.stringify(["Removed, and flagged by you: \u201cReply c-n\u201d."]),
+    "f1 the bubble names the flagged reply the revision removed, and not the one it only retired", { first, line });
+  await page.evaluate(() => { document.querySelector('#eRevNews [data-rv-act="0"]').click(); });
+  await load(page, without(catalog(14, { "c-a": [THEIRS2, BASE["c-a"][1]] }, ["c-w"])));
+  await settle();
+  const next = await said();
+  check(next.indexOf("Rev 14") === 0 && next.indexOf("flagged by you") < 0, "f1 the next revision does not say it again", next);
+  await page.browserContext().close();
+}
+
 try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   const page = await desk();
@@ -314,6 +338,7 @@ try {
   await bubbleRuns();
   await languageRuns();
   await lowRuns();
+  await flagRuns();
 } catch (e) {
   check(false, "the run finished", String(e && e.stack || e).slice(0, 600));
 } finally {

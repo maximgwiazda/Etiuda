@@ -9832,6 +9832,7 @@ What is typed here stays in this browser.`;
     "withdrawn": "wycofana",
     "Your own wording stays in use.": "W użyciu zostaje własna treść.",
     "Withdrawn, and used here: {NAMES}.": "Wycofane, a używane: {NAMES}.",
+    "Removed, and flagged by you: {NAMES}.": "Usunięte, a zgłoszone przez Ciebie: {NAMES}.",
     "{N} edit": "zmiany: {N}",
     "{N} edits": "zmiany: {N}",
     "few␟{N} edits": "zmiany: {N}",
@@ -20398,8 +20399,8 @@ What is typed here stays in this browser.`;
   function flagHolds() {
     return readFlags().length > 0;
   }
-  function flagIds() {
-    return readFlags().map((f) => f.card);
+  function flagIds(ns) {
+    return readFlags(ns).map((f) => f.card);
   }
   function answeredMap(list2) {
     if (!Array.isArray(list2)) return null;
@@ -21045,12 +21046,15 @@ What is typed here stays in this browser.`;
   var USE_DAYS = 28;
   function newsFrom(held2, c, changes, name) {
     const uses = statsRecentUse(pack, statsYmd(), USE_DAYS, true), was = new Map((held2 && held2.cards || []).map((m) => [String(m.id), m]));
-    const ov = pack.overrides || {};
+    const ov = pack.overrides || {}, flagged2 = new Set(flagIds(layerNsOf(c)));
     const items = (changes && changes.items || []).map((it) => {
       const b = was.get(it.id), gone = it.kind === "retired" || it.kind === "removed", n = uses.get(it.id) || 0;
       const x = { id: it.id, kind: gone ? "gone" : it.kind === "changed" ? "changed" : "new", uses: n, used: n > 0 || !!ov[it.id] || isFavourite(it.id) };
       if (it.kind === "restored") x.again = true;
-      if (it.kind === "removed") x.removed = true;
+      if (it.kind === "removed") {
+        x.removed = true;
+        if (flagged2.has(it.id)) x.flagged = true;
+      }
       if (it.commitment) {
         x.commitment = true;
         x.stamp = it.stamp;
@@ -22070,14 +22074,16 @@ What is typed here stays in this browser.`;
   }
   function rowsHtml(news2, card, live, o) {
     const older = o && o.older, taken = o && o.taken || (() => false);
-    const left = news2.items.filter((x) => x.kind !== "gone" || older && x.used), first = left.filter((x) => x.used), list2 = (first.length ? first : left).slice(0, ROWS), lost = older ? [] : lostOf(news2);
-    if (!list2.length && !lost.length) return "";
+    const left = news2.items.filter((x) => x.kind !== "gone" || older && x.used), first = left.filter((x) => x.used), list2 = (first.length ? first : left).slice(0, ROWS);
+    const flagged2 = live ? news2.items.filter((x) => x.flagged) : [], lost = older ? [] : lostOf(news2).filter((x) => !(live && x.flagged));
+    if (!list2.length && !lost.length && !flagged2.length) return "";
+    const named2 = (words, of) => of.length ? '<p class="e-rv-lost">' + esc(put(t(words), { NAMES: quoted(of.map(goneTitle)) })) + "</p>" : "";
     const row2 = (x) => {
       const c = card(x.id), shown2 = live && findCard(x.id) || c, words = rowWords(x, c, lang), go = live && !!c;
       const mine = live ? hasChoice(x.id) : !!x.own && !taken(x.id);
       return '<li data-ec-id="' + esc(x.id) + '"><' + (go ? 'button type="button" data-rv-go="' + esc(x.id) + '"' : "div") + ' class="e-rv-row"><b>' + esc(cardTitle(shown2 || x.card || {})) + "</b>" + tagHtml(x, older) + (x.commitment ? "<small>" + esc(t(PLEDGE[x.stamp] || "commits the firm in new words")) + "</small>" : "") + (words ? '<span class="e-rv-x">' + opsHtml(words) + "</span>" : "") + (mine ? "<small>" + esc(t("Your own wording stays in use.")) + "</small>" : "") + "</" + (go ? "button" : "div") + "></li>";
     };
-    return '<ul class="e-rv-list">' + list2.map(row2).join("") + "</ul>" + (lost.length ? '<p class="e-rv-lost">' + esc(put(t("Withdrawn, and used here: {NAMES}."), { NAMES: quoted(lost.map(goneTitle)) })) + "</p>" : "");
+    return '<ul class="e-rv-list">' + list2.map(row2).join("") + "</ul>" + named2("Withdrawn, and used here: {NAMES}.", lost) + named2("Removed, and flagged by you: {NAMES}.", flagged2);
   }
   function keptHtml() {
     const ov = pack.overrides || {}, edits = Object.keys(ov).filter((id) => Object.keys(ov[id]).some((k) => k !== "changedAt")).length, own = (pack.custom || []).length;

@@ -713,6 +713,7 @@ UI_STRINGS.pl={
   "withdrawn":"wycofana",
   "Your own wording stays in use.":"W użyciu zostaje własna treść.",
   "Withdrawn, and used here: {NAMES}.":"Wycofane, a używane: {NAMES}.",
+  "Removed, and flagged by you: {NAMES}.":"Usunięte, a zgłoszone przez Ciebie: {NAMES}.",
   "{N} edit":"zmiany: {N}",
   "{N} edits":"zmiany: {N}",
   "few␟{N} edits":"zmiany: {N}",
