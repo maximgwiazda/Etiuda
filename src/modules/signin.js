@@ -737,7 +737,8 @@ function doorPoints(v){
   return [t("The sign-in is checked at etiuda.dev."),
     t("The licence's owner and administrators, and the leader of a team this account joins or asks to join, see its name, email address and picture. Other team leaders and people on the same team see the name only."),
     t("If the account has no licence, signing in starts a 14-day trial."),
-    t("A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically.")];
+    keepsOwnCatalog() ? t("A team leader's invitation appears here. If the account is already on a team, Etiuda Desk asks whether to load its catalog.")
+      : t("A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically.")];
 }
 function doorMoreLabel(open){ return esc(open ? t("Show less") : t("What signing in does"))+(open ? DOOR_LESS_GLYPH : DOOR_MORE_GLYPH); }
 function doorLeftFirst(v){

@@ -7230,7 +7230,7 @@ const outNow = tryDecl("function signinOutNow(");
 /* Sign out's own work is signinLeave (ds51b). */
 const leaveFn = tryDecl("function signinLeave(") || outNow;
 const outHandler = (() => { const a = at(WIRING, 'ipcMain.handle("etiuda:signin-out",'); return a < 0 ? "" : WIRING.slice(a, WIRING.indexOf("\n});", a)); })();
-check(!!outHandler && /^ipcMain\.handle\("etiuda:signin-out", \(e\) => \{\n  if \(!fromEngine\(e\)\) return null;\n  return signinOutPressed\(\);/.test(outHandler) && /\.then\(\(\) => \{[^\n]*signinOutNow\(\)/.test(tryDecl("function signinOutPressed("))
+check(!!outHandler && /^ipcMain\.handle\("etiuda:signin-out", \(e\) => \{\n  if \(!fromEngine\(e\)\) return null;\n  return signinOutPressed\(\);/.test(outHandler) && /\bsigninOutNow\(\)/.test(tryDecl("function signinOutPressed("))
   && at(leaveFn, "signinOutSend(") > 0 && at(leaveFn, "signinOutSend(") < at(leaveFn, "s.held = null;"),
   "ds9f Sign out is answered for the engine's own frame alone, and the desk's place is freed at the service before the sign-in is cleared");
 check(!!handler && at(handler, "/* plant:signin-click */") > 0 && at(handler, "/* plant:signin-offered */") > at(handler, "/* plant:signin-click */")
@@ -7270,11 +7270,13 @@ const outside = outsideNames(MAIN);
    at a team's door taken back lets an administrator's order go on (signinOrderNow, endRefusedRelay).
    And the start reads the sign-in's file before anything acts on it, waiting while another program holds it (startReads); and a relay
    channel not made, its record held, lets go of the seat's mark as any channel that ends does (relayRun).
+   And a quit finishes a sign-out already pressed, which decides nothing (before-quit; tests/desk-store-shell.mjs so2).
    And while machine policy is not read a team kept goes on only where the desk works (pinGoesOn, pinnedLeadKeys): policy's gate, lifted by it. */
 const expectOutside = ["signinListen", "armSigninRenew", "signinFlush", "signinDoorInvite", "signinDoorNamed", "signinDoorKept", "signinView", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow", "signinWorksNow",
   "signinApart", "signinApart", "signinOrderNow", "signinOrderNow",
   "signinRelaySeatIo", "signinRelaySeatIo", "signinPaysNow", "signinState", "signinState", "signinState",
-  "signinState", "signinState", "signinState", "signinState", "signinWrote", "signinRelaySeatIo", "signinRelaySeatIo"];
+  "signinState", "signinState", "signinState", "signinState", "signinWrote", "signinRelaySeatIo", "signinRelaySeatIo",
+  "signinOutPress", "signinOutPress"];
 check(outside.slice().sort().join() === expectOutside.slice().sort().join(),
   "ds5a nothing local is gated: outside its section the shell names the sign-in only to require its loopback, to arm the renewal, to write the seat after a join, to refuse a Reset signed out: " + outside.join(" "));
 const modules = fs.readdirSync(path.join(ROOT, "src", "modules")).filter(n => n.endsWith(".js"));

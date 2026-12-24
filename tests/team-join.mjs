@@ -47,7 +47,7 @@ const ASIDE = {
   "15ep": offWindows("15ep", "15em stands aside off Windows, so lifting plant:w2-folder-not-writable has no green leg there to turn"),
 };
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 100; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it, and retired b3a2-p1: - 1); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
+const EXPECTED = 101; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it, and retired b3a2-p1: - 1); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -2038,6 +2038,26 @@ try {
     let w = null;
     if (at >= 0) { lines.splice(at, 1); w = await wrapScene("s5i-relay-plant", lines.join("\n"), TJ, [["annex.ec", annexA1]]); }
     check(!!w && w.loads.length === 1, "962s5i4 lifting plant:open-many-none opens one of the two catalogs by itself (FAIL 962s5i3): " + (w ? JSON.stringify(w.loads) : "plant line absent"));
+  }
+  /* 987v: the team's catalog is owed from the admission until a view names it, a restart between the two included. */
+  {
+    const stand = { ...RelayChannel(), createChannel: () => ({ start: noop, stop: async () => {}, kick: noop, online: () => true }) };
+    const D = await relayDesk("f3-owed", {}, {}, null, { relayChannel: stand });
+    await D.join("state");
+    const file = path.join(D.ud, "desk.json"), env = JSON.parse(fs.readFileSync(file, "utf8"));
+    const me = "k-" + crypto.createHash("sha256").update(Buffer.from(env.branch.sign.pub, "hex")).digest("hex").slice(0, 16);
+    env.teamRoster = { [relayTeam]: { epoch: 1, desks: [me], entries: [] } };
+    env.teamKeys = { [relayTeam]: { 1: Buffer.from(Buffer.from(openKey.toString("base64"), "utf8").map(b => b ^ 0x5a)).toString("base64") } };
+    fs.writeFileSync(file, JSON.stringify(env), "utf8");
+    /* Admitted before the team's file has arrived, then closed. */
+    const admitted = await loadDesk(D.ud, null, { relayChannel: stand }).join("state");
+    const mirror = JSON.parse(fs.readFileSync(file, "utf8")).teamShown[relayTeam].folder;
+    fs.mkdirSync(mirror, { recursive: true });
+    put(mirror, "board.ec", P.sealCatalog(openKey, relayTeam, 1, A1));
+    const after = await loadDesk(D.ud, null, { relayChannel: stand }).join("state");
+    check(!admitted.join && !admitted.opens && !!after.opens && after.opens.team === relayTeam && after.opens.file === "board.ec",
+      "987v a desk closed between its admission and the arrival of the team's file still names that catalog at its next start: "
+      + JSON.stringify({ join: !!admitted.join, first: admitted.opens || null, after: after.opens || null }));
   }
   /* 987t: a higher rev any member sealed with the team's key, signed by a key that is not the pinned lead's or not signed at all,
      is not the one opened; the lead's own lower rev is (review 16, finding 4). */

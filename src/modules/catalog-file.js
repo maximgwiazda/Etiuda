@@ -605,10 +605,10 @@ function keptWrite(all){
   const s=JSON.stringify(all);
   return lsSet(KEPT_KEY,s,true) && lsGet(KEPT_KEY)===s;
 }
-/* True where the catalog in use came from a file the Library no longer lists, as on a team, whose folder is listed alone. */
+/* True where the catalog in use came from a file the Library no longer lists, as on a team, whose folder is listed alone; never for an untouched sample. */
 function fileUnlisted(){
   const held=storedCatalog();
-  return !!(held && held.id && nsGet("CatalogFile") && eUnlisted(String(held.id)));
+  return !!(held && held.id && nsGet("CatalogFile") && eUnlisted(String(held.id))) && !(nsGet("Sample")==="1" && sampleUntouched());
 }
 /* The catalog in use, kept before another takes its place: true where nothing needs keeping or it is kept, false where it could not be.
    A file's name is a reason to keep nothing only while the Library lists the file, and not at an order's take-over (`always`) or once
