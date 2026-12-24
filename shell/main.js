@@ -16193,11 +16193,30 @@ function sizeScaled(o) {
   const f = sizeNow() / 100;
   return { width: Math.round(o.width * f), height: Math.round(o.height * f) };
 }
+/* The desk window's least width in shell pixels: MIN_WIDTH page pixels at the size `pct`, never more than the work area's width. */
+const MIN_WIDTH = 546;
+function minWidthFor(pct, areaWidth) {
+  const w = Math.ceil(MIN_WIDTH * sizeSnap(pct) / 100);
+  return areaWidth > 0 ? Math.min(w, areaWidth) : w;
+}
+/* Puts the least width on the desk window for the screen it is on. One narrower widens at once without leaving that screen;
+   a maximised, minimised or full screen window is not moved. */
+function minSizeApply(win) {
+  try {
+    if (!win || win.isDestroyed()) return;
+    const b = win.getBounds(), area = screen.getDisplayMatching(b).workArea;
+    const w = minWidthFor(sizeNow(), area.width);
+    win.setMinimumSize(w, 0);
+    if (b.width >= w || win.isMaximized() || win.isMinimized() || win.isFullScreen()) return;
+    win.setBounds({ x: Math.max(area.x, Math.min(b.x, area.x + area.width - w)), y: b.y, width: w, height: b.height });
+  } catch { /* the window has gone */ }
+}
 /* A key's move is told to the page (tell), which shows its note; the page's own asks are answered and not echoed. */
 function sizeSet(pct, tell) {
   const to = sizeSnap(pct), win = deskWindow();
   if (to !== sizeNow()) patchWindowMeta({ size: to }); /* plant:size-keep */
   for (const w of sizeWindows()) sizeApply(w); /* plant:size-windows */
+  minSizeApply(win);
   try { if (tell && win && win.webContents && typeof win.webContents.send === "function") win.webContents.send("etiuda:size", sizeNow()); } catch { /* the page has gone */ }
   return sizeNow();
 }
@@ -16924,7 +16943,7 @@ function createWindow() {
   const at = full || (place ? { x: place.x, y: place.y, width: place.width, height: place.height } : null);
   const win = new BrowserWindow({
     ...(at || OPEN_SIZE),
-    minWidth: 546,
+    minWidth: MIN_WIDTH,
     show: false,
     /* frame:false, not titleBarStyle 'hidden' with titleBarOverlay. The overlay is drawn by the
        system on top of the page, and a backdrop shows only where the window leaves pixels
@@ -16962,6 +16981,7 @@ function createWindow() {
     if (got.width !== want.width || got.height !== want.height)
       win.setBounds(Object.assign({}, want, { width: 2 * want.width - got.width, height: 2 * want.height - got.height }));
   }
+  minSizeApply(win);
   const built = full ? win.getBounds() : null;
 
   /* showInactive, not show: value 2 wants a window with a rectangle and not the focus of
@@ -17005,7 +17025,7 @@ function createWindow() {
     if (!restoreTo || win.isDestroyed()) return;
     const to = restoreTo, b = win.getBounds();
     restoreTo = null;
-    if (b.x === built.x && b.y === built.y && b.width === built.width && b.height === built.height) win.setBounds(to);
+    if (b.x === built.x && b.y === built.y && b.width === built.width && b.height === built.height) { win.setBounds(to); minSizeApply(win); }
   };
   const tellMaximized = () => {
     if (!win.isDestroyed()) win.webContents.send("etiuda:maximized", win.isMaximized());
@@ -17014,6 +17034,7 @@ function createWindow() {
   win.on("maximize", tellMaximized);
   win.on("unmaximize", restoreHeld);
   win.on("unmaximize", tellMaximized);
+  win.on("moved", () => { minSizeApply(win); }); /* another screen, another work area */
   win.on("moved", keepPlace);
   win.on("resized", keepPlace);
   wireHold(win, () => {
