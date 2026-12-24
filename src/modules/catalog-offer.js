@@ -909,7 +909,7 @@ function eOfferCatalogDialog(c,src){
     const where=[esc(shownName.replace(/\.ec$/i,""))].concat(day ? [esc(editionDay(day))] : []).join(", ")
       +(src.asked && folder ? esc(t(", in"))+" "+folder : "");
     const have=yours.e ? t("You have rev {R} from {DATE}.").split("{DATE}").join(editionDay(yours.e)) : t("You have rev {R}.");
-    wrap.innerHTML='<h3 id="ecTitle">'+esc(t(revOlder ? "Older than yours: rev {R}" : "Rev {R} is ready to load").split("{R}").join(String(c.rev)))+'</h3>'
+    wrap.innerHTML='<div class="e-rv-all"><h3 id="ecTitle">'+esc(t(revOlder ? "Older than yours: rev {R}" : "Rev {R} is ready to load").split("{R}").join(String(c.rev)))+'</h3>'
       +'<div class="e-rv-body">'
       +'<p class="e-rv-sub">'+where+'. '+esc(have.split("{R}").join(String(active.rev)))+'</p>'
       +'<p class="e-rv-what">'+esc(news.what)+'</p>'
@@ -923,7 +923,7 @@ function eOfferCatalogDialog(c,src){
           +'<button type="button" class="btn primary" id="ecNo">'+esc(t("Keep rev {R}").split("{R}").join(String(active.rev)))+'</button>'
         : '<button type="button" class="btn" id="ecNo">'+esc(t(replacing && !fresh ? "Keep current" : "Not now"))+'</button>'
           +'<button type="button" class="btn primary" id="ecYes">'+esc(t("Load rev {R}").split("{R}").join(String(c.rev)))+'</button>')
-      +'</div>';
+      +'</div></div>';
   } else
   wrap.innerHTML=
     /* REPLACING IS THE MIRROR OF LOADING, ruled 2026-09-17: one catalog is being put down and
@@ -970,6 +970,8 @@ function eOfferCatalogDialog(c,src){
        and ends above the round buttons: 10 is bubble.js's gap below a target, 76 the buttons' row with the
        same gap over it (bottom 22, height 44), and one more for its strict test. */
     const box=wrap.querySelector(".ec-change");
+    // Measured with the middle as the scrolled part; paintScrolls decides again below.
+    wrap.classList.remove("e-rv-tight");
     if(box){
       box.style.maxHeight="";
       // What the bubble's scrolled part hides counts too: the list gives way before that part scrolls.

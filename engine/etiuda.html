@@ -5018,15 +5018,20 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .bub-ask b{color:var(--bub-ink);font-weight:600}
 .bub-ask code{font:12px var(--mono);color:var(--bub-ink);overflow-wrap:anywhere}
 /* THE REVISION'S BUBBLE: a title, who sent it, their note, the replies this desk uses with the words that moved, and what stays. */
-.bub-ask.e-rv{width:380px;max-width:calc(100vw - 24px);max-height:calc(100vh - 120px);display:flex;flex-direction:column}
+/* In a very low window the height limit keeps a floor, one that still hangs below the catalog's name. */
+.bub-ask.e-rv{width:380px;max-width:calc(100vw - 24px);max-height:max(100vh - 120px, min(120px, 100vh - 64px));display:flex;flex-direction:column}
 /* The part between the heading and the buttons scrolls, never the bubble, which would clip its own pointer. It runs
-   to the bubble's edges so no ring is cut at a side, and its last margin stands for the buttons' own. */
-.e-rv>h3,.e-rv>.tour-actions{flex:none}
-.e-rv>.tour-actions{margin-top:0}
+   to the bubble's edges so no ring is cut at a side, and its last margin stands for the buttons' own. Where even the
+   heading and the buttons do not fit (.e-rv-tight), everything inside the bubble scrolls as one. */
+.e-rv-all{display:flex;flex-direction:column;min-height:0;margin:-12px -14px;padding:12px 14px;border-radius:inherit;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.45) transparent}
+.e-rv-all>h3,.e-rv-all>.tour-actions{flex:none}
+.e-rv-all>.tour-actions{margin-top:0}
 .e-rv-body{flex:0 1 auto;min-height:0}
+.e-rv-tight .e-rv-body{flex:none}
 .e-rv-body,.e-rv .e-rv-body>.ec-change{margin-top:-2px;margin-left:-14px;margin-right:-14px;padding:2px 14px 0;overflow-x:hidden;overflow-y:auto;
   overscroll-behavior:contain;scroll-padding-bottom:26px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.45) transparent}
-.e-rv-body:focus-visible,.e-rv .e-rv-body>.ec-change:focus-visible{outline:2px solid var(--bub-ink);outline-offset:-2px}
+.e-rv-all:focus-visible,.e-rv-body:focus-visible,.e-rv .e-rv-body>.ec-change:focus-visible{outline:2px solid var(--bub-ink);outline-offset:-2px}
 .e-rv h3{text-wrap:balance}
 .bub-ask .e-rv-sub,.bub-ask .e-rv-what{margin:0 0 10px;font-size:13px;line-height:18px;color:var(--bub-dim);text-wrap:wrap}
 .bub-ask .e-rv-what{color:var(--bub-ink);margin-top:-6px}
@@ -22130,12 +22135,17 @@ What is typed here stays in this browser.`;
     return { what, box: noteHtml(note ? [note] : [], t("Note for this revision")) + rowsHtml(news2, (id) => now.get(id), false, { older, taken }), kept: keptHtml() };
   }
   function paintScrolls(el) {
-    [".e-rv-body", ".e-rv-body>.ec-change"].forEach((sel) => {
+    const all = el.querySelector(".e-rv-all"), body = el.querySelector(".e-rv-body"), head = el.querySelector("h3"), acts = el.querySelector(".tour-actions");
+    if (all && body && head && acts) el.classList.toggle("e-rv-tight", all.clientHeight - head.offsetHeight - acts.offsetHeight - 28 < Math.min(48, body.scrollHeight) - 4);
+    [".e-rv-all", ".e-rv-body", ".e-rv-body>.ec-change"].forEach((sel) => {
       const p = el.querySelector(sel);
-      if (!p) return;
+      if (!p || !head) return;
       p.classList.toggle("eh-more", p.scrollTop + p.clientHeight < p.scrollHeight - 1);
-      if (p.scrollHeight > p.clientHeight + 1) p.setAttribute("tabindex", "0");
-      else p.removeAttribute("tabindex");
+      if (p.scrollHeight > p.clientHeight + 1) {
+        p.setAttribute("tabindex", "0");
+        p.setAttribute("role", "group");
+        p.setAttribute("aria-labelledby", head.id);
+      } else ["tabindex", "role", "aria-labelledby"].forEach((a) => p.removeAttribute(a));
     });
   }
   function wireScrolls(el) {
@@ -22144,8 +22154,9 @@ What is typed here stays in this browser.`;
       if (e.target.getAttribute("tabindex") === "0") e.stopPropagation();
     });
     el.addEventListener("scroll", () => paintScrolls(el), { capture: true, passive: true });
-    const body = el.querySelector(".e-rv-body");
-    if (body && typeof ResizeObserver === "function") new ResizeObserver(() => paintScrolls(el)).observe(body);
+    if (typeof ResizeObserver !== "function") return;
+    const seen = new ResizeObserver(() => paintScrolls(el));
+    el.querySelectorAll(".e-rv-all, .e-rv-body").forEach((p) => seen.observe(p));
   }
   function open(of, title, body, acts, byPress, shutAct) {
     down();
@@ -22155,7 +22166,7 @@ What is typed here stays in this browser.`;
     el.setAttribute("role", "status");
     el.setAttribute("data-side", "none");
     el.setAttribute("data-i18n-skip", "");
-    el.innerHTML = "<h3>" + esc(title) + '</h3><div class="e-rv-body">' + body + '</div><div class="tour-actions">' + acts.map((a, i) => '<button type="button" class="btn' + (a.main ? " primary" : "") + '" data-rv-act="' + i + '">' + esc(a.word) + "</button>").join("") + "</div>";
+    el.innerHTML = '<div class="e-rv-all"><h3 id="eRevTitle">' + esc(title) + '</h3><div class="e-rv-body">' + body + '</div><div class="tour-actions">' + acts.map((a, i) => '<button type="button" class="btn' + (a.main ? " primary" : "") + '" data-rv-act="' + i + '">' + esc(a.word) + "</button>").join("") + "</div></div>";
     document.body.appendChild(el);
     bub = el;
     kind = of;
@@ -45978,7 +45989,7 @@ What is typed here stays in this browser.`;
       const day = editionNameOf(c).e, yours = editionNameOf(active);
       const where = [esc(shownName.replace(/\.ec$/i, ""))].concat(day ? [esc(editionDay(day))] : []).join(", ") + (src.asked && folder ? esc(t(", in")) + " " + folder : "");
       const have = yours.e ? t("You have rev {R} from {DATE}.").split("{DATE}").join(editionDay(yours.e)) : t("You have rev {R}.");
-      wrap.innerHTML = '<h3 id="ecTitle">' + esc(t(revOlder ? "Older than yours: rev {R}" : "Rev {R} is ready to load").split("{R}").join(String(c.rev))) + '</h3><div class="e-rv-body"><p class="e-rv-sub">' + where + ". " + esc(have.split("{R}").join(String(active.rev))) + '</p><p class="e-rv-what">' + esc(news2.what) + '</p><div class="ec-change">' + news2.box + "</div>" + (changes.items.length ? '<button type="button" class="e-rv-link" id="ecDiff">' + esc(changes.items.length < 2 ? t("Compare the texts") : t("Show all: {N}").split("{N}").join(String(changes.items.length))) + "</button>" : "") + trustLines + news2.kept + '</div><div class="tour-actions">' + (revOlder ? '<button type="button" class="btn" id="ecYes">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + '</button><button type="button" class="btn primary" id="ecNo">' + esc(t("Keep rev {R}").split("{R}").join(String(active.rev))) + "</button>" : '<button type="button" class="btn" id="ecNo">' + esc(t(replacing && !fresh ? "Keep current" : "Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + "</button>") + "</div>";
+      wrap.innerHTML = '<div class="e-rv-all"><h3 id="ecTitle">' + esc(t(revOlder ? "Older than yours: rev {R}" : "Rev {R} is ready to load").split("{R}").join(String(c.rev))) + '</h3><div class="e-rv-body"><p class="e-rv-sub">' + where + ". " + esc(have.split("{R}").join(String(active.rev))) + '</p><p class="e-rv-what">' + esc(news2.what) + '</p><div class="ec-change">' + news2.box + "</div>" + (changes.items.length ? '<button type="button" class="e-rv-link" id="ecDiff">' + esc(changes.items.length < 2 ? t("Compare the texts") : t("Show all: {N}").split("{N}").join(String(changes.items.length))) + "</button>" : "") + trustLines + news2.kept + '</div><div class="tour-actions">' + (revOlder ? '<button type="button" class="btn" id="ecYes">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + '</button><button type="button" class="btn primary" id="ecNo">' + esc(t("Keep rev {R}").split("{R}").join(String(active.rev))) + "</button>" : '<button type="button" class="btn" id="ecNo">' + esc(t(replacing && !fresh ? "Keep current" : "Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t("Load rev {R}").split("{R}").join(String(c.rev))) + "</button>") + "</div></div>";
     } else
       wrap.innerHTML = /* REPLACING IS THE MIRROR OF LOADING, ruled 2026-09-17: one catalog is being put down and
          another taken up, which the question asks and no sentence beneath it can improve on. The
@@ -46002,6 +46013,7 @@ What is typed here stays in this browser.`;
     const place2 = () => {
       const at = document.getElementById("catNow"), r = at && at.getBoundingClientRect();
       const box = wrap.querySelector(".ec-change");
+      wrap.classList.remove("e-rv-tight");
       if (box) {
         box.style.maxHeight = "";
         const body = wrap.querySelector(".e-rv-body"), hid = () => body ? body.scrollHeight - body.clientHeight || 0 : 0;

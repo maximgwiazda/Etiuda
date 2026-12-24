@@ -115,13 +115,17 @@ function offerNewsHtml(c,held,changes,taken){
 }
 
 /* ---- the bubble ---- */
-/* A part that scrolls fades at its foot while more is below, and takes the keyboard only while it scrolls. */
+/* A part that scrolls fades at its foot while more is below, and is a named tab stop only while it scrolls. */
 function paintScrolls(el){
-  [".e-rv-body", ".e-rv-body>.ec-change"].forEach(sel=>{
+  const all=el.querySelector(".e-rv-all"), body=el.querySelector(".e-rv-body"), head=el.querySelector("h3"), acts=el.querySelector(".tour-actions");
+  /* The room the middle would have, its padding and margins taken off, read the same whether or not the whole scrolls. */
+  if(all && body && head && acts) el.classList.toggle("e-rv-tight", all.clientHeight-head.offsetHeight-acts.offsetHeight-28<Math.min(48,body.scrollHeight)-4);
+  [".e-rv-all", ".e-rv-body", ".e-rv-body>.ec-change"].forEach(sel=>{
     const p=el.querySelector(sel);
-    if(!p) return;
+    if(!p || !head) return;
     p.classList.toggle("eh-more", p.scrollTop+p.clientHeight<p.scrollHeight-1);
-    if(p.scrollHeight>p.clientHeight+1) p.setAttribute("tabindex","0"); else p.removeAttribute("tabindex");
+    if(p.scrollHeight>p.clientHeight+1){ p.setAttribute("tabindex","0"); p.setAttribute("role","group"); p.setAttribute("aria-labelledby",head.id); }
+    else ["tabindex","role","aria-labelledby"].forEach(a=>p.removeAttribute(a));
   });
 }
 function wireScrolls(el){
@@ -131,8 +135,9 @@ function wireScrolls(el){
     if(e.target.getAttribute("tabindex")==="0") e.stopPropagation();
   });
   el.addEventListener("scroll",()=>paintScrolls(el),{capture:true,passive:true});
-  const body=el.querySelector(".e-rv-body");
-  if(body && typeof ResizeObserver==="function") new ResizeObserver(()=>paintScrolls(el)).observe(body);
+  if(typeof ResizeObserver!=="function") return;
+  const seen=new ResizeObserver(()=>paintScrolls(el));
+  el.querySelectorAll(".e-rv-all, .e-rv-body").forEach(p=>seen.observe(p));
 }
 /* `acts` are {word, main, run}; the first takes the keyboard when the bubble was pressed for, and Escape runs `shutAct`. */
 function open(of, title, body, acts, byPress, shutAct){
@@ -143,7 +148,7 @@ function open(of, title, body, acts, byPress, shutAct){
   el.setAttribute("role","status");
   el.setAttribute("data-side","none");
   el.setAttribute("data-i18n-skip","");
-  el.innerHTML="<h3>"+esc(title)+'</h3><div class="e-rv-body">'+body+'</div><div class="tour-actions">'+acts.map((a,i)=>'<button type="button" class="btn'+(a.main?" primary":"")+'" data-rv-act="'+i+'">'+esc(a.word)+"</button>").join("")+"</div>";
+  el.innerHTML='<div class="e-rv-all"><h3 id="eRevTitle">'+esc(title)+'</h3><div class="e-rv-body">'+body+'</div><div class="tour-actions">'+acts.map((a,i)=>'<button type="button" class="btn'+(a.main?" primary":"")+'" data-rv-act="'+i+'">'+esc(a.word)+"</button>").join("")+"</div></div>";
   document.body.appendChild(el);
   bub=el; kind=of; pressed=!!byPress;
   acts.forEach((a,i)=>{ el.querySelector('[data-rv-act="'+i+'"]').onclick=()=>{ down(); if(a.run) a.run(); shell.paint(); }; });
