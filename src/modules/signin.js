@@ -746,7 +746,7 @@ function doorLeftFirst(v){
   return '<h1 id="fsHeading">'+esc(t("Sign in to Etiuda Desk"))+'</h1>'
     +'<p class="fs-lede">'+esc(managed ? t("Sign in with a work Microsoft account. The organisation's IT department decides who uses Etiuda.")
       : t("Sign in with a work or personal account to use its licence or start a 14-day trial."))+'</p>' /* plant:door-line-managed */
-    +'<p class="dz-rule">'+DOOR_COMPUTERS_GLYPH+'<span>'+esc(managed ? t("One person, up to three computers. Shared computers count as one.")
+    +'<p class="dz-rule">'+DOOR_COMPUTERS_GLYPH+'<span>'+esc(managed ? t("One person, up to three computers. Pooled desktops count as one.")
       : t("One person, on up to three computers."))+'</span></p>'
     +'<button type="button" class="dz-more" data-door-more aria-expanded="'+(open?"true":"false")+'" aria-controls="fsMore">'+doorMoreLabel(open)+'</button>'
     +'<ul class="dz-full" id="fsMore"'+(open?'':' hidden')+'>'+doorPoints(v).map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>';

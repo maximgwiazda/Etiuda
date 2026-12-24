@@ -4,7 +4,7 @@ Stardust Maxim Gwiazda, NIP 5242711262, Poland. This licence covers Etiuda: its 
 
 The licence. Etiuda is licensed to you, not sold: the right to install and use the software on the terms below. This licence governs each program as it is installed from its installer. The Etiuda Source-Available Licence 1.0 governs the published source, and each keeps to its own.
 
-Seats. A licence covers one named person and up to three devices they work on. An organisation holds a licence for each person who uses the software. Etiuda Studio is covered by the licence that includes it, held for each author an organisation names.
+Seats. A licence covers one named person, with both programs, on up to three computers at a time with Etiuda Desk and three with Etiuda Studio. Where an organisation's licence covers pooled desktops, all those one person uses count as one computer with Etiuda Desk. An organisation holds a licence for each person who uses the software.
 
 Who needs a licence. Everyone who uses Etiuda needs a licence, for work and for their own affairs alike. Only the trial is free.
 
