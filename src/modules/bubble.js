@@ -33,7 +33,11 @@ function bubFit(el){
   const cs=getComputedStyle(el), natural=el.offsetWidth, tall=el.offsetHeight;
   if(!natural || typeof document.createRange!=="function") return;
   const k=el.getBoundingClientRect().width/natural||1;
-  const edge=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+parseFloat(cs.borderLeftWidth)+parseFloat(cs.borderRightWidth);
+  let edge=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+parseFloat(cs.borderLeftWidth)+parseFloat(cs.borderRightWidth);
+  /* A scrolled part's scrollbar takes width from its lines, so the box must not close over it. */
+  let bar=0;
+  for(const c of el.querySelectorAll("*")) if(c.scrollHeight>c.clientHeight+1) bar=Math.max(bar,c.offsetWidth-c.clientWidth||0);
+  edge+=bar;
   /* A block's lines are its text nodes' rects summed along each line, so an inline <b> inside a sentence adds to its line. */
   const blocks=new Map(), walk=document.createTreeWalker(el,4);
   for(let n=walk.nextNode(); n; n=walk.nextNode()){

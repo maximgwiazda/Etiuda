@@ -115,8 +115,27 @@ function offerNewsHtml(c,held,changes,taken){
 }
 
 /* ---- the bubble ---- */
+/* A part that scrolls fades at its foot while more is below, and takes the keyboard only while it scrolls. */
+function paintScrolls(el){
+  [".e-rv-body", ".e-rv-body>.ec-change"].forEach(sel=>{
+    const p=el.querySelector(sel);
+    if(!p) return;
+    p.classList.toggle("eh-more", p.scrollTop+p.clientHeight<p.scrollHeight-1);
+    if(p.scrollHeight>p.clientHeight+1) p.setAttribute("tabindex","0"); else p.removeAttribute("tabindex");
+  });
+}
+function wireScrolls(el){
+  // On a focused scrolled part these keys scroll it, so the desk's own arrows and typing must not take them.
+  el.addEventListener("keydown",e=>{
+    if(e.ctrlKey || e.altKey || e.metaKey || !/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(e.key)) return;
+    if(e.target.getAttribute("tabindex")==="0") e.stopPropagation();
+  });
+  el.addEventListener("scroll",()=>paintScrolls(el),{capture:true,passive:true});
+  const body=el.querySelector(".e-rv-body");
+  if(body && typeof ResizeObserver==="function") new ResizeObserver(()=>paintScrolls(el)).observe(body);
+}
 /* `acts` are {word, main, run}; the first takes the keyboard when the bubble was pressed for, and Escape runs `shutAct`. */
-function open(of, html, acts, byPress, shutAct){
+function open(of, title, body, acts, byPress, shutAct){
   down();
   const el=document.createElement("div");
   el.id="eRevNews";
@@ -124,13 +143,14 @@ function open(of, html, acts, byPress, shutAct){
   el.setAttribute("role","status");
   el.setAttribute("data-side","none");
   el.setAttribute("data-i18n-skip","");
-  el.innerHTML=html+'<div class="tour-actions">'+acts.map((a,i)=>'<button type="button" class="btn'+(a.main?" primary":"")+'" data-rv-act="'+i+'">'+esc(a.word)+"</button>").join("")+"</div>";
+  el.innerHTML="<h3>"+esc(title)+'</h3><div class="e-rv-body">'+body+'</div><div class="tour-actions">'+acts.map((a,i)=>'<button type="button" class="btn'+(a.main?" primary":"")+'" data-rv-act="'+i+'">'+esc(a.word)+"</button>").join("")+"</div>";
   document.body.appendChild(el);
   bub=el; kind=of; pressed=!!byPress;
   acts.forEach((a,i)=>{ el.querySelector('[data-rv-act="'+i+'"]').onclick=()=>{ down(); if(a.run) a.run(); shell.paint(); }; });
   // Escape is the bubble's only while the keyboard is in it.
   el.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; e.preventDefault(); e.stopPropagation(); down(); if(shutAct) shutAct(); shell.paint(); });
   hangBubble(el, ()=>document.getElementById("catNow"), {width:380});
+  wireScrolls(el);
   if(byPress){ const b=el.querySelector('[data-rv-act="0"]'); if(b) b.focus({preventScroll:true}); }
 }
 /* Read: it does not open by itself again, the leader's notes with it. */
@@ -143,7 +163,7 @@ function showNews(byPress){
   const link=(to,words)=>'<button type="button" class="e-rv-link" data-rv-view="'+to+'">'+esc(words)+"</button>";
   const links=(more ? link("",put(t("Show all: {N}"),{N:news.items.length})) : "")+(own ? link("own",put(t("Compare with yours: {N}"),{N:own})) : "");
   const sub=fromOf(news);
-  open("news", "<h3>"+esc(titleOf(news))+"</h3>"+(sub ? '<p class="e-rv-sub">'+esc(sub)+"</p>" : "")
+  open("news", titleOf(news), (sub ? '<p class="e-rv-sub">'+esc(sub)+"</p>" : "")
     +noteHtml(notesNow(news),t("Note from the team leader"))+rowsHtml(news,baseCard,true)+(links ? '<div class="e-rv-links">'+links+"</div>" : "")+keptHtml(),
     [{word:t("Close"), main:true, run:read}], byPress, read);
 }
@@ -158,7 +178,7 @@ function showWaiting(c){
     : used ? put(counted(used,"It changes {N} reply you use","It changes {N} replies you use"),{})+(all>used ? put(t(", {M} in all."),{M:all}) : ".")
     : counted(all,"It changes {N} reply, none of them one you use.","It changes {N} replies, none of them one you use.");
   const from=fromOf(news), note=editionNoteText(c,uiLang());
-  open("wait|"+c.rev+"|"+openN, "<h3>"+esc(title)+'</h3><p class="e-rv-sub">'+esc((from ? from+". " : "")+says)+"</p>"
+  open("wait|"+c.rev+"|"+openN, title, '<p class="e-rv-sub">'+esc((from ? from+". " : "")+says)+"</p>"
     +noteHtml(note ? [note] : [],t("Note from the team leader"))+rowsHtml(news,id=>now.get(id),false),
     [{word:t("Close")}, {word:t("Load now"), main:true, run:shell.loadNow}], true);
 }
@@ -176,7 +196,7 @@ function showBlock(byPress){
   const b=blockNow();
   if(!b) return;
   const w=blockWords(b), seen=()=>{ b.read=true; if(b.seen) b.seen(); };
-  open("block", "<h3>"+esc(w[0])+"</h3>"+(w[1] ? '<p class="e-rv-sub">'+esc(w[1])+"</p>" : ""), [{word:t("Close"), main:true, run:seen}], byPress, seen);
+  open("block", w[0], (w[1] ? '<p class="e-rv-sub">'+esc(w[1])+"</p>" : ""), [{word:t("Close"), main:true, run:seen}], byPress, seen);
 }
 /** A state that stands, or with no `state` its end: a word beside the catalog's name for as long as it lasts, its bubble once. */
 function revisionBlocked(of, state){
@@ -361,5 +381,7 @@ export {
   editionBarHtml,
   refreshEditionBar,
   offerNewsHtml,
+  wireScrolls,
+  paintScrolls,
   showWaiting
 };

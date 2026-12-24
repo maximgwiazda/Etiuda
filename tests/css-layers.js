@@ -43,7 +43,9 @@
  * that importance reverses the layer order, that it does so only between layers, that an
  * unlayered rule is refused, and that a pair with the same value on both sides is not a finding.
  *
- * Exit 0 clean, 1 a flip that can meet, 2 misuse, 3 the sheet could not be read or a control did
+ * AND NO BUBBLE CLIPS ITS OWN POINTER: no rule whose subject is a bubble may give it an overflow other than visible.
+ *
+ * Exit 0 clean, 1 a flip that can meet or a clipped bubble, 2 misuse, 3 the sheet could not be read or a control did
  * not fire, which is not a pass.
  */
 const fs = require("fs");
@@ -309,6 +311,31 @@ function sheetOf(fileText) {
   return { from: a + 7, to: b, css: fileText.slice(a + 7, b) };
 }
 
+/* --------------------------------------------------------------- the bubbles */
+
+/* Every class and id an element that wears a pointer is given in the sources. */
+function bubbleNames() {
+  const dir = path.join(E.ROOT, "src", "modules");
+  const texts = [fs.readFileSync(path.join(E.ROOT, TEMPLATE), "utf8")]
+    .concat(fs.readdirSync(dir).filter(f => f.endsWith(".js")).map(f => fs.readFileSync(path.join(dir, f), "utf8")));
+  const names = new Set();
+  const take = s => { for (const w of s.split(/\s+/)) if (/^[A-Za-z][\w-]*$/.test(w)) names.add(w); };
+  for (const text of texts) {
+    for (const m of text.matchAll(/\bclassName\s*=\s*("(?:tour-card )?bub[ "][^;\n]*)(?:;\s*\w+\.id\s*=\s*"([^"]+)")?/g)) {
+      for (const q of m[1].matchAll(/"([^"]*)"/g)) take(q[1]);
+      if (m[2]) take(m[2]);
+    }
+    for (const m of text.matchAll(/<div class="([^"]*\bbub\b[^"]*)"(?: id="([^"]+)")?/g)) { take(m[1]); if (m[2]) take(m[2]); }
+  }
+  return names;
+}
+
+/* A bubble draws its pointer outside its own box, so any overflow but visible on the bubble clips it. */
+function clipsPointer(parsed, names) {
+  return parsed.decls.filter(d => /^overflow(-[xy])?$/.test(d.prop) && d.val !== "visible" && !subject(d.sel).includes("::") &&
+    [...d.names.cls, ...d.names.ids].some(n => names.has(n)));
+}
+
 /* --------------------------------------------------------------- the controls */
 
 const OK = [], BAD = [];
@@ -404,6 +431,11 @@ function run() {
           synth(same).flips.length + " flip(s), " + synth(same).offenders.length + " offender(s)",
           "1 flip(s), 0 offender(s)");
 
+  const names = bubbleNames();
+  control("control G, a bubble's own overflow is seen and its child's is not",
+          clipsPointer(parseSheet(".bub.e-rv{overflow-y:auto}.e-rv .x{overflow:auto}.e-rv::-webkit-scrollbar{overflow:hidden}", () => 0), names).length + " found",
+          "1 found");
+
   for (const line of OK) console.log("  ok   " + line);
   for (const line of BAD) console.log("  FAIL " + line);
 
@@ -414,6 +446,9 @@ function run() {
     console.log("RESULT: the gate's own controls did not fire, so its silence means nothing.");
     process.exit(3);
   }
+  for (const d of clipsPointer(parsed, names))
+    hard.push("src/template.html:" + d.line + " {" + d.sel + "} " + d.prop + ": " + d.val + " clips a bubble's pointer");
+
   if (hard.length) {
     for (const h of hard) console.log("FAIL " + h);
     process.exit(1);
