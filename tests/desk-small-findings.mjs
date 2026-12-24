@@ -195,7 +195,7 @@ try {
       const host = document.getElementById("screenHost");
       const copy = host.querySelector("#mtCopy"), foot = host.querySelector(".sx-nav .sx-foot");
       return {
-        bar: !!host.querySelector(".screen-actions"), eject: !!host.querySelector("#mtEject"), done: !!host.querySelector("#mtClose"),
+        eject: !!host.querySelector("#mtEject"), done: !!host.querySelector("#mtClose"),
         settings: !!host.querySelector("#mtSettings"), copyInFoot: !!copy && !!foot && foot.contains(copy), copyLabel: copy ? copy.textContent.trim() : ""
       };
     });
@@ -224,7 +224,7 @@ try {
     await ctx.close();
     return { mt, told, st, inLib, lb, inSet };
   };
-  const sf11a = r => !r.mt.bar && !r.mt.eject && !r.mt.done && !r.mt.settings && r.mt.copyInFoot && r.mt.copyLabel === "Copy report";
+  const sf11a = r => !r.mt.eject && !r.mt.done && !r.mt.settings && r.mt.copyInFoot && r.mt.copyLabel === "Copy report";
   const sf11b = r => r.told;
   const sf11c = r => !r.st.maint && r.st.id === "sxLibrary" && r.st.label === "Library" && r.inLib;
   const sf11d = r => !r.lb.maint && r.lb.id === "libSettings" && r.lb.label === "Settings" && r.inSet;

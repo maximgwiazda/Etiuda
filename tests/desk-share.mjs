@@ -20,7 +20,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 54;
+const EXPECTED = 56;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -185,6 +185,7 @@ async function boot(pageUrl, { lang = "en", theme = "light", onTeam = true, inbo
           return Promise.resolve({ ok: true });
         }
         if (op === "share-drop") {
+          if (window.__dropMode === "offline") return Promise.resolve({ ok: false, reason: "network" });
           window.__inbox = window.__inbox.filter((x) => x.id !== a);
           return Promise.resolve({ ok: true });
         }
@@ -694,10 +695,10 @@ try {
         await p.waitForSelector(".e-share-in-bub", { timeout: 5000 });
         await p.evaluate(() => { window.__writes.length = 0; });
         await p.click('.e-share-in-bub [data-share-in="keep"]');
-        await sleep(100);
+        await p.waitForFunction(() => !!(document.querySelector(".e-share-in-why") || {}).textContent || (pack.custom || []).length > 0, { timeout: 5000 }).catch(() => {});
         said.push(await p.evaluate(() => ({ why: (document.querySelector(".e-share-in-why") || {}).textContent || "",
-          kept: (pack.custom || []).length, writes: window.__writes.length })));
-        if (i + 1 < n) { await p.click('.e-share-in-bub [data-share-in="decline"]'); await sleep(100); }
+          kept: (pack.custom || []).length, writes: window.__writes.filter((w) => w.text).length })));
+        if (i + 1 < n) await p.click('.e-share-in-bub [data-share-in="decline"]');
       }
       return said;
     } finally { await closePage(p); }
@@ -706,6 +707,23 @@ try {
     const said = await keepRefused(url, lang);
     check(said.length === 2 && said.every((x, i) => x.why === KEEP_REFUSED[lang][i] && x.kept === 0 && x.writes === 0),
       "1013ur (" + lang + ") Keep on a reply writing a former spelling keeps nothing and says one line: Decline it and ask its sender, by name where the item names them", said);
+  }
+
+  /* A Decline the service never heard of: the reply is not offered again, and is let go when the service answers. */
+  {
+    const one = retiredInbox().slice(0, 1);
+    const p = await boot(url, { onTeam: true, inbox: one });
+    try {
+      await p.waitForSelector(".e-share-in-bub", { timeout: 5000 });
+      await p.evaluate(() => { window.__dropMode = "offline"; });
+      await p.click('.e-share-in-bub [data-share-in="decline"]');
+      await p.click("#eUndoX");
+      await p.waitForFunction(() => window.__calls.some((c) => c.op === "share-drop"), { timeout: 5000 });
+      await p.reload({ waitUntil: "load", timeout: 60000 });
+      await p.waitForFunction(() => !!document.querySelector(".e-share-in-bub") || (!!window.__calls && window.__calls.some((c) => c.op === "share-drop")), { timeout: 30000 }).catch(() => {});
+      const again = await p.evaluate(() => ({ offered: !!document.querySelector(".e-share-in-bub"), dropped: window.__calls.filter((c) => c.op === "share-drop").map((c) => c.a) }));
+      check(!again.offered && again.dropped.join() === one[0].id, "a declined reply the service was not told of is not offered again, and is dropped at the next start", again);
+    } finally { await closePage(p); }
   }
 
   /* 4c. A shared reply with next links: Keep carries the ones the recipient's catalog has and drops the rest; a Keep that fails leaves
@@ -787,6 +805,38 @@ try {
     await sleep(200);
     const pressed = await p.evaluate(() => ({ bub: !!document.querySelector(".e-share-in-bub:not(.e-gone)"), account: !!document.getElementById("signinPanel") }));
     check(!pressed.bub && pressed.account, "1013ab a press on the button while the reply is up closes it and opens the account", pressed);
+    await closePage(p);
+  }
+
+  /* The three name filters fold accents, as the search does: a plain "lukasz" or "lodz" finds the name written with its letters. */
+  {
+    const p = await boot(url, { onTeam: true });
+    await p.evaluate((shelf) => {
+      pack.custom.push({ id: "u:own-fold", c: shelf, t: "Own", en: "Own body." });
+      savePack();
+      rebuildCards();
+      for (let i = 0; i < 6; i++) window.__shareState.teammates.push({ id: "k-" + String(i + 4).repeat(16), name: i ? "Mate " + i : "Łukasz Żak" });
+      const st = Object.assign({}, window.__shareState);
+      window.__joinCb({ sealed: null, join: null, leads: [], share: st });
+    }, FIRST_SHELF);
+    await p.hover('.card[data-id="u:own-fold"]');
+    await p.click('.card[data-id="u:own-fold"] .cacts button[data-act="share"]');
+    await p.waitForSelector(".e-share-find", { timeout: 5000 });
+    await p.type(".e-share-find", "lukasz");
+    const got = await p.evaluate(() => {
+      const mates = [...document.querySelectorAll(".e-share-name")].map((n) => n.textContent);
+      const root = document.createElement("div");
+      root.innerHTML = '<input id="meFindScn" value="lodz"><div id="meIntents"><label class="me-tick"><span class="ip-t">Łódź</span></label></div><p id="meNoScn" hidden></p>';
+      meFindScenario(root);
+      CATS.zzfold = "Łódź";
+      catOrder.push("zzfold");
+      const cats = lkOptions({ cards: [], categories: {} }, { id: "none" }, "lodz").map((o) => o.to);
+      catOrder.pop();
+      delete CATS.zzfold;
+      return { mates, scenario: !root.querySelector(".me-tick").hidden, cats };
+    });
+    check(got.mates.join() === "Łukasz Żak" && got.scenario && got.cats.indexOf("zzfold") >= 0,
+      "the teammate, scenario and category filters find a name by its letters without their accents", got);
     await closePage(p);
   }
 

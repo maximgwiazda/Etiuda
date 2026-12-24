@@ -1388,7 +1388,7 @@ html.e-still .sgn-run::after{animation:none;transform:translateX(80%)}
 .sgn-top .sgn-link-f{max-width:560px}
 .sgn-ft{font-size:12px;line-height:1.4;color:var(--dim);margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line)}
 .sgn-code{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-top:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
-.sgn-code code,.sgn-mono{font:600 14.5px var(--mono);letter-spacing:.04em;color:var(--ink);white-space:nowrap}
+.sgn-code code{font:600 14.5px var(--mono);letter-spacing:.04em;color:var(--ink);white-space:nowrap}
 .sgn-code code{flex:1 1 auto;font-size:13px;letter-spacing:.02em}
 .sgn-code .sgn-door-team{flex:1 1 auto;min-width:0;font-weight:600;color:var(--ink)}
 .sgn-invite span{flex:1 1 12em;font-size:13.5px;line-height:1.45;color:var(--ink)}
@@ -1397,7 +1397,7 @@ html.e-still .sgn-run::after{animation:none;transform:translateX(80%)}
 .sgn-val{font-size:13.5px;color:var(--ink);overflow-wrap:anywhere;min-width:0}
 .sgn-lock{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dim)}
 .sgn-lock .ic{width:13px;height:13px}
-/* The word that opens the row's reason sits in the dim line as the desk's other clickable words do (.ec-watch .act). */
+/* The word that opens the row's reason sits in the dim line as the desk's other clickable words do. */
 .set-label small .sx-why{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;margin:0;font:inherit;color:var(--dim);cursor:default;
   text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 50%,transparent)}
 .set-label small .sx-why:hover,.set-label small .sx-why:focus-visible{color:var(--accent);text-decoration:underline}
@@ -2928,7 +2928,7 @@ input.is-cut{-webkit-mask-origin:content-box;mask-origin:content-box;
 .cbadge{font:600 11px var(--sans);letter-spacing:0;padding:1px 7px;border-radius:6px;
   background:var(--accent-soft);color:var(--accent);text-transform:none}
 .cbadge.ed{background-color:var(--bg);background-image:linear-gradient(var(--ed-soft),var(--ed-soft));color:var(--ed)}
-.cbadge.from,.cbadge.kept{background:var(--bg);color:var(--muted);border:1px solid var(--edge)}
+.cbadge.from,.cbadge.kept{background:var(--bg);color:var(--dim);border:1px solid var(--edge)}
 .e-share-bub .e-share-sub{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--bub-dim)}
 .e-share-bub .e-share-find,.e-share-bub .e-share-note{display:block;box-sizing:border-box;width:100%;height:34px;margin:2px 0 8px;padding:0 10px;border:0;border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans);outline:none}
 .e-share-bub .e-share-find:focus,.e-share-bub .e-share-note:focus{box-shadow:inset 0 -2px 0 0 var(--accent-fill)}
@@ -3094,8 +3094,6 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp .edp-head p{color:var(--edp-di);margin-top:2px;font-size:13.5px;text-wrap:pretty}
 .edp-head .btn{margin-top:3px;flex:none}
 .edp-hint{color:var(--edp-di);font-size:12.5px}
-.edp-use{background:color-mix(in srgb,var(--edp-rd) 7%,var(--edp-card));border-radius:12px;padding:11px 14px 6px}
-.edp-use>p{font-weight:600;margin-bottom:5px}
 .edp-sub{font-size:13px;font-weight:600}
 .edp-i{width:26px;height:26px;flex:none;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--edp-di);padding:0;cursor:default}
 .edp-i:hover:not(:disabled){background:color-mix(in srgb,var(--edp-in) 7%,transparent);color:var(--edp-in)}
@@ -3465,13 +3463,10 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
 /* PRIMARY IS A BAR'S DRESSING rather than a modifier a button may carry anywhere: only an
    actions bar decides which of its buttons leads, so outside one the class paints nothing and
    is not written. Measured, it had been on four buttons that read as plain. */
-.modal-actions .btn.primary,.screen-actions .btn.primary,.ec-void .btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff;font-weight:600}
-/* A SCREEN TAB'S HEADING AND BAR keep the dialog's: the file's name beside the title, and the bar's left group with
-   its hairline, as the Library's bar had them. */
+.modal-actions .btn.primary,.ec-void .btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff;font-weight:600}
+/* A SCREEN TAB'S HEADING keeps the dialog's: the file's name beside the title. */
 .screen-head{display:flex;align-items:baseline;gap:.7ch;min-width:0}
 .screen-head .screen-name{font-weight:400;color:var(--dim);min-width:0;overflow:hidden;white-space:nowrap}
-.screen-actions .mf-left{display:flex;gap:8px;margin-right:auto;flex-wrap:wrap}
-.screen-page:focus{outline:none}
 /* A VARIANT THAT MUST SURVIVE A STATE SAYS SO ITSELF. The ground is restated here, not
    inherited from the variant rule two lines up: that rule ties .btn:not([disabled]):hover on
    specificity and beats it on source order alone, so anything that reorders the sheet - a
@@ -3479,14 +3474,11 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
    it. Named at both primary buttons and at the two hint pills; nowhere else in the sheet does
    a variant meet a state at equal weight. */
 .modal-actions .btn.primary:hover,.modal-actions .btn.primary:focus-visible,
-.screen-actions .btn.primary:hover,.screen-actions .btn.primary:focus-visible,
 .ec-void .btn.primary:hover,.ec-void .btn.primary:focus-visible{filter:brightness(.92);color:#fff;
   background:var(--accent-fill);border-color:var(--accent-fill)}
 /* Hover deepens the fill under white in dark, where lightening it would thin the words; light keeps its lift. */
 :root[data-theme=light] .modal-actions .btn.primary:hover,
 :root[data-theme=light] .modal-actions .btn.primary:focus-visible,
-:root[data-theme=light] .screen-actions .btn.primary:hover,
-:root[data-theme=light] .screen-actions .btn.primary:focus-visible,
 :root[data-theme=light] .ec-void .btn.primary:hover,
 :root[data-theme=light] .ec-void .btn.primary:focus-visible{filter:brightness(1.08)}
 /* THE RING IS MIXED INTO THE GROUND, not stated flat. A fixed pale pink is soft on a white
@@ -3606,9 +3598,7 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
 .ec-meta{display:block;color:var(--dim);font-size:11.5px}
 .ec-tag{flex:0 0 auto;font:600 10.5px var(--mono);color:var(--dim);
   border:1px solid var(--line);border-radius:999px;padding:1px 7px}
-/* THE LOADED ROW SAYS SO WITH A MARK, not with a word: it is the one row whose right-hand end
-   also carries its acts, and a pill beside them took enough width to break the line of counts
-   underneath onto two. The mark keeps the accent the row's own border already wears. */
+/* THE MARK ON THE ROW IN USE, before its words. */
 .ec-tick{flex:0 0 auto;width:var(--ec-glyph);height:var(--ec-glyph);color:var(--go)}
 .ec-await{white-space:nowrap}
 .ec-await .ic{display:inline-block;width:14px;height:14px;vertical-align:-2.5px;margin-right:3px}
@@ -3649,25 +3639,6 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
 .ec-group:first-child{margin-top:0}
 .ec-adopt{display:flex;align-items:center;gap:5px;margin-top:3px;color:var(--dim);font-size:11.5px}
 .ec-adopt .sx-ic{flex:0 0 auto;width:14px;height:14px}
-/* Three lines change what the row centres on: the name is the subject, so the badge and the
-   buttons align to the NAME's line rather than to the middle of a column that grew. */
-.ec-row:has(.ec-watch){align-items:flex-start}
-.ec-row:has(.ec-watch) .ec-tag,.ec-row:has(.ec-watch) .btn{margin-top:1px}
-.ec-watch{display:block;color:var(--dim);font-size:11.5px;margin-top:3px}
-.ec-watch code{font-size:11px}
-/* A word you can click inside a dim sentence already has a look here - the folder's dotted
-   underline - so the two acts wear it rather than becoming a third pair of buttons. */
-.ec-watch .act{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;margin:0;
-  font:inherit;color:var(--dim);cursor:default;text-decoration:underline dotted;
-  text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 50%,transparent)}
-.ec-watch .act:hover,.ec-watch .act:focus-visible{color:var(--accent);text-decoration:underline}
-/* The pair wraps as ONE thing: loose, English broke between them and opened its second line
-   with a stray middle dot. */
-.ec-watch .acts{white-space:nowrap}
-.ec-watch .sep{opacity:.55;padding:0 2px}
-/* An empty folder takes the row's own box, dashed as every "nothing here yet" in this tree is. */
-.ec-empty{display:block;color:var(--dim);border-style:dashed;border-color:var(--line-strong);
-  background:transparent;line-height:1.5}
 /* SAVED COPIES, the bubble hung from the Library's button (catalog-history.js): as wide as it is given, never fitted to its
    text; the title and Close stay while the list between them scrolls, its foot fading while more is below, and a walked
    row scrolls clear of the fade. Each file's name heads its copies, and a row is the date, what it held, and its acts in words. The walked row's ring is white, inside it. */
@@ -3752,7 +3723,6 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
 /* Each fold after Content sits on a hairline. The heading is the interface face at 14px,
    and the value beside it is the same face at 12.5px, dim, at full strength. */
 .modal .mf-fold{border-top:1px solid var(--line);padding-top:2px}
-.modal .mf-fold.mf-main{border-top:0}
 .modal .mf-fold>summary .mf-lab{font:600 14px var(--sans);letter-spacing:0;text-transform:none;color:var(--ink)}
 .modal .mf-fold>summary .mf-lab::first-letter{text-transform:uppercase}
 .modal .mf-sum{font:12.5px var(--sans);letter-spacing:0;color:var(--dim);opacity:1}
@@ -4088,7 +4058,6 @@ body.screen-on #seg button.on,body.screen-on #seg button[data-alt].on{color:var(
   .mt-row,.mt-tab{font-size:11px;padding:0}
   .mt-sec{margin-bottom:4px}
   .mt-sec h3{margin-bottom:2px}
-  .mt-screen.screen-page{padding:6px 16px;gap:4px}
   .mt-screen .screen-head h2{font-size:17px}
   .mt-screen .mt-sub{margin-top:1px;font-size:12px}
   .mt-health{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:4px}
@@ -4118,8 +4087,6 @@ body.screen-on #lanes { display: none !important; }
 /* While one of the corner's buttons stands over a screen (dialog.js syncCornerClass), the page runs to the window's foot and keeps
    the corner's room after its last row, and an action bar keeps clear of it on the right, one button or two. */
 body.screen-on:is(.corner-1,.corner-2) #screenHost .sx-page{padding-bottom:78px;scroll-padding-bottom:78px} /* plant:corner-clear */
-body.screen-on.corner-1 #screenHost .screen-actions{padding-right:78px}
-body.screen-on.corner-2 #screenHost .screen-actions{padding-right:132px}
 /* THE WORK STAYS LAID OUT UNDER A SCREEN, skipped rather than undisplayed: display:none drops every card's style,
    and the way back restyled them all inside the press. The screen covers the stage's own cell. */
 body.screen-on .stage>.scroller>.shell,body.screen-on .stage>.dotfield{content-visibility:hidden}
@@ -4155,19 +4122,15 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 .fs-mark{width:52px;height:52px;flex:none;align-self:flex-start;display:block;margin:0 0 26px}
 .fs-left h1{margin:0 0 14px;max-width:14em;font:300 40px/1.15 var(--sans-display);letter-spacing:-.015em;color:var(--ink)}
 .fs-lede{margin:0 0 30px;max-width:30em;font:16.5px/1.5 var(--sans);color:var(--dim)}
-.fs-steps-h{margin:0 0 12px;font:600 11px/1.2 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
 .fs-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
 .fs-steps li{display:flex;align-items:center;gap:10px;font:14.5px/1.5 var(--sans);color:var(--dim)}
 .fs-step-n{width:24px;height:24px;flex:none;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
   border-radius:50%;border:1px solid var(--line-strong);background:var(--bg);
   font:600 11.5px/1 var(--sans);font-variant-numeric:tabular-nums}
-.fs-foot{margin:8px 0 0;padding-top:12px;font:12px/1.4 var(--sans);color:var(--dim)}
 .fs-right{display:flex;flex-direction:column;padding:96px 44px 48px;background:var(--panel);border-left:1px solid var(--line)}
 .fs-rh{margin:0 0 8px;max-width:460px;font:600 19px/1.3 var(--sans-display);color:var(--ink)}
 .fs-rline{margin:0 0 20px;max-width:460px;font:14px/1.5 var(--sans);color:var(--dim)}
 .fs-right-in h4{margin:0 0 6px;font:600 16px/1.3 var(--sans);color:var(--ink)}
-.fs-right-note{margin:14px 0 0}
-.fs-privacy{margin:10px 0 0}
 .fs-right-in .sgn-acts{margin-top:16px;align-items:center}
 .fs-right-in .sgn-provs{max-width:380px}
 .fs-right-in .sgn-cap{max-width:460px}
@@ -4235,10 +4198,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   .fs-right{border-left:0;border-top:1px solid var(--line)}
   #firstSignin .fs-right{padding:28px}
 }
-.screen-page{display:flex;flex-direction:column;max-width:1240px;width:100%;margin:0 auto;padding:20px 28px;gap:20px;box-sizing:border-box}
 .screen-head h2{margin:0;font-size:20px;font-weight:600}
-.screen-body{flex:1 1 auto;min-height:0}
-.screen-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding-top:16px;border-top:1px solid var(--line)}
 /* ---------- The Settings screen tab ---------- */
 /* On the desk's own tokens, never glass. Opening Settings shows every section on one page. A section opened
    alone keeps Appearance and Layout beside a small desk, and lays every other section's rows out as tiles.
@@ -4253,7 +4213,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx-nav{flex:0 0 var(--side-w);min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:16px 10px;
   background:var(--header-bg);border-right:1px solid var(--line)}
 /* THE HEAD OF A RAIL is Studio's small capitals label: the tab and the page already name the screen in large type. */
-.sx-nav h1,.sx.lm .sx-nav .screen-head h2,.sx-nav .sx-nav-title h2{font:600 11px var(--sans);letter-spacing:.7px;
+.sx-nav h1,.sx.lm .sx-nav .screen-head h2{font:600 11px var(--sans);letter-spacing:.7px;
   text-transform:uppercase;color:var(--dim);margin:0;padding:6px 10px 5px}
 .sx-secs{display:flex;flex-direction:column;gap:2px}
 .sx-sec{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:var(--radius-sm);
@@ -4380,8 +4340,6 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   background:transparent;border-color:transparent}
 .sx:not(.lm) .sx-tiles .sx-card.sx-tri>.set-row:not([data-row=checked]){align-content:flex-start}
 .sx:not(.lm) .sx-tiles .sx-card.sx-tri>.set-row:not([data-row=checked])>.set-ctl{margin-left:42px}
-.sx-keys{display:inline-flex;gap:4px}
-.sx-keys kbd{font:600 12px var(--sans);padding:3px 8px;border-bottom-width:2px;border-radius:5px;background:var(--panel);color:var(--ink)}
 .sx-none{margin:12px 0;color:var(--dim)}
 .sx-page h2.sx-found{margin-bottom:18px}
 /* THE AI PAGE'S MODEL CARD: the model's name, maker and state over its facts, in one card of ruled
@@ -4520,7 +4478,6 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx.lm:focus{outline:none}
 .sx.lm .lm-split{flex:1 1 auto;min-height:0;min-width:0;display:flex;overflow:hidden}
 .sx.lm .sx-page{min-height:0}
-.sx.lm .screen-actions{flex:0 0 auto;padding:12px 32px 16px}
 .sx.lm .sx-nav .screen-head{display:block;margin:0;position:relative}
 .sx.lm .screen-head .screen-name{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
   clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -5683,7 +5640,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
 .sx:not(.lm) .sx-page .sgn-top{padding:14px 18px;margin:0 0 14px}
 .sx:not(.lm) .sgn-top .sgn-you>.set-row{min-height:0;padding:0}
 .sx:not(.lm) .sx-tiles .sx-card.sx-tri>.set-row[data-row=checked]{padding-top:4px;padding-bottom:4px}
-.sx:not(.lm) .sx-page .sc-note,.sx:not(.lm) .sx-page .sx-note{font:13px/19px var(--sans)}
+.sx:not(.lm) .sx-page .sx-note{font:13px/19px var(--sans)}
 .sx:not(.lm) .sx-page .sgn-id b,.sx:not(.lm) .sx-page .set-row:has(>[data-team-row])>.set-label{font:400 17px/22px var(--sans-display)}
 .sx:not(.lm) .sx-page .sgn-id small{font:13px/19px var(--sans)}
 .sx:not(.lm) .sx-page .set-ctl :is(select,input[type=text]){height:30px;box-sizing:border-box;border-radius:8px}

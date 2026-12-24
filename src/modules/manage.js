@@ -34,7 +34,7 @@ import { rebuildCards } from "./rebuild.js";
 import { render } from "./render.js";
 import { paintCatalogList, ecFind } from "./catalog-offer.js";
 import { eHasHistory, toggleHistory } from "./catalog-history.js";
-import { eCatalogFolder, eCatalogFolderPinned, eChooseCatalogFolder, eHost, eOpenCatalogFolder } from "./host.js";
+import { eCatalogFolder, eChooseCatalogFolder, eHost, eOpenCatalogFolder } from "./host.js";
 import { cards, catOrder, mgOpen, cardCounts } from "./app-state.js";
 import { teamLeads } from "./team-join.js";
 import { openScreenTab, registerScreen, screenFindChanged, screenOn } from "./screen-tabs.js";
@@ -46,7 +46,7 @@ import { wireListRows, listRowsRove } from "./list-rows.js";
 
 
 /* THE CATALOG FOLDER, the first row of On this computer: the whole path, which still opens the folder when it is pressed, and the two
-   ways to act on it. Change folder is absent where policy sets the folder. */
+   ways to act on it. */
 function catalogFolderRow(){
   const dir=eCatalogFolder();
   const path='<code class="open-folder" id="mgCatFolderPath" role="button" tabindex="0" title="'+esc(dir)+'" aria-label="'
@@ -54,7 +54,7 @@ function catalogFolderRow(){
   return '<div class="set-row ec-place" data-row="folder">'+ICON_FOLDER.replace('class="ic"','class="ic sx-ic"')
     +'<div class="set-label">'+esc(t("Catalog folder"))+'<small>'+path+'</small></div>'
     +'<div class="set-ctl"><button type="button" class="btn" id="mgCatOpen">'+esc(t("Open folder"))+'</button>'
-    +(eCatalogFolderPinned()?'':'<button type="button" class="btn ec-where-edit" id="mgCatFolder">'+esc(t("Change folder…"))+'</button>')
+    +'<button type="button" class="btn ec-where-edit" id="mgCatFolder">'+esc(t("Change folder…"))+'</button>'
     +'</div></div>';
 }
 /** One collapsible Manage section. `body` is trusted markup; `title` is not. */

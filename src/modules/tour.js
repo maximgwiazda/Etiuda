@@ -178,15 +178,6 @@ function chatDetour(s){
   showTourStep(ct);
   return true;
 }
-function hasChatTab(){
-  if(typeof document==="undefined" || typeof document.querySelectorAll!=="function") return false;
-  const all=document.querySelectorAll("#tabsBar .tab[data-tid]");
-  for(let i=0;i<all.length;i++){
-    const el=all[i];
-    if(!el.getClientRects || el.getClientRects().length) return true;
-  }
-  return false;
-}
 function chatTabTarget(){
   if(typeof document==="undefined" || typeof document.querySelectorAll!=="function") return null;
   const all=document.querySelectorAll("#tabsBar .tab[data-tid]");

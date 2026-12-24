@@ -38,7 +38,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SHELL = path.join(ROOT, "shell");
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 100;
+const EXPECTED = 101;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The shell-to-page event that carries each re-order's outcome; the page-to-shell sync request "etiuda:ai-state" is another. */
 const RANKING_CH = "etiuda:ai-ranking";
@@ -291,6 +291,37 @@ await block(async () => {
     "const text = orderText(query, items) + JSON.stringify(config);"));
   check(lifted.found.length > 0, "da2p with the whole configuration put into the request, the leg above finds the plants: " + JSON.stringify(lifted.found));
 });
+
+/* ---- da2c every language of the catalog reaches the model ---------------------------------------------------- */
+const LONG = tag => tag + " " + "a long reply about the lantern wick ".repeat(9);
+const ROWS3 = [["c1", ["TAG-EN", "TAG-PL", "TAG-DE"]], ["c2", ["OTHER-EN", "OTHER-PL", "OTHER-DE"]]]
+  .flatMap(([id, tags]) => tags.map(t => ({ surface: "card", id, text: "title: " + t + " | text: " + LONG(t) })));
+await block(async () => {
+  const sent = async (answer, drive) => {
+    const fetch = fetchOf(() => ({ status: 200, text: chatSaying("[2,1,3]") }));
+    const ctx = loadMain({ fetch, answer });
+    ctx.T.setConfig(() => CONFIG);
+    ctx.on["etiuda:search-set"](ENGINE, true);
+    await drive(ctx);
+    await until(() => fetch.calls.length > 0, 2000);
+    return fetch.calls.length ? Buffer.from(fetch.calls[0].init.body).toString("utf8") : "";
+  };
+  const search = await sent((op, a) => op === "search-shortlist" ? { q: a.q, gen: 1, cards: ["c1", "c2"], intents: [] } : null, async ctx => {
+    builtinFrom(ctx.T, []);
+    await ctx.handle["etiuda:search-prepare"](ENGINE, ROWS3);
+    await ctx.handle["etiuda:search-rank"](ENGINE, "lantern wick");
+  });
+  const many = l => ({ en: LONG(l + "-EN"), pl: LONG(l + "-PL"), de: LONG(l + "-DE") });
+  const model3 = buildSuggestModel({ cards: CAT.cards, tags: CAT.tags.map((t, i) => Object.assign({}, t, { topic: many("REQ" + i), clause: t.clause })) },
+    { suggest: "Suggested", suggestTip: "" });
+  const strip = await sent(op => op === "open" ? { profiles: model3, epoch: 1, ai: true, words: {}, look: {} } : op === "suggest-open" ? { ok: 1 } : null,
+    async ctx => { builtinFrom(ctx.T, model3.intents.map((p, i) => ({ id: p.id, score: 0.9 - i / 10 }))); await openPicker(ctx, MESSAGE, 80); });
+  const all = (body, tags) => tags.every(t => body.indexOf(t) > -1);
+  check(all(search, ["TAG-EN", "TAG-PL", "TAG-DE", "OTHER-DE"]) && all(strip, ["REQ0-EN", "REQ0-PL", "REQ0-DE"]),
+    "da2c a reply in three languages reaches the organisation's model in all three, from the search and from the suggestions: search "
+    + [search.indexOf("TAG-PL") > -1, search.indexOf("TAG-DE") > -1] + ", suggestions " + [strip.indexOf("REQ0-PL") > -1, strip.indexOf("REQ0-DE") > -1]);
+});
+
 
 /* ---- da3 a late answer and an answer after a key are dropped ---------------------------------------------------- */
 async function lateLeg(aiSrc, broken) {

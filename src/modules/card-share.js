@@ -8,10 +8,11 @@ import { esc } from "./esc.js";
 import { cssEsc } from "./css-esc.js";
 import { replyText } from "./reply-line.js";
 import { t, toast, toastRefusal, dateWords, offerUndo } from "./ui-lang.js";
-import { eDeskFlush, eSaveTrouble } from "./storage.js";
+import { eDeskFlush, eSaveTrouble, lsGet, lsSet } from "./storage.js";
 import { hooks } from "./hooks.js";
 import { pack, savePack, packSnapshot, packUndoFor } from "./pack.js";
 import { CONTENT_LANGS, CATS } from "./content-model.js";
+import { foldAccents } from "./words.js";
 import { catMarkHtml } from "./cat-identity.js";
 import { escFilled, fill } from "./intent-text.js";
 import { ICON_LINT_WARNING } from "./icons.js";
@@ -103,11 +104,6 @@ function initialsOf(name){
 const cardSel=id=>'#list .card[data-id="'+cssEsc(id)+'"]';
 const shareBtnOf=id=>document.querySelector(cardSel(id)+' > .chead .cacts [data-act="share"]');
 
-function closeShareBubbles(back){
-  if(closeShareOut) closeShareOut(back?"back":undefined);
-  if(closeShareIn) closeShareIn();
-}
-
 function wholeRefusalLine(reason){
   if(reason==="too-large") return t("This reply is too large to share, so nothing was sent.");
   if(reason==="seat-lapsed") return t("This desk has no current seat, so nothing was sent; sharing works again once it has one.");
@@ -157,9 +153,9 @@ function sharePressed(id, fallbackOrigin){
   el.setAttribute("aria-labelledby","eShareT");
 
   const rowsHtml=()=>{
-    const q=query.trim().toLowerCase();
+    const q=foldAccents(query.trim());
     const listed=out.size ? mates.filter(x=>out.has(x.id) || selected.has(x.id)) : mates;
-    return listed.filter(x=>!q || x.name.toLowerCase().indexOf(q)>=0).map(mate=>{
+    return listed.filter(x=>!q || foldAccents(x.name).indexOf(q)>=0).map(mate=>{
       const came=out.get(mate.id), on=selected.has(mate.id);
       return '<button type="button" role="checkbox" class="e-share-row" aria-checked="'+on+'" data-mate="'+esc(mate.id)+'"'
         +(sending || (came && came!=="failed") ? " disabled" : "")+'><i aria-hidden="true"></i>'
@@ -374,6 +370,13 @@ async function keepShared(cur, say){
   return ()=>{ back(); savePack([entry.id]); hooks.rebuildCards(); try{ hooks.writeDeskBranch(); }catch(_){} };
 }
 
+/* A DECLINE IS KEPT HERE: a drop the service never heard leaves the reply waiting there, so it is not offered and is dropped again. */
+const DECLINED="eShareDeclined", DECLINED_CAP=200;
+function declined(){
+  try{ const v=JSON.parse(lsGet(DECLINED)||"[]"); return Array.isArray(v) ? v : []; }catch(e){ return []; }
+}
+function keepDeclined(id){ lsSet(DECLINED, JSON.stringify(declined().concat(id).slice(-DECLINED_CAP))); eDeskFlush(); }
+
 /* An answer's Undo takes it back and shows the reply again; once the Undo has passed, `gone` tells the service. */
 function answered(cur, said, takeBack, gone){
   answeredIds.add(cur.id);
@@ -456,7 +459,7 @@ function openInboxBubble(){
     later.onclick=()=>close();
     decline.onclick=()=>{
       why="";
-      answered(cur, "Declined: {TITLE}", ()=>{}, async ()=>{ inboxItems=inboxItems.filter(x=>x.id!==cur.id); await shareDropItem(cur.id); });
+      answered(cur, "Declined: {TITLE}", ()=>{}, async ()=>{ keepDeclined(cur.id); inboxItems=inboxItems.filter(x=>x.id!==cur.id); await shareDropItem(cur.id); });
       renderItem();
     };
     keep.onclick=async ()=>{
@@ -535,7 +538,9 @@ function refreshShareInbox(){
   shareInboxList().then(r=>{
     inboxLoading=false;
     if(!r || !r.ok || !Array.isArray(r.items)) return;
-    inboxItems=r.items.slice();
+    const no=declined();
+    inboxItems=r.items.filter(x=>no.indexOf(x.id)<0);
+    r.items.filter(x=>no.indexOf(x.id)>=0).forEach(x=>shareDropItem(x.id));
     paintShareMark();
     hooks.render();
     scheduleInboxOpen();

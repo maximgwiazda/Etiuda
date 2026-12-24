@@ -167,7 +167,6 @@ function deckSettle(drawn, made){
   if(deckHeard(ms).fade) deckFade();
 }
 /* Scroll only picks up a deck that has just entered the band. One already measured stays as it is. */
-let deckApproachRaf=0;
 function deckApproach(){
   if(!list||typeof IntersectionObserver==="function") return;
   const todo=[];
@@ -177,7 +176,6 @@ function deckApproach(){
   });
   deckMeasure(todo);
 }
-function deckLaterApproach(){ if(!deckApproachRaf) deckApproachRaf=requestAnimationFrame(()=>{ deckApproachRaf=0; deckApproach(); }); }
 
 function deckMarkLive(){
   if(deckKbdCard) return true;

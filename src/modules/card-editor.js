@@ -8,6 +8,7 @@ import { closeModal, dismissModal, syncCornerClass, edAlreadyOpen, edBringNode, 
 import { edpIcon, edPanelHtml, edPanelWire, edPanelDraw, edPanelSaved, edPanelShow, edPanelMiss, edPanelUnmiss } from "./ed-panel.js";
 import { meSplit, meTextHtml, wireMeText } from "./me-text.js";
 import { edLangName, edLangTab, edOpenLang, edMarkTabs } from "./ed-words.js";
+import { foldAccents } from "./words.js";
 import { afterPaint } from "./motion.js";
 import { intentNavName } from "./intent-text.js";
 import { langTabs, langPane, langFieldId, langFocus } from "./lang-tabs.js";
@@ -150,11 +151,11 @@ function syncMeIntentPick(root){
 function meFindScenario(root){
   const box=edScopeEl(root, "meIntents"), find=edScopeEl(root, "meFindScn");
   if(!box || !find) return;
-  const q=String(find.value||"").trim().toLowerCase();
+  const q=foldAccents(String(find.value||"").trim());
   let shownRows=0;
   box.querySelectorAll(".me-tick").forEach(row=>{
     const name=row.querySelector(".ip-t");
-    row.hidden=!!q && !String(name ? name.textContent : "").toLowerCase().includes(q);
+    row.hidden=!!q && !foldAccents(name ? name.textContent : "").includes(q);
     if(!row.hidden) shownRows++;
   });
   const none=edScopeEl(root, "meNoScn");
@@ -691,5 +692,6 @@ export {
   openCardEditor,
   syncAddFab,
   ensureCustomCat,
-  hideCard
+  hideCard,
+  meFindScenario
 };

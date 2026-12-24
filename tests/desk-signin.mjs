@@ -87,7 +87,7 @@ function decl(src, start) {
   return src.slice(at + 1, end + 2);
 }
 /* signin.json's one reader, which signinState and the clock both go through, with the read of a held file under it. */
-const FILE_NOW = ["const RENAME_BUSY =", "const RENAME_WAIT_MS =", "function readOwn(", "function signinFileNow("].map(d => decl(MAIN, d)).join("\n") + "\nlet readTries = 1, signinTextKept;\n";
+const FILE_NOW = ["const RENAME_BUSY =", "const RENAME_WAIT_MS =", "const READ_SHORT =", "const DAMAGED_TRIES =", "const stuckDamaged =", "function readOwn(", "function readWaits(", "function ownToSetAside(", "function setDamagedAside(", "function signinFileNow("].map(d => decl(MAIN, d)).join("\n") + "\nlet readTries = 1, signinTextKept;\n";
 /* THE ROOT A CERTIFICATE TRACES TO (ds22): the slice is given a root of this run's own in NOTE_ROOT's place, so a certificate signed
    here under its delegation is a genuine one; ds22d holds the shipped NOTE_ROOT to the relay's ROOT_PUB. */
 const ROOT_KEY = crypto.generateKeyPairSync("ed25519"), SERVICE_KEY = crypto.generateKeyPairSync("ed25519");
@@ -1093,7 +1093,7 @@ function loadDoor(s, st, swap) {
       if (st.steps) st.steps.push({ wrote: at, text: t });
       return t;
     },
-    fs: { readFileSync: p => { if (!st.files.has(p)) throw new Error("ENOENT"); return st.files.get(p); } }, path,
+    fs: { readFileSync: p => { if (!st.files.has(p)) throw Object.assign(new Error("ENOENT"), { code: "ENOENT" }); return st.files.get(p); } }, path,
     Date: { now: () => NOW }, console: { error() {} }, signinDoorAddressOk: st.addressOk || s.signinDoorAddressOk, signinRevokedHas: s.signinRevokedHas,
     signinCertEarly: s.signinCertEarly, SIGNIN_DESK_PACKED: st.packed === undefined ? true : st.packed, signinSeatRenew: st.renew,
     teamPins: st.pins || {}, teamRoster: st.roster || {}, newestEpoch: t => (st.epochs && st.epochs[t]) || 0, deskBranch: { sign: { pub: DESK_KEY } },
@@ -4716,7 +4716,7 @@ function clockWire(s, st, swap) {
     "signinClockObserve", "signinClockText", "setInterval", "net", "tellSignin", "writeReplacing", "signinFileMarkText", "signinFileText", "signinSign", "console",
     "signinClockStart", "setTimeout", "signinStopArm", "signinResumeRenew"];
   const vals = [() => ({ held: st.held }), () => (st.key === null ? null : { key: st.key || DESK_KEY }), { now: () => st.wall }, { now: () => st.mono }, path, { getPath: () => "/ud" },
-    { statSync: () => { if (st.file === null) throw new Error("ENOENT"); return { size: st.file.length }; }, readFileSync: () => st.file },
+    { statSync: () => { if (st.file === null) throw Object.assign(new Error("ENOENT"), { code: "ENOENT" }); return { size: st.file.length }; }, readFileSync: () => st.file },
     "signin.json", s.SIGNIN_FILE_MAX, s.signinClockRead, s.signinClockObserve, s.signinClockText,
     (fn, ms) => { st.ticks.push({ fn, ms }); return { unref() { st.unrefs++; } }; }, { isOnline: () => st.online }, () => { st.tells++; },
     (f, t) => { st.file = t; st.writes++; }, s.signinFileMarkText, s.signinFileText, signWith(signKey), { error: () => {}, log: () => {} },
@@ -5053,7 +5053,7 @@ function stopWire(s, st, swap) {
     "signinClockObserve", "signinClockText", "setInterval", "net", "tellSignin", "writeReplacing", "signinFileMarkText", "signinFileText", "signinSign", "console",
     "signinClockStart", "setTimeout", "clearTimeout", "signinWorksOf", "signinOffered", "signinRenewNow", "require"];
   const vals = [() => ({ held: st.held }), () => ({ key: DESK_KEY }), st.clock || Date, st.mono || performance, path, { getPath: () => "/ud", isReady: () => st.ready === true },
-    { statSync: () => { throw new Error("ENOENT"); }, readFileSync: () => "" }, "signin.json", s.SIGNIN_FILE_MAX, s.signinClockRead, s.signinClockObserve, s.signinClockText,
+    { statSync: () => { throw Object.assign(new Error("ENOENT"), { code: "ENOENT" }); }, readFileSync: () => "" }, "signin.json", s.SIGNIN_FILE_MAX, s.signinClockRead, s.signinClockObserve, s.signinClockText,
     () => ({ unref() {} }), { isOnline: () => true }, () => { st.told.push({ at: Date.now(), view: st.view() }); },
     () => {}, s.signinFileMarkText, s.signinFileText, signWith(signKey), { error: () => {}, log: () => {} },
     s.signinClockStart, st.setTimeout || setTimeout, st.clearTimeout || clearTimeout, s.signinWorksOf, () => st.offered || [MS],
@@ -5294,7 +5294,7 @@ CASES.noProvider = (s, swap) => {
   /* signinState over a build's table `base`, machine policy pinning it to `pinned`; signinOffered the section's own over the table given. */
   const registered = (base, pinned) => new Function("fs", "path", "app", "SIGNIN_FILE", "SIGNIN_FILE_MAX", "signinFileRead", "SIGNIN_DESK_PACKED", "signinIdentity", "signinFileHeld",
     "managedPolicy", "signinPinTable", "signinOffered", "BASE", "let signinStore, SIGNIN_PROVIDERS = BASE, signinTableBase, signinPinStamp = \"\";\n" + text + "\nreturn signinState();")(
-      { statSync: () => { throw new Error("ENOENT"); } }, path, { getPath: () => "/ud" }, "signin.json", s.SIGNIN_FILE_MAX, s.signinFileRead, true,
+      { statSync: () => { throw Object.assign(new Error("ENOENT"), { code: "ENOENT" }); } }, path, { getPath: () => "/ud" }, "signin.json", s.SIGNIN_FILE_MAX, s.signinFileRead, true,
       () => ({ key: DESK_KEY }), s.signinFileHeld, () => ({ any: true, managed: true }), () => pinned, t => s.signinOffered(t, {}), base).registered;
   return v.works === false && v.registered === false && v.until === held.cert.until && preview.works === false && s.signinWorksOf(held, [], DESK_KEY, NOW + 1) === false
     && s.signinWorksOf(held, [MS], DESK_KEY, NOW + 1) === true && !timers.some(ms => ms > 0) && nst.renews === 0 && nst.held === held && !!held.cert
@@ -5686,7 +5686,7 @@ CASES.doorRule = async (s, page, kdSwap) => {
     const fsEl = { hidden: true, innerHTML: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, contains: () => false, querySelector: () => null };
     globalThis.document = { body: { classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) } },
       activeElement: null, querySelector: sel => (sel === "#firstSignin" ? fsEl : null) };
-    globalThis.window = { E_HOST: { catalogFolderPolicy: "C:\\Policy\\Team", signinState: () => cur } };
+    globalThis.window = { E_HOST: { signinState: () => cur } };
     /* A host, before any view is read: not due. */
     const hostNoView = pg.firstSigninDue() === false;
     pg.signinNow();
