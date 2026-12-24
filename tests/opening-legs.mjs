@@ -399,10 +399,11 @@ async function blendRun(browser, decoder, theme, press, when) {
 /* THE BAND AND THE MARK FROM THE FIRST FRAME TO THE LAST, in device pixels: the browser itself runs at the display scale
    (an emulated scale is resampled in the screencast), so each scale is a browser of its own. The band is read down one
    column left of the tile, every row of it and none below; the last frame is what each is held to. The
-   mark turns, so it is its centre and its spread that are held, from the first frame after the flight's end. */
+   mark turns, so it is its centre and its spread that are held, from the first frame after the flight's end: its weight wanders by a
+   quarter of a pixel in two seconds of turning, and no frame steps by more than a part of that. */
 const HOLD_SCALES = [1, 1.25, 1.5, 1.1, 1.375];
 const DOOR_SCALES = [...new Set([0.75, 0.9, 1, 1.25].flatMap(size => [1, 1.25, 1.5].map(display => size * display)))];
-const HOLD_LEVELS = 6, HOLD_PLACE = 0.2, HOLD_SIZE = 0.015, HOLD_FRAMES = 15;
+const HOLD_LEVELS = 6, HOLD_PLACE = 0.3, HOLD_STEP = 0.15, HOLD_SIZE = 0.015, HOLD_FRAMES = 15;
 const SAMPLE = fs.readFileSync(path.join(ROOT, "shell", "sample-catalog.ec"), "utf8");
 const DOOR_OUT = { offered: ["microsoft", "google"], signedIn: "", works: false, registered: true, online: true, reached: true };
 const DOOR_IN = { offered: ["microsoft", "google"], signedIn: "microsoft", seat: "held", works: true, registered: true, online: true, reached: true };
@@ -496,7 +497,8 @@ async function holdRun(browser, decoder, scale, theme, catalog, door, sheet) {
   const rows = [];
   for (const f of frames.filter(f => f.t >= landing - 30)) rows.push(Object.assign({ t: Math.round(f.t - landing) }, await read(f.data)));
   if (rows.length < HOLD_FRAMES || !rows.length || rows[0].t > 10) why.push(rows.length + " frames read, the first at " + (rows.length ? rows[0].t : "none") + " ms");
-  const last = rows[rows.length - 1], worst = { band: 0, row: -1, place: 0, size: 0 };
+  const last = rows[rows.length - 1], worst = { band: 0, row: -1, place: 0, step: 0, size: 0 };
+  rows.forEach((m, i) => { if (i) worst.step = Math.max(worst.step, Math.hypot(m.cx - rows[i - 1].cx, m.cy - rows[i - 1].cy)); });
   for (const m of rows) {
     m.col.forEach((v, i) => { const e = Math.abs(v - last.col[i]); if (e > worst.band) { worst.band = e; worst.row = Math.floor(i / 3); worst.at = m.t; } });
     worst.place = Math.max(worst.place, Math.hypot(m.cx - last.cx, m.cy - last.cy));
@@ -504,8 +506,9 @@ async function holdRun(browser, decoder, scale, theme, catalog, door, sheet) {
   }
   if (worst.band > (door ? DOOR_LEVELS : HOLD_LEVELS)) why.push("the band's row " + worst.row + " of " + last.col.length / 3 + " changes by " + worst.band + " levels at " + worst.at + " ms");
   if (worst.place > HOLD_PLACE) why.push("the mark moves by " + worst.place.toFixed(2) + " px");
+  if (worst.step > HOLD_STEP) why.push("the mark steps by " + worst.step.toFixed(2) + " px in a frame");
   if (worst.size > HOLD_SIZE) why.push("the mark's size changes by " + (100 * worst.size).toFixed(1) + " per cent");
-  return { why, said: "band " + worst.band + " levels, mark " + worst.place.toFixed(2) + " px and " + (100 * worst.size).toFixed(1) + " per cent over " + rows.length + " frames" };
+  return { why, said: "band " + worst.band + " levels, mark " + worst.place.toFixed(2) + " px, " + worst.step.toFixed(2) + " a frame, and " + (100 * worst.size).toFixed(1) + " per cent over " + rows.length + " frames" };
 }
 
 /* THE NAME IN TWO TONES. The strip prices the name's width (shed.js), so the split may cost it no more than the unit a run is laid out in:
