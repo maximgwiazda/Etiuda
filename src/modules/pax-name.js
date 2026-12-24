@@ -36,6 +36,7 @@ function formatPaxName(raw){
   const oneCase=w=>w===w.toUpperCase() || w===w.toLowerCase();
   const whole=oneCase(words.join(" "));
   return words.map(w=>{
+    if(w==="p.") return w;
     if(pair && /^(?:and|i|oraz|und)$/i.test(w)) return w.toLowerCase();
     if(/^(ii|iii|iv)$/i.test(w)) return w.toUpperCase();
     if(!whole && (!oneCase(w) || (w===w.toLowerCase() && (PAX_PARTICLE.test(w) || w==="y")))) return w;
@@ -90,4 +91,10 @@ function paxUntitled(name){
   const words=String(name||"").split(" ");
   return words.length>1 && PAX_TITLE.test(words[0]) ? words.slice(1).join(" ") : String(name||"");
 }
-export { formatPaxName, paxFirstName, paxSurname, paxTitleGender, paxUntitled };
+/* The name without the Pan, Pani, Mr, Ms or "p." it was typed with, and whether it is a name of two, kept as it is. */
+function paxSaidOff(name){
+  const words=String(name||"").split(" ");
+  return words.length>1 && (words[0]==="p." || PAX_FEMALE.test(words[0]) || PAX_MALE.test(words[0])) ? words.slice(1).join(" ") : String(name||"");
+}
+function paxCouple(name){ return PAX_PAIR.test(String(name||"")); }
+export { formatPaxName, paxCouple, paxFirstName, paxSaidOff, paxSurname, paxTitleGender, paxUntitled };

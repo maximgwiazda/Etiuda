@@ -7429,12 +7429,23 @@ What is typed here stays in this browser.`;
     if (primary && own(primary)) return w[primary];
     return own("en") ? w.en : "";
   }
+  var VAR_TITLED_RE = /(\{GENDER:[^{}]*\}|[\p{L}.]+)([^\S\r\n]+)\{@(first|first-voc|first-gen|surname|name)\}/gu;
+  var VAR_TITLE_WORD = /^(?:(?:mr|mrs|ms|mx|miss|dr|prof|sir|madam|pan|pana|panu|panem|panie|pani|panią|panna|herr|frau)\.?|p\.)$/i;
+  function varIsTitle(word) {
+    const choice = /^\{GENDER:([^{}]*)\}$/.exec(word);
+    return (choice ? choice[1].split("|") : [word]).some((w) => VAR_TITLE_WORD.test(w.trim()));
+  }
   function varFillWords(s, F) {
-    return varText(s).replace(VAR_WORD_RE, (raw, k) => {
+    const word = (raw, k) => {
       if ((k === "first-voc" || k === "first-gen") && nameGender(F && F.first, F && F.lang) === "n") return varText(F && F.first);
       const f = Object.prototype.hasOwnProperty.call(VAR_WORD_FACT, k) ? VAR_WORD_FACT[k] : null;
       return f ? varText(F[f]) : raw;
-    });
+    };
+    return varText(s).replace(VAR_TITLED_RE, (raw, title, gap2, k) => {
+      if (!F || !F.untitled || !varIsTitle(title)) return raw;
+      if (F.couple) return varText(k === "name" ? F.name : F.firstVoc);
+      return title + gap2 + F.untitled(word("{@" + k + "}", k));
+    }).replace(VAR_WORD_RE, word);
   }
   var VAR_NAME_VARS = ["PAX", "NAME", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE"];
   var VAR_ADDRESSING = ["PAX", "NAME_VOCATIVE"];
@@ -14494,6 +14505,7 @@ What is typed here stays in this browser.`;
     const oneCase = (w) => w === w.toUpperCase() || w === w.toLowerCase();
     const whole = oneCase(words.join(" "));
     return words.map((w) => {
+      if (w === "p.") return w;
       if (pair && /^(?:and|i|oraz|und)$/i.test(w)) return w.toLowerCase();
       if (/^(ii|iii|iv)$/i.test(w)) return w.toUpperCase();
       if (!whole && (!oneCase(w) || w === w.toLowerCase() && (PAX_PARTICLE.test(w) || w === "y"))) return w;
@@ -14540,6 +14552,13 @@ What is typed here stays in this browser.`;
   function paxUntitled(name) {
     const words = String(name || "").split(" ");
     return words.length > 1 && PAX_TITLE.test(words[0]) ? words.slice(1).join(" ") : String(name || "");
+  }
+  function paxSaidOff(name) {
+    const words = String(name || "").split(" ");
+    return words.length > 1 && (words[0] === "p." || PAX_FEMALE.test(words[0]) || PAX_MALE.test(words[0])) ? words.slice(1).join(" ") : String(name || "");
+  }
+  function paxCouple(name) {
+    return PAX_PAIR.test(String(name || ""));
   }
 
   // src/modules/card-intent.js
@@ -18110,7 +18129,16 @@ What is typed here stays in this browser.`;
     const first = L === "pl" && typed2 ? plFirstName(typed2, gender) : typed2;
     const firstVoc = L === "pl" && first ? plVocative(first, gender) : first;
     const firstGen = L === "pl" && first ? plGenitive(first, gender) : first;
-    return { name: full, first, surname, surnameOr: surname || firstVoc, firstVoc, firstGen };
+    return {
+      name: full,
+      first,
+      surname,
+      surnameOr: surname || firstVoc,
+      firstVoc,
+      firstGen,
+      couple: paxCouple(typed2),
+      untitled: paxSaidOff
+    };
   }
   function varFacts(m, L, X) {
     const a = agentParts(X.agent), c = X.clock;
