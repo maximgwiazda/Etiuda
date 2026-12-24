@@ -8451,6 +8451,7 @@ What is typed here stays in this browser.`;
     putOverride: () => putOverride,
     reorderMacroBlocks: () => reorderMacroBlocks,
     reverseBlockIndex: () => reverseBlockIndex,
+    rewordAwaited: () => rewordAwaited,
     rewordConv: () => rewordConv,
     rewordHand: () => rewordHand,
     rewordHeld: () => rewordHeld,
@@ -13997,6 +13998,13 @@ What is typed here stays in this browser.`;
   function rewordHeld(conv) {
     return [...rwKept.keys(), ...rwRuns.keys()].some((k) => k.startsWith(conv + "\n"));
   }
+  function rewordAwaited(conv) {
+    const mine = (k) => k.startsWith(conv + "\n");
+    return [...rwRuns].some(([k, run]) => mine(k) && run.state === "wait") || [...rwKept].some(([k, r]) => {
+      const m = mine(k) && findCard(k.split("\n")[1]);
+      return !!m && r.at === eLayer() && cardText(m, "body", r.L) === r.from;
+    });
+  }
   var rewordN = 0;
   function rewordKeep(id, r, conv) {
     rwKept.set(rwAt(id, conv, r.L), Object.assign({}, r, { n: ++rewordN }));
@@ -16800,7 +16808,7 @@ What is typed here stays in this browser.`;
     const list2 = $("#tabsListMenu");
     if (editingTabId != null || list2 && !list2.hidden) return false;
     snapshotActiveTab();
-    return !tabs.some(tabHasWork);
+    return !tabs.some((tb) => tabHasWork(tb) || rewordAwaited(tb.conv));
   }
   function closeAllTabs() {
     snapshotActiveTab();

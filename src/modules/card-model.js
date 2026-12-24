@@ -59,6 +59,12 @@ function rewordConv(){ return rwHand; }
 const rwAt=(id,conv,L)=>(conv===undefined ? rwHand : conv)+"\n"+id+"\n"+(L===undefined ? cardLang(findCard(id)) : L);
 const REWORDED={ get:(id,L)=>rwKept.size ? rwKept.get(rwAt(id,undefined,L)) : undefined, delete:(id,L)=>rwKept.delete(rwAt(id,undefined,L)) };
 function rewordHeld(conv){ return [...rwKept.keys(), ...rwRuns.keys()].some(k=>k.startsWith(conv+"\n")); }
+/* Whether `conv` holds a paraphrase the person can still use: a request waited for, or a result its card still shows. */
+function rewordAwaited(conv){
+  const mine=k=>k.startsWith(conv+"\n");
+  return [...rwRuns].some(([k,run])=>mine(k) && run.state==="wait")
+    || [...rwKept].some(([k,r])=>{ const m=mine(k) && findCard(k.split("\n")[1]); return !!m && r.at===eLayer() && cardText(m,"body",r.L)===r.from; });
+}
 /* Each rewording and request numbered as it is kept, so the card pool's signature moves with it (rewordSig) and a kept node is redrawn. */
 let rewordN=0;
 function rewordKeep(id,r,conv){ rwKept.set(rwAt(id,conv,r.L), Object.assign({}, r, {n:++rewordN})); }
@@ -217,6 +223,7 @@ export {
   rewordHand,
   rewordConv,
   rewordHeld,
+  rewordAwaited,
   findCard,
   baseCard,
   cardText,

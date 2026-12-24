@@ -1,6 +1,6 @@
 import { CATS, CONTENT_LANGS, intentCount } from "./content-model.js";
 import { intentIdAt, intentIdxOfId, intentIsAway } from "./intent-id.js";
-import { findCard, rewordHand, rewordHeld } from "./card-model.js";
+import { findCard, rewordAwaited, rewordHand, rewordHeld } from "./card-model.js";
 import { applyCut, cutSides } from "./cut-text.js";
 import { ICON_TAB_X, ICON_TAB_ADD } from "./icons.js";
 import { mgReduceMotion, E_EASE, dismissNode } from "./motion.js";
@@ -909,7 +909,7 @@ function tabHasWork(tb){
     || String(tb.customName||"").trim() || (Array.isArray(tb.path)&&tb.path.length) || (Array.isArray(tb.log)&&tb.log.length));
 }
 /* BETWEEN CONVERSATIONS, for a change the desk makes on its own: no conversation holds work (tabHasWork, the test closing the
-   window asks by), no screen is in front, and no dialog or editor is open, a minimised one included. */
+   window asks by) or a paraphrase still to be used, no screen is in front, and no dialog or editor is open, a minimised one included. */
 function betweenConversations(){
   if(screenOn) return false;
   if(modalEl && !modalEl.hidden) return false; /* plant:gap-no-editor */
@@ -917,7 +917,7 @@ function betweenConversations(){
   const list=$("#tabsListMenu");
   if(editingTabId!=null || (list && !list.hidden)) return false; /* plant:gap-no-rename */
   snapshotActiveTab();
-  return !tabs.some(tabHasWork); /* plant:gap-no-work */
+  return !tabs.some(tb=>tabHasWork(tb) || rewordAwaited(tb.conv)); /* plant:gap-no-work */
 }
 /* One blank tab is what "all closed" means - the same end state closing the last tab
    already produces, and it keeps that tab's id so the strip does not blink. */
