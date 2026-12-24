@@ -14,7 +14,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const { rowStand } = require("./store-keys-stand.cjs"); /* the person's row at the licence service, every computer's the same */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-sync-"));
-const EXPECTED = 106;
+const EXPECTED = 108;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -154,6 +154,7 @@ function computer(world, label) {
       /* The catalog files that are the shipped sample byte for byte, as the shell judges them (shell/main.js isTheSample). */
       pristine: () => Object.keys(desk.files).filter(n => desk.files[n] === SAMPLE).map(n => "f:" + n),
       /* What the desk refuses to take (desk.refuse) is answered as not put in place, as the shell answers a failed write or patch. */
+      copyOf: k => (desk.lost ? null : kept.filter(c => c.item === k.item && c.by === k.by && c.t === k.t).pop() || null),
       apply: (patch, copies) => {
         const failed = [];
         for (const item of Object.keys(patch)) {
@@ -295,6 +296,52 @@ async function main() {
       && !a.sync().state().kept.length && !b.sync().state().kept.length;
     const ok = shared && kept && newerInPlace && oneSide && later && chosen;
     return { ok, detail: brief({ shared, kept, newerInPlace, oneSide, later, chosen, a: [here(a, C1), a.desk.files[F]], b: [here(b, C1), b.desk.files[F]], keptA: a.kept.length, keptB: b.kept.length }) };
+  }
+  /* C8k: the version a conflict kept is taken by its record, the one it replaces kept in its place, so it can be taken back. */
+  async function conflictOn(name) {
+    const { w, a, b } = await twoOn(name);
+    const C1 = "k:e3f9a1~Pack#edits/c1", L = "e3f9a1~Pack";
+    a.desk.keys[L] = JSON.stringify({ edits: { c1: "first" } });
+    await settle(a, b);
+    a.down.on = true; b.down.on = true;
+    w.R.clock.now += MIN;
+    a.desk.keys[L] = JSON.stringify({ edits: { c1: "older" } });
+    a.edit();
+    w.R.clock.now += MIN;
+    b.desk.keys[L] = JSON.stringify({ edits: { c1: "newer" } });
+    b.edit();
+    a.down.on = false; b.down.on = false;
+    await settle(a, b);
+    const here = c => JSON.parse(c.desk.keys[L]).edits.c1;
+    const rows = () => a.sync().versions().map(v => [v.item === C1, JSON.parse(v.value)]);
+    const press = async v => { w.R.clock.now += MIN; const took = !!v && a.sync().other(v.item, v.by, v.t); await settle(a, b); return took; };
+    return { w, a, b, L, here, rows, press };
+  }
+  async function takeScene() {
+    const { a, b, here, rows, press } = await conflictOn("c8k");
+    const start = { a: here(a), b: here(b), rows: rows() };
+    const first = a.sync().versions()[0], took = await press(first);
+    const taken = { took, a: here(a), b: here(b), rows: rows() };
+    const again = await press(a.sync().versions()[0]);
+    const back = { again, a: here(a), b: here(b), rows: rows() };
+    const want = (x, y) => JSON.stringify([x, y]);
+    const ok = want(start.a, start.b) === want("newer", "newer") && JSON.stringify(start.rows) === '[[true,"older"]]'
+      && taken.took && want(taken.a, taken.b) === want("older", "older") && JSON.stringify(taken.rows) === '[[true,"newer"]]'
+      && back.again && want(back.a, back.b) === want("newer", "newer") && JSON.stringify(back.rows) === '[[true,"older"]]';
+    return { ok, detail: brief({ start, taken, back }) };
+  }
+  /* A copy gone offers nothing; a reply written again since the notice keeps the new words, whatever is pressed. */
+  async function staleScene() {
+    const { w, a, b, L, here, rows, press } = await conflictOn("c8l");
+    const v = a.sync().versions()[0];
+    a.desk.lost = true;
+    const gone = { rows: rows().length, took: await press(v), a: here(a) };
+    a.desk.lost = false;
+    w.R.clock.now += MIN;
+    a.desk.keys[L] = JSON.stringify({ edits: { c1: "written since" } });
+    const late = { took: await press(v), a: here(a), b: here(b), rows: rows().length };
+    const ok = !!v && gone.rows === 0 && !gone.took && gone.a === "newer" && !late.took && late.a === "written since" && late.b === "written since" && late.rows === 0;
+    return { ok, detail: brief({ gone, late }) };
   }
   /* C8f: two computers offline change different cards of one catalog's layer, and one adds a card of its own: every change stands on both,
      the layer whole, and no version is kept, since no card was changed on both. */
@@ -1158,6 +1205,8 @@ async function main() {
     ["S1", followsScene, "a setting, an edit over a catalog and a catalog file changed on one computer reach the other through the relay, nothing of them in the clear"],
     ["C7", staysScene, "a team key, a team mirror's file, a sign-in token and the desk's identity key on the desk reach neither the computer's place, nor the relay, nor the folder's file"],
     ["C8", bothScene, "the same edit and catalog changed on two computers offline: the later write in place on both and the earlier kept aside on both; one side's change and a setting's later write merge without a copy; a version chosen by its value alone is put in place and stands on both"],
+    ["C8k", takeScene, "the version kept of a reply is taken by its record and stands on both computers, and the one it replaced is kept in its place, so a second press takes it back"],
+    ["C8l", staleScene, "a kept version whose copy is gone is not offered, and one whose reply was written again since leaves the new words"],
     ["C8f", fieldsScene, "different cards of one catalog changed on two computers offline, and a card added on one: every change stands on both and no version is kept"],
     ["C8h", hiddenScene, "a different card hidden on each computer offline: both end hidden on both with no version kept, and a card shown again on one is shown again on both"],
     ["C8o", ownScene, "an own card added on each computer offline: both kept on both with no version kept, and one deleted on one is gone from both"],
@@ -1240,7 +1289,7 @@ async function main() {
     ["one item added", "C7", swap("return SETTINGS.indexOf(s.slice(2)) >= 0 || LAYER_RE.test(s.slice(2)); /* plant:follows */", "return SETTINGS.indexOf(s.slice(2)) >= 0 || LAYER_RE.test(s.slice(2)) || s === \"k:eTeamKeys\"; /* plant:follows */"), "a team's keys follow"],
     ["later stands", "C8", swap("const stay = top.reduce(", "const stay = mine && top.some(e => same(e, mine)) ? mine : top.reduce("), "each computer keeps its own in place, so where its own was the earlier the newer change is not in use"],
     ["own unkept", "C8", swap(" ? ownOf(e, item) : valueOf(e, item); /* plant:keep-own */", " ? undefined : valueOf(e, item); /* plant:keep-own */"), "a computer's own earlier version not kept aside where the later one replaces it"],
-    ["choice unapplied", "C8", swap("const failed = o.apply(key ? { [\"k:\" + key]: layerText(after, key) } : { [item]: value }, []); /* plant:choose-applied */", "const failed = []; /* plant:choose-applied */"), "a choice recorded without its value put in place, so the version that stood is read as a newer change"],
+    ["choice unapplied", "C8", swap("const failed = o.apply(key ? { [\"k:\" + key]: layerText(after, key) } : { [item]: value }, replaced ? [replaced] : []); /* plant:choose-applied */", "const failed = []; /* plant:choose-applied */"), "a choice recorded without its value put in place, so the version that stood is read as a newer change"],
     ["last-write-wins", "C8", swap("if (isSetting(item)) top = [", "if (true) top = ["), "a conflict is settled by the later write, the earlier version lost"],
     ["keep-both", "C8", lift("keep-both"), "the other side of a conflict is not kept"],
     ["whole keys", "C8f", swap("const parts = LAYER_RE.test(k) ? fieldsOf(v) : null; /* plant:fields */", "const parts = null; /* plant:fields */"), "a layer merged as one item, so two cards changed on two computers are a conflict"],

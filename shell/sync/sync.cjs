@@ -205,8 +205,9 @@ function mergeOnce(o) {
   const me = o.me, now = Math.floor(o.now), local = o.local || {}, held = Array.isArray(o.held) ? o.held : [];
   const ledger = Object.assign({}, (o.state && o.state.ledger) || {});
   let kept = ((o.state && o.state.kept) || []).slice();
-  /* A version kept for the person is let go once a later one stands over it, chosen on another computer. */
-  const settled = (item, win, tops) => { kept = kept.filter(k => k.item !== item || !(tops || [win]).some(e => over(e, Object.assign({ seen: {} }, k)))); };
+  /* A version kept for the person is let go once a later one stands over it, chosen on another computer; one a choice here put out of
+     use (`since`, that choice's time), once something stands over the choice. */
+  const settled = (item, win, tops) => { kept = kept.filter(k => k.item !== item || !(tops || [win]).some(e => over(e, k.since ? { by: me, t: k.since } : k))); };
   const patch = {}, copies = [];
   /* A computer that has never synced joining a store it did not make (state.join, set when it adopted the store: not made here, another
      computer listed): what it held before counts as older than anything they wrote, so a setting gives way to the store's; and the shipped
@@ -837,17 +838,48 @@ function createStoreSync(o) {
   }
   /* A version chosen (resolve, above) is put in place before it is recorded, so the next merge does not read the one that stood as a newer
      change; where the desk could not put it in place nothing is recorded. A layer field goes in as its whole key, as a merge's patch does. */
-  function choose(item, value) {
+  function choose(item, value, replaced) {
     const local = o.local();
     if (!local || !follows(item)) return false;
     const key = layerOf(item), after = Object.assign({}, local);
     if (value === null) delete after[item]; else after[item] = value;
-    const failed = o.apply(key ? { ["k:" + key]: layerText(after, key) } : { [item]: value }, []); /* plant:choose-applied */
+    const failed = o.apply(key ? { ["k:" + key]: layerText(after, key) } : { [item]: value }, replaced ? [replaced] : []); /* plant:choose-applied */
     if (Array.isArray(failed) && failed.length) return false;
     state = Object.assign({ rt: state.rt }, resolve(state, o.me.id, item, value, o.now()));
+    if (replaced) state.kept = state.kept.concat({ item, by: replaced.by, t: replaced.t, h: replaced.h, since: state.ledger[item].t });
     o.save(state);
     merge();
     return true;
+  }
+  /* The value of a version kept, read from its copy (o.copyOf), or undefined where the copy is gone, unreadable or another version's. */
+  function keptValue(k) {
+    let j = null;
+    try { j = o.copyOf(k); } catch { return undefined; }
+    if (!plain(j) || j.item !== k.item) return undefined;
+    if (k.h === null) return j.value === null ? null : undefined;
+    return typeof j.value === "string" && sha(j.value) === k.h ? j.value : undefined;
+  }
+  /* The versions kept that the person has not seen off, the latest of each item: {item, by, t, value}, a catalog's text left out. */
+  function versions() {
+    const out = new Map();
+    for (const k of state.kept) {
+      if (k.opened || (out.has(k.item) && out.get(k.item).t > k.t)) continue;
+      const value = keptValue(k);
+      if (value !== undefined) out.set(k.item, { item: k.item, by: k.by, t: k.t, value: k.item.startsWith("f:") ? null : value });
+    }
+    return [...out.values()].sort((a, b) => (a.item < b.item ? -1 : 1));
+  }
+  /* The person takes a kept version: it is chosen over the one in use, which is kept in its place, so taking that one goes back. False
+     where the version has been let go, its copy does not read, or nothing could be put in place. */
+  function other(item, by, t) {
+    merge(); /* an edit made here a moment ago is recorded first, and lets go a version it stands over */
+    const k = state.kept.find(x => x.item === item && x.by === by && x.t === t);
+    const value = k ? keptValue(k) : undefined;
+    const local = value === undefined ? null : o.local();
+    if (!local || (typeof o.held === "function" && heldBy(o.held(), item))) return false;
+    const now = has(local, item) ? local[item] : null, h = now === null ? null : sha(now), e = state.ledger[item];
+    const was = e && e.h === h ? e : { by: o.me.id, t: Math.floor(o.now()) - 1 };
+    return choose(item, value, { item, by: was.by, t: was.t, h, value: now });
   }
   /* What a merge took from another computer and put on the desk, written over since by the page from a copy that never held it: each
      item's entry stands again as it stood before the take (`pre` {item: entry, or null for none}), so the next merge takes it again
@@ -888,7 +920,7 @@ function createStoreSync(o) {
     o.save(state);
     return true;
   }
-  return { turn, merge, stop, unsent, send, state: () => state, channel: () => ch, running: () => !!ch, ledgered: () => !!state.rt && Object.keys(state.ledger).length > 0, resolve: choose, opened, untake, seated, carried };
+  return { turn, merge, stop, unsent, send, state: () => state, channel: () => ch, running: () => !!ch, ledgered: () => !!state.rt && Object.keys(state.ledger).length > 0, resolve: choose, versions, other, opened, untake, seated, carried };
 }
 
 module.exports = { SYNC_NAME, SYNC_KIND, SETTINGS, LAYER_RE, CATALOG_RE, CATALOG_MAX, follows, isSetting, fileRel, syncRel, localItems, keyItems, restoredOf, createDeskBridge, syncRead, syncText,
