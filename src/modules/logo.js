@@ -18,6 +18,10 @@
   const LINES_STILL = 200, LINES_TURN = Mark.LINES_FROM, CROSS_FROM = 3 * LINES_TURN;
   const TURN_RATE = 2 * Math.PI * 0.007, MAX_STEP = 1 / 30, PAINT_MS = 50, BOX = 100;
   const SLOW_MS = 35, SLOW_FRAMES = 8;
+  /* Under a pixel wide, on a mark of 212, all its lines pale at once on a computer without a graphics side. So the flight's pass by
+     shares, from LINES_MORE to LINES_LEAST, to one larger picture of them laid to size, drawn again only when it is PICTURE_MOST times
+     the mark or the mark has turned by PICTURE_TURN: drawn so large in every frame, they cost such a computer a third of its frames. */
+  const LINES_LEAST = 220, LINES_MORE = 300, PICTURE = 2, PICTURE_MOST = 3, PICTURE_TURN = 0.01;
 
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const onDark = () => document.documentElement.getAttribute("data-theme") === "dark";
@@ -147,36 +151,61 @@
       pixel a point, for good. */
   function flightMark(program) {
     const one = document.createElement("canvas").getContext("2d"), sum = document.createElement("canvas").getContext("2d");
+    const picture = document.createElement("canvas").getContext("2d");
+    let was = 0, shrinks = false, pictured = null;   // the picture's own scale, size, turn and theme
     /* The graphics side stops for up to half a second at a drawing it has not made before, and at a canvas of a new size: so the first
        frame, all but invisible, draws every part the flight will, and the canvases take the size the flight needs once. */
     let slow = 0, first = true;
-    one.canvas.width = sum.canvas.width = 0;
+    one.canvas.width = sum.canvas.width = picture.canvas.width = 0;
     return function (ctx, at) {
       if (slow < SLOW_FRAMES) slow = at.gap > SLOW_MS ? slow + 1 : 0;
-      const k = slow >= SLOW_FRAMES && at.w > LINES_TURN && at.ratio > 1 ? 1 / at.ratio : 1;
-      const x = Math.floor(at.x) - 1, y = Math.floor(at.y) - 1, side = Math.ceil((k * Math.max(at.w, at.h) + 3) / 64) * 64;
-      for (const g of [one, sum]) if (g.canvas.width < side) g.canvas.width = g.canvas.height = Math.ceil(1.25 * side / 64) * 64;
+      const k = slow >= SLOW_FRAMES && at.ratio > 1 ? 1 / at.ratio : 1;   // the lines' own scale
+      const w = Math.max(at.w, at.h), x = Math.floor(at.x) - 1, y = Math.floor(at.y) - 1, side = (px) => Math.ceil((px + 3) / 64) * 64;
+      const fit = (g, px) => { if (g.canvas.width < side(px)) g.canvas.width = g.canvas.height = side(1.25 * px); };
       const lines = clamp(Math.log(at.w / LINES_TURN) / Math.log(CROSS_FROM / LINES_TURN)), dark = onDark(), own = COLOURS[program][dark ? "dark" : "light"];
       const shares = first ? [0.98, 0.01, 0.01] : [lines * (1 - at.inked), (1 - lines) * (1 - at.inked), at.inked];
-      const parts = [["lines", own, shares[0]], ["solid", own, shares[1]], ["solid", at.ink, shares[2]]].filter((p) => p[2] > 0);
-      first = false;
+      // not while the mark stands or grows: there it turns fast, and the picture would be drawn in every frame
+      shrinks = shrinks || (!first && at.w < was);
+      was = at.w;
+      const far = first ? 0.01 : !shrinks ? 0 : clamp(Math.log(LINES_MORE / (k * at.w)) / Math.log(LINES_MORE / LINES_LEAST));
+      const parts = [["lines", own, shares[0] * (1 - far), k], ["picture", own, shares[0] * far], ["solid", own, shares[1], 1], ["solid", at.ink, shares[2], 1]].filter((p) => p[2] > 0);
       // px in whole pixels: the drawing's margin changes at a size, and a corner of just that size must be met before the hand-over
-      const draw = (p) => paint(one, k * at.w, k * at.h, { kind: p[0], colours: p[1], turn: at.turn, dark, px: Math.round(k * at.w) }, k * (at.x - x), k * (at.y - y));
-      let from = one;
-      if (parts.length === 1) draw(parts[0]);
-      else {
-        /* Added up by their shares, which sum to one: laid over one another, the see-through back would show each drawing through the next. */
-        from = sum;
-        sum.globalCompositeOperation = "source-over";
-        sum.clearRect(0, 0, side, side);
-        sum.globalCompositeOperation = "lighter";
-        for (const p of parts) { draw(p); sum.globalAlpha = p[2]; sum.drawImage(one.canvas, 0, 0); }
-        sum.globalAlpha = 1;
-      }
+      const draw = (g, kind, colours, s, left, top) => paint(g, s * at.w, s * at.h, { kind, colours, turn: at.turn, dark, px: Math.round(at.w) }, left, top);
+      /* A part laid on g with the mark's corner at left, top: its own drawing, or the picture. */
+      const lay = (g, p, left, top) => {
+        g.imageSmoothingQuality = "medium";
+        if (p[0] === "picture") {
+          if (!pictured || Math.abs(at.turn - pictured.turn) > PICTURE_TURN || pictured.dark !== dark || pictured.w > PICTURE_MOST * at.w) {
+            const s = Math.max(PICTURE * k, 1.1 * LINES_LEAST / at.w);
+            fit(picture, Math.max(s * w, PICTURE * LINES_MORE));
+            draw(picture, "lines", own, s, 2, 2);
+            pictured = { w: s * at.w, h: s * at.h, side: side(s * w), turn: at.turn, dark };
+          }
+          const a = at.w / pictured.w, b = at.h / pictured.h;
+          g.drawImage(picture.canvas, 0, 0, pictured.side, pictured.side, left - 2 * a, top - 2 * b, a * pictured.side, b * pictured.side);
+          return;
+        }
+        const s = p[3], sx = left - Math.floor(left), sy = top - Math.floor(top), n = side(s * w);
+        fit(one, s * w);
+        draw(one, p[0], p[1], s, s * (1 + sx), s * (1 + sy));
+        g.drawImage(one.canvas, 0, 0, n, n, Math.floor(left) - 1, Math.floor(top) - 1, n / s, n / s);
+      };
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = at.alpha;
-      ctx.drawImage(from.canvas, 0, 0, side, side, x, y, side / k, side / k);
+      if (parts.length === 1) lay(ctx, parts[0], at.x, at.y);
+      else {
+        /* Added up by their shares, which sum to one: laid over one another, the see-through back would show each drawing through the next. */
+        const n = side(w);
+        fit(sum, w);
+        sum.globalCompositeOperation = "source-over";
+        sum.clearRect(0, 0, n, n);
+        sum.globalCompositeOperation = "lighter";
+        for (const p of parts) { sum.globalAlpha = p[2]; lay(sum, p, at.x - x, at.y - y); }
+        sum.globalAlpha = 1;
+        ctx.drawImage(sum.canvas, 0, 0, n, n, x, y, n, n);
+      }
+      first = false;
       ctx.restore();
     };
   }
