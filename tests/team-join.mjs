@@ -1290,16 +1290,18 @@ try {
      zespołu widzi katalogi, których używa to stanowisko". It is now three lines and the whole statement one press away (the copywriter's
      words); each is held whole, before the Join, in both languages. */
   const DISC = {
-    en: ["Every catalog this desk uses, with its content and changes, for the team leader to copy", "This desk by name, with its counts, in the team's totals",
+    en: ["Every catalog this desk uses, with its content and changes, for the team leader to copy", "This desk by name. How it uses each team catalog, unless the organisation shows figures for the whole team only",
       "Nothing of a catalog marked Private, not even that it is used",
       "Lamp lead sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.",
       "The team leader's Studio can copy any of them at any time, without asking here. A team catalog's copy is encrypted for the team, a personal catalog's for the team leader alone.",
-      "The team leader's Studio lists this desk by name with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog."],
-    pl: ["Każdy katalog używany na tym stanowisku wraz z treścią i zmianami, do skopiowania przez lidera zespołu", "To stanowisko z imieniem konsultanta i liczbami, w sumach zespołu",
+      "The team leader's Studio lists this desk by name, with its catalog, revision and reporting period, and when it was last seen. A Private catalog is not shown. The desk stays listed after it stops reporting.",
+      "Its usage counts are encrypted for the team leader: how often each reply is used, in which languages and on which day last, which follows which, the scenarios chosen, and how many searches find nothing. The team leader sees them for any days chosen since joining, for the whole team, and for each person, all their computers together, unless the organisation shows figures for the whole team only. They come from team catalogs and copies made from them, none from a Private catalog."],
+    pl: ["Każdy katalog używany na tym stanowisku wraz z treścią i zmianami, do skopiowania przez lidera zespołu", "To stanowisko z\u00a0imieniem konsultanta. Sposób korzystania z\u00a0każdego katalogu zespołowego, chyba że organizacja pokazuje tylko wyniki całego zespołu",
       "Nic z katalogu oznaczonego jako Prywatny, nawet tego, że jest używany",
       "Lider zespołu widzi każdy katalog używany na tym stanowisku, razem z treścią, i zmiany wprowadzone w nim tutaj: zarówno katalogi osobiste, jak i zespołowe.",
       "Studio lidera zespołu może w każdej chwili skopiować każdy z nich bez pytania na tym stanowisku. Kopia katalogu zespołowego jest szyfrowana dla zespołu, a osobistego tylko dla lidera zespołu.",
-      "Studio lidera zespołu pokazuje to stanowisko z imieniem konsultanta, wraz z katalogiem, wersją i okresem zliczania. Katalog Prywatny nie jest pokazywany. Stanowisko pozostaje na liście także wtedy, gdy przestaje się zgłaszać. Liczby użycia są szyfrowane i doliczane do sum zespołu, z wyjątkiem katalogu Prywatnego."],
+      "Studio lidera zespołu pokazuje to stanowisko z\u00a0imieniem konsultanta, wraz z\u00a0katalogiem, wersją i\u00a0okresem zliczania, a\u00a0także to, kiedy ostatnio było online. Katalog Prywatny nie jest pokazywany. Stanowisko pozostaje na liście także wtedy, gdy przestaje się zgłaszać.",
+      "Liczby użycia są szyfrowane dla lidera zespołu: jak często używana jest każda odpowiedź, w\u00a0jakich językach i\u00a0którego dnia ostatnio, która następuje po której, jakie sytuacje wybierano i\u00a0ile wyszukiwań nic nie znalazło. Lider widzi je za dowolnie wybrane dni od dołączenia, dla całego zespołu, a\u00a0także dla każdej osoby, łącznie ze wszystkich jej komputerów, chyba że organizacja pokazuje tylko wyniki całego zespołu. Dotyczą katalogów zespołowych i\u00a0utworzonych z\u00a0nich kopii, z\u00a0wyjątkiem katalogów Prywatnych."],
   };
   const discWhole = (html, lang) => { const yes = html.indexOf('data-join="invite"'); return DISC[lang].every(x => { const at = html.indexOf(escPage(x)); return at >= 0 && at < yes; }); };
   const discEn = DISC.en[0];

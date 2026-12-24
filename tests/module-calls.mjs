@@ -874,13 +874,10 @@ const eq = (got, want) => got === want ? true
       const p = fresh();
       D.bumpUse(p, "c-a", "2026-10-01"); D.bumpUse(p, "c-b", "2026-10-01");
       const span = { engine: "x", period: { from: "2026-09-01", to: "2026-10-31" } };
-      const was = JSON.stringify({ format: 1, kind: "etiuda-statistics", engine: "x",
-        period: { from: "2026-09-01", to: "2026-10-31" }, since: "2026-10-01",
+      const was = JSON.stringify({ since: "2026-10-01",
         cards: [{ id: "c-a", n: 1, at: "2026-10-01" }, { id: "c-b", n: 1, at: "2026-10-01" }],
         intents: [], misses: 0, langs: {} });
-      const lifetime = JSON.stringify({ format: 1, kind: "etiuda-statistics", engine: "x",
-        period: { from: "", to: "" },
-        cards: [{ id: "c-a", n: 1, at: "2026-10-01" }, { id: "c-b", n: 1, at: "2026-10-01" }],
+      const lifetime = JSON.stringify({ cards: [{ id: "c-a", n: 1, at: "2026-10-01" }, { id: "c-b", n: 1, at: "2026-10-01" }],
         intents: [], misses: 0, langs: {} });
       const withCounts = JSON.parse(JSON.stringify(p));
       withCounts.days["2026-10-01"].p = {};
@@ -2059,6 +2056,85 @@ const CARD_B = {
   check("host.js", "a forward-slash path keeps forward slashes",
     () => withHost({ catalogFolder: "/srv/one/two/three" },
       () => eq(H.eCatalogFolderShort(), "two/three")));
+  /* The page's whole answer, driven as the shell drives it: the counts of one catalog written and put down, another in use with counts
+     still in memory alone, a third never counted. */
+  const P = await import(MOD("pack.js")), D = await import(MOD("desk-stats.js")), hooksTable = await import(MOD("hooks.js"));
+  check("host.js", "an ask is answered with every named catalog this desk has counts for, the one put down read from its own keys, with no layer loaded or changed",
+    () => {
+      const HK = hooksTable.hooks, hadMark = HK.syncSampleMark;
+      HK.syncSampleMark = () => {};
+      const was = S.eLayer(), hadDoc = globalThis.document, keys = ["Stats", "Days", "Pack"], sent = [];
+      const el = () => ({ classList: { add() {}, remove() {}, toggle() {} }, style: { setProperty() {}, removeProperty() {} } });
+      const nsA = S.layerNsOf({ id: "quay-lamps" }), nsB = S.layerNsOf({ id: "harbour-board" });
+      try {
+        S.setLayer(nsA); P.loadPack();
+        D.bumpUse(P.pack, "c-lamp", "2026-11-30"); D.bumpUse(P.pack, "c-lamp", "2026-12-02"); D.bumpMiss(P.pack, "2026-12-03");
+        P.savePack();
+        S.setLayer(nsB); S.lsSet("eCatalog", JSON.stringify({ id: "harbour-board", rev: 7, cards: [] })); P.loadPack();
+        P.savePack();
+        D.bumpUse(P.pack, "c-tide", "2026-12-04");
+        const before = S.lsGet(nsA + "Stats") + S.lsGet(nsA + "Days"), pack = P.pack;
+        let ask = null;
+        globalThis.document = Object.assign(el(), { body: el(), documentElement: el(), querySelector: () => null, getElementById: () => null, addEventListener() {} });
+        withHost({ onStatsAsk: fn => { ask = fn; }, writeStats: t => { sent.push(JSON.parse(t)); } }, () => {
+          H.wireHost();
+          ask({ id: "a1", from: "2026-12-01", to: "2026-12-31", catalogs: ["quay-lamps", "harbour-board", "never-used"] });
+        });
+        const d = sent[0] || {};
+        return eq(JSON.stringify([d.use, (d.catalogs || []).map(c => [c.id, c.since, c.cards, c.misses]), "cards" in d, "catalog" in d,
+          S.eLayer() === nsB && P.pack === pack && S.lsGet(nsA + "Stats") + S.lsGet(nsA + "Days") === before]),
+          JSON.stringify([{ id: "harbour-board", rev: 7 }, [["harbour-board", "2026-12-04", [{ id: "c-tide", n: 1, at: "2026-12-04" }], 0],
+            ["quay-lamps", "2026-11-30", [{ id: "c-lamp", n: 1, at: "2026-12-02" }], 1]], false, false, true]));
+      } finally {
+        if (hadMark === undefined) delete HK.syncSampleMark; else HK.syncSampleMark = hadMark;
+        if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
+        S.lsDel("eCatalog");
+        [nsA, nsB].forEach(ns => keys.forEach(k => S.lsDel(ns + k)));
+        S.setLayer(was); P.loadPack();
+      }
+    });
+  /* While the shell holds the pace the page sums nothing, and what it kept back goes once the pace is over; a send reads only the
+     catalogs whose keys have moved. */
+  await check("host.js", "a count while the shell holds the pace sums and sends nothing, the last one follows when the pace is over, and a catalog not in use is read again only once its counts have changed",
+    async () => {
+      const HK = hooksTable.hooks, hadMark = HK.syncSampleMark, hadDoc = globalThis.document, hadHost = globalThis.window && globalThis.window.E_HOST, was = S.eLayer(), sent = [], parse = JSON.parse;
+      HK.syncSampleMark = () => {};
+      const el = () => ({ classList: { add() {}, remove() {}, toggle() {} }, style: { setProperty() {}, removeProperty() {} } });
+      const nsA = S.layerNsOf({ id: "quay-lamps" }), nsB = S.layerNsOf({ id: "harbour-board" });
+      let read = 0, ask = null, wait = 0;
+      const flush = () => { D.bumpUse(P.pack, "c-tide", "2026-12-04"); P.saveStats(); P.flushStats(); };
+      const rest = ms => new Promise(r => setTimeout(r, ms));
+      const n = () => sent.length && sent[sent.length - 1].catalogs.map(c => c.cards[0].n).join();
+      try {
+        S.setLayer(nsA); P.loadPack(); D.bumpUse(P.pack, "c-lamp", "2026-12-02"); P.savePack();
+        S.setLayer(nsB); S.lsSet("eCatalog", JSON.stringify({ id: "harbour-board", rev: 7, cards: [] })); P.loadPack();
+        globalThis.document = Object.assign(el(), { body: el(), documentElement: el(), querySelector: () => null, getElementById: () => null, addEventListener() {} });
+        globalThis.window = globalThis.window || {};
+        globalThis.window.E_HOST = { onStatsAsk: fn => { ask = fn; }, writeStats: t => { sent.push(parse(t)); return Promise.resolve({ ok: true, wait }); } };
+        H.wireHost();
+        JSON.parse = (t, f) => { if (String(t).indexOf("c-lamp") >= 0) read++; return parse(t, f); };
+        ask({ id: "a1", from: "2026-12-01", to: "2026-12-31", catalogs: ["quay-lamps", "harbour-board"] });
+        await rest(0);
+        const first = read;
+        flush(); await rest(0);
+        const kept = [read === first, n()];
+        const moved = parse(S.lsGet(nsA + "Stats")); moved.days["2026-12-02"].c[0] = 5; S.lsSet(nsA + "Stats", JSON.stringify(moved));
+        wait = 60; flush(); await rest(0); wait = 0;
+        const changed = [read > first, n(), sent.length];
+        flush(); flush(); await rest(0);
+        const held = sent.length;
+        await rest(120);
+        return eq(JSON.stringify([first > 0, kept, changed, held, sent.length, n()]), JSON.stringify([true, [true, "1,1"], [true, "2,5", 3], 3, 4, "4,5"]));
+      } finally {
+        JSON.parse = parse;
+        if (hadMark === undefined) delete HK.syncSampleMark; else HK.syncSampleMark = hadMark;
+        if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
+        if (globalThis.window) { if (hadHost === undefined) delete globalThis.window.E_HOST; else globalThis.window.E_HOST = hadHost; }
+        S.lsDel("eCatalog");
+        [nsA, nsB].forEach(ns => ["Stats", "Days", "Pack"].forEach(k => S.lsDel(ns + k)));
+        S.setLayer(was); P.loadPack();
+      }
+    });
   check("host.js", "a path with no two segments to take is given whole",
     () => withHost({ catalogFolder: "onefolder" },
       () => eq(H.eCatalogFolderShort(), "onefolder")));

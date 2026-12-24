@@ -39,7 +39,7 @@ function replayJoinLoad(){
   const file=pendingJoinLoad; pendingJoinLoad="";
   if(file && (wholeThingEmpty() || nsGet("Sample")==="1")) hooks.loadCatalogFromFolder(file,0);
 }
-let contentNow=null;              // {team, private:[ids], listed:[ids], teamCatalogPins:[pins]} from teamJoin("content")
+let contentNow=null;              // {team, private:[ids], listed:[ids], teamCatalogPins:[pins], ownPins:[pins]} from teamJoin("content")
 const contentHeard=[];
 function onContentChanged(fn){ if(contentHeard.indexOf(fn)<0) contentHeard.push(fn); }
 function contentChanged(){ contentHeard.slice().forEach(fn=>{ try{ fn(contentNow); }catch(e){} }); }
@@ -51,7 +51,8 @@ function normalizeContent(v){
     away:v.away===true,
     private:Array.isArray(v.private)?v.private.map(String):[],
     listed:Array.isArray(v.listed)?v.listed.map(String):[],
-    teamCatalogPins:Array.isArray(v.teamCatalogPins)?v.teamCatalogPins.map(String):[]
+    teamCatalogPins:Array.isArray(v.teamCatalogPins)?v.teamCatalogPins.map(String):[],
+    ownPins:Array.isArray(v.ownPins)?v.ownPins.map(String):[]
   };
 }
 function setContentNow(v){
@@ -63,13 +64,14 @@ function setContentNow(v){
   return contentNow;
 }
 function teamContentNow(){ return contentNow; }
-/* The catalog in use, by the id its layer is kept under, is marked private here: a day counted now is kept off the
-   lead's answer (desk-stats.js). */
-function inUsePrivateNow(){
-  const cur=hooks.storedCatalog(), id=cur && cur.id ? String(cur.id) : "";
-  return !!id && !!contentNow && contentNow.private.indexOf(id)>=0;
+/* A day counted now is kept off the lead's answer (desk-stats.js) where the catalog in use is marked private here, or is one the shell
+   knows is the person's own. The mark on a day is never taken off, so nothing is marked on what the shell does not say. */
+function inUseWithheld(){
+  const cur=hooks.storedCatalog(), id=cur && cur.id ? String(cur.id) : "", pin=cur && cur.pin ? String(cur.pin) : "";
+  if(!id || !contentNow) return false;
+  return contentNow.private.indexOf(id)>=0 || (!!pin && contentNow.ownPins.indexOf(pin)>=0);
 }
-setStatsWithheld(inUsePrivateNow);
+setStatsWithheld(inUseWithheld);
 function teamContent(){
   if(!eHasJoin()) return Promise.resolve(null);
   let asked;
@@ -614,6 +616,8 @@ function wireTeamJoin(gate){
   watchOffer(syncNewerNotice);
   if(typeof eHost().onTeamJoin==="function") eHost().onTeamJoin(joinTook);
   if(typeof eHost().onCatalogCopy==="function") eOnCatalogCopy(noteCatalogCopy);
+  /* The shell asks again where what it may send has changed, the team's key arriving included. */
+  if(typeof eHost().onStatsAsk==="function") eHost().onStatsAsk(()=>{ teamContent(); });
   joinAsk("state");
   teamContent();
 }
@@ -638,12 +642,13 @@ function clearJoinAsk(){
 /* THE CONFIRM, the copywriter's words: three lines of what the lead will see, and the whole statement one press away. */
 function joinSeeLines(){
   return [t("Every catalog this desk uses, with its content and changes, for the team leader to copy"),
-    t("This desk by name, with its counts, in the team's totals"), t("Nothing of a catalog marked Private, not even that it is used")];
+    t("This desk by name. How it uses each team catalog, unless the organisation shows figures for the whole team only"), t("Nothing of a catalog marked Private, not even that it is used")];
 }
 function joinFullStatement(lead){
   const out=[t("{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.").split("{LEAD}").join(lead||t("The team leader")),
     t("The team leader's Studio can copy any of them at any time, without asking here. A team catalog's copy is encrypted for the team, a personal catalog's for the team leader alone."),
-    t("The team leader's Studio lists this desk by name with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog.")];
+    t("The team leader's Studio lists this desk by name, with its catalog, revision and reporting period, and when it was last seen. A Private catalog is not shown. The desk stays listed after it stops reporting."),
+    t("Its usage counts are encrypted for the team leader: how often each reply is used, in which languages and on which day last, which follows which, the scenarios chosen, and how many searches find nothing. The team leader sees them for any days chosen since joining, for the whole team, and for each person, all their computers together, unless the organisation shows figures for the whole team only. They come from team catalogs and copies made from them, none from a Private catalog.")];
   return out;
 }
 const SEALED_ID_RE=/^t-[0-9a-f]{16}$/;

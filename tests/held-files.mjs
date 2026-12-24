@@ -665,11 +665,13 @@ async function storesLeg() {
     check(threw && whole && T.T.leaves().map(x => x.priv).join() === "p1,p2", "a sign out still owed is not written over while its file is held: " + brief({ threw, whole, owed: T.T.leaves().length })); }
   { const ud = scratch("stores"), S = desk(ud), seal = S.T.teamFile("stats-seal.json"), named = S.T.teamFile("stats-named.json");
     fs.writeFileSync(seal, JSON.stringify({ team: TEAM, keyId: "k1", box: "b1" }));
-    fs.writeFileSync(named, JSON.stringify({ id: "cat-one" }));
+    fs.writeFileSync(named, JSON.stringify({ ids: ["cat-one", "cat-two"] }));
     hold(seal); hold(named);
-    const held = S.T.boxKept({ team: TEAM, keyId: "k1", box: "b1" }), none = S.T.named();
+    const held = S.T.boxKept({ team: TEAM, keyId: "k1", box: "b1" });
+    let threw = false;
+    try { S.T.named(); } catch { threw = true; }
     release();
-    check(held === true && none === "" && S.T.boxKept({ team: TEAM, keyId: "k1", box: "b1" }) === false && S.T.boxKept({ team: TEAM, keyId: "k2", box: "b1" }) === true && S.T.named() === "cat-one",
+    check(held === true && threw && S.T.boxKept({ team: TEAM, keyId: "k1", box: "b1" }) === false && S.T.boxKept({ team: TEAM, keyId: "k2", box: "b1" }) === true && S.T.named().join() === "cat-one,cat-two",
       "what statistics were sealed to and named is asked again after a hold, and nothing is sealed meanwhile: " + brief({ held, named: S.T.named() })); }
   { const ud = scratch("stores"), S = desk(ud), note = { version: "9.0.0", released: "2026-12-01", serial: 5 };
     S.T.note(note);

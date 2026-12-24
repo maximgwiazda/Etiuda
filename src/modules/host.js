@@ -1,9 +1,9 @@
 import { $, focusRingOn } from "./dom.js";
 import { t, toastRefusal } from "./ui-lang.js";
-import { lsGet, lsSet, lsPut, nsGet, eDeskTake, eDeskShut, noteDeskLayers } from "./storage.js";
+import { lsGet, lsSet, lsPut, nsGet, eLayer, layerNsOf, eDeskTake, eDeskShut, noteDeskLayers } from "./storage.js";
 import { eCatalog, eCatalogAccepted, eCatalogHanded, storedCatalog } from "./catalog.js";
-import { pack, setStatsFlush } from "./pack.js";
-import { statsDoc } from "./desk-stats.js";
+import { pack, countsAt, setStatsFlush } from "./pack.js";
+import { statsAnswer, statsDoc } from "./desk-stats.js";
 import { E_VERSION } from "./env.js";
 import { addTab, askClose, dropConversations } from "./tabs.js";
 import { hooks } from "./hooks.js";
@@ -494,29 +494,57 @@ function eSetAccent(hex){
   document.body.classList.toggle("e-band-deep",ok&&!pale);
 }
 
-/* The span the shell last asked for. A flush sends the counts with no ask id, so it cannot take that ask's reason. */
-let statsAsk=null;
+/* The days and the catalogs the shell last asked for. A flush sends the counts with no ask id, so it cannot take that ask's reason. */
+let statsAsk=null;               // {from, to, not:[days], catalogs:[ids]}
 function statsInfo(){
   const cat=storedCatalog();
   return {
     engine:E_VERSION,
-    period:statsAsk?{from:statsAsk.from,to:statsAsk.to}:null,
-    catalog:cat&&cat.id?{id:cat.id,rev:cat.rev}:null
+    period:{from:statsAsk.from,to:statsAsk.to,not:statsAsk.not},
+    use:cat&&cat.id?{id:cat.id,rev:cat.rev}:null,
+    ids:statsAsk.catalogs
   };
+}
+/* The layer on screen is counted from memory, which is ahead of its keys. Every other is counted from its keys, and again only where
+   their text is not the one it was counted from: reading them all takes a fifth of a second on a desk with twenty catalogs. */
+const statsKept=new Map();
+function statsCountsOf(id){
+  const ns=layerNsOf({id:id}), info={period:statsInfo().period};
+  if(ns===eLayer()) return statsDoc(pack, info);
+  const tallies=lsGet(ns+"Stats"), days=lsGet(ns+"Days"), was=statsKept.get(ns);
+  if(was && was.tallies===tallies && was.days===days) return was.counts;
+  const counts=statsDoc(countsAt(ns), info);
+  statsKept.set(ns,{tallies,days,counts});
+  return counts;
+}
+/* The shell's answer to a write names how long it holds the pace (`wait`, ms). Until then a count is not summed, only owed. */
+let statsWaitT=0, statsOwed=false;
+function statsHeard(r){
+  const wait=r && r.wait>0 ? Math.min(+r.wait,600000) : 0;
+  if(r && r.paced) statsOwed=true;
+  if(!wait) return;
+  clearTimeout(statsWaitT);
+  statsWaitT=setTimeout(()=>{ statsWaitT=0; if(statsOwed) sendStats(false); }, wait);
 }
 function sendStats(close, askId){
   const h=eHost();
   if(!h || !statsAsk) return;
+  if(!close && !askId && statsWaitT){ statsOwed=true; return; }
   const fn=close && typeof h.closeStats==="function" ? h.closeStats : h.writeStats;
   if(typeof fn!=="function") return;
   let doc;
-  try{ doc=statsDoc(pack, statsInfo()); }catch(e){ return; }
+  try{ doc=statsAnswer(statsInfo(), statsCountsOf); }catch(e){ return; }
+  statsOwed=false;
   const text=JSON.stringify(doc);
   const sent=(askId && !close) ? fn(text, String(askId)) : fn(text);
-  Promise.resolve(sent).catch(()=>{});
+  Promise.resolve(sent).then(statsHeard).catch(()=>{});
 }
 function answerStats(req){
-  if(req && req.from && req.to) statsAsk={from:String(req.from),to:String(req.to)};
+  if(req && req.from && req.to){
+    const list=v=>Array.isArray(v)?v.map(String):[];
+    statsAsk={from:String(req.from),to:String(req.to),not:list(req.not),catalogs:list(req.catalogs)};
+    statsKept.clear();
+  }
   sendStats(false, req && typeof req.id==="string" ? req.id : "");
 }
 setStatsFlush(()=>sendStats(false));

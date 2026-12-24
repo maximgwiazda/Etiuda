@@ -233,13 +233,15 @@ async function launch(exeDir) {
   });
   const p = (await b.pages())[0];
   await require("./launch-wait.js").waitLaunchGone(p, { who: "tests/update-install.js launch", ready: "typeof window.E_VERSION === \"string\"" });
+  /* As tests/reinstall.js: a runner's Windows can have animations off, and html.e-still then stands with no key. */
+  await p.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
   await sleep(3500);
   if (!offscreenAsked) { offscreenAsked = true; E.offscreenCheck(child.pid, WHO, check, notRun); }
   return { b, p, said, page: async () => (await b.pages())[0],
            stop: async () => { try { b.disconnect(); } catch (x) {} E.killTree(child.pid); live.delete(child.pid); await sleep(1200); } };
 }
 
-/* THE THREE PAGE READINGS ARE tests/reinstall.js's OWN, copied text for text, and
+/* THE TWO PAGE READINGS ARE tests/reinstall.js's OWN, copied text for text, and
    tests/install-plan-selftest.js holds each copy to its source so that the two cannot drift. */
 const SEEN = () => ({
   booted: typeof window.E_VERSION === "string",
@@ -249,15 +251,11 @@ const SEEN = () => ({
   catalogThere: typeof window.E_CATALOG !== "undefined",
   offer: !!document.querySelector("#ecYes"),
   tour: !!document.querySelector("#tourRoot:not([hidden]) #tourCard"),
+  door: document.body.classList.contains("e-first-signin"),
+  handed: (window.E_CATALOG && window.E_CATALOG.id) || "",
+  /* The engine's own reader of the desk's catalog: -1 where it finds none. */
+  stored: (c => c ? c.cards.length : -1)(storedCatalog()),
 });
-const SKIP_TOUR = async () => {
-  const wait = ms => new Promise(r => setTimeout(r, ms));
-  await wait(2200);
-  const k = document.getElementById("tourSkip");
-  if (k && k.offsetWidth) k.click();
-  await wait(800);
-  return !!k;
-};
 const DRIVE_BLUR_OFF = async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const btn = document.getElementById("settingsBtn");
@@ -393,8 +391,7 @@ async function updateLeg(newer) {
   fs.writeFileSync(deskFile(), JSON.stringify({ kind: "etiuda-desk", schema: 1, app: "harness", saved: new Date().toISOString(),
     keys: { eCatalog: JSON.stringify(catalogFromV2(doc)), eTourDone_v3: "1", eTourInvite_v3: "1", eFirstSigninSeen: "1" } }), "utf8");
   let s = await launch(PROG);
-  await s.p.evaluate(SKIP_TOUR);
-  await sleep(6000);
+  await sleep(9000);
   const land = await (await s.page()).evaluate(SEEN);
   const door = await (await s.page()).evaluate(DOOR);
   const drove = await (await s.page()).evaluate(DRIVE_BLUR_OFF);
@@ -486,7 +483,7 @@ async function allUsersLeg(newer) {
     + namedM.length + " time(s), naming the HKLM keys and the public shortcut, so its silence at [0] meant nothing was there");
   phase("[2/3] the all-users copy, run by this user");
   const s = await launch(PM);
-  await s.p.evaluate(SKIP_TOUR);
+  await sleep(3000);
   const seen = await s.p.evaluate(SEEN);
   const drove = await (await s.page()).evaluate(DRIVE_BLUR_OFF);
   await sleep(900);
