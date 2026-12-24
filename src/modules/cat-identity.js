@@ -118,8 +118,8 @@ function catIconSvg(id,cls){
    both take it from here, so a row's name starts at the same x on either. The slot is written
    even where there is no category to put in it, which is what holds that alignment. The name the
    mark stands for is on the slot's title, and data-i18n-skip keeps the sweep off a catalog word. */
-function catMarkHtml(id){
-  const k=id||"", lab=k?(CATS[k]||k):"";
+function catMarkHtml(id,none){
+  const k=id||"", lab=k?(CATS[k]||k):(none||"");
   return '<span class="cat-slot" data-i18n-skip'+(lab?' title="'+esc(lab)+'"':"")+'>'
     +(k?catIconSvg(k,"cat-ic"):"")+'</span>';
 }

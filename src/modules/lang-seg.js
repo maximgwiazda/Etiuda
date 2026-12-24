@@ -13,6 +13,7 @@ import { cancelLangChunks, rebuildCardsInPlace, runLangChunks } from "./card-poo
 import { catIconSvg } from "./cat-identity.js";
 import { esc } from "./esc.js";
 import { CATS, CONTENT_LANGS, nextContentLang } from "./content-model.js";
+import { t } from "./ui-lang.js";
 import { putLang, lang, catOrder } from "./app-state.js";
 // The language on screen: the segmented control, the state it writes, and the heavy half of a
 // switch, which is deferred so the thumb's glide is not eaten by the rebuild under it.
@@ -82,7 +83,7 @@ function setLang(l){
       cancelLangChunks();
       list.querySelectorAll(".list-sep.e-catsep span[data-k]").forEach(sp=>{
         const k=sp.getAttribute("data-k");
-        sp.innerHTML=catIconSvg(k)+esc(CATS[k]||k||"");
+        sp.innerHTML=catIconSvg(k)+esc(CATS[k]||t("No category"));
       });
       const vh=(window.innerHeight||900)+240;
       const els=list.querySelectorAll(".card[data-id]");

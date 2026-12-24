@@ -1224,7 +1224,7 @@ UI_STRINGS.pl={
   "No categories.":"Brak kategorii.",
   "No scenarios.":"Brak sytuacji.",
   "No scenarios available.":"Brak dostępnych sytuacji.",
-  "Uncategorised":"Bez kategorii",
+  "No category":"Bez kategorii",
   "This version of Etiuda Desk, what is new in it, and its licence":"Ta wersja Etiudy Desk, jej nowości i licencja",
   "Interface language, appearance and keyboard shortcuts":"Język interfejsu, wygląd i skróty klawiszowe",
   "Hide the category bar until Ctrl is held":"Ukryj pasek kategorii do czasu przytrzymania Ctrl",

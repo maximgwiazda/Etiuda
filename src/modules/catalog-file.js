@@ -114,6 +114,7 @@ function currentCatalog(opts){
   const list=shown
     .map(m=>{
     const o=cardToExportPlain(m);
+    if(m._filed) o.c=m._filed;
     const idx=normalizeCardIntents(m)
       .map(id=>intentIdxFromId(id))
       .filter(i=>i>=0 && remap[i]!=null)

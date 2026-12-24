@@ -301,7 +301,7 @@ function render(){
       }else if(!band && !fav && (!prevM || prevBand || prevFav || prevM.c!==m.c)){
         const _sl=catSlot(m.c);
         sepH+='<div class="list-sep e-catsep"><span data-k="'+esc(m.c||"")+'"'+(_sl>=0?' data-ec="'+_sl+'"':'')+'>'
-          +catIconSvg(m.c)+esc(CATS[m.c]||m.c||"")+'</span>'
+          +catIconSvg(m.c)+esc(CATS[m.c]||t("No category"))+'</span>'
           +collapseCtrlHtml(String(m.c||""),groupN[String(m.c||"")]||0)+'</div>';
       }
     }

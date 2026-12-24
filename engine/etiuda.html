@@ -10361,7 +10361,7 @@ What is typed here stays in this browser.`;
     "No categories.": "Brak kategorii.",
     "No scenarios.": "Brak sytuacji.",
     "No scenarios available.": "Brak dostępnych sytuacji.",
-    "Uncategorised": "Bez kategorii",
+    "No category": "Bez kategorii",
     "This version of Etiuda Desk, what is new in it, and its licence": "Ta wersja Etiudy Desk, jej nowości i licencja",
     "Interface language, appearance and keyboard shortcuts": "Język interfejsu, wygląd i skróty klawiszowe",
     "Hide the category bar until Ctrl is held": "Ukryj pasek kategorii do czasu przytrzymania Ctrl",
@@ -15734,8 +15734,8 @@ What is typed here stays in this browser.`;
     if (!k || !CAT_ICONS[k]) return "";
     return '<svg class="' + (cls || "cat-ic") + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(k) + "</svg>";
   }
-  function catMarkHtml(id) {
-    const k = id || "", lab = k ? CATS[k] || k : "";
+  function catMarkHtml(id, none) {
+    const k = id || "", lab = k ? CATS[k] || k : none || "";
     return '<span class="cat-slot" data-i18n-skip' + (lab ? ' title="' + esc(lab) + '"' : "") + ">" + (k ? catIconSvg(k, "cat-ic") : "") + "</span>";
   }
 
@@ -21773,11 +21773,12 @@ What is typed here stays in this browser.`;
   function keepOwnShelves(cats2) {
     (pack.custom || []).forEach((m) => {
       const k = m && m.c;
-      if (!k || cats2[k] || pack.customCats[k]) return;
-      pack.customCats[k] = pack.catLabels[k] || BASE_CATS[k] || k;
+      const name = pack.catLabels[k] || BASE_CATS[k];
+      if (!k || cats2[k] || pack.customCats[k] || !name) return;
+      pack.customCats[k] = name;
       Object.keys(CAT_LABELS_BY_LANG).forEach((l) => {
-        const name = CAT_LABELS_BY_LANG[l][k], bag = catPackKey(l);
-        if (name && !(pack[bag] || {})[k]) (pack[bag] || (pack[bag] = {}))[k] = name;
+        const name2 = CAT_LABELS_BY_LANG[l][k], bag = catPackKey(l);
+        if (name2 && !(pack[bag] || {})[k]) (pack[bag] || (pack[bag] = {}))[k] = name2;
       });
     });
   }
@@ -29127,7 +29128,7 @@ What is typed here stays in this browser.`;
       hits = typed2 ? nextHits(typed2, self, taken, NX_FOUND) : (cards || []).filter((m) => m && m.id && m.id !== self && !taken.has(m.id)).slice(0, NX_OFFERED);
       if (marked2 >= hits.length) marked2 = 0;
       if (typed2 && marked2 < 0 && hits.length) marked2 = 0;
-      box.innerHTML = hits.map((m, i) => '<div class="nx-hit' + (i === marked2 ? " on" : "") + '" role="option" id="meNextHit' + i + '" aria-selected="' + (i === marked2 ? "true" : "false") + '" data-to="' + esc(m.id) + '">' + edpIcon("plus") + "<span>" + nextHitHtml(cardTitle(m), typed2) + "</span><small>" + esc(CATS[m.c] || "") + "</small></div>").join("") + (typed2 && !hits.length ? '<p class="edp-none">' + esc(t("No reply has that title.")) + "</p>" : "");
+      box.innerHTML = hits.map((m, i) => '<div class="nx-hit' + (i === marked2 ? " on" : "") + '" role="option" id="meNextHit' + i + '" aria-selected="' + (i === marked2 ? "true" : "false") + '" data-to="' + esc(m.id) + '">' + edpIcon("plus") + "<span>" + nextHitHtml(cardTitle(m), typed2) + "</span><small>" + esc(CATS[m.c] || t("No category")) + "</small></div>").join("") + (typed2 && !hits.length ? '<p class="edp-none">' + esc(t("No reply has that title.")) + "</p>" : "");
       markCutText(box);
       q.setAttribute("aria-expanded", hits.length ? "true" : "false");
       if (hits.length && marked2 >= 0) q.setAttribute("aria-activedescendant", "meNextHit" + marked2);
@@ -31718,6 +31719,12 @@ What is typed here stays in this browser.`;
       if (hidden.has(m.id)) c._hidden = 1;
       cards.push(c);
     });
+    cards.forEach((c) => {
+      if (c.c && !CATS[c.c]) {
+        c._filed = c.c;
+        c.c = "";
+      }
+    });
     hooks.syncFavouritesMeta();
     setCatOrder(catOrder.filter((k) => CATS[k]));
     Object.keys(CATS).forEach((k) => {
@@ -34080,7 +34087,7 @@ What is typed here stays in this browser.`;
     const rw = folded ? null : rewordShown(m), run = folded ? null : rewordRun(m.id), busy = !!run && run.state === "wait";
     cardH += '<div class="card' + (m._hidden ? " is-hidden" : "") + (folded ? " is-folded" : "") + (rw ? " rw-on" : "") + (busy ? " rw-busy" : "") + (hit ? " intent-hit" : "") + (catHit ? " cat-hit" : "") + (ctx.own ? " in-own" : "") + (cardDrag && cardDrag.moved && cardDrag.key === m.id ? " dragging" : "") + '" data-i="' + i + '" data-id="' + esc(m.id || "") + '" data-rank="' + esc(band) + '"' + (catSlot(m.c) >= 0 ? ' data-ec="' + catSlot(m.c) + '"' : "") + ' title="' + esc(dragTip) + '">';
     cardH += '<div class="chead">';
-    cardH += catMarkHtml(m.c) + '<span class="ctitle" data-i18n-skip>' + esc(cardTitle(m)) + "</span>" + (cardCommits(m) ? stampHtml("cstamp") : "");
+    cardH += catMarkHtml(m.c, t("No category")) + '<span class="ctitle" data-i18n-skip>' + esc(cardTitle(m)) + "</span>" + (cardCommits(m) ? stampHtml("cstamp") : "");
     const hitBadge = '<span class="cbadge hit" title="' + esc(t("Linked to the selected scenario")) + '">' + esc(t("Linked")) + "</span>";
     const catBadge = '<span class="cbadge cat" title="' + esc(t("In a supporting category, relevant regardless of the scenario")) + '">' + esc(t("Also helps")) + "</span>";
     if (hit) cardH += hitBadge;
@@ -36014,7 +36021,7 @@ What is typed here stays in this browser.`;
           sepH += '<div class="list-sep e-favsep"><span><svg class="e-favstar" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + _STAR + "</svg>" + esc(t("Favourites")) + "</span>" + collapseCtrlHtml(COLLAPSE_FAV, groupN[COLLAPSE_FAV] || 0) + "</div>";
         } else if (!band2 && !fav2 && (!prevM || prevBand || prevFav || prevM.c !== m.c)) {
           const _sl = catSlot(m.c);
-          sepH += '<div class="list-sep e-catsep"><span data-k="' + esc(m.c || "") + '"' + (_sl >= 0 ? ' data-ec="' + _sl + '"' : "") + ">" + catIconSvg(m.c) + esc(CATS[m.c] || m.c || "") + "</span>" + collapseCtrlHtml(String(m.c || ""), groupN[String(m.c || "")] || 0) + "</div>";
+          sepH += '<div class="list-sep e-catsep"><span data-k="' + esc(m.c || "") + '"' + (_sl >= 0 ? ' data-ec="' + _sl + '"' : "") + ">" + catIconSvg(m.c) + esc(CATS[m.c] || t("No category")) + "</span>" + collapseCtrlHtml(String(m.c || ""), groupN[String(m.c || "")] || 0) + "</div>";
         }
       }
       if (groupList && !soloCat && isCollapsed(groupKeyOf(m)))
@@ -41123,6 +41130,7 @@ What is typed here stays in this browser.`;
     });
     const list2 = shown2.map((m) => {
       const o = cardToExportPlain(m);
+      if (m._filed) o.c = m._filed;
       const idx = normalizeCardIntents(m).map((id) => intentIdxFromId(id)).filter((i) => i >= 0 && remap[i] != null).map((i) => remap[i]);
       if (idx.length) o.intents = idx;
       else delete o.intents;
@@ -43834,7 +43842,7 @@ What is typed here stays in this browser.`;
     const lock = readMeLockLang(p);
     return {
       content: lack.length ? { text: t("No {L} text").replace("{L}", lack.map(edLangName).join(", ")), warn: true } : { text: have.length ? have.map(edLangName).join(", ") : t("not written yet") },
-      cat: { text: cat ? CATS[cat] || cat : none },
+      cat: { text: cat ? CATS[cat] || cat : (edScopeEl(p, "meCat") || { dataset: {} }).dataset.new == null ? t("No category") : none },
       scn: { text: ids.length ? (first || counted(1, "{N} scenario", "{N} scenarios")) + (ids.length > 1 ? " " + t("and {N} more").replace("{N}", ids.length - 1) : "") : none },
       next: { text: next.length ? counted(next.length, "{N} reply", "{N} replies") : none },
       keys: { text: meWords(meValue(p, "me_k")) || none },
@@ -43944,7 +43952,7 @@ What is typed here stays in this browser.`;
             t("Scenarios"),
             t("What the customer writes about. The reply is offered under each one ticked."),
             '<button type="button" class="btn edp-small" id="meNewScn" data-i18n-skip>' + edpIcon("plus") + esc(t("New scenario")) + "</button>"
-          ) + (intentOrder.filter((i) => !intentIsAway(i)).length > 12 ? '<div class="mf"><input type="text" id="meFindScn" data-ed-skip autocomplete="off" aria-label="' + esc(t("Search scenarios")) + '" placeholder="' + esc(t("Search scenarios")) + '"></div>' : "") + '<div class="intent-pick" id="meIntents">' + intentPickHtml(linked, m.c) + '</div><p class="edp-none" id="meNoScn" hidden>' + esc(t("No scenario has that name.")) + '</p><input type="hidden" id="meCat" data-edp-page="cat" value="' + esc(String(m.c || "")) + '">'
+          ) + (intentOrder.filter((i) => !intentIsAway(i)).length > 12 ? '<div class="mf"><input type="text" id="meFindScn" data-ed-skip autocomplete="off" aria-label="' + esc(t("Search scenarios")) + '" placeholder="' + esc(t("Search scenarios")) + '"></div>' : "") + '<div class="intent-pick" id="meIntents">' + intentPickHtml(linked, m.c) + '</div><p class="edp-none" id="meNoScn" hidden>' + esc(t("No scenario has that name.")) + '</p><input type="hidden" id="meCat" data-edp-page="cat"' + (isNew ? " data-new" : "") + ' value="' + esc(String(m.c || "")) + '">'
         },
         {
           key: "next",
@@ -47691,7 +47699,7 @@ What is typed here stays in this browser.`;
       return '<div class="mg-cat' + (op ? " is-open" : "") + '" data-cat="' + esc(k) + '"><div class="mg-cat-row"' + (k === "__orphan" ? "" : ' data-crow="' + esc(k) + '" title="Drag to reorder"') + '><span class="lw-nm"><button type="button" class="mg-tw" data-toggle="' + esc(key) + '" aria-expanded="' + (op ? "true" : "false") + '" title="' + esc(t(op ? "Collapse" : "Expand")) + '" aria-label="' + esc(t(op ? "Collapse" : "Expand")) + " " + esc(label2) + '">' + ICON_CHEVRON_R + "</button>" + name + '<span class="mg-cat-n" role="img" title="' + nTip + '" aria-label="' + nTip + '">' + n + '</span></span><span class="lw-c op lw-h-op"></span><span class="lw-c lg lw-h-lg"></span><span class="lw-c st lw-h-st"></span><span class="lw-c in lw-h-in">' + (alwaysOn ? '<i class="lw-src">' + esc(t("every scenario")) + "</i>" : "") + '</span><span class="lw-c us lw-h-us"' + catSentTip + ">" + catSentBar + (catSent ? catSent : "") + '</span><span class="lw-c sr lw-h-sr"></span>' + (mgDatesOn ? '<span class="lw-c dt lw-h-dt" data-i18n-skip>' + esc(mgDay(mgCatAt(k, rows))) + "</span>" : "") + '<span class="mg-cat-acts">' + editc + roles + add + x + '</span></div><div class="mg-cat-body"' + (op ? "" : " hidden") + ">" + (n ? order(rows) : '<div class="manage-empty">' + esc(t("Empty.")) + "</div>") + "</div></div>";
     };
     const groups = known.map((k) => group(k, byCat[k], false, CATS[k])).join("");
-    const stray = orphans.length ? group("__orphan", orphans, true, t("Uncategorised")) : "";
+    const stray = orphans.length ? group("__orphan", orphans, true, t("No category")) : "";
     const treeContent = groups + stray ? mgTreeHeadHtml() + groups + stray : '<div class="manage-empty">' + esc(t("No categories.")) + "</div>";
     return '<div class="mg-tree' + (mgDatesOn ? " has-dates" : "") + '">' + treeContent + "</div>";
   }
@@ -52873,7 +52881,7 @@ What is typed here stays in this browser.`;
         cancelLangChunks();
         list.querySelectorAll(".list-sep.e-catsep span[data-k]").forEach((sp) => {
           const k = sp.getAttribute("data-k");
-          sp.innerHTML = catIconSvg(k) + esc(CATS[k] || k || "");
+          sp.innerHTML = catIconSvg(k) + esc(CATS[k] || t("No category"));
         });
         const vh = (window.innerHeight || 900) + 240;
         const els = list.querySelectorAll(".card[data-id]");
