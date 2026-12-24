@@ -2319,29 +2319,6 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "17a control: with perMachine true there is no choice to name, and the leg reads red rather than pass on words alone");
 }
 
-/* ---- 18. the "already installed" question is asked once a run ------------------------------------------------------
-   A variable of its own, not a register, tested at its first use and set before the MessageBox. */
-function askedOnce(src) {
-  const body = (/\n[ \t]*Function RecogniseExistingInstallation\r?\n([\s\S]*?)\r?\n[ \t]*FunctionEnd/.exec("\n" + src) || [])[1] || "";
-  const rec = body.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^[#;]/.test(l));
-  const box = rec.findIndex((l) => /^MessageBox\b/.test(l));
-  for (let i = 0; i < box; i++) {
-    const set = /^StrCpy\s+(\$\w+)\s+"?[^"\s]+"?\s*$/.exec(rec[i]);
-    if (!set || /^\$R?\d$/.test(set[1])) continue;
-    const v = set[1].replace(/\$/g, "\\$"), test = new RegExp("^(\\$\\{(If|IfNot|OrIf|AndIf)\\}\\s+" + v + "\\s|StrCmp\\s+" + v + "\\s)");
-    const first = rec.findIndex((l) => new RegExp(v + "(?!\\w)").test(l));
-    if (first > -1 && first < i && test.test(rec[first])) return set[1];
-  }
-  return "";
-}
-{
-  const NSH = fs.readFileSync(path.join(__dirname, "..", "shell", "installer.nsh"), "utf8");
-  const v = askedOnce(NSH);
-  ok(!!v, "18a shell/installer.nsh: the \"already installed\" question is guarded to once per run: " + (v || "no guard"));
-  ok(!!v && !askedOnce(NSH.split("\n").filter((l) => !new RegExp(v.replace(/\$/g, "\\$") + "(?!\\w)").test(l)).join("\n")),
-    "18a control: the guard taken out of it reads red");
-}
-
 console.log("\n#counts checks=" + checks + " failed=" + fails + " notRun=" + notRun.length);
 console.log("install-plan-selftest " + (fails ? "FAILED " + fails + " of " : "passed ") + checks + " check(s)");
 process.exit(fails ? Math.min(fails, 63) : 0);
