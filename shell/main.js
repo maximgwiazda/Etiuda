@@ -16461,16 +16461,19 @@ function caretSelection(at) {
   });
 }
 /* THE CLIPBOARD IS READ BACK: a write fails without a word while another program holds it, and Ctrl+V would then put its old
-   text in the chat. True once it reads as `text`, line ends aside; written again while `stands` answers true. */
-const CLIP_TRIES = 7, CLIP_STEP_MS = 50;
+   text in the chat. True once it reads as `text`, line ends aside; read a few times before it is written again, while `stands`
+   answers true. Null where a later copy began meanwhile: this one stops, so its text never lands over the newer one. */
+const CLIP_LOOKS = 13, CLIP_STEP_MS = 25, CLIP_LOOKS_A_WRITE = 3;
+let clipSeq = 0;
 async function clipTake(text, stands) {
-  const lf = s => String(s).replace(/\r\n/g, "\n");
-  for (let n = 1; n <= CLIP_TRIES; n++) {
+  const lf = s => String(s).replace(/\r\n/g, "\n"), mine = ++clipSeq;
+  for (let n = 0; n < CLIP_LOOKS; n++) {
     try {
-      clipboard.writeText(text);
+      if (n % CLIP_LOOKS_A_WRITE === 0) clipboard.writeText(text);
       if (lf(clipboard.readText()) === lf(text)) return true;
     } catch { /* held by another program */ }
-    if (n < CLIP_TRIES) await new Promise(go => setTimeout(go, CLIP_STEP_MS));
+    if (n < CLIP_LOOKS - 1) await new Promise(go => setTimeout(go, CLIP_STEP_MS));
+    if (mine !== clipSeq) return null;
     if (stands && !stands()) return false;
   }
   return false;
@@ -16616,8 +16619,6 @@ function rewordSwitch() {
 /* The picker's foot, offered at an opening only while a configuration is in force; the opening's selection and the last
    result asked in it are kept here for Enter's put, numbered so an answer overtaken by a later press is not the one put. */
 let pickRewordOn = false, pickSelectedNow = "", pickReworded = "", pickRewordN = 0;
-/* The last result not yet pasted: a later opening whose page shows it again may put it. */
-let pickKeptOut = "";
 ipcMain.handle("etiuda:pick-reword", (e, a) => {
   if (!fromPicker(e)) return { ok: false, why: "off" };
   if (!pickerWorks()) return { ok: false, why: "unavailable" };
@@ -16625,7 +16626,6 @@ ipcMain.handle("etiuda:pick-reword", (e, a) => {
   const n = ++pickRewordN;
   return deskReword.ask(rewordArg(a)).then(rewordShown).then(r => {
     if (n === pickRewordN) pickReworded = r && r.ok ? r.text : "";
-    if (n === pickRewordN && r && r.ok) pickKeptOut = r.text;
     return r;
   });
 });
@@ -16634,8 +16634,8 @@ ipcMain.handle("etiuda:pick-reword", (e, a) => {
    the result waits on the clipboard and the note says so. It keeps the copy's rules (THE COPY below): it waits for the last paste,
    belongs to its opening, and holds the clipboard from its write until its own paste has answered; a newer opening ends it unpasted. */
 const REWORD_PUT_WAIT_MS = 150;
-ipcMain.handle("etiuda:pick-put", (e, shown) => {
-  const kept = fromPicker(e) ? pickReworded || (shown && shown === pickKeptOut ? pickKeptOut : "") : "";
+ipcMain.handle("etiuda:pick-put", (e) => {
+  const kept = fromPicker(e) ? pickReworded : "";
   if (!kept) return false;
   if (!pickerWorks()) { pickReworded = ""; return false; }
   const text = pickClipText(kept, process.platform), was = pickSelectedNow, target = pickTarget, n = pickRewordN;
@@ -16647,23 +16647,27 @@ ipcMain.handle("etiuda:pick-put", (e, shown) => {
     if (!pickStands(press)) return false;
     const held = await clipTake(text, () => pickStands(press));
     if (!pickStands(press)) return false;
-    if (!held) { if (n === pickRewordN) pickReworded = kept; return { say: String((pickSaid && pickSaid.refused) || "") }; }
+    if (!held) {
+      if (n === pickRewordN) pickReworded = kept;
+      return held === null ? false : { say: String((pickSaid && pickSaid.refused) || "") };
+    }
     const free = holdPasted(REWORD_PUT_WAIT_MS + CARET_SELECTION_MS + CARET_FREE_MS);
     hidePicker(true);
     const lf = s => String(s || "").replace(/\r\n/g, "\n");
-    if (!was || !target) { free(); showPickNote(false); return false; }
+    /* "copied": the result is on the clipboard for Ctrl+V, and so has been used. */
+    if (!was || !target) { free(); showPickNote(false); return "copied"; }
     let now = null;
     return new Promise(done => setTimeout(done, REWORD_PUT_WAIT_MS)).then(() => caretSelection(w => { now = w; })).then(got => {
       if (press !== pickPress) { free(); return false; }
       const same = !!(got && got.words) && now === target && lf(got.words) === lf(was); /* plant:reword-put-same */
-      if (same) { pickKeptOut = ""; caretPaste(target, pasted => { free(); showPickNote(pasted); }); } else { free(); showPickNote(false); }
-      return same;
+      if (same) { caretPaste(target, pasted => { free(); showPickNote(pasted); }); } else { free(); showPickNote(false); }
+      return same || "copied";
     });
   }).finally(() => { if (pickCopyOut === press) pickCopyOut = 0; });
 });
 /* At a sign-out: what was typed into the picker, and made of it, goes. */
 function pickForget() {
-  pickReworded = ""; pickKeptOut = ""; pickRewordN++;
+  pickReworded = ""; pickRewordN++;
   if (pickWin && !pickWin.isDestroyed()) pickWin.webContents.send("etiuda:pick-open", JSON.stringify({ forget: true }));
 }
 /* A BUBBLE OF THE ROW IN THE PICKER'S OWN WINDOW: while it stands the window is taller by what it needs, under the row or above it
@@ -16707,7 +16711,7 @@ ipcMain.on("etiuda:reword-set", (e, on) => {
   rewordOffNow = !on;
   try { writeReplacing(deskAiPath(DESK_REWORD_FILE), JSON.stringify({ format: 1, kind: DESK_REWORD_KIND, off: !on }) + "\n"); }
   catch (x) { saveRefusedBy(x); e.returnValue = false; if (on) rewordOffNow = wasOff; }
-  if (!on) { pickReworded = ""; pickKeptOut = ""; pickRewordN++; }
+  if (!on) { pickReworded = ""; pickRewordN++; }
 });
 /* An agent's key, click, wheel or scroll in each window, counted, so an order that comes after one is dropped. */
 let deskTouches = 0, pickTouches = 0;
@@ -16864,6 +16868,7 @@ function pickWithClip(press, which, text, selected, editable) {
         const win = pickWin;
         pickTour = !!open.tour; pickTourAdd = 0; pickTourGo = "";
         const drawn = new Promise(done => { pickShown = done; setTimeout(done, 300); });
+        open.win = pickTarget; /* what was typed into the picker is restored only in the window it was typed for */
         win.webContents.send("etiuda:pick-open", JSON.stringify(open));
         const asked = Promise.race([which, new Promise(done => setTimeout(done, CARET_WAIT_MS))]);
         return Promise.all([drawn, asked]).then(() => {
@@ -16924,7 +16929,7 @@ ipcMain.handle("etiuda:pick-copy", (e, what) => {
     if (v && typeof v.text === "string") {
       const held = await clipTake(pickClipText(v.text, process.platform), () => pickStands(press));
       if (!pickStands(press)) return false;
-      if (!held) return { say: String((pickSaid && pickSaid.refused) || "") };
+      if (!held) return held === null ? false : { say: String((pickSaid && pickSaid.refused) || "") };
       if (v.took) askDesk("took", v.took);
       caretPaste(pickTarget, showPickNote);
       hidePicker(true);

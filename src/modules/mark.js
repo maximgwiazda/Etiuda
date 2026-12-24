@@ -45,7 +45,7 @@ function copy(text,msg,stamped,took){
   const done=()=>{ if(took) took(tab); toast(msg,0,false,stamped); };
   const h=eHost();
   /* In the desktop app the shell writes and reads back: the page's own write can fail without a word. */
-  if(h && typeof h.copyText==="function") h.copyText(text).then(ok=>{ if(ok) done(); else refused(); }, refused);
+  if(h && typeof h.copyText==="function") h.copyText(text).then(ok=>{ if(ok) done(); else if(ok!==null) refused(); }, refused); // null: a newer copy ended this one
   else if(navigator.clipboard && window.isSecureContext){
     navigator.clipboard.writeText(text).then(done,()=>fallback(text,done));
   } else fallback(text,done);

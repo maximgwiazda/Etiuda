@@ -345,7 +345,9 @@ function nextReplies(card,base,ov){
   }
   return {
     sum:sum, body:body, wire:wire, refresh:refresh,
-    fields:()=>touched ? nextSaveFields(nextKeepAsleep(rows,storedRows(),live),catalog,base,ov,true) : nextStoredFields(card,catalog,base,ov)
+    /* The drawn rows back in the catalog's order are the catalog's list again, whatever the stored one holds that is not drawn. */
+    fields:()=>!touched ? nextStoredFields(card,catalog,base,ov)
+      : catalog && !own() ? {} : nextSaveFields(nextKeepAsleep(rows,storedRows(),live),catalog,base,ov,true)
   };
 }
 
