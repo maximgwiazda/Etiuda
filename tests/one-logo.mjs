@@ -23,7 +23,7 @@ const FILES = {
   "shell/installer/installerSidebar.bmp": "eb571358615076060abe2d758c9759c49f5e48e16528676fb4d2aae3d661d481",
   "shell/installer/installerHeader.bmp": "af76b0d3786c030c7efa82a665c39cd3d47134439b3c3f05e24e4a298a120ebe",
   "shell/installer/turning/turning.json": "2b34d050b39a7b89d512db27b648438aca829bf0b55355f2e7acad7322e6ba01",
-  "src/modules/turning.js": "b6a3b47ec861d292dc78cde22048507c0579b91acbd04b80d85d3bbe4f9830d1",
+  "src/modules/turning.js": "5a03865d0d4ed06daf79f35cdb2d454edace7bf26c37f6398cc9bae7010df306",
 };
 const LOGO_SHA = "04928c88cf4e62e3dbd8f76b17e898caae96071ecf75cb3c8ef638a2693e901a";
 const FRAMES_COUNT = 960;

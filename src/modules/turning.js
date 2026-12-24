@@ -1,4 +1,4 @@
-/* THE MARK, TURNING, on a canvas: for whatever moves (the header, the launch, the empty screen, the installers).
+/* THE MARK, TURNING, on a canvas: for whatever moves (the header, the launch, the empty screen).
    It needs nothing else, so a program can carry this one file. At turn 0 it is figure.js's still mark (validate.py holds the two together).
 
      paintMark(ctx, { size, turn, kind, colours, dark, px })
