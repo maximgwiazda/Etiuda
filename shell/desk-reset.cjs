@@ -124,17 +124,18 @@ function refused(detail, userData, roots, keep) {
   };
 }
 
-/* A file this pass judges by. "No such file" is thrown as it came. One another program holds is thrown with `held` its path after a short while
-   of asking: nothing is removed on a guess of what it says. Any other failure is a damaged file, renamed aside and thrown as missing, so a
-   Reset is a way out; held where it cannot be renamed. */
-const READ_TRIES = 10, HELD_CODES = ["EPERM", "EACCES", "EBUSY"];
+/* A file this pass judges by. "No such file" is thrown as it came. One another program holds, or the computer is too short to open, is thrown
+   with `held` its path after a short while of asking: nothing is removed on a guess of what it says. Any other failure that lasts two seconds
+   is a damaged file, renamed aside and thrown as missing, so a Reset is a way out; held where it cannot be renamed. */
+const READ_TRIES = 10, DAMAGED_TRIES = 50, HELD_CODES = ["EPERM", "EACCES", "EBUSY", "EMFILE", "ENFILE", "ENOMEM"];
 function readHeld(file, enc) {
   for (let i = 1; ; i++) {
     try { return fs.readFileSync(file, enc); }
     catch (e) {
       if (e.code === "ENOENT" || e.code === "ENOTDIR") throw e; /* plant:reset-read-held */
-      if (i < READ_TRIES) { pause(); continue; }
-      if (HELD_CODES.indexOf(e.code) >= 0) { e.held = file; throw e; }
+      const waits = HELD_CODES.indexOf(e.code) >= 0;
+      if (i < (waits ? READ_TRIES : DAMAGED_TRIES)) { pause(); continue; }
+      if (waits) { e.held = file; throw e; }
       const ext = path.extname(file), to = file.slice(0, file.length - ext.length) + ".unread-" + crypto.randomBytes(6).toString("hex") + ext;
       try { fs.renameSync(file, to); } catch { e.held = file; throw e; }
       throw Object.assign(e, { code: "ENOENT", aside: to });

@@ -1805,25 +1805,30 @@ function renamePatiently(from, to, tries = RENAME_RETRIES) {
     }
   }
 }
-/* A FILE THAT CANNOT BE READ IS NOT A MISSING ONE. "No such file" is thrown as it came. One of RENAME_BUSY's codes is another program holding
-   it: after half a second of asking it is thrown with `held` set, and a store that meets it writes nothing over the file and decides nothing.
-   Any other failure, asked as long, is a damaged file: one of the desk's own is renamed aside (setDamagedAside), one elsewhere or read with
-   `stays` is left and thrown as it came. Every store of the desk's own reads through here. */
+/* A FILE THAT CANNOT BE READ IS NOT A MISSING ONE. "No such file" is thrown as it came. One another program holds (RENAME_BUSY), or one the
+   computer is too short to open (READ_SHORT), is thrown with `held` set after half a second of asking, and a store that meets it writes
+   nothing over the file and decides nothing. Any other failure that lasts two seconds is a damaged file: one of the desk's own is renamed aside
+   (setDamagedAside), one elsewhere or read with `stays` is left and thrown as it came. Every store of the desk's own reads through here. */
 const READ_TRIES = 10;
+const READ_SHORT = ["EMFILE", "ENFILE", "ENOMEM"];
+const DAMAGED_TRIES = 40;                      // before a file is moved, in the start's wait too
 const HELD_AGAIN_MS = 5000;                    // what waits on a held file asks for it again after this
 let readTries = READ_TRIES;                    // one while the start waits, which asks again by itself (startWaits)
+const stuckDamaged = new Set();                // could not be moved: asked once a time, so the window that asks still answers
 function readOwn(file, enc, stays) {
   for (let i = 1; ; i++) {
-    try { return fs.readFileSync(file, enc); }
+    try { const got = fs.readFileSync(file, enc); stuckDamaged.delete(file); return got; }
     catch (e) {
       if (e.code === "ENOENT" || e.code === "ENOTDIR") throw e; /* plant:read-held */
-      if (i < readTries) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAIT_MS); continue; }
-      if (RENAME_BUSY.indexOf(e.code) >= 0) { e.held = true; throw e; }
-      if (stays || !ownToSetAside(file)) throw e;
+      const waits = readWaits(e.code), moves = !waits && !stays && ownToSetAside(file);
+      if (i < (moves && !stuckDamaged.has(file) ? DAMAGED_TRIES : readTries)) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAIT_MS); continue; }
+      if (waits) { e.held = true; throw e; }
+      if (!moves) throw e;
       throw setDamagedAside(file, e);
     }
   }
 }
+function readWaits(code) { return RENAME_BUSY.indexOf(code) >= 0 || READ_SHORT.indexOf(code) >= 0; }
 /* The relay's mirror is not: a file gone from it reads as one deleted, which the team would be sent. */
 function ownToSetAside(file) {
   const under = path.relative(app.getPath("userData"), file);
@@ -1836,6 +1841,7 @@ function setDamagedAside(file, e) {
   try { renamePatiently(file, to); }
   catch (r) {
     console.error("etiuda: " + file + " does not read - " + e.code + " - and cannot be kept aside - " + r.message);
+    stuckDamaged.add(file);
     return Object.assign(e, { held: true, path: file });
   }
   console.error("etiuda: " + file + " does not read - " + e.code + " - and is kept aside as " + path.basename(to));
@@ -7512,7 +7518,7 @@ function historyRead() {
   const dir = historyDir();
   if (historyIndex && historyIndexDir === dir) return historyIndex;
   let doc = null; /* a damaged index is made again, moved aside or not: it holds no save */
-  try { doc = readOwnJson(path.join(dir, HISTORY_INDEX)); } catch (e) { if (RENAME_BUSY.indexOf(e.code) >= 0) throw e; } /* plant:history-held */
+  try { doc = readOwnJson(path.join(dir, HISTORY_INDEX)); } catch (e) { if (readWaits(e.code)) throw e; } /* plant:history-held */
   const versions = doc && doc.kind === HISTORY_KIND && Array.isArray(doc.versions) ? doc.versions.filter(historyEntryOk) : historyRebuilt();
   historyIndexDir = dir;
   historyIndex = { versions: versions };
