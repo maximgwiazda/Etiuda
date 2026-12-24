@@ -13632,9 +13632,9 @@ function teamLeftWaits(team, held) {
   try { return resetLeaveRead().some(x => x.desk === deskBranch.sign.pub && x.teams.some(w => w.team === team)); } catch { return true; }
 }
 /* A team left whose word is still owed is told before the service is asked for its doors, which then leave that team out; a moment at most. Whether no word
-   of this desk's key is owed any more. */
+   of this desk's key is owed any more: with an account signed in, one kept for a sign-in is owed too, or it would go after a Join and undo it. */
 async function leavesFirst() {
-  const owes = () => { try { return resetLeaveRead().some(x => x.teams.some(w => !w.waits) && !!deskBranch && x.desk === deskBranch.sign.pub); } catch { return true; } };
+  const owes = () => { try { const on = !!signinState().held; return resetLeaveRead().some(x => x.teams.some(w => !w.waits || on) && !!deskBranch && x.desk === deskBranch.sign.pub); } catch { return true; } };
   let any = false;
   try { any = resetLeaveRead().some(x => x.teams.length); } catch { any = false; }
   if (any) await Promise.race([resetLeaveAgain(), new Promise(r => { const tm = setTimeout(r, RESET_LEAVE_WAIT_MS); if (tm.unref) tm.unref(); })]);
