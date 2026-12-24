@@ -250,7 +250,7 @@ export const SCANS = {
   "tests/control-bytes.mjs": ["**/*.{js,mjs,cjs}"],
   "tests/swap.mjs": ["engine/etiuda.html", "shell/sample-catalog.ec"],
   "tests/shell-shipped.mjs": ["shell/**", "tools/release.mjs"],
-  "tests/nsis-compile.mjs": ["shell/installer.nsh", "shell/installer/turning.nsh", "shell/installer/allusers-folder.nsh", "electron-builder.js", "tools/patch-nsis.cjs", "tools/patch-nsis.mjs", "package-lock.json"],
+  "tests/nsis-compile.mjs": ["shell/installer.nsh", "shell/installer/allusers-folder.nsh", "electron-builder.js", "tools/patch-nsis.cjs", "tools/patch-nsis.mjs", "package-lock.json"],
 };
 
 /* A diff that adds, removes or renames a file under tests/ changes what the chains must list, so it selects chain-split,

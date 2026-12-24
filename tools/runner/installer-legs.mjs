@@ -1133,7 +1133,7 @@ async function shippedDetect(rec) {
   /* electron-builder directly, with publishing off: on a hosted runner it publishes by itself where nothing says otherwise
      ("Implicit publishing triggered by CI detection"), and the shipped config, unlike the test identity's, names no publish: null
      (the first dispatch, 2026-11-13: the installer was made, then the build stopped for want of a GitHub token). The pack step
-     package.mjs adds (turning.7z, the NSIS template patches) has already run in this job for the test build, on this tree. */
+     package.mjs adds (the NSIS template patches) has already run in this job for the test build, on this tree. */
   try {
     execFileSync(process.execPath, [path.join(ROOT, "node_modules", "electron-builder", "out", "cli", "cli.js"), "--win", "--publish", "never"],
       { cwd: ROOT, stdio: "inherit", env: E.unsignedEnv({ ETIUDA_DIST: out }) });
@@ -2488,8 +2488,8 @@ async function pfDotdot() {
                               for the tray's Quit, which this runner cannot reach).
      reinstall-no-reboot-ask  the program is still running in its tray when the uninstall starts; any box the uninstaller shows about
                               it is answered as a person would (the program quit, then Retry; an OK box, OK).
-   The uninstall and the second install are repeated RNR_CYCLES times (ETIUDA_RNR_CYCLES, 5 unless set), every install interactive with the
-   turning animation running, never /S, since the fault is a race; the first cycle with a fault is the last.
+   The uninstall and the second install are repeated RNR_CYCLES times (ETIUDA_RNR_CYCLES, 5 unless set), every install interactive,
+   never /S, since the fault is a race; the first cycle with a fault is the last.
    IT FAILS ON: a Setup not finished within RNR_BOUND_S (a hang); an uninstall that shows no window within UN_END.firstWindowS;
    a Setup or Uninstall window that stops responding (IsHungAppWindow, or a wizard that does not answer WM_NULL within 5 s, SMTO_ABORTIFHUNG); a Setup that ends with an exception (an exit code of
    0xC0000000 or above, such as c000041d), with any other non-zero exit code, or that shows the did-not-finish box (its code is
@@ -2965,8 +2965,8 @@ if (early.length) refuse("before anything is built: " + early.join("; "));
 try {
   const cli = path.join(ROOT, "node_modules", "electron-builder", "out", "cli", "cli.js");
   if (!fs.existsSync(cli)) refuse("electron-builder is not installed; npm ci first");
-  /* Through tools/package.mjs --test-identity, never electron-builder directly: the pack step makes turning.7z (generated, git-ignored)
-     and applies the NSIS template patches, which a direct call skips; a desk hides that with leftovers, a clean runner does not
+  /* Through tools/package.mjs --test-identity, never electron-builder directly: the pack step applies
+     the NSIS template patches, which a direct call skips; a desk hides that with leftovers, a clean runner does not
      (run 43222136075, 2026-11-12). */
   execFileSync(process.execPath, [path.join(ROOT, "tools", "package.mjs"), "--test-identity"],
     { cwd: ROOT, stdio: "inherit", env: E.unsignedEnv({ ETIUDA_DIST: DIST }) });
