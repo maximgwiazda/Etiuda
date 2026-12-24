@@ -2280,9 +2280,14 @@ try {
     const d5 = draftRun();
     await d5.open(HOST); await d5.type("sory for the wait"); await d5.spell(); await d5.open(HOST);
     const d5face = { box: d5.E.q.value, out: d5.out.textContent };
-    d5.pasted(true); d5.key("Enter"); await tick(2); await d5.open(HOST);
-    check(J5(d5face) === J5({ box: "sory for the wait", out: "A better sentence." }) && d5.calls.indexOf("put A better sentence.") > -1 && d5.E.q.value === "",
-      "dr5 the correction made of it comes back with it, is put by Enter, and once pasted neither returns: " + J5({ d5face, calls: d5.calls, after: d5.E.q.value }));
+    d5.key("Enter"); await tick(2);
+    const d5enter = d5.calls.slice();
+    await d5.spell(); d5.pasted(true); d5.key("Enter"); await tick(2); await d5.open(HOST);
+    check(J5(d5face) === J5({ box: "sory for the wait", out: "" })
+      && !d5enter.some(c => c.indexOf("put ") === 0 || c.indexOf("sory for the wait") > -1)
+      && d5.calls.indexOf("put A better sentence.") > -1 && d5.E.q.value === "",
+      "dr5 the typed words come back without the correction made of them, Enter copies none of them, and a new press asks for it again: "
+      + J5({ d5face, d5enter, calls: d5.calls, after: d5.E.q.value }));
     const d6 = draftRun();
     await d6.open(); await d6.type("sorry for the wait"); await d6.open({ forget: true }); await d6.open();
     check(d6.E.q.value === "", "dr6 told to forget, as at a sign-out, it lets it go: " + J5(d6.E.q.value));

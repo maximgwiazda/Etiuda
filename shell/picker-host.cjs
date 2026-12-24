@@ -132,16 +132,17 @@ function pickPage() {
      makes the box a query like any other. A suggestion is still taken only by the agent. */
   const selNote = document.getElementById("sel");
   let chosen = "";
-  /* WHAT WAS TYPED INTO THE BOX AND NOT PASTED, with the paraphrase made of it, held in this window's memory alone for the next
-     opening with nothing new selected. `inBox`: the box holds it now; `over` is what stood selected while it was typed. */
+  /* WHAT WAS TYPED INTO THE BOX AND NOT PASTED, held in this window's memory alone for the next opening with nothing new selected.
+     The typed words only: a paraphrase of them is asked for again. `inBox`: the box holds it now; `over` is what stood selected
+     while it was typed. */
   const DRAFT_MS = 10 * 60 * 1000;
   let draft = null, inBox = false, over = "";
   /* The window the shell named for this opening, and the desk's conversation and customer in hand. What was typed comes back only
-     where all of them match, and with no window to go by only the typed words do: it may be another customer's. */
+     where all of them match, a window left out where it cannot be told: it may be another customer's. */
   let winAt = "", convAt = "", custAt = "";
   const sameHand = () => !!draft && !!convAt && draft.conv === convAt && draft.cust === custAt;
   const holdDraft = () => {
-    if (q.value.trim()) { draft = { text: q.value, over: over, at: Date.now(), rw: null, win: winAt, conv: convAt, cust: custAt }; inBox = true; }
+    if (q.value.trim()) { draft = { text: q.value, over: over, at: Date.now(), win: winAt, conv: convAt, cust: custAt }; inBox = true; }
     else if (inBox) { draft = null; inBox = false; }
   };
   const draftDone = () => { if (inBox) { draft = null; inBox = false; } };
@@ -592,7 +593,6 @@ function pickPage() {
     const text = rwText();
     if (!reword || typeof P.reword !== "function" || !text.trim()) return;
     const mine = ++rwN;
-    if (draft) draft.rw = null; /* the shell keeps the last result alone */
     rwShut("from");
     if (act === "own") rwAt = 1;
     rwOn = act; rwTo = to || ""; rwWords = text; rwOut = ""; rwSaid = rwSay(words.rwWait);
@@ -601,7 +601,6 @@ function pickPage() {
       if (mine !== rwN) return;
       if (r && r.ok === true && typeof r.text === "string" && r.text) {
         rwOut = r.text; rwSaid = rwSay(words.rwAfter);
-        if (inBox && sameHand() && draft.text === rwWords) { draft.at = Date.now(); draft.rw = { on: rwOn, to: rwTo, out: rwOut, said: rwSaid }; }
         if (rwMode === "only" && typeof P.grow === "function") P.grow();
       } else {
         rwOn = null; rwOut = "";
@@ -614,7 +613,6 @@ function pickPage() {
   }
   /* Back to the replies, nothing changed: the result and any answer on its way are let go. */
   function rwBack() {
-    if (inBox && draft) draft.rw = null;
     rwN++; rwShut(); rwOn = null; rwOut = ""; rwSaid = ""; rwWords = "";
     paintRw();
     paint(false);
@@ -1055,13 +1053,11 @@ function pickPage() {
     if (draft && rwMode !== "only" && (!chosen || chosen === draft.over) && sameHand() && !(draft.win && winAt && draft.win !== winAt)) restoreDraft();
     P.ready(paintTour(o.tour));
   });
-  /* The box, its rows and the paraphrase made of it, as they were left. */
+  /* The box and its rows, as they were left. */
   function restoreDraft() {
     chosen = ""; inBox = true; q.value = draft.text;
     paintSel();
     findBox();
-    const rw = draft.rw;
-    if (rw && rwMode === "foot" && winAt && draft.win === winAt) { rwOn = rw.on; rwTo = rw.to; rwWords = draft.text; rwOut = rw.out; rwSaid = rw.said; paintRw(); }
   }
   q.addEventListener("input", () => {
     note = "";
