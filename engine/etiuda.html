@@ -2049,8 +2049,6 @@ html.carddrag, html.carddrag .card, html.carddrag *{cursor:default!important;use
 .ctitle,.ccat{min-width:0;overflow:hidden;white-space:nowrap}
 .chead .ctitle{flex:0 1 auto;background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:3px}
 .chead .cat-ic{background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:3px}
-/* The heading of the card's own category carries the glyph, so the title under it starts at the card's edge. */
-.card.in-own>.chead>.cat-slot{display:none}
 .chead .cbadge{flex:0 0 auto}
 /* A card that commits the firm: the stamp after its title, in the warning colour. */
 .chead .cstamp{flex:0 0 auto;display:inline-flex;color:var(--warn);background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:3px}
@@ -34578,7 +34576,7 @@ What is typed here stays in this browser.`;
     let cardH = "";
     const foldOn = cardFoldOffered(m.id), folded = foldOn && isCardFolded(m.id);
     const rw = folded ? null : rewordShown(m), run = folded ? null : rewordRun(m.id), busy = !!run && run.state === "wait";
-    cardH += '<div class="card' + (m._hidden ? " is-hidden" : "") + (folded ? " is-folded" : "") + (rw ? " rw-on" : "") + (busy ? " rw-busy" : "") + (hit ? " intent-hit" : "") + (catHit ? " cat-hit" : "") + (ctx.own ? " in-own" : "") + (cardDrag && cardDrag.moved && cardDrag.key === m.id ? " dragging" : "") + '" data-i="' + i + '" data-id="' + esc(m.id || "") + '" data-rank="' + esc(band) + '"' + (catSlot(m.c) >= 0 ? ' data-ec="' + catSlot(m.c) + '"' : "") + ' title="' + esc(dragTip) + '">';
+    cardH += '<div class="card' + (m._hidden ? " is-hidden" : "") + (folded ? " is-folded" : "") + (rw ? " rw-on" : "") + (busy ? " rw-busy" : "") + (hit ? " intent-hit" : "") + (catHit ? " cat-hit" : "") + (cardDrag && cardDrag.moved && cardDrag.key === m.id ? " dragging" : "") + '" data-i="' + i + '" data-id="' + esc(m.id || "") + '" data-rank="' + esc(band) + '"' + (catSlot(m.c) >= 0 ? ' data-ec="' + catSlot(m.c) + '"' : "") + ' title="' + esc(dragTip) + '">';
     cardH += '<div class="chead">';
     cardH += catMarkHtml(m.c, t("No category")) + '<span class="ctitle" data-i18n-skip>' + esc(cardTitle(m)) + "</span>" + (cardCommits(m) ? stampHtml("cstamp") : "");
     const hitBadge = '<span class="cbadge hit" title="' + esc(t("Linked to the selected scenario")) + '">' + esc(t("Linked")) + "</span>";
@@ -34674,7 +34672,7 @@ What is typed here stays in this browser.`;
     cardPool = /* @__PURE__ */ new Map();
   }
   function patchCard(el, it) {
-    el.className = "card" + (it.hidden ? " is-hidden" : "") + (it.folded ? " is-folded" : "") + (it.rw ? " rw-on" : "") + (it.busy ? " rw-busy" : "") + (it.hit ? " intent-hit" : "") + (it.catHit ? " cat-hit" : "") + (it.own ? " in-own" : "") + (it.dragging ? " dragging" : "") + deckCarry(el);
+    el.className = "card" + (it.hidden ? " is-hidden" : "") + (it.folded ? " is-folded" : "") + (it.rw ? " rw-on" : "") + (it.busy ? " rw-busy" : "") + (it.hit ? " intent-hit" : "") + (it.catHit ? " cat-hit" : "") + (it.dragging ? " dragging" : "") + deckCarry(el);
     el.setAttribute("title", it.dragTip);
     el.setAttribute("data-i", it.i);
     el.setAttribute("data-rank", it.band);
@@ -34729,7 +34727,6 @@ What is typed here stays in this browser.`;
         catHit: cardHitsAlwaysCat(m),
         fav: isFavourite(m.id),
         band: displayBandKey(m),
-        own: el.classList.contains("in-own"),
         other: nextContentLang(lang),
         dragTip: t(intentIdxs.length ? "Drag header to reorder within the same highlight group" : "Drag header to reorder within the same highlight group; same category only")
       }
@@ -35353,7 +35350,6 @@ What is typed here stays in this browser.`;
       const catHit = cardHitsAlwaysCat(m);
       const fav = isFavourite(m.id);
       const band = displayBandKey(m);
-      const own = groupList && !soloCat && !inIntentBand(m) && !(favBlockOn() && fav);
       let sepH = "";
       if (terms.length && i > 0 && sepGroup(shown[i - 1]) === 0 && sepGroup(m) === 1) {
         sepH += '<div class="list-sep"><i></i><span>' + esc(sepLabel) + "</span><i></i></div>";
@@ -35378,7 +35374,7 @@ What is typed here stays in this browser.`;
       if (groupList && !soloCat && isCollapsed(groupKeyOf(m)))
         return { sepH, id: null };
       let built = null;
-      const body = () => built || (built = cardBodyHtml(m, i, { hit, catHit, fav, band, own, other, dragTip }));
+      const body = () => built || (built = cardBodyHtml(m, i, { hit, catHit, fav, band, other, dragTip }));
       return {
         sepH,
         body,
@@ -35392,7 +35388,6 @@ What is typed here stays in this browser.`;
         busy: !isCardFolded(m.id) && (rewordRun(m.id) || {}).state === "wait",
         i,
         band,
-        own,
         dragging: !!(cardDrag && cardDrag.moved && cardDrag.key === m.id),
         dragTip
       };
