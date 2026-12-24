@@ -378,7 +378,7 @@ try {
       await openScreen(p, which);
       const got = await p.evaluate(() => {
         const nav = document.querySelector("#screenHost .sx-nav");
-        const h = nav.querySelector("h1, .screen-head h2, .sx-nav-title h2"), cs = h ? getComputedStyle(h) : null;
+        const h = nav.querySelector("h1, .screen-head h2"), cs = h ? getComputedStyle(h) : null;
         const probe = document.createElement("i"); probe.style.color = "var(--dim)"; nav.appendChild(probe); const dim = getComputedStyle(probe).color; probe.remove();
         const f = nav.querySelector(".sx-foot .sx-maint"), fc = f ? getComputedStyle(f) : null, k = f && f.querySelector("kbd"), kc = k ? getComputedStyle(k) : null;
         return { head: cs ? [cs.fontSize, cs.fontWeight, cs.textTransform, cs.color === dim] : null,

@@ -200,29 +200,6 @@ function edPanelUnmiss(root, field){
   edPanelDraw(p);
 }
 
-/* What a press could not do, said at the head of the section showing; the next press elsewhere takes it away. `html` is
-   the host's own, escaped. */
-function edPanelNotice(root, html){
-  const p=panelOf(root);
-  if(!p) return;
-  const page=pagesOf(p).filter(g=>!g.hidden)[0];
-  if(!page) return;
-  Array.from(p.querySelectorAll(".edp-use")).forEach(x=>x.remove());
-  const box=p.ownerDocument.createElement("div");
-  box.className="edp-use";
-  box.setAttribute("role","alert");
-  box.setAttribute("data-i18n-skip","");
-  box.innerHTML=html;
-  (page.querySelector(".edp-in")||page).prepend(box);
-  page.scrollTop=0;
-  const away=e=>{
-    if(box.contains(e.target)) return;
-    box.remove();
-    p.ownerDocument.removeEventListener("pointerdown", away, true);
-  };
-  p.ownerDocument.addEventListener("pointerdown", away, true);
-}
-
 /* ---- The showcase of `n` minimised editors, each `w` by `h` at full size, in a window `W` by `H` with `top` kept clear. One row
    while it shows them at a third of full size or more, else two rows. Answers {scale, spots:[{x,y}]}, in the order given. */
 function edShowSpots(o){
@@ -248,6 +225,6 @@ export {
   edpIcon,
   edPanelHtml, edPanelWire, edPanelShow, edPanelOpen,
   edPanelState, edPanelClean, edPanelDirty, edPanelDraw, edPanelSaved,
-  edPanelMiss, edPanelUnmiss, edPanelNotice,
+  edPanelMiss, edPanelUnmiss,
   edShowSpots
 };

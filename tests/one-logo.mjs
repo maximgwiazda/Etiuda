@@ -22,10 +22,7 @@ const FILES = {
   "shell/etiuda-tray.png": "dba922ab8a73c3fc2192d6cad039eea4486fe68a76429b164acb1d30d1ebf93a",
   "shell/installer/installerSidebar.bmp": "4f70a26227543fa741cacfaebc7df583fdbc6ddca32e41c88b59406269449eaf",
   "shell/installer/installerHeader.bmp": "6193de1ccb1dbd0a06a76deced44645411bde68b7cfab0efcb31a89113b26114",
-  "shell/installer/turning/turning.json": "2b34d050b39a7b89d512db27b648438aca829bf0b55355f2e7acad7322e6ba01",
 };
-const FRAMES_COUNT = 960;
-const FRAMES_DIGEST = "70ff03e8dfc1716ad54e2fd76e9cc10c8deb41e65d5df32fc2335cc89bba0670";
 // the set's etiuda-app.svg from its defs to the end of its group, whitespace between tags dropped, fill currentColor
 const MARK_SHA = "abae675a710e80f6a85fe3c06d602849dd12addb650488ae9a38baf182f04648";
 // the set's etiuda-app-favicon.svg with its leading comment removed
@@ -38,26 +35,13 @@ function check(ok, what) {
   else { failed++; console.log("  FAIL " + what); }
 }
 
-function framesDigest(buffers) {
-  const names = Object.keys(buffers).sort();
-  return { n: names.length, d: sha(names.map((n) => n + ":" + sha(buffers[n])).join("\n")) };
-}
-function readFrames() {
-  const dir = path.join(ROOT, "shell", "installer", "turning");
-  const out = {};
-  for (const n of fs.readdirSync(dir)) if (/^(header|sidebar)-\d+\.bmp$/.test(n)) out[n] = fs.readFileSync(path.join(dir, n));
-  return out;
-}
 function bad(read) {
   const wrong = Object.keys(FILES).filter((f) => sha(read(f)) !== FILES[f]);
   return wrong;
 }
 
 const wrong = bad((f) => rd(...f.split("/")));
-check(wrong.length === 0, "ol1 the app icon, the tray picture, the installer's sidebar and header and turning.json are the set's files byte for byte: " + (wrong.length ? "differ: " + wrong.join(", ") : Object.keys(FILES).length + " of " + Object.keys(FILES).length + " equal"));
-
-const reel = framesDigest(readFrames());
-check(reel.n === FRAMES_COUNT && reel.d === FRAMES_DIGEST, "ol2 the installer's 480 sidebar and 480 header frames are the set's byte for byte: " + reel.n + " frames, digest " + (reel.d === FRAMES_DIGEST ? "equal" : "differs"));
+check(wrong.length === 0, "ol1 the app icon, the tray picture, the installer's sidebar and header are the set's files byte for byte: " + (wrong.length ? "differ: " + wrong.join(", ") : Object.keys(FILES).length + " of " + Object.keys(FILES).length + " equal"));
 
 const tpl = rd("src", "template.html").toString("utf8"), built = rd("engine", "etiuda.html").toString("utf8");
 const favOf = (s) => decodeURIComponent((/<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,([^"]+)"/.exec(s) || [])[1] || "");

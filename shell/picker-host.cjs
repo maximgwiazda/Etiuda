@@ -1584,13 +1584,13 @@ ipcMain.handle("etiuda:desk-reword", (e, a) => (fromEngine(e) && rewordWanted() 
 /* The strip's shortlist, the rows it shows first and then the words' others, each by its passages; and the organisation's
    order of it, which the picker takes only if it is still this opening's and the agent has not touched it. */
 function orgSuggestRows(shown, scored, profiles) {
-  const texts = new Map(((profiles && profiles.passages) || []).map(p => [String(p.id), (p.texts || []).join(" / ")]));
+  const texts = new Map(((profiles && profiles.passages) || []).map(p => [String(p.id), p.texts || []]));
   const rows = [], seen = new Set();
   for (const r of [].concat(shown || [], scored || [])) {
     const id = String(r && r.id);
     if (!r || seen.has(id) || rows.length >= deskAi.SHORTLIST_MAX) continue;
     seen.add(id);
-    rows.push({ id, name: String(r.name || ""), score: r.score, text: texts.get(id) || String(r.name || "") });
+    rows.push({ id, name: String(r.name || ""), score: r.score, text: (texts.get(id) || []).length ? texts.get(id) : String(r.name || "") });
   }
   return rows;
 }

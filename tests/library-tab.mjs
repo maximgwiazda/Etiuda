@@ -722,15 +722,11 @@ check("L14 closing the Library drops a filter whose category was deleted while i
   }
 });
 
-/* Finding 14: .screen-actions uses var(--line) and #ehClose carries .btn.primary */
-check("L13 .screen-actions uses var(--line) instead of var(--border) and #ehClose carries primary styling", () => {
-  const tpl = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
-  const usesBorder = /\.screen-actions\s*\{[^}]*var\(--border\)/.test(tpl);
-  const primaryStyled = /\.screen-actions\s+\.btn\.primary/.test(tpl);
+/* Finding 14: #ehClose carries .btn.primary */
+check("L13 #ehClose carries primary styling", () => {
   const histSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "catalog-history.js"), "utf8");
   const ehClosePrimary = histSrc.includes('id="ehClose"') && /class="btn\s+primary"\s+id="ehClose"|id="ehClose"\s+class="btn\s+primary"|class="btn\s+primary"[^>]*id="ehClose"/.test(histSrc);
-  return !usesBorder && primaryStyled && ehClosePrimary
-    || JSON.stringify({ usesBorder, primaryStyled, ehClosePrimary });
+  return ehClosePrimary || JSON.stringify({ ehClosePrimary });
 });
 
 /* The invented catalog L16 and L18 put on the desk: two shelves, two requests, two names. */
@@ -1706,15 +1702,12 @@ await checkAsync("L25 the catalog rows read across in columns, each act a word, 
     const label = bar && bar.querySelector(".set-label");
     const line = word(label && label.childNodes[0]);
     const open = word(host().querySelector("#mgCatOpen")), change = word(host().querySelector("#mgCatFolder"));
-    window.E_HOST = hostWith({ catalogFolderPolicy: DIR });
-    await paint();
-    const pinned = { open: word(host().querySelector("#mgCatOpen")), change: !!host().querySelector("#mgCatFolder") };
     /* Under 720px of panel a row stacks its parts (MOVED: under about 760px of list the edition and the contents folded under the name). */
     const tpl = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
     const fold = /@container \(max-width:719px\)\{[^@]*#mgCatList \.ec-row\{display:grid;grid-template-columns:minmax\(0,1fr\) auto/.test(tpl);
-    const got = { none, on, actWords, namesOk, cols, pills, pillRow, gone, line, path: word(pathEl), open, change, pinned, fold };
+    const got = { none, on, actWords, namesOk, cols, pills, pillRow, gone, line, path: word(pathEl), open, change, fold };
     const want = { none: ["Catalogs"], on: ["Team catalogs", "Personal catalogs"], actWords: ["Load", "Eject", "Load"], namesOk: true, cols: true, pills: ["In use"], pillRow: "In use", gone: true,
-      line: "Catalog folder", path: shownDir, open: "Open folder", change: "Change folder…", pinned: { open: "Open folder", change: false }, fold: true };
+      line: "Catalog folder", path: shownDir, open: "Open folder", change: "Change folder…", fold: true };
     return JSON.stringify(got) === JSON.stringify(want) || JSON.stringify(got);
   } finally {
     window.E_HOST = hadHost;

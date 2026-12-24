@@ -2438,8 +2438,8 @@ Module.prototype._compile = function (content, filename) {
     fs.mkdirSync(path.dirname(cli), { recursive: true });
     fs.writeFileSync(cli, ['const fs = require("fs"), names = ' + JSON.stringify(VARS) + ".map(n => n.toUpperCase());",
       "fs.writeFileSync(" + JSON.stringify(rec) + ", JSON.stringify(Object.keys(process.env).filter(k => names.indexOf(k.toUpperCase()) > -1)));", ""].join("\n"));
-    /* tests/update-install.js builds through tools/package.mjs --test-identity since 37e4a612 (the pack step makes turning.7z and
-       applies the NSIS patches), so the lab carries a stub of that script too, recording as the CLI's stub does: the build a caller
+    /* tests/update-install.js builds through tools/package.mjs --test-identity since 37e4a612 (the pack step applies
+       the NSIS patches), so the lab carries a stub of that script too, recording as the CLI's stub does: the build a caller
        starts is what must be handed no signing variable. 35f holds that tools/package.mjs adds none on its way to electron-builder. */
     fs.mkdirSync(path.join(lab, "tools"), { recursive: true });
     fs.writeFileSync(path.join(lab, "tools", "package.mjs"), ['import fs from "node:fs";', "const names = " + JSON.stringify(VARS) + ".map(n => n.toUpperCase());",

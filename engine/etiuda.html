@@ -1398,7 +1398,7 @@ html.e-still .sgn-run::after{animation:none;transform:translateX(80%)}
 .sgn-top .sgn-link-f{max-width:560px}
 .sgn-ft{font-size:12px;line-height:1.4;color:var(--dim);margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line)}
 .sgn-code{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-top:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
-.sgn-code code,.sgn-mono{font:600 14.5px var(--mono);letter-spacing:.04em;color:var(--ink);white-space:nowrap}
+.sgn-code code{font:600 14.5px var(--mono);letter-spacing:.04em;color:var(--ink);white-space:nowrap}
 .sgn-code code{flex:1 1 auto;font-size:13px;letter-spacing:.02em}
 .sgn-code .sgn-door-team{flex:1 1 auto;min-width:0;font-weight:600;color:var(--ink)}
 .sgn-invite span{flex:1 1 12em;font-size:13.5px;line-height:1.45;color:var(--ink)}
@@ -1407,7 +1407,7 @@ html.e-still .sgn-run::after{animation:none;transform:translateX(80%)}
 .sgn-val{font-size:13.5px;color:var(--ink);overflow-wrap:anywhere;min-width:0}
 .sgn-lock{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dim)}
 .sgn-lock .ic{width:13px;height:13px}
-/* The word that opens the row's reason sits in the dim line as the desk's other clickable words do (.ec-watch .act). */
+/* The word that opens the row's reason sits in the dim line as the desk's other clickable words do. */
 .set-label small .sx-why{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;margin:0;font:inherit;color:var(--dim);cursor:default;
   text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 50%,transparent)}
 .set-label small .sx-why:hover,.set-label small .sx-why:focus-visible{color:var(--accent);text-decoration:underline}
@@ -2940,7 +2940,7 @@ input.is-cut{-webkit-mask-origin:content-box;mask-origin:content-box;
 .cbadge{font:600 11px var(--sans);letter-spacing:0;padding:1px 7px;border-radius:6px;
   background:var(--accent-soft);color:var(--accent);text-transform:none}
 .cbadge.ed{background-color:var(--bg);background-image:linear-gradient(var(--ed-soft),var(--ed-soft));color:var(--ed)}
-.cbadge.from,.cbadge.kept{background:var(--bg);color:var(--muted);border:1px solid var(--edge)}
+.cbadge.from,.cbadge.kept{background:var(--bg);color:var(--dim);border:1px solid var(--edge)}
 .e-share-bub .e-share-sub{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--bub-dim)}
 .e-share-bub .e-share-find,.e-share-bub .e-share-note{display:block;box-sizing:border-box;width:100%;height:34px;margin:2px 0 8px;padding:0 10px;border:0;border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans);outline:none}
 .e-share-bub .e-share-find:focus,.e-share-bub .e-share-note:focus{box-shadow:inset 0 -2px 0 0 var(--accent-fill)}
@@ -3106,8 +3106,6 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .edp .edp-head p{color:var(--edp-di);margin-top:2px;font-size:13.5px;text-wrap:pretty}
 .edp-head .btn{margin-top:3px;flex:none}
 .edp-hint{color:var(--edp-di);font-size:12.5px}
-.edp-use{background:color-mix(in srgb,var(--edp-rd) 7%,var(--edp-card));border-radius:12px;padding:11px 14px 6px}
-.edp-use>p{font-weight:600;margin-bottom:5px}
 .edp-sub{font-size:13px;font-weight:600}
 .edp-i{width:26px;height:26px;flex:none;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--edp-di);padding:0;cursor:default}
 .edp-i:hover:not(:disabled){background:color-mix(in srgb,var(--edp-in) 7%,transparent);color:var(--edp-in)}
@@ -3477,13 +3475,10 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
 /* PRIMARY IS A BAR'S DRESSING rather than a modifier a button may carry anywhere: only an
    actions bar decides which of its buttons leads, so outside one the class paints nothing and
    is not written. Measured, it had been on four buttons that read as plain. */
-.modal-actions .btn.primary,.screen-actions .btn.primary,.ec-void .btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff;font-weight:600}
-/* A SCREEN TAB'S HEADING AND BAR keep the dialog's: the file's name beside the title, and the bar's left group with
-   its hairline, as the Library's bar had them. */
+.modal-actions .btn.primary,.ec-void .btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff;font-weight:600}
+/* A SCREEN TAB'S HEADING keeps the dialog's: the file's name beside the title. */
 .screen-head{display:flex;align-items:baseline;gap:.7ch;min-width:0}
 .screen-head .screen-name{font-weight:400;color:var(--dim);min-width:0;overflow:hidden;white-space:nowrap}
-.screen-actions .mf-left{display:flex;gap:8px;margin-right:auto;flex-wrap:wrap}
-.screen-page:focus{outline:none}
 /* A VARIANT THAT MUST SURVIVE A STATE SAYS SO ITSELF. The ground is restated here, not
    inherited from the variant rule two lines up: that rule ties .btn:not([disabled]):hover on
    specificity and beats it on source order alone, so anything that reorders the sheet - a
@@ -3491,14 +3486,11 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
    it. Named at both primary buttons and at the two hint pills; nowhere else in the sheet does
    a variant meet a state at equal weight. */
 .modal-actions .btn.primary:hover,.modal-actions .btn.primary:focus-visible,
-.screen-actions .btn.primary:hover,.screen-actions .btn.primary:focus-visible,
 .ec-void .btn.primary:hover,.ec-void .btn.primary:focus-visible{filter:brightness(.92);color:#fff;
   background:var(--accent-fill);border-color:var(--accent-fill)}
 /* Hover deepens the fill under white in dark, where lightening it would thin the words; light keeps its lift. */
 :root[data-theme=light] .modal-actions .btn.primary:hover,
 :root[data-theme=light] .modal-actions .btn.primary:focus-visible,
-:root[data-theme=light] .screen-actions .btn.primary:hover,
-:root[data-theme=light] .screen-actions .btn.primary:focus-visible,
 :root[data-theme=light] .ec-void .btn.primary:hover,
 :root[data-theme=light] .ec-void .btn.primary:focus-visible{filter:brightness(1.08)}
 /* THE RING IS MIXED INTO THE GROUND, not stated flat. A fixed pale pink is soft on a white
@@ -3623,9 +3615,7 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
 .ec-meta{display:block;color:var(--dim);font-size:11.5px}
 .ec-tag{flex:0 0 auto;font:600 10.5px var(--mono);color:var(--dim);
   border:1px solid var(--line);border-radius:999px;padding:1px 7px}
-/* THE LOADED ROW SAYS SO WITH A MARK, not with a word: it is the one row whose right-hand end
-   also carries its acts, and a pill beside them took enough width to break the line of counts
-   underneath onto two. The mark keeps the accent the row's own border already wears. */
+/* THE MARK ON THE ROW IN USE, before its words. */
 .ec-tick{flex:0 0 auto;width:var(--ec-glyph);height:var(--ec-glyph);color:var(--go)}
 .ec-await{white-space:nowrap}
 .ec-await .ic{display:inline-block;width:14px;height:14px;vertical-align:-2.5px;margin-right:3px}
@@ -3666,25 +3656,6 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
 .ec-group:first-child{margin-top:0}
 .ec-adopt{display:flex;align-items:center;gap:5px;margin-top:3px;color:var(--dim);font-size:11.5px}
 .ec-adopt .sx-ic{flex:0 0 auto;width:14px;height:14px}
-/* Three lines change what the row centres on: the name is the subject, so the badge and the
-   buttons align to the NAME's line rather than to the middle of a column that grew. */
-.ec-row:has(.ec-watch){align-items:flex-start}
-.ec-row:has(.ec-watch) .ec-tag,.ec-row:has(.ec-watch) .btn{margin-top:1px}
-.ec-watch{display:block;color:var(--dim);font-size:11.5px;margin-top:3px}
-.ec-watch code{font-size:11px}
-/* A word you can click inside a dim sentence already has a look here - the folder's dotted
-   underline - so the two acts wear it rather than becoming a third pair of buttons. */
-.ec-watch .act{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;margin:0;
-  font:inherit;color:var(--dim);cursor:default;text-decoration:underline dotted;
-  text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 50%,transparent)}
-.ec-watch .act:hover,.ec-watch .act:focus-visible{color:var(--accent);text-decoration:underline}
-/* The pair wraps as ONE thing: loose, English broke between them and opened its second line
-   with a stray middle dot. */
-.ec-watch .acts{white-space:nowrap}
-.ec-watch .sep{opacity:.55;padding:0 2px}
-/* An empty folder takes the row's own box, dashed as every "nothing here yet" in this tree is. */
-.ec-empty{display:block;color:var(--dim);border-style:dashed;border-color:var(--line-strong);
-  background:transparent;line-height:1.5}
 /* SAVED COPIES, the bubble hung from the Library's button (catalog-history.js): as wide as it is given, never fitted to its
    text; the title and Close stay while the list between them scrolls, its foot fading while more is below, and a walked
    row scrolls clear of the fade. Each file's name heads its copies, and a row is the date, what it held, and its acts in words. The walked row's ring is white, inside it. */
@@ -3769,7 +3740,6 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
 /* Each fold after Content sits on a hairline. The heading is the interface face at 14px,
    and the value beside it is the same face at 12.5px, dim, at full strength. */
 .modal .mf-fold{border-top:1px solid var(--line);padding-top:2px}
-.modal .mf-fold.mf-main{border-top:0}
 .modal .mf-fold>summary .mf-lab{font:600 14px var(--sans);letter-spacing:0;text-transform:none;color:var(--ink)}
 .modal .mf-fold>summary .mf-lab::first-letter{text-transform:uppercase}
 .modal .mf-sum{font:12.5px var(--sans);letter-spacing:0;color:var(--dim);opacity:1}
@@ -4105,7 +4075,6 @@ body.screen-on #seg button.on,body.screen-on #seg button[data-alt].on{color:var(
   .mt-row,.mt-tab{font-size:11px;padding:0}
   .mt-sec{margin-bottom:4px}
   .mt-sec h3{margin-bottom:2px}
-  .mt-screen.screen-page{padding:6px 16px;gap:4px}
   .mt-screen .screen-head h2{font-size:17px}
   .mt-screen .mt-sub{margin-top:1px;font-size:12px}
   .mt-health{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:4px}
@@ -4135,8 +4104,6 @@ body.screen-on #lanes { display: none !important; }
 /* While one of the corner's buttons stands over a screen (dialog.js syncCornerClass), the page runs to the window's foot and keeps
    the corner's room after its last row, and an action bar keeps clear of it on the right, one button or two. */
 body.screen-on:is(.corner-1,.corner-2) #screenHost .sx-page{padding-bottom:78px;scroll-padding-bottom:78px} /* plant:corner-clear */
-body.screen-on.corner-1 #screenHost .screen-actions{padding-right:78px}
-body.screen-on.corner-2 #screenHost .screen-actions{padding-right:132px}
 /* THE WORK STAYS LAID OUT UNDER A SCREEN, skipped rather than undisplayed: display:none drops every card's style,
    and the way back restyled them all inside the press. The screen covers the stage's own cell. */
 body.screen-on .stage>.scroller>.shell,body.screen-on .stage>.dotfield{content-visibility:hidden}
@@ -4173,19 +4140,15 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 .fs-mark svg{width:100%;height:100%;display:block}
 .fs-left h1{margin:0 0 14px;max-width:14em;font:300 40px/1.15 var(--sans-display);letter-spacing:-.015em;color:var(--ink)}
 .fs-lede{margin:0 0 30px;max-width:30em;font:16.5px/1.5 var(--sans);color:var(--dim)}
-.fs-steps-h{margin:0 0 12px;font:600 11px/1.2 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
 .fs-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
 .fs-steps li{display:flex;align-items:center;gap:10px;font:14.5px/1.5 var(--sans);color:var(--dim)}
 .fs-step-n{width:24px;height:24px;flex:none;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
   border-radius:50%;border:1px solid var(--line-strong);background:var(--bg);
   font:600 11.5px/1 var(--sans);font-variant-numeric:tabular-nums}
-.fs-foot{margin:8px 0 0;padding-top:12px;font:12px/1.4 var(--sans);color:var(--dim)}
 .fs-right{display:flex;flex-direction:column;padding:96px 44px 48px;background:var(--panel);border-left:1px solid var(--line)}
 .fs-rh{margin:0 0 8px;max-width:460px;font:600 19px/1.3 var(--sans-display);color:var(--ink)}
 .fs-rline{margin:0 0 20px;max-width:460px;font:14px/1.5 var(--sans);color:var(--dim)}
 .fs-right-in h4{margin:0 0 6px;font:600 16px/1.3 var(--sans);color:var(--ink)}
-.fs-right-note{margin:14px 0 0}
-.fs-privacy{margin:10px 0 0}
 .fs-right-in .sgn-acts{margin-top:16px;align-items:center}
 .fs-right-in .sgn-provs{max-width:380px}
 .fs-right-in .sgn-cap{max-width:460px}
@@ -4253,10 +4216,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   .fs-right{border-left:0;border-top:1px solid var(--line)}
   #firstSignin .fs-right{padding:28px}
 }
-.screen-page{display:flex;flex-direction:column;max-width:1240px;width:100%;margin:0 auto;padding:20px 28px;gap:20px;box-sizing:border-box}
 .screen-head h2{margin:0;font-size:20px;font-weight:600}
-.screen-body{flex:1 1 auto;min-height:0}
-.screen-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding-top:16px;border-top:1px solid var(--line)}
 /* ---------- The Settings screen tab ---------- */
 /* On the desk's own tokens, never glass. Opening Settings shows every section on one page. A section opened
    alone keeps Appearance and Layout beside a small desk, and lays every other section's rows out as tiles.
@@ -4271,7 +4231,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx-nav{flex:0 0 var(--side-w);min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:16px 10px;
   background:var(--header-bg);border-right:1px solid var(--line)}
 /* THE HEAD OF A RAIL is Studio's small capitals label: the tab and the page already name the screen in large type. */
-.sx-nav h1,.sx.lm .sx-nav .screen-head h2,.sx-nav .sx-nav-title h2{font:600 11px var(--sans);letter-spacing:.7px;
+.sx-nav h1,.sx.lm .sx-nav .screen-head h2{font:600 11px var(--sans);letter-spacing:.7px;
   text-transform:uppercase;color:var(--dim);margin:0;padding:6px 10px 5px}
 .sx-secs{display:flex;flex-direction:column;gap:2px}
 .sx-sec{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:var(--radius-sm);
@@ -4398,8 +4358,6 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   background:transparent;border-color:transparent}
 .sx:not(.lm) .sx-tiles .sx-card.sx-tri>.set-row:not([data-row=checked]){align-content:flex-start}
 .sx:not(.lm) .sx-tiles .sx-card.sx-tri>.set-row:not([data-row=checked])>.set-ctl{margin-left:42px}
-.sx-keys{display:inline-flex;gap:4px}
-.sx-keys kbd{font:600 12px var(--sans);padding:3px 8px;border-bottom-width:2px;border-radius:5px;background:var(--panel);color:var(--ink)}
 .sx-none{margin:12px 0;color:var(--dim)}
 .sx-page h2.sx-found{margin-bottom:18px}
 /* THE AI PAGE'S MODEL CARD: the model's name, maker and state over its facts, in one card of ruled
@@ -4538,7 +4496,6 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx.lm:focus{outline:none}
 .sx.lm .lm-split{flex:1 1 auto;min-height:0;min-width:0;display:flex;overflow:hidden}
 .sx.lm .sx-page{min-height:0}
-.sx.lm .screen-actions{flex:0 0 auto;padding:12px 32px 16px}
 .sx.lm .sx-nav .screen-head{display:block;margin:0;position:relative}
 .sx.lm .screen-head .screen-name{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
   clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -5701,7 +5658,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
 .sx:not(.lm) .sx-page .sgn-top{padding:14px 18px;margin:0 0 14px}
 .sx:not(.lm) .sgn-top .sgn-you>.set-row{min-height:0;padding:0}
 .sx:not(.lm) .sx-tiles .sx-card.sx-tri>.set-row[data-row=checked]{padding-top:4px;padding-bottom:4px}
-.sx:not(.lm) .sx-page .sc-note,.sx:not(.lm) .sx-page .sx-note{font:13px/19px var(--sans)}
+.sx:not(.lm) .sx-page .sx-note{font:13px/19px var(--sans)}
 .sx:not(.lm) .sx-page .sgn-id b,.sx:not(.lm) .sx-page .set-row:has(>[data-team-row])>.set-label{font:400 17px/22px var(--sans-display)}
 .sx:not(.lm) .sx-page .sgn-id small{font:13px/19px var(--sans)}
 .sx:not(.lm) .sx-page .set-ctl :is(select,input[type=text]){height:30px;box-sizing:border-box;border-radius:8px}
@@ -7283,7 +7240,6 @@ What is typed here stays in this browser.`;
     varMinutes: () => varMinutes,
     varResolve: () => varResolve,
     varRuleAt: () => varRuleAt,
-    varTokensIn: () => varTokensIn,
     varWordsOf: () => varWordsOf
   });
   var VAR_NAME_RE = /^[A-Z][A-Z0-9_]*$/;
@@ -7610,17 +7566,6 @@ What is typed here stays in this browser.`;
     return null;
   }
   var VAR_TOKEN_RE = /\{([A-Z][A-Z0-9_]*)(?::([^{}]*))?\}/g;
-  function varTokensIn(text) {
-    const out = [], seen = {};
-    varText(text).replace(VAR_TOKEN_RE, (raw, name, arg) => {
-      if (!seen[raw]) {
-        seen[raw] = 1;
-        out.push({ raw, name, parts: arg == null ? null : arg.split("|") });
-      }
-      return raw;
-    });
-    return out;
-  }
 
   // src/modules/greeting.js
   function dayPart(X) {
@@ -7731,6 +7676,7 @@ What is typed here stays in this browser.`;
     flagEndedIds: () => flagEndedIds,
     flagFileList: () => flagFileList,
     flagHolds: () => flagHolds,
+    flagIds: () => flagIds,
     flagNote: () => flagNote,
     flagOffered: () => flagOffered,
     flagSeen: () => flagSeen,
@@ -9396,7 +9342,6 @@ What is typed here stays in this browser.`;
     "No invitation yet? The team leader sends one.": "Nie ma jeszcze zaproszenia? Wysyła je lider zespołu.",
     "Working on your own?": "Praca bez zespołu?",
     "Catalog files": "Pliki katalogów",
-    "Loaded": "Wczytany",
     "Newer": "Nowszy",
     "Written after the catalog you have": "Zapisany później niż wczytany katalog",
     "Open this folder": "Otwórz ten folder",
@@ -10485,6 +10430,7 @@ What is typed here stays in this browser.`;
     "Sent to the team leader": "Przekazano liderowi zespołu",
     "Take it back": "Wycofaj",
     "With the team leader": "U lidera zespołu",
+    "Waiting to be sent": "Czeka na wysłanie",
     "Add a note": "Dodaj notatkę",
     "{NAME} shared a reply with you": "{NAME} udostępnia odpowiedź",
     "1 of {N}": "1 z {N}",
@@ -14224,7 +14170,6 @@ What is typed here stays in this browser.`;
     eCatalogFileAct: () => eCatalogFileAct,
     eCatalogFiles: () => eCatalogFiles,
     eCatalogFolder: () => eCatalogFolder,
-    eCatalogFolderPinned: () => eCatalogFolderPinned,
     eCatalogFolderShort: () => eCatalogFolderShort,
     eCatalogIn: () => eCatalogIn,
     eCatalogLeads: () => eCatalogLeads,
@@ -15883,7 +15828,6 @@ What is typed here stays in this browser.`;
     dropScreenTab: () => dropScreenTab,
     frontScreenTab: () => frontScreenTab,
     getScreenDef: () => getScreenDef,
-    isScreenOn: () => isScreenOn,
     openScreenTab: () => openScreenTab,
     registerScreen: () => registerScreen,
     screenFind: () => screenFind,
@@ -15930,9 +15874,6 @@ What is typed here stays in this browser.`;
   }
   function setPrevTabId(id) {
     if (id && !screens.includes(id)) prevTabId = id;
-  }
-  function isScreenOn() {
-    return Boolean(screenOn);
   }
   function openScreenTab(id) {
     if (!screens.includes(id)) {
@@ -19386,12 +19327,7 @@ What is typed here stays in this browser.`;
   function eCatalogFolder() {
     const h = eHost();
     if (!h) return "";
-    if (h.catalogFolderPolicy) return String(h.catalogFolderPolicy);
     return String(lsGet(E_CATALOG_FOLDER_KEY) || h.catalogFolder || "");
-  }
-  function eCatalogFolderPinned() {
-    const h = eHost();
-    return !!(h && h.catalogFolderPolicy);
   }
   function eCatalogFolderShort(dir) {
     const full = dir == null ? eCatalogFolder() : String(dir);
@@ -19612,7 +19548,6 @@ What is typed here stays in this browser.`;
     return eCatalogAccepted(eCatalog()) ? eCatalogFile() : "";
   }
   function eChooseCatalogFolder(title) {
-    if (eCatalogFolderPinned()) return Promise.resolve("");
     return ePickCatalogFolder(title).then((dir) => {
       if (dir && dir.refused) {
         toastRefusal(dir.refused === "program" ? t("That folder is inside Etiuda Desk's program folder, which an uninstall deletes, so nothing was changed.") : t("That folder is inside Etiuda Desk's data folder, which an uninstall can delete, so nothing was changed."));
@@ -20346,6 +20281,11 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
+  var inUse = (list2) => list2.filter((f) => findCard(f.card));
+  function inFile(all) {
+    const first = inUse(all).reverse();
+    return first.concat(all.filter((f) => first.indexOf(f) < 0).reverse()).slice(0, FLAG_CAP);
+  }
   function flagOffered() {
     return eHasBranch() && eBranchReach();
   }
@@ -20357,7 +20297,7 @@ What is typed here stays in this browser.`;
     const list2 = readFlags();
     const had = list2.filter((f) => f.card === id)[0];
     if (had) return copyFlag(had);
-    if (list2.length >= FLAG_CAP) return { refused: "full" };
+    if (inUse(list2).length >= FLAG_CAP) return { refused: "full" };
     const code = cardLang(card);
     const rec = { card: id, lang: code, seen: flagWordsHash(card, code), r: flagHex(flagRandomBytes()) };
     list2.push(rec);
@@ -20405,8 +20345,13 @@ What is typed here stays in this browser.`;
   }
   function cardFlag(cardId) {
     const id = String(cardId == null ? "" : cardId);
-    const rec = readFlags().filter((f) => f.card === id)[0];
-    if (rec) return { state: "sent", note: typeof rec.note === "string" ? rec.note : "", passed: withAuthor().has(flagDigest(rec.r)) };
+    const all = readFlags(), rec = all.filter((f) => f.card === id)[0];
+    if (rec) return {
+      state: "sent",
+      note: typeof rec.note === "string" ? rec.note : "",
+      passed: withAuthor().has(flagDigest(rec.r)),
+      waits: all.length > FLAG_CAP && inFile(all).indexOf(rec) < 0
+    };
     const end = readEnds()[id];
     if (end && (end.outcome === "changed" || end.outcome === "gone" || end.outcome === "kept" || end.outcome === "unlisted"))
       return { state: "answered", outcome: end.outcome, at: end.at, author: end.by === "author" };
@@ -20425,10 +20370,13 @@ What is typed here stays in this browser.`;
     return Object.keys(readEnds());
   }
   function flagFileList() {
-    return readFlags().map(copyFlag).sort(byCardThenR);
+    return inFile(readFlags()).map(copyFlag).sort(byCardThenR);
   }
   function flagHolds() {
     return readFlags().length > 0;
+  }
+  function flagIds() {
+    return readFlags().map((f) => f.card);
   }
   function answeredMap(list2) {
     if (!Array.isArray(list2)) return null;
@@ -20577,7 +20525,7 @@ What is typed here stays in this browser.`;
   }
   function flagSig(id) {
     const f = flagState(id);
-    return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.author ? "a" : "") + (f.passed ? "p" : "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
+    return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.author ? "a" : "") + (f.passed ? "p" : "") + (f.waits ? "w" : "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
   }
   function flagButtonHtml(id) {
     if (!flagOfferedNow()) return "";
@@ -20591,7 +20539,7 @@ What is typed here stays in this browser.`;
     if (f.passed) return replyLine("e-line-flag", ICON_FLAG + esc(t("The team leader has passed this on to the catalog's author.")) + (f.note ? " <q>" + esc(f.note) + "</q>" : ""), lineAct("unflag", t("Take it back")));
     if (f.state === "sent") return replyLine(
       "e-line-flag",
-      ICON_FLAG + esc(t("With the team leader")) + (f.note ? ": <q>" + esc(f.note) + "</q>" : ""),
+      ICON_FLAG + esc(f.waits ? t("Waiting to be sent") : t("With the team leader")) + (f.note ? ": <q>" + esc(f.note) + "</q>" : ""),
       lineAct("note", f.note ? t("Change the note") : t("Add a note")) + lineAct("unflag", t("Take it back"))
     );
     return replyLine("e-line-ans", ICON_FLAG + esc(f.outcome === "changed" ? f.author ? t("The catalog's author has changed this reply.") : t("The team leader has corrected this reply.") : f.outcome === "unlisted" ? t("The team no longer uses this catalog, so this will not be answered.") : f.author ? t("The catalog's author has looked and left it as it is.") : t("The team leader has looked and left it as it is.")), lineShut("seen"));
@@ -20765,7 +20713,7 @@ What is typed here stays in this browser.`;
     let ended = [];
     try {
       ended = flagEndedIds();
-      flagged = new Set(flagFileList().map((f) => f.card).concat(ended));
+      flagged = new Set(flagIds().concat(ended));
     } catch (e) {
       flagged = null;
     }
@@ -20867,7 +20815,6 @@ What is typed here stays in this browser.`;
     paintRevisionName: () => paintRevisionName,
     refreshEditionBar: () => refreshEditionBar,
     revisionBlocked: () => revisionBlocked,
-    revisionBubbleUp: () => revisionBubbleUp,
     revisionDue: () => revisionDue,
     revisionLanded: () => revisionLanded,
     showWaiting: () => showWaiting,
@@ -22417,7 +22364,6 @@ What is typed here stays in this browser.`;
       }
     });
   }
-  var revisionBubbleUp = () => up();
 
   // src/modules/update-offer.js
   var UPDATE_LATER_MS = 7 * 24 * 60 * 60 * 1e3;
@@ -24343,9 +24289,9 @@ What is typed here stays in this browser.`;
     el.setAttribute("data-side", "none");
     el.setAttribute("aria-labelledby", "eShareT");
     const rowsHtml2 = () => {
-      const q = query.trim().toLowerCase();
+      const q = foldAccents(query.trim());
       const listed = out.size ? mates.filter((x) => out.has(x.id) || selected.has(x.id)) : mates;
-      return listed.filter((x) => !q || x.name.toLowerCase().indexOf(q) >= 0).map((mate) => {
+      return listed.filter((x) => !q || foldAccents(x.name).indexOf(q) >= 0).map((mate) => {
         const came = out.get(mate.id), on = selected.has(mate.id);
         return '<button type="button" role="checkbox" class="e-share-row" aria-checked="' + on + '" data-mate="' + esc(mate.id) + '"' + (sending2 || came && came !== "failed" ? " disabled" : "") + '><i aria-hidden="true"></i><span class="e-share-av" aria-hidden="true">' + esc(initialsOf(mate.name)) + '</span><span class="e-share-who"><span class="e-share-name" data-i18n-skip>' + esc(mate.name) + "</span>" + (came ? "<small>" + esc(t(SHARE_SAID[came])) + "</small>" : "") + "</span></button>";
       }).join("") || "<p>" + esc(t("Nobody by this name")) + "</p>";
@@ -24593,6 +24539,20 @@ What is typed here stays in this browser.`;
       }
     };
   }
+  var DECLINED = "eShareDeclined";
+  var DECLINED_CAP = 200;
+  function declined() {
+    try {
+      const v = JSON.parse(lsGet(DECLINED) || "[]");
+      return Array.isArray(v) ? v : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function keepDeclined(id) {
+    lsSet(DECLINED, JSON.stringify(declined().concat(id).slice(-DECLINED_CAP)));
+    eDeskFlush();
+  }
   function answered(cur, said2, takeBack, gone) {
     answeredIds.add(cur.id);
     const lapse = async () => {
@@ -24689,6 +24649,7 @@ What is typed here stays in this browser.`;
         why = "";
         answered(cur, "Declined: {TITLE}", () => {
         }, async () => {
+          keepDeclined(cur.id);
           inboxItems = inboxItems.filter((x) => x.id !== cur.id);
           await shareDropItem(cur.id);
         });
@@ -24782,7 +24743,9 @@ What is typed here stays in this browser.`;
     shareInboxList().then((r) => {
       inboxLoading = false;
       if (!r || !r.ok || !Array.isArray(r.items)) return;
-      inboxItems = r.items.slice();
+      const no = declined();
+      inboxItems = r.items.filter((x) => no.indexOf(x.id) < 0);
+      r.items.filter((x) => no.indexOf(x.id) >= 0).forEach((x) => shareDropItem(x.id));
       paintShareMark();
       hooks.render();
       scheduleInboxOpen();
@@ -25975,7 +25938,6 @@ What is typed here stays in this browser.`;
     refreshDialogName: () => refreshDialogName,
     syncCornerClass: () => syncCornerClass,
     tabTargetIn: () => tabTargetIn,
-    wireAcc: () => wireAcc,
     wireEditorPlace: () => wireEditorPlace,
     wireEditorRest: () => wireEditorRest,
     wireFocusModality: () => wireFocusModality,
@@ -26310,19 +26272,6 @@ What is typed here stays in this browser.`;
         if (after) after(d);
       });
     });
-  }
-  function wireAcc(root, onToggle) {
-    wireFolds(
-      root,
-      "details.acc",
-      "details.acc",
-      (d) => {
-        const k = d.getAttribute("data-acc");
-        if (d.open) accOpen.add(k);
-        else accOpen.delete(k);
-      },
-      onToggle ? (d) => onToggle(d.getAttribute("data-acc"), d.open) : null
-    );
   }
   var modalNameFn = null;
   function setDialogName(name) {
@@ -35013,10 +34962,7 @@ What is typed here stays in this browser.`;
     LAUNCH_MIN_MS: () => LAUNCH_MIN_MS,
     LAUNCH_R: () => LAUNCH_R,
     launchFigure: () => launchFigure,
-    launchLattice: () => launchLattice,
     launchMark: () => launchMark,
-    launchPlace: () => launchPlace,
-    launchRiders: () => launchRiders,
     launchState: () => launchState,
     stopLaunchMark: () => stopLaunchMark,
     syncLaunchMark: () => syncLaunchMark,
@@ -35180,11 +35126,7 @@ What is typed here stays in this browser.`;
   var LM_T1 = 7 * Math.PI / 4;
   var LM_FAR = 0.6;
   var LM_SPACING = 0.6;
-  var LM_PX = 280;
-  var LM_STEP = 3.5;
-  var LM_FEATHER = LM_STEP / 2;
   var LM_PHI0 = Math.PI / 4;
-  var LM_G = { a: 1.0581, b: 0, c: 0, d: 1.0581, e: -7.441, f: -7.441 };
   function launchFigure(R) {
     function pass(phi) {
       const fine = [];
@@ -35249,45 +35191,6 @@ What is typed here stays in this browser.`;
       return out;
     }
     return { R, pass, fit, band, radius, light, lay };
-  }
-  function launchLattice(F) {
-    const s = LM_PX / LM_BOX, m = LM_G;
-    const to = (o2) => {
-      const u = o2[0], v = o2[1];
-      o2[0] = s * (m.a * u + m.c * v + m.e);
-      o2[1] = s * (m.b * u + m.d * v + m.f);
-    };
-    const rad = F.radius() * s * Math.hypot(m.a, m.b), o = [0, 0];
-    let x1 = Infinity, x2 = -Infinity, y1 = Infinity, y2 = -Infinity;
-    F.band(LM_PHI0).forEach((p) => {
-      o[0] = p[0];
-      o[1] = p[1];
-      to(o);
-      x1 = Math.min(x1, o[0]);
-      x2 = Math.max(x2, o[0]);
-      y1 = Math.min(y1, o[1]);
-      y2 = Math.max(y2, o[1]);
-    });
-    const pad = rad + LM_STEP, half = LM_STEP / 2;
-    const i0 = Math.max(0, Math.floor((x1 - pad - half) / LM_STEP)), i1 = Math.min(Math.floor(LM_PX / LM_STEP) - 1, Math.ceil((x2 + pad - half) / LM_STEP));
-    const j0 = Math.max(0, Math.floor((y1 - pad - half) / LM_STEP)), j1 = Math.min(Math.floor(LM_PX / LM_STEP) - 1, Math.ceil((y2 + pad - half) / LM_STEP));
-    return { lat: { x0: half + i0 * LM_STEP, y0: half + j0 * LM_STEP, step: LM_STEP, nx: i1 - i0 + 1, ny: j1 - j0 + 1 }, to, rad };
-  }
-  function launchPlace(C, r, phi, o) {
-    C.at(r.t, phi, o);
-    const x = o[0] + r.a * o[2] - r.b * o[3], y = o[1] + r.a * o[3] + r.b * o[2];
-    o[0] = x;
-    o[1] = y;
-    return o;
-  }
-  function launchRiders(F, L, rest, rnd, phi) {
-    return { C: { at: (t2, p, o) => {
-      o[0] = 0;
-      o[1] = 0;
-      o[2] = 1;
-      o[3] = 0;
-      return o;
-    } }, list: [] };
   }
   var lmK = null;
   var lmLandWait = [];
@@ -40403,6 +40306,7 @@ What is typed here stays in this browser.`;
     deskName: () => deskName,
     deskTakeNew: () => deskTakeNew,
     forgetLookEdits: () => forgetLookEdits,
+    lkOptions: () => lkOptions,
     openDeskLook: () => openDeskLook
   });
 
@@ -40610,11 +40514,11 @@ What is typed here stays in this browser.`;
   function deskBase(f, files, held2) {
     const g = f && f.grew;
     if (!g) return null;
-    const inUse = !!held2 && String(held2.id || "") === g.id;
-    if (inUse && held2.pin === g.sha) return { held: true };
+    const inUse2 = !!held2 && String(held2.id || "") === g.id;
+    if (inUse2 && held2.pin === g.sha) return { held: true };
     const exact = files.find((x) => x.id === g.id && x.sha === g.sha);
     if (exact) return { file: exact };
-    if (inUse) return { held: true };
+    if (inUse2) return { held: true };
     const any = files.find((x) => x.id === g.id);
     return any ? { file: any } : null;
   }
@@ -40781,8 +40685,8 @@ What is typed here stays in this browser.`;
   var lkDrag = null;
   var lkDragged = false;
   function lkOptions(hers, it, q) {
-    const h = cardIn(hers, it.id), hc = herCat(hers, h ? h.c : ""), want = String(q || "").trim().toLowerCase();
-    const fits = (n) => !want || String(n).toLowerCase().indexOf(want) > -1;
+    const h = cardIn(hers, it.id), hc = herCat(hers, h ? h.c : ""), want = foldAccents(String(q || "").trim());
+    const fits = (n) => !want || foldAccents(n).indexOf(want) > -1;
     const mine = catOrder.filter((k) => CATS[k] && fits(CATS[k])).map((k) => ({ to: k, name: deskCatName(k) }));
     return herCatHere(hc) ? mine : mine.concat(fits(hc.name) ? [{ to: "", name: hc.name, add: true }] : []);
   }
@@ -40951,7 +40855,7 @@ What is typed here stays in this browser.`;
         toastRefusal(fileReadLine(String(f.name || ""), deskFail.has(at) ? deskFail.get(at) : ""));
         return false;
       }
-      const inUse = !!(base && base.held), changes = editionChanges(s.team, s.hers, inUse ? pack : null, true);
+      const inUse2 = !!(base && base.held), changes = editionChanges(s.team, s.hers, inUse2 ? pack : null, true);
       if (!changes.items.length) {
         toast(t("That team member's replies match the team's revision."));
         return false;
@@ -40972,12 +40876,12 @@ What is typed here stays in this browser.`;
           was: t("In the team's revision"),
           now: t("At {DESK}").split("{DESK}").join(who),
           keep: t("Back to the Library"),
-          take: inUse ? t("Take this text").split("{DESK}").join(who) : "",
+          take: inUse2 ? t("Take this text").split("{DESK}").join(who) : "",
           taken: (it) => deskTaken(it, s.hers),
           toggle: (it) => deskToggle(it, s.hers),
-          place: inUse ? (it) => deskPlaceHtml(it, s.hers) : null,
-          wirePlace: inUse ? (pane, it, done) => wireDeskPlace(pane, it, s.hers, done) : null,
-          sub: (it) => it.kind === "changed" && inUse && deskTaken(it, s.hers) ? t("Now in your edits") : it.kind === "new" && inUse ? deskNewSub(it, s.hers) : it.own ? t("you have your own version") : ""
+          place: inUse2 ? (it) => deskPlaceHtml(it, s.hers) : null,
+          wirePlace: inUse2 ? (pane, it, done) => wireDeskPlace(pane, it, s.hers, done) : null,
+          sub: (it) => it.kind === "changed" && inUse2 && deskTaken(it, s.hers) ? t("Now in your edits") : it.kind === "new" && inUse2 ? deskNewSub(it, s.hers) : it.own ? t("you have your own version") : ""
         }
       });
       return true;
@@ -43334,6 +43238,7 @@ What is typed here stays in this browser.`;
     CARD_KIND: () => CARD_KIND,
     ensureCustomCat: () => ensureCustomCat,
     hideCard: () => hideCard,
+    meFindScenario: () => meFindScenario,
     openCardEditor: () => openCardEditor,
     syncAddFab: () => syncAddFab
   });
@@ -43720,11 +43625,11 @@ What is typed here stays in this browser.`;
   function meFindScenario(root) {
     const box = edScopeEl(root, "meIntents"), find = edScopeEl(root, "meFindScn");
     if (!box || !find) return;
-    const q = String(find.value || "").trim().toLowerCase();
+    const q = foldAccents(String(find.value || "").trim());
     let shownRows = 0;
     box.querySelectorAll(".me-tick").forEach((row2) => {
       const name = row2.querySelector(".ip-t");
-      row2.hidden = !!q && !String(name ? name.textContent : "").toLowerCase().includes(q);
+      row2.hidden = !!q && !foldAccents(name ? name.textContent : "").includes(q);
       if (!row2.hidden) shownRows++;
     });
     const none = edScopeEl(root, "meNoScn");
@@ -46434,8 +46339,8 @@ What is typed here stays in this browser.`;
   }
   function ownCatalogs(held2, files, kept) {
     const lo = held2 ? null : looseOrigin(false);
-    const inUse = held2 ? String(held2.id || "") : lo ? lo.id : "";
-    const out = inUse ? [{ id: inUse, title: shownCatalogName(catalogNameOfFile(catalogFileName())) }] : [];
+    const inUse2 = held2 ? String(held2.id || "") : lo ? lo.id : "";
+    const out = inUse2 ? [{ id: inUse2, title: shownCatalogName(catalogNameOfFile(catalogFileName())) }] : [];
     (files || []).forEach((f) => {
       if (f && f.id && !f.desk) out.push({ id: String(f.id), title: catalogNameOfFile(f.name) });
     });
@@ -47244,7 +47149,7 @@ What is typed here stays in this browser.`;
   function catalogFolderRow() {
     const dir = eCatalogFolder();
     const path = '<code class="open-folder" id="mgCatFolderPath" role="button" tabindex="0" title="' + esc(dir) + '" aria-label="' + esc(t("Open this folder")) + ": " + esc(dir) + '">' + esc(dir) + "</code>";
-    return '<div class="set-row ec-place" data-row="folder">' + ICON_FOLDER.replace('class="ic"', 'class="ic sx-ic"') + '<div class="set-label">' + esc(t("Catalog folder")) + "<small>" + path + '</small></div><div class="set-ctl"><button type="button" class="btn" id="mgCatOpen">' + esc(t("Open folder")) + "</button>" + (eCatalogFolderPinned() ? "" : '<button type="button" class="btn ec-where-edit" id="mgCatFolder">' + esc(t("Change folder…")) + "</button>") + "</div></div>";
+    return '<div class="set-row ec-place" data-row="folder">' + ICON_FOLDER.replace('class="ic"', 'class="ic sx-ic"') + '<div class="set-label">' + esc(t("Catalog folder")) + "<small>" + path + '</small></div><div class="set-ctl"><button type="button" class="btn" id="mgCatOpen">' + esc(t("Open folder")) + '</button><button type="button" class="btn ec-where-edit" id="mgCatFolder">' + esc(t("Change folder…")) + "</button></div></div>";
   }
   function mgSec(key, title, body, count) {
     return '<details class="manage-sec" data-mg="' + esc(key) + '"' + (mgOpen.has(key) ? " open" : "") + '><summary><span class="acc-tw" aria-hidden="true">' + ICON_CHEVRON_R + "</span><h3>" + esc(title) + "</h3>" + (count != null ? '<span class="mg-count">' + esc(String(count)) + "</span>" : "") + '</summary><div class="manage-secbody">' + body + "</div></details>";

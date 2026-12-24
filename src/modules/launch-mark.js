@@ -174,11 +174,9 @@ function getGroundRgb(doc) {
   return [247, 248, 250];
 }
 
-/* ---- Backward compatibility stubs for figure & lattice ---- */
+/* ---- Backward compatibility stubs for the figure ---- */
 const LM_A = 96, LM_FINE = 4000, LM_INK = 150, LM_BOX = 256, LM_T0 = 3 * Math.PI / 4, LM_T1 = 7 * Math.PI / 4, LM_FAR = 0.6;
-const LM_SPACING = 0.6, LM_PX = 280, LM_STEP = 3.5, LM_FEATHER = LM_STEP / 2, LM_DOT = 1.05, LM_PHI0 = Math.PI / 4;
-// The archived flat mark's group transform; anything drawn from this lattice takes the agreed figure instead.
-const LM_G = { a: 1.0581, b: 0, c: 0, d: 1.0581, e: -7.441, f: -7.441 };
+const LM_SPACING = 0.6, LM_PHI0 = Math.PI / 4;
 
 function launchFigure(R) {
   function pass(phi) {
@@ -235,31 +233,6 @@ function launchFigure(R) {
     return out;
   }
   return { R, pass, fit, band, radius, light, lay };
-}
-
-function launchLattice(F) {
-  const s = LM_PX / LM_BOX, m = LM_G;
-  const to = o => { const u = o[0], v = o[1]; o[0] = s * (m.a * u + m.c * v + m.e); o[1] = s * (m.b * u + m.d * v + m.f); };
-  const rad = F.radius() * s * Math.hypot(m.a, m.b), o = [0, 0];
-  let x1 = Infinity, x2 = -Infinity, y1 = Infinity, y2 = -Infinity;
-  F.band(LM_PHI0).forEach(p => {
-    o[0] = p[0]; o[1] = p[1]; to(o);
-    x1 = Math.min(x1, o[0]); x2 = Math.max(x2, o[0]); y1 = Math.min(y1, o[1]); y2 = Math.max(y2, o[1]);
-  });
-  const pad = rad + LM_STEP, half = LM_STEP / 2;
-  const i0 = Math.max(0, Math.floor((x1 - pad - half) / LM_STEP)), i1 = Math.min(Math.floor(LM_PX / LM_STEP) - 1, Math.ceil((x2 + pad - half) / LM_STEP));
-  const j0 = Math.max(0, Math.floor((y1 - pad - half) / LM_STEP)), j1 = Math.min(Math.floor(LM_PX / LM_STEP) - 1, Math.ceil((y2 + pad - half) / LM_STEP));
-  return { lat: { x0: half + i0 * LM_STEP, y0: half + j0 * LM_STEP, step: LM_STEP, nx: i1 - i0 + 1, ny: j1 - j0 + 1 }, to, rad };
-}
-
-function launchPlace(C, r, phi, o) {
-  C.at(r.t, phi, o);
-  const x = o[0] + r.a * o[2] - r.b * o[3], y = o[1] + r.a * o[3] + r.b * o[2];
-  o[0] = x; o[1] = y; return o;
-}
-
-function launchRiders(F, L, rest, rnd, phi) {
-  return { C: { at: (t, p, o) => { o[0] = 0; o[1] = 0; o[2] = 1; o[3] = 0; return o; } }, list: [] };
 }
 
 let lmK = null;
@@ -788,9 +761,6 @@ export {
   LAUNCH_MIN_MS,
   LAUNCH_MAX_MS,
   launchFigure,
-  launchLattice,
-  launchRiders,
-  launchPlace,
   launchMark,
   launchState,
   syncLaunchMark,

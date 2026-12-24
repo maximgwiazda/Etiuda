@@ -390,17 +390,22 @@ function renamePatiently(from, to) {
     }
   }
 }
-/* A FILE ANOTHER PROGRAM HOLDS (a virus scanner, a backup) IS NEITHER A DAMAGED ONE NOR A MISSING ONE. Its read is refused with one of
-   RENAME_BUSY's codes, is asked again for half a second, and is then thrown with `held` set, so nothing is decided or written over it
-   as if it were empty; any other failure is thrown as it came. */
-const READ_TRIES = 10;
-function readPatiently(file, enc) {
+/* A FILE THAT CANNOT BE READ IS NOT A MISSING ONE. One another program holds (RENAME_BUSY), or the computer is too short to open, is thrown with
+   `held` set after half a second of asking, so nothing is decided or written over the file as if it were empty. Any other failure is thrown as
+   it came; with `aside`, once it has lasted two seconds the file is renamed aside and thrown as missing, or held where it cannot be. */
+const READ_TRIES = 10, DAMAGED_TRIES = 40, READ_SHORT = ["EMFILE", "ENFILE", "ENOMEM"];
+function readPatiently(file, enc, aside) {
   for (let i = 1; ; i++) {
     try { return fs.readFileSync(file, enc); }
     catch (e) {
-      if (RENAME_BUSY.indexOf(e.code) < 0) throw e; /* plant:read-held */
-      if (i >= READ_TRIES) { e.held = true; throw e; }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAIT_MS);
+      if (e.code === "ENOENT" || e.code === "ENOTDIR") throw e; /* plant:read-held */
+      const waits = RENAME_BUSY.indexOf(e.code) >= 0 || READ_SHORT.indexOf(e.code) >= 0;
+      if (i < (aside && !waits ? DAMAGED_TRIES : READ_TRIES)) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAIT_MS); continue; }
+      if (waits) { e.held = true; throw e; }
+      if (!aside) throw e;
+      const ext = path.extname(file), to = file.slice(0, file.length - ext.length) + ".unread-" + crypto.randomBytes(6).toString("hex") + ext;
+      try { renamePatiently(file, to); } catch { e.held = true; throw e; }
+      throw Object.assign(e, { code: "ENOENT", aside: to });
     }
   }
 }
@@ -480,7 +485,7 @@ function diskIO(root, writeFile) {
    writes that over what the file holds. */
 function readState(file) {
   if (!file) return null;
-  try { return JSON.parse(readPatiently(file, "utf8")); } catch (e) { if (e.held) throw e; return null; } /* plant:state-held */
+  try { return JSON.parse(readPatiently(file, "utf8", true)); } catch (e) { if (e.held) throw e; return null; } /* plant:state-held */
 }
 
 /* ---- the program: judges, writes the mirror, says what it owes ---------------------------------------------------- */

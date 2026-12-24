@@ -231,7 +231,7 @@ async function openMenuItem(page, dataAct) {
 
 async function closeScreenHost(page) {
   const closed = await page.evaluate(() => {
-    const btn = document.querySelector("#tabsBar .tab.on .tab-x, #screenHost .screen-actions button, #screenHost #mgClose, #screenHost #setClose");
+    const btn = document.querySelector("#tabsBar .tab.on .tab-x, #screenHost #mgClose, #screenHost #setClose");
     if (btn) { btn.click(); return true; }
     return false;
   });

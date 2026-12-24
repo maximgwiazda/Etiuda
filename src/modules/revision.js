@@ -351,7 +351,6 @@ function wireRevision(with_){
     else if(q("[data-rv-gone]")){ goneOpen=!goneOpen; refreshEditionBar(); }
   });
 }
-const revisionBubbleUp=()=>up();
 
 export {
   wireRevision,
@@ -359,7 +358,6 @@ export {
   paintRevisionName,
   revisionBlocked,
   revisionLanded,
-  revisionBubbleUp,
   editionBarHtml,
   refreshEditionBar,
   offerNewsHtml,

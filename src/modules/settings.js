@@ -260,9 +260,6 @@ function rowWords(r){
   if(r.html!=null) return String(r.html).replace(/<[^>]*>/g," ").replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&amp;/g,"&");
   return r.title+" "+r.hint;
 }
-function keysHtml(chord){
-  return '<span class="sx-keys">'+String(chord||"").split("+").filter(Boolean).map(k=>'<kbd>'+esc(k)+'</kbd>').join("")+'</span>';
-}
 
 /* The starting and closing rows exist only where the shell can apply them. A browser, and a host
    stub that only knows the hotkey, keeps General as the name and the language. */

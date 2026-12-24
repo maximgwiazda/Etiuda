@@ -3,6 +3,7 @@
    desk's own edits at once, since no load follows a look. */
 import { editionChanges, editionFieldKeys } from "./edition-changes.js";
 import { openEditionPanel, editionCountWords } from "./edition-panel.js";
+import { foldAccents } from "./words.js";
 import { parseCatalogFile, storedCatalog, fileReadCode, fileReadLine } from "./catalog.js";
 import { eReadCatalogFile } from "./host.js";
 import { pack, savePack } from "./pack.js";
@@ -196,8 +197,8 @@ function deskNewSub(it,hers){
    and the chip pressed is the same choice as a list for the keyboard. Taken, the place it went and the way back. */
 let lkPick=null, lkDrag=null, lkDragged=false;
 function lkOptions(hers,it,q){
-  const h=cardIn(hers,it.id), hc=herCat(hers,h?h.c:""), want=String(q||"").trim().toLowerCase();
-  const fits=n=>!want || String(n).toLowerCase().indexOf(want)>-1;
+  const h=cardIn(hers,it.id), hc=herCat(hers,h?h.c:""), want=foldAccents(String(q||"").trim());
+  const fits=n=>!want || foldAccents(n).indexOf(want)>-1;
   const mine=catOrder.filter(k=>CATS[k] && fits(CATS[k])).map(k=>({to:k, name:deskCatName(k)}));
   return herCatHere(hc) ? mine : mine.concat(fits(hc.name) ? [{to:"", name:hc.name, add:true}] : []);
 }
@@ -350,5 +351,6 @@ export {
   forgetLookEdits,
   deskTakeNew,
   deskGiveNew,
-  openDeskLook
+  openDeskLook,
+  lkOptions
 };

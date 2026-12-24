@@ -2150,9 +2150,9 @@ try {
     const host = realFs.readFileSync(path.join(ROOT, "src", "modules", "host.js"), "utf8");
     const fnText = name => (new RegExp("\\nfunction " + name + "\\([\\s\\S]*?\\n}\\r?\\n").exec(host) || [""])[0];
     const said = [], stored = [];
-    const page = answer => new Function("eHost", "eCatalogFolderPinned", "eCatalogFolder", "lsSet", "E_CATALOG_FOLDER_KEY", "toastRefusal", "t",
+    const page = answer => new Function("eHost", "eCatalogFolder", "lsSet", "E_CATALOG_FOLDER_KEY", "toastRefusal", "t",
       fnText("ePickCatalogFolder") + fnText("eChooseCatalogFolder") + "return eChooseCatalogFolder;")(
-      () => ({ pickCatalogFolder: () => answer }), () => false, () => "old", (k, v) => { stored.push(v); return true; }, "eCatalogFolder",
+      () => ({ pickCatalogFolder: () => answer }), () => "old", (k, v) => { stored.push(v); return true; }, "eCatalogFolder",
       m => said.push(m), x => x)("Choose");
     const a = await page({ refused: "program" }), b = await page({ refused: "data" }), c = await page("new");
     check(a === "" && b === "" && c === "new" && JSON.stringify(stored) === "[\"new\"]" && said.length === 2

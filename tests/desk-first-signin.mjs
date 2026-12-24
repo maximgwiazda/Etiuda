@@ -20,7 +20,7 @@ E.ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensur
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 88;
+const EXPECTED = 86;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DOOR_VIEW = extra => Object.assign({ offered: ["microsoft", "google"], signedIn: "", works: false, registered: true, online: true, reached: true }, extra || {});
 const SEATED_VIEW = extra => {
@@ -96,18 +96,16 @@ if (typeof P.firstSigninDue === "function") {
   check(P.firstSigninDue(due, { seen: true }) === true,
     "fs1g still due when eFirstSigninSeen is present (seen memory is gone)");
   S.lsDel("eFirstSigninSeen");
-  check(P.firstSigninDue(due, { policy: true }) === true,
-    "fs1h still due on a policy desk (policy-pin exemption is gone)");
   check(P.firstSigninDue(DOOR_VIEW({ offered: ["microsoft"], managed: { on: true, stranded: true } })) === true,
     "fs1l still due when stranded with works false");
   check(S.lsGet("eFirstSigninSeen") === null,
     "fs1i gate checks write nothing to storage");
   check(P.firstSigninDue() === true,
     "fs1j firstSigninDue() with no host is true (the browser door, B-3a2b)");
-  globalThis.window = { E_HOST: { catalogFolderPolicy: "C:\\Policy\\Team", signinState: () => due } };
+  globalThis.window = { E_HOST: { signinState: () => due } };
   P.signinNow();
   check(P.firstSigninDue() === true && P.deskWorks() === false,
-    "fs1k after reading a view from E_HOST, firstSigninDue follows !deskWorks() even on a policy desk");
+    "fs1k after reading a view from E_HOST, firstSigninDue follows !deskWorks()");
   delete globalThis.window;
 }
 
@@ -130,8 +128,7 @@ async function launchDeskPage(browser, cfg) {
     window.E_HOST = {
       shown: true,
       lang: c.lang || "en",
-      catalogFolderPolicy: c.policy || "",
-      catalogFolder: c.policy || c.catalogFolder || "",
+      catalogFolder: c.catalogFolder || "",
       deskRead: () => JSON.stringify(window.__deskStore),
       deskSave: txt => { window.__deskStore = JSON.parse(txt); return true; },
       signinState: () => window.__signinState,
@@ -655,11 +652,10 @@ try {
     await ctx.close();
   }
 
-  /* fs2c: seated desk starts tour directly; unseated desks (no provider, policy, old seen mark, signed in without seat) keep door up */
+  /* fs2c: seated desk starts tour directly; unseated desks (no provider, old seen mark, signed in without seat) keep door up */
   for (const [label, wantOpen, cfg] of [
     ["seated desk", false, { signin: SEATED_VIEW() }],
     ["no provider", true, { signin: { offered: [], signedIn: "", works: false, registered: false } }],
-    ["policy desk", true, { policy: "C:\\Policy\\Team", signin: DOOR_VIEW({ offered: ["microsoft"] }) }],
     ["old eFirstSigninSeen mark", true, { desk: { eFirstSigninSeen: "1" }, signin: DOOR_VIEW({ offered: ["microsoft"] }) }],
     ["signed in without seat", true, { signin: { offered: ["microsoft"], signedIn: "microsoft", code: "7K3MQ9TV2XRBHN4W", works: false, registered: true, online: true } }]
   ]) {
