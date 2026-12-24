@@ -36,7 +36,7 @@
  *   es26 the sentence moves no button and takes two lines at most on a narrow foot, in either language
  *   es27 the last reply moved out while the editor stands: Delete lives again and the sentence is gone
  *   es28 retired replies alone do not hold a category: the editor and the Library delete it, and a reply that wakes stands under
- *        Uncategorised
+ *        No category
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -717,13 +717,13 @@ try {
     await E.seedCatalog(hd, waking); await hd.evaluate(c => activateCatalog(parseCatalogFile(c), {}), waking); await sleep(1500);
     await library([]);
     const woke = await hd.evaluate((k, ids) => {
-      const head = [...document.querySelectorAll(".mg-tree .mg-cat-fixed")].find(e => e.textContent === "Uncategorised");
-      return { kept: cards.filter(c => ids.includes(c.id) && c.c === k).length, category: CATS[k] !== undefined,
+      const head = [...document.querySelectorAll(".mg-tree .mg-cat-fixed")].find(e => e.textContent === "No category");
+      return { kept: cards.filter(c => ids.includes(c.id) && c._filed === k && c.c === "").length, category: CATS[k] !== undefined,
         under: head ? head.closest(".mg-cat-row").parentElement.querySelectorAll(".mg-card-row").length : 0 };
     }, all, woken);
     await hd.close();
     check(!asleep.off && asleep.why === "" && trash[0] && gone && woke.kept === woken.length && !woke.category && woke.under === woken.length,
-      "es28 retired replies alone do not hold a category, and a reply that wakes stands under Uncategorised",
+      "es28 retired replies alone do not hold a category, and a reply that wakes stands under No category",
       { asleep: [asleep.off, asleep.why], trash, gone, woke, woken: woken.length });
   }
 } finally {

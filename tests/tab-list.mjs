@@ -363,6 +363,20 @@ try {
     { theme: "light", uiLang: "en", wantHead: "Open tabs", wantBtn: "All open tabs", wantScreen: "Settings" },
     { theme: "dark",  uiLang: "pl", wantHead: "Otwarte karty", wantBtn: "Wszystkie otwarte karty", wantScreen: "Ustawienia" }
   ];
+  /* tl12: in the narrowest window the menu's button stands far to the left, and the menu stays inside the window. */
+  {
+    const names = ["Franciszek Kowalski-Nowakowski", "Gabriela Zielinska", "Henryk Szymanski", "Irena Dabrowska", "Jakub Lewandowski", "Karolina Wojcik"];
+    const ctx = await openDesk(browser, { width: 546, height: 700, theme: "light", uiLang: "en", tabCount: names.length, names });
+    try {
+      await ctx.page.click("#tabsListBtn"); await sleep(100);
+      const at = await ctx.page.evaluate(() => { const m = document.querySelector("#tabsListMenu"), r = m.getBoundingClientRect();
+        return { hidden: m.hidden, left: Math.round(r.left), right: Math.round(r.right), wide: innerWidth,
+          names: [...m.querySelectorAll(".tabs-list-name")].map(x => Math.round(x.getBoundingClientRect().left)) }; });
+      check(!at.hidden && at.left >= 0 && at.right <= at.wide && at.names.length >= names.length && at.names.every(x => x >= 0),
+        "tl12 at 546 px the list of open tabs stands inside the window, every name from its first letter", at);
+    } finally { await ctx.page.close(); }
+  }
+
   for (const cfg of cases) {
     const names = [
       "Anna Kowalska",

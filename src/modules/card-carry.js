@@ -230,12 +230,13 @@ function rescueEdits(alive,pin,lost){
   return kept;
 }
 /* An own card needs a shelf to stand on, so one the new catalog lacks comes along as an own
-   category under the name it had. */
+   category under the name it had. A key with no name here is left, and reads No category. */
 function keepOwnShelves(cats){
   (pack.custom||[]).forEach(m=>{
     const k=m&&m.c;
-    if(!k || cats[k] || pack.customCats[k]) return;
-    pack.customCats[k]=pack.catLabels[k]||BASE_CATS[k]||k;
+    const name=pack.catLabels[k]||BASE_CATS[k];
+    if(!k || cats[k] || pack.customCats[k] || !name) return;
+    pack.customCats[k]=name;
     Object.keys(CAT_LABELS_BY_LANG).forEach(l=>{
       const name=CAT_LABELS_BY_LANG[l][k], bag=catPackKey(l);
       if(name && !(pack[bag]||{})[k]) (pack[bag]||(pack[bag]={}))[k]=name;

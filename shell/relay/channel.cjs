@@ -3943,6 +3943,8 @@ function createChannel(opts) {
     program: prog, mirror, rt: o.rt,
     watchMode: () => watchMode,
     online: () => !!session,
+    /* What the relay took at `rel`, by this program's record, or null. */
+    tookOf: rel => { const sent = prog.state().sent, k = pathKey(rel); return has(sent, k) ? sent[k] : null; },
     /* The session is this key's own: the relay has enrolled it. */
     enrolled: () => !!session && session.by === "key",
     socketOpen: () => !!sock,

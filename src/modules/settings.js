@@ -1,7 +1,15 @@
 import { colMode, colCount } from "./columns.js";
 import { loadShortcuts, formatActionChord } from "./shortcuts.js";
 import { scStopCapture, wireShortcutsList, shortcutsShown, scFold, scCaptureId } from "./shortcuts-list.js";
-import { lsGet, lsPut, nsGet, nsKey, eDeskFileShown, eSaveWhy } from "./storage.js";
+import { lsGet, lsPut, nsGet, nsKey, eDeskFileShown, eSaveWhy, eLayer, eNsFor, E_NS } from "./storage.js";
+import { findCard, baseCard, cardTitle } from "./card-model.js";
+import { cardCounts } from "./app-state.js";
+import { intentIdxOfId } from "./intent-id.js";
+import { intentNavName } from "./intent-text.js";
+import { CATS, CONTENT_LANGS, intentFieldKey } from "./content-model.js";
+import { CAT_LABELS_PL } from "./icons.js";
+import { markCut } from "./cut-text.js";
+import { listKept, catalogShownName } from "./catalog-file.js";
 import { catalogStoreRefusal } from "./catalog.js";
 import { drawPills, drawTabs } from "./tabs.js";
 import { UI_LANGS, uiLang, offerUndo, t, toast, toastRefusal, unsavedWords, dateWords, editionDay, counted, translateTree, hugDottedGround } from "./ui-lang.js";
@@ -16,11 +24,11 @@ import { syncLayoutPrefs } from "./pills-box.js";
 import { rereadCollapsed } from "./collapse.js";
 import { applyStoredFactsSize } from "./facts.js";
 import { agentName, accountAddress, typeAgentName, agentNameNote, markAgentNameNoteSeen } from "./agent.js";
-import { eHost, eAskOnce, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiSet, eAiRelease, eAiModel, eAiFacts, eAiBroken, eTellAi } from "./host.js";
+import { eHost, eCatalogFiles, eAskOnce, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiSet, eAiRelease, eAiModel, eAiFacts, eAiBroken, eTellAi } from "./host.js";
 import { armSearch, clearSearchMeaning } from "./search-meaning.js";
 import { hooks } from "./hooks.js";
 import { lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, heldOffTeam, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, forgetTeamLead, onJoinPainted, keepsOwnCatalog } from "./team-join.js";
-import { pack } from "./pack.js";
+import { pack, BASE_CATS } from "./pack.js";
 import { openScreenTab, registerScreen, screenFindChanged, screenOn, screens } from "./screen-tabs.js";
 import { aboutPageHtml } from "./about.js";
 import { openUpdatePage, updateAbout } from "./update-offer.js";
@@ -503,9 +511,202 @@ function syncRow(s, provider){
 /* THE REASON BEHIND THE PRESS: a bubble hung from the button, the row's reason as the shell last said it. A repaint of the row draws it
    again from the new button, or takes it away where the state no longer has a reason. */
 let syncWhyShut=null;
-function syncWhyClose(){ if(syncWhyShut){ const f=syncWhyShut; syncWhyShut=null; f(); } }
+/* `again`: the caller draws it once more, so the person has not closed it. */
+function syncWhyClose(again){ if(syncWhyShut){ const f=syncWhyShut; syncWhyShut=null; f(again); } }
+/* A layer's catalog as the Library names it, "" where this page holds no name for it. */
+function syncCatalogName(ns, files){
+  if(ns===E_NS) return t("Your own replies");
+  const r=listKept().find(x=>eNsFor(x.id)===ns), f=(files||[]).find(x=>x && x.id && eNsFor(x.id)===ns);
+  const name=r ? r.from : f ? f.name : null;
+  return name===null ? "" : catalogShownName(name) || t("Unnamed catalog");
+}
+/* A card or scenario of a catalog not loaded: from the kept version, else the layer's own on this desk, else the desk's copy of the catalog. */
+function syncAwayName(ns, id, scenario, own){
+  let mine=null, copy=null;
+  try{
+    const p=JSON.parse(lsGet(ns+"Pack")||"{}");
+    mine=(scenario ? p.intentCustom : p.custom || []).find(x=>x && x.id===id) || (scenario ? p.intentOverrides : p.overrides)[id] || null;
+  }catch(e){}
+  const r=listKept().find(x=>eNsFor(x.id)===ns);
+  if(r) copy=r.catalog;
+  const langs=[uiLang()].concat(CONTENT_LANGS);
+  if(scenario){
+    const at=copy ? (copy.intentIds||[]).indexOf(id) : -1;
+    const word=k=>(own && own[k]) || (mine && mine[k]) || (at>-1 && ((copy.intents||{})[k]||[])[at]) || "";
+    return langs.map(l=>word(intentFieldKey("topic",l)) || word(intentFieldKey("clause",l))).find(Boolean) || "";
+  }
+  return [own, mine, copy && (copy.cards||[]).find(c=>c && c.id===id)].map(c=>(c ? cardTitle(c) : "")).find(Boolean) || "";
+}
+/* The catalog's own entry for category k of layer ns, undefined where that catalog has none or this desk holds no copy of it. */
+function syncCategoryBase(ns, k){
+  if(ns===eLayer()) return BASE_CATS[k];
+  const r=listKept().find(x=>eNsFor(x.id)===ns);
+  return r ? (r.catalog.categories||{})[k] : undefined;
+}
+/* A category's name: the one in use, else the kept version's, the layer's own on this desk, the catalog's. */
+function syncCategoryName(ns, k, v){
+  if(ns===eLayer() && CATS[k]) return CATS[k];
+  let mine="";
+  try{ const p=JSON.parse(lsGet(ns+"Pack")||"{}"); mine=(p.customCats||{})[k] || (p.catLabels||{})[k]; }catch(e){}
+  const base=ns===eLayer() && uiLang()==="pl" && CAT_LABELS_PL[k] || syncCategoryBase(ns, k);
+  return [v[uiLang()==="pl" ? "catLabelsPl" : "catLabels:"+uiLang()], v.catLabels, v.customCats, mine, base].find(x=>typeof x==="string" && x) || "";
+}
+/* Whether any reply stands in category k of layer ns, so a removal would leave it under no category. A catalog's category this desk
+   holds no copy of counts as used: nothing here can tell. */
+function syncCategoryUsed(ns, k){
+  if(ns===eLayer()) return !!cardCounts[k];
+  let p={};
+  try{ p=JSON.parse(lsGet(ns+"Pack")||"{}"); }catch(e){}
+  const r=listKept().find(x=>eNsFor(x.id)===ns), gone=new Set(p.removed||[]);
+  if(!r && !(p.customCats||{})[k]) return true;
+  return (p.custom||[]).filter(m=>m && !gone.has(m.id)).concat(Object.values(p.overrides||{}), r ? r.catalog.cards : []).some(m=>m && m.c===k);
+}
+/* What a kept version is of: {key, name, ns, removes}; `name` "" where this item alone names nothing; null where it is of nothing known.
+   `removes` is what using it would take away. */
+function syncKeptName(v){
+  const item=String(v.item);
+  if(item.startsWith("f:")) return {key:item, name:item.slice(2).replace(/\.ec$/i,""), removes:v.removed ? "catalog" : ""};
+  const at=item.indexOf("#"), rest=at<0 ? "" : item.slice(at+1);
+  const k=/^(e(?:[0-9a-z]+~)?)(Pack|CatOrder|IntentOrder|LinksAside)$/.exec(item.slice(2, at<0 ? item.length : at));
+  if(!k) return null;
+  const ns=k[1], away=ns!==eLayer();
+  const got=(key, name, removes)=>({key:ns+key, name:name||"", ns:away ? ns : "", removes:removes||""});
+  if(k[2]==="CatOrder") return got("cats", t("The order of categories"));
+  if(k[2]==="IntentOrder") return got("scenarios", t("The order of scenarios"));
+  let val=null;
+  try{ val=JSON.parse(v.value); }catch(e){}
+  const own=id=>(val && typeof val==="object" && (val.id===undefined || val.id===id) ? val : null);
+  const reply=id=>{
+    const card=away ? null : findCard(id) || baseCard(id) || own(id);
+    return away ? syncAwayName(ns, id, false, own(id)) : card ? cardTitle(card) : "";
+  };
+  if(k[2]==="LinksAside") return rest ? got("c:"+rest, reply(rest)) : null;
+  if(rest==="facts") return got("facts", t("Quick facts"));
+  if(rest==="cardOrder") return got("order", t("The order of replies"));
+  if(rest.startsWith("cat/")){
+    const cat=rest.slice(4), mine=val && typeof val==="object" ? val : {};
+    const gone=mine.removedCats===true || (v.removed && syncCategoryBase(ns, cat)===undefined), used=gone && syncCategoryUsed(ns, cat);
+    return Object.assign(got("cat:"+cat, syncCategoryName(ns, cat, mine), gone && !used ? "category" : ""), {blocked:used}); /* plant:category-used */
+  }
+  const m=/^(overrides\/|editBases\/|unanswered\/|custom\[\]|hidden\[\]|favourites\[\]|removed\[\]|intentOverrides\/|intentCustom\[\]|intentHidden\[\]|intentFavourites\[\]|intentRemoved\[\])(.+)$/.exec(rest);
+  if(!m) return null;
+  const id=m[2], scenario=m[1].startsWith("intent");
+  const gone=/removed\[\]$/i.test(m[1]) ? !v.removed : /custom\[\]$/i.test(m[1]) && v.removed;
+  let name="";
+  if(!scenario) name=reply(id);
+  else if(away) name=syncAwayName(ns, id, true, own(id));
+  else {
+    const i=intentIdxOfId(id), mine=own(id);
+    name=i>=0 ? intentNavName(i) : mine ? [uiLang()].concat(CONTENT_LANGS).map(l=>mine[intentFieldKey("topic",l)] || mine[intentFieldKey("clause",l)]).find(Boolean) : "";
+  }
+  return got((scenario ? "s:" : "c:")+id, name, gone ? (scenario ? "scenario" : "reply") : "");
+}
+/* The versions the sync kept, one line for each thing they are of: {key, name, ns, removes, of}. What nothing names shares one line,
+   which offers no press: it would write over what it does not say. */
+function syncKeptLines(){
+  const h=eHost(), lines=new Map(), named=[], unnamed=[];
+  let list=[];
+  try{ list=(h && typeof h.storeKept==="function" && h.storeKept()) || []; }catch(e){ /* the shell has gone */ }
+  list.forEach(v=>{
+    const got=syncKeptName(v) || {key:"other", name:""};
+    let line=lines.get(got.key);
+    if(!line) lines.set(got.key, line={key:got.key, name:"", ns:got.ns||"", removes:"", of:[]});
+    line.name=line.name || got.name;
+    line.removes=line.removes || got.removes || "";
+    line.blocked=line.blocked || got.blocked;
+    line.of.push(v);
+  });
+  lines.forEach(line=>{ if(line.name) named.push(line); else unnamed.push(...line.of); });
+  if(unnamed.length) named.push({key:"other", name:t("Other changes"), ns:"", removes:"", of:unnamed, other:true});
+  return named;
+}
+/* What the notice has drawn since the person last closed it, and the line whose press was refused: both last over a repaint. */
+let syncDrawn=[], syncRefused=null;
+/* A line for each, its button taking the version offered: after a press that is the next one, the version just replaced where there is no
+   other. The heading claims the newer change is in use only where no line says otherwise. */
+function syncKeptDraw(el, head, reason){
+  const all=syncKeptLines();
+  if(syncRefused && !all.some(x=>x.key===syncRefused.key)) all.push(Object.assign({}, syncRefused, {removes:"", of:[]}));
+  if(!all.length) return;
+  const ul=document.createElement("ul"), files=[];
+  ul.className="e-sync-kept";
+  const older=line=>line.of.some(v=>v.older);
+  const heading=()=>{ head.textContent=syncKeptLines().some(line=>line.of.some(v=>v.older || v.elsewhere)) ? t("Changed on two computers.") : reason; };
+  const fade=()=>ul.classList.toggle("eh-more", ul.scrollTop+ul.clientHeight<ul.scrollHeight-1);
+  const paint=(li, line)=>{
+    const what=document.createElement("div"), name=document.createElement("span");
+    what.className="e-sync-what";
+    name.className="e-sync-name";
+    name.textContent=line.name;
+    what.appendChild(name);
+    const catalog=line.ns ? syncCatalogName(line.ns, files) : "";
+    [catalog ? t("Catalog: {CATALOG}").split("{CATALOG}").join(catalog) : "",
+      older(line) ? t("Older version in use") : "",
+      line.removes==="reply" ? t("Using it removes the reply.") : line.removes==="scenario" ? t("Using it removes the scenario.")
+        : line.removes==="category" ? t("Using it removes the category.") : line.removes==="catalog" ? t("Using it removes the catalog.") : "",
+      syncRefused && syncRefused.key===line.key ? t("The other version could not be used.") : ""].forEach(words=>{
+      if(!words) return;
+      const note=document.createElement("span");
+      note.className="e-sync-note";
+      note.textContent=words;
+      what.appendChild(note);
+    });
+    li.replaceChildren(what);
+    syncDrawn.push(...line.of);
+    if(line.of.length && !line.other && !line.blocked){
+      const b=document.createElement("button");
+      b.type="button";
+      b.className="btn";
+      /* Both labels stand in the one place, so the button keeps the longer one's width. */
+      const newest=line.of.some(v=>v.newer);
+      [[t("Use the other version"), !newest], [t("Use the newer version"), newest]].forEach(([words, on])=>{
+        const s=document.createElement("span");
+        s.textContent=words;
+        if(!on) s.className="e-sync-off";
+        b.appendChild(s);
+      });
+      b.onclick=ev=>{
+        if(ev.detail>1) return; /* the second click of a double click would swap back what the first did */
+        /* A reply may have come into a category since the line was drawn. */
+        const fresh=syncKeptLines().find(x=>x.key===line.key);
+        if(fresh && fresh.blocked){ paint(li, fresh); heading(); fade(); return; }
+        const h=eHost();
+        let took=true;
+        try{ line.of.forEach(v=>{ if(!h.storeOther(v.item, v.by, v.t)) took=false; }); }catch(e){ took=false; }
+        const now=syncKeptLines().find(x=>x.key===line.key);
+        if(!took) syncRefused={key:line.key, name:line.name, ns:line.ns};
+        else if(syncRefused && syncRefused.key===line.key) syncRefused=null;
+        paint(li, now || Object.assign({}, line, {removes:"", of:[]}));
+        heading();
+        const again=li.querySelector("button");
+        if(again) again.focus({preventScroll:true});
+        fade();
+      };
+      li.appendChild(b);
+    }
+    markCut(name);
+  };
+  const rows=all.map(line=>{
+    const li=document.createElement("li");
+    li.className="tour-actions";
+    ul.appendChild(li);
+    return [li, line];
+  });
+  el.appendChild(ul);
+  rows.forEach(([li, line])=>paint(li, line));
+  heading();
+  ul.addEventListener("scroll", fade, {passive:true});
+  fade();
+  /* The folder's files arrive later: they name the catalogs the desk holds no copy of. */
+  if(all.some(line=>line.ns && !syncCatalogName(line.ns, files))) eCatalogFiles().then(list=>{
+    if(!ul.isConnected) return;
+    files.push(...(list||[]));
+    rows.forEach(([li, line])=>{ if(line.ns) paint(li, syncKeptLines().find(x=>x.key===line.key) || Object.assign({}, line, {of:[]})); });
+    fade();
+  });
+}
 function syncWhyOpen(btn){
-  syncWhyClose();
+  syncWhyClose(true);
   const v=signinNow(), s=syncNow(), reason=s.shown ? syncLine(s, v.signedIn) : "";
   if(!btn || !reason) return;
   const el=document.createElement("div");
@@ -516,20 +717,21 @@ function syncWhyOpen(btn){
   p.textContent=reason;
   el.appendChild(p);
   document.body.appendChild(el);
+  if(s.line==="conflict") syncKeptDraw(el, p, reason); /* in the page first: a name's cut and the list's scroll are measured */
   btn.setAttribute("aria-expanded","true");
-  const drop=hangBubble(el, ()=>document.querySelector('#setBody [data-sync-act="why"]'), {leave:syncWhyClose});
+  const drop=hangBubble(el, ()=>document.querySelector('#setBody [data-sync-act="why"]'), {leave:()=>syncWhyClose()});
   /* A press elsewhere or Escape takes it away; the press on the button itself toggles it. */
   const onDown=e=>{ if(!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-sync-act="why"]'))) syncWhyClose(); };
   const onEsc=e=>{ if(e.key==="Escape" && el.isConnected){ e.preventDefault(); e.stopPropagation(); syncWhyClose(); } };
   addEventListener("pointerdown", onDown, true);
   addEventListener("keydown", onEsc, true);
-  syncWhyShut=()=>{
+  syncWhyShut=again=>{
     removeEventListener("pointerdown", onDown, true); removeEventListener("keydown", onEsc, true);
     drop(); el.remove();
     const b=document.querySelector('#setBody [data-sync-act="why"]'); if(b) b.setAttribute("aria-expanded","false");
+    /* The conflict's notice ends once the person closes it (signin.js syncOpened). */
+    if(s.line==="conflict" && again!==true){ syncOpened(syncDrawn); syncDrawn=[]; syncRefused=null; }
   };
-  /* The conflict's notice ends once its reason has been on the page (signin.js syncOpened). */
-  if(s.line==="conflict") syncOpened();
 }
 /* DELETING THE SYNCED COPY ASKS ONCE, from its button: it cannot be undone. Delete is quiet, Cancel filled and last, as the desk's other
    questions stand; Cancel and Escape leave everything as it was. */
@@ -1068,7 +1270,7 @@ function paintPage(){
   const host=settingsHost(), box=host && host.querySelector("#setBody");
   if(!box) return;
   const whyWas=!!syncWhyShut;
-  syncWhyClose();
+  syncWhyClose(true);
   box.innerHTML=settingsPageHtml(sxOn,sxQuery);
   paintKeysInline();
   wireHotkeyRow(box);

@@ -7,6 +7,7 @@ import { cardText, cardTitle } from "./card-model.js";
 import { cardFieldKey } from "./card-fields.js";
 import { CONTENT_LANGS } from "./content-model.js";
 import { wordDiff } from "./edition-changes.js";
+import { flagIds } from "./card-flag.js";
 
 const NEWS="News";
 // An agent uses a reply that was copied in these days, rewritten or starred.
@@ -16,12 +17,13 @@ const USE_DAYS=28;
    `changes` is editionChanges of the two, `name` the edition's {r, e}. */
 function newsFrom(held,c,changes,name){
   const uses=statsRecentUse(pack,statsYmd(),USE_DAYS,true), was=new Map(((held&&held.cards)||[]).map(m=>[String(m.id),m]));
-  const ov=pack.overrides||{};
+  // Read before the load, which ends the flag of a reply the file no longer holds.
+  const ov=pack.overrides||{}, flagged=new Set(flagIds(layerNsOf(c)));
   const items=((changes&&changes.items)||[]).map(it=>{
     const b=was.get(it.id), gone=it.kind==="retired"||it.kind==="removed", n=uses.get(it.id)||0;
     const x={id:it.id, kind:gone ? "gone" : it.kind==="changed" ? "changed" : "new", uses:n, used:n>0 || !!ov[it.id] || isFavourite(it.id)};
     if(it.kind==="restored") x.again=true;
-    if(it.kind==="removed") x.removed=true;
+    if(it.kind==="removed"){ x.removed=true; if(flagged.has(it.id)) x.flagged=true; }
     if(it.commitment){ x.commitment=true; x.stamp=it.stamp; }
     if(ov[it.id]) x.mine=true;
     if(it.own) x.own=true;

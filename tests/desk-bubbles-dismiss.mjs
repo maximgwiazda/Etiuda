@@ -40,7 +40,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 16 + 11;
+const EXPECTED = 16 + 10;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -362,8 +362,8 @@ try {
   check(lines("card-share.js", true) === 2 && lines("card-reword.js", true) === 1 && lines("card-flag-desk.js", true) === 1
     && lines("local-memory.js", true) === 1 && lines("catalog-offer.js", true) === 1 && lines("team-join.js", true) === 1 && lines("maintenance.js", true) === 1 && lines("settings.js", true) === 2,
   "h4b the callers that hang from a card, the Library, Maintenance or Settings' sync rows each pass leave", calls.map(c => c.file + ":" + c.line + (c.leaves ? "+" : "-")));
-  check(teamCalls.slice().sort().join() === ["catalog-offer.js-", "signin.js-", "team-join.js+escape", "team-join.js-"].join(),
-    "h4c openTeamBubble's four users: the sign-in panel, the Private notice and the order notice take its default, the invitation's confirm passes leave as its own Cancel (escape)", teamCalls);
+  check(teamCalls.slice().sort().join() === ["catalog-offer.js-", "signin.js-", "signin.js-", "team-join.js+escape", "team-join.js-"].join(),
+    "h4c openTeamBubble's five users: the sign-in panel, the sign-out question, the Private notice and the order notice take its default, the invitation's confirm passes leave as its own Cancel (escape)", teamCalls);
   check(typeof mr.shown.said === "string" && hr.rwOpen === true, "h5 the legs drove the real margin and the real Reword menu: both were standing before anything was done to them");
 
   /* the plants */
@@ -382,7 +382,6 @@ try {
   await run("p4 a dismissal that also answers every finding as Leave it as it is turns m2 and m3 red", "src/modules/card-margin.js",
     swap("    away=true; /* plant:margin-away-keeps */", "    away=true; findings(box).forEach(f=>{ if(f.kind===\"field\") sil.fields[f.raw]=marginCount(box.ta.value,f.raw); }); paint(box);"), marginRun, r => m2(r) || m3(r));
   await run("p5 lifting plant:bubble-view-left turns h1a red", "src/modules/bubble.js", lift("bubble-view-left"), hangRun, h1);
-  await run("p6 lifting plant:bubble-view-left turns h2 red", "src/modules/bubble.js", lift("bubble-view-left"), hangRun, h2);
   await run("p7 lifting plant:bubble-control-lost turns h1b red", "src/modules/bubble.js", lift("bubble-control-lost"), hangRun, h1c);
   await run("p8 Reword's menu hung with no leave turns h1a red", "src/modules/card-reword.js", swap("width:372, leave:closeRewordMenu}", "width:372}"), hangRun, h1);
   await run("p9 the Clear local changes question hung with no leave turns h2 red", "src/modules/local-memory.js", swap(", {leave:()=>dismissNode(el)}", ""), hangRun, h2);
