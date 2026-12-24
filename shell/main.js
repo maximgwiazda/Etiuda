@@ -13402,37 +13402,50 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
   signinSaid = "";
   tellSignin();
   let landing = "appfail";
+  /* A Sign out that gave up waiting for this run (signinEndBusy): after each wait, nothing more is written. */
+  const dropped = () => { if (run.dropped) landing = "cancelled"; return run.dropped === true; };
   try {
     /* What is asked is the account signed in to's, which nothing knows yet: machine policy's path or today's, never the held account's. */
     const access = signinAccessFor(p, managed, null); /* plant:access-not-held */
     let got = await signinRun(io, p, me.key, Date.now, access || undefined);
+    if (dropped()) return signinView();
     if (got.ok && managed && signinOtherHeld(st, got.sub)) got = { ok: false, reason: "signin-other" }; /* plant:managed-same */
     /* Another account than the one held: the desk leaves that one as Sign out does, whatever this one's answer, once the service has
        answered a call of this switch: the held account's signout/desk where one is sent, else this account's signin/desk. Not
        answered, the switch is not made and the desk stays with the account it had, nothing owed. */
     const other = got.ok && !!st.held && !signinHeldIs(st.held, p.id, got.sub);
     const out = other ? await signinSwitchOut(st, me) : null;
+    if (dropped()) return signinView();
     if (out === false) got = { ok: false, reason: "signin-switch-unmade" }; /* plant:switch-unanswered */
     if (out === "stale") got = { ok: false, reason: "stale" };
     if (out === true) { signinLeave(st, me, true); signinSave(); tellSignin(); } /* plant:switch-leaves */
     /* signout/desk frees this desk key's place whoever held it, so one still out is taken before this sign-in's signin/desk. */
     if (got.ok && signinOutFlight) await signinOutFlight; /* plant:out-before-signin */
+    if (dropped()) return signinView();
     /* One still owed and not in flight goes first too: after this sign-in's signin/desk it would free this account's place instead. */
     if (got.ok && !signinOutFlight && !st.held && !!me && st.out === me.key) await signinOutSend(st.out); /* plant:owed-before-signin */
+    if (dropped()) return signinView();
     if (got.ok) {
       /* From here the account's own key is the one asked for and signed with; it takes its place on the desk once the service has answered. */
       const own = got.turn || null;
       if (own) { me = own; io.sign = own.sign; }
       if (typeof leavesFirst === "function") await leavesFirst();
+      if (dropped()) return signinView();
       const owedOut = await resetLeaveClaim(me.key);
+      if (dropped()) { if (owedOut) resetLeaveAdd(owedOut); return signinView(); }
       let ans = await signinSeat(io, p.id, me.key, got.idToken, got.seed, Date.now, got.accessToken, got.sub);
       let took = !!access;
       if (!access && !ans.ok && ans.reason === "access-token") { const m = await signinSeatAccess(io, p, me.key, got, got.seed, Date.now); ans = m.ans; got = m.got; took = m.access; }
-      if (run.dropped) return signinView();
+      if (dropped()) {
+        /* A place taken is let go, signed by the key that took it; owed where the service did not answer and the key is the one here. */
+        if (ans.ok && !(await signoutAsk(io, me.key, Date.now)) && !own) { signinState().out = me.key; signinSave(); }
+        if (!ans.ok && owedOut) resetLeaveAdd(owedOut);
+        return signinView();
+      }
       if (other && out === null && (ans.ok || ans.reason !== "unreached")) { signinLeave(st, was, true); signinSave(); } /* plant:switch-leaves-after */
       const seated = ans.ok || ans.reason === "full";
       if (!seated && owedOut) resetLeaveAdd(owedOut);
-      if (seated && own && !(await deskSetTurn(own))) ans = { ok: false, reason: "signin-state" }; /* plant:turn-after-answer */
+      if (seated && own && !(await (run.turning = deskSetTurn(own)))) ans = { ok: false, reason: "signin-state" }; /* plant:turn-after-answer */
       else if (seated && !own) deskOwned(storeWhoOf(p.id, got.sub)); /* plant:owner-named */
       signinTake(p.id, got, ans, Date.now(), took);
       if (got.pictureDropped) { signinState().pictureOff = Date.now(); signinSave(); } /* plant:picture-off-keep */
@@ -13443,6 +13456,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       if (ans.ok && ans.cert) {
         storeEndAgain().catch(() => false); storeLeaveNow(null);
         await storeStartSeated(); /* plant:start-before-told */
+        if (dropped()) return signinView();
         /* A leaving kept for this account's sign-in here is told now. */
         if (typeof leaveSends === "function" && resetLeaveRead().some(x => x.desk === me.key && x.teams.length)) leaveSends();
         /* Before the key: a join the key begins by itself is no order's. */
@@ -13455,7 +13469,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       if (out === true && !ans.ok && ans.reason === "unreached") signinSaid = "signin-switch-out"; /* plant:switch-out-said */
       landing = signinLanding(got, ans, managed);
     } else { signinSaid = got.reason; landing = signinLanding(got, undefined, managed); }
-  } catch { signinSaid = "unreached"; }
+  } catch { if (!run.dropped) signinSaid = "unreached"; }
   finally {
     if (signinBusy === run) signinBusy = null;
     run.ended();
@@ -13795,7 +13809,7 @@ async function signinEndBusy() {
   let timer = null;
   await Promise.race([run.done, new Promise(r => { timer = setTimeout(r, SIGNOUT_SEND_MS); })]);
   clearTimeout(timer);
-  await run.turning;
+  await Promise.resolve(run.turning).catch(() => {});
   if (signinBusy === run) { run.dropped = true; signinBusy = null; }
 }
 /* The question's own Sign out: whatever waits, for the account that was asked. */
