@@ -13710,7 +13710,7 @@ function teamWaiting() {
   const ch = relayChannel, me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "", here = relayWorks();
   if (!ch || !me || typeof ch.tookOf !== "function") return [];
   /* Only what a send would take: the test a reply shared with a teammate passes. */
-  if (!here || here.joining || !teamPinStands(here.team) || ch.mirror !== relayMirrorOf(here.rt)) return []; /* plant:signout-team-sends */
+  if (!here || here.joining || !teamPinStands(here.team) || ch.mirror !== relayMirrorOf(here.rt)) return [];
   const L = SyncLib(), file = ch.mirror + ".sent.json", place = "desks/" + me + "/", out = new Set();
   const read = rel => { try { return fs.readFileSync(path.join(ch.mirror, rel), "utf8"); } catch { return null; } };
   for (const rel of new Set(Object.keys(L.versionsRead(file)).filter(r => r.startsWith(place)).concat(place + ANSWER_STEM + ".ec")))

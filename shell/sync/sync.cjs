@@ -570,6 +570,8 @@ function waitingItems(file, rel, bytes, took, before) {
   const now = bytes == null ? null : sha(bytes);
   if (now === null ? !took || took.del === true : !!took && took.del !== true && took.owe !== true && took.sha === now) return [];
   const all = versionsRead(file)[rel] || {};
+  /* What was taken is not remembered: nothing tells which changes are new, so the file counts as one. */
+  if (took && took.del !== true && !all[took.sha]) return [rel];
   const cur = now === null ? {} : all[now], was = took && took.del !== true ? all[took.sha] : before;
   return cur ? changedItems(cur, was || {}) : [rel];
 }
