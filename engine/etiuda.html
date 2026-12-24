@@ -20346,6 +20346,7 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
+  var inUse = (list2) => list2.filter((f) => findCard(f.card));
   function flagOffered() {
     return eHasBranch() && eBranchReach();
   }
@@ -20357,7 +20358,7 @@ What is typed here stays in this browser.`;
     const list2 = readFlags();
     const had = list2.filter((f) => f.card === id)[0];
     if (had) return copyFlag(had);
-    if (list2.length >= FLAG_CAP) return { refused: "full" };
+    if (inUse(list2).length >= FLAG_CAP) return { refused: "full" };
     const code = cardLang(card);
     const rec = { card: id, lang: code, seen: flagWordsHash(card, code), r: flagHex(flagRandomBytes()) };
     list2.push(rec);
@@ -20425,7 +20426,8 @@ What is typed here stays in this browser.`;
     return Object.keys(readEnds());
   }
   function flagFileList() {
-    return readFlags().map(copyFlag).sort(byCardThenR);
+    const all = readFlags(), first = inUse(all);
+    return first.concat(all.filter((f) => first.indexOf(f) < 0)).slice(0, FLAG_CAP).map(copyFlag).sort(byCardThenR);
   }
   function flagHolds() {
     return readFlags().length > 0;
@@ -40611,11 +40613,11 @@ What is typed here stays in this browser.`;
   function deskBase(f, files, held2) {
     const g = f && f.grew;
     if (!g) return null;
-    const inUse = !!held2 && String(held2.id || "") === g.id;
-    if (inUse && held2.pin === g.sha) return { held: true };
+    const inUse2 = !!held2 && String(held2.id || "") === g.id;
+    if (inUse2 && held2.pin === g.sha) return { held: true };
     const exact = files.find((x) => x.id === g.id && x.sha === g.sha);
     if (exact) return { file: exact };
-    if (inUse) return { held: true };
+    if (inUse2) return { held: true };
     const any = files.find((x) => x.id === g.id);
     return any ? { file: any } : null;
   }
@@ -40952,7 +40954,7 @@ What is typed here stays in this browser.`;
         toastRefusal(fileReadLine(String(f.name || ""), deskFail.has(at) ? deskFail.get(at) : ""));
         return false;
       }
-      const inUse = !!(base && base.held), changes = editionChanges(s.team, s.hers, inUse ? pack : null, true);
+      const inUse2 = !!(base && base.held), changes = editionChanges(s.team, s.hers, inUse2 ? pack : null, true);
       if (!changes.items.length) {
         toast(t("That team member's replies match the team's revision."));
         return false;
@@ -40973,12 +40975,12 @@ What is typed here stays in this browser.`;
           was: t("In the team's revision"),
           now: t("At {DESK}").split("{DESK}").join(who),
           keep: t("Back to the Library"),
-          take: inUse ? t("Take this text").split("{DESK}").join(who) : "",
+          take: inUse2 ? t("Take this text").split("{DESK}").join(who) : "",
           taken: (it) => deskTaken(it, s.hers),
           toggle: (it) => deskToggle(it, s.hers),
-          place: inUse ? (it) => deskPlaceHtml(it, s.hers) : null,
-          wirePlace: inUse ? (pane, it, done) => wireDeskPlace(pane, it, s.hers, done) : null,
-          sub: (it) => it.kind === "changed" && inUse && deskTaken(it, s.hers) ? t("Now in your edits") : it.kind === "new" && inUse ? deskNewSub(it, s.hers) : it.own ? t("you have your own version") : ""
+          place: inUse2 ? (it) => deskPlaceHtml(it, s.hers) : null,
+          wirePlace: inUse2 ? (pane, it, done) => wireDeskPlace(pane, it, s.hers, done) : null,
+          sub: (it) => it.kind === "changed" && inUse2 && deskTaken(it, s.hers) ? t("Now in your edits") : it.kind === "new" && inUse2 ? deskNewSub(it, s.hers) : it.own ? t("you have your own version") : ""
         }
       });
       return true;
@@ -46436,8 +46438,8 @@ What is typed here stays in this browser.`;
   }
   function ownCatalogs(held2, files, kept) {
     const lo = held2 ? null : looseOrigin(false);
-    const inUse = held2 ? String(held2.id || "") : lo ? lo.id : "";
-    const out = inUse ? [{ id: inUse, title: shownCatalogName(catalogNameOfFile(catalogFileName())) }] : [];
+    const inUse2 = held2 ? String(held2.id || "") : lo ? lo.id : "";
+    const out = inUse2 ? [{ id: inUse2, title: shownCatalogName(catalogNameOfFile(catalogFileName())) }] : [];
     (files || []).forEach((f) => {
       if (f && f.id && !f.desk) out.push({ id: String(f.id), title: catalogNameOfFile(f.name) });
     });

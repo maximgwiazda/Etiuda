@@ -128,6 +128,8 @@ function tell(undrawn){
   try{ hooks.scheduleDeskBranch(); }catch(e){}
   if(!undrawn) try{ hooks.rebuildCards(); }catch(e){}
 }
+/* The flags on replies in use. One in the Archive waits without counting, since its reply may come back. */
+const inUse=list=>list.filter(f=>findCard(f.card));
 function flagOffered(){
   return eHasBranch()&&eBranchReach();
 }
@@ -139,7 +141,7 @@ function flagCard(cardId){
   const list=readFlags();
   const had=list.filter(f=>f.card===id)[0];
   if(had) return copyFlag(had);
-  if(list.length>=FLAG_CAP) return {refused:"full"}; /* plant:flag-full */
+  if(inUse(list).length>=FLAG_CAP) return {refused:"full"}; /* plant:flag-full */
   const code=cardLang(card); /* plant:flag-shown-lang */
   const rec={card:id, lang:code, seen:flagWordsHash(card,code), r:flagHex(flagRandomBytes())};
   list.push(rec);
@@ -204,9 +206,10 @@ function flagSeen(cardId){
 /* The cards that have an outcome kept, whatever it is: the desk tells a card the edition took away as seen. */
 function flagEndedIds(){ return Object.keys(readEnds()); }
 /* The header list the desk file writes. Sorted by card id, then by r, so the order names neither
-   which flag was made first. */
+   which flag was made first. A reader refuses a longer list whole, so flags on replies in use go first. */
 function flagFileList(){
-  return readFlags().map(copyFlag).sort(byCardThenR); /* plant:flag-sort */
+  const all=readFlags(), first=inUse(all);
+  return first.concat(all.filter(f=>first.indexOf(f)<0)).slice(0,FLAG_CAP).map(copyFlag).sort(byCardThenR); /* plant:flag-sort */
 }
 function flagHolds(){ return readFlags().length>0; }
 /* A well-formed answered list, or null where the whole list is ignored. An entry is {f, o} and
