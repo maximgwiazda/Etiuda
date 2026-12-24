@@ -26,7 +26,7 @@ import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 99;
+const EXPECTED = 100;
 const PLANT_CHECKS = 13;
 const VECTORS = path.join(ROOT, "tests", "card-flag-vectors.json");
 
@@ -533,9 +533,11 @@ try {
   AS.setCards(many.slice(1));
   const room = F.flagCard(many[100].id), away = F.flagFileList().map((f) => f.card);
   AS.setCards(many);
-  const back = F.flagFileList().length, waiting = F.cardFlag(many[0].id);
-  check(!!(room && room.r) && away.length === 100 && away.indexOf(many[0].id) < 0 && waiting && waiting.state === "sent" && back === 100,
-    "a flag on a reply in the Archive does not count, is kept, and the file never carries more than 100", [room, away.length, waiting, back]);
+  const back = F.flagFileList().map((f) => f.card), oldest = F.cardFlag(many[0].id) || {}, newest = F.cardFlag(many[100].id) || {};
+  check(!!(room && room.r) && away.length === 100 && away.indexOf(many[0].id) < 0 && oldest.state === "sent" && back.length === 100,
+    "a flag on a reply in the Archive does not count, is kept, and the file never carries more than 100", [room, away.length, oldest, back.length]);
+  check(oldest.waits === true && !newest.waits && back.indexOf(many[0].id) < 0 && back.indexOf(many[100].id) > -1,
+    "past 100 the newest go in the file, and one left out waits to be sent", [oldest, newest]);
   ST.setLayer(layer); wipe();
   AS.setCards((stored && stored.cards) || []);
 

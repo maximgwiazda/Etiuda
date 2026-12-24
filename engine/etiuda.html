@@ -10485,6 +10485,7 @@ What is typed here stays in this browser.`;
     "Sent to the team leader": "Przekazano liderowi zespołu",
     "Take it back": "Wycofaj",
     "With the team leader": "U lidera zespołu",
+    "Waiting to be sent": "Czeka na wysłanie",
     "Add a note": "Dodaj notatkę",
     "{NAME} shared a reply with you": "{NAME} udostępnia odpowiedź",
     "1 of {N}": "1 z {N}",
@@ -20347,6 +20348,10 @@ What is typed here stays in this browser.`;
     }
   }
   var inUse = (list2) => list2.filter((f) => findCard(f.card));
+  function inFile(all) {
+    const first = inUse(all).reverse();
+    return first.concat(all.filter((f) => first.indexOf(f) < 0).reverse()).slice(0, FLAG_CAP);
+  }
   function flagOffered() {
     return eHasBranch() && eBranchReach();
   }
@@ -20406,8 +20411,13 @@ What is typed here stays in this browser.`;
   }
   function cardFlag(cardId) {
     const id = String(cardId == null ? "" : cardId);
-    const rec = readFlags().filter((f) => f.card === id)[0];
-    if (rec) return { state: "sent", note: typeof rec.note === "string" ? rec.note : "", passed: withAuthor().has(flagDigest(rec.r)) };
+    const all = readFlags(), rec = all.filter((f) => f.card === id)[0];
+    if (rec) return {
+      state: "sent",
+      note: typeof rec.note === "string" ? rec.note : "",
+      passed: withAuthor().has(flagDigest(rec.r)),
+      waits: all.length > FLAG_CAP && inFile(all).indexOf(rec) < 0
+    };
     const end = readEnds()[id];
     if (end && (end.outcome === "changed" || end.outcome === "gone" || end.outcome === "kept" || end.outcome === "unlisted"))
       return { state: "answered", outcome: end.outcome, at: end.at, author: end.by === "author" };
@@ -20426,8 +20436,7 @@ What is typed here stays in this browser.`;
     return Object.keys(readEnds());
   }
   function flagFileList() {
-    const all = readFlags(), first = inUse(all);
-    return first.concat(all.filter((f) => first.indexOf(f) < 0)).slice(0, FLAG_CAP).map(copyFlag).sort(byCardThenR);
+    return inFile(readFlags()).map(copyFlag).sort(byCardThenR);
   }
   function flagHolds() {
     return readFlags().length > 0;
@@ -20579,7 +20588,7 @@ What is typed here stays in this browser.`;
   }
   function flagSig(id) {
     const f = flagState(id);
-    return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.author ? "a" : "") + (f.passed ? "p" : "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
+    return (flagOfferedNow() ? "o" : "") + (f ? f.state + (f.outcome || "") + (f.author ? "a" : "") + (f.passed ? "p" : "") + (f.waits ? "w" : "") + (f.note || "") : "") + (sentOpen === id ? "+" : "");
   }
   function flagButtonHtml(id) {
     if (!flagOfferedNow()) return "";
@@ -20593,7 +20602,7 @@ What is typed here stays in this browser.`;
     if (f.passed) return replyLine("e-line-flag", ICON_FLAG + esc(t("The team leader has passed this on to the catalog's author.")) + (f.note ? " <q>" + esc(f.note) + "</q>" : ""), lineAct("unflag", t("Take it back")));
     if (f.state === "sent") return replyLine(
       "e-line-flag",
-      ICON_FLAG + esc(t("With the team leader")) + (f.note ? ": <q>" + esc(f.note) + "</q>" : ""),
+      ICON_FLAG + esc(f.waits ? t("Waiting to be sent") : t("With the team leader")) + (f.note ? ": <q>" + esc(f.note) + "</q>" : ""),
       lineAct("note", f.note ? t("Change the note") : t("Add a note")) + lineAct("unflag", t("Take it back"))
     );
     return replyLine("e-line-ans", ICON_FLAG + esc(f.outcome === "changed" ? f.author ? t("The catalog's author has changed this reply.") : t("The team leader has corrected this reply.") : f.outcome === "unlisted" ? t("The team no longer uses this catalog, so this will not be answered.") : f.author ? t("The catalog's author has looked and left it as it is.") : t("The team leader has looked and left it as it is.")), lineShut("seen"));

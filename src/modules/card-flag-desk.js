@@ -43,7 +43,7 @@ function flagState(id){
 /* What the card's markup depends on, for the render's signature. */
 function flagSig(id){
   const f=flagState(id);
-  return (flagOfferedNow()?"o":"")+(f?f.state+(f.outcome||"")+(f.author?"a":"")+(f.passed?"p":"")+(f.note||""):"")+(sentOpen===id?"+":"");
+  return (flagOfferedNow()?"o":"")+(f?f.state+(f.outcome||"")+(f.author?"a":"")+(f.passed?"p":"")+(f.waits?"w":"")+(f.note||""):"")+(sentOpen===id?"+":"");
 }
 function flagButtonHtml(id){
   if(!flagOfferedNow()) return "";
@@ -57,7 +57,7 @@ function flagLineHtml(id){
   const f=flagState(id);
   if(!f) return "";
   if(f.passed) return replyLine("e-line-flag", ICON_FLAG+esc(t("The team leader has passed this on to the catalog's author."))+(f.note ? " <q>"+esc(f.note)+"</q>" : ""), lineAct("unflag", t("Take it back")));
-  if(f.state==="sent") return replyLine("e-line-flag", ICON_FLAG+esc(t("With the team leader"))+(f.note ? ": <q>"+esc(f.note)+"</q>" : ""),
+  if(f.state==="sent") return replyLine("e-line-flag", ICON_FLAG+esc(f.waits ? t("Waiting to be sent") : t("With the team leader"))+(f.note ? ": <q>"+esc(f.note)+"</q>" : ""),
     lineAct("note", f.note ? t("Change the note") : t("Add a note"))+lineAct("unflag", t("Take it back")));
   return replyLine("e-line-ans", ICON_FLAG+esc(f.outcome==="changed" ? f.author ? t("The catalog's author has changed this reply.") : t("The team leader has corrected this reply.")
     : f.outcome==="unlisted" ? t("The team no longer uses this catalog, so this will not be answered.")
