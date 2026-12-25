@@ -371,9 +371,14 @@ try {
       await ctx.page.click("#tabsListBtn"); await sleep(100);
       const at = await ctx.page.evaluate(() => { const m = document.querySelector("#tabsListMenu"), r = m.getBoundingClientRect();
         return { hidden: m.hidden, left: Math.round(r.left), right: Math.round(r.right), wide: innerWidth,
-          names: [...m.querySelectorAll(".tabs-list-name")].map(x => Math.round(x.getBoundingClientRect().left)) }; });
-      check(!at.hidden && at.left >= 0 && at.right <= at.wide && at.names.length >= names.length && at.names.every(x => x >= 0),
-        "tl12 at 546 px the list of open tabs stands inside the window, every name from its first letter", at);
+          names: [...m.querySelectorAll(".tabs-list-name")].map(x => Math.round(x.getBoundingClientRect().left)),
+          /* drawn there, not only laid out there: what is under each name's first letter and under the heading is the menu's own */
+          seen: [...m.querySelectorAll(".tabs-list-name, #tabsListHead")].map(x => { const q = x.getBoundingClientRect(); return m.contains(document.elementFromPoint(q.left + 2, q.top + q.height / 2)); }) }; });
+      check(!at.hidden && at.left >= 0 && at.right <= at.wide && at.names.length >= names.length && at.names.every(x => x >= 0) && at.seen.length > names.length && at.seen.every(Boolean),
+        "tl12 at 546 px the list of open tabs stands inside the window, every name seen from its first letter", at);
+      const strip = () => ctx.page.evaluate(() => [...document.querySelectorAll("#tabsWrap, #tabsBar, #tabsListBtn, .tab-add, #moreBtn")].map(x => { const q = x.getBoundingClientRect(); return [Math.round(q.left), Math.round(q.width), document.documentElement.scrollWidth]; }));
+      const open = await strip(); await ctx.page.keyboard.press("Escape"); await sleep(100); const shut = await strip();
+      check(JSON.stringify(open) === JSON.stringify(shut), "tl12b opening the list moves nothing in the header", { open, shut });
     } finally { await ctx.page.close(); }
   }
 
