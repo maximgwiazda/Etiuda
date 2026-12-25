@@ -1166,6 +1166,8 @@ body.shed-segfold #seg::before{width:100%;transform:none}
    bar onto the shelf line, and hidden on both axes cuts that mechanism (see .tabs-bar). */
 @media (max-width:560px){
   .tabs-wrap{overflow-x:clip;overflow-y:visible}
+  /* its list of open tabs is wider than the strip, so while the list stands nothing of it is cut */
+  .tabs-wrap:has(#tabsListMenu:not([hidden])){overflow-x:visible}
 }
 /* iOS zooms onto any focused field under 16px and never zooms back. 16px on coarse
    pointers stops it honestly - capping viewport scale would confiscate the user's pinch.
